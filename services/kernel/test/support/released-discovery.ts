@@ -261,12 +261,15 @@ export async function createReleasedDiscoveryFixture(
     kernelPool?: (url: string) => Pool | Promise<Pool>;
     search?: 'native';
     searchWorker?: 'owned-child';
+    subjectSubscriptionProtocol?: 1;
     writeRateOverrides?: string;
   } = {
     version: releasedDiscoveryVersion,
   },
 ): Promise<ReleasedDiscoveryFixture> {
   if (options.version !== releasedDiscoveryVersion) throw new Error('Unsupported released discovery fixture version');
+  if (options.subjectSubscriptionProtocol === 1 && options.search !== 'native')
+    throw new TypeError('Held Subject subscription requires the owned native Search fixture');
   let closed = false;
   let closeDeadline: number | undefined;
   const requireOpen = () => {
@@ -306,7 +309,10 @@ export async function createReleasedDiscoveryFixture(
   };
   const native =
     options.search === 'native'
-      ? releasedDiscoveryRuntime(options.searchWorker === 'owned-child' ? undefined : options.kernelPool)
+      ? releasedDiscoveryRuntime(
+          options.searchWorker === 'owned-child' ? undefined : options.kernelPool,
+          options.subjectSubscriptionProtocol,
+        )
       : undefined;
   const onClockChange = (instant: Date) => {
     native?.onClockChange(instant);
@@ -1237,6 +1243,8 @@ export async function createReleasedDiscoveryFixture(
       },
     };
     if (native) {
+      if (options.subjectSubscriptionProtocol === 1)
+        await driver.fixtures.pool.query('SELECT core.enable_subject_retention_v1()');
       nativeStart = native.start(driver.fixtures.runtime, (path, body) =>
         request('anonymous', body === undefined ? 'GET' : 'POST', path, body),
       );
