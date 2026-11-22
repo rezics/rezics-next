@@ -1,12 +1,12 @@
-import { randomBytes } from 'node:crypto';
-import { link, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import {
+  ensureAspireCredentials,
+  readAspireCredentials,
+  repository as root,
+  type AspireCredentials,
+} from './aspire-local.ts';
 
-const root = resolve(import.meta.dir, '..');
-const git = Bun.spawnSync(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root });
-const checkout = git.success ? resolve(git.stdout.toString().trim(), '..') : root;
-const directory = resolve(checkout, '.temp/local-stack/aspire');
-const credentialsPath = resolve(directory, 'credentials.json');
+const credentialFile = 'credentials.json';
 const dashboard = 'http://127.0.0.1:18888';
 const receiver = 'http://127.0.0.1:4318';
 const compose = [
@@ -17,35 +17,7 @@ const compose = [
   '--file',
   resolve(import.meta.dir, 'dev-telemetry.compose.yml'),
 ];
-type Credentials = { browser: string; api: string; otlp: string };
-
-async function readCredentials(): Promise<Credentials> {
-  const value = JSON.parse(await readFile(credentialsPath, 'utf8')) as Partial<Credentials>;
-  const { browser, api, otlp } = value;
-  if (![browser, api, otlp].every((key) => typeof key === 'string' && /^[a-f0-9]{64}$/.test(key)))
-    throw new Error('Invalid local Aspire Dashboard credentials');
-  return { browser: browser!, api: api!, otlp: otlp! };
-}
-
-async function createCredentials() {
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  const key = () => randomBytes(32).toString('hex');
-  const temporary = resolve(directory, `credentials-${randomBytes(8).toString('hex')}.tmp`);
-  await writeFile(temporary, JSON.stringify({ browser: key(), api: key(), otlp: key() }), {
-    flag: 'wx',
-    mode: 0o600,
-  });
-  try {
-    await link(temporary, credentialsPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-  } finally {
-    await unlink(temporary);
-  }
-  return readCredentials();
-}
-
-async function runCompose(keys: Credentials, args: string[]) {
+async function runCompose(keys: AspireCredentials, args: string[]) {
   const processEnv = {
     ...process.env,
     REZICS_ASPIRE_BROWSER_TOKEN: keys.browser,
@@ -71,15 +43,15 @@ async function waitForDashboard(apiKey: string) {
 
 switch (process.argv[2]) {
   case 'login': {
-    const { browser } = await readCredentials();
+    const { browser } = await readAspireCredentials(credentialFile);
     console.log(`${dashboard}/login?t=${browser}`);
     break;
   }
   case 'stop':
-    await runCompose(await readCredentials(), ['down']);
+    await runCompose(await readAspireCredentials(credentialFile), ['stop']);
     break;
   case 'start': {
-    const keys = await createCredentials();
+    const keys = await ensureAspireCredentials(credentialFile);
     await runCompose(keys, ['up', '--detach']);
     await waitForDashboard(keys.api);
     console.log(`Aspire Dashboard: ${dashboard} (sign-in URL: go-task dev:telemetry:login)`);

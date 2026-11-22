@@ -36,6 +36,24 @@ the test imports `playwright` and `playwright/test` directly from Auth instead o
 | PostgreSQL                   | 127.0.0.1:54329        |
 | OpenSearch                   | http://127.0.0.1:59200 |
 
+## Development modes
+
+`go-task dev` starts the direct stack. `go-task dev:aspire` starts the application processes through
+Aspire AppHost. Managed mode also requires Node.js and npm and downloads its pinned Aspire tooling
+on first use. Use one mode at a time because they share the same application ports.
+
+The managed dashboard is at `http://127.0.0.1:18891`. Get its sign-in URL with
+`go-task --silent dev:aspire:login`. **Resources** shows Web, Auth pages, Kernel, and Native Auth with
+its owned Kernel worker. AppHost can restart these processes individually. Native Auth and the worker
+share a resource because the host owns the worker's private IPC binding. PostgreSQL and OpenSearch
+are listed with their existing endpoints. The `dev:infra` task owns those containers and their storage.
+
+Ctrl-C or `go-task dev:aspire:stop` stops the managed application processes. It leaves database,
+index, media, and development identity data in their existing storage. AppHost dashboard runs are
+stored under `.temp/local-stack/aspire/managed-runs/` for later inspection through the run selector.
+Aspire retains up to ten unpinned runs. Pin a run to keep it beyond that limit.
+`go-task dev:reset` is the separate destructive development data reset.
+
 ## Local request traces
 
 Use `go-task dev:telemetry` to run the same stack with a standalone Aspire Dashboard at
@@ -50,8 +68,11 @@ spans for PostgreSQL queries and OpenSearch requests. On `POST /v1/subjects:sear
 and trace correlation. Request payloads, SQL text and parameters, headers, and URLs with query
 strings are excluded from the exported data.
 
-Stopping the dev processes leaves the dashboard running for inspection across app restarts.
-`go-task dev:telemetry:stop` stops the dashboard and discards its current telemetry.
+The managed Dashboard collects the same Kernel traces and request logs. In standalone mode, stopping
+the dev processes leaves the Dashboard running for inspection across app restarts.
+`go-task dev:telemetry:stop` stops its container. Aspire resumes telemetry from the named Docker
+volume on the next start. A Dashboard already running with the earlier temporary storage settings
+requires a telemetry export before its first stop or replacement.
 
 OpenSearch uses the pinned image in `services/kernel/db/search/opensearch/Dockerfile`, including `analysis-icu`.
 The `cjk_bigram_v2` analyzer requires ICU normalization and Traditional/Simplified Chinese and kana transforms;

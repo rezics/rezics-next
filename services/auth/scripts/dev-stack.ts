@@ -1298,6 +1298,7 @@ async function serveHost() {
   const composition = await assemble();
   let native: ReturnType<typeof loopbackServe> | undefined;
   let kernel: ReturnType<typeof loopbackServe> | undefined;
+  let workerReady = false;
   let stopping: Promise<void> | undefined;
   const close = () =>
     (stopping ??= Promise.resolve().then(async () => {
@@ -1322,7 +1323,8 @@ async function serveHost() {
   try {
     if (!ordinaryAuthFixture) {
       const person = await phase('auth-persona', provisionPersona(composition));
-      if (!firstPublicWebWalk()) printPersona(composition.keys, person.accountId);
+      if (!firstPublicWebWalk() && process.env.REZICS_ASPIRE_MANAGED !== '1')
+        printPersona(composition.keys, person.accountId);
     }
     const observeRevocation = ordinaryAuthFixture
       ? (await import('../src/website.ts')).observeWebsiteRevocation
@@ -1334,6 +1336,8 @@ async function serveHost() {
     if (stopping) throw new Error('Native Auth/Work host stopped during startup');
     native = loopbackServe(localPort(origins.native), async (request) => {
       const { pathname } = new URL(request.url);
+      if (pathname === '/_local/health' && request.method === 'GET')
+        return new Response(null, { status: workerReady && !stopping ? 200 : 503 });
       if (pathname.startsWith('/_local/media/') && media) return media(request);
       if (pathname === '/local-turnstile.js')
         return new Response(widgetScript, { headers: { 'content-type': 'text/javascript' } });
@@ -1358,6 +1362,7 @@ async function serveHost() {
     // Deferred account journeys share this Kernel HTTP composition and the same owned Work child.
     if (process.env.REZICS_WALK_DEFER_FRONTENDS === '1')
       kernel = loopbackServe(localPort(origins.kernel), (request) => composition.kernel.fetch(request));
+    workerReady = true;
     console.info('Worker ready');
     console.log(`Native Auth: ${origins.native} (issuer ${origins.issuer})`);
     if (kernel) console.log(`Kernel: ${origins.kernel}`);
@@ -1451,6 +1456,14 @@ async function currentFrontendInputs(): Promise<FrontendInputs> {
     kernelEnvironment: kernel,
     website: await developmentWebsiteConfiguration(kernel),
     keys: await developmentKeys(),
+  };
+}
+
+export async function managedFrontendBindings() {
+  const inputs = await currentFrontendInputs();
+  return {
+    pages: developmentFrontendBindings('pages', inputs),
+    web: developmentFrontendBindings('web', inputs),
   };
 }
 
@@ -1573,15 +1586,22 @@ async function launch(action: 'pages' | 'web', args: string[]) {
     throw new Error('Catalogue Web build requires an admitted catalogue walk');
   const memory = observe && admitted;
   if (memory) logWebStartupMemory('declarations-before', 'webPreparer');
-  const launch = await resolveFrontendProcess(action, args, admitted);
+  const managedBindings = process.env.REZICS_ASPIRE_FRONTEND_BINDINGS;
+  const launch = managedBindings
+    ? frontendProcess(action, args, process.env, JSON.parse(await readFile(managedBindings, 'utf8'))[action])
+    : await resolveFrontendProcess(action, args, admitted);
   delete launch.environment[webStartupMemoryAdmitted];
   if (memory) {
     logWebStartupMemory('declarations-after', 'webPreparer');
     launch.environment[webStartupMemoryAdmitted] = '1';
   }
-  const child = Bun.spawn(launch.command, {
+  await runDevelopmentProcess(launch.command, launch.environment);
+}
+
+async function runDevelopmentProcess(command: string[], env: NodeJS.ProcessEnv) {
+  const child = Bun.spawn(command, {
     cwd: root,
-    env: launch.environment,
+    env,
     stdin: 'inherit',
     stdout: 'inherit',
     stderr: 'inherit',
@@ -1595,6 +1615,12 @@ async function launch(action: 'pages' | 'web', args: string[]) {
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
   }
+}
+
+async function launchManagedKernel() {
+  const env = { ...process.env, ...(await kernelEnvironment()), ...developmentKernelBindings() };
+  Object.assign(env, await prepareDevelopmentNative(env));
+  await runDevelopmentProcess(stackStartPlan(env, origins).kernel, env);
 }
 
 /** Walk stacks skip `--watch` and can omit Vite until the child starts mounted pages. */
@@ -2198,6 +2224,7 @@ if (import.meta.main) {
         process.exitCode = 1;
       }
     } else if (action === 'pages' || action === 'web') await launch(action, process.argv.slice(3));
+    else if (action === 'kernel') await launchManagedKernel();
     else if (action === 'start') await start();
     else if (action === 'walk') {
       const rest = process.argv.slice(3);
@@ -2210,7 +2237,7 @@ if (import.meta.main) {
       }
       // The walk has settled its resources before returning the child status.
       process.exit(await runWalk(rest[0] === '--' ? rest.slice(1) : rest));
-    } else throw new Error('Use setup, start, host, pages, web, persona or walk');
+    } else throw new Error('Use setup, start, host, kernel, pages, web, persona or walk');
   } catch (error) {
     console.error(error);
     process.exit(1);

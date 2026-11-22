@@ -5,9 +5,17 @@ services:
       - '127.0.0.1:18888:18888'
       - '127.0.0.1:4318:18890'
     environment:
+      ASPIRE_DASHBOARD_APPLICATION_NAME: rezics-next-standalone
+      ASPIRE_DASHBOARD_DATA_DIRECTORY: /home/app/dashboard-data
+      ASPIRE_DASHBOARD_PERSISTENCE_MODE: Resume
       Dashboard__Frontend__AuthMode: BrowserToken
       Dashboard__Frontend__BrowserToken: ${REZICS_ASPIRE_BROWSER_TOKEN:?}
       Dashboard__Api__AuthMode: ApiKey
       Dashboard__Api__PrimaryApiKey: ${REZICS_ASPIRE_API_KEY:?}
       Dashboard__Otlp__AuthMode: ApiKey
       Dashboard__Otlp__PrimaryApiKey: ${REZICS_ASPIRE_OTLP_KEY:?}
+    volumes:
+      - dashboard-data:/home/app
+
+volumes:
+  dashboard-data:

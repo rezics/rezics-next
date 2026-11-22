@@ -30,8 +30,15 @@ export function kernelTelemetryEnabled(): boolean {
 export async function startKernelTelemetry(env: NodeJS.ProcessEnv = process.env) {
   if (env.REZICS_KERNEL_TELEMETRY !== '1') return undefined;
   const target = new URL(env.OTEL_EXPORTER_OTLP_ENDPOINT ?? 'http://127.0.0.1:4318');
-  const key = env.REZICS_ASPIRE_OTLP_KEY;
-  if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || target.username || target.password || !key)
+  const header = /(?:^|,)\s*x-otlp-api-key\s*=\s*([^,]+?)\s*(?:,|$)/i.exec(env.OTEL_EXPORTER_OTLP_HEADERS ?? '');
+  const key = env.REZICS_ASPIRE_OTLP_KEY ?? (header?.[1] && decodeURIComponent(header[1]));
+  if (
+    target.protocol !== 'http:' ||
+    !['127.0.0.1', 'localhost'].includes(target.hostname) ||
+    target.username ||
+    target.password ||
+    !key
+  )
     throw new Error('Kernel development telemetry requires a loopback HTTP endpoint and an OTLP API key');
 
   const [
