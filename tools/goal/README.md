@@ -3415,9 +3415,10 @@ repeat; pending or infrastructure results retain the normal interval. A round al
 to skip. Heads that arrive during a round are coalesced into the next round, so intermediate heads are not queued. Each
 round starts with the repository boot smoke named in `bootSmoke.tests` (Kernel and Web client-graph tests by default;
 a missing file is skipped until it lands), then runs at most three selected checks at once. The first round and any
-range above `policy.verifier.maxSelectionCommits` run the complete configured test set. Other rounds use the shared
-changed-path selection from the previous round head. Work that does not start before
-`policy.verifier.roundDeadlineMs` is carried into the next round.
+range above `policy.verifier.maxSelectionCommits` run the complete configured test set. Other rounds select affected
+and sibling tests from paths touched since the previous round head and run the landed acceptance checks, even if
+later commits restore the original tree. Workspace typecheck scope comes from the difference between the two heads.
+Work that does not start before `policy.verifier.roundDeadlineMs` is carried into the next round.
 
 Checks report only their captured head result; there is no baseline rerun or failure bisection. Every stable failure
 is recorded once per test file and head with its assertions. The verifier sends one urgent repair containing all

@@ -24,7 +24,13 @@ import {
   verifyDev,
   type TestFailureRepair,
 } from './dev-verifier.ts';
-import { placeBootSmokeCheck, placeInWorkspaceChecks, trackedFilesAt } from './dev-verifier-plan.ts';
+import {
+  createVerifierChecks,
+  placeBootSmokeCheck,
+  placeInWorkspaceChecks,
+  projectVerifierLandings,
+  trackedFilesAt,
+} from './dev-verifier-plan.ts';
 import type { DevVerifierRun, Settings, Task } from './types.ts';
 
 const roots: string[] = [];
@@ -442,6 +448,30 @@ test('a due round selects changes since the last round head and skips intermedia
     fullSuite: false,
   });
   expect(devVerificationState(root).behind).toBe(0);
+});
+
+test('a reverted tree still selects touched and landed acceptance checks without widening compiler scope', () => {
+  const root = repo();
+  const source = 'scripts/base.ts';
+  const sibling = 'scripts/base.test.ts';
+  commit(root, source, 'export const base = true;\n', 'add existing source');
+  const base = commit(root, sibling, 'test("base", () => {});\n', 'add existing sibling test');
+  const fixed = commit(root, source, 'export const base = false;\n', 'fix the source');
+  const target = commit(root, source, 'export const base = true;\n', 'reintroduce the old source');
+  const { store, settings } = setup(root, [landedTask(base, fixed, 'base-fix')]);
+  settings.verifierChecks = [{ paths: [source], command: ['script-check'] }];
+  settings.siblingTests = { command: ['bun', 'test'] };
+
+  expect(git(root, 'diff', '--name-only', base, target)).toBe('');
+  const checks = createVerifierChecks(settings, projectVerifierLandings(root, store, base, target));
+  expect(checks).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ command: ['env', 'TYPECHECK_CHANGED=', 'bun', 'scripts/typecheck.ts'] }),
+      expect.objectContaining({ command: ['script-check'] }),
+      expect.objectContaining({ closure: [sibling] }),
+      expect.objectContaining({ taskId: 'base-fix', command: ['acceptance', 'base-fix'] }),
+    ]),
+  );
 });
 
 test('dependency setup infrastructure is unknown but still advances the captured head', async () => {
@@ -1072,14 +1102,18 @@ test('routed result identity includes the effective Web file and captured candid
   };
   const one = check('tests/one.test.ts');
   const sameSelection = selectionIdentity([one]);
-  const oldSignature = createHash('sha256').update(JSON.stringify({
-    version: 4,
-    index: one.index,
-    command: one.command,
-    closure: [...one.closure].sort(),
-    taskId: null,
-    cwd: one.cwd,
-  })).digest('hex');
+  const oldSignature = createHash('sha256')
+    .update(
+      JSON.stringify({
+        version: 4,
+        index: one.index,
+        command: one.command,
+        closure: [...one.closure].sort(),
+        taskId: null,
+        cwd: one.cwd,
+      }),
+    )
+    .digest('hex');
   expect(one.signature).not.toBe(oldSignature);
   const key = runCacheKey(ctx.settings, 'a'.repeat(40), one, sameSelection);
 

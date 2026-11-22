@@ -672,20 +672,21 @@ export function createVerifierChecks(
 ): DevVerifierCheck[] {
   const checkout = settings.mainCheckout;
   const files = changedFiles(checkout, history.interval.base, history.interval.target);
-  if (!files.length) return [];
+  const touched = [...new Set([...files, ...filesInCommits(history.interval, history.interval.commits)])];
+  if (!touched.length && !history.tasks.length) return [];
   const typecheck = ['bun', 'scripts/typecheck.ts'];
   const checks: Check[] = [
     { command: ['env', `TYPECHECK_CHANGED=${files.join('\n')}`, ...typecheck], closure: ['**'] },
   ];
   for (const affected of selectAffectedChecks(
-    files,
+    touched,
     settings.verifierChecks ?? settings.affectedTests ?? [],
     settings.policy?.brief,
   ))
     checks.push({ command: [...affected.command], closure: [...affected.paths] });
   const tracked = trackedFilesAt(checkout, candidate);
   if (settings.siblingTests) {
-    const nonSpecFiles = files.filter((file) => !file.startsWith('spec/') && !file.startsWith('specs/'));
+    const nonSpecFiles = touched.filter((file) => !file.startsWith('spec/') && !file.startsWith('specs/'));
     const groups = new Map<string, string[]>();
     for (const file of siblingTestFilesAtCommit(nonSpecFiles, tracked).filter((path) => !excludeTests.includes(path))) {
       const workspace = bunWorkspace(file, tracked) ?? '';
