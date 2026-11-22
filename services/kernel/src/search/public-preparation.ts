@@ -340,7 +340,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
               const inline = mixed && progress && mayContinue(true);
               const successor = await store.advance(
                 record,
-                outcome.status === 'settled' ? null : record.locator,
+                outcome.status === 'settled' || outcome.status === 'retired' ? null : record.locator,
                 progress ? 0 : 1000,
                 context.deadline,
                 inline,

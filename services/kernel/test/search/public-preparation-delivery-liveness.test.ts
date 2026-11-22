@@ -210,6 +210,22 @@ test('due discovery schedules a legacy maintenance repair on workflows under the
   expect(await store.claim(id, revision, Date.now() + 30_000)).toBeNull();
 });
 
+test('a retired physical generation ends the retained repair delivery', async () => {
+  const owner = prefix();
+  const store = createPublicPreparationStore(pool, work, owner);
+  const job = repairJob();
+  const id = track(await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 60_000));
+  const { revision } = (await read(owner, id))!;
+  const runtime = preparation(owner, async () => ({ status: 'retired' }));
+  try {
+    await runtime.run(id, revision);
+    expect(await read(owner, id)).toBeNull();
+    expect(await store.claim(id, revision, Date.now() + 30_000)).toBeNull();
+  } finally {
+    await runtime.stop();
+  }
+});
+
 test('due discovery recovers a ready enrollment successor after an interrupted delivery', async () => {
   const owner = prefix();
   const store = createPublicPreparationStore(pool, work, owner);

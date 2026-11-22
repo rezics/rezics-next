@@ -67,7 +67,7 @@ export function readDiscoveryScope(pool: Pool, prefix: string, deadline: number,
       ? "g.state IN ('active','ready','reconciling','populating','replaying')"
       : generation === undefined
         ? "g.state='active'"
-        : "g.generation=$2 AND g.state IN ('populating','replaying','reconciling','ready','active','retiring')";
+        : "g.generation=$2 AND g.state IN ('populating','replaying','reconciling','ready','active','retiring','retired')";
   return withBoundedReadConnection(
     pool,
     deadline,

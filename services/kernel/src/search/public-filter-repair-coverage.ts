@@ -1,4 +1,4 @@
-import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
+import type { DiscoveryFilterDocument } from '@rezics/filter';
 import type { PublicFilterProjectionRecord } from '../semantic/public-filter-source-contract.ts';
 import type { PublicCanonicalCaptureInput } from './public-filter-consumer-contract.ts';
 
@@ -7,6 +7,13 @@ export type RepairCoverageScope = Readonly<{
   subjectPublication: boolean;
   mixedPreparation: boolean;
 }>;
+
+function usesOnlyTypes(filter: DiscoveryFilterDocument): boolean {
+  if ('and' in filter) return filter.and.every(usesOnlyTypes);
+  if ('or' in filter) return filter.or.every(usesOnlyTypes);
+  if ('not' in filter) return usesOnlyTypes(filter.not);
+  return 'kind' in filter || 'type' in filter;
+}
 
 /** A complete Source projection can dispatch keyed repair when its capture needs no scalar statement match. */
 export function hasDispatchableRepairCoverage(
@@ -21,17 +28,10 @@ export function hasDispatchableRepairCoverage(
       mixedPreparation &&
       capture.representation === 'discovery-v1' &&
       capture.comparator === 'mixed-public-v1' &&
-      capture.sort === 'name' &&
-      capture.text === undefined &&
       capture.textField === undefined &&
       capture.creditQualifiers === undefined &&
-      capture.query === undefined &&
-      capture.boost === undefined &&
       capture.after === undefined &&
-      filter !== undefined &&
-      'kind' in filter &&
-      filter.kind.in.length === BOOK_CATALOGUE_TYPES.length &&
-      BOOK_CATALOGUE_TYPES.every((kind) => filter.kind.in.includes(kind))
+      (filter === undefined || usesOnlyTypes(filter))
     );
   }
   return (

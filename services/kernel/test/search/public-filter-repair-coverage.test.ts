@@ -49,11 +49,16 @@ test('complete mixed Home repair dispatches with the retained 17 unresolved proj
   expect(hasDispatchableRepairCoverage(records, scope)).toBe(true);
   expect(hasDispatchableRepairCoverage(records, { ...scope, mixedPreparation: false })).toBe(false);
   for (const change of [
-    { filterDocument: { kind: { in: ['schema:Book', 'schema:Book', 'bf:Instance'] } } },
-    { filterDocument: { kind: { in: ['schema:Book', 'schema:BookSeries', 'account'] } } },
     { filterDocument: { not: filterDocument } },
+    { filterDocument: { type: { in: ['schema:Movie'] } }, sort: 'id' },
+    { filterDocument: undefined, sort: 'relevance', text: { kind: 'term', value: 'CLANNAD' }, boost: 'CLANNAD' },
+  ] satisfies Partial<DiscoveryConsumerCaptureInput>[]) {
+    expect(hasDispatchableRepairCoverage(records, { ...scope, capture: { ...capture, ...change } })).toBe(true);
+  }
+  for (const change of [
     { filterDocument: { and: [filterDocument, { statement: { property: 'schema:author', in: ['author'] } }] } },
-    { text: { kind: 'term', value: 'Book' } },
+    { filterDocument: { not: { statement: { property: 'schema:author', in: ['author'] } } } },
+    { text: { kind: 'term', value: 'Author' }, textField: 'credited_creator' },
   ] satisfies Partial<DiscoveryConsumerCaptureInput>[]) {
     expect(hasDispatchableRepairCoverage(records, { ...scope, capture: { ...capture, ...change } })).toBe(false);
   }

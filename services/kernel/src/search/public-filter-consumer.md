@@ -44,11 +44,11 @@ records remain in native execution custody. Only Source settle can certify its o
 actual Search custody for the old cut/execution; a refresh, callback or successful write cannot publish an ACK.
 Settled repair is a maintenance diagnostic; changed-since-start continues to block disclosure of the old
 execution through query/status. Complete Source projections with unresolved scalar facts can reach the native
-writer for the retained unfiltered Subject ID publication and for mixed repair preparation of the name-ordered
-Home capture over the exact positive Book, Book Series and Edition kind set. These captures have no scalar
-statement predicate. The native writer uses its own current Source read and exact winner proof. Unresolved
-facts remain `not_proven` for matcher coverage, including under negation. Partial builds and unresolved owner
-work cannot authorize a replacement.
+writer for the retained unfiltered Subject ID publication and for mixed population preparation restricted to
+type, kind and ordinary catalogue text. These captures need neither scalar statement nor credited creator
+matches. The native writer uses its own current Source read and exact winner proof. Unresolved facts remain
+`not_proven` for matcher coverage, including under negation. Partial builds and unresolved owner work cannot
+authorize a replacement.
 
 Lifecycle close barriers and native leases belong to custody. Factory close drains admitted work and closes
 only PITs it owns, leaving supplied pools, engine and Source open. Closed or uncertain observations do not

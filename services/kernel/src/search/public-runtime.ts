@@ -116,7 +116,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
   repair(
     job: PublicFilterConsumerJob,
     context: PublicFilterConsumerContext,
-  ): ReturnType<PublicFilterConsumerOperations['repairStep']>;
+  ): Promise<Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>> | { status: 'retired' }>;
   releaseExhausted(
     operations: PublicFilterConsumerOperations,
     queried: PublicFilterQueriedObservation,
@@ -778,8 +778,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return track(async () => {
         checkDeadline(context);
         const digest = job.consumer.meaningDigest;
-        const release = digest === null ? null : (await requestMeaning(context, digest))?.release;
-        if (!release || digest === null) notReady();
+        if (digest === null) notReady();
         // The job only locates producer state. Native repair resolves incarnation, definition and grant again.
         if (job.consumer.physicalTarget.startsWith(`${config.prefix}discovery-g`)) {
           const generation = Number(job.consumer.physicalTarget.slice(`${config.prefix}discovery-g`.length));
@@ -791,6 +790,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             notReady();
           const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, generation);
           if (!scope || job.consumer.incarnation !== scope.uuid) notReady();
+          if (scope.state === 'retired') return { status: 'retired' as const };
+          const release = (await requestMeaning(context, digest))?.release;
+          if (!release) notReady();
           const producers = config.discoveryProducers;
           const owners = producers && (await resolveDiscoveryOwnerAdapters(producers, scope.metadataKinds));
           const registry = await nativeDiscoveryRegistry(
@@ -817,6 +819,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             await operations.close();
           }
         }
+        const release = (await requestMeaning(context, digest))?.release;
+        if (!release) notReady();
         return (await subjectOperations(job.consumer.physicalTarget, { digest, release }, context)).repairStep(
           job,
           context,
