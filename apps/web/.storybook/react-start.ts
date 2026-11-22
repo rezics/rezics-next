@@ -139,6 +139,11 @@ export function getRequestHeader(name: string): string | null {
   return requestForStory().headers.get(name);
 }
 
+// Browser stories have no HTTP response to read or mutate.
+export function getResponseHeader(_name: string): undefined {
+  return undefined;
+}
+
 export function setResponseHeader(_name: string, _value: string): void {}
 
 export function setResponseStatus(_status: number, _statusText?: string): void {}
