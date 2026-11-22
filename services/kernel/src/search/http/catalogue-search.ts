@@ -5,6 +5,7 @@ import { ProblemError } from '../../http/problem-error.ts';
 import { accessCheck, type Access, type AccessCheck, type Actor, type Resource } from '../../request/access.ts';
 import { GLOBAL_CONTEXT, type activeRelease } from '../../semantic/definitions.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
+import { hasPublicBookSearchShape } from '../request.ts';
 import type { PublicSearchReadContext, SearchRequest, SearchServiceContract } from '../service-contract.ts';
 import { createCatalogueResponseAdapter, type SearchHttpResponse } from './catalogue.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
@@ -23,15 +24,24 @@ export async function executeCatalogueSearch(input: {
   context: Omit<PublicSearchReadContext, 'complete'>;
 }): Promise<SearchHttpResponse> {
   const { search, body, actor, active, catalogue, context } = input;
+  const authority = context.scope ? { access: context.scope.access, actor } : undefined;
   let completed: SearchHttpResponse | undefined;
   await searchHttpExecute(body, () =>
     search.search(searchHttpPrincipal(actor), body, input.now, active, {
       ...context,
+      ...(actor.kind === 'account' && hasPublicBookSearchShape(body)
+        ? {
+            bookViewer: {
+              actor,
+              readAllowed: (ids, deadline) => catalogue.readAllowedSubjects(ids, deadline, input.authorize, authority),
+            },
+          }
+        : {}),
       async complete(page) {
         completed = catalogue.publicBases(
           await catalogue.fill(page, input.authorize, body.languages, active, {
             deadline: context.deadline,
-            ...(context.scope ? { authority: { access: context.scope.access, actor } } : {}),
+            ...(authority ? { authority } : {}),
             ...(context.bookPage ? { bookPage: context.bookPage } : {}),
           }),
           body.languages ?? [],

@@ -1357,6 +1357,17 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         return evaluation.values;
       };
       let canonicalIds: Awaited<ReturnType<typeof resolveCanonicalKeyset<IndexedSubject>>> | undefined;
+      const viewer = readContext?.bookViewer;
+      async function checkBookViewer(checked: ReadonlyMap<NativeSearchHit, IndexedSubject>) {
+        if (!viewer || !checked.size) return checked;
+        const allowed = await sourceRequest(() =>
+          viewer.readAllowed(
+            [...checked.values()].map(({ id }) => id),
+            deadline,
+          ),
+        );
+        return new Map([...checked].filter(([, { id }]) => allowed.get(id) === true));
+      }
       const checkCandidates = async (hits: readonly NativeSearchHit[]) => {
         if (bookPage && admitted && 'type' in admitted && !hitOptions.descriptions && !hitOptions.properties) {
           const batch = composedBookCandidates({
@@ -1371,8 +1382,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             const { canonical, checked } = await sourceRequest(() => batch);
             if (canonical.status !== 'ready') throw indexNotReady();
             canonicalIds = canonical;
-            for (const [hit, subject] of checked) evidenceById.set(subject.id, hit.engineEvidence);
-            return checked;
+            const readable = await checkBookViewer(checked);
+            for (const [hit, subject] of readable) evidenceById.set(subject.id, hit.engineEvidence);
+            return readable;
           }
         }
         sourcePositions.clear();
@@ -1426,10 +1438,11 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           const subject = subjects.get(hit);
           if (!subject || !canonical.accepted.has(subject)) continue;
           checked.set(hit, subject);
-          evidenceById.set(subject.id, hit.engineEvidence);
         }
         canonicalIds = canonical;
-        return checked;
+        const readable = await checkBookViewer(checked);
+        for (const [hit, subject] of readable) evidenceById.set(subject.id, hit.engineEvidence);
+        return readable;
       };
       if (
         scope &&
@@ -1811,6 +1824,15 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (scope && preparedScope && shown.length) {
           const finalValues = await evaluateScope(shown.map((subject) => subject.id));
           if (finalValues.some((value) => value !== true)) throw new ProblemError('search_restart_required');
+        }
+        if (viewer && shown.length) {
+          const allowed = await sourceRequest(() =>
+            viewer.readAllowed(
+              shown.map(({ id }) => id),
+              deadline,
+            ),
+          );
+          if (shown.some(({ id }) => allowed.get(id) !== true)) throw new ProblemError('search_restart_required');
         }
         const assertAlias = async () => {
           if ((await indexRequest(freshAliasGeneration)) !== generation)
@@ -2276,9 +2298,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const admitted = requestPlanner.admit(owned);
       if (!admitted.text || !isBasicSearchText(admitted.text)) return search(principal, owned, now, active, bounded);
       const time = now ?? clock().getTime();
+      const publicKey = [active.digest, active.head ?? null, owned] as const;
+      // A cohort shares the selected page, so every signed reader needs the same resource authority.
+      const key = bounded.bookViewer ? [...publicKey, bounded.bookViewer.actor] : publicKey;
       return permits.wait(() =>
         bookReads(
-          canonicalize([active.digest, active.head ?? null, owned])!,
+          canonicalize(key)!,
           {
             principal,
             now: time,

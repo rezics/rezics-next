@@ -1,3 +1,4 @@
+import { withBoundedReadOnlyTransaction } from '../../database/pool.ts';
 import { composedBookSummaries } from '../composed-book-reads.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { SearchFreshnessSchema } from '../search-context.ts';
@@ -159,6 +160,53 @@ async function completeCatalogue<T>(deadline: number | undefined, read: (deadlin
 export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool; routeKey: Uint8Array }) {
   const readActiveRelease = (deadline: number) => boundedActiveRelease(pool, deadline, catalogueExpired);
 
+  async function prepareSubjectReads(authority: { access: Access; actor: Actor }, deadline: number) {
+    const decisions = await prepareReadDecisions(authority.access, {
+      actor: authority.actor,
+      actions: new Set(['subject:read']),
+      context: { pool, deadline },
+    });
+    const eligibility = relatedReadDecisionEligibility();
+    return async (client: Parameters<typeof decisions.decide>[0], ids: readonly string[]) => {
+      const allowed = new Map<string, boolean>();
+      for (let offset = 0; offset < ids.length; offset += 200) {
+        const batch = ids.slice(offset, offset + 200);
+        const read = await decisions.decide(client, {
+          action: 'subject:read',
+          resourceType: 'semantic.subject',
+          ids: batch,
+          eligibility,
+        });
+        for (const id of batch) allowed.set(id, read[id]?.allowed === true);
+      }
+      return allowed;
+    };
+  }
+
+  async function readAllowedSubjects(
+    ids: readonly string[],
+    deadline: number,
+    authorize: (resource: Resource) => Promise<AccessCheck>,
+    authority?: { access: Access; actor: Actor },
+  ): Promise<ReadonlyMap<string, boolean>> {
+    const keys = [...new Set(ids)];
+    if (authority?.access.prepareReadDecisions) {
+      const read = await prepareSubjectReads(authority, deadline);
+      return withBoundedReadOnlyTransaction(pool, deadline, (client) => read(client, keys));
+    }
+    const checks: [string, AccessCheck][] = [];
+    for (const id of keys) {
+      const route = routeOf(id)!;
+      const resource = { route, id };
+      checks.push([id, await authorize({ ...resource, eligibility: relatedReadEligibility(resource, keys) })]);
+    }
+    return withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
+      const allowed = new Map<string, boolean>();
+      for (const [id, check] of checks) allowed.set(id, await check(client));
+      return allowed;
+    });
+  }
+
   async function fill<T extends { subjects: { id: string; type: string; labels: Record<string, string> }[] }>(
     page: T,
     authorize: (resource: Resource) => Promise<AccessCheck>,
@@ -176,28 +224,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
         const authority = options.authority;
         // Prepare request authority once per summary attempt and verify the selected IDs on its snapshot.
         const prepareBatch = authority?.access.prepareReadDecisions
-          ? async () => {
-              const decisions = await prepareReadDecisions(authority.access, {
-                actor: authority.actor,
-                actions: new Set(['subject:read']),
-                context: { pool, deadline },
-              });
-              const eligibility = relatedReadDecisionEligibility();
-              return async (client: Parameters<typeof decisions.decide>[0], ids: readonly string[]) => {
-                const allowed = new Map<string, boolean>();
-                for (let offset = 0; offset < ids.length; offset += 200) {
-                  const batch = ids.slice(offset, offset + 200);
-                  const read = await decisions.decide(client, {
-                    action: 'subject:read',
-                    resourceType: 'semantic.subject',
-                    ids: batch,
-                    eligibility,
-                  });
-                  for (const id of batch) allowed.set(id, read[id]?.allowed === true);
-                }
-                return allowed;
-              };
-            }
+          ? () => prepareSubjectReads(authority, deadline)
           : undefined;
         return readSubjectSummaries(
           {
@@ -294,7 +321,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
     });
   }
 
-  return { fill, publicBases, renderSelected };
+  return { fill, publicBases, readAllowedSubjects, renderSelected };
 }
 
 /** Stored selected A identities become catalogue shells; a later working B is not in this list. */

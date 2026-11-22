@@ -95,6 +95,10 @@ export type PublicSearchReadContext = Readonly<{
   bookPage?: BookPagePublication;
   /** The admitted HTTP reader can park while the public rank or other readers' summaries run. */
   bookAdmission?: { wait: AdmissionYield; run<T>(work: (wait: AdmissionYield) => Promise<T>): Promise<T> };
+  bookViewer?: Readonly<{
+    actor: AccountActor;
+    readAllowed(ids: readonly string[], deadline: number): Promise<ReadonlyMap<string, boolean>>;
+  }>;
   deadline: number;
   /** The verified request context used only by the service-bound native Scope. */
   scope?: LeafOptions;

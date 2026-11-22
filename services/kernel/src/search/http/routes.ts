@@ -287,7 +287,11 @@ export function searchRoutes<App>(
               { pointer: body.textField === undefined ? '/creditQualifiers' : '/textField', code: 'unsupported' },
             ],
           });
-        if (body.population !== undefined || body.representation === 'discovery-v1')
+        if (
+          body.population !== undefined ||
+          body.representation === 'discovery-v1' ||
+          (actor.kind === 'account' && hasPublicBookSearchShape(nativeBody))
+        )
           set.headers['cache-control'] = 'private, no-store';
         if (body.representation === 'discovery-v1' && body.population !== undefined)
           throw new ProblemError('unsupported_query', { errors: [{ pointer: '/population', code: 'unsupported' }] });
