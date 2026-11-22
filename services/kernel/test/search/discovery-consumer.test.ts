@@ -175,6 +175,7 @@ test('mixed confidential cursors retain the actual observation and bind request,
     after: candidate.sort,
     queried: {
       consumer: {
+        catalogue: null,
         physicalTarget: candidate.index,
         incarnation: 'native-uuid-fixture',
         consumerGeneration: '1',
@@ -192,6 +193,14 @@ test('mixed confidential cursors retain the actual observation and bind request,
   };
   const token = await encodeDiscoveryCursor(ring, binding, state, 1000);
   expect(await decodeDiscoveryCursor(ring, binding, token, 1001)).toEqual({ ok: true, state });
+  const { catalogue: _catalogue, ...legacyConsumer } = state.queried.consumer;
+  const legacy = await encodeDiscoveryCursor(
+    ring,
+    binding,
+    { ...state, queried: { ...state.queried, consumer: legacyConsumer } },
+    1000,
+  );
+  expect(await decodeDiscoveryCursor(ring, binding, legacy, 1001)).toEqual({ ok: false, reason: 'expired' });
   expect(token).not.toContain(id);
   for (const changed of [
     { ...binding, principal: `account:${id}` },
