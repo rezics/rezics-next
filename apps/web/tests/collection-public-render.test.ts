@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { dehydrate, QueryClient } from '@tanstack/react-query';
 import { isNotFound } from '@tanstack/react-router';
@@ -136,13 +136,15 @@ test('signed-in public browsing still uses anonymous membership; private navigat
   for (const visibility of ['public', 'private'] as const) {
     const { client, calls } = source(visibility);
     const page = await loadEditableCollectionPage(client, privateRequest(), sessionEnv(), { id: header.id }, 'session');
-    // Two data reads plus the landed exact-resource native action projection; no per-member requests.
-    expect(calls).toHaveLength(3);
-    expect(calls.filter((call) => call.path.includes('/collections/'))).toHaveLength(2);
-    expect(calls[2]!.path).toBe('/v1/viewerActions');
-    expect(calls[2]!.authorization).toBe('Bearer private-token');
-    expect(calls[0]!.authorization).toBe('Bearer private-token');
-    expect(calls[1]!.authorization).toBe(visibility === 'private' ? 'Bearer private-token' : null);
+    const collection = `/v1/collections/${header.id}`;
+    const credential = 'Bearer private-token';
+    // Public browsing admits the anonymous page, then attaches optional viewer facts from one private read.
+    expect(calls.map(({ path, authorization }) => [path, authorization])).toEqual([
+      [collection, credential],
+      [`${collection}/members`, visibility === 'private' ? credential : null],
+      ['/v1/viewerActions', credential],
+      ...(visibility === 'public' ? [[`${collection}/members`, credential]] : []),
+    ]);
     expect('visibility' in page && page.visibility).toBe(visibility);
     expect(collectionRenderPolicy(page).cache).toBe('private');
   }
@@ -185,6 +187,35 @@ test('current native membership replaces removed public rows without an extra de
   expect(JSON.stringify(collectionPageHead(after, context))).not.toContain('subject-a');
   expect(calls).toHaveLength(4);
   expect(calls.every((call) => call.authorization === null)).toBe(true);
+});
+
+test('public saved Collections read only the selected membership for anonymous and signed-in viewers', async () => {
+  const published = { subjectId: 'subject-a', subject: member.subject };
+  const replacement = { subjectId: 'subject-b', subject: { ...member.subject, id: 'subject-b' } };
+  let selected = published;
+  let working = published;
+  const { client, calls } = clientFor(({ path, authorization }) => {
+    if (path.endsWith('/members')) return Response.json({ members: [authorization ? working : selected], next: null });
+    if (path === `/v1/collections/${header.id}`)
+      return Response.json({ collection: { ...header, membershipKind: 'dynamic' } });
+    return Response.json({ code: 'not_found' }, { status: 404 });
+  });
+  const expectSelected = async (id: string) => {
+    calls.length = 0;
+    for (const mode of ['anonymous', 'session'] as const) {
+      const page = await loadEditableCollectionPage(client, privateRequest(), sessionEnv(), { id: header.id }, mode);
+      expect(page.members.map((member) => member.subjectId)).toEqual([id]);
+    }
+    expect(calls.filter(({ path }) => path.endsWith('/members')).map(({ authorization }) => authorization)).toEqual([
+      null,
+      null,
+    ]);
+  };
+  await expectSelected('subject-a');
+  working = replacement;
+  await expectSelected('subject-a');
+  selected = replacement;
+  await expectSelected('subject-b');
 });
 
 test('unlisted, later, filtered, preparing and unavailable results cannot export a full list or claim a pending zero', async () => {
@@ -230,14 +261,21 @@ test('the public route loader stays anonymous and cache promotion needs a disclo
   const loader = Route.options.loader;
   if (typeof loader !== 'function') throw new Error('Collection route has no loader');
   const queryClient = new QueryClient();
-  // A real query cache hit lets this case exercise the route's selected credential without an RPC runtime.
-  queryClient.setQueryData(['collection-page', header.id, null, null, 'anonymous'], { id: header.id });
-  await loader({
-    params: { id: header.id },
-    deps: {},
-    context: { queryClient, credentialMode: 'session' },
-  } as Parameters<typeof loader>[0]);
-  expect(queryClient.getQueryCache().getAll()).toHaveLength(1);
+  const fetchQuery = spyOn(queryClient, 'fetchQuery').mockResolvedValue({ id: header.id });
+  try {
+    await loader({
+      params: { id: header.id },
+      deps: {},
+      context: { queryClient, credentialMode: 'session' },
+    } as Parameters<typeof loader>[0]);
+    expect(fetchQuery).toHaveBeenCalledTimes(1);
+    expect(fetchQuery.mock.calls[0]![0]).toMatchObject({
+      queryKey: ['collection-page', header.id, null, null, 'anonymous'],
+      staleTime: 0,
+    });
+  } finally {
+    fetchQuery.mockRestore();
+  }
   expect(Route.options.staticData?.sessionReread).toBeUndefined();
   const request = new Request('https://rezics.com/en/collections/collection-a', { headers: { 'if-none-match': '*' } });
   for (const policy of ['private', 'public'] as const) {
