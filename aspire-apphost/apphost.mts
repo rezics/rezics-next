@@ -40,8 +40,8 @@ async function application(name: string, role: string, origin: string, healthPat
 }
 
 // Infrastructure already belongs to dev:infra. These entries only describe its existing endpoints.
-await builder.addConnectionString('postgresql').withUrl(endpoints.postgres, 'PostgreSQL');
-await builder.addExternalService('opensearch', endpoints.search).withHttpHealthCheck('/_cluster/health');
+await builder.addConnectionString('postgresql').withConnectionProperty('Uri', endpoints.postgres);
+await builder.addExternalService('opensearch', endpoints.search).withHttpHealthCheck({ path: '/_cluster/health' });
 
 const identity = await application('native-auth-and-kernel-worker', 'host', endpoints.native, '/_local/health');
 const kernel = await application('rezics-kernel', 'kernel', endpoints.kernel, '/v1/definitions');
