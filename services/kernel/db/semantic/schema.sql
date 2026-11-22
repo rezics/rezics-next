@@ -4837,6 +4837,17 @@ WITH child AS MATERIALIZED (
       AND d.coverage_keys=child.coverage_keys AND d.dependency_keys=child.dependency_keys
       AND md5(semantic.public_filter_mixed_page_scope(d.capture)::text)=md5(child.scope::text)
       AND semantic.public_filter_mixed_page_scope(d.capture)=child.scope
+      AND EXISTS (
+        SELECT 1 FROM search.public_filter_registration r
+        JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(r.partition_no,r.id,0)
+        JOIN semantic.public_filter_repair_step seal
+          ON (seal.partition_no,seal.bootstrap,seal.execution)=(h.partition_no,h.baseline_bootstrap,h.acknowledged_execution)
+        WHERE r.partition_no=d.partition_no AND r.physical_target=$1 AND r.state='active'
+          AND md5(r.consumer)=md5(semantic.public_filter_mixed_consumer_for_definition($5,$3,d.read_definition))
+          AND r.consumer=semantic.public_filter_mixed_consumer_for_definition($5,$3,d.read_definition)
+          AND h.acknowledged_baseline=h.baseline_bootstrap AND NOT h.behind
+          AND seal.complete AND seal.ack_after=4096
+      )
     ORDER BY d.read_definition LIMIT 4
   ) compatible WHERE $4 IS NULL
   UNION ALL
@@ -4906,14 +4917,26 @@ WITH members AS (
   FROM jsonb_array_elements(value::jsonb->1) WITH ORDINALITY AS item(member,ordinal)
 ), shape AS (
   SELECT jsonb_agg(member ORDER BY ordinal) FILTER (WHERE name NOT IN ('size','pageSize')) AS scope,
+    jsonb_agg(member ORDER BY ordinal) FILTER (WHERE name NOT IN ('size','pageSize','text','query','boost')) AS term_scope,
     max(CASE WHEN scalar ~ '^[1-9][0-9]{0,2}$' AND jsonb_typeof(member #> '{1,1}')='number'
         THEN scalar::int END) FILTER (WHERE name='size') AS width,
     max(CASE WHEN scalar ~ '^[1-9][0-9]{0,2}$' AND jsonb_typeof(member #> '{1,1}')='number'
         THEN scalar::int END) FILTER (WHERE name='pageSize') AS page_size,
-    bool_or(name='representation' AND scalar='discovery-v1') AS mixed
+    bool_or(name='representation' AND scalar='discovery-v1') AS mixed,
+    bool_or(name IN ('textField','creditQualifiers') AND member->1<>'["undefined"]'::jsonb) AS qualified,
+    jsonb_object_agg(name,member->1) FILTER (WHERE name IN ('text','query','boost')) AS parts
   FROM members
+), term AS (
+  SELECT *,semantic.public_filter_native_json(parts->'text') AS input,
+    semantic.public_filter_native_json(parts->'query') AS compiled
+  FROM shape WHERE mixed AND page_size BETWEEN 1 AND 100 AND width=least(200,2*page_size+1)
 )
-SELECT scope FROM shape WHERE mixed AND page_size BETWEEN 1 AND 100 AND width=least(200,2*page_size+1)
+SELECT CASE WHEN NOT qualified AND input->>'kind'='term' AND jsonb_typeof(input->'value')='string'
+    AND compiled=jsonb_build_object('match',jsonb_build_object('search_text',
+        jsonb_build_object('_name','t0','operator','and','query',input->'value')))
+    AND (parts->'boost' IS NULL OR parts->'boost'='["undefined"]'::jsonb OR parts->'boost'->1=input->'value')
+  THEN term_scope || '[["text",["population-term"]]]'::jsonb
+  ELSE scope END FROM term
 $_$;
 
 

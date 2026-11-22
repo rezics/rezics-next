@@ -230,6 +230,41 @@ test('native mixed coverage shares pagination widths while preserving the exact 
   }
 });
 
+test('mixed term population coverage preserves filters, order, and credited search', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  try {
+    const term = (value: string) => ({
+      representation: 'discovery-v1',
+      sort: 'relevance',
+      size: 21,
+      pageSize: 10,
+      text: { kind: 'term', value },
+      boost: value,
+      query: { match: { search_text: { _name: 't0', operator: 'and', query: value } } },
+    });
+    const other = term('CHOBITS');
+    const scopes = await pool.query<{ matches: boolean }>(
+      `SELECT semantic.public_filter_mixed_page_scope($1)=semantic.public_filter_mixed_page_scope(capture) AS matches
+       FROM unnest($2::text[]) WITH ORDINALITY AS variants(capture, ordinal)
+       ORDER BY ordinal`,
+      [
+        JSON.stringify(tree(term('CLANNAD'), 'value')),
+        [
+          other,
+          { ...other, sort: 'name' },
+          { ...other, filterDocument: { kind: { in: ['schema:Book'] } } },
+          { ...other, textField: 'credited_creator' },
+          { ...other, text: { kind: 'phrase', value: 'CHOBITS' } },
+          { ...other, query: { match_none: {} } },
+        ].map((capture) => JSON.stringify(tree(capture, 'value'))),
+      ],
+    );
+    expect(scopes.rows.map(({ matches }) => matches)).toEqual([true, false, false, false, false, false]);
+  } finally {
+    await pool.end();
+  }
+});
+
 /** Drive the same bounded native preparation used by Search, retaining its original cut. */
 async function prepareSource(
   f: Awaited<ReturnType<typeof fixture>>,
