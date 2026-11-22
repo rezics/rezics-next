@@ -25,6 +25,7 @@ import type { Static } from 'typebox';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { customMethod } from '../../http/custom-method.ts';
+import { noteKernelSearchMode } from '../../telemetry.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { createApp } from '../../http/app.ts';
@@ -266,6 +267,15 @@ export function searchRoutes<App>(
       },
       async ({ body, authorize, admission, job, actor, set }) => {
         const publicBook = hasPublicBookSearchShape(body) && !requiresAdvancedSearch(body);
+        noteKernelSearchMode(
+          publicBook
+            ? 'book'
+            : body.representation === 'discovery-v1'
+              ? 'discovery'
+              : body.representation === 'release-groups-v1'
+                ? 'release-groups'
+                : 'subjects',
+        );
         if (!publicBook)
           await admitGroup({
             pool,

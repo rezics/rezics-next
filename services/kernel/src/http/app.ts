@@ -22,7 +22,8 @@ import {
 import { decodeSession, encodeSession, mergeSession, type SessionComponent } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { Admission, ADMISSION_LIMITS, type AdmissionYield } from './admission.ts';
-import { customMethodVerb } from './custom-method.ts';
+import { customMethodPath, customMethodVerb } from './custom-method.ts';
+import { kernelTelemetryEnabled, noteKernelRoute, observeKernelRequest } from '../telemetry.ts';
 import { logInternalError, PROBLEM_TYPE_BASE, ProblemError, problemResponse } from './problem.ts';
 import {
   actionCatalogue,
@@ -107,7 +108,11 @@ export function createApp({
   let catalogue: MountedRouteCatalogue;
   const matchedRoutes = new WeakMap<Request, MountedRoute | undefined>();
   const mountedFor = (request: Request, route?: string): MountedRoute | undefined => {
-    if (!matchedRoutes.has(request)) matchedRoutes.set(request, catalogue.find(request, route));
+    if (!matchedRoutes.has(request)) {
+      const mounted = catalogue.find(request, route);
+      matchedRoutes.set(request, mounted);
+      if (mounted && kernelTelemetryEnabled()) noteKernelRoute(customMethodPath(mounted.path), idFor(request));
+    }
     return matchedRoutes.get(request);
   };
   let resolvedAccess: Access | undefined;
@@ -397,7 +402,7 @@ export function createApp({
     bodyBudget ??= new IngressBodyBudget(
       (ADMISSION_LIMITS.permits + ADMISSION_LIMITS.queue) * DEFAULT_BODY_LIMIT + 2 * largest,
     );
-    return (request) => {
+    function handleTimedRequest(request: Request) {
       return withCommandTiming(() =>
         // The outer envelope is wall time. deadlineFor would inherit a leaked ALS
         // from a held sibling request and starve later commands of their budget.
@@ -434,7 +439,8 @@ export function createApp({
           return handle(request);
         }),
       );
-    };
+    }
+    return (request) => observeKernelRequest(request.method, () => handleTimedRequest(request));
   });
   return app;
 }

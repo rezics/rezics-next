@@ -14,6 +14,7 @@ import { createWriteRateStage, type WriteRateStageOptions } from './access/write
 import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './database/pool.ts';
 import type { Pool } from 'pg';
 import { createKernel } from './http/kernel.ts';
+import { startKernelTelemetry } from './telemetry.ts';
 import type { KeyRing } from './tokens/seal.ts';
 import { ConfigError, readCommerceConfig, type CommerceConfig } from './commerce/config.ts';
 import { createStripePort } from './commerce/stripe.ts';
@@ -508,15 +509,22 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
 }
 
 if (import.meta.main) {
+  let stopTelemetry: Awaited<ReturnType<typeof startKernelTelemetry>>;
   try {
-    const server = await startServer(readConfig(process.env));
+    const config = readConfig(process.env);
+    stopTelemetry = await startKernelTelemetry();
+    const server = await startServer(config);
     console.info(server.url.href);
     const stop = () => {
-      void server.stop().finally(() => process.exit(0));
+      void server
+        .stop()
+        .finally(() => stopTelemetry?.())
+        .finally(() => process.exit(0));
     };
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
   } catch (error) {
+    await stopTelemetry?.();
     if (error instanceof ConfigError) console.error(error.message);
     else console.error(error);
     process.exitCode = 1;

@@ -1,4 +1,6 @@
 import { SearchUnavailableError } from './operation-outcomes.ts';
+import type { Span } from '@opentelemetry/api';
+import { endKernelDependency, kernelTelemetryEnabled, startKernelDependency } from '../telemetry.ts';
 export { SearchUnavailableError } from './operation-outcomes.ts';
 
 // Exact physical reads only. Inventory and alias readers must retain every returned index key.
@@ -129,12 +131,13 @@ export function createOpenSearch(
   if (!Number.isSafeInteger(responseLimit) || responseLimit < 1 || responseLimit > MAX_RESPONSE_BYTES)
     throw new RangeError('OpenSearch response limit must be a positive integer at most 4 MiB');
 
-  async function send<T>(
+  async function execute<T>(
     method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'HEAD',
     path: string,
     body: string | undefined,
     contentType: string | undefined,
-    requestOptions: SearchRequestOptions = {},
+    requestOptions: SearchRequestOptions,
+    span?: Span,
   ): Promise<{ status: number; body: T }> {
     const work = requestOptions.work;
     const inputBytes = Buffer.byteLength(body ?? '', 'utf8');
@@ -177,6 +180,7 @@ export function createOpenSearch(
     let responseText: string;
     try {
       response = await fetch(target, request);
+      span?.setAttribute('http.response.status_code', response.status);
       responseText = await readResponse(response, controller, limit, work);
     } catch (error) {
       // Fetch/parser errors can carry configured credentials or response excerpts. Do not retain them as causes.
@@ -207,6 +211,37 @@ export function createOpenSearch(
     }
     if (response.status >= 400) throw new OpenSearchError(response.status, responseBody);
     return { status: response.status, body: responseBody as T };
+  }
+
+  function send<T>(
+    method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'HEAD',
+    path: string,
+    body: string | undefined,
+    contentType: string | undefined,
+    requestOptions: SearchRequestOptions = {},
+  ) {
+    if (!kernelTelemetryEnabled()) return execute<T>(method, path, body, contentType, requestOptions);
+    const operation =
+      /\/(?:_|%5F)(search|msearch|bulk|count|mget|refresh|alias|settings|pit)(?:\/|$)/i
+        .exec(path)?.[1]
+        ?.toLowerCase() ?? 'request';
+    const span = startKernelDependency(`opensearch ${operation}`, {
+      'db.system.name': 'opensearch',
+      'db.operation.name': operation,
+      'http.request.method': method,
+    });
+    const result = execute<T>(method, path, body, contentType, requestOptions, span);
+    if (!span) return result;
+    return result.then(
+      (value) => {
+        endKernelDependency(span, false);
+        return value;
+      },
+      (error: unknown) => {
+        endKernelDependency(span, true);
+        throw error;
+      },
+    );
   }
 
   return {

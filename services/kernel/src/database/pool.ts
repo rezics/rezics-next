@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg, { type Pool, type PoolClient } from 'pg';
 import { ConfigError } from '../commerce/config.ts';
+import { bindKernelTelemetry, kernelTelemetryEnabled } from '../telemetry.ts';
+import { observePostgresClient } from './telemetry.ts';
 import {
   discardBoundedReadLease,
   withBoundedReadLifetime,
@@ -62,7 +64,10 @@ export function createPool(
     },
   });
   pool.on('error', () => {});
-  pool.on('connect', (client) => client.on('error', () => {}));
+  pool.on('connect', (client) => {
+    client.on('error', () => {});
+    if (kernelTelemetryEnabled()) observePostgresClient(client);
+  });
 
   const connect = pool.connect.bind(pool) as Connect;
   (pool as Pool & { connect: Connect }).connect = ((callback?: Parameters<Connect>[0]) => {
@@ -74,7 +79,7 @@ export function createPool(
       }
       return Promise.reject(error) as never;
     }
-    return callback ? connect(callback) : connect();
+    return callback ? connect(bindKernelTelemetry(callback)) : connect();
   }) as Connect;
   return accountPoolQueries(pool);
 }

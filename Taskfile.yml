@@ -14,6 +14,19 @@ tasks:
     deps: [dev:infra]
     cmds: ['bun services/auth/scripts/dev-stack.ts start']
 
+  dev:telemetry:
+    desc: Start the loopback stack with Kernel telemetry in Aspire Dashboard
+    deps: [dev:infra]
+    cmds: ['bun scripts/dev-telemetry.ts start']
+
+  dev:telemetry:login:
+    desc: Print the local Aspire Dashboard sign-in URL
+    cmds: ['bun scripts/dev-telemetry.ts login']
+
+  dev:telemetry:stop:
+    desc: Stop the standalone local Aspire Dashboard
+    cmds: ['bun scripts/dev-telemetry.ts stop']
+
   dev:infra:
     desc: Start development PostgreSQL and OpenSearch and configure local content media
     run: once

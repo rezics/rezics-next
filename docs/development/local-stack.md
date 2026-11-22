@@ -36,6 +36,23 @@ the test imports `playwright` and `playwright/test` directly from Auth instead o
 | PostgreSQL                   | 127.0.0.1:54329        |
 | OpenSearch                   | http://127.0.0.1:59200 |
 
+## Local request traces
+
+Use `go-task dev:telemetry` to run the same stack with a standalone Aspire Dashboard at
+`http://127.0.0.1:18888`. Get the private browser sign-in URL with
+`go-task dev:telemetry:login`. The dashboard and its authenticated OTLP/HTTP receiver both
+bind to loopback. The local credentials are stored under `.temp/local-stack/aspire/`.
+
+Under **Traces**, select the `rezics-kernel` service. Each request shows its HTTP duration and child
+spans for PostgreSQL queries and OpenSearch requests. On `POST /v1/subjects:search`, the
+`rezics.search.mode` attribute distinguishes book catalogue reads from mixed Discovery.
+**Structured logs** contains one completion record per request with the status, duration,
+and trace correlation. Request payloads, SQL text and parameters, headers, and URLs with query
+strings are excluded from the exported data.
+
+Stopping the dev processes leaves the dashboard running for inspection across app restarts.
+`go-task dev:telemetry:stop` stops the dashboard and discards its current telemetry.
+
 OpenSearch uses the pinned image in `services/kernel/db/search/opensearch/Dockerfile`, including `analysis-icu`.
 The `cjk_bigram_v2` analyzer requires ICU normalization and Traditional/Simplified Chinese and kana transforms;
 the upstream image alone does not supply them. Inspect the configured node's `/_cat/plugins?format=json`, then run
