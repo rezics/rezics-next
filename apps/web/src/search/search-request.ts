@@ -82,7 +82,8 @@ export function discoveryRequest(params: SearchLoaderDeps, languages: string[]):
   for (const property of Object.keys(params.ranges ?? {})) addAction({ kind: 'remove-range', property });
   return {
     representation: 'discovery-v1',
-    limit: 100,
+    // Each hit needs current native facts and disclosure checks within the interactive deadline.
+    limit: 10,
     descriptions: true,
     languages: params.languages ?? languages,
     ...(params.query ? { text: params.query } : {}),
