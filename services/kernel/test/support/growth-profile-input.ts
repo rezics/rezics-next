@@ -4,6 +4,7 @@ import { GROWTH_REPETITION_CAPACITY } from './growth-numeric.ts';
 export type GrowthProfileInputSource = Readonly<{ name: string; text: string }>;
 
 export const GROWTH_PROFILE_INPUT_LIMITS = {
+  files: 4096,
   totalBytes: 64 * 1024 * 1024,
   lineBytes: 2 * 1024 * 1024,
   lines: 250_000,

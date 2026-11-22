@@ -1,4 +1,5 @@
-import { open, type FileHandle } from 'node:fs/promises';
+import { constants, type Stats } from 'node:fs';
+import { open, stat, type FileHandle } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { GROWTH_PROFILE_INPUT_LIMITS } from '../test/support/growth-profile-input.ts';
 import type { GrowthProfileRunSource } from '../test/support/growth-profile-read.ts';
@@ -38,35 +39,52 @@ export async function readGrowthProfileHandle(
   const peek = Buffer.alloc(1);
   const extra = await handle.read(peek, 0, 1, observedSize);
   if (extra.bytesRead > 0) throw changedError(name);
-  return buffer.toString('utf8');
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer);
+  } catch (cause) {
+    throw new TypeError(`${name || '<unnamed profile>'}:1 contains malformed UTF-8`, { cause });
+  }
 }
 
 export async function readGrowthProfileFiles(paths: readonly string[]): Promise<GrowthProfileRunSource[]> {
-  const handles: FileHandle[] = [];
-  try {
-    const opened: { name: string; handle: FileHandle; size: number }[] = [];
-    for (const path of paths) {
-      const name = sourceName(path);
-      const handle = await open(path, 'r');
-      handles.push(handle);
-      opened.push({ name, handle, size: (await handle.stat()).size });
-    }
+  const fileLimit = GROWTH_PROFILE_INPUT_LIMITS.files;
+  if (paths.length > fileLimit)
+    throw inputError(sourceName(paths[fileLimit]!), `exceeds the ${fileLimit} profile file input limit`);
 
-    let retainedBytes = 0;
-    for (const file of opened) {
-      if (file.size > GROWTH_PROFILE_INPUT_LIMITS.totalBytes - retainedBytes) throw budgetError(file.name);
-      retainedBytes += file.size;
-    }
-
-    const sources: GrowthProfileRunSource[] = [];
-    retainedBytes = 0;
-    for (const file of opened) {
-      const text = await readGrowthProfileHandle(file.handle, file.name, file.size, retainedBytes);
-      retainedBytes += file.size;
-      sources.push({ name: file.name, text });
-    }
-    return sources;
-  } finally {
-    await Promise.all(handles.map((handle) => handle.close().catch(() => undefined)));
+  let remaining = GROWTH_PROFILE_INPUT_LIMITS.totalBytes;
+  const admitted: { path: string; name: string; snapshot: Stats }[] = [];
+  for (const path of paths) {
+    const name = sourceName(path);
+    const snapshot = await stat(path);
+    if (!snapshot.isFile()) throw inputError(name, 'is not a regular profile file');
+    if (snapshot.size > remaining) throw budgetError(name);
+    remaining -= snapshot.size;
+    admitted.push({ path, name, snapshot });
   }
+
+  const sources: GrowthProfileRunSource[] = [];
+  let retainedBytes = 0;
+  for (const { path, name, snapshot } of admitted) {
+    const handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+    const sameFile = async () => {
+      const current = await handle.stat();
+      return (
+        current.isFile() &&
+        current.dev === snapshot.dev &&
+        current.ino === snapshot.ino &&
+        current.size === snapshot.size &&
+        current.ctimeMs === snapshot.ctimeMs
+      );
+    };
+    try {
+      if (!(await sameFile())) throw changedError(name);
+      const text = await readGrowthProfileHandle(handle, name, snapshot.size, retainedBytes);
+      if (!(await sameFile())) throw changedError(name);
+      retainedBytes += snapshot.size;
+      sources.push({ name, text });
+    } finally {
+      await handle.close().catch(() => undefined);
+    }
+  }
+  return sources;
 }

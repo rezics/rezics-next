@@ -48,6 +48,20 @@ test('loads ordinary JSONL with run basenames and preserved text', async () => {
   ]);
 });
 
+test('checks file count before filesystem access and refuses malformed profile bytes', async () => {
+  const missing = join(root, 'unopened.jsonl');
+  const tooMany = Array<string>(GROWTH_PROFILE_INPUT_LIMITS.files + 1).fill(missing);
+  await expect(readGrowthProfileFiles(tooMany)).rejects.toThrow(
+    `unopened:1 exceeds the ${GROWTH_PROFILE_INPUT_LIMITS.files} profile file input limit`,
+  );
+
+  const malformed = join(root, 'malformed.jsonl');
+  writeFileSync(malformed, Buffer.from([0xc3, 0x28]));
+  const before = openFds();
+  await expect(readGrowthProfileFiles([malformed])).rejects.toThrow('malformed:1 contains malformed UTF-8');
+  expect(openFds()).toBe(before);
+});
+
 test('rejects oversized and aggregate files before retaining them, closes handles, and keeps source errors', async () => {
   const small = writeProfile('small-run.jsonl', '{}\n');
   const large = writeSparse('large-run.jsonl', GROWTH_PROFILE_INPUT_LIMITS.totalBytes + 1);

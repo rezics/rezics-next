@@ -1,7 +1,13 @@
-import { chmodSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, mkdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { expect, test } from 'bun:test';
-import { COST_CITATION_SOURCE_LIMITS, costTableProblems, expectCostTable, readCostTable } from './growth-cost-table';
+import {
+  COST_CITATION_SOURCE_LIMITS,
+  COST_DOCUMENT_BYTES,
+  costTableProblems,
+  expectCostTable,
+  readCostTable,
+} from './growth-cost-table';
 
 const actualRepositoryRoot = resolve(import.meta.dir, '../../../../');
 const temporaryRoot = join(actualRepositoryRoot, '.temp');
@@ -61,6 +67,19 @@ function costReadme(
     '\n',
   );
 }
+
+test('both Cost table readers refuse oversized documents before parsing', () => {
+  const f = fixture();
+  try {
+    const readme = writeReadme(f, 'oversized', costReadme([]));
+    truncateSync(readme, COST_DOCUMENT_BYTES + 1);
+    const reason = `document exceeds the ${COST_DOCUMENT_BYTES} byte document limit`;
+    expect(() => readCostTable(readme)).toThrow(reason);
+    expect(costTableProblems(readme, f.options)).toEqual([expect.stringContaining(reason)]);
+  } finally {
+    f.cleanup();
+  }
+});
 
 test('a Cost table whose every row cites an existing check passes', () => {
   const f = fixture();

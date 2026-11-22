@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect } from 'bun:test';
 
@@ -9,6 +9,7 @@ export const COST_CITATION_SOURCE_LIMITS = {
   sourceBytes: 1024 * 1024,
   inspectionBytes: 8 * 1024 * 1024,
 } as const;
+export const COST_DOCUMENT_BYTES = 1024 * 1024;
 
 type TableRow = { cells: string[]; line: number };
 type CostTable = { rows: TableRow[] };
@@ -19,8 +20,31 @@ type GrowthCheckTitle = { kind: 'literal'; value: string } | { kind: 'template';
 const COST_HEADER = ['Operation', 'Touches', 'Bound', 'Growth check'];
 const TABLE_CONTEXT = '<table>';
 
+function readCostDocument(path: string): string {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const start = fstatSync(fd);
+    if (!start.isFile()) throw new TypeError('document is not a regular file');
+    if (start.size > COST_DOCUMENT_BYTES)
+      throw new RangeError(`document exceeds the ${COST_DOCUMENT_BYTES} byte document limit`);
+    const bytes = Buffer.alloc(start.size);
+    let received = 0;
+    while (received < bytes.length) {
+      const count = readSync(fd, bytes, received, bytes.length - received, received);
+      if (count === 0) throw new TypeError('document changed while being read');
+      received += count;
+    }
+    const end = fstatSync(fd);
+    if (end.size !== start.size || end.ctimeMs !== start.ctimeMs)
+      throw new TypeError('document changed while being read');
+    return bytes.toString('utf8');
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function readCostTable(readmePath: string): CostRow[] {
-  const markdown = readFileSync(readmePath, 'utf8');
+  const markdown = readCostDocument(readmePath);
   const tables = findCostTables(markdown);
   if (tables.headings.length !== 1 || tables.tables.length !== 1) return [];
 
@@ -35,7 +59,7 @@ export function readCostTable(readmePath: string): CostRow[] {
 export function costTableProblems(readmePath: string, options: CostTableOptions): string[] {
   let markdown: string;
   try {
-    markdown = readFileSync(readmePath, 'utf8');
+    markdown = readCostDocument(readmePath);
   } catch (error) {
     return [problem(readmePath, TABLE_CONTEXT, `could not read README: ${errorMessage(error)}`)];
   }
