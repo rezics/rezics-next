@@ -96,6 +96,7 @@ async function componentStyles() {
     'packages/ui/src/components/list-row.tsx',
     'packages/ui/src/components/cover.tsx',
     'packages/ui/src/components/cover-viewer.tsx',
+    'packages/ui/src/shadcn/aspect-ratio.tsx',
     'packages/ui/src/shadcn/button.tsx',
     'packages/ui/src/shadcn/dialog.tsx',
   ];
