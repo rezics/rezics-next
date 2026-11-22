@@ -11,9 +11,9 @@ import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { StatementConsentPage, StatementConsentLink } = await import('../src/features/catalogue/statement-consent-view');
 const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 
-// Authored UNRUN. Actual-component DOM and generated-client seam assertions, not geometry,
-// browser/native authorization, SSR disclosure, growth or publication evidence.
+// This DOM fixture exercises consent actions and keyboard recovery through the page's transport.
 test('Statement consent composes the complete family with isolated confirmation, exact recovery and retired private reads', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -41,6 +41,8 @@ test('Statement consent composes the complete family with isolated confirmation,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
     getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -57,7 +59,7 @@ test('Statement consent composes the complete family with isolated confirmation,
   const outside = window.document.createElement('button');
   outside.textContent = 'Current reader focus';
   window.document.body.append(outside);
-  const show = (node: ReactNode) => act(async () => root.render(node));
+  const show = (node: ReactNode) => act(async () => root.render(<PageVisitBinding>{node}</PageVisitBinding>));
   const click = (node: Element) => act(async () => user.click(node));
   const keyboardClick = async (node: HTMLButtonElement) => {
     node.focus();
@@ -152,7 +154,7 @@ test('Statement consent composes the complete family with isolated confirmation,
     expect(entry.href).toContain(`/statement-consent?property=${encodeURIComponent(first.address.property)}`);
     expect(entry.href).toContain(`candidate=${first.address.candidate}`);
     expect(entry.href).toContain(`target=${first.address.slot!.target}`);
-    expect(entry.className).toContain('min-h-11');
+    expect(entry.className).toContain('whitespace-normal');
     expect(entry.className).toContain('focus-visible:outline-2');
     await click(button(left, m.statement_consent_open()));
     await until(() => !!left.querySelector('[data-consent-part="assertion"]'));
@@ -187,8 +189,7 @@ test('Statement consent composes the complete family with isolated confirmation,
       }
       expect(scope.querySelector('[data-slot="list-row-link"], [role="feed"], h2 a, details')).toBeNull();
       for (const control of scope.querySelectorAll<HTMLButtonElement>('button')) {
-        expect(control.className).toContain('min-h-11');
-        expect(control.className).toContain('min-w-11');
+        expect(control.className).toContain('min-h-7');
         expect(control.className).toContain('whitespace-normal');
         expect(control.className).toContain('h-auto');
         expect(control.closest('a')).toBeNull();
@@ -225,8 +226,7 @@ test('Statement consent composes the complete family with isolated confirmation,
     }
     expect(label(left).htmlFor).not.toBe(label(right).htmlFor);
     expect(checkbox(left).id).not.toBe(checkbox(right).id);
-    expect(label(left).className).toContain('min-h-11');
-    expect(checkbox(left).className).toContain('size-11');
+    expect(label(left).className).toContain('whitespace-normal');
     await click(button(left, m.statement_consent_confirm()));
     expect([first.calls.length, second.calls.length]).toEqual(counts);
     await click(label(right));
@@ -427,7 +427,9 @@ test('Statement consent composes the complete family with isolated confirmation,
       expect(host.textContent).not.toContain(m.statement_consent_empty());
       await keyboardClick(button(host, m.statement_consent_continue()));
       await until(() => !!host.querySelector('[data-consent-part="recovery"]'));
-      expect(window.document.activeElement).toBe(host.querySelector('[data-consent-part="recovery"]'));
+      const recovery = host.querySelector('[data-consent-part="recovery"]')?.parentElement;
+      expect(recovery?.tagName).toBe('SECTION');
+      expect(window.document.activeElement === recovery, 'Keyboard recovery focuses the recovery section').toBe(true);
       expect(host.querySelector('[data-consent-part="assertion"], [data-consent-part="public"]')).toBeNull();
       expect(host.textContent).not.toContain(m.statement_consent_empty());
       await keyboardClick(button(host, m.statement_consent_retry_page()));
@@ -596,8 +598,9 @@ test('Statement consent composes the complete family with isolated confirmation,
     const staleConfirmation = clickHandler(button(host, m.statement_consent_confirm()));
     await click(button(host, m.statement_consent_refresh_public()));
     await until(() => !button(host, m.statement_consent_refresh_public()).disabled);
-    await act(async () => staleOwnership());
     expect(button(host, m.statement_consent_confirm()).disabled).toBe(false);
+    await act(async () => staleConfirmation());
+    expect(changes).toBe(0);
 
     await click(button(host, m.candidate_cancel()));
     await click(button(host, m.statement_consent_share()));

@@ -10,11 +10,14 @@ import {
   type ConsentCommand,
 } from '../src/features/catalogue/statement-consent';
 import { relationFields } from '../src/subject/relation-candidates';
+import { m } from '../src/paraglide/messages.js';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import type { Release } from '@rezics/definitions';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { StatementConsentPage } = await import('../src/features/catalogue/statement-consent-view');
+const { StatementConsentPage: ConsentPage } = await import('../src/features/catalogue/statement-consent-view');
+const { withPageVisitHost } = await import('./helpers/subject-render');
+const StatementConsentPage = withPageVisitHost(ConsentPage);
 
 const command = (
   fixture: ReturnType<typeof consentFixture>,
@@ -44,7 +47,7 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
     }),
   );
   expect(initial).toContain('Share consent');
-  expect(initial).toContain('Eligibility is not supplied');
+  expect(initial).toContain(m.statement_consent_authority({}, { locale: 'en' }));
   expect(initial).not.toContain('Truth');
   const share = command(fixture, 'disclose');
   const shared = await fixture.transport.change(share);
@@ -105,7 +108,7 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
       initial: sourcedRead,
     }),
   );
-  expect(sourcedHtml).toContain('ordinary sourced review');
+  expect(sourcedHtml).toContain(m.statement_consent_sourced({}, { locale: 'en' }));
   expect(sourcedHtml).not.toContain('>Share consent<');
   expect(sourcedHtml).not.toContain('>Retract assertion<');
   const pages = consentFixture('more');
@@ -145,7 +148,7 @@ test('Terminal retraction clears withheld values, offers no undo and preserves n
       initial: terminal,
     }),
   );
-  expect(html).toContain('terminally retracted');
+  expect(html).toContain(m.statement_consent_terminal({}, { locale: 'en' }));
   expect(html).toContain('no undo');
   expect(html).not.toContain('>Share consent<');
   expect(html).not.toContain('>Retract assertion<');
@@ -203,13 +206,13 @@ test('Deleted tombstones withhold payload without claiming terminal retraction o
         initial: read,
       }),
     );
-    expect(html).toContain('This assertion is unavailable or cannot be shown.');
-    expect(html).toContain('Reload current values');
-    expect(html).not.toContain('terminally retracted');
+    expect(html).toContain(m.statement_consent_missing({}, { locale: 'en' }));
+    expect(html).toContain(m.statement_consent_retry_page({}, { locale: 'en' }));
+    expect(html).not.toContain(m.statement_consent_terminal({}, { locale: 'en' }));
     expect(html).not.toContain('no undo');
     expect(html).not.toContain('>Share consent<');
     expect(html).not.toContain('>Retract assertion<');
-    expect(html).not.toContain('Read current public result');
+    expect(html).not.toContain(m.statement_consent_refresh_public({}, { locale: 'en' }));
     expect(html).not.toContain(fixture.address.slot!.target!);
     expect(html).not.toContain('30-day');
     expect(await fixture.transport.read()).toEqual({ ok: false, reason: 'missing' });
@@ -245,8 +248,8 @@ test('A payload-bearing native retracted candidate still supplies terminal retra
       initial: read,
     }),
   );
-  expect(html).toContain('terminally retracted');
+  expect(html).toContain(m.statement_consent_terminal({}, { locale: 'en' }));
   expect(html).toContain('no undo');
-  expect(html).not.toContain('Reload current values');
+  expect(html).not.toContain(m.statement_consent_retry_page({}, { locale: 'en' }));
   expect(html).not.toContain(fixture.address.slot!.target!);
 });
