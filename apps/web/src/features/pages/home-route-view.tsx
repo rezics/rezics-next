@@ -76,9 +76,7 @@ export function Home() {
       key={`${locale}:${viewer?.scope ?? 'public'}`}
       initial={loaded.feed}
       catalogue={
-        loaded.catalogue === undefined ? undefined : (
-          <HomeCatalogue result={loaded.catalogue} locale={locale} localCatalogue={loaded.localCatalogue} />
-        )
+        loaded.catalogue === undefined ? undefined : <HomeCatalogue result={loaded.catalogue} locale={locale} />
       }
       locale={locale}
       signedIn={viewer !== null}
@@ -90,7 +88,7 @@ export function Home() {
       origin={loaded.origin}
       reader={viewer?.subject ?? null}
       credentialEpoch={viewer?.scope ?? null}
-      catalogueObservation={homeCatalogueObservation(loaded.catalogue, loaded.localCatalogue)}
+      catalogueObservation={homeCatalogueObservation(loaded.catalogue)}
       verification={loaded.verification}
     />
   );
