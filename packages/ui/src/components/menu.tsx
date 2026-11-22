@@ -36,7 +36,7 @@ export type MenuEntry =
       type: 'radio';
       label: string;
       value: string;
-      options: { label: string; value: string }[];
+      options: { label: string; value: string; lang?: string }[];
       onValueChange: (value: string) => void;
     };
 
@@ -170,7 +170,12 @@ function DropdownEntries({
           }}
         >
           {entry.options.map((option) => (
-            <D.DropdownMenuRadioItem key={option.value} value={option.value} className={entryRowClassName}>
+            <D.DropdownMenuRadioItem
+              key={option.value}
+              value={option.value}
+              lang={option.lang}
+              className={entryRowClassName}
+            >
               <EntryLabel label={option.label} />
             </D.DropdownMenuRadioItem>
           ))}
@@ -522,6 +527,7 @@ export function Menu({
                             <RadioGroupItem id={`${radioName}-${index}-${option.value}`} value={option.value} />
                             <FieldLabel
                               htmlFor={`${radioName}-${index}-${option.value}`}
+                              lang={option.lang}
                               className="w-full min-w-0 text-start"
                             >
                               <EntryLabel label={option.label} />

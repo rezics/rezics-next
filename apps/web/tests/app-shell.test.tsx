@@ -120,7 +120,8 @@ test('main and phone navigation mark the current page, and followed communities 
         />
       </NavigationProvider>,
     );
-    for (const label of ['Home', 'Books', 'Search', 'Library']) expect(rail).toContain(label);
+    for (const label of ['Home', 'Book Library', 'Film &amp; TV', 'Games', 'Search', 'Library'])
+      expect(rail).toContain(label);
     for (const label of ['Collections', 'Orders', 'Drafts', 'Inbox']) expect(rail).not.toContain(label);
     expect(rail).toContain('href="/en/library" aria-current="page"');
     const tools = html(
@@ -144,7 +145,9 @@ test('main and phone navigation mark the current page, and followed communities 
         />
       </NavigationProvider>,
     );
-    for (const label of ['Library', 'Collections']) expect(visitor).not.toContain(label);
+    for (const label of ['Book Library', 'Film &amp; TV', 'Games']) expect(visitor).toContain(label);
+    for (const destination of ['/library', '/library/collections'])
+      expect(visitor).not.toContain(`href="/en${destination}"`);
     const communities = html(
       <SideNav
         pathname="/en/realms/reading/claims"

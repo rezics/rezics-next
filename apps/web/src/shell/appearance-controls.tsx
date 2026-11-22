@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu } from '@rezics/ui/menu';
 import { cn } from '@rezics/ui/utils';
-import { Globe, Monitor, Moon, Sun } from 'lucide-react';
+import { Check, Globe, Monitor, Moon, Sun } from 'lucide-react';
 import { getLocale, locales, setLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { useShellStyleNonce } from './csp-rendering/style-nonce';
@@ -263,11 +263,10 @@ export function LanguageControl() {
     }
   };
 
-  const optionLabel = (destination: LocaleDestination) =>
-    destination.kind === 'page'
-      ? m.shell_language_option_page({ language: names[destination.locale] }, { locale })
-      : m.shell_language_option_home({ language: names[destination.locale] }, { locale });
   const pendingLocale = status?.kind === 'pending' ? status.locale : null;
+  const fallbackNote = destinations.every((destination) => destination.kind === 'home')
+    ? m.shell_language_page_fallback({}, { locale })
+    : null;
   return (
     <div className="min-w-0" aria-busy={pendingLocale !== null}>
       <div data-language-js className="contents">
@@ -278,9 +277,10 @@ export function LanguageControl() {
               type: 'radio',
               label: m.shell_language({}, { locale }),
               value: locale,
-              options: destinations.map((destination) => ({
-                value: destination.locale,
-                label: optionLabel(destination),
+              options: destinations.map(({ locale }) => ({
+                value: locale,
+                label: names[locale],
+                lang: locale,
               })),
               onValueChange: change,
             },
@@ -294,10 +294,17 @@ export function LanguageControl() {
               title={`${m.shell_language({}, { locale })}: ${names[locale]}`}
             >
               <Globe aria-hidden="true" />
-              <span className="min-w-0 text-start">{names[locale]}</span>
+              <span lang={locale} className="min-w-0 text-start">
+                {names[locale]}
+              </span>
             </Button>
           }
         />
+        {fallbackNote ? (
+          <p role="note" className="mt-1 max-w-48 break-words text-xs text-muted-foreground">
+            {fallbackNote}
+          </p>
+        ) : null}
       </div>
       {status?.kind === 'pending' ? (
         <p role="status" aria-live="polite" className="mt-1 max-w-48 break-words text-xs text-muted-foreground">
@@ -312,31 +319,23 @@ export function LanguageControl() {
           </a>
         </p>
       ) : null}
-      {destinations.every((destination) => destination.kind === 'home') ? (
-        <p role="note" className="mt-1 max-w-48 break-words text-xs text-muted-foreground">
-          {m.shell_language_page_fallback({}, { locale })}
-        </p>
-      ) : null}
       <noscript>
         <details>
           <summary className="min-h-7 cursor-pointer rounded-md border border-border px-2 py-0.5 text-xs">
             {m.shell_language({}, { locale })}: {names[locale]}
           </summary>
-          {destinations.every((destination) => destination.kind === 'home') ? (
-            <p className="max-w-64 break-words p-2 text-sm">{m.shell_language_page_fallback({}, { locale })}</p>
-          ) : (
-            <p className="max-w-64 break-words p-2 text-sm">{m.shell_language_page_destination({}, { locale })}</p>
-          )}
+          {fallbackNote ? <p className="max-w-64 break-words p-2 text-sm">{fallbackNote}</p> : null}
           <div className="absolute z-50 grid max-w-64 rounded-xl bg-popover p-2">
             {destinations.map((destination) => (
               <a
                 key={destination.locale}
                 lang={destination.locale}
                 href={destination.href}
-                aria-label={optionLabel(destination)}
-                className="block min-h-7 break-words rounded-md px-2 py-0.5 text-xs"
+                aria-current={destination.locale === locale ? 'true' : undefined}
+                className="flex min-h-7 items-center justify-between gap-3 break-words rounded-md px-2 py-0.5 text-xs hover:bg-accent"
               >
                 {names[destination.locale]}
+                {destination.locale === locale ? <Check aria-hidden className="size-3.5 shrink-0" /> : null}
               </a>
             ))}
           </div>

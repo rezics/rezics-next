@@ -138,12 +138,14 @@ the title remains a real level-two heading. Missing author, excerpt, image, rati
 manufactured. A Collection remains a Collection; a review keeps its native thread identity and disclosed Subject
 context; a Space keeps its exact admitted address and readable Realm carrier rather than becoming another Realm hit.
 
-Home and Following share one compact mode band. Kind, exact-address Space and question Context share the existing
+Home and Following share one compact toolbar with the board directory and Filters. Kind, exact-address Space and
+question Context share the existing
 [selection surface](README.md#home-selection-context), whose owner retains keyboard/phone behavior and one mounted
 selector tree. Active human labels remain visible when it is closed. Opening exposes bounded choices and their
 selected-value, Clear, Refresh and Retry controls. Space guidance explains what to enter without address-parsing or
 review-witness implementation detail. The reading column remains approximately 720–800 px and uses the same phone
-composition. The [card-reading owner](README.md#reading-a-mixed-home-card) retains actual visual proportions, human
+composition. Titles, covers and excerpts carry the reading hierarchy. Attribution and controls stay compact.
+The [card-reading owner](README.md#reading-a-mixed-home-card) retains actual visual proportions, human
 context labels, the title's primary-link behavior and independent native actions without fabricated imagery.
 
 Remove the permanent feed-horizon explanation and successful Ready source ledger. Incomplete sources keep usable

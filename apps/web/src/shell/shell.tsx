@@ -46,12 +46,13 @@ import {
   Users,
 } from 'lucide-react';
 import type { SessionEnv } from '../session/client.ts';
-import { NavigationEntries, NavigationLinks, NavigationProvider } from './navigation-view';
+import { NavigationEntries, NavigationLinks, NavigationProvider, shellNavigationLinkClass } from './navigation-view';
 import {
   navigationPathMatches,
   navigationPathname,
   type NavigationContribution,
   type NavigationSession,
+  type NavigationVisit,
 } from './navigation';
 import { FeatureSlotsProvider } from './feature-slots';
 import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
@@ -99,7 +100,7 @@ function Logo() {
     </Link>
   );
 }
-function Navigation({ pathname, session }: { pathname: string; session: ShellSession }) {
+function Navigation({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const communities = useSideNavCommunities();
   const { open } = useSidebar();
   return (
@@ -110,18 +111,13 @@ function Navigation({ pathname, session }: { pathname: string; session: ShellSes
       <SidebarContent className="max-h-[calc(100svh-var(--shell-header-height))] overflow-y-auto!">
         <SidebarGroup>
           <SidebarMenu>
-            <NavigationEntries
-              context={{ locale: getLocale(), pathname }}
-              session={session}
-              placement="global-sidebar"
-              desktop
-            >
+            <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
               {(item) => {
                 const Icon = item.icon;
                 return (
                   <SidebarMenuItem key={item.id}>
                     <SidebarMenuButton
-                      className="h-auto min-h-8 whitespace-normal [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip"
+                      className="h-auto min-h-10 text-sm whitespace-normal data-active:font-semibold group-data-[collapsible=icon]:min-h-8 [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip"
                       isActive={item.current}
                       aria-current={item.current ? 'page' : undefined}
                       aria-disabled={item.unavailable || undefined}
@@ -132,11 +128,11 @@ function Navigation({ pathname, session }: { pathname: string; session: ShellSes
                         ) : /[?#]/.test(item.path) ? (
                           <a href={item.href} />
                         ) : (
-                          <Link<AnyRouter> to={item.path} />
+                          <Link<AnyRouter> to={item.path} activeOptions={{ exact: item.match !== 'prefix' }} />
                         )
                       }
                     >
-                      {Icon && <Icon aria-hidden="true" className="text-sidebar-primary" />}
+                      {Icon && <Icon aria-hidden="true" />}
                       <span className="min-w-0 flex-1 wrap-anywhere group-data-[collapsible=icon]:sr-only">
                         {item.label}
                       </span>
@@ -156,27 +152,22 @@ function Navigation({ pathname, session }: { pathname: string; session: ShellSes
     </nav>
   );
 }
-function NavigationColumn({ pathname, session }: { pathname: string; session: ShellSession }) {
+function NavigationColumn({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const { isMobile } = useSidebar();
   if (isMobile) return null;
   return (
     <Sidebar collapsible="icon" className="static! top-auto! h-full! min-h-[calc(100svh-var(--shell-header-height))]!">
-      <Navigation pathname={pathname} session={session} />
+      <Navigation visit={visit} session={session} />
     </Sidebar>
   );
 }
-function ScriptFreeNavigation({ pathname, session }: { pathname: string; session: ShellSession }) {
+function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const nonce = useShellStyleNonce();
   return (
     <noscript>
       <nav aria-label={m.shell_navigation()} className="border-b border-border/60 px-3 py-2 md:hidden">
         <ul className="flex flex-wrap gap-1">
-          <NavigationEntries
-            context={{ locale: getLocale(), pathname }}
-            session={session}
-            placement="global-sidebar"
-            desktop
-          >
+          <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
             {(item) => {
               const Icon = item.icon;
               if (item.unavailable)
@@ -185,7 +176,7 @@ function ScriptFreeNavigation({ pathname, session }: { pathname: string; session
                     <span
                       role="link"
                       aria-disabled="true"
-                      className="flex min-h-8 min-w-0 items-center gap-2 rounded-[calc(var(--radius-sm)+2px)] p-2 text-xs wrap-anywhere whitespace-normal text-muted-foreground"
+                      className={`${shellNavigationLinkClass} text-muted-foreground`}
                     >
                       {item.label}
                     </span>
@@ -196,9 +187,9 @@ function ScriptFreeNavigation({ pathname, session }: { pathname: string; session
                   <a
                     href={item.href}
                     aria-current={item.current ? 'page' : undefined}
-                    className="flex min-h-8 min-w-0 items-center gap-2 rounded-[calc(var(--radius-sm)+2px)] p-2 text-xs wrap-anywhere whitespace-normal aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium"
+                    className={shellNavigationLinkClass}
                   >
-                    {Icon && <Icon aria-hidden="true" className="size-4 shrink-0 text-sidebar-primary" />}
+                    {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
                     {item.label}
                   </a>
                 </li>
@@ -214,12 +205,12 @@ function ScriptFreeNavigation({ pathname, session }: { pathname: string; session
 export function NavigationToggle({
   collapsed,
   onToggle,
-  pathname,
+  visit,
   session,
 }: {
   collapsed: boolean;
   onToggle: () => void;
-  pathname: string;
+  visit: NavigationVisit;
   session: ShellSession;
 }) {
   const hydrated = useHydrated();
@@ -228,12 +219,7 @@ export function NavigationToggle({
   const communities = useSideNavCommunities();
   const navigation = (
     <div className="grid gap-3">
-      <NavigationLinks
-        context={{ locale: getLocale(), pathname }}
-        session={session}
-        placement="global-sidebar"
-        label={m.shell_navigation()}
-      />
+      <NavigationLinks context={visit} session={session} placement="global-sidebar" label={m.shell_navigation()} />
       <ShellContextNavigationOutlet />
       {communities}
     </div>
@@ -537,6 +523,7 @@ function ShellContent({
 }: Pick<AppShellProps, 'children' | 'search' | 'notifications'>) {
   const { state: session, csrfToken } = useSession();
   const location = useLocation();
+  const visit = { locale: getLocale(), pathname: location.pathname, searchStr: location.searchStr };
   const router = useRouter();
   const [railCollapsed, setRailCollapsed] = useState(false);
   useLayoutEffect(() => {
@@ -586,7 +573,7 @@ function ShellContent({
                   <NavigationToggle
                     collapsed={railCollapsed}
                     onToggle={() => setCollapsed(!railCollapsed)}
-                    pathname={location.pathname}
+                    visit={visit}
                     session={session}
                   />
                 }
@@ -602,9 +589,9 @@ function ShellContent({
                   />
                 }
               />
-              <ScriptFreeNavigation pathname={location.pathname} session={session} />
+              <ScriptFreeNavigation visit={visit} session={session} />
               <div className="flex min-w-0 flex-1">
-                <NavigationColumn pathname={location.pathname} session={session} />
+                <NavigationColumn visit={visit} session={session} />
                 <SidebarInset
                   id="main-content"
                   tabIndex={-1}

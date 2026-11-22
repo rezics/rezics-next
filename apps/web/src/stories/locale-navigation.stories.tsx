@@ -14,7 +14,6 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { getLocale, locales, setLocale } from '../paraglide/runtime.js';
-import { m } from '../paraglide/messages.js';
 import { AppearanceControls } from '../shell/appearance-controls';
 import { LocaleNavigationProvider } from '../shell/locale-navigation/context';
 import type { LocaleNavigationContextValue } from '../shell/locale-navigation/context';
@@ -116,9 +115,6 @@ function ReaderShell({ journey, children }: { journey: Journey; children?: React
     <LocaleNavigationProvider value={value}>
       <div className="mx-auto max-w-3xl space-y-5 p-3 sm:p-6">
         <AppearanceControls />
-        <p className="text-xs text-muted-foreground">
-          {m.shell_language_page_destination({}, { locale: location.locale })}
-        </p>
         {children}
         <Outlet />
       </div>

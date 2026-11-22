@@ -4,8 +4,10 @@ Every route uses `AppShell` from the root route. The root mounts Library's insta
 
 ## Compact global sidebar
 
-Decision: desktop, script-free fallback and phone drawer share the explicit `global-sidebar` placement policy:
-Home, Books, Search and signed-in Library only. Library retains an unavailable state while its native operation is
+Decision: desktop, script-free fallback and phone drawer share the `global-sidebar` placement policy.
+Home, Book Library, Film & TV, Games and Search are available to every visitor. Book Library uses `/books`.
+Film & TV and Games open the public Discovery route scoped to their released Types. The selected catalogue's
+query marks its entry current. Personal Library appears when signed in and retains an unavailable state while its native operation is
 closed. Inbox stays in the top bar and phone tabs. Creation menus and contextual navigation keep their existing
 placement and admission rules. Account tools on Settings receives the remaining registered navigation leaves;
 one link in the existing account menu opens that section. Collections, Orders, Drafts, Studio, management and
@@ -19,8 +21,8 @@ Subject follows cannot displace Spaces before filtering. FULL supplies the curre
 Space-address or Realm-ID destination; unavailable/withheld targets or destinations produce no link. The shell
 uses no Space/Realm point reads, UUID fallback addresses, owner-based Realm inference or invented alternate paths.
 Native label language annotations survive the projection. The drawer receives that same projection, status and
-manage link. Rows use the official sidebar control size, keep visible keyboard focus, segment-boundary current-path
-matching and current theme tokens, and wrap long labels; collapsed rails retain named icons and an accessible manage
+manage link. Expanded rows use readable neutral text and icons with a neutral current-page surface in both themes.
+Rows keep visible keyboard focus and segment-boundary current-path matching, and wrap long labels. Collapsed rails retain named icons and an accessible manage
 control.
 
 The generic Follow engine is the subscription authority for Subject, Collection, Space and Zone targets.
@@ -38,7 +40,9 @@ scope. Focused shell assertions cover compact placement, both native destination
 
 Decision: locale selection uses router-managed document navigation, preserving the current page, query and fragment
 in browser history and honoring leave-page blockers. The destination rereads native data and renders translated UI;
-supplied names and source text keep their original language. The focused locale regression covers the production
+supplied names and source text keep their original language. The picker displays each language's own name and marks
+the current selection. A single note explains when the destination must fall back to the language home.
+The focused locale regression covers the production
 rewrite/provider as well as the injected reader lifetime; seeded native/browser acceptance remains required.
 
 Decision: the root mounts the existing RecentSearchBinding around both AppShell and its route outlet. Header

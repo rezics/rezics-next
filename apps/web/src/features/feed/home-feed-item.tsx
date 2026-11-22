@@ -57,8 +57,7 @@ export function homeFeedItemPresentation(
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
     railPlacement: 'below',
     className: cn(
-      '[overflow-wrap:anywhere] py-4 sm:py-5 [&_[data-content-item-slot=title]]:text-xl [&_[data-content-item-slot=title]]:leading-tight',
-      'sm:[&_[data-content-item-slot=title]]:text-2xl',
+      '[overflow-wrap:anywhere] py-4 sm:gap-5 sm:py-5 [&_[data-content-item-slot=title]]:text-xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-2xl',
       visual &&
         'max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-2 max-sm:[&>div:last-child]:contents max-sm:[&>div:last-child>div+div]:col-span-full max-sm:[&>div:last-child>div+div]:mt-0',
     ),
@@ -96,7 +95,7 @@ export function homeFeedItemPresentation(
           >
             <span>{m.board_thread_activity_unavailable({}, options)}</span>
             {href ? (
-              <a href={href} className="text-primary underline underline-offset-4">
+              <a href={href} className="text-foreground underline underline-offset-4">
                 {m.subject_section_retry({}, options)}
               </a>
             ) : null}
@@ -121,7 +120,7 @@ export function homeFeedItemPresentation(
           href={resume}
           className={cn(
             buttonVariants({ variant: 'link', size: 'sm' }),
-            'h-auto min-h-6 max-w-full whitespace-normal break-words',
+            'h-auto min-h-6 max-w-full whitespace-normal break-words text-foreground',
           )}
         >
           {m.home_continue_label({ title }, options)}

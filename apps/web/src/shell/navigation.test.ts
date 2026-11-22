@@ -32,6 +32,8 @@ test('global placement admits only essentials and signed-in Library without chan
     ...[
       'shell.home',
       'books.catalogue',
+      'catalogue.screen',
+      'catalogue.games',
       'shell.search',
       'shell.library',
       'shell.orders',
@@ -52,6 +54,8 @@ test('global placement admits only essentials and signed-in Library without chan
   expect(navigationForPlacement(entries, 'global-sidebar', 'signed-in').map(({ id }) => id)).toEqual([
     'shell.home',
     'books.catalogue',
+    'catalogue.screen',
+    'catalogue.games',
     'shell.search',
     'shell.library',
   ]);
@@ -59,6 +63,8 @@ test('global placement admits only essentials and signed-in Library without chan
     expect(navigationForPlacement(entries, 'global-sidebar', session).map(({ id }) => id)).toEqual([
       'shell.home',
       'books.catalogue',
+      'catalogue.screen',
+      'catalogue.games',
       'shell.search',
     ]);
   expect(navigationForPlacement(entries, 'contextual', 'signed-in')).toBe(entries);
@@ -67,4 +73,26 @@ test('global placement admits only essentials and signed-in Library without chan
     'library.import',
     'zone.editor',
   ]);
+});
+
+test('the current catalogue query takes precedence over the plain Search link', () => {
+  const entries = createNavigation(
+    ['/search', '/search?condition=movies', '/search?condition=games'].map((href, order) => ({
+      id: href,
+      kind: 'navigation',
+      group: 'primary',
+      order,
+      label: href,
+      href: href as `/${string}`,
+      match: order === 0 ? 'exact' : 'query',
+    })),
+  );
+  const current = (searchStr: string) =>
+    resolveNavigation(entries, { locale: 'ja', pathname: '/ja/search', searchStr })
+      .filter((entry) => entry.current)
+      .map((entry) => entry.href);
+  expect(current('?condition=movies&cursor=next')).toEqual(['/ja/search?condition=movies']);
+  expect(current('?condition=games')).toEqual(['/ja/search?condition=games']);
+  expect(current('?condition=games&condition=movies')).toEqual(['/ja/search']);
+  expect(current('?q=moon')).toEqual(['/ja/search']);
 });

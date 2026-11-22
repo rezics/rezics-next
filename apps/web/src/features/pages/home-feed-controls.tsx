@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { ListFilter } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { HomeFeedFilterSummary, type HomeFeedFilterSummary as Selection } from './home-feed-filter-summary';
 import type { FeedStream } from './home-feed-read';
 
 const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
+const streamButton =
+  'relative h-auto min-h-10 whitespace-normal px-2 text-sm text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-current sm:px-3';
 function targets(panel: HTMLElement) {
   return [...panel.querySelectorAll<HTMLElement>(focusable)].filter((node) => !node.closest('[hidden], [inert]'));
 }
@@ -21,6 +24,9 @@ function visibleFocusTarget(node: HTMLElement | null): node is HTMLElement {
 export function HomeFeedControls({
   locale,
   stream,
+  signedIn,
+  busy,
+  onSelect,
   open,
   onOpenChange,
   id,
@@ -32,6 +38,9 @@ export function HomeFeedControls({
 }: {
   locale: string;
   stream: FeedStream;
+  signedIn: boolean;
+  busy: boolean;
+  onSelect: ((stream: FeedStream) => void) | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   id: string;
@@ -164,30 +173,62 @@ export function HomeFeedControls({
   const streamLabel = stream === 'following' ? m.home_feed_following({}, options) : m.nav_home({}, options);
   const context = selections.length ? m.home_filter_context({ stream: streamLabel }, options) : streamLabel;
   return (
-    <section ref={wrapper} aria-label={m.search_filters({}, options)} className="relative min-w-0 space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          ref={trigger}
-          type="button"
-          variant="outline"
-          className="whitespace-normal"
-          aria-expanded={open}
-          aria-controls={id}
-          aria-haspopup="dialog"
-          onClick={() => changeOpen(!open, 'preserve')}
-        >
-          {open ? m.search_close_filters({}, options) : m.search_filters({}, options)}
-          {selections.length ? (
-            <span aria-hidden="true" className="rounded-full bg-primary/10 px-2">
-              {new Intl.NumberFormat(locale).format(selections.length)}
-            </span>
-          ) : null}
-        </Button>
-        <p className="min-w-0 text-sm text-muted-foreground">{context}</p>
+    <div ref={wrapper} className="relative min-w-0">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border pb-1">
+        {signedIn ? (
+          <nav aria-label={m.nav_home({}, options)} className="flex min-w-0 flex-wrap items-center gap-1">
+            <Button
+              variant="ghost"
+              className={streamButton}
+              aria-pressed={stream === 'home'}
+              disabled={busy}
+              onClick={() => onSelect?.('home')}
+            >
+              {m.nav_home({}, options)}
+            </Button>
+            <Button
+              variant="ghost"
+              className={streamButton}
+              aria-pressed={stream === 'following'}
+              disabled={busy}
+              onClick={() => onSelect?.('following')}
+            >
+              {m.home_feed_following({}, options)}
+            </Button>
+          </nav>
+        ) : (
+          <h2 className="text-lg font-semibold">{m.home_feed_discovery({}, options)}</h2>
+        )}
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          <a
+            href={`/${locale}/boards`}
+            className={`${buttonVariants({ variant: 'ghost' })} h-auto min-h-10 whitespace-normal px-2 text-muted-foreground sm:px-3`}
+          >
+            {m.board_directory_heading({}, options)}
+          </a>
+          <Button
+            ref={trigger}
+            type="button"
+            variant="ghost"
+            className="h-auto min-h-10 whitespace-normal px-2 sm:px-3"
+            aria-expanded={open}
+            aria-controls={id}
+            aria-haspopup="dialog"
+            onClick={() => changeOpen(!open, 'preserve')}
+          >
+            <ListFilter aria-hidden="true" />
+            {open ? m.search_close_filters({}, options) : m.search_filters({}, options)}
+            {selections.length ? (
+              <span aria-hidden="true" className="rounded-full bg-muted px-2 tabular-nums">
+                {new Intl.NumberFormat(locale).format(selections.length)}
+              </span>
+            ) : null}
+          </Button>
+        </div>
       </div>
       {selections.length || legacySummary?.length ? (
-        <div className="space-y-2 border-t border-border pt-3">
-          <h2 className="text-sm font-semibold">{m.refinement_selected({}, options)}</h2>
+        <div className="space-y-2 pt-3">
+          <h2 className="sr-only">{m.refinement_selected({}, options)}</h2>
           {selections.length ? (
             <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={trigger} />
           ) : null}
@@ -223,7 +264,7 @@ export function HomeFeedControls({
         data-home-filter-surface={phone ? 'sheet' : 'panel'}
         className={
           open
-            ? 'fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] min-w-0 flex-col rounded-t-lg border border-border bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none [overflow-wrap:anywhere] sm:absolute sm:inset-x-auto sm:top-full sm:bottom-auto sm:left-0 sm:mt-2 sm:max-h-[min(80dvh,48rem)] sm:w-[min(36rem,calc(100vw-3rem))] sm:rounded-lg'
+            ? 'fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] min-w-0 flex-col rounded-t-lg border border-border bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none [overflow-wrap:anywhere] sm:absolute sm:inset-s-auto sm:inset-e-0 sm:top-full sm:bottom-auto sm:mt-2 sm:max-h-[min(80dvh,48rem)] sm:w-full sm:max-w-xl sm:rounded-lg'
             : 'hidden'
         }
         onKeyDown={(event) => {
@@ -276,6 +317,6 @@ export function HomeFeedControls({
           ) : null}
         </div>
       </div>
-    </section>
+    </div>
   );
 }

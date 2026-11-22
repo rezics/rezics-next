@@ -97,7 +97,7 @@ export function FeedCardContext({ item, kind, locale }: { item: FeedItem; kind: 
 }
 
 export const feedCardLinkClassName =
-  'inline-flex max-w-full items-center gap-2 [overflow-wrap:anywhere] text-primary underline-offset-4 hover:underline ' +
+  'inline-flex max-w-full items-center gap-2 [overflow-wrap:anywhere] text-foreground underline-offset-4 hover:underline ' +
   'focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30';
 
 /** One supplied cover or avatar. No collage or image lookup. */
@@ -118,7 +118,7 @@ export function FeedCardVisual({
   if ('label' in summary) {
     const cover = coverOf(summary);
     visual = (
-      <div className="w-20 sm:w-24">
+      <div className="w-22 sm:w-28 md:w-32">
         <Cover subject={coverSubject(summary.id, title, summary)} cover={cover} size="fill" src={coverSrc} decorative />
       </div>
     );
@@ -142,7 +142,7 @@ export function FeedCardVisual({
     const cover = summary.card.cover;
     const kind = summary.card.presentationKindSource === 'owner' ? summary.card.presentationKind : null;
     visual = (
-      <div className="w-20 sm:w-24" data-collection-cover-source={summary.card.coverSource}>
+      <div className="w-22 sm:w-28 md:w-32" data-collection-cover-source={summary.card.coverSource}>
         <Cover
           subject={{ id: summary.id, title, types: kind ? [kind] : [] }}
           cover={cover ? { ...cover, variants: [...cover.variants] } : null}
@@ -174,7 +174,10 @@ export function FeedCardPreview({ item }: { item: FeedItem }) {
           ? summary.summary
           : undefined;
   return text ? (
-    <p className="line-clamp-4 whitespace-pre-line [overflow-wrap:anywhere]" data-feed-card-preview>
+    <p
+      className="line-clamp-4 max-w-prose whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]"
+      data-feed-card-preview
+    >
       <bdi>{text}</bdi>
     </p>
   ) : null;

@@ -180,12 +180,12 @@ test(
     const en = await messages('en');
     const page = await open('/en');
     await page.getByRole('button', { name: `${en.shell_language}: ${endonyms.en}`, exact: true }).click();
-    await page
-      .getByRole('menuitemradio', {
-        name: en.shell_language_option_page!.replace('{language}', endonyms.ja),
-        exact: true,
-      })
-      .click();
+    expect(await page.getByRole('menuitemradio', { name: endonyms.en, exact: true }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    const japanese = page.getByRole('menuitemradio', { name: endonyms.ja, exact: true });
+    expect(await japanese.getAttribute('lang')).toBe('ja');
+    await japanese.click();
     await page.waitForURL(`${origin}/ja`);
     await page.locator('html[lang="ja"][data-hydrated]').waitFor({ state: 'attached' });
     const cookie = (await page.context().cookies()).find((entry) => entry.name === 'rezics_locale');

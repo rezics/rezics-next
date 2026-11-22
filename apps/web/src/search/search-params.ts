@@ -157,3 +157,9 @@ export function discoverySearchHref(
   if (state.cursor) params.set(target.cursorParam ?? 'cursor', state.cursor);
   return `${target.pathname ?? `/${encodeURIComponent(locale)}/search`}${params.size ? `?${params}` : ''}`;
 }
+
+/** Built-in catalogue links browse exact released Types on the public Discovery route. */
+export function discoveryCataloguePath(types: string[]): `/search?${string}` {
+  const condition = { type: { in: types } } satisfies FilterDocument;
+  return `/search?${new URLSearchParams({ condition: JSON.stringify(condition) })}`;
+}

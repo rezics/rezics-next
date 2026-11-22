@@ -1,15 +1,28 @@
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { FilePenLine, FileText, Folders, House, Inbox, Library, ReceiptText, Search, ShieldCheck } from 'lucide-react';
+import {
+  Clapperboard,
+  FilePenLine,
+  FileText,
+  Folders,
+  Gamepad2,
+  House,
+  Inbox,
+  Library,
+  ReceiptText,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { knowledgeNavigation } from '../knowledge/navigation';
 import { bookCatalogueNavigation } from '../books/catalogue/navigation';
+import { discoveryCataloguePath } from '../search/search-params';
 import {
   createNavigation,
   resolveNavigation,
   navigationForPlacement,
   type NavigationPlacement,
-  type NavigationContext,
+  type NavigationVisit,
   type NavigationContribution,
   type NavigationSession,
   type ResolvedNavigationEntry,
@@ -18,6 +31,26 @@ import {
 export const defaultNavigation = createNavigation([
   bookCatalogueNavigation,
   knowledgeNavigation,
+  {
+    id: 'catalogue.screen',
+    kind: 'navigation',
+    group: 'primary',
+    order: 21,
+    href: discoveryCataloguePath(['schema:Movie', 'schema:TVSeries']),
+    label: ({ locale }) => m.nav_screen_catalogue({}, { locale }),
+    icon: Clapperboard,
+    match: 'query',
+  },
+  {
+    id: 'catalogue.games',
+    kind: 'navigation',
+    group: 'primary',
+    order: 22,
+    href: discoveryCataloguePath(['schema:VideoGame']),
+    label: ({ locale }) => m.nav_game_catalogue({}, { locale }),
+    icon: Gamepad2,
+    match: 'query',
+  },
   {
     id: 'shell.home',
     kind: 'navigation',
@@ -154,7 +187,7 @@ export function NavigationEntries({
   placement = 'contextual',
   children,
 }: {
-  context: NavigationContext;
+  context: NavigationVisit;
   session: NavigationSession;
   kind?: NavigationContribution['kind'];
   desktop?: boolean;
@@ -194,6 +227,9 @@ function NavigationEntry({
   return entry.operation ? <OperationEntry entry={entry}>{children}</OperationEntry> : children(entry);
 }
 
+export const shellNavigationLinkClass =
+  'flex min-h-10 min-w-0 items-center gap-2 rounded-md p-2 text-sm wrap-anywhere whitespace-normal outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground';
+
 export function NavigationLinks({
   label,
   className,
@@ -214,7 +250,7 @@ export function NavigationLinks({
                 aria-disabled="true"
                 aria-current={entry.current ? 'page' : undefined}
                 title={m.library_subject_unavailable({}, { locale: props.context.locale })}
-                className="flex min-h-8 min-w-0 items-center gap-2 rounded-[calc(var(--radius-sm)+2px)] p-2 text-xs wrap-anywhere whitespace-normal text-muted-foreground"
+                className={`${shellNavigationLinkClass} text-muted-foreground`}
               >
                 {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
                 <span className="min-w-0 wrap-anywhere">{entry.label}</span>
@@ -222,12 +258,8 @@ export function NavigationLinks({
               </span>
             );
           return (
-            <a
-              href={entry.href}
-              aria-current={entry.current ? 'page' : undefined}
-              className="flex min-h-8 min-w-0 items-center gap-2 rounded-[calc(var(--radius-sm)+2px)] p-2 text-xs wrap-anywhere whitespace-normal outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-accent aria-[current=page]:font-medium"
-            >
-              {Icon && <Icon aria-hidden="true" className="size-4 shrink-0 text-sidebar-primary" />}
+            <a href={entry.href} aria-current={entry.current ? 'page' : undefined} className={shellNavigationLinkClass}>
+              {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
               <span className="min-w-0 wrap-anywhere">{entry.label}</span>
             </a>
           );

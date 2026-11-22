@@ -152,7 +152,7 @@ export function HomeFeed({
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
   return (
     <Root
-      className="mx-auto w-full max-w-6xl space-y-6 text-foreground"
+      className="mx-auto w-full min-w-0 max-w-[50rem] space-y-4 text-foreground sm:space-y-5"
       aria-busy={busy || result.state === 'loading'}
       data-home-feed-mounted={mounted ? 'true' : 'false'}
       data-home-feed-state={result.state}
@@ -165,43 +165,14 @@ export function HomeFeed({
           : undefined
       }
     >
-      <header className="space-y-4 border-b border-border pb-5">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{m.nav_home({}, options)}</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <a
-            href={`/${locale}/boards`}
-            className={`${buttonVariants({ variant: 'link' })} h-auto min-h-7 whitespace-normal px-0`}
-          >
-            {m.board_directory_heading({}, options)}
-          </a>
-        </div>
-        <nav aria-label={m.nav_home({}, options)} className="flex flex-wrap items-center gap-2">
-          <Button
-            variant={stream === 'home' ? 'secondary' : 'ghost'}
-            aria-pressed={stream === 'home'}
-            disabled={busy}
-            onClick={() => onSelect?.('home')}
-          >
-            {m.nav_home({}, options)}
-          </Button>
-          {signedIn ? (
-            <Button
-              variant={stream === 'following' ? 'secondary' : 'ghost'}
-              aria-pressed={stream === 'following'}
-              disabled={busy}
-              onClick={() => onSelect?.('following')}
-            >
-              {m.home_feed_following({}, options)}
-            </Button>
-          ) : null}
-        </nav>
-      </header>
-      <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <header>
+        <h1 className="sr-only">{m.nav_home({}, options)}</h1>
         <HomeFeedControls
           locale={locale}
           stream={stream}
+          signedIn={signedIn}
+          busy={busy}
+          onSelect={onSelect}
           open={filtersOpen}
           onOpenChange={setFiltersOpen}
           id={filterId}
@@ -214,16 +185,17 @@ export function HomeFeed({
           {spaceControl}
           {questionControl}
         </HomeFeedControls>
-      </div>
-      <div className="min-w-0 max-w-3xl space-y-4">
+      </header>
+      <div className="min-w-0 space-y-4">
         <HomeReactionRecovery scope={recovery} locale={locale} onRefresh={onRetry} />
-        <h2 className="text-xl font-semibold">{feedHeading}</h2>
+        {signedIn ? <h2 className="sr-only">{feedHeading}</h2> : null}
         <FeedResults
           boundaryRef={boundary}
           regionLabel={feedHeading}
           itemHeadingLevel={3}
           emptyHeadingLevel={3}
           listAs="ol"
+          listClassName="list-none space-y-1"
           result={results}
           busy={busy}
           messages={resultMessages}

@@ -5,6 +5,7 @@ import type { SessionState } from '../session/state';
 
 export type NavigationSession = SessionState | 'unknown';
 export type NavigationContext = Readonly<{ locale: (typeof locales)[number]; pathname: string }>;
+export type NavigationVisit = NavigationContext & Readonly<{ searchStr?: string }>;
 export type NavigationOperation = Parameters<typeof useOperation>[0];
 export type NavigationContribution = Readonly<
   {
@@ -15,7 +16,7 @@ export type NavigationContribution = Readonly<
     /** An unprefixed site path. Returning null omits a context-unsupported entry. */
     href: `/${string}` | ((context: NavigationContext) => `/${string}` | null);
     icon?: LucideIcon;
-    match?: 'exact' | 'prefix';
+    match?: 'exact' | 'prefix' | 'query';
     signedIn?: boolean;
     /** Preserve an existing desktop-only destination without adding it to phone menus. */
     desktopOnly?: boolean;
@@ -38,7 +39,14 @@ export type ResolvedNavigationEntry = Readonly<
 const groups = { primary: 0, personal: 1, create: 2 } as const;
 
 export type NavigationPlacement = 'global-sidebar' | 'account-tools' | 'contextual';
-const shellEssentials = ['shell.home', 'books.catalogue', 'shell.search', 'shell.library'];
+const shellEssentials = [
+  'shell.home',
+  'books.catalogue',
+  'catalogue.screen',
+  'catalogue.games',
+  'shell.search',
+  'shell.library',
+];
 
 /** Placement is shell presentation, independent of native operation admission. */
 export function navigationForPlacement(
@@ -96,11 +104,12 @@ export function navigationPathMatches(
 
 export function resolveNavigation(
   entries: readonly NavigationContribution[],
-  context: NavigationContext,
+  context: NavigationVisit,
 ): readonly ResolvedNavigationEntry[] {
   const publicContext = Object.freeze({ locale: context.locale, pathname: navigationPathname(context) });
   const destinations = new Set<string>();
-  return entries.flatMap((entry): ResolvedNavigationEntry[] => {
+  const currentQueryPaths = new Set<string>();
+  const resolved = entries.flatMap((entry): ResolvedNavigationEntry[] => {
     const path = typeof entry.href === 'function' ? entry.href(publicContext) : entry.href;
     if (path === null) return [];
     if (!path.startsWith('/') || path.startsWith('//') || /[\\\u0000-\u0020\u007f]/.test(path)) {
@@ -110,14 +119,31 @@ export function resolveNavigation(
     if (destinations.has(destination)) throw new Error(`Duplicate navigation destination: ${path}`);
     destinations.add(destination);
     const currentPath = pathOnly(path);
+    let current = navigationPathMatches(publicContext, currentPath, entry.match === 'prefix' ? 'prefix' : 'exact');
+    if (current && entry.match === 'query') {
+      const target = new URLSearchParams(path.split('#', 1)[0]?.split('?', 2)[1]);
+      const visited = new URLSearchParams(context.searchStr);
+      current =
+        target.size > 0 &&
+        [...target].every(([key, value]) => {
+          const values = visited.getAll(key);
+          return values.length === 1 && values[0] === value;
+        });
+      if (current) currentQueryPaths.add(currentPath);
+    }
     return [
       {
         ...entry,
         label: typeof entry.label === 'function' ? entry.label(publicContext) : entry.label,
         path,
         href: `/${context.locale}${path === '/' ? '' : path}`,
-        current: navigationPathMatches(publicContext, currentPath, entry.match ?? 'exact'),
+        current,
       },
     ];
   });
+  return resolved.map((entry) =>
+    entry.current && entry.match !== 'query' && currentQueryPaths.has(pathOnly(entry.path))
+      ? { ...entry, current: false }
+      : entry,
+  );
 }

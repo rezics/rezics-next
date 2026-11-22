@@ -252,8 +252,8 @@ Decision: the title is Home's only stretched primary link. Supplied visual, cont
 independent and usable above that link. Human kind/source labels describe only disclosed context. Text-only
 discussions have no blank visual column, and missing images never create fabricated content; the shared cover/avatar
 placeholder retains its explicit absence meaning. Home adds no resting border, divider or card background.
-Subject and supplied Collection visuals are 80 px on phone and 96 px on desktop; account avatars are 64 px on phone
-and 80 px on desktop. Those dimensions preserve proportional supplied images and add no image lookup.
+Subject and supplied Collection covers use 88 px on phone, 112 px at the small breakpoint and 128 px on desktop.
+Account avatars use 64 px on phone and 80 px on desktop. The supplied images keep their proportions.
 
 `homeFeedItemPresentation` composes `card-presentation` and `card-attribution` into the existing ContentItem slots.
 Kind and source precede the title; identity, disclosed related context and time follow it; the plain-text preview

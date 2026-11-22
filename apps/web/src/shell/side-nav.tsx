@@ -5,6 +5,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { useReaderCurrentOrigin } from '../session/reader';
 import { navigationPathMatches } from './navigation';
+import { shellNavigationLinkClass } from './navigation-view';
 import { useLocation } from '@tanstack/react-router';
 import type { ShellCommunities } from './community-navigation';
 
@@ -46,9 +47,9 @@ export function SideNav({
                   href={`/${locale}${item.path}`}
                   title={item.title}
                   aria-current={current ? 'page' : undefined}
-                  className="flex min-h-8 min-w-0 items-center gap-2 rounded-[calc(var(--radius-sm)+2px)] p-2 text-xs wrap-anywhere whitespace-normal outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-primary"
+                  className={shellNavigationLinkClass}
                 >
-                  <Icon aria-hidden="true" className="size-4 shrink-0 text-sidebar-primary" />
+                  <Icon aria-hidden="true" className="size-4 shrink-0" />
                   <span data-community-label lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
                     {item.title}
                   </span>
@@ -64,7 +65,7 @@ export function SideNav({
       <a
         href={`/${locale}/library/following`}
         title={m.shell_manage_following()}
-        className="mt-1 flex min-h-8 min-w-0 items-center gap-2 rounded-[calc(var(--radius-sm)+2px)] p-2 text-xs wrap-anywhere whitespace-normal text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+        className={`${shellNavigationLinkClass} mt-1 text-muted-foreground`}
       >
         <Settings2 aria-hidden="true" className="size-4 shrink-0" />
         <span data-community-label className="min-w-0 wrap-anywhere">
