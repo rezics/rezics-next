@@ -1878,8 +1878,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     publication?: Readonly<{ job: string; settled?: boolean }>,
-  ): Promise<boolean> {
-    if (q.snapshot.kind !== 'prepared') return true;
+  ): Promise<'complete' | 'pending' | 'verifying'> {
+    if (q.snapshot.kind !== 'prepared') return 'complete';
     if (q.snapshot.build !== work.bootstrap.id) throw new ConsumerFailure('observation_lost');
     const found = m.take(
       await custody.readPreparationFrontier(
@@ -1891,12 +1891,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const frontier = found.frontier;
     // In-flight observations from the array-backed generation remain readable
     // under their original custody reader and erasure contract.
-    if (frontier.state === 'legacy') return true;
+    if (frontier.state === 'legacy') return 'complete';
     // A publication restart may revisit the original proof after its payload started
     // draining. The verified Source tuple is reusable, and this build stays unavailable to readers.
-    if (publication?.settled && frontier.state === 'erasing') return frontier.populationVerified ?? true;
-    if (frontier.state === 'complete') return frontier.rawExhausted;
-    if (frontier.state !== 'building' || !frontier.rawExhausted) return false;
+    if (publication?.settled && frontier.state === 'erasing')
+      return frontier.populationVerified === false ? 'pending' : 'complete';
+    if (frontier.state === 'complete') return frontier.rawExhausted ? 'complete' : 'pending';
+    if (frontier.state !== 'building' || !frontier.rawExhausted) return 'pending';
     const completed = m.take(
       await custody.completePreparationBuild(
         {
@@ -1908,9 +1909,30 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         context,
       ),
     );
-    if (completed.status === 'verifying') return false;
-    if (completed.status !== 'complete') throw new ConsumerFailure('observation_lost');
-    return true;
+    if (completed.status !== 'complete' && completed.status !== 'verifying')
+      throw new ConsumerFailure('observation_lost');
+    return completed.status;
+  }
+  async function finishPublicationBuild(
+    completion: Extract<NativePublicFilterPublicationCompletion, { status: 'complete' }>,
+    work: ConsumerWork,
+    m: Meter,
+    context: PublicFilterConsumerContext,
+    settled = false,
+  ): Promise<NativeGenerationOutcome> {
+    const { publication } = completion;
+    const build = await finishPreparationBuild(work, publication.queried, m, context, {
+      job: publication.job,
+      settled,
+    });
+    if (build === 'complete') return { ...completion, cost: m.cost };
+    return {
+      status: 'pending',
+      publication,
+      reason: 'owner_unavailable',
+      advanced: build === 'verifying',
+      cost: m.cost,
+    };
   }
   async function ownRows(
     hits: readonly SearchResult['hits'][number][],
@@ -2978,7 +3000,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const observation = await observe(q, null, undefined, m, context);
         if (!observationIsDisclosableFromUnknown(observation))
           return { status: 'preparing', repair: job, cost: m.cost };
-        if (!(await finishPreparationBuild(work, q, m, context)))
+        if ((await finishPreparationBuild(work, q, m, context)) !== 'complete')
           return { status: 'preparing', repair: job, cost: m.cost };
       }
       return { status: 'captured', queried: q, repair: job, cost: m.cost };
@@ -3049,7 +3071,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
     try {
       const current = await observe(q, null, undefined, m, context);
-      if (!observationIsDisclosableFromUnknown(current) || !(await finishPreparationBuild(work, q, m, context)))
+      if (
+        !observationIsDisclosableFromUnknown(current) ||
+        (await finishPreparationBuild(work, q, m, context)) !== 'complete'
+      )
         return { status: 'preparing', repair: repaired, cost: m.cost };
     } catch (error) {
       if (error instanceof ConsumerFailure && ['source_pending', 'routing_incomplete'].includes(error.reason))
@@ -3529,7 +3554,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       const started = page ? { start: page.start! } : await observe(q, null, undefined, m, context);
       if ('blocking' in started && !observationIsDisclosableFromUnknown(started)) return preparing();
-      if (!(await finishPreparationBuild(work, q, m, context))) return preparing();
+      if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
       await physical(q, m, context);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
       const execution = randomUUID();
@@ -4483,8 +4508,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           } else if (original.publication.queried.snapshot.kind === 'prepared') {
             const q = original.publication.queried;
             const loaded = await load({ consumer: input.consumer, job: q.snapshot.observation }, m);
-            if (!(await finishPreparationBuild(loaded.work, q, m, context, { job: input.job, settled: true })))
-              return m.unavailable('source_pending');
+            return await finishPublicationBuild(original, loaded.work, m, context, true);
           }
           return { ...original, cost: m.cost };
         }
@@ -4590,8 +4614,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const repair = await repairStep(job, context, m, completion.publication);
         return { ...completion, advanced: repair.status === 'progress' || repair.status === 'settled', cost: m.cost };
       }
-      if (completion.status === 'complete' && !(await finishPreparationBuild(work, q, m, context, { job: input.job })))
-        return m.unavailable('source_pending');
+      if (completion.status === 'complete') return await finishPublicationBuild(completion, work, m, context);
       return { ...completion, cost: m.cost };
     } catch (error) {
       return failure(error, m);
