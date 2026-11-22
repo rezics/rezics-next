@@ -73,9 +73,8 @@ binding AS MATERIALIZED (
     LIMIT 1
   ) c ON true
   JOIN LATERAL (
-    SELECT last_home.* FROM search.public_filter_coverage_baseline last_home
-    WHERE (last_home.partition_no,last_home.registration,last_home.bootstrap,last_home.source_home)=
-      (c.partition_no,c.registration,c.bootstrap,4095) AND last_home.root=c.root LIMIT 1
+    SELECT original.root FROM search.public_filter_original_home(c.partition_no,c.registration,c.bootstrap,4095) original
+    WHERE original.root=c.root LIMIT 1
   ) last_home ON true
   LEFT JOIN LATERAL (
     SELECT e.* FROM search.public_filter_execution e
