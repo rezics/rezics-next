@@ -333,7 +333,9 @@ Failures return to the same profile and session, trigger one consultation, or re
 described under [integration](#integration-promotion-culprit-isolation-and-attempt-fencing).
 A stale manager host restarts after finishing its active request and recovers persisted sessions. Restarts are limited to
 one per ten minutes. Requests retry transient socket absence during handoff, and long recovery sweeps yield between
-small batches so manager requests continue to be serviced. Watchdog and settlement scans read at most the last 256 KiB
+small batches so manager requests continue to be serviced. The socket accepts one newline-terminated request of up to
+1 MiB within five seconds. Shutdown closes incomplete requests and drains requests already being handled.
+Watchdog and settlement scans read at most the last 256 KiB
 of an attempt log, beginning at a complete line boundary; the recent commands and final failure events remain visible.
 Startup failures identify the exited code or signal and the manager-host log path. Diagnostics read at most the final
 4,000 bytes appended by that launch, report whether that launch's output was truncated or unavailable, and exclude prior log

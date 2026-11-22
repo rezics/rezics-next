@@ -1,5 +1,7 @@
 import { chmodSync, existsSync, writeFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
+import { once } from 'node:events';
+import { createConnection } from 'node:net';
 import { createInterface } from 'node:readline';
 import { spawn } from 'node:child_process';
 import { join, relative } from 'node:path';
@@ -53,7 +55,7 @@ test('goal inbox wait blocks in a separate process and exits promptly on another
   }
 });
 
-test('registered CLI commands enqueue and train through a durable host', async () => {
+test('the durable host enqueues and trains, rejects incomplete frames, and shuts down with a partial request', async () => {
   const repo = repository();
   const stateAbsolute = join(repo.path, 'state');
   mkdirSync(stateAbsolute);
@@ -81,6 +83,18 @@ test('registered CLI commands enqueue and train through a durable host', async (
     expect(stderr).toBe('');
     return { code, stdout };
   };
+  const sockets: ReturnType<typeof createConnection>[] = [];
+  const request = async (partial: string | Buffer) => {
+    const socket = createConnection(join(state, 'manager.sock'));
+    sockets.push(socket);
+    socket.on('error', () => {});
+    let response = '';
+    socket.on('data', (chunk) => (response += chunk.toString()));
+    await once(socket, 'connect', { signal: AbortSignal.timeout(10_000) });
+    const finished = new Promise<string>((resolve) => socket.once('close', () => resolve(response)));
+    socket.write(partial);
+    return { socket, finished };
+  };
   try {
     await ready;
     repo.branch('alpha', 'a');
@@ -88,8 +102,20 @@ test('registered CLI commands enqueue and train through a durable host', async (
     expect((await command('land', 'alpha')).code).toBe(0);
     expect((await command('land', 'beta')).code).toBe(0);
     expect((await command('train')).code).toBe(0);
-  } finally {
+    const stalled = await request('{"command":');
+    const oversized = await request(Buffer.alloc(1024 * 1024 + 1, 'x'));
+    const fragmented = await request('{"command":');
+    fragmented.socket.write('"invalid"}\n');
+    expect(JSON.parse(await fragmented.finished).error).toContain('Unknown manager host command');
+    expect(JSON.parse(await oversized.finished).error).toContain('exceeds the 1048576-byte limit');
+    expect(JSON.parse(await stalled.finished).error).toContain('did not finish within 5000ms');
+
+    const abandoned = await request('{"command":');
     host.kill('SIGTERM');
+    expect(await abandoned.finished).toBe('');
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    if (host.exitCode === null && host.signalCode === null) host.kill('SIGTERM');
     await exited;
     repo.close();
   }

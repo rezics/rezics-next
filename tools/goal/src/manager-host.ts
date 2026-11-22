@@ -12,9 +12,8 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer } from 'node:net';
+import { createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline';
 import { reapContainersAsync } from './containers.ts';
 import {
   readTerminalTaskOwners,
@@ -593,11 +592,48 @@ export async function serveManagers(runtime: IntegrationRuntime, options: Manage
     if (createdAttachment) writeAppServerAttachment(registryPath, createdAttachment);
     return created;
   };
+  const pendingFrames = new Set<Socket>();
+  const frameTimeoutMs = 5_000;
+  const maxFrameBytes = 1024 * 1024;
   const server = createServer((socket) => {
-    const lines = createInterface({ input: socket });
-    socket.once('close', () => lines.close());
-    lines.once('line', async (line) => {
-      lines.close();
+    pendingFrames.add(socket);
+    socket.on('error', () => {});
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    const cleanupFrame = () => {
+      clearTimeout(deadline);
+      socket.off('data', readFrame);
+    };
+    const rejectFrame = (error: string) => {
+      cleanupFrame();
+      socket.pause();
+      socket.end(`${JSON.stringify({ error })}\n`, () => socket.destroy());
+    };
+    const readFrame = (chunk: Buffer) => {
+      const newline = chunk.indexOf(10);
+      const part = newline === -1 ? chunk : chunk.subarray(0, newline);
+      bytes += part.length;
+      if (bytes > maxFrameBytes) {
+        rejectFrame(`Manager host request exceeds the ${maxFrameBytes}-byte limit`);
+        return;
+      }
+      chunks.push(part);
+      if (newline === -1) return;
+      cleanupFrame();
+      socket.pause();
+      pendingFrames.delete(socket);
+      void receiveFrame(Buffer.concat(chunks, bytes).toString('utf8'));
+    };
+    const deadline = setTimeout(
+      () => rejectFrame(`Manager host request did not finish within ${frameTimeoutMs}ms`),
+      frameTimeoutMs,
+    );
+    socket.once('close', () => {
+      pendingFrames.delete(socket);
+      cleanupFrame();
+    });
+    socket.on('data', readFrame);
+    async function receiveFrame(line: string) {
       activeRequests++;
       let completed = false;
       const completeRequest = () => {
@@ -660,13 +696,14 @@ export async function serveManagers(runtime: IntegrationRuntime, options: Manage
         if (socket.destroyed || !socket.writable) completeRequest();
         else socket.end(`${JSON.stringify({ error: String(error) })}\n`, completeRequest);
       }
-    });
-    socket.on('error', () => {});
+    }
   });
   const stopWhenIdle = () => {
     if (stopRequested && activeRequests === 0) stopServer?.();
   };
   const closeServer = () => {
+    for (const socket of pendingFrames) socket.destroy();
+    pendingFrames.clear();
     if (server.listening) server.close();
   };
   const stop = () => {
