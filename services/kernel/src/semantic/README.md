@@ -819,7 +819,17 @@ Every item property in a definition release declares how it reads in both direct
 - `targets`: the admitted value types, as for every item property.
 - `order`: `position` (the statement's `schema:position`), `date` (the holder's earliest `schema:datePublished`) or `name` (its default label). Missing values sort last; ties use holder id and statement id. Properties without an order retain holder-id order.
 - `filter`: one admitted item qualifier whose values select inverse pages, for example a credit role.
-- `acyclic: true` when the relation must form a directed acyclic graph (part of, prequel, based on). A write that would close a cycle is refused.
+- `acyclic: true` declares that the relation's effective selected graph must be acyclic.
+
+For the released `follows` relation, normalize inverse `wdt:P156` reads into the canonical `wdt:P155` direction.
+Evaluate the graph for one release and Context after applying local replacements and suppressions to inherited
+Global selections. Its vertices are canonical Subject identities. Preserve original endpoints, candidates,
+references and history when checking for self-loops and cycles.
+
+`checkRelationClosingEdge` and `checkRelationIdentityQuotient` compute bounded witnesses from supplied effective
+selections. Native enforcement still requires one atomic boundary for the affected selection, overlay and identity
+owners. Native acceptance must cover sequential and concurrent closing edges, inherited edges with local overrides,
+and cycles or self-loops introduced by identity merges.
 
 A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
 
