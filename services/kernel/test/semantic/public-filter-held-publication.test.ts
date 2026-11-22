@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { runCommand } from '../../src/command/command.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
+import { createSubjectIndexer } from '../../src/search/indexer.ts';
 import {
   createSearchGenerationPublication,
   type SearchGenerationPublicationConfig,
@@ -54,20 +55,21 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
   const binding = createPublicFilterSourceBinding(pool, f.config.routeKey, f.config.access);
   const listing = subjectListingSource(pool);
   let afterListing: ((home: number) => Promise<void>) | undefined;
-  const writer = createSearchWriterGuard({
+  const writerOptions = {
     pool,
     search,
     index: target,
     consumer: subjectConsumer(prefix, 1),
     source: createRatedSubjectSource(pool, f.config.routeKey).source,
     listing: {
-      async read(home, ids) {
+      async read(home: number, ids: readonly string[]) {
         const counts = await listing.read(home, ids);
         await afterListing?.(home);
         return counts;
       },
     },
-  });
+  };
+  const writer = createSearchWriterGuard(writerOptions);
   const release = await readRelease(pool, f.meaning.digest);
   if (!release) throw new Error('Missing original publication meaning');
   const sourceKeys = createSubjectSourceKeyPages(pool, f.config.routeKey, f.config.access);
@@ -364,8 +366,33 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
       ).rows[0];
     expect(await step()).toMatchObject({ status: 'unready', reason: 'source_pending' });
     expect(await frontier()).toEqual({ next_home: 0, next_ordinal: 0 });
-    await writer.write(0, [resident], await position(0));
+    const interruptedRelay = createSearchWriterGuard({
+      ...writerOptions,
+      recoverRelayEnrollment: true,
+      search: {
+        ...search,
+        async bulk(lines, options) {
+          await search.bulk(lines, options);
+          throw new Error('Lost original bulk reply');
+        },
+      },
+    });
+    await expect(createSubjectIndexer({ ...writerOptions, writer: interruptedRelay }).run(0)).rejects.toThrow(
+      'Lost original bulk reply',
+    );
     await search.request('POST', '/' + target + '/_refresh');
+    const dispatch = async () =>
+      (
+        await pool.query(
+          'SELECT dispatch_state,writer_transaction_id FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=(0,$1,$2)',
+          [target, resident],
+        )
+      ).rows[0]!;
+    const originalDispatch = await dispatch();
+    expect(originalDispatch.dispatch_state).toBe('dispatched');
+    expect(await step()).toMatchObject({ status: 'unready', reason: 'source_pending' });
+    expect(await dispatch()).toEqual({ ...originalDispatch, dispatch_state: 'settled' });
+    expect(await frontier()).toEqual({ next_home: 0, next_ordinal: 0 });
     let reads = 0;
     afterListing = async (home) => {
       if (home === 0 && ++reads === 1) await quietCommand(home);

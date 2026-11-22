@@ -1975,8 +1975,13 @@ export function createSearchWriterGuard(options: {
       source_position: string | null;
     };
 
-    async function submit(token: string, receipt: IdentityNativeReceipt, actions: readonly IndexAction[]) {
-      const outcomes = await submitSubjectRelay(options.search, options.index, writeAlias, actions);
+    async function submit(
+      token: string,
+      receipt: IdentityNativeReceipt,
+      actions: readonly IndexAction[],
+      transport = options.search,
+    ) {
+      const outcomes = await submitSubjectRelay(transport, options.index, writeAlias, actions);
       await runCommand(options.pool, commandOptions, async (tx, context) => {
         const hold = await native(tx, context.transactionId);
         if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
@@ -2951,12 +2956,12 @@ export function createSearchWriterGuard(options: {
                 },
               }
             : options.search;
-        await writeIndexActions(transport, options.index, actions, { rejectConflicts: true, writeAlias });
         if (relay) {
-          await submit(token, receipt, actions);
+          await submit(token, receipt, actions, transport);
           await settleRelay(token);
           return;
         }
+        await writeIndexActions(transport, options.index, actions, { rejectConflicts: true, writeAlias });
         await checkAllocation();
         sourcePosition = position;
         if (renewal) renewedEffect = { action: actions[0]!, bulk };

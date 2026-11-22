@@ -1885,14 +1885,15 @@ export function createSearchGenerationPublication(
         checkingEnrollment ? 'original' : 'keys',
       );
       if (verified === 'matched') return;
-      if (checkingEnrollment || job.fenced_pass) throw new Pending('source_pending');
-      // Enrollment advances the native head. Replay the home before adopting a frontier or witness.
       try {
-        if (job.phase === 'subject' && verified === 'writer-pending') {
-          // Recover only a retained ordinary dispatch. The next page read must verify the changed home.
+        if (job.phase === 'subject' && !job.fenced_pass && verified === 'writer-pending') {
+          // Recover the original ordinary dispatch even during held enrollment.
+          // The next turn verifies its current writer and engine evidence again.
           if (await writerGuard.recoverRelayDispatch?.(partition, ids, context)) meter.resultWrites++;
           throw new Pending('source_pending');
         }
+        if (checkingEnrollment || job.fenced_pass) throw new Pending('source_pending');
+        // Enrollment advances the native head. Replay the home before adopting a frontier or witness.
         await writerGuard.write(partition, ids, position);
       } catch (error) {
         if (error instanceof IdentityEpochStoreError && error.code === 'identity_epoch_unavailable')
