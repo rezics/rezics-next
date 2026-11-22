@@ -213,7 +213,7 @@ function currentSubject(read: ReviewedSubjectRead, id: string): CurrentSubject |
   return candidate as unknown as CurrentSubject;
 }
 
-function hasCurrentValue(subject: CurrentSubject, property: string, content: string): boolean {
+function hasCurrentValue(subject: CurrentSubject, property: string, content?: string): boolean {
   const values = subject.statements[property];
   return (
     Array.isArray(values) &&
@@ -221,7 +221,7 @@ function hasCurrentValue(subject: CurrentSubject, property: string, content: str
       (statement) =>
         (statement.rank === 'normal' || statement.rank === 'preferred') &&
         statement.value?.type === 'value' &&
-        statement.value.content === content,
+        (content === undefined || statement.value.content === content),
     )
   );
 }
@@ -338,7 +338,7 @@ export function createShowcaseBangumiGameGenreLookup(
       };
     if (scheme.type !== 'skos:ConceptScheme') return { state: 'wrong-scheme' };
     if (!hasCurrentValue(scheme, 'schema:url', bangumiGameSourceGenreScheme)) {
-      if ((scheme.statements['schema:url'] ?? []).length) return { state: 'wrong-scheme' };
+      if (hasCurrentValue(scheme, 'schema:url')) return { state: 'wrong-scheme' };
       return {
         state: await missingAssociation(run, profile.schemeId, 'schema:url', bangumiGameSourceGenreScheme),
       };
@@ -350,7 +350,7 @@ export function createShowcaseBangumiGameGenreLookup(
     if (!concept) return { state: await missingAssociation(run, binding.id, 'schema:url', binding.sourceUri) };
     if (concept.type !== 'skos:Concept') return { state: 'wrong-scheme' };
     if (!hasCurrentValue(concept, 'skos:inScheme', profile.schemeId)) {
-      if ((concept.statements['skos:inScheme'] ?? []).length) return { state: 'wrong-scheme' };
+      if (hasCurrentValue(concept, 'skos:inScheme')) return { state: 'wrong-scheme' };
       return { state: await missingAssociation(run, binding.id, 'skos:inScheme', profile.schemeId) };
     }
     if (!hasCurrentValue(concept, 'schema:url', binding.sourceUri))

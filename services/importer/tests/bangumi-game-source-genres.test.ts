@@ -136,7 +136,7 @@ test('ordinary Game conversion preserves the exact infobox literal and withholds
     async readReviewedSubject(id) {
       return id === schemeId
         ? subject(schemeId, 'skos:ConceptScheme', {
-            'schema:url': [{ rank: 'deprecated', value: { type: 'value', content: bangumiGameSourceGenreScheme } }],
+            'schema:url': [statement('https://example.test/bangumi/genre/another-scheme')],
           })
         : subject(conceptId, 'skos:Concept', {
             'schema:url': [{ value: { type: 'value', content: sourceUri } }],
@@ -184,6 +184,53 @@ test('ordinary Game conversion preserves the exact infobox literal and withholds
       .proposals.some((command) => command.op === 'propose' && command.statement.property.id === 'schema:genre'),
   ).toBe(false);
 });
+
+test.each(['scheme URL', 'Concept membership'] as const)(
+  'Game genre lookup checks retained evidence for a deprecated %s',
+  async (deprecated) => {
+    const profile = parseBangumiGameGenreBindings({
+      schemeId,
+      schemeUri: bangumiGameSourceGenreScheme,
+      concepts: [{ literal, id: conceptId, sourceUri }],
+    });
+    const reads: { id: string; property: unknown; target: unknown }[] = [];
+    const adapter = createShowcaseBangumiGameGenreLookup('bangumi', profile, {
+      async reviewedCandidates(id, query) {
+        reads.push({ id, property: query.property, target: query.target });
+        return emptyReviewedCandidates();
+      },
+      async readReviewedSubject(id) {
+        return id === schemeId
+          ? subject(schemeId, 'skos:ConceptScheme', {
+              'schema:url': [
+                statement(bangumiGameSourceGenreScheme, deprecated === 'scheme URL' ? 'deprecated' : 'normal'),
+              ],
+            })
+          : subject(conceptId, 'skos:Concept', {
+              'schema:url': [statement(sourceUri)],
+              'skos:inScheme': [statement(schemeId, deprecated === 'Concept membership' ? 'deprecated' : 'normal')],
+            });
+      },
+    });
+    const owner = { source: 'bangumi', external_id: String(record.id) };
+    const conversion = createSourceRegistration('bangumi').convert(
+      { external_id: owner.external_id, record_revision: null, record },
+      { source: 'bangumi', subjectId: gameId },
+    );
+
+    expect(await adapter.lookup.resolve({ owner, conversion, signal: new AbortController().signal })).toEqual({});
+    expect(reads).toEqual([
+      deprecated === 'scheme URL'
+        ? { id: schemeId, property: 'schema:url', target: bangumiGameSourceGenreScheme }
+        : { id: conceptId, property: 'skos:inScheme', target: schemeId },
+    ]);
+    expect(adapter.diagnostics()).toContainEqual({
+      sourceKey: owner.external_id,
+      path: '/infobox/游戏类型/0',
+      code: 'retracted-binding',
+    });
+  },
+);
 
 test('Game genre evidence, shared reads, and verified bindings follow importer runs', async () => {
   const literals = [literal, '动作', '冒险'];
@@ -255,7 +302,12 @@ test('Game genre evidence, shared reads, and verified bindings follow importer r
   expect(retired).toEqual({ [bangumiGameSourceGenreReference(literals[2]!)]: ids[2]! });
   expect(idsFor()).toEqual([undefined, undefined, ids[2]]);
   expectReads(2);
-  expect([...associations.values()]).toEqual([1]);
+  expect(associations).toEqual(
+    new Map([
+      [`${ids[0]}\0schema:url\0${uris[0]}`, 1],
+      [`${ids[1]}\0skos:inScheme\0${schemeId}`, 1],
+    ]),
+  );
 
   state = 'current';
   const restored = await lookup(new AbortController().signal);
