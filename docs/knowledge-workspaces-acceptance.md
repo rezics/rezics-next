@@ -47,6 +47,8 @@ Each scenario includes native API observations first, then the browser where use
    continuation issued before either transition requires a restart. A sparse window retains its continuation.
    Withholding an original hides its rows, a moved or pending mapping is unavailable, and a second viewer cannot
    use A's continuation or see A's rows.
+   Erase A after both identity transitions. The private attachments disappear and the eligible selected public
+   revision remains readable at its original citation with the same body and de-identified attribution.
 
 ### Selected publication and reuse
 
