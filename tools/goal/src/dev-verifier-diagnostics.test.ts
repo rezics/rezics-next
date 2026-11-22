@@ -204,6 +204,44 @@ test('assertions survive while rsync totals and cleanup remain separately classi
   ).toEqual(['compiler', 'cleanup', 'transport']);
 });
 
+test('a verifier retry routes only its terminal assertion while retaining earlier transport output', () => {
+  const { root, revision, firstTest } = sourceRepo();
+  const fixture = options(root, [task('kernel-owner', 'integrated', [firstTest], 'kernel')]);
+  const check = { index: 0, command: ['bun', 'test', firstTest], closure: [firstTest], signature: 'retry-terminal' };
+  const output = [
+    '--- verifier attempt 1 (retry) ---',
+    'ssh: connect to host check.invalid port 22: Connection timed out',
+    'output truncated before native dispatch',
+    '--- verifier attempt 2 (final) ---',
+    `FAIL ${firstTest}:12`,
+    'AssertionError: terminal fixture failure',
+    'Expected: true',
+    'Received: false',
+  ].join('\n');
+  const evidence = {
+    commit: revision,
+    command: check.command,
+    passed: false,
+    timedOut: false,
+    output,
+    logPath: 'check.log',
+  };
+  const summary = recordVerifierResults(fixture.options, revision, revision, [{ check, evidence }]);
+  expect(summary).toMatchObject({ failed: 1, unknown: 0, repairs: [{ test: firstTest }] });
+  expect(summary.repairs[0]!.error).toContain('terminal fixture failure');
+  expect(summary.repairs[0]!.error).not.toContain('Connection timed out');
+  expect([...fixture.findings.values()].map(({ cause }) => cause)).toEqual(['product-runtime']);
+  expect(evidence.output).toContain('Connection timed out');
+  expect(
+    classifyRun({
+      ...evidence,
+      output:
+        '--- verifier attempt 1 (retry) ---\nAssertionError: earlier failure\n' +
+        '--- verifier attempt 2 (final) ---\nssh: connect failed; exit 255',
+    }),
+  ).toBe('infrastructure');
+});
+
 test('58201 aggregate reporter sections keep passing files clean and route each failed file its own assertions', () => {
   const { root, revision, firstTest, secondTest } = sourceRepo();
   const owner = task('kernel-owner', 'running', ['services/kernel/test/**'], 'kernel');

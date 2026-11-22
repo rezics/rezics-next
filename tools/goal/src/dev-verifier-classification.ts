@@ -57,10 +57,13 @@ function ignoredAssertionLine(line: string): boolean {
   );
 }
 
-export function assertionLines(output: string): string[] {
+export function finalVerifierOutput(output: string): string {
   const finalAttempt = [...output.matchAll(/^--- verifier attempt \d+ \(final\) ---\n/gmu)].at(-1);
-  const evidence = finalAttempt ? output.slice(finalAttempt.index + finalAttempt[0].length) : output;
-  const assertion = firstFailure(evidence).assertion;
+  return finalAttempt ? output.slice(finalAttempt.index + finalAttempt[0].length) : output;
+}
+
+export function assertionLines(output: string): string[] {
+  const assertion = firstFailure(finalVerifierOutput(output)).assertion;
   if (!assertion || assertion === 'Gate exited unsuccessfully') return [];
   return [
     ...new Set(
@@ -94,8 +97,9 @@ export function verifierCauses(
   result: Pick<DevVerifierEvidence, 'timedOut' | 'output'>,
   policy = defaultPolicy.verifier,
 ): DevVerifierCause[] {
-  const causes = new Set(extractVerifierDiagnostics(result).map(({ cause }) => cause));
-  if (fileFailureAssertions(result.output, policy).length) causes.add('product-runtime');
+  const output = finalVerifierOutput(result.output);
+  const causes = new Set(extractVerifierDiagnostics({ ...result, output }).map(({ cause }) => cause));
+  if (fileFailureAssertions(output, policy).length) causes.add('product-runtime');
   return [...causes];
 }
 
@@ -107,11 +111,13 @@ export function classifyRun(
   if (result.result === 'skipped' || result.result === 'unknown') return result.result;
   if (result.passed || result.result === 'pass') return 'pass';
 
+  const output = finalVerifierOutput(result.output);
+  const diagnostics = extractVerifierDiagnostics({ ...result, output });
   // A real compiler diagnostic is paid stage evidence even when later resource cleanup failed.
-  if (extractVerifierDiagnostics(result).some(({ cause }) => cause === 'compiler')) return 'fail';
+  if (diagnostics.some(({ cause }) => cause === 'compiler')) return 'fail';
   const fileFailure = extractTestFileOutcomes(
     { command: result.command ?? [], ...(result.cwd ? { cwd: result.cwd } : {}) },
-    { output: result.output },
+    { output },
     { ...(result.cwd ? { workspace: result.cwd } : {}) },
   ).outcomes.some(
     ({ result: fileResult, failureOutputs }) =>
@@ -120,14 +126,14 @@ export function classifyRun(
         (output) => !isAuthDatabasePlacementFailure(output) && fileFailureAssertions(output, policy).length > 0,
       ),
   );
-  const setupFailure = extractVerifierDiagnostics(result).some(({ cause }) => cause === 'setup');
+  const setupFailure = diagnostics.some(({ cause }) => cause === 'setup');
   if (
-    infraFailure(result.output, result.timedOut) ||
-    unavailableFailure(result.output) ||
-    truncatedOutput(result.output) ||
+    infraFailure(output, result.timedOut) ||
+    unavailableFailure(output) ||
+    truncatedOutput(output) ||
     (setupFailure && !fileFailure) ||
-    (tooManyAssertions(result.output, policy) && !fileFailure) ||
-    (!stableAssertions(result.output, policy).length && !fileFailure)
+    (tooManyAssertions(output, policy) && !fileFailure) ||
+    (!stableAssertions(output, policy).length && !fileFailure)
   )
     return 'infrastructure';
   if (fileFailure) return 'fail';

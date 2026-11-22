@@ -24,7 +24,13 @@ import {
   runChecksAtHead,
   type CheckRun,
 } from './dev-verifier-comparison.ts';
-import { classifyRun, fileFailureAssertions, truncatedOutput, verifierCauses } from './dev-verifier-classification.ts';
+import {
+  classifyRun,
+  fileFailureAssertions,
+  finalVerifierOutput,
+  truncatedOutput,
+  verifierCauses,
+} from './dev-verifier-classification.ts';
 import {
   commandMetadata,
   extractTestFileOutcomes,
@@ -572,11 +578,12 @@ export function recordVerifierResults(
       workspace: check.cwd ?? '',
     };
     const command = commandMetadata(check);
-    const diagnostics = extractVerifierDiagnostics(evidence, workspace);
+    const terminal = { ...evidence, output: finalVerifierOutput(evidence.output) };
+    const diagnostics = extractVerifierDiagnostics(terminal, workspace);
     const compilerDiagnostics = diagnostics.filter(({ cause }) => cause === 'compiler');
     const independentDiagnostics = diagnostics.filter(({ cause }) => cause !== 'compiler');
-    const testAttribution = extractTestFileOutcomes(check, evidence, workspace);
-    const causes = verifierCauses(evidence, options.settings.policy?.verifier);
+    const testAttribution = extractTestFileOutcomes(check, terminal, workspace);
+    const causes = verifierCauses(terminal, options.settings.policy?.verifier);
     const setupFailure = independentDiagnostics.some(({ cause }) => cause === 'setup');
 
     for (const diagnostic of compilerDiagnostics) {
@@ -596,7 +603,7 @@ export function recordVerifierResults(
       if (owner) {
         repairs.push({
           assertions: [diagnostic.code ? `${diagnostic.code}: ${diagnostic.message}` : diagnostic.message],
-          error: evidence.output,
+          error: terminal.output,
           owner,
           cause: 'compiler',
           diagnostic,
@@ -622,7 +629,7 @@ export function recordVerifierResults(
     }
 
     const attributionDiagnostics: DevVerifierDiagnostic[] = [
-      ...(truncatedOutput(evidence.output)
+      ...(truncatedOutput(terminal.output)
         ? [{ cause: 'product-runtime' as const, message: 'Truncated output prevents complete file-local attribution.' }]
         : []),
       ...(testAttribution.ambiguous
@@ -653,7 +660,7 @@ export function recordVerifierResults(
 
     const fileFailures = testAttribution.outcomes.filter((item) => item.result === 'fail');
     let routedFileFailure = false;
-    if (!truncatedOutput(evidence.output)) {
+    if (!truncatedOutput(terminal.output)) {
       for (const fileResult of fileFailures) {
         const failureOutputs = fileResult.failureOutputs.filter((output) => !isAuthDatabasePlacementFailure(output));
         const fileAssertions = [
@@ -718,8 +725,8 @@ export function recordVerifierResults(
           });
       }
     }
-    const unattributedAssertions = fileFailureAssertions(evidence.output, options.settings.policy?.verifier);
-    if (!routedFileFailure && unattributedAssertions.length && !truncatedOutput(evidence.output)) {
+    const unattributedAssertions = fileFailureAssertions(terminal.output, options.settings.policy?.verifier);
+    if (!routedFileFailure && unattributedAssertions.length && !truncatedOutput(terminal.output)) {
       const diagnostic: DevVerifierDiagnostic = {
         cause: 'product-runtime',
         message: unattributedAssertions.join('\n'),
