@@ -409,8 +409,8 @@ function checkRepairOwner(receipt: PublicFilterRepairWriterReceipt, owner: Repai
     changedRepairFence();
 }
 
-/** The old receipt came from this execution's immutable repair_effect. A later Account repair
- * may carry the same public facts at its own external version, with two independent native writes. */
+/** A later repair may carry the same public facts at a newer version. Verify both native writes
+ * and the complete action bodies before using the current writer for the original execution. */
 export function retainedRepairWriterWinner(
   index: string,
   original: PublicFilterRepairWriterReceipt,
@@ -422,8 +422,6 @@ export function retainedRepairWriterWinner(
   checkRepairOwner(original, owner);
   if (
     !isDiscoveryRepairWriterReceipt(original) ||
-    original.owner !== 'accounts' ||
-    !original.account ||
     !writer?.repair_receipt ||
     writer.writer_transaction_id === original.enrollment.transactionId
   ) {
@@ -431,10 +429,16 @@ export function retainedRepairWriterWinner(
     return original;
   }
   const next: PublicFilterRepairWriterReceipt = JSON.parse(writer.repair_receipt, repairReviver);
+  if (!isDiscoveryRepairWriterReceipt(next)) changedRepairFence();
+  const sameAccount =
+    original.owner !== 'accounts' ||
+    (original.account !== undefined &&
+      next.account !== undefined &&
+      next.account.position >= original.account.position &&
+      isDeepStrictEqual({ ...next.account, position: original.account.position }, original.account));
   if (
-    !isDiscoveryRepairWriterReceipt(next) ||
-    next.owner !== 'accounts' ||
-    !next.account ||
+    (next.owner ?? 'semantic') !== (original.owner ?? 'semantic') ||
+    !sameAccount ||
     next.subject !== original.subject ||
     next.partition !== original.partition ||
     next.epoch !== original.epoch ||
@@ -443,8 +447,7 @@ export function retainedRepairWriterWinner(
     next.allocation !== original.allocation ||
     next.writeAlias !== original.writeAlias ||
     next.enrollment.position <= original.completion.position ||
-    next.account.position < original.account.position ||
-    !isDeepStrictEqual({ ...next.account, position: original.account.position }, original.account) ||
+    next.sourcePosition < original.sourcePosition ||
     next.effects.length !== original.effects.length
   )
     changedRepairFence();
