@@ -81,10 +81,38 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
   let proofReads: number | undefined;
   let raceFirstPage = false;
   let verifiedPosition: bigint | undefined;
+  let splitEnginePage = false;
   const publicationConfig: SearchGenerationPublicationConfig = {
     subjectSubscriptionProtocol: 1,
     pool,
-    search,
+    search: {
+      ...search,
+      async request<T>(...[method, path, body, options]: Parameters<typeof search.request>) {
+        const page = body as { aggs?: { keys?: { composite?: Record<string, unknown>; aggs?: unknown } } } | undefined;
+        const keys = page?.aggs?.keys;
+        if (
+          verifyCompactWindow &&
+          !splitEnginePage &&
+          method === 'POST' &&
+          path === '/_search' &&
+          keys?.composite &&
+          keys.aggs
+        ) {
+          splitEnginePage = true;
+          await quietCommand(0);
+          return search.request<T>(
+            method,
+            path,
+            {
+              ...page,
+              aggs: { keys: { ...keys, composite: { ...keys.composite, size: 1 } } },
+            },
+            options,
+          );
+        }
+        return search.request<T>(method, path, body, options);
+      },
+    },
     source,
     binding,
     sourceKeys: {
@@ -125,6 +153,7 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
     await createSubjectIndex(search, prefix, 1);
     const resident = await book(0);
     const second = verifyCompactWindow ? await book(47) : undefined;
+    const sameHome = verifyCompactWindow ? await book(0) : undefined;
     const resolved = await binding.resolve(
       {
         source,
@@ -167,12 +196,13 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
       // A full 64-home ACK has nonzero bases and a later committed singleton in every home.
       for (let home = 64; home < 128; home++) await quietCommand(home);
       const base = await position(70);
-      await writer.write(0, [resident], await position(0));
+      await writer.write(0, [resident, sameHome!], await position(0));
       await writer.write(47, [second!], await position(47));
       await search.request('POST', '/' + target + '/_refresh');
       let reconciled = false;
       let cleanLeaf: string | undefined;
       let splitLeaf = false;
+      let verifiedSplitEnginePage = false;
       const readAckPrefix = () =>
         pool.query<{ first_home: number; width: number; revision: string }>(
           `WITH basis AS MATERIALIZED (SELECT search.public_filter_ack_basis_v1(true) AS value)
@@ -186,6 +216,16 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
         if (!reconciled) {
           const result = await publication.step(prepared.job, context(), { enrollSource: true, batchSource: true });
           if ('reason' in result) throw new Error(result.reason);
+          if (splitEnginePage && !verifiedSplitEnginePage) {
+            const {
+              rows: [state],
+            } = await pool.query(
+              'SELECT phase,engine_after FROM search.generation_publication WHERE partition_no=0 AND job=$1',
+              [prepared.job.job],
+            );
+            expect(state).toMatchObject({ phase: 'engine', engine_after: { id: resident } });
+            verifiedSplitEnginePage = true;
+          }
           reconciled = result.status === 'reconciled';
           if (reconciled) for (let home = 64; home < 128; home++) await quietCommand(home);
           continue;
@@ -243,6 +283,7 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
           )
         ).rows[0];
         if (!proof) continue;
+        expect(verifiedSplitEnginePage).toBe(true);
         expect(splitLeaf).toBe(true);
         expect(proof).toMatchObject({ first_home: 0, width: 4096, matched: true, independent: true, ack_after: 4096 });
         expect(proof.compact_nodes).toBeGreaterThan(0);

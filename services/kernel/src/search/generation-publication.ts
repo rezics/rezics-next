@@ -1835,25 +1835,31 @@ export function createSearchGenerationPublication(
     context: PublicFilterConsumerContext,
     meter: Meter,
   ): Promise<Home | undefined> {
-    // A complete Source page can fit in this turn only if there is room for a lookahead
-    // key, the exact writer comparison and the remaining turn's ordinary engine keys.
-    const inputLimit = ids.length + 1;
-    if (inputLimit > PAGE || meter.inputKeys + inputLimit + 4 * PAGE > 1000) return;
+    const originalPass = job.subscription_protocol === 1 && job.pass === '1' && !job.fenced_pass;
+    // An ID-ordered PIT page can split an occupied home. The held original
+    // can rebase that home by independently comparing its entire current population.
+    const inputLimit = originalPass ? PAGE : ids.length + 1;
+    const reserve = originalPass ? SUBJECT_VALIDATION_RECHECK_INPUTS : inputLimit;
+    if (inputLimit > PAGE || meter.inputKeys + reserve + 4 * PAGE > PUBLIC_FILTER_PREPARATION_INPUT_LIMIT) return;
     const page = await sourceKeys.read({ partition: before.partition, after: null, inputLimit }, context);
     add(meter, page.cost);
-    const originalPass = job.subscription_protocol === 1 && job.pass === '1' && !job.fenced_pass;
     if (
       page.status !== 'eligible' ||
       !page.complete ||
       page.partition !== before.partition ||
       page.epoch !== before.epoch ||
-      (originalPass ? page.position < BigInt(before.position) : page.position !== BigInt(before.position)) ||
-      !same([...page.ids].sort(), [...ids].sort())
+      (originalPass ? page.position < BigInt(before.position) : page.position !== BigInt(before.position))
     ) {
       return;
     }
+    const sameKeys = originalPass
+      ? ids.every((id) => page.ids.includes(id))
+      : same([...page.ids].sort(), [...ids].sort());
+    if (!sameKeys) return;
     check(context);
-    const verified = await verifySubjectKeys(job, before.partition, ids, page.position, meter);
+    const verified = originalPass
+      ? await verifySubjectKeys(job, before.partition, page.ids, page.position, meter, context, 'home')
+      : await verifySubjectKeys(job, before.partition, ids, page.position, meter);
     if (verified !== 'matched') return;
     const witness = { ...before, position: page.position.toString() };
     const after = await head(before.partition, context);
