@@ -9,12 +9,10 @@ import { withCompiledPermissionChecks } from '../access/permission.ts';
 import type { AccessCheck } from '../access/index.ts';
 import { mintReadTime, type AuthoritativeTime, type CommandTransaction } from '../command/command.ts';
 import {
-  discardConnection,
   isPostgresTransactionAbort,
   withBoundedCommandConnection,
   withBoundedReadConnection,
   withBoundedReadOnlyTransaction,
-  withConnection,
 } from '../database/pool.ts';
 import {
   AccessUnavailableError,
@@ -2321,10 +2319,11 @@ export async function readPublicFilterProjectionPage(
         return progress(retained.build_id, BigInt(retained.generation), source, null);
       }
     } else if (retained) {
-      const retainedHeads = await withConnection(config.pool, async (client) => {
-        requireAccessDeadline(deadline);
-        await client.query('BEGIN');
-        try {
+      const retainedHeads = await withBoundedCommandConnection(
+        config.pool,
+        deadline,
+        async (client) => {
+          await client.query('BEGIN');
           await client.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
           const matches = identitySourceSupportJob()
             ? await ensureBuildHeads(client, retained!, heads)
@@ -2338,15 +2337,9 @@ export async function readPublicFilterProjectionPage(
               );
           await client.query(matches ? 'COMMIT' : 'ROLLBACK');
           return matches;
-        } catch (error) {
-          try {
-            await client.query('ROLLBACK');
-          } catch (rollbackError) {
-            discardConnection(client, rollbackError as Error);
-          }
-          throw error;
-        }
-      });
+        },
+        { deadlineError: () => new AccessUnavailableError('deadline') },
+      );
       if (!retainedHeads) return { status: 'changed', frontier: request.frontier, cost };
     }
     if (!retained) return unready('metadata_missing', cost);
@@ -2496,12 +2489,16 @@ export async function readOriginalPublicFilterProjectionPage(
   if (produced.status !== 'progress' && produced.status !== 'complete') return addCost(produced, { inputKeys: 1 });
   const page = addCost(produced, { inputKeys: 1, frontierWrites: 1 });
   const pageData = encodeReplayValue(page);
-  const inserted = await withConnection(config.pool, (client) =>
-    nativeSourceQuery(client, writeOriginalPage, {
-      ...values,
-      page_data: pageData,
-      page_digest: replayDigest(pageData),
-    }),
+  const inserted = await withBoundedCommandConnection(
+    config.pool,
+    request.context.deadline,
+    (client) =>
+      nativeSourceQuery(client, writeOriginalPage, {
+        ...values,
+        page_data: pageData,
+        page_digest: replayDigest(pageData),
+      }),
+    { deadlineError: () => new AccessUnavailableError('deadline') },
   );
   if (inserted) return page;
 
