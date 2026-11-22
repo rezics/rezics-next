@@ -457,7 +457,9 @@ test('an unplaceable affected selection is recorded unverified from its announce
   const h = stabilizeHarness();
   try {
     const announcement = 'Affected mode: unverified, 0 of 4 test files selected (services/kernel/scripts/check.ts)';
-    h.settings.affectedTests = [{ paths: ['**'], command: command(`console.log(${JSON.stringify(announcement)})`) }];
+    h.settings.affectedTests = [
+      { paths: ['**'], command: command(`console.log(${JSON.stringify(announcement)}); process.exitCode = 1`) },
+    ];
     const task = h.dispatch('feature');
     await h.start(task);
     expect(h.store.attempt({ taskId: task.id, attempt: 1 }).affectedTests).toBeUndefined();

@@ -67,6 +67,7 @@ export async function runAffectedTest(
   let passed = false;
   let transportUnverified = false;
   let environmentUnverified = false;
+  let selectionUnverified = false;
   for (let retry = 0; retry < policy.integration.affectedTransportAttempts; retry++) {
     appendFileSync(logPath, `$ ${command.join(' ')} (cwd: ${cwd})\n`);
     const result = await processGroupRunner(
@@ -78,9 +79,12 @@ export async function runAffectedTest(
     )(command, cwd, logPath, options);
     output = result.output;
     passed = result.passed;
+    selectionUnverified = /^Affected mode: unverified, 0 of \d+ test files selected \(.+\)\s*$/m.test(
+      output.replace(/\x1b\[[0-9;]*m/g, ''),
+    );
     environmentUnverified = checkEnvironmentFailed(output);
     transportUnverified = !passed && checkTransportFailed(output);
-    if (!transportUnverified) break;
+    if (selectionUnverified || !transportUnverified) break;
     if (retry + 1 < policy.integration.affectedTransportAttempts)
       appendFileSync(
         logPath,
@@ -89,8 +93,7 @@ export async function runAffectedTest(
           : 'Check-host transport failed; retrying on the same source\n',
       );
   }
-  const selectionUnverified = /^Affected mode: unverified, 0 of \d+ test files selected \(.+\)$/m.test(output);
-  const unverified = transportUnverified || environmentUnverified || (passed && selectionUnverified);
+  const unverified = transportUnverified || environmentUnverified || selectionUnverified;
   const status = unverified ? 'unverified' : passed ? 'passed' : 'failed';
   const durationMs = Date.now() - started;
   appendFileSync(logPath, `Affected test: ${status} in ${durationMs} ms\n`);
