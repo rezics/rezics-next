@@ -31,7 +31,7 @@ nativeAfterAll(lifecycle, 240_000);
 
 async function authorPage(): Promise<Page> {
   const journey = await fixture.auth.signIn('alice', { returnTo: fixture.createHref });
-  const page = await journey.context.newPage();
+  const page = journey.continueOnPage();
   page.setDefaultTimeout(60_000);
   return page;
 }
@@ -332,7 +332,7 @@ nativeTest(
       [404],
     );
     const bobJourney = await fixture.auth.signIn('bob');
-    const bobPage = await bobJourney.context.newPage();
+    const bobPage = bobJourney.continueOnPage();
     bobPage.setDefaultTimeout(60_000);
     await fixture.open(bobPage, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(bobPage.getByText(copy.privateDenied).or(bobPage.getByText(copy.privateNotFound))).toBeVisible();
@@ -340,6 +340,7 @@ nativeTest(
     await fixture.open(bobPage, fixture.liveHref(firstHead.documentId));
     await expect(bobPage.getByRole('main')).toContainText(text.selectedBody);
     await expectAbsent(bobPage, text.parentBody, text.firstBody, text.laterBody);
+    await bobPage.close();
 
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(page.getByText(copy.currentHead)).toBeVisible();
@@ -490,6 +491,7 @@ nativeTest(
     await fixture.open(publicPage, fixture.exactHref(firstHead.documentId, selectedHead.revisionId));
     await expect(publicPage.getByRole('main')).not.toContainText(text.selectedBody);
     await expect(publicPage.locator('img')).toHaveCount(0);
+    await publicPage.close();
     const withdrawnBytes = await anonymous.request.get(publicImageUrl);
     expect(withdrawnBytes.status()).toBe(404);
     const presented = await fixture.stack.kernel('/v1/media/presentations', {
@@ -507,6 +509,7 @@ nativeTest(
         .mediaSources,
     ).toEqual(copied.mediaSources);
     fixture.evidence.withdrawnMediaUnavailable = true;
+    await page.close();
   },
   lifecycle,
 );
