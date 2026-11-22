@@ -28,6 +28,8 @@ export function installPostReadingDom() {
     navigator: window.navigator,
     location: window.location,
     HTMLElement: window.HTMLElement,
+    Event: window.Event,
+    KeyboardEvent: window.KeyboardEvent,
     HTMLButtonElement: window.HTMLButtonElement,
     Element: window.Element,
     Node: window.Node,

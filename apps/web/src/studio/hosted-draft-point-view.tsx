@@ -46,6 +46,7 @@ function Outline({
   const options = { locale };
   const choice = command.kind === 'active' ? command.choice : null;
   const parentId = choice?.parent?.item.occurrenceId ?? null;
+  const pagingLocked = locked && !(command.kind === 'active' && command.phase === 'acknowledged');
   const positions = new Intl.NumberFormat(locale);
   return (
     <section
@@ -150,12 +151,12 @@ function Outline({
           </ol>
           <div className="studio-action-row">
             {state.page.nextCursor !== null ? (
-              <Button type="button" variant="outline" disabled={locked} onClick={() => void window.next()}>
+              <Button type="button" variant="outline" disabled={pagingLocked} onClick={() => void window.next()}>
                 {m.studio_draft_point_next({}, options)}
               </Button>
             ) : null}
             {state.cursor !== null ? (
-              <Button type="button" variant="outline" disabled={locked} onClick={() => void window.load(null)}>
+              <Button type="button" variant="outline" disabled={pagingLocked} onClick={() => void window.load(null)}>
                 {m.studio_draft_point_restart({}, options)}
               </Button>
             ) : null}
