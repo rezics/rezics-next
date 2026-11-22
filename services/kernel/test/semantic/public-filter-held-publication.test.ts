@@ -371,14 +371,13 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
       recoverRelayEnrollment: true,
       search: {
         ...search,
-        async bulk(lines, options) {
-          await search.bulk(lines, options);
-          throw new Error('Lost original bulk reply');
+        async bulk() {
+          throw new Error('Interrupted before OpenSearch received the bulk');
         },
       },
     });
     await expect(createSubjectIndexer({ ...writerOptions, writer: interruptedRelay }).run(0)).rejects.toThrow(
-      'Lost original bulk reply',
+      'Interrupted before OpenSearch received the bulk',
     );
     await search.request('POST', '/' + target + '/_refresh');
     const dispatch = async () =>

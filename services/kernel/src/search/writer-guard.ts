@@ -2073,6 +2073,95 @@ export function createSearchWriterGuard(options: {
       });
       if (claimed.value) await submit(row.writer_token, receipt, [action]);
     }
+    async function retryReceiptlessIndex() {
+      const original = (
+        await options.pool.query<RelayDispatch>(
+          `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
+                  writer_position::text,relay_intent,source_position::text
+           FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3
+             AND original_id=ANY($4::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
+             AND closed_job IS NULL AND relay_receipt IS NULL AND relay_rejected_action IS NULL
+             AND relay_intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$'
+           ORDER BY original_id LIMIT 1`,
+          [partition, options.index, incarnation, ids],
+        )
+      ).rows[0];
+      if (!original?.relay_intent) return false;
+      const version = BigInt(original.relay_intent.split(':', 1)[0]!);
+      const position = BigInt(original.writer_position);
+      if (version < position) return false;
+      const { status, body } = await options.search
+        .request<{ found?: boolean; _version?: number; _id?: string; _index?: string }>(
+          'GET',
+          `/${options.index}/_doc/${original.original_id}`,
+        )
+        .catch((error: unknown) => {
+          if (!(error instanceof OpenSearchError) || error.status !== 404) throw error;
+          return {
+            status: 404,
+            body: error.body as { found?: boolean; _index?: string; _id?: string; _version?: number },
+          };
+        });
+      if (
+        body?._id !== original.original_id ||
+        body._index !== options.index ||
+        !(
+          (status === 404 && body.found === false) ||
+          (status === 200 &&
+            body.found === true &&
+            Number.isSafeInteger(body._version) &&
+            BigInt(body._version!) < version)
+        )
+      )
+        return false;
+      const {
+        actions: [current],
+      } = await prepareActions(partition, [original.original_id], position);
+      if (current?.op !== 'index') return false;
+      const action = { ...current, version };
+      if (subjectRelayIntent(action) !== original.relay_intent) return false;
+      const admitted = await runCommand(options.pool, commandOptions, async (tx, context) => {
+        const own = await native(tx, context.transactionId);
+        if (own.epoch !== original.owner_epoch) return noEffect(false);
+        await publicationAdmission(tx);
+        const target = await gate(tx, own, incarnation, writeAlias, false);
+        if (target.closed_token) return noEffect(false);
+        const retained = await tx.query(
+          `SELECT 1 FROM search.identity_writer
+           WHERE (partition_no,physical_target,original_id,incarnation,owner_epoch)=($1,$2,$3,$4,$5)
+             AND (writer_token,writer_transaction_id,writer_position,relay_intent)=($6,$7,$8,$9)
+             AND closed_job IS NULL AND dispatch_state='dispatched'
+             AND relay_receipt IS NULL AND relay_rejected_action IS NULL FOR UPDATE`,
+          [
+            partition,
+            options.index,
+            original.original_id,
+            incarnation,
+            original.owner_epoch,
+            original.writer_token,
+            original.writer_transaction_id,
+            original.writer_position,
+            original.relay_intent,
+          ],
+        );
+        return noEffect(retained.rowCount === 1);
+      });
+      if (!admitted.value) return false;
+      // External versioning handles a late original request. The retained digest
+      // admits only the original body, and settlement still needs engine evidence.
+      await checkAllocation();
+      await submit(
+        original.writer_token,
+        {
+          partition,
+          epoch: original.owner_epoch,
+          transactionId: original.writer_transaction_id,
+          position,
+        },
+        [action],
+      );
+      return true;
+    }
     const proveReceiptlessDispatches = async (includeLegacy: boolean) => {
       const dispatched = await withReadTransaction(options.pool, async (tx) => {
         const owner = await readPartition(tx, partition);
@@ -2214,7 +2303,16 @@ export function createSearchWriterGuard(options: {
       return result.value;
     };
 
-    return { checkAllocation, retryRejected, settleRelay, submit };
+    async function recoverRelay(includeLegacy = true) {
+      try {
+        return await settleRelay(null, includeLegacy);
+      } catch (error) {
+        if (!(error instanceof SubjectRelayProofPending) || !(await retryReceiptlessIndex())) throw error;
+        return settleRelay(null, includeLegacy);
+      }
+    }
+
+    return { checkAllocation, retryRejected, settleRelay, recoverRelay, submit };
   }
 
   const guard: SearchWriterNativeCustody &
@@ -2248,7 +2346,7 @@ export function createSearchWriterGuard(options: {
       const custody = relayCustody({ partition, deadline: context.deadline }, [original.original_id], target);
       if (original.rejected) await custody.retryRejected();
       try {
-        return await custody.settleRelay(null, false);
+        return await custody.recoverRelay(false);
       } catch (error) {
         if (error instanceof SubjectRelayProofPending) return false;
         throw error;
@@ -2848,14 +2946,14 @@ export function createSearchWriterGuard(options: {
           if (result.rowCount !== ids.length) throw pending;
           return { value: receipt, events: changed() };
         });
-      const { checkAllocation, retryRejected, settleRelay, submit } = relayCustody(commandOptions, ids, {
+      const { checkAllocation, retryRejected, settleRelay, recoverRelay, submit } = relayCustody(commandOptions, ids, {
         incarnation,
         writeAlias,
       });
       const enrollment = await enrollWriter().catch(async (error) => {
         if (!relay || (error !== pending && error !== publicationFenced && error !== generationClosed)) throw error;
         if (error === pending) await retryRejected();
-        const recovered = await settleRelay(null);
+        const recovered = await recoverRelay();
         if (!recovered || error !== pending) throw error;
         // Settlement covers the original version. Apply the current batch through the ordinary Source path.
         return enrollWriter();
