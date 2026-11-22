@@ -66,9 +66,21 @@ const env = {
 };
 const request = () => new Request('https://site.test/en/orders?accountId=foreign', { headers: { cookie } });
 let currentRequest = request();
+let nativeServerRead = false;
 const responseHeaders = new Headers();
 mock.module('cloudflare:workers', () => ({ env }));
-mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  // Native reads use the SSR handler. Mounted components still use the browser implementation.
+  createIsomorphicFn: () => ({
+    server: (server: (...args: never[]) => unknown) => ({
+      client:
+        (client: typeof server) =>
+        (...args: never[]) =>
+          (nativeServerRead ? server : client)(...args),
+    }),
+  }),
+}));
 mock.module('@tanstack/react-start/server', () => ({
   ...start,
   getRequest: () => currentRequest,
@@ -76,7 +88,7 @@ mock.module('@tanstack/react-start/server', () => ({
 }));
 const orders = await import('../src/checkout/orders');
 const { m } = await import('../src/paraglide/messages.js');
-const { setLocale } = await import('../src/paraglide/runtime.js');
+const { getLocale, overwriteGetLocale, setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 
@@ -119,6 +131,7 @@ test('Actual history provenance belongs to its one prepared native dispatch, pre
     return Response.json(body, { status });
   });
   try {
+    nativeServerRead = true;
     const before = preparations;
     const value = await orders.readBuyerOrdersCurrent({ data: { cursor: 'opaque/+?=cursor', locale: 'fr' } });
     expect(value).toEqual({
@@ -178,15 +191,15 @@ test('Actual history provenance belongs to its one prepared native dispatch, pre
     expect((await orders.readBuyerOrdersCurrent({ data: { locale: 'en' } })).sessionSubject).toBeNull();
 
     const validCalls = calls.length;
-    await expect(async () => orders.readBuyerOrdersCurrent({ data: { locale: 'invalid' } })).rejects.toMatchObject({
-      isNotFound: true,
-    });
-    await expect(async () =>
-      orders.readBuyerOrdersCurrent({ data: { locale: 'en', cursor: 'x'.repeat(4097) } }),
+    await expect(
+      Promise.resolve().then(() => orders.readBuyerOrdersCurrent({ data: { locale: 'invalid' } })),
     ).rejects.toMatchObject({ isNotFound: true });
-    await expect(async () => orders.readBuyerOrders({ data: { cursor: 42 } as never })).rejects.toMatchObject({
-      isNotFound: true,
-    });
+    await expect(
+      Promise.resolve().then(() => orders.readBuyerOrdersCurrent({ data: { locale: 'en', cursor: 'x'.repeat(4097) } })),
+    ).rejects.toMatchObject({ isNotFound: true });
+    await expect(
+      Promise.resolve().then(() => orders.readBuyerOrders({ data: { cursor: 42 } as never })),
+    ).rejects.toMatchObject({ isNotFound: true });
     expect(calls).toHaveLength(validCalls);
     status = 404;
     body = { code: 'not_found' };
@@ -212,6 +225,7 @@ test('Actual history provenance belongs to its one prepared native dispatch, pre
     expect(await orders.readBuyerOrders({ data: {} })).toEqual(body);
     expect(calls.every((read) => new URL(read.url).pathname === '/v1/orders')).toBe(true);
   } finally {
+    nativeServerRead = false;
     native.mockRestore();
     preparation = 'active';
     preparedViewer = 'A';
@@ -275,10 +289,15 @@ test('The actual Orders history route retires replaced-buyer history and rejects
   );
 
   // Seed from the actual loader and its real prepared native read, not a claimed expected viewer.
-  const native = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(response('A').page));
-  const load = Route.options.loader as (input: { deps: { cursor?: string } }) => Promise<BuyerOrdersCurrentRead>;
+  const native = spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(response('A').page));
+  const routeLoader = Route.options.loader as (input: {
+    deps: { cursor?: string };
+    context: object;
+  }) => Promise<BuyerOrdersCurrentRead | null>;
+  const load = (input: { deps: { cursor?: string } }) => routeLoader({ ...input, context: {} });
   let initial: BuyerOrdersCurrentRead;
   try {
+    nativeServerRead = true;
     for (const cursor of [null, 42, false, ['opaque'], { cursor: 'opaque' }, 'x'.repeat(4097)]) {
       const search = validate({ cursor, ordersCursor: 'return-only', entitlementsCursor: 'benefits/+?=' });
       const deps = Route.options.loaderDeps!({ search } as never);
@@ -292,10 +311,13 @@ test('The actual Orders history route retires replaced-buyer history and rejects
     const input = native.mock.calls[0]![0];
     const dispatched = new URL(input instanceof Request ? input.url : String(input));
     expect(dispatched.searchParams.get('cursor')).toBe(opaque);
-    initial = await load({ deps: {} });
+    const loaded = await load({ deps: {} });
+    if (!loaded) throw new Error('Expected the native order history loader to seed the route');
+    initial = loaded;
     expect(initial.sessionSubject).toBe('A');
     expect(native).toHaveBeenCalledTimes(2);
   } finally {
+    nativeServerRead = false;
     native.mockRestore();
   }
   const Page = Route.options.component!;
@@ -304,6 +326,17 @@ test('The actual Orders history route retires replaced-buyer history and rejects
   const address = spyOn(Route, 'useSearch').mockImplementation(() => search);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['orders'], response('FOREIGN').page);
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const lifetime = viewerExposureLifetime(client);
+  const stopObservation = lifetime.subscribe(() => {});
+  const admit = (available: boolean) => {
+    const snapshot = lifetime.getSnapshot();
+    if (snapshot.state === 'signed-in')
+      client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, {
+        subject: snapshot.observation.subject,
+        admitted: available ? ['purchases'] : [],
+      });
+  };
   const router = createRouter({
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/en/orders'] }),
@@ -343,8 +376,19 @@ test('The actual Orders history route retires replaced-buyer history and rejects
   const show = (session: { state: string; subject?: string; csrfToken: string | null }, admitted = true) => {
     act(() =>
       flushSync(() => {
-        client.setQueryData(['session'], session);
-        client.setQueryData(['exposure', 'viewer'], admitted ? ['purchases'] : []);
+        if (session.state === 'unknown') {
+          client.removeQueries({ queryKey: ['session'], exact: true });
+          void client
+            .fetchQuery({
+              queryKey: ['session'],
+              queryFn: () => new Promise<never>(() => {}),
+            })
+            .catch(() => {});
+        } else {
+          void client.cancelQueries({ queryKey: ['session'], exact: true });
+          client.setQueryData(['session'], session);
+        }
+        admit(admitted);
         client.setQueryData(['exposure', 'anonymous'], []);
         root!.render(tree());
       }),
@@ -368,9 +412,12 @@ test('The actual Orders history route retires replaced-buyer history and rejects
     });
     await tick();
   };
+  const previousLocale = getLocale;
+  let routeLocale: 'en' | 'fr' = 'en';
+  overwriteGetLocale(() => routeLocale);
   try {
     client.setQueryData(['session'], viewer('A'));
-    client.setQueryData(['exposure', 'viewer'], ['purchases']);
+    admit(true);
     const html = renderToString(tree());
     expect(html).toContain('Captured purchase A');
     expect(html).toContain('$1,234.56');
@@ -532,14 +579,14 @@ test('The actual Orders history route retires replaced-buyer history and rejects
     expect(host.textContent).toContain(m.error_heading());
 
     // Originating errors and successful pages both stay scoped when the UI locale changes.
-    setLocale('fr', { reload: false });
+    routeLocale = 'fr';
     show(viewer('B'));
     unknown();
     await tick();
     expect(reads.at(-1)!.data).toEqual({ cursor: 'locale-address', locale: 'fr' });
     await settle(reads.at(-1)!, response('B', 'locale-address', 'fr'));
-    expect(host.querySelector(`[href="/fr/orders/${id(2)}"]`)).not.toBeNull();
-    setLocale('en', { reload: false });
+    expect(host.querySelector(`[href="/fr/orders/${id(2)}?ordersCursor=locale-address"]`)).not.toBeNull();
+    routeLocale = 'en';
     show(viewer('B'));
     absent('B');
     await tick();
@@ -579,9 +626,10 @@ test('The actual Orders history route retires replaced-buyer history and rejects
     read.mockRestore();
     invalidate.mockRestore();
     errorPage.mockRestore();
+    stopObservation();
     client.clear();
     host.remove();
-    setLocale('en', { reload: false });
+    overwriteGetLocale(previousLocale);
   }
 });
 
