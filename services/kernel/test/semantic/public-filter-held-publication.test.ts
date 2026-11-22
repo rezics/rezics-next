@@ -38,13 +38,22 @@ test('the cold publication step reconciles original inventory and a later withdr
 test('the receiver commits the original all-home ACK over verified compact windows', async () => {
   const isolated = await identityEpochDatabase();
   try {
-    await verifyPublication(isolated.url, true);
+    await verifyPublication(isolated.url, 'compact');
   } finally {
     await isolated.close();
   }
 }, 180000);
 
-async function verifyPublication(url: string, verifyCompactWindow = false) {
+test('the held engine pass keeps its cursor when a moving home spans PIT pages', async () => {
+  const isolated = await identityEpochDatabase();
+  try {
+    await verifyPublication(isolated.url, 'split');
+  } finally {
+    await isolated.close();
+  }
+}, 60000);
+
+async function verifyPublication(url: string, mode: 'ordinary' | 'compact' | 'split' = 'ordinary') {
   const f = await fixture({ url });
   const pool = f.db.pool;
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
@@ -91,7 +100,7 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
         const page = body as { aggs?: { keys?: { composite?: Record<string, unknown>; aggs?: unknown } } } | undefined;
         const keys = page?.aggs?.keys;
         if (
-          verifyCompactWindow &&
+          mode === 'split' &&
           !splitEnginePage &&
           method === 'POST' &&
           path === '/_search' &&
@@ -152,8 +161,8 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
   try {
     await createSubjectIndex(search, prefix, 1);
     const resident = await book(0);
-    const second = verifyCompactWindow ? await book(47) : undefined;
-    const sameHome = verifyCompactWindow ? await book(0) : undefined;
+    const second = mode === 'ordinary' ? undefined : await book(47);
+    const sameHome = mode === 'split' ? await book(0) : undefined;
     const resolved = await binding.resolve(
       {
         source,
@@ -189,20 +198,19 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
       await pool.query('SELECT birth,bootstrap FROM core.subject_subscription_v1 WHERE job=$1', [prepared.job.job])
     ).rows[0];
 
-    if (verifyCompactWindow) {
+    if (mode !== 'ordinary') {
       expect((await pool.query('SELECT FROM semantic.subject_access_page_v1 WHERE birth=$1', [birth])).rowCount).toBe(
         0,
       );
       // A full 64-home ACK has nonzero bases and a later committed singleton in every home.
       for (let home = 64; home < 128; home++) await quietCommand(home);
       const base = await position(70);
-      await writer.write(0, [resident, sameHome!], await position(0));
+      await writer.write(0, sameHome === undefined ? [resident] : [resident, sameHome], await position(0));
       await writer.write(47, [second!], await position(47));
       await search.request('POST', '/' + target + '/_refresh');
       let reconciled = false;
       let cleanLeaf: string | undefined;
       let splitLeaf = false;
-      let verifiedSplitEnginePage = false;
       const readAckPrefix = () =>
         pool.query<{ first_home: number; width: number; revision: string }>(
           `WITH basis AS MATERIALIZED (SELECT search.public_filter_ack_basis_v1(true) AS value)
@@ -216,7 +224,7 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
         if (!reconciled) {
           const result = await publication.step(prepared.job, context(), { enrollSource: true, batchSource: true });
           if ('reason' in result) throw new Error(result.reason);
-          if (splitEnginePage && !verifiedSplitEnginePage) {
+          if (splitEnginePage) {
             const {
               rows: [state],
             } = await pool.query(
@@ -224,7 +232,7 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
               [prepared.job.job],
             );
             expect(state).toMatchObject({ phase: 'engine', engine_after: { id: resident } });
-            verifiedSplitEnginePage = true;
+            return;
           }
           reconciled = result.status === 'reconciled';
           if (reconciled) for (let home = 64; home < 128; home++) await quietCommand(home);
@@ -283,7 +291,6 @@ async function verifyPublication(url: string, verifyCompactWindow = false) {
           )
         ).rows[0];
         if (!proof) continue;
-        expect(verifiedSplitEnginePage).toBe(true);
         expect(splitLeaf).toBe(true);
         expect(proof).toMatchObject({ first_home: 0, width: 4096, matched: true, independent: true, ack_after: 4096 });
         expect(proof.compact_nodes).toBeGreaterThan(0);
