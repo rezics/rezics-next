@@ -18,19 +18,15 @@ export type WorkClient = DBOSClient & {
 };
 
 const legacyDiscoveryIndexSetup = new WeakMap<Pool, Promise<void>>();
-const legacyDiscoveryIndexStatements = [
-  `CREATE INDEX IF NOT EXISTS work_legacy_leave_parent_input_identity
-     ON dbos.workflow_input (
-       (inputs::jsonb #>> '{json,0,realmId}'),
-       (inputs::jsonb #>> '{json,0,memberAccountId}'),
-       (inputs::jsonb #>> '{json,0,reservationId}')
-     ) INCLUDE (workflow_uuid)`,
-  `CREATE INDEX IF NOT EXISTS work_legacy_leave_child_input_identity
-     ON dbos.workflow_input (
-       (inputs::jsonb #>> '{json,0,principal,id}'),
-       (inputs::jsonb #>> '{json,0,memberAccountId}'),
-       (inputs::jsonb #>> '{json,0,reservationId}')
-     ) INCLUDE (workflow_uuid)`,
+const legacyDiscoveryIndexes = [
+  {
+    name: 'work_legacy_leave_parent_input_identity',
+    realmPath: '{json,0,realmId}',
+  },
+  {
+    name: 'work_legacy_leave_child_input_identity',
+    realmPath: '{json,0,principal,id}',
+  },
 ] as const;
 
 async function ensureLegacyDiscoveryIndexes(pool: Pool): Promise<void> {
@@ -43,7 +39,22 @@ async function ensureLegacyDiscoveryIndexes(pool: Pool): Promise<void> {
         await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
           'rezics/work/legacy-membership-discovery/indexes',
         ]);
-        for (const statement of legacyDiscoveryIndexStatements) await connection.query(statement);
+        for (const { name, realmPath } of legacyDiscoveryIndexes) {
+          // Keep the index names across upgrades so an older client cannot recreate the wide keys.
+          const existing = await connection.query<{ fixed_width: boolean | null }>(
+            "SELECT pg_get_indexdef(to_regclass($1)) LIKE '%md5(%' AS fixed_width",
+            [`dbos.${name}`],
+          );
+          if (existing.rows[0]?.fixed_width === false) await connection.query(`DROP INDEX dbos.${name}`);
+          await connection.query(
+            `CREATE INDEX IF NOT EXISTS ${name}
+             ON dbos.workflow_input (
+               md5(inputs::jsonb #>> '${realmPath}'),
+               md5(inputs::jsonb #>> '{json,0,memberAccountId}'),
+               md5(inputs::jsonb #>> '{json,0,reservationId}')
+             )`,
+          );
+        }
         await connection.query('COMMIT');
       } catch (error) {
         try {
@@ -135,6 +146,10 @@ export async function createWorkClient(
                JOIN dbos.workflow_status AS child
                  ON child.workflow_uuid = child_input.workflow_uuid
               WHERE child.name = 'accounts.membership'
+                AND md5(child_input.inputs::jsonb #>> '{json,0,principal,id}') = md5($1::text)
+                AND md5(child_input.inputs::jsonb #>> '{json,0,memberAccountId}') = md5($2::text)
+                AND md5(child_input.inputs::jsonb #>> '{json,0,reservationId}') =
+                    md5(parent_input.inputs::jsonb #>> '{json,0,reservationId}')
                 AND child_input.inputs::jsonb #>> '{json,0,principal,id}' = $1
                 AND child_input.inputs::jsonb #>> '{json,0,memberAccountId}' = $2
                 AND child_input.inputs::jsonb #>> '{json,0,reservationId}' =
@@ -143,6 +158,8 @@ export async function createWorkClient(
               LIMIT 1
            ) AS child
           WHERE parent.name = 'community.leave'
+            AND md5(parent_input.inputs::jsonb #>> '{json,0,realmId}') = md5($1::text)
+            AND md5(parent_input.inputs::jsonb #>> '{json,0,memberAccountId}') = md5($2::text)
             AND parent_input.inputs::jsonb #>> '{json,0,realmId}' = $1
             AND parent_input.inputs::jsonb #>> '{json,0,memberAccountId}' = $2
           ORDER BY parent.created_at DESC, parent.workflow_uuid DESC
@@ -165,6 +182,12 @@ export async function createWorkClient(
            JOIN dbos.workflow_input AS child_input
              ON child_input.workflow_uuid = child.workflow_uuid
           WHERE parent.name = 'community.leave'
+            AND md5(parent_input.inputs::jsonb #>> '{json,0,realmId}') = md5($1::text)
+            AND md5(parent_input.inputs::jsonb #>> '{json,0,memberAccountId}') = md5($2::text)
+            AND md5(child_input.inputs::jsonb #>> '{json,0,principal,id}') = md5($1::text)
+            AND md5(child_input.inputs::jsonb #>> '{json,0,memberAccountId}') = md5($2::text)
+            AND md5(child_input.inputs::jsonb #>> '{json,0,reservationId}') =
+                md5(parent_input.inputs::jsonb #>> '{json,0,reservationId}')
             AND parent_input.inputs::jsonb #>> '{json,0,realmId}' = $1
             AND parent_input.inputs::jsonb #>> '{json,0,memberAccountId}' = $2
             AND child_input.inputs::jsonb #>> '{json,0,principal,id}' = $1

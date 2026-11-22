@@ -238,13 +238,13 @@ reservation. It returns the child workflow ID or `null`; callers can then use th
 The existing `listWorkflowSteps` legacy fallback remains the compatibility path and retains its linear diagnostic.
 
 `createWorkClient` installs both indexes idempotently before returning, under a PostgreSQL advisory transaction lock.
-The native indexes are `dbos.work_legacy_leave_parent_input_identity` on the input JSON paths
-`realmId/memberAccountId/reservationId` and `dbos.work_legacy_leave_child_input_identity` on
-`principal.id/memberAccountId/reservationId`. Both include `workflow_uuid`. Discovery is one SQL statement; for a
-fixed matching population, each index seek and each joined `workflow_status` primary-key check reads a constant
-number of rows and logarithmic index blocks. The growth fixture holds the matching parent and child count at one
-while growing unrelated status, input and step history. Repeated matching histories add candidate work and are not
-covered by that fixture's constant-row claim.
+The native indexes are `dbos.work_legacy_leave_parent_input_identity` for
+`realmId/memberAccountId/reservationId` and `dbos.work_legacy_leave_child_input_identity` for
+`principal.id/memberAccountId/reservationId`. Both use fixed-width digests of the original extracted texts so
+large retained values fit the indexes. Startup replaces the older variable-width definitions under the same names.
+Discovery is one SQL statement and rechecks every original text before accepting a match. The growth fixture holds
+the matching parent and child count at one while growing unrelated status, input and step history. Repeated matches,
+digest collisions and parsing larger inputs add work beyond that fixture's constant-row claim.
 
 # Native workflow writer retirement
 
