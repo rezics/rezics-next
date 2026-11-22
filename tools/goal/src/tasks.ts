@@ -657,6 +657,8 @@ export class WorkerTasks {
     if (excludingTask) known.delete(excludingTask);
     for (const dependency of brief.after)
       if (!known.has(dependency)) throw new Error(`unknown dependency task: ${dependency}`);
+    if (excludingTask)
+      this.store.assertAcyclicDependencyChange(excludingTask, this.store.task(excludingTask).brief.after, brief.after);
     this.assertEnvironmentWalkAdmission(brief, excludingTask);
     return { brief, taskClass, ...(authorization ? { authorization } : {}) };
   }

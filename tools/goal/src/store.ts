@@ -2245,11 +2245,39 @@ export class WorkerStore implements AttemptFence {
     this.invalidateSnapshot();
     return task;
   }
+  /** An amendment may retain historical edges, but may not close a new cycle. */
+  assertAcyclicDependencyChange(taskId: string, before: readonly string[], after: readonly string[]): void {
+    const oldEdges = new Set(before);
+    const pending = after.filter((id) => !oldEdges.has(id));
+    if (!pending.length) return;
+    const parent = new Map(pending.map((id) => [id, taskId]));
+    const outgoing = this.db.query<{ dependencies: string | null }, [string]>(
+      "SELECT json_extract(body, '$.brief.after') AS dependencies FROM worker_tasks WHERE id=?",
+    );
+    for (let index = 0; index < pending.length; index++) {
+      const id = pending[index]!;
+      if (id === taskId) {
+        const cycle = [id];
+        for (let node = parent.get(id)!; node !== taskId; node = parent.get(node)!) cycle.push(node);
+        cycle.push(taskId);
+        throw new Error(`dependency cycle: ${cycle.reverse().join(' -> ')}`);
+      }
+      const row = outgoing.get(id);
+      const dependencies: string[] = row?.dependencies ? JSON.parse(row.dependencies) : [];
+      for (const next of dependencies) {
+        if (parent.has(next)) continue;
+        parent.set(next, id);
+        pending.push(next);
+      }
+    }
+  }
   private saveTask(task: Task): void {
     if (task.brief.kind === 'verification' && ['landing', 'integrated', 'merged'].includes(task.state))
       throw new Error('proof tasks cannot land or publish source integration');
-    if (['integrated', 'merged', 'cancelled', 'stopped'].includes(task.state)) closePendingFlow(this.db, task);
     const previous = this.task(task.id);
+    if (!isDeepStrictEqual(previous.brief.after, task.brief.after))
+      this.assertAcyclicDependencyChange(task.id, previous.brief.after, task.brief.after);
+    if (['integrated', 'merged', 'cancelled', 'stopped'].includes(task.state)) closePendingFlow(this.db, task);
     if (
       !sameBriefProposalText(previous.brief.markdown, task.brief.markdown) ||
       previous.brief.manager !== task.brief.manager
