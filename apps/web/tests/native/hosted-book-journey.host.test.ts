@@ -117,6 +117,20 @@ async function hydrate(page: Page) {
   await page.getByRole('main').waitFor({ state: 'attached' });
 }
 
+async function readAnonymousChapter(href: string, chapter: JourneyPost): Promise<string> {
+  const page = await (await auth.context('anonymous')).newPage();
+  try {
+    page.setDefaultTimeout(30_000);
+    await page.goto(href, { waitUntil: 'domcontentloaded' });
+    await hydrate(page);
+    await page.getByRole('heading', { name: chapter.title, exact: true }).waitFor({ state: 'visible' });
+    await page.getByText(documentText(chapter.body), { exact: true }).waitFor({ state: 'visible' });
+    return page.url();
+  } finally {
+    await page.close();
+  }
+}
+
 function pageFrom(journey: { context: { pages(): Page[] } }): Page {
   const page = journey.context.pages().at(-1);
   if (!page) throw new Error('Native sign-in did not retain its private browser page');
@@ -1703,18 +1717,12 @@ nativeTest(
       );
     }
 
+    await memberPage.close();
+
     if (discovery && exactReaderHref) {
       await journal.run('anonymous direct exact-reader address returns the selected control body', async () => {
-        const anonymous = await auth.context('anonymous');
-        const page = await anonymous.newPage();
-        page.setDefaultTimeout(30_000);
-        await page.goto(exactReaderHref!, { waitUntil: 'domcontentloaded' });
-        await hydrate(page);
-        await page.getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true }).waitFor({
-          state: 'visible',
-        });
-        await page.getByText(documentText(control!.chapter.body), { exact: true }).waitFor({ state: 'visible' });
-        return { value: page.url(), observation: `status=mounted visible-body=true exact-url=${page.url()}` };
+        const url = await readAnonymousChapter(exactReaderHref!, control!.chapter);
+        return { value: url, observation: `status=mounted visible-body=true exact-url=${url}` };
       });
 
       await journal.run(
@@ -1737,14 +1745,7 @@ nativeTest(
       );
 
       await journal.run('the emitted old reader URL still serves its exact release after a later move', async () => {
-        const page = await (await auth.context('anonymous')).newPage();
-        page.setDefaultTimeout(30_000);
-        await page.goto(exactReaderHref!, { waitUntil: 'domcontentloaded' });
-        await hydrate(page);
-        await page.getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true }).waitFor({
-          state: 'visible',
-        });
-        await page.getByText(documentText(control!.chapter.body), { exact: true }).waitFor({ state: 'visible' });
+        await readAnonymousChapter(exactReaderHref!, control!.chapter);
         const exact = await assertPublishedBody(
           control!.anonymous,
           control!.catalogueId,
@@ -1791,14 +1792,7 @@ nativeTest(
             control!.occurrenceId,
             control!.chapter,
           );
-          const page = await (await auth.context('anonymous')).newPage();
-          page.setDefaultTimeout(30_000);
-          await page.goto(exactReaderHref!, { waitUntil: 'domcontentloaded' });
-          await hydrate(page);
-          await page.getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true }).waitFor({
-            state: 'visible',
-          });
-          await page.getByText(documentText(control!.chapter.body), { exact: true }).waitFor({ state: 'visible' });
+          await readAnonymousChapter(exactReaderHref!, control!.chapter);
           return {
             value: true,
             observation: `current-discovery=${discoveryPage.items.length} historical-occurrence=${control!.occurrenceId} sha256=${historical.document?.sha256} old-url=${exactReaderHref}`,
