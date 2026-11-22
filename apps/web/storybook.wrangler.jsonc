@@ -4,7 +4,7 @@
   "account_id": "dcc939f004008f8e36e11456df3f0fe2",
   "compatibility_date": "2026-10-29",
   "workers_dev": true,
-  "preview_urls": true,
+  "preview_urls": false,
   "vars": { "COLLECTION_FILTERS": "true" },
   "routes": [{ "pattern": "storybook.rezics.com", "custom_domain": true }],
   "assets": {

@@ -89,9 +89,7 @@ export async function runDeployment(options: DeploymentOptions): Promise<void> {
 
   const uploaded = await options.wrangler(['versions', 'upload', '--config', config]);
   const version = uploaded.match(/Version ID:\s*([\w-]+)/i)?.[1] ?? uploaded.match(/version\s+([\w-]+)/i)?.[1];
-  const preview = uploaded.match(/https:\/\/[^\s]+workers\.dev[^\s]*/i)?.[0];
-  if (!version || !preview)
-    throw new Error('Wrangler upload did not report the uploaded version ID and its preview URL.');
+  if (!version) throw new Error('Wrangler upload did not report the uploaded version ID.');
   await options.wrangler(['versions', 'deploy', `${version}@100`, '--config', config, '--yes']);
   await options.wrangler(['triggers', 'deploy', '--config', config]);
   const liveBuild = await (options.fetchBuild ?? fetchLiveBuild)();
@@ -102,8 +100,8 @@ export async function runDeployment(options: DeploymentOptions): Promise<void> {
   }
   options.print(
     options.sourceOnly
-      ? `Published source-only ${version}\nPreview: ${preview}\nSmoke reviews (all six): deferred.\nAcceptance: deferred.`
-      : `Published ${version}\nPreview: ${preview}`,
+      ? `Published source-only ${version}\nSmoke reviews (all six): deferred.\nAcceptance: deferred.`
+      : `Published ${version}`,
   );
 }
 

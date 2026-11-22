@@ -494,7 +494,7 @@ describe('deployment sequencing', () => {
     }
   });
 
-  test('uploads only after build and smoke pass, then routes and prints that version preview URL', async () => {
+  test('uploads after artifact validation and deploys without a version URL', async () => {
     const calls: string[] = [];
     const events: string[] = [];
     const outputLines: string[] = [];
@@ -503,6 +503,9 @@ describe('deployment sequencing', () => {
     await runDeployment({
       dryRun: false,
       commit: expected,
+      validate: async () => {
+        calls.push('validate');
+      },
       build: async () => {
         calls.push('build');
       },
@@ -512,9 +515,7 @@ describe('deployment sequencing', () => {
       wrangler: async (args) => {
         calls.push(args[1]!);
         events.push(`${args[0]} ${args[1]}`);
-        return args[1] === 'upload'
-          ? 'Version ID: ver-123\nPreview URL: https://ver-123.storybook.rezics.workers.dev'
-          : 'deployed';
+        return args[1] === 'upload' ? 'Worker Version ID: ver-123' : 'deployed';
       },
       fetchBuild: async () => {
         events.push('verify live build');
@@ -524,7 +525,7 @@ describe('deployment sequencing', () => {
       isTreeClean: async () => [],
       print: (line) => outputLines.push(line),
     });
-    expect(calls).toEqual(['build', 'smoke', 'upload', 'deploy', 'deploy']);
+    expect(calls).toEqual(['validate', 'upload', 'deploy', 'deploy']);
     expect(events).toEqual([
       'verify live build',
       'versions upload',
@@ -533,7 +534,7 @@ describe('deployment sequencing', () => {
       'verify live build',
     ]);
     expect(events.filter((event) => event === 'verify live build')).toHaveLength(2);
-    expect(outputLines.join('\n')).toContain('https://ver-123.storybook.rezics.workers.dev');
+    expect(outputLines.at(-1)).toBe('Published ver-123');
   });
 
   test('a publishing deployment reads the live build before building and after routing', async () => {
@@ -758,13 +759,14 @@ test('the build output is ignored by git', () => {
   const configText = readFileSync(resolve(app, 'storybook.wrangler.jsonc'), 'utf8').replace(/,\s*([}\]])/g, '$1');
   const config = JSON.parse(configText) as {
     name: string;
+    account_id: string;
     preview_urls: boolean;
     routes: { pattern: string; custom_domain: boolean }[];
     assets: { directory: string };
   };
   expect(config.name).toBe('rezics-storybook');
   expect(config.account_id).toBe('dcc939f004008f8e36e11456df3f0fe2');
-  expect(config.preview_urls).toBe(true);
+  expect(config.preview_urls).toBe(false);
   expect(config.routes).toContainEqual({ pattern: 'storybook.rezics.com', custom_domain: true });
   expect(config.assets.directory).toBe('./storybook-static');
   expect(config.assets).not.toHaveProperty('binding');
@@ -792,7 +794,7 @@ test('deployment applies the custom domain and verifies the live build commit', 
     smoke: async () => {},
     wrangler: async (args) => {
       calls.push(args);
-      if (args[1] === 'upload') return 'Version ID: ver-123\nPreview URL: https://ver-123.storybook.rezics.workers.dev';
+      if (args[1] === 'upload') return 'Worker Version ID: ver-123';
       return 'deployed';
     },
     fetchBuild: async () => ({ commit: ++liveReads === 1 ? 'b'.repeat(40) : expected }),
@@ -805,7 +807,7 @@ test('deployment applies the custom domain and verifies the live build commit', 
     ['triggers', 'deploy'],
   ]);
   expect(calls[1]).toContain('ver-123@100');
-  expect(outputLines.join('\n')).toContain('https://ver-123.storybook.rezics.workers.dev');
+  expect(outputLines.at(-1)).toBe('Published ver-123');
   expect(liveReads).toBe(2);
 });
 

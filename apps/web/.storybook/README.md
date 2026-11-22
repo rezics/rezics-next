@@ -177,23 +177,21 @@ Paraglide output. It uses recorded or fake responses only. The accessibility pro
 `apps/web/storybook-static/`; `build.json` records the full commit SHA, Storybook version and UTC build time. The
 manager title displays the short commit and build time. The build reports its total bytes and elapsed time.
 
-The deployment command builds once, smoke-tests that same directory locally, and uploads only after both steps pass:
+The deployment command prepares and validates a single static artifact before uploading it.
 
 ```sh
 bun run --cwd apps/web storybook:deploy
 ```
 
-The smoke test opens a page deep link, a composed UI story, a Japanese dark-theme page and a page with its recorded
-cover image. It checks for browser errors and failed story images. A failed build or smoke test leaves the deployed
-version unchanged. Before Wrangler runs, deployment removes any leftover `apps/web/.cloudflare/output` directory.
+The independent smoke test opens a page deep link, a composed UI story, a Japanese dark-theme page and a page with
+its recorded cover image. It checks for browser errors and failed story images. Before Wrangler runs, deployment
+removes any leftover `apps/web/.cloudflare/output` directory.
 
-## Version links and routing
+## Publication and routing
 
-Each publish creates a new Worker version with `wrangler versions upload`. Wrangler prints that version's permanent
-`workers.dev` preview URL; use it as the immutable review link. The deploy script then assigns 100 percent of
-traffic to that version, applies the `storybook.rezics.com` custom domain with `wrangler triggers deploy`, and checks
-that `https://storybook.rezics.com/build.json` reports the deployed commit. Static assets are served at the origin
-root, so absolute `/media/` fixture paths work on the version preview URL too.
+Each publication uploads a Worker version and assigns it 100 percent of traffic. The deploy script applies the
+`storybook.rezics.com` custom domain with `wrangler triggers deploy` and checks that its `build.json` reports the
+deployed commit. The Worker has version URLs disabled. Share review links on the custom domain.
 
 To validate the local build and Wrangler config without publishing or changing the domain, run:
 
