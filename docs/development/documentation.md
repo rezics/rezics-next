@@ -9,26 +9,17 @@ Long, append-only documents dilute the current rules.
 | Layer      | Holds                                                                                           | Single authority                                | Delivered                                                                    | Budget as received                                                |
 | ---------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Global     | Precedence, language, one authority, legacy, temporary files, IDs, where each role's text lives | `AGENTS.md`                                     | Loaded natively by Codex, Claude Code and Cursor                             | 3,000 bytes                                                       |
-| Role       | Worker, execution-unit and research procedure; resident responsibilities | Active `tools/goal/prompts/` templates; `supermanager.md` for the resident | Only the assigned role; no domain-manager bundle | worker 3,500; researcher 2,500; resident 8,000 |
-| Condition  | Text for one mode: retry, rebase, proof run, shared workspace, deferred checks                  | `tools/goal/prompts/conditions/<id>.md`         | Added by the control plane when the condition holds                          | 1,500 in total                                                    |
+| Role       | Worker, execution-unit and research procedure; resident responsibilities | Active `tools/goal/prompts/` templates; `supermanager.md` for the resident | Only the assigned role; no domain-manager bundle | [Prompt policy](../../tools/goal/README.md#prompts) |
+| Condition  | Text for one mode: retry, rebase, proof run, shared workspace, deferred checks                  | `tools/goal/prompts/conditions/<id>.md`         | Added by the control plane when the condition holds                          | [Prompt policy](../../tools/goal/README.md#prompts)                                                    |
 | Goal       | Outcome, Done when, scope, ownership, links to adopted decisions                                | `docs/goals/<goal>.md`                          | Goal authoring and native unit consumption                                    | 12,000                                                            |
 | Goal state | Native Goal progress, open decisions and next actions; no rules                                | Native session and short local continuation     | Unit continuation and resident scheduling                                    | 8,000                                                             |
 | Task       | Outcome, paths, acceptance, decisions made for this task, owner sections                        | The brief                                       | Worker prompt                                                                | 12,288                                                            |
 | Reference  | Owner documents, module READMEs, runbooks, skill stages                                         | Tracked files                                   | Read on demand, by section                                                   | [Budgets](#budgets)                                               |
 | Local state | Runtime identities, panes, worktrees, allowances and credential pointers; no rules             | Private controller configuration and state      | Read only for the assigned operation                                         | No default context loading                                        |
 
-Session-start totals: worker or execution unit 20,000 bytes, researcher 15,000, resident manager 30,000. These numbers are
-starting values for removing contradictions, history and repetition. They are not a claim about current models'
-context limits. Prompt manifests calibrate them on the models REZICS runs: a budget changes when measured outcomes
-say so. Budgets bound what loads at session start. An agent may read further when its question needs it; nothing mandates a whole-file read
-of a reference.
+Keep start prompts small. [Goal tooling](../../tools/goal/README.md#prompts) documents the rendered budgets
+and overhead controlled by `tools/goal/defaults.json`. Load owner sections when the current decision needs them.
 
-Active templates in `tools/goal/prompts/` supply worker, unit and research role text;
-[supermanager](supermanager.md) owns the resident role. Remove retired manager templates from active loading. Condition byte budgets count filled condition template
-bodies; check-condition footers are appended once and counted in the session total. Minimal verification omits the
-open-session wait footer and routes its selected checks through the wrapper. Foreground local/no-wrapper conditions
-keep their wait footer; asynchronous wrapper checks return their ID instead. Runtime command argv and wrapper-result
-lines are extras, not condition-template bytes.
 
 ### Rules
 
@@ -50,10 +41,10 @@ lines are extras, not condition-template bytes.
 ### Measuring instruction changes
 
 Every attempt records a prompt manifest: each layer's source path, hash and rendered size, plus the model, effort
-and tier. Prompt sources are versioned in Git and tested on their rendered output. Each week, compare bundles on
-comparable work:
+and tier. Prompt sources are versioned in Git and tested on their rendered output. Compare old and new instructions on comparable work using the same model, effort and tier:
 
-- accepted attempts per attempt;
+- accepted attempts per attempt and time to first useful source;
+- rendered opening bytes, on-demand reads and total model usage;
 - landed product lines per allowance;
 - questions whose answer was in the supplied context;
 - policy failures: stale authority, a conflicting check plan, a lost requirement, or false completion.
@@ -138,7 +129,7 @@ shrinking it lowers the baseline. Raising a baseline requires a `Budget-Raise:` 
 | `docs/*.md` product owners                 |                             40,000 |               |
 | Module `README.md` and its contract leaves |                             40,000 |               |
 | `tools/goal/README.md`                     |                             80,000 |               |
-| `tools/goal/prompts/**`                    |                 Role budgets above |        30,000 |
+| `tools/goal/prompts/**`                    |                 Prompt policy |        30,000 |
 | New `docs/research/*.md`                   |                            100,000 |               |
 | `.agents/skills/**`                        | `SKILL.md` 5,000; references 6,000 |        30,000 |
 | Tracked `.temp/**`                         |                                  0 |             0 |

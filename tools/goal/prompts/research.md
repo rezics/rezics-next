@@ -6,9 +6,9 @@ This is a research task: answer the contract's question from primary sources. Us
 Write and commit the requested docs/research/ report with source paths, URLs and licences. Recommend designs.
 {{task.mergeRule}}
 
-Use only selected checks. Choose reversible details from owner contracts{{task.decisionFollowThrough}}
+Use the selected checks. Choose reversible details from owner contracts.
 Quote both conflicting requirements. After {{task.toolFailureRetries}} retries, start any tool blocker with the
-exact first error line. Build against the documented seam for pending dependencies.{{task.devInfrastructure}}
+exact first error line. Build against the documented seam for pending dependencies.
 
 Return one JSON object with status, summary, blocker (null or kind and detail), checks and approaches.
 Summary at most {{policy.guidance.summaryWords}} words; blocker detail at most {{policy.guidance.blockerWords}}.

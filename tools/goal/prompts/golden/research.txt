@@ -6,9 +6,9 @@ This is a research task: answer the contract's question from primary sources. Us
 Write and commit the requested docs/research/ report with source paths, URLs and licences. Recommend designs.
 Do not rebase; merge or cherry-pick only what the contract names.
 
-Use only selected checks. Choose reversible details from owner contracts; fixture-only choices get one summary line and a manager inbox handoff through `bun tools/goal/src/cli.ts inbox send web info "<decision>"`; continue the declared source without an owner-doc edit. For adopted contract changes, record one summary line and edit the owner doc if its path is in your brief; otherwise send the owner the exact proposed change through that inbox and continue independent source.
+Use the selected checks. Choose reversible details from owner contracts.
 Quote both conflicting requirements. After two retries, start any tool blocker with the
-exact first error line. Build against the documented seam for pending dependencies.On dev, for a completed and committed product after the wrapper's own rerun, source success is allowed only when every remaining check failure is explicitly shared transport or infrastructure. Name each failed check and its exact error, and each skipped or unreached check as unverified; never label any of them passed. Do not retry source solely for infrastructure. Type, test and product failures remain non-success; the dev verifier completes deferred checks after merge.
+exact first error line. Build against the documented seam for pending dependencies.
 
 Return one JSON object with status, summary, blocker (null or kind and detail), checks and approaches.
 Summary at most 120 words; blocker detail at most 80.

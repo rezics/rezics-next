@@ -15,8 +15,6 @@ import {
   type GoalMutationOrigin,
   isHarnessGoalContinuation,
 } from './manager-session-transport.ts';
-import { renderManagerOpening } from './prompts.ts';
-import { recordFlow } from './flow.ts';
 import type { PromptBudgetManifest } from './types.ts';
 import type { ProcessIdentity } from './process.ts';
 import { runHostOperation } from './service.ts';
@@ -56,6 +54,9 @@ export type ManagerTurnDisposition = {
   at: number;
   strandedReported?: boolean;
 };
+
+const MANAGED_LAUNCH_RETIRED = 'Managed manager launches are retired; use unit register for an execution unit';
+
 export type ManagerSessionSnapshot = ManagerSpec & {
   /** Existing persisted sessions without a kind remain managed sessions. */
   kind?: 'managed';
@@ -806,9 +807,6 @@ export class ManagerSessions {
       })
       .immediate();
   }
-  private continuationPath(spec: ManagerSpec): string {
-    return join(spec.cwd, '.temp', 'goal', spec.id, 'CONTINUATION.md');
-  }
   private backlogRoot(spec: Pick<ManagerSpec, 'cwd'>): string {
     return this.services.backlogDirectory ?? join(spec.cwd, '.temp', 'goal', 'backlog');
   }
@@ -850,27 +848,6 @@ export class ManagerSessions {
     } | null;
     return (row?.last_written_at ?? -1) >= since;
   }
-  private opening(spec: ManagerSpec, continuationFile?: string) {
-    const goals = ownedGoals(spec);
-    return renderManagerOpening({
-      spec: { ...spec, goals },
-      continuationFile,
-      backlogPath: goals.map((goal) => join(this.backlogRoot(spec), goal)).join(', '),
-      command: this.services.command.join(' '),
-      policy: this.policy,
-    });
-  }
-  private recordPromptLaunch(state: ManagedManagerState): void {
-    if (!state.promptManifest) return;
-    recordFlow(this.db, {
-      taskId: `manager:${state.id}`,
-      attempt: state.history?.length ?? 0,
-      stage: 'manager',
-      action: 'started',
-      at: new Date(this.now()).toISOString(),
-      detail: JSON.stringify({ prompt: { overBudget: state.promptManifest.overBudget } }),
-    });
-  }
   // A Claude manager hears its inbox through its own background watcher, so a session that exited never sees new
   // events; the next event resumes it in its window.
   private async reviveClaude(state: ManagedManagerState): Promise<void> {
@@ -891,107 +868,12 @@ export class ManagerSessions {
     )
       throw new Error('Manager budget and limits must be positive');
   }
-  private async startSession(
-    spec: ManagerSpec,
-    history?: ManagerSessionSnapshot[],
-    pendingRenewal?: ManagerSessionSnapshot['pendingRenewal'],
-  ): Promise<ManagedManagerState> {
-    const state: ManagedManagerState = {
-      kind: 'managed',
-      ...spec,
-      goals: ownedGoals(spec),
-      threadId: null,
-      activeTurnId: null,
-      waitingForInbox: false,
-      status: 'starting',
-      startedAt: this.now(),
-      turns: 0,
-      turnsWithoutDecision: 0,
-      decision: false,
-      countedTurn: null,
-      goalState: null,
-      usage: null,
-      continuationAsked: false,
-      continuationRenewed: false,
-      ...(pendingRenewal ? { pendingRenewal } : {}),
-      ...(history?.length ? { history } : {}),
-    };
-    this.db
-      .transaction(() => {
-        const row = this.db.query('SELECT state FROM manager_sessions WHERE id = ?').get(spec.id) as {
-          state: string;
-        } | null;
-        if (row) {
-          let current: { kind?: unknown } | undefined;
-          try {
-            current = JSON.parse(row.state) as { kind?: unknown };
-          } catch {
-            current = undefined;
-          }
-          if (current?.kind === 'resident-supermanager')
-            throw new Error(`Resident supermanager ${spec.id} is an external session and cannot be started`);
-        }
-        this.save(state);
-      })
-      .immediate();
-    try {
-      if (spec.engine === 'codex') {
-        const client = await this.transport.client(spec.pool);
-        const threadId = await this.transport.startThread(client, spec);
-        state.threadId = threadId;
-        this.save(state);
-        state.goalState = await this.transport.setActiveGoal(client, spec, threadId);
-        state.status = 'running';
-        this.save(state);
-        await this.transport.registerCodexViewer(state, threadId, client);
-        const continuationFile = history?.length ? this.continuationPath(spec) : undefined;
-        const opening =
-          continuationFile && existsSync(continuationFile) ? this.opening(spec, continuationFile) : this.opening(spec);
-        state.promptManifest = opening.manifest;
-        const turnId = await this.transport.startTurn(client, spec, state.threadId, opening.prompt);
-        this.turnStarted(state, turnId);
-        this.recordPromptLaunch(state);
-        if (state.pendingRenewal) {
-          state.pendingRenewal.ready = true;
-          this.save(state);
-          await this.deliverRenewalNotice(state.id);
-          if (state.pendingRenewal?.ready) delete state.pendingRenewal;
-        }
-      } else {
-        state.threadId = randomUUID();
-        const opening = this.opening(spec);
-        state.promptManifest = opening.manifest;
-        await this.transport.registerClaudeSession(spec, state.threadId, opening.prompt);
-        state.status = 'running';
-        this.recordPromptLaunch(state);
-      }
-      this.save(state);
-      this.armDeadline(state);
-      await this.dispatch(spec.id);
-      const current = this.get(spec.id);
-      assertManagedManager(current);
-      return current;
-    } catch (error) {
-      state.status = 'paused';
-      this.save(state);
-      try {
-        await this.pauseRemote(state, 'automatic');
-      } catch (stopError) {
-        this.error(stopError);
-      }
-      throw error;
-    }
-  }
   async start(spec: ManagerSpec): Promise<ManagerState> {
-    return this.serial(spec.id, async () => {
-      this.validateSpec(spec);
-      // A start that failed before its session existed leaves a paused record without a thread; it may start again.
-      const existing = this.list().find((state) => state.id === spec.id);
-      if (existing && isResidentSupermanager(existing)) throw new Error(`Manager already exists: ${spec.id}`);
-      if (existing && !(existing.status === 'paused' && !existing.threadId))
-        throw new Error(`Manager already exists: ${spec.id}`);
-      return this.startSession(spec, existing && isManagedManager(existing) ? existing.history : undefined);
-    });
+    this.validateSpec(spec);
+    const existing = this.list().find((state) => state.id === spec.id);
+    if (existing && (isResidentSupermanager(existing) || existing.status !== 'paused' || existing.threadId))
+      throw new Error(`Manager already exists: ${spec.id}`);
+    throw new Error(MANAGED_LAUNCH_RETIRED);
   }
   async renew(id: string, spec: ManagerSpec): Promise<ManagerState> {
     return this.serial(id, async () => {
@@ -1004,55 +886,27 @@ export class ManagerSessions {
         (current.goalState?.status === 'budgetLimited' || current.goalState?.status === 'blocked');
       if (current.status !== 'paused' && current.status !== 'renewal-failed' && !goalCanRenew)
         throw new Error(`Manager must be paused to renew: ${id}`);
-      return this.renewInternal(id, spec);
+      return this.renewInternal(id);
     });
   }
-  private async renewInternal(id: string, spec: ManagerSpec): Promise<ManagedManagerState> {
-    const current = this.get(id);
-    assertManagedManager(current);
-    const retryingFailed = current.status === 'renewal-failed';
+  private async renewInternal(id: string): Promise<never> {
     // Reapply the stop operation because a paused record can still have a live turn or viewer left behind.
     await this.stopInternal(id, 'automatic');
     const stopped = this.get(id);
     assertManagedManager(stopped);
     const { history: _history, renewalAttempts: _attempts, nextRenewalRetryAt: _retry, ...snapshot } = stopped;
-    const history = retryingFailed ? (stopped.history ?? []) : [...(stopped.history ?? []), snapshot];
-    return this.startSession({ ...spec, goals: ownedGoals(stopped) }, history, stopped.pendingRenewal);
+    const history = stopped.history ?? [];
+    if (history.at(-1)?.threadId !== snapshot.threadId) history.push(snapshot);
+    delete stopped.pendingRenewal;
+    delete stopped.nextRenewalRetryAt;
+    this.save({
+      ...stopped,
+      activeTurnId: null,
+      history,
+    });
+    throw new Error(MANAGED_LAUNCH_RETIRED);
   }
 
-  private specFromState(state: ManagedManagerState): ManagerSpec {
-    const {
-      threadId: _threadId,
-      activeTurnId: _activeTurnId,
-      waitingForInbox: _waitingForInbox,
-      turnDisposition: _turnDisposition,
-      operatorTurnReparkId: _operatorTurnReparkId,
-      goalPauseOrigin: _goalPauseOrigin,
-      retiredTurnIds: _retiredTurnIds,
-      status: _status,
-      startedAt: _startedAt,
-      turns: _turns,
-      turnsWithoutDecision: _turnsWithoutDecision,
-      decision: _decision,
-      countedTurn: _countedTurn,
-      turnStartedAt: _turnStartedAt,
-      goalState: _goalState,
-      usage: _usage,
-      history: _history,
-      continuationAsked: _continuationAsked,
-      continuationThreadId: _continuationThreadId,
-      continuationBaselineHash: _continuationBaselineHash,
-      continuationBaselineProgressHashes: _continuationBaselineProgressHashes,
-      continuationRenewed: _continuationRenewed,
-      continuationTokensUsed: _continuationTokensUsed,
-      pendingRenewal: _pendingRenewal,
-      renewalAttempts: _renewalAttempts,
-      nextRenewalRetryAt: _nextRenewalRetryAt,
-      pendingGoalReads: _pendingGoalReads,
-      ...spec
-    } = state;
-    return spec;
-  }
   private async askForContinuation(state: ManagedManagerState): Promise<void> {
     if (
       state.engine !== 'codex' ||
@@ -1110,7 +964,7 @@ export class ManagerSessions {
           this.inbox.deliver({
             managerId: latest.supermanager,
             kind: 'blocker',
-            summary: `Manager ${latest.id} reached its token budget on thread ${latest.threadId} without a fresh, bounded continuation decision or result. The thread is paused. Review .temp/goal/${latest.id}/CONTINUATION.md and renew explicitly with “bun tools/goal/src/cli.ts manager renew ${latest.id}” after confirming a checkpoint.`,
+            summary: `Manager ${latest.id} reached its token budget on thread ${latest.threadId} without a fresh, bounded continuation decision or result. The thread is paused. Review .temp/goal/${latest.id}/CONTINUATION.md and allocate any remaining work through a native unit.`,
           });
         })
         .immediate();
@@ -1172,14 +1026,14 @@ export class ManagerSessions {
         await this.deliverRenewalNotice(id);
         return this.get(id);
       }
-      return this.renewInternal(id, this.specFromState(state));
+      return this.renewInternal(id);
     }
     if (state.continuationRenewed) return state;
     state.continuationRenewed = true;
     state.continuationTokensUsed = tokensUsed;
     state.pendingRenewal = { tokensUsed, oldThreadId: state.threadId, ready: false };
     this.save(state);
-    return this.renewInternal(id, this.specFromState(state));
+    return this.renewInternal(id);
   }
   /** Called for a manager's outgoing inbox message to its configured supermanager. */
   async outgoingMessage(id: string, recipient: string, summary: string): Promise<void> {
@@ -1372,7 +1226,7 @@ export class ManagerSessions {
     // the work over. A manager that keeps turning without a decision stops for the supermanager to look at.
     if (reason !== 'turns without a decision limit') {
       try {
-        await this.renewInternal(state.id, this.specFromState(state));
+        await this.renewInternal(state.id);
         return true;
       } catch (error) {
         await this.failRenewal(state.id, error);
@@ -1405,14 +1259,15 @@ export class ManagerSessions {
     const line = this.renewalErrorLine(error);
     state.status = 'renewal-failed';
     state.renewalAttempts = [...(previousAttempts ?? state.renewalAttempts ?? []), { at: this.now(), error: line }];
-    state.nextRenewalRetryAt = this.now() + this.policy.manager.renewalRetryMs;
+    if (line === MANAGED_LAUNCH_RETIRED) delete state.nextRenewalRetryAt;
+    else state.nextRenewalRetryAt = this.now() + this.policy.manager.renewalRetryMs;
     this.save(state);
     this.inbox.deliver({
       managerId: state.supermanager,
       kind: 'blocker',
       summary: `Manager ${state.id} renewal failed: ${line}`,
     });
-    this.armRenewalRetry(state);
+    if (state.nextRenewalRetryAt !== undefined) this.armRenewalRetry(state);
   }
   private armRenewalRetry(state: ManagedManagerState): void {
     clearTimeout(this.timers.get(state.id));
@@ -1428,13 +1283,15 @@ export class ManagerSessions {
     assertManagedManager(state);
     if (state.status !== 'renewal-failed') return;
     const attempts = state.renewalAttempts ?? [];
+    if (attempts.at(-1)?.error === MANAGED_LAUNCH_RETIRED) {
+      if (state.nextRenewalRetryAt !== undefined) {
+        delete state.nextRenewalRetryAt;
+        this.save(state);
+      }
+      return;
+    }
     try {
-      await this.renewInternal(id, this.specFromState(state));
-      const renewed = this.get(id);
-      assertManagedManager(renewed);
-      renewed.renewalAttempts = [...attempts, { at: this.now() }];
-      delete renewed.nextRenewalRetryAt;
-      this.save(renewed);
+      await this.renewInternal(id);
     } catch (error) {
       await this.failRenewal(id, error, attempts);
     }
@@ -1874,7 +1731,7 @@ export class ManagerSessions {
               assertManagedManager(current);
             } else {
               try {
-                await this.renewInternal(current.id, this.specFromState(current));
+                await this.renewInternal(current.id);
               } catch (error) {
                 await this.failRenewal(current.id, error);
               }

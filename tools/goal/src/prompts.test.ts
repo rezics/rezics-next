@@ -18,7 +18,6 @@ import {
   DEFAULT_PROMPT_DIRECTORY,
   fillTemplate,
   gitBlobSha,
-  renderManagerOpening,
   renderSupermanagerOpening,
   renderGoalAuthorOpening,
   renderUnitOpening,
@@ -224,12 +223,12 @@ test('source-only and read-only proof renders omit incompatible source and check
       stateDirectory: directory.path,
     });
     expect(Object.keys(source.manifest.conditions)).toContain('source-only');
-    expect(source.prompt).not.toContain('Write missing acceptance tests');
+    expect(source.prompt).not.toContain('Write focused acceptance tests');
     expect(source.prompt).toContain('including test authoring for coverage');
     const proof = goldenCases().find(({ name }) => name === 'verification-proof.txt')!.rendered;
     expect(proof.prompt).toContain('Do not edit, typecheck, commit or land');
     expect(proof.prompt).not.toContain('commit a coherent part');
-    expect(proof.prompt).not.toContain('the landing\'s test commands');
+    expect(proof.prompt).not.toContain("the landing's test commands");
   } finally {
     directory.close();
   }
@@ -255,16 +254,15 @@ test('a worker render over its budgets launches with layer sizes, budgets and ov
 test('resident and worker roles apply operating discipline within their prompt budgets', () => {
   const input = {
     spec: { id: 'manager', goal: 'fixture', brief: 'Manage the fixture.', cwd: '/missing', engine: 'codex' as const },
-    backlogPath: '/backlog',
     command: 'goal',
   };
   const standard = renderSupermanagerOpening(input);
   expect(standard.roleBytes).toBeLessThanOrEqual(defaultPolicy.prompt.managerRoleBytes);
   const workerPrompt = renderWorkerPrompt({ task: worker(contract()), mainCheckout: MAIN }).prompt;
   expect(standard.prompt).toContain('sole resident manager');
-  expect(standard.prompt).toContain('worker-owned write boundary');
-  expect(standard.prompt).toContain('Let execution units choose their');
-  expect(standard.prompt).toContain('efficiency.md#operating-discipline');
+  expect(standard.prompt).toContain('adopt ready Goals');
+  expect(standard.prompt).toContain('Execution units own implementation.');
+  expect(standard.prompt).toContain('docs/development/supermanager.md');
   expect(workerPrompt).toContain(
     'Send the manager independent gaps with the outcome, evidence, first edit and dependency.',
   );
@@ -296,7 +294,6 @@ test('resident opening reads only its assigned brief and an explicit continuatio
         cwd: directory.path,
         engine: 'codex' as const,
       },
-      backlogPath: '/backlog',
       command: 'goal',
     };
     const rendered = renderSupermanagerOpening(input);
@@ -313,16 +310,6 @@ test('resident opening reads only its assigned brief and an explicit continuatio
   } finally {
     directory.close();
   }
-});
-
-test('managed manager rendering rejects instead of aliasing an active role', () => {
-  expect(() =>
-    renderManagerOpening({
-      spec: { id: 'old-domain', goal: 'fixture', brief: 'Manage.', cwd: '/missing', engine: 'codex' },
-      backlogPath: '/backlog',
-      command: 'goal',
-    }),
-  ).toThrow('Managed manager launches are retired; use unit register');
 });
 
 test('unit and Goal-author openings carry only the assigned brief and owner links', () => {
@@ -349,8 +336,8 @@ test('unit and Goal-author openings carry only the assigned brief and owner link
     }
     const unit = renderUnitOpening({ ...input, worktree: '/shared/unit' }).prompt;
     expect(unit).toContain('in /shared/unit');
-    expect(unit).toContain('Assign one integration writer and preserve peer edits.');
-    expect(unit).toContain('resident allocates follow-up and owns promotion.');
+    expect(unit).toContain('under one integration writer');
+    expect(unit).toContain('docs/development/delivery.md#implementation-and-acceptance');
     const objective = 'Complete the existing Hosted Book and Knowledge journeys';
     const unlinked = renderUnitOpening({ goal: objective, brief: 'Use the assigned contract.', cwd: directory.path });
     expect(unlinked.prompt).not.toContain(`docs/goals/${objective}.md`);
@@ -470,23 +457,19 @@ test('minimal dev infrastructure failures remain unverified source success while
       mainCheckout: MAIN,
       stateDirectory: directory,
     });
-    expect(minimalDev.prompt).toContain('only missing passes are shared transport or infrastructure failures');
-    expect(minimalDev.prompt).toContain('source success is allowed only when every remaining check failure');
-    expect(minimalDev.prompt).toContain('each failed check and its exact error');
-    expect(minimalDev.prompt).toContain('each skipped or unreached check as unverified');
-    expect(minimalDev.prompt).toContain('never label any of them passed');
+    expect(minimalDev.prompt).toContain('committed dev source may succeed if only shared infrastructure remains');
+    expect(minimalDev.prompt).toContain('Report exact errors and mark failed, skipped and unreached checks unverified');
     expect(minimalDev.prompt).toContain('Do not retry source solely for infrastructure.');
-    expect(minimalDev.prompt).toContain('Type, test and product failures remain non-success');
-    expect(minimalDev.prompt).toContain('the dev verifier completes deferred checks after merge');
-    expect(minimalDev.prompt).not.toContain('is final: a `tool` blocker');
+    expect(minimalDev.prompt).toContain('Fix type, test and product failures.');
+    expect(minimalDev.prompt).not.toContain('report shared infrastructure failure as a `tool` blocker');
 
     const wrappedDev = renderWorkerPrompt({
       task: worker(contract(), { worktree: repositoryRoot }),
       mainCheckout: MAIN,
     });
-    expect(wrappedDev.prompt).toContain('A wrapper-classified shared infrastructure-only failure uses the dev product');
-    expect(wrappedDev.prompt).not.toContain('is final: a `tool` blocker');
-    expect(wrappedDev.prompt).toContain('end the turn at once');
+    expect(wrappedDev.prompt).toContain('committed dev source may succeed if only shared infrastructure remains');
+    expect(wrappedDev.prompt).not.toContain('report shared infrastructure failure as a `tool` blocker');
+    expect(wrappedDev.prompt).toContain('End the turn without `--wait`');
     expect(wrappedDev.prompt).not.toContain('Wait for a long command');
 
     const mainRelease = renderWorkerPrompt({
@@ -494,8 +477,8 @@ test('minimal dev infrastructure failures remain unverified source success while
       mainCheckout: MAIN,
       stateDirectory: directory,
     });
-    expect(mainRelease.prompt).toContain('is final: a `tool` blocker');
-    expect(mainRelease.prompt).not.toContain('dev product source-success rule above');
+    expect(mainRelease.prompt).toContain('report shared infrastructure failure as a `tool` blocker');
+    expect(mainRelease.prompt).not.toContain('committed dev source may succeed');
 
     const localMainRelease = renderWorkerPrompt({
       task: worker(
@@ -509,7 +492,7 @@ test('minimal dev infrastructure failures remain unverified source success while
       mainCheckout: MAIN,
     });
     expect(localMainRelease.prompt).not.toMatch(/\{\{task\./);
-    expect(localMainRelease.prompt).toContain('is final: a `tool` blocker');
+    expect(localMainRelease.prompt).toContain('report shared infrastructure failure as a `tool` blocker');
 
     const proofRun: ProofReservation = {
       status: 'bound',
@@ -539,7 +522,7 @@ test('minimal dev infrastructure failures remain unverified source success while
       proofRun,
     });
     expect(proof.prompt).toContain('Missing, unknown, timed out or nonzero wrapper results stay non-green.');
-    expect(proof.prompt).not.toContain('dev product source-success rule above');
+    expect(proof.prompt).not.toContain('committed dev source may succeed');
     for (const rendered of [minimalDev, wrappedDev, mainRelease, localMainRelease, proof])
       expect(rendered.manifest.overBudget).toEqual([]);
   } finally {

@@ -48,9 +48,10 @@ export type ConditionId = (typeof CONDITION_IDS)[number];
 
 const PLACEHOLDER = /\{\{(policy|task)\.([A-Za-z0-9_.]+)\}\}/g;
 const RETRY_WORDS = ['zero', 'one', 'two'] as const;
+const STANDARD_CHECK_RESULT = 'missing, unknown or nonzero is not a pass';
 /** The wrapper's waiting protocol; `pass` says what a result must be to count, `infrastructure` what is final. */
 function wrapperResult(pass: string, infrastructure: string): string {
-  return `If the wrapper prints a check id before the check ends, end the turn at once with \`{"status":"waiting","checks":["<bare UUID>"]}\` in the exit object, using that bare UUID. Never wait for it yourself: no \`--wait\` (obsolete, whatever older sessions say), status polls, log or process reads. The controller wakes this session with the result: use it exactly (${pass}) and do not return waiting again for those ids; success uses \`"checks":[]\`. ${infrastructure} `;
+  return `For a running check, return \`{"status":"waiting","checks":["<bare UUID>"]}\` using its printed UUID. End the turn without \`--wait\`, polling or reading logs/processes. On wake use the delivered result (${pass}). Success uses \`"checks":[]\`. ${infrastructure}`;
 }
 // Under the typecheck-only check a nonzero exit is a type error, or a money-path test failure when those paths changed.
 const MINIMAL_WRAPPER_RESULT = wrapperResult(
@@ -81,7 +82,7 @@ const MINIMAL_RESULT = `Then commit and return success (blocker null, \`"checks"
 const PROTOCOL_FOOTER: Partial<Record<ConditionId, string>> = {
   'minimal-verification': `${MINIMAL_RESULT} ${MINIMAL_SESSION_COMMANDS} ${MINIMAL_WRAPPER_RESULT}`.trimEnd(),
   'local-placement': `{{task.localRun}} {{task.localResult}} ${REGRESSION}`,
-  wrapper: REGRESSION,
+  wrapper: `{{task.wrapperResult}} ${REGRESSION}`,
   'no-wrapper': `{{task.foregroundWait}} ${REGRESSION}`,
 };
 
@@ -344,7 +345,6 @@ function promptView(input: WorkerPromptInput, deferOrdinaryTests = false, source
   const research = brief.kind === 'research';
   const product = devProductBrief(brief);
   const manager = brief.manager ?? brief.goal ?? '<your manager>';
-  const decisionInbox = `\`bun tools/goal/src/cli.ts inbox send ${manager} info "<decision>"\``;
   const owned = brief.acceptance?.workerOwned === true && brief.goal !== 'control-plane';
   const { runner } = wrapperRunner(task.worktree, brief);
   const command = brief.acceptance?.command;
@@ -353,8 +353,8 @@ function promptView(input: WorkerPromptInput, deferOrdinaryTests = false, source
   const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
   const frozen = ((task as Task & { frozenFiles?: { path: string }[] }).frozenFiles ?? []).map((file) => file.path);
   const wrapperFailureRule = product
-    ? 'A wrapper-classified shared infrastructure-only failure uses the dev product source-success rule above; keep every failed, skipped and unreached check unverified, and do not retry source solely for infrastructure.'
-    : "A failure after the wrapper's own infrastructure rerun is final: a `tool` blocker; type, test and product failures are not infrastructure failures.";
+    ? 'After the wrapper rerun, committed dev source may succeed if only shared infrastructure remains. Report exact errors and mark failed, skipped and unreached checks unverified. Do not retry source solely for infrastructure. Fix type, test and product failures.'
+    : 'After the wrapper rerun, report shared infrastructure failure as a `tool` blocker.';
   const tests =
     task.workspace || deferOrdinaryTests ? [] : workerTestCommands(branchChangedPaths(task, policy), task.worktree);
   const proofRun =
@@ -382,34 +382,25 @@ function promptView(input: WorkerPromptInput, deferOrdinaryTests = false, source
     mainCheckout,
     moduleMap,
     worktree: task.worktree,
-    researchWriteScope: research ? ` and the reference clones under ${mainCheckout}/.reference/` : '',
     mergeRule:
       product && !task.workspace
         ? 'Do not rebase; merge or cherry-pick only what the contract names.'
         : 'Do not rebase or merge.',
     premiseCheck: product && !research ? 'Check premises against your base first.' : '',
-    acceptanceTests: research || sourceOnly
-      ? ''
-      : `Write missing acceptance tests the contract names${product ? ' or implies' : ''}. Update and list tests if a contract change alters asserted behaviour; keep unchanged assertions. Use the fewest tests that pin user-visible behaviour and edge cases (fewer test lines than product lines); add stories only for named states.`,
+    acceptanceTests:
+      research || sourceOnly
+        ? ''
+        : `Write focused acceptance tests the contract names${product ? ' or implies' : ''}. Update and list affected assertions. Add stories for named states.`,
     decisionFollowThrough: product
-      ? research
-        ? `; fixture-only choices get one summary line and a manager inbox handoff through ${decisionInbox}; continue the declared source without an owner-doc edit. For adopted contract changes, record one summary line and edit the owner doc if its path is in your brief; otherwise send the owner the exact proposed change through that inbox and continue independent source.`
-        : `Fixture-only choices get one summary line and a manager inbox handoff through ${decisionInbox}; continue the declared source without an owner-doc edit. For adopted contract changes, record one summary line and edit the owner doc if its path is in your brief; otherwise send the owner the exact proposed change through that inbox and continue independent source.`
-      : research
-        ? ', record it in one line in your summary, and continue.'
-        : 'Record it in one summary line and continue.',
-    toolFailureRetries: RETRY_WORDS[policy.guidance.toolFailureRetries] ?? String(policy.guidance.toolFailureRetries),
-    devInfrastructure:
-      product && !sourceOnly
-        ? "On dev, for a completed and committed product after the wrapper's own rerun, source success is allowed only when every remaining check failure is explicitly shared transport or infrastructure. Name each failed check and its exact error, and each skipped or unreached check as unverified; never label any of them passed. Do not retry source solely for infrastructure. Type, test and product failures remain non-success; the dev verifier completes deferred checks after merge."
-        : '',
-    wrapperFailureRule,
-    minimalInfrastructureException: product
-      ? ', except when the wrapper reports that the only missing passes are shared transport or infrastructure failures after its own rerun, as described by the dev product source-success rule above'
+      ? 'Record fixture choices in the handoff. Update a changed contract in its owner doc when in scope. Otherwise send the proposed change to its owner.'
       : '',
+    toolFailureRetries: RETRY_WORDS[policy.guidance.toolFailureRetries] ?? String(policy.guidance.toolFailureRetries),
+    wrapperFailureRule,
+    wrapperResult: wrapperResult(STANDARD_CHECK_RESULT, wrapperFailureRule),
+    minimalInfrastructureException: product ? ', subject to the shared infrastructure exception below' : '',
     researchNeeded: research
       ? ''
-      : 'Large surveys are `spec-conflict` blockers starting "Research needed:". Research owner documents, primary sources and the main checkout\'s .reference/INDEX.md; list contract-named sources read before design.',
+      : 'Use owner documents and the main checkout\'s .reference/INDEX.md for contracted research. For a necessary survey beyond scope, report `spec-conflict` starting "Research needed:".',
     frozenFilesLine: frozen.length
       ? `Frozen acceptance files hold the contract's tests: ${frozen.join(', ')}. If one contradicts the contract, an owner document or the delivered code it depends on, change the smallest assertion that makes them agree, list the file and the reason in your summary, and continue.`
       : '',
@@ -432,9 +423,7 @@ function promptView(input: WorkerPromptInput, deferOrdinaryTests = false, source
       : `This base has no scripts/worker-check.ts; do not add one. ${localRun}`,
     ownedNoWrapperTail: owned ? ' Do not report success unless the chosen validation actually exits zero.' : '',
     wrapperInvocation: runner ? `${runner} -- <command...>` : 'bun scripts/worker-check.ts -- <command...>',
-    localResult: runner
-      ? wrapperResult('missing, unknown or nonzero is not a pass', wrapperFailureRule).trimEnd()
-      : foregroundWait,
+    localResult: runner ? wrapperResult(STANDARD_CHECK_RESULT, wrapperFailureRule) : foregroundWait,
     localRun,
     minimalOwned: owned
       ? 'This brief leaves validation to the worker. Choose or add focused tests that exercise the stated outcome; they run after landing in the dev verifier. A missing acceptance command is not a pass. Broader acceptance remains deferred under this policy. '
@@ -535,14 +524,7 @@ export function renderWorkerPrompt(input: WorkerPromptInput): RenderedPrompt {
     .join('\n\n');
   const taskGuidance =
     !research && !verification
-      ? [
-          view.mergeRule,
-          view.premiseCheck,
-          view.acceptanceTests,
-          view.decisionFollowThrough,
-          view.devInfrastructure,
-          view.researchNeeded,
-        ]
+      ? [view.mergeRule, view.premiseCheck, view.acceptanceTests, view.decisionFollowThrough, view.researchNeeded]
       : [];
   const extras = [
     readOnlyProof ? '' : view.unfinished,
@@ -643,7 +625,6 @@ export function renderSupermanagerOpening(input: {
     engine: 'codex' | 'claude';
   };
   continuationFile?: string | undefined;
-  backlogPath: string;
   command: string;
   policy?: ControlPolicy | undefined;
   promptDirectory?: string | undefined;
@@ -681,13 +662,6 @@ export function renderSupermanagerOpening(input: {
     overBudget: (Object.keys(layers) as ('role' | 'opening')[]).filter((layer) => layers[layer] > budgets[layer]),
   };
   return { prompt, roleBytes, openingBytes, manifest };
-}
-
-/** Historical managed-session callers must not acquire a resident or execution-unit role. */
-export function renderManagerOpening(
-  _input: Parameters<typeof renderSupermanagerOpening>[0],
-): ReturnType<typeof renderSupermanagerOpening> {
-  throw new Error('Managed manager launches are retired; use unit register for an execution unit');
 }
 
 export type NativeRoleOpeningInput = {

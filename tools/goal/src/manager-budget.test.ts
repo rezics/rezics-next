@@ -242,7 +242,7 @@ test('a budget-limited Codex manager without a fresh continuation parks and noti
     const notices = s.inbox.pending('supervisor').filter((entry) => entry.event.kind === 'blocker');
     expect(notices).toHaveLength(1);
     expect(notices[0]!.event.summary).toContain('without a fresh, bounded continuation');
-    expect(notices[0]!.event.summary).toContain('bun tools/goal/src/cli.ts manager renew manager');
+    expect(notices[0]!.event.summary).toContain('allocate any remaining work through a native unit');
   } finally {
     await s.close();
   }

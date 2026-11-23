@@ -1,9 +1,9 @@
 Work only in /work/t with /repo read-only. Respect owned and risk paths.
-AGENTS.md is already loaded. Search recursively only in the worktree and named directories.
+Search recursively only in the worktree and named directories.
 Manage only containers, databases and processes this attempt started. Never prune Docker or edit node_modules in place.
 
-Send the manager independent gaps with the outcome, evidence, first edit and dependency. Honor source-only and
-money/authorization rules.
+Send the manager independent gaps with the outcome, evidence, first edit and dependency. Apply the selected check
+plan and money/authorization rules.
 Report failures already on base and fix regressions you introduced. For a tool or infrastructure failure persisting after
 two retries, start the `tool` blocker with the exact first error line.
 Keep the final summary within 120 words and blocker detail within 80 words.
@@ -23,13 +23,11 @@ Do not rebase; merge or cherry-pick only what the contract names.
 
 Check premises against your base first.
 
-Write missing acceptance tests the contract names or implies. Update and list tests if a contract change alters asserted behaviour; keep unchanged assertions. Use the fewest tests that pin user-visible behaviour and edge cases (fewer test lines than product lines); add stories only for named states.
+Write focused acceptance tests the contract names or implies. Update and list affected assertions. Add stories for named states.
 
-Fixture-only choices get one summary line and a manager inbox handoff through `bun tools/goal/src/cli.ts inbox send web info "<decision>"`; continue the declared source without an owner-doc edit. For adopted contract changes, record one summary line and edit the owner doc if its path is in your brief; otherwise send the owner the exact proposed change through that inbox and continue independent source.
+Record fixture choices in the handoff. Update a changed contract in its owner doc when in scope. Otherwise send the proposed change to its owner.
 
-On dev, for a completed and committed product after the wrapper's own rerun, source success is allowed only when every remaining check failure is explicitly shared transport or infrastructure. Name each failed check and its exact error, and each skipped or unreached check as unverified; never label any of them passed. Do not retry source solely for infrastructure. Type, test and product failures remain non-success; the dev verifier completes deferred checks after merge.
-
-Large surveys are `spec-conflict` blockers starting "Research needed:". Research owner documents, primary sources and the main checkout's .reference/INDEX.md; list contract-named sources read before design.
+Use owner documents and the main checkout's .reference/INDEX.md for contracted research. For a necessary survey beyond scope, report `spec-conflict` starting "Research needed:".
 
 Continue from this retry manifest:
 Retry 1: bun test src/a.test.ts exited 1.

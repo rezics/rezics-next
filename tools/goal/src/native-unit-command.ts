@@ -91,7 +91,6 @@ export async function runNativeUnitCommand(
               cwd: settings.mainCheckout,
               engine: 'codex',
             },
-            backlogPath: '',
             command: 'bun tools/goal/src/cli.ts',
           }).prompt,
     );

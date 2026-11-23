@@ -52,6 +52,8 @@ first: line counts are a measure, never a goal ([efficiency](efficiency.md)).
 - A tool or environment failure you did not cause goes in the blocker with its exact first error line. The controller
   groups the same line across tasks into one incident for the supermanager, so do not work around it or message other
   owners about it.
+- Fix a repeated failure as a class in its owner module. Each attempt cleans up the processes, containers, volumes
+  and ports it started.
 
 ## Write little
 
@@ -114,30 +116,9 @@ first: line counts are a measure, never a goal ([efficiency](efficiency.md)).
 
 ## Manager and execution units
 
-The resident supermanager is the only manager. It works with people as peers, exercises independent judgment within
-its authority and owns delivery. The maintainer's explicit decisions retain precedence.
-
-- The manager discovers missing user outcomes, synthesizes native evidence and worker findings, and prioritizes
-  complete Goals. A worker may author a Goal; the manager adopts its scope, acceptance, write boundaries and allocation.
-- An execution unit consumes its assigned Goal through a native Codex Goal. It chooses implementation order and may
-  use native subagents and Grok CLI autonomously. It does not create a manager session, a domain backlog or a new
-  management tier. Complete useful work rather than stopping after a plan.
-- All activity within a unit uses one shared worktree, including subagents and Grok. Different units use separate
-  worktrees. Assign file ownership before concurrent edits; designate one integration writer to stage and commit
-  coherent changes without including a peer's unfinished work. That coordination does not create another manager.
-- Product and module owners retain their contract authority. Units resolve routine choices from those contracts and
-  continue independent work. Send the manager a concrete conflict or missing authority, with options and a recommendation.
-- The manager owns allocation, cross-unit trade-offs, live runtime configuration, incident response, publication and
-  progress reports. Units return source revisions, reached acceptance and actionable failures. Do not revive old domain
-  managers, duplicate another unit's assignment or reconstruct former manager inboxes.
-- Judge the result as a person using the product. Preserve the earlier REZICS behavior required by the owner contract;
-  review real native/API and mounted-page outcomes before accepting a journey. Passing fixtures alone are insufficient.
-- Keep native Goal continuity for its assigned outcome under [phase ownership](delivery.md#implementation-and-acceptance).
-  Preserve source across failures; at a timebox boundary report remaining work without claiming completion.
-- The manager schedules only useful wakes through the existing inbox. Units do not add polling loops or recurring
-  status turns. Read the assigned Goal once and replace a short local continuation instead of appending history.
-- Route a repeated environment failure to the manager with its exact first error, affected operation and needed owner
-  action. Keep independent source work moving while the class repair or check runs.
+Follow [resident and unit ownership](supermanager.md#execution-units) and
+[phase ownership](delivery.md#implementation-and-acceptance). Raise the concrete cross-owner conflict with
+options and a recommendation. Return the source revision, reached acceptance and remaining owner action.
 
 ## Supermanager and subagents
 

@@ -1730,11 +1730,10 @@ using `worker-result.schema.json`, including any concrete blocker and the approa
 
 ### Prompts
 
-Active role openings are rendered from `tools/goal/prompts/supermanager.md`, `goal-author.md` and `unit.md` by
-`renderSupermanagerOpening`, `renderGoalAuthorOpening` and `renderUnitOpening`. The unit CLI consumes the unit and
-Goal-author renderers; the resident role is the only manager role. `manager.md` is removed, and the dormant
-`renderManagerOpening` rejects managed launches rather than aliasing an active role. Existing task workers and
-researchers retain `worker.md`, `research.md` and `conditions/<id>.md`.
+The unit CLI renders the assigned brief with `supermanager.md`, `goal-author.md` or `unit.md`.
+Managed manager starts refuse before creating a session. Historical renewal pauses the existing thread and
+reports retirement without another launch or retry. Existing task workers and researchers use
+`worker.md`, `research.md` and the conditions selected for their attempt.
 
 The renderer reads templates from disk at each launch, cached by modification time and size. Budgets are
 `policy.prompt` (worker role 10,000 bytes, conditions 1,500, worker total 20,000, resident/native role 5,000,
@@ -2489,28 +2488,8 @@ Task attempt selection and page bounds use that same parser before runtime creat
 
 ### Roles and delegation
 
-The resident supermanager is the sole manager. Goal authors and execution units are workers, not additional
-management tiers. Domain names identify product contracts and module owners; existing domain-manager records remain
-paused historical data.
-
-- **The resident owns delivery.** It adopts Goal scope and acceptance, allocates write boundaries, settles cross-unit
-  priorities and conflicts, owns live runtime changes and publication, and reads and acknowledges its native inbox.
-  Follow [delivery ownership](../../docs/development/delivery.md#delivery-ownership).
-- **Goal authors produce concrete contracts.** From the assigned brief and linked owner documents, name one useful
-  outcome, its first editable files, write boundary, real dependencies, Done when and the smallest useful acceptance.
-  Scope and acceptance stay in owner documents. Authors return the proposal to the resident for adoption; they do not
-  launch managers or maintain per-domain backlogs.
-- **Execution units own implementation.** Each unit runs one autonomous native Codex Goal and may use native subagents
-  and Grok CLI in that unit's shared worktree. Different units use separate worktrees. The unit assigns helper write
-  boundaries and one integration writer, preserves peers' unfinished changes, and follows
-  [direct source integration](../../docs/development/delivery.md#direct-source-integration) when it applies.
-  It resolves routine ambiguity reversibly from its brief and owner documents, implements the complete assigned
-  outcome, and returns source revisions, observations and concrete owner actions. It may propose independent work;
-  allocation remains with the resident. Units do not maintain manager continuations, domain inboxes or recurring
-  management turns.
-- **Owners settle their interfaces.** Units communicate directly for routine reversible choices, record lasting
-  decisions in the owner within their write boundary, and escalate cross-unit conflicts to the resident while
-  continuing independent source. Workers and authors read only their assigned brief and linked owner context.
+See [supermanager](../../docs/development/supermanager.md#execution-units) for role boundaries and delegation.
+The commands below operate on registered native units and their actual sessions.
 
 #### Native execution-unit entrypoints
 

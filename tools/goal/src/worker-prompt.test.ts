@@ -67,18 +67,15 @@ test('product prompts hand off fixture choices and route adopted contract change
   const cases: { kind: Brief['kind']; paths: string[] }[] = [
     { kind: 'implementation', paths: ['src/a.ts'] },
     { kind: 'implementation', paths: ['src/a.ts', 'docs/goals/web.md'] },
-    { kind: 'research', paths: ['src/a.ts'] },
   ];
   for (const item of cases) {
     const prompt = renderWorkerPrompt({
       task: mapTask(item.paths, { kind: item.kind, goal: 'web', manager: 'web' }),
       mainCheckout: MAP_MAIN,
     }).prompt;
-    expect(prompt).toMatch(
-      /fixture-only choices get one summary line and a manager inbox handoff through `bun tools\/goal\/src\/cli\.ts inbox send web info "<decision>"`/i,
-    );
+    expect(prompt).toContain('Record fixture choices in the handoff.');
     expect(prompt).toContain(
-      'For adopted contract changes, record one summary line and edit the owner doc if its path is in your brief; otherwise send the owner the exact proposed change through that inbox and continue independent source.',
+      'Update a changed contract in its owner doc when in scope. Otherwise send the proposed change to its owner.',
     );
   }
 });
@@ -144,7 +141,7 @@ test('a dev product worker may merge or cherry-pick only what its contract names
   }
 });
 
-test('an implementation worker is told the applicable AGENTS.md is already loaded and to keep recursive searches in scope', () => {
+test('an implementation worker keeps recursive searches in scope without a default reading step', () => {
   const task = {
     worktree: '/work/trees/t1',
     branch: 'worker/t1',
@@ -156,12 +153,11 @@ test('an implementation worker is told the applicable AGENTS.md is already loade
     },
   } as unknown as Task;
   const prompt = workerPrompt(task, undefined, undefined, [], '/repo/main');
-  expect(prompt).toContain('AGENTS.md is already loaded.');
   expect(prompt).not.toContain('Read and follow its AGENTS.md');
   expect(prompt).toContain('Search recursively only in the worktree and named directories.');
 });
 
-test('a research worker is told the applicable AGENTS.md is already loaded and to keep recursive searches in scope', () => {
+test('a research worker keeps recursive searches in scope without a default reading step', () => {
   const task = {
     worktree: '/work/trees/t1',
     branch: 'worker/t1',
@@ -173,7 +169,6 @@ test('a research worker is told the applicable AGENTS.md is already loaded and t
     },
   } as unknown as Task;
   const prompt = workerPrompt(task, undefined, undefined, [], '/repo/main');
-  expect(prompt).toContain('AGENTS.md is already loaded.');
   expect(prompt).not.toContain('Read and follow its AGENTS.md');
   expect(prompt).toContain(
     'Never run recursive searches (find, grep -r, rg, du, ls -R) outside the worktree and directories named here.',
@@ -243,15 +238,11 @@ test('a worker writes focused acceptance tests for the contract and waits for fo
     },
   } as unknown as Task;
   const prompt = workerPrompt(task, undefined, undefined, [], '/repo/main');
-  expect(prompt).toContain('Write missing acceptance tests the contract names or implies');
+  expect(prompt).toContain('Write focused acceptance tests the contract names or implies');
   expect(prompt).not.toContain('never edit a frozen file');
   expect(prompt).not.toContain('must not be edited');
-  expect(prompt).toContain(
-    'Update and list tests if a contract change alters asserted behaviour; keep unchanged assertions.',
-  );
-  expect(prompt).toContain(
-    'fewest tests that pin user-visible behaviour and edge cases (fewer test lines than product lines)',
-  );
+  expect(prompt).toContain('Update and list affected assertions.');
+  expect(prompt).toContain('Add stories for named states.');
   expect(prompt).toContain('Wait for a long command, even one queued for a test slot');
 });
 
@@ -280,7 +271,7 @@ test('a dev worker repairs contradictory frozen tests and hands off independent 
   expect(rendered.prompt).toContain(
     "Frozen acceptance files hold the contract's tests: tests/acceptance.test.ts. If one contradicts the contract, an owner document or the delivered code it depends on, change the smallest assertion that makes them agree, list the file and the reason in your summary, and continue.",
   );
-  expect(rendered.prompt).toContain('Large surveys are `spec-conflict` blockers starting "Research needed:"');
+  expect(rendered.prompt).toContain('report `spec-conflict` starting "Research needed:"');
   expect(rendered.prompt).toContain(
     'Send the manager independent gaps with the outcome, evidence, first edit and dependency.',
   );
@@ -352,11 +343,9 @@ test('minimal verification parks check-host commands on the wrapper and keeps sh
     expect(prompt).toContain('one wrapper submission (`bun scripts/worker-check.ts -- <command...>`)');
     expect(prompt).toContain('Kernel/Auth may use compiler DB/host');
     expect(prompt).toContain('include payment, payout, order settlement, points or balance tests when changed');
-    expect(prompt).toContain(
-      '`{"status":"waiting","checks":["<bare UUID>"]}` in the exit object, using that bare UUID',
-    );
-    expect(prompt).toContain('Never wait for it yourself: no `--wait`');
-    expect(prompt).toContain('The controller wakes this session with the result: use it exactly');
+    expect(prompt).toContain('`{"status":"waiting","checks":["<bare UUID>"]}` using its printed UUID');
+    expect(prompt).toContain('End the turn without `--wait`');
+    expect(prompt).toContain('On wake use the delivered result');
     expect(prompt).toContain(
       'Commands that finish locally in under a minute (oxfmt, tsc on tools/goal) still run in the session.',
     );
@@ -408,15 +397,12 @@ test('a resumed prompt supersedes a saved legacy check wait and states the bare 
       workerCheckProtocol(worktree, task.brief, worktree),
     ]) {
       expect(prompt).toContain('bun scripts/worker-check.ts -- <command...>');
-      expect(prompt).toContain(
-        '`{"status":"waiting","checks":["<bare UUID>"]}` in the exit object, using that bare UUID',
-      );
-      expect(prompt).toContain('Never wait for it yourself: no `--wait` (obsolete, whatever older sessions say)');
-      expect(prompt).toContain('The controller wakes this session with the result: use it exactly');
+      expect(prompt).toContain('`{"status":"waiting","checks":["<bare UUID>"]}` using its printed UUID');
+      expect(prompt).toContain('End the turn without `--wait`');
+      expect(prompt).toContain('On wake use the delivered result');
       expect(prompt).toContain('missing, unknown or nonzero is not a pass');
-      expect(prompt).toContain('do not return waiting again for those ids');
-      expect(prompt).toContain('success uses `"checks":[]`');
-      expect(prompt).toContain("A failure after the wrapper's own infrastructure rerun is final: a `tool` blocker");
+      expect(prompt).toContain('Success uses `"checks":[]`');
+      expect(prompt).toContain('After the wrapper rerun, report shared infrastructure failure as a `tool` blocker');
     }
   } finally {
     rmSync(worktree, { recursive: true, force: true });
@@ -601,7 +587,7 @@ test('a worker is told where reference projects are and to read the ones its con
   const prompt = workerPrompt(task, undefined, undefined, [], '/repo/main');
   expect(prompt).toContain('/repo/main');
   expect(prompt).toContain("the main checkout's .reference/");
-  expect(prompt).toContain('list contract-named sources read before design');
+  expect(prompt).toContain('for contracted research');
 });
 
 /** The behaviour the minimal verification policy must state wherever it is rendered. */
@@ -615,13 +601,13 @@ const MINIMAL_RULES = [
   'Group failures by cause and rerun only affected checks after repair',
   'Defer ordinary acceptance/native/browser/root/growth suites.',
   'a type error is not a pass; a failing payment, payout, order settlement, points or balance test is not a pass',
-  'A wrapper-classified shared infrastructure-only failure uses the dev product source-success rule',
+  'committed dev source may succeed if only shared infrastructure remains',
   'include payment, payout, order settlement, points or balance tests when changed',
   'Kernel/Auth may use compiler DB/host',
   "don't unset KERNEL_CHECK_REMOTE or force local",
   'one wrapper submission (`bun scripts/worker-check.ts -- <command...>`)',
-  '`{"status":"waiting","checks":["<bare UUID>"]}` in the exit object, using that bare UUID',
-  'Never wait for it yourself: no `--wait`',
+  '`{"status":"waiting","checks":["<bare UUID>"]}` using its printed UUID',
+  'End the turn without `--wait`',
   'Commands that finish locally in under a minute',
   'oxfmt, tsc on tools/goal',
   'return success (blocker null, `"checks":[]`)',

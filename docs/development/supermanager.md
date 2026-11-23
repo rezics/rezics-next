@@ -23,11 +23,10 @@ the same assignment must keep one thread and one worktree. Existing terminal uni
 
 ## Execution units
 
-The manager may assign a worker to author a concrete Goal: user outcome, current owner links, write boundary, adopted
-decisions and observable completion. The manager reviews that contract and allocates it to an execution unit. The unit
-consumes it through a native Codex Goal, using native subagents and Grok CLI autonomously where useful. A unit is an
-execution worker, not another manager or a management tier. Do not start domain-manager sessions, require domain
-backlog quotas or revive old manager continuations.
+The resident adopts ready Goals directly and commissions a Goal author when research or cross-owner agreement is
+needed. Execution units consume the adopted brief through a native Codex Goal and own implementation, including
+tooling, except for an explicitly authorized emergency correction. Units may use native subagents and Grok CLI
+for independently useful slices. Domain names identify product contracts and code ownership.
 
 Each unit has one shared worktree for its native session, subagents and Grok CLI. Different units use separate
 worktrees. Within a unit, assign disjoint write boundaries and designate one integration writer for staging and
@@ -45,18 +44,9 @@ assignment. The manager resolves cross-unit conflicts; only a genuinely dependen
 
 ## Writing briefs
 
-Agents and internal callers are trusted; a mistake on dev is repaired after integration. Brief the correction that
-produces the right result where the problem appears: resolve, merge, regenerate or normalize. Do not add a refusal or
-stop unless no agent can repair the defect there; state the defect prevented and the attempt/hour cost when one is
-needed. Validate untrusted HTTP input, imported records, external files and third-party responses. Money movement
-retains its strict guards.
-
-Keep the Goal and its native subagent briefs focused. Link current owner contracts; omit historical manager duties,
-old prompts, inbox reconstructions and repeated rules. workers who author Goals produce an executable outcome contract,
-not another management layer. Completion retains the owner acceptance and promoted-revision requirements.
-
-Native boot acceptance fixtures supply trusted material such as `KERNEL_RECEIPT_KEYS` before startup so independently
-composed consumers can read the same dedicated ring.
+Use the [Goal contract](../goals/README.md#outcome) and [brief preflight](delivery.md#brief-preflight). Include the
+outcome, write boundary, owner links, real dependencies and observable acceptance. Keep runtime state in the native
+Goal and existing inbox.
 
 ## Scheduling and progress
 

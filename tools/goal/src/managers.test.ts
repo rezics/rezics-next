@@ -18,7 +18,6 @@ import {
 import { defaultPolicy, type ControlPolicy } from './policy.ts';
 import { authenticatedManager } from './priority-authority.ts';
 import type { ProcessIdentity } from './process.ts';
-import { renderManagerOpening } from './prompts.ts';
 import { temporaryDirectory } from './test-support.ts';
 import { prepareOwnerDecisionPrompt } from './owner-decisions.ts';
 import type { WorkerEvent } from './store.ts';
@@ -509,7 +508,7 @@ test("A manager whose wall-clock renewal fails is reported to the supermanager a
     const spec = { ...s.spec, limits: { turns: 10, turnsWithoutDecision: 10, wallMs: 3_600_000 } };
     const state = await s.recoverSession(spec);
     await s.managers.flush();
-    s.services.windows.register = () => {
+    s.services.windows.unregister = () => {
       throw new Error('Missing termspaces session: rezics-agents\nrest of the stack');
     };
     s.advance(spec.limits.wallMs + 1);
@@ -537,7 +536,8 @@ test('a scheduled historical renewal retry records its retirement error alongsid
     const spec = { ...s.spec, limits: { turns: 10, turnsWithoutDecision: 10, wallMs: 3_600_000 } };
     const state = await s.recoverSession(spec);
     await s.managers.flush();
-    s.services.windows.register = () => {
+    const unregister = s.services.windows.unregister;
+    s.services.windows.unregister = () => {
       throw new Error('Missing termspaces session: rezics-agents');
     };
     s.advance(spec.limits.wallMs + 1);
@@ -552,10 +552,7 @@ test('a scheduled historical renewal retry records its retirement error alongsid
       nextRenewalRetryAt: s.services.now() + 200,
       renewalAttempts: [{ at: expect.any(Number), error: 'Missing termspaces session: rezics-agents' }],
     });
-    s.services.windows.register = (manager: string, argv: string[]) => {
-      s.windows.push({ manager, argv });
-      return '@1';
-    };
+    s.services.windows.unregister = unregister;
     const deadline = Date.now() + 1500;
     while ((s.managers.get(state.id).renewalAttempts?.length ?? 0) < 2 && Date.now() < deadline) await Bun.sleep(10);
     await s.managers.flush();
@@ -567,7 +564,10 @@ test('a scheduled historical renewal retry records its retirement error alongsid
       { at: expect.any(Number), error: 'Missing termspaces session: rezics-agents' },
       { at: expect.any(Number), error: launchRetired.message },
     ]);
-    expect(renewed.nextRenewalRetryAt).toBe(s.services.now() + 200);
+    expect(renewed.nextRenewalRetryAt).toBeUndefined();
+    expect(s.requests().filter((request) => request.method === 'thread/start')).toEqual([]);
+    await s.managers.recover();
+    expect(s.managers.get(state.id).renewalAttempts).toEqual(renewed.renewalAttempts);
   } finally {
     await s.close();
   }
@@ -1303,14 +1303,18 @@ test('recovery pauses an incomplete historical start that has no provider thread
   }
 });
 
-test('the historical manager opening rejects a retired launch', () => {
-  expect(() =>
-    renderManagerOpening({
-      spec: { id: 'manager', goal: 'refactor', brief: 'Manage this scope', cwd: import.meta.dir, engine: 'codex' },
-      backlogPath: join(import.meta.dir, 'refactor'),
-      command: 'goal',
-    }),
-  ).toThrow(launchRetired);
+test('a retired manager start refuses before creating a provider thread or a session record', async () => {
+  const s = await setup();
+  try {
+    const requestsBefore = s.requests().length;
+    await expect(s.managers.start(s.spec)).rejects.toThrow(launchRetired);
+    expect(s.managers.list()).toEqual([]);
+    expect(s.connections).toBe(0);
+    expect(s.requests()).toHaveLength(requestsBefore);
+    expect(s.windows).toEqual([]);
+  } finally {
+    await s.close();
+  }
 });
 
 test('a parked manager accepts a same-thread operator UserMessage after turn/started and reparks on completion', async () => {

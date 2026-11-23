@@ -1,8 +1,7 @@
 import type { ControlPolicy } from './policy.ts';
 import defaults from '../defaults.json';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { AppServer, CodexPool, Notification } from './app-server.ts';
 import { connectPool, textInput } from './app-server.ts';
 import { agentEnvironmentKeys } from './agents.ts';
@@ -22,17 +21,6 @@ function codexThreadConfig(spec: Pick<ManagerSpec, 'effort' | 'compactTokens'>) 
 
 type CodexTurnSpec = Pick<ManagerSpec, 'id' | 'model' | 'effort'>;
 type CodexThreadSpec = CodexTurnSpec & Pick<ManagerSpec, 'compactTokens'>;
-
-/** `ThreadGoalSetParams` from installed `codex-cli 0.169`; no idle-continuation field is acknowledged. */
-function activeGoalSet(threadId: string, spec: Pick<ManagerSpec, 'objective' | 'budget'>) {
-  return {
-    threadId,
-    origin: 'user' as const,
-    objective: spec.objective,
-    status: 'active' as const,
-    tokenBudget: spec.budget,
-  };
-}
 
 function threadAccess(spec: CodexThreadSpec, threadId: string, model: string) {
   return {
@@ -163,25 +151,6 @@ export class ManagerSessionTransport {
     const model = this.services.codexManagerModel?.(spec.id) ?? spec.model;
     if (model === undefined) return;
     await client.request('thread/settings/update', { threadId, model, effort: spec.effort });
-  }
-  async startThread(client: AppServer, spec: CodexThreadSpec & Pick<ManagerSpec, 'cwd'>): Promise<string> {
-    const started = await client.request('thread/start', {
-      ...FULL_ACCESS,
-      cwd: spec.cwd,
-      model: this.model(spec),
-      config: codexThreadConfig(spec),
-    });
-    const threadId = started.thread.id as string;
-    this.observeThread(client, spec.id, threadId);
-    return threadId;
-  }
-  async setActiveGoal(
-    client: AppServer,
-    spec: Pick<ManagerSpec, 'objective' | 'budget'>,
-    threadId: string,
-  ): Promise<GoalState> {
-    const goal = await client.request('thread/goal/set', activeGoalSet(threadId, spec));
-    return goal.goal;
   }
   async setGoalStatus(
     client: AppServer,
@@ -389,13 +358,6 @@ export class ManagerSessionTransport {
       ...viewer,
     ];
   }
-  async registerClaudeSession(spec: ManagerSpec, sessionId: string, prompt: string): Promise<void> {
-    await this.services.windows.register(
-      spec.id,
-      this.claudeArgv(spec, ['--session-id', sessionId], this.openingPointer(spec, prompt)),
-      spec.cwd,
-    );
-  }
   async reviveClaude(
     spec: ManagerSpec,
     sessionId: string,
@@ -424,14 +386,6 @@ export class ManagerSessionTransport {
       `${waking.length} new inbox event(s): read them with bun tools/goal/src/cli.ts inbox read ${spec.id}, act and acknowledge; start bun tools/goal/src/cli.ts inbox wait ${spec.id} in the background before you end the turn.`,
     );
     return waking.map((event) => event.id);
-  }
-  // The opening goes to a file, not argv: the CLI process would otherwise match a `pgrep -f` for any command the
-  // opening names, and a manager that stopped its inbox watcher by pattern once killed its own session that way.
-  private openingPointer(spec: Pick<ManagerSpec, 'id'>, prompt: string): string {
-    const path = join(this.stateDirectory, 'managers', `${spec.id}.opening.md`);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, prompt);
-    return `Read ${path} completely and follow it.`;
   }
   private claudeArgv(spec: ManagerSpec, session: string[], prompt: string): string[] {
     const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;

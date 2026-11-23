@@ -135,10 +135,7 @@ operations explicitly to the assigned worktree.
 [Direct source integration](#direct-source-integration) owns source merging. The controller retains promotion;
 publication keeps its existing owner. Ref updates preserve the current head and peers' required changes.
 
-The resident supermanager is the only manager. Workers may author Goals; the manager adopts the scope, acceptance
-and allocation before a native execution unit consumes one. Units choose implementation order and may use native
-subagents and Grok CLI without adding manager sessions or a management tier. Domain names retain product-contract
-and module authority rather than identifying resident processes.
+Role boundaries and allocation are in [supermanager](supermanager.md#execution-units).
 
 On dev, units resolve routine ambiguity reversibly from the Goal and owner documents. Record lasting decisions in
 the owner and return actionable conflicts to the manager. Only the genuinely dependent operation waits for missing
@@ -154,35 +151,14 @@ Report specification conflicts with the conflicting outcomes and evidence. Do no
 
 Release acceptance and Goal closure follow [release qualification](release.md).
 
-The resident manager reads, acts on and acknowledges inbox events. Before idling, establish the supported wakeup path. Use the
-engine's idle mechanism rather than repeated model turns.
-
 A wrap-up instruction means checkpoint and pause promptly. Preserve work and write a continuation containing current
 state, owner links, blockers and next actions. Resume only when authorized.
 
 # Delivery ownership
 
-The resident manager owns release scope, Goal allocation, cross-unit decisions, live runtime configuration, recovery,
-progress reports and publication. It may use workers who author Goals to turn source gaps and unit proposals into complete
-executable contracts. Keep enough reviewed independent work for usable capacity; do not require a per-domain backlog
-quota or create work to satisfy a manager count. Register each executing unit's actual native Goal, pane and shared
-worktree through the [Goal tooling](../../tools/goal/README.md).
-
-Units implement their assigned outcome, coordinate their native helpers within that boundary and preserve useful
-source across check failures. They return source revisions, reached native/browser observations and concrete owner
-actions. They may propose valuable independent work, naming the outcome, first editable files and actual dependency;
-proposals do not replace implementation or authorize another unit's files. The manager combines related proposals,
-avoids duplicate ownership and allocates the next Goal. If first source stalls, inspect the prompt's first writable
-function and remove irrelevant context, conflicting rules or stale check demands rather than repeating the attempt.
-
-Product and module owners decide their interfaces. Units communicate directly when an owner can settle a routine
-reversible choice; the resident resolves cross-unit conflicts, scope/resource trade-offs and faults needing live
-control-plane authority. Keep independent work moving while only the dependent seam waits. Units do not maintain
-manager continuations, domain-manager inboxes or recurring management turns.
-
-Use the existing hourly Traditional Chinese report for [development, repair and release metrics](efficiency.md).
-Repair workflow defects in their owner modules and use the [resident watchdog](supermanager.md#resident-supervision)
-for supervision.
+See [supermanager](supermanager.md) for allocation, independent work, incident response and supervision.
+If first source stalls, inspect the prompt's first writable function and remove irrelevant context or stale
+check demands. Use the existing hourly Traditional Chinese [delivery report](efficiency.md).
 
 Runtime release, authenticated authority receiving, physical custody, workflow execution and delivered evidence are
 distinct facts. Source integration and a successful compiler command do not certify native runtime release or consume

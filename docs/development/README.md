@@ -1,12 +1,7 @@
 # Development workflow
 
-Start from [AGENTS](../../AGENTS.md) and the assigned outcome. Read the owning sections; consult
-[architecture](../architecture.md) and [scope](../scope.md) for the decision at hand, not as a default whole-file
-bundle. Workers read only their brief and linked sections. Follow [agent conduct](agent-conduct.md).
-Owner documents hold rules, research supplies evidence, and tracked Goals define outcomes.
-
-The [rezics-workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) supplies the operating procedures for these
-rules. Keep durable rules here and command mechanics in their owning runbooks; the skill links both.
+Start from the assigned outcome and read the owner sections needed for the decision. The
+[rezics-workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) points to the relevant procedures.
 
 [Design the feature](feature-design.md) and [integrate independent increments on `dev`](delivery.md).
 [Verify affected outcomes continuously](verification.md) so defects return to their owners while development continues.
@@ -17,7 +12,10 @@ rules. Keep durable rules here and command mechanics in their owning runbooks; t
 size budgets.
 
 [Goal definitions](../goals/README.md) describe what must be completed.
+[Supermanager](supermanager.md) owns role boundaries, allocation and resident operations.
 [Goal tooling](../../tools/goal/README.md) owns dispatch, task state, routing, integration, promotion and recovery.
+
+[Agent conduct](agent-conduct.md) covers collaboration, research and failures.
 
 [Database restore](database-restore.md) owns isolated recovery, proof-key rotation and erasure replay before traffic.
 
@@ -60,33 +58,15 @@ runbooks. Each component is also listed separately. Ctrl-C stops the foreground 
 search containers remain available. Focused test tasks require explicit files, relative to their named workspace.
 `goal:cp-sync` and the service tasks retain the permissions and release rules in the Goal runbook.
 
-The resident supermanager is the only manager. It owns scope, Goal allocation, cross-owner decisions, scheduling,
-progress reporting and publication. It may assign a worker to author a Goal, then reviews the contract before an
-execution unit consumes it through a native Codex Goal. Units use native subagents and Grok CLI within their assigned
-outcome; they do not create manager sessions or another management tier. See [unit operation](supermanager.md#execution-units).
-
-Each unit shares one worktree among its native session, subagents and Grok CLI. Different units use separate
-worktrees. Domain names identify product contracts and code ownership, not resident managers. The manager delegates
-implementation, including tooling changes, except an explicitly authorized emergency correction.
-
-Decide within the assigned scope and report the result. Escalate an unresolved product boundary or incompatible
-contract with evidence. Routine implementation choices do not need repeated confirmation.
-
-Put an adopted decision in its owning document before briefing dependent work. Link it from affected briefs.
-Continuations record operating state and owner links, not another copy of the decision.
-
-A topic has one authority. Correct or remove superseded text when changing it.
-
 ## Skill discovery
 
 Keep one workflow skill in `.agents/skills/rezics-workflow/`. Codex discovers repository skills in `.agents/skills`
 from its working directory to the repository root; the installed CLI 0.164.0 includes that discovery path.
-Claude Code reaches the same files through the relative symlink `.claude/skills -> ../.agents/skills`.
-Do not create a second workflow copy or an additional Codex skill alias. Explicit invocation is `$rezics-workflow`
-in Codex or `/rezics-workflow` in Claude Code; the description also enables selection for development work.
+Claude Code reaches the same files through `.claude/skills -> ../.agents/skills`. Invoke `$rezics-workflow` in
+Codex or `/rezics-workflow` in Claude Code.
 
-The entry point routes to short stage references. When maintaining it, follow
-[OpenAI's skill guidance](https://learn.chatgpt.com/docs/build-skills),
+Keep the entry point an index into owner documents. Follow
+[OpenAI's Codex guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra),
 [Anthropic's authoring guidance](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and
 [Claude Code discovery](https://code.claude.com/docs/en/skills): precise triggers, concise instructions and detail
 loaded only for the current stage. Keep policy in these development documents and link it from procedures.

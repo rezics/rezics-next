@@ -26,7 +26,8 @@ Scheduled automation may detect work; it does not silently perform the upgrade. 
 example.
 
 Keep hosts, credentials, accounts, allowances, contacts and local process configuration outside Git. Document supported
-configuration interfaces without private values.
+configuration interfaces without private values. Preserve the shared `.temp/goal` config format for older
+worktrees and check it with their CLI after changing the config or parser.
 
 Stop processes through owned task handles or a verified PID and start identity. Do not kill pattern matches or other
 tasks' containers. A lost tool handle is not proof that a process ended.
