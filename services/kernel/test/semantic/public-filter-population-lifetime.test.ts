@@ -91,7 +91,7 @@ test('one composed START releases only the native page contexts it enrolled', as
   assert.equal(publicFilterCoverageStart(second.context), null);
 });
 
-function populationFixture() {
+function populationFixture(capture: Record<string, unknown> = { after: null, bookTypeList: true }) {
   const routeKey = Uint8Array.from([7, 11, 13]);
   const startId = randomUUID();
   const executionId = randomUUID();
@@ -121,7 +121,6 @@ function populationFixture() {
     start: null,
     context: { deadline },
   });
-  const capture = { after: null, bookTypeList: true };
   const definition = {
     readDefinition: 'definition',
     source: { id: 'source', partition: 0, epoch: 1, configuration: 'configuration' },
@@ -226,6 +225,61 @@ test('each physical target keeps its native family predicate in the prepared pop
     assert.ok(dispatched);
     assert.equal(result.status, 'unready');
   }
+});
+
+test('ordinary type page FINAL binds the original receiver homes and charges the examined identities', async () => {
+  const { routeKey, request, row, start, executionId } = populationFixture({
+    after: null,
+    sort: 'name',
+    filterDocument: { type: { in: ['schema:Movie', 'schema:TVSeries'] } },
+  });
+  const ids = [newId(16), newId(17), newId(32)];
+  const actual = {
+    ...row,
+    own_homes: 2,
+    own_subjects: 3,
+    page_charged: 3,
+    tail_consumed: 3,
+    page_children: [
+      {
+        ...row.page_children[0]!,
+        page_raw: 3,
+        execution: encode({ id: executionId, start, ownRows: ids.map((id) => ({ original: id, terminal: id })) }),
+        consumer_window: encode({
+          raw: ids.map((id) => ({ id, sort: [id] })),
+          parent: null,
+          consumed: 0,
+          before: null,
+          rounds: 1,
+          charged: 3,
+        }),
+      },
+    ],
+  };
+  const backend = client(
+    async (query) => {
+      assert.match(
+        query.text,
+        /search\.public_filter_original_homes\(b\.partition_no,b\.coverage_registration,b\.coverage_bootstrap,/,
+      );
+      return { rows: [actual] };
+    },
+    () => {},
+  );
+  const observe = () =>
+    readPublicFilterPopulation(
+      pool(async () => backend),
+      routeKey,
+      request(Date.now() + 1000),
+      search,
+      access,
+    );
+  const result = await observe();
+  assert.equal(result.status, 'observed');
+  assert.equal(result.cost.inputKeys, 64 + row.coverage_keys.length + 12 + 3 * 2 + 2 * 3);
+  assert.equal(result.cost.dependencyPoints, 32 + 6 + 2 * 2 + 3);
+  actual.admitted = false;
+  assert.equal((await observe()).status, 'unready');
 });
 
 test('population start/final retention bounds native custody and replays the durable result at unchanged cost', async () => {
@@ -583,10 +637,10 @@ test('overlapping Book windows check each current original and terminal once and
   );
   assert.deepEqual(finish, [plans[1]!.startId]);
   assert.deepEqual(sqlRoles, ['final', 'own']);
-  // Two bindings and children, one parent role, thirteen home pairs, fourteen Subjects and one finish.
+  // Two bindings and children, one parent role and receiver scope, thirteen home pairs, fourteen Subjects and one finish.
   assert.equal(
     result.reduce((n, r) => n + r.cost.dependencyPoints, 0),
-    2 * (7 + 1) + 32 + 2 * 13 + 14 + 1,
+    2 * (7 + 1) + 32 + 6 + 2 * 13 + 14 + 1,
   );
 });
 

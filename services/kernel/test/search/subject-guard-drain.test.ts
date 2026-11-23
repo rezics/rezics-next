@@ -5,13 +5,19 @@ import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { createSubjectIndexer, type SubjectApplyGuard } from '../../src/search/indexer.ts';
-import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
+import { createSubjectIndex, discoveryIndexUuid, subjectIndexName } from '../../src/search/indices.ts';
 import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { CREDIT_SEARCH_LIMITS } from '../../src/search/credit-search.ts';
 import type { CreditSearchFields } from '../../src/search/credit-search-document.ts';
 import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
+import { retainTypeCollectionRankActions } from '../../src/search/type-collection-rank-intake.ts';
+import { advanceWriterPublicationAdmission, lockPublicationFence } from '../../src/search/publication-admission.ts';
+import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
+import { scopeOrderedNameKey } from '../../src/search/scope-ordered.ts';
+import type { SubjectDocument } from '../../src/search/document.ts';
 import { createCoverageFixture, holdBulk } from './coverage-fixture.ts';
+import { admitTestRankBuild } from './support/type-collection-rank-build.ts';
 
 let f: Awaited<ReturnType<typeof createCoverageFixture>>;
 beforeAll(async () => {
@@ -40,6 +46,19 @@ async function target(id?: string) {
   const index = subjectIndexName(prefix, 1);
   await createSubjectIndex(f.search, prefix, 1);
   return { id, prefix, index, consumer: subjectConsumer(prefix, 1), partition: subjectPartition(id) };
+}
+
+async function admitTypeCollectionRank(t: Awaited<ReturnType<typeof target>>) {
+  const uuid = await discoveryIndexUuid(f.search, t.index);
+  await admitTestRankBuild(f.admin, t.index, uuid);
+  return async () =>
+    (
+      await f.admin.query<{ source_position: string; rank: { subjectType: string; nameKey: string } | null }>(
+        `SELECT source_position::text,rank FROM search.type_collection_rank_dirty
+     WHERE (partition_no,physical_target,incarnation,subject)=($1,$2,$3,$4)`,
+        [t.partition, t.index, uuid, t.id],
+      )
+    ).rows[0];
 }
 
 async function checkpoint(t: Awaited<ReturnType<typeof target>>) {
@@ -368,8 +387,16 @@ test('live Subject replay batches foreign creator identities and reaches later c
     expect(await writerState()).toEqual(replacement);
     expect(await checkpoint(t)).toBe(previous);
     bulk.release();
-    expect(await replay.outcome).toEqual({ ok: true });
-    expect(await checkpoint(t)).toBe(BigInt(event!.position));
+    const outcome = await replay.outcome;
+    if (!outcome.ok) {
+      // A concurrent exact-index retry may already have applied one of the held bulk's items.
+      // Settle that original visible batch before the relay may advance its checkpoint.
+      expect(outcome.error).toMatchObject({ name: 'IndexWriteError' });
+      expect(await checkpoint(t)).toBe(previous);
+      await relay(true).run(t.partition);
+    }
+    if (outcome.ok) expect(await checkpoint(t)).toBe(BigInt(event!.position));
+    else expect(await checkpoint(t)).toBeGreaterThanOrEqual(BigInt(event!.position));
     const hits = await f.search.request<{ hits: { hits: { _id: string; _source: CreditSearchFields }[] } }>(
       'POST',
       `/${t.index}/_search`,
@@ -468,10 +495,135 @@ test('original Subject relay cancels a committed dispatch when its COMMIT respon
   expect(await checkpoint(t)).toBeGreaterThan(previous);
 }, 30_000);
 
+test('native Subject settlement coalesces its exact normalized rank and preserves newer tombstones', async () => {
+  const t = await target();
+  const writer = createSearchWriterGuard({ ...f.options(t.prefix, f.search), ...t });
+  await writer.write(t.partition, [t.id], 0n);
+  expect(
+    (await f.admin.query('SELECT 1 FROM search.type_collection_rank_dirty WHERE physical_target=$1', [t.index]))
+      .rowCount,
+  ).toBe(0);
+  const dirty = await admitTypeCollectionRank(t);
+  await writer.write(t.partition, [t.id], 0n);
+  const { body } = await f.search.request<{ _version: number; _source: SubjectDocument }>(
+    'GET',
+    `/${t.index}/_doc/${t.id}`,
+  );
+  const version = BigInt(body._version);
+  const expectedRank = {
+    subjectType: body._source.type,
+    nameKey: scopeOrderedNameKey(body._source.name_sort).toString('hex'),
+    countKey: -(body._source.public_collection_count ?? 0) || 0,
+    securityRevision: body._source.security_revision,
+  };
+  expect(await dirty()).toEqual({ source_position: String(version), rank: expectedRank });
+  const uuid = await discoveryIndexUuid(f.search, t.index);
+  const {
+    rows: [owner],
+  } = await f.admin.query<{ epoch: number }>('SELECT epoch FROM core.partition WHERE partition_no=$1', [t.partition]);
+  const apply = (epoch: number, source: bigint, del: boolean) =>
+    runCommand(f.pool, { partition: t.partition }, async (tx) => {
+      await retainTypeCollectionRankActions(tx, t.index, uuid, epoch, [
+        del
+          ? { op: 'delete', id: t.id, version: source }
+          : { op: 'index', id: t.id, version: source, document: body._source },
+      ]);
+      return { value: null, events: searchIdentityWriterChanged() };
+    });
+  await apply(owner!.epoch, version + 1n, true);
+  await apply(owner!.epoch, version + 1n, false);
+  await apply(owner!.epoch, version, false);
+  expect(await dirty()).toEqual({ source_position: String(version + 1n), rank: null });
+  await apply(owner!.epoch + 1, 1n, false);
+  expect(await dirty()).toEqual({ source_position: '1', rank: expectedRank });
+}, 60_000);
+
+test('a lost native repair response retains its rank only on exact visible recovery', async () => {
+  const t = await target();
+  const dirty = await admitTypeCollectionRank(t);
+  const locator = crypto.randomUUID();
+  const deadline = { deadline: Date.now() + 60_000 };
+  const writer = (engine = f.search) => createSearchWriterGuard({ ...f.options(t.prefix, engine), ...t });
+  const lost = new Error('Lost successful repair response');
+  await expect(
+    writer({
+      ...f.search,
+      async bulk(...args) {
+        await f.search.bulk(...args);
+        throw lost;
+      },
+    }).repair(t.id, 0n, locator, deadline),
+  ).rejects.toThrow(lost.message);
+  expect(await dirty()).toBeUndefined();
+  const settled = await writer().repair(t.id, 0n, locator, deadline);
+  expect(settled.native).toMatchObject({ evidence: { kind: 'recovered' } });
+  expect(await dirty()).toMatchObject({
+    source_position: String(settled.action.version),
+    rank: { subjectType: 'schema:Book' },
+  });
+}, 60_000);
+
+test('build admission while a native settlement holds an older snapshot retains the visible Subject', async () => {
+  const t = await target();
+  const uuid = await discoveryIndexUuid(f.search, t.index);
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const writer = createSearchWriterGuard({ ...f.options(t.prefix, f.search), ...t });
+  let attempts = 0;
+  const writing = withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      async query(sql, _operands, dispatch) {
+        const result = await dispatch();
+        if (sql.includes('/* search:identity-writer:settle */') && ++attempts === 1) {
+          held.resolve();
+          await release.promise;
+        }
+        return result;
+      },
+    },
+    () => writer.write(t.partition, [t.id], 0n),
+  );
+  try {
+    await Promise.race([
+      held.promise,
+      writing.then(() => {
+        throw new Error('Writer skipped its native settlement');
+      }),
+    ]);
+    const registrar = await f.admin.connect();
+    try {
+      await registrar.query('BEGIN');
+      await registrar.query(lockPublicationFence, [t.index]);
+      await admitTestRankBuild(registrar, t.index, uuid);
+      await advanceWriterPublicationAdmission(registrar, t.index);
+      await registrar.query('COMMIT');
+    } catch (error) {
+      await registrar.query('ROLLBACK');
+      throw error;
+    } finally {
+      registrar.release();
+    }
+  } finally {
+    release.resolve();
+    await writing;
+  }
+  expect(attempts).toBeGreaterThan(1);
+  const rank = await f.admin.query(
+    `SELECT d.rank->>'subjectType' AS kind FROM search.type_collection_rank_dirty d JOIN search.identity_writer w
+       ON (w.partition_no,w.physical_target,w.incarnation,w.original_id,w.source_position)=
+          (d.partition_no,d.physical_target,d.incarnation,d.subject,d.source_position)
+     WHERE (d.partition_no,d.physical_target,d.incarnation,d.subject)=($1,$2,$3,$4)`,
+    [t.partition, t.index, uuid, t.id],
+  );
+  expect(rank.rows).toEqual([{ kind: 'schema:Book' }]);
+}, 60_000);
+
 test.each(['intent', 'legacy', 'mismatch'])(
   'dispatched Subject relay recovers a lost response with %s evidence',
   async (mode) => {
     const t = await target();
+    const dirty = await admitTypeCollectionRank(t);
     const relay = (search = f.search) => {
       const options = { ...f.options(t.prefix, search), ...t };
       return createSubjectIndexer({
@@ -495,6 +647,10 @@ test.each(['intent', 'legacy', 'mismatch'])(
         )
       ).rows[0]!;
     const lastVisible = await row();
+    expect(await dirty()).toMatchObject({
+      source_position: lastVisible.source_position,
+      rank: { subjectType: 'schema:Book' },
+    });
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const lost = new Error('Injected response loss after real refresh-visible bulk');
@@ -538,7 +694,10 @@ test.each(['intent', 'legacy', 'mismatch'])(
       expect(dispatched.repair_receipt).toBeNull();
       expect(dispatched.relay_receipt).toBeNull();
       if (mode !== 'legacy') expect(dispatched.relay_intent).toStartWith(`${dispatched.writer_position}:`);
-      await expect(relay().run(t.partition)).rejects.toThrow('Search relay visible winner conflicts');
+      // A digest-bearing retry may itself submit the original while this bulk is held.
+      // Only a legacy attempt lacks the retained digest required for that replay.
+      if (mode === 'legacy')
+        await expect(relay().run(t.partition)).rejects.toThrow('Search relay visible winner conflicts');
       expect(await row()).toEqual(dispatched);
       expect(await checkpoint(t)).toBe(previous);
     } finally {
@@ -570,6 +729,10 @@ test.each(['intent', 'legacy', 'mismatch'])(
         const next = await row();
         expect(next.writer_token).not.toBe(dispatched.writer_token);
         expect(next.source_position).toBe(String(returnedVersion));
+        expect(await dirty()).toMatchObject({
+          source_position: String(returnedVersion),
+          rank: { subjectType: 'schema:Book' },
+        });
         expect(BigInt(next.visible_position)).toBeGreaterThan(BigInt(dispatched.visible_position));
         expect(next.relay_receipt).toBeNull();
         expect(await checkpoint(t)).toBe(previous);
@@ -603,10 +766,11 @@ test.each(['intent', 'legacy', 'mismatch'])(
   60_000,
 );
 
-test.each(['open', 'closed', 'previous writer'])(
+test.each(['open', 'closed', 'previous writer', 'build after receipt', 'build during readback'])(
   'Subject relay settles the retained original receipt with %s',
   async (mode) => {
     const t = await target();
+    let dirty = mode.startsWith('build ') ? undefined : await admitTypeCollectionRank(t);
     const relay = (search = f.search, pool = f.pool) => {
       const options = { ...f.options(t.prefix, search), ...t, pool };
       return createSubjectIndexer({
@@ -644,6 +808,17 @@ test.each(['open', 'closed', 'previous writer'])(
       }).run(t.partition),
     ).rejects.toBe(lost);
     const retained = await row();
+    if (!dirty) {
+      // Pre-feature successful bulk receipts carry only op, external version and the validated engine item.
+      // Even the oldest form without an intent can establish the rank from that exact refresh-visible version.
+      await f.admin.query(
+        'UPDATE search.identity_writer SET relay_intent=NULL WHERE partition_no=$1 AND physical_target=$2 AND original_id=$3',
+        [t.partition, t.index, t.id],
+      );
+      if (mode === 'build after receipt') dirty = await admitTypeCollectionRank(t);
+    }
+    const readDirty = () => dirty?.();
+    expect(await readDirty()).toBeUndefined();
     const receipt = JSON.parse(retained.relay_receipt!);
     expect(receipt.bulk.items[0].index).toMatchObject({
       _id: t.id,
@@ -679,6 +854,10 @@ test.each(['open', 'closed', 'previous writer'])(
         const next = await row();
         expect(next.writer_token).not.toBe(retained.writer_token);
         expect(next.source_position).toBe(receipt.version);
+        expect(await readDirty()).toMatchObject({
+          source_position: receipt.version,
+          rank: { subjectType: 'schema:Book' },
+        });
         expect(next.relay_receipt).toBeNull();
         replayed = true;
         return f.search.bulk<T>(...args);
@@ -709,6 +888,20 @@ test.each(['open', 'closed', 'previous writer'])(
         await previousPool.end();
       }
       expect(previousSettlements).toBe(1);
+    } else if (mode === 'build during readback') {
+      await withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          async query(sql, _operands, dispatch) {
+            const result = await dispatch();
+            if (!dirty && sql.includes("relay_receipt::jsonb->>'op'='index' AND EXISTS"))
+              dirty = await admitTypeCollectionRank(t);
+            return result;
+          },
+        },
+        () => relay(retrySearch).run(t.partition),
+      );
+      expect(dirty).toBeDefined();
     } else {
       await relay(retrySearch).run(t.partition);
     }

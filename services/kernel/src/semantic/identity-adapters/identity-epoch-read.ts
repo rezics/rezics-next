@@ -400,10 +400,14 @@ export function classifyIdentityRatingReviewEvidence(
   return identityReviewFromEvidence(requestedOriginalId, canonicalTerminalId, sourceIdentities, sourceHomes, evidence);
 }
 
+/** The caller owns a physical pool serving all source and control homes for this read. */
+export type IdentityMappingReadOptions = Readonly<{ coLocatedHomes?: boolean }>;
+
 async function readIdentityMappingsWith(
   capabilities: NativeIdentityCapabilities,
   pool: Pool,
   originals: readonly string[],
+  options?: IdentityMappingReadOptions,
 ): Promise<IdentityMapping[]> {
   if (originals.length > 100) throw new RangeError('Identity page must contain at most 100 originals');
   if (!originals.length) return [];
@@ -414,6 +418,21 @@ async function readIdentityMappingsWith(
   });
   const deadline = capabilities.read.requestDeadline();
   const sourceHomes = new Set(routes.map(partitionOf));
+  const physicalSnapshot = capabilities.read.withPhysicalReadSnapshot;
+  if (options?.coLocatedHomes && physicalSnapshot && sourceHomes.size > 1) {
+    const keys = [...new Set(originals)];
+    const job = identitySourceSupportJob();
+    const collectPage = () =>
+      physicalSnapshot(pool, (client) => readIdentityMappingsInSnapshot(client, keys, job), deadline);
+    // The second cut detects admission, movement or publication after the first. Within each
+    // cut the native reader uses exact source, owner and control arrays across co-located homes.
+    const first = await collectPage();
+    const last = await collectPage();
+    if (comparableIdentityEvidence(first.evidence) !== comparableIdentityEvidence(last.evidence))
+      return originals.map(() => ({ state: 'unavailable', reason: 'bootstrap' }));
+    const mapped = new Map(keys.map((key, i) => [key, last.mappings[i]!]));
+    return originals.map((id) => mapped.get(id)!);
+  }
   async function collect() {
     const sourceOwners: IdentityOwnerEvidence[] = [],
       sourceRows: IdentitySourceEvidence[] = [];
@@ -430,7 +449,7 @@ async function readIdentityMappingsWith(
           pool,
           (tx) =>
             tx.query({
-              name: 'semantic_identity_home_mappings_v1',
+              name: 'semantic_identity_home_mappings_v2',
               text: homeMappings.sql,
               values: [home, [...localKeys.keys()], [...localKeys.values()]],
             }),
@@ -747,8 +766,8 @@ export function createIdentityReaders(capabilities: NativeIdentityCapabilities):
   const cached = readersByCapabilities.get(capabilities);
   if (cached) return cached;
   const readers: IdentityNativeReaders = Object.freeze({
-    readIdentityMappings: (pool: Pool, originals: readonly string[]) =>
-      readIdentityMappingsWith(capabilities, pool, originals),
+    readIdentityMappings: (pool: Pool, originals: readonly string[], options?: IdentityMappingReadOptions) =>
+      readIdentityMappingsWith(capabilities, pool, originals, options),
     readIdentityRatingReview: (
       pool: Pool,
       input: Readonly<{ requestedOriginalId: string; canonicalTerminalId: string; deadline: number }>,
@@ -774,8 +793,12 @@ export async function readIdentityRatingReview(
   return defaultReaders().readIdentityRatingReview(pool, input);
 }
 
-export async function readIdentityMappings(pool: Pool, originals: readonly string[]): Promise<IdentityMapping[]> {
-  return defaultReaders().readIdentityMappings(pool, originals);
+export async function readIdentityMappings(
+  pool: Pool,
+  originals: readonly string[],
+  options?: IdentityMappingReadOptions,
+): Promise<IdentityMapping[]> {
+  return defaultReaders().readIdentityMappings(pool, originals, options);
 }
 
 export async function readIdentityBasis(pool: Pool, options: IdentityBasisReadOptions): Promise<BasisRead> {

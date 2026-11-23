@@ -1781,14 +1781,25 @@ CREATE TABLE search.public_filter_coverage_baseline (
 CREATE FUNCTION search.public_filter_original_home(owner integer, reg text, original uuid, home integer) RETURNS SETOF search.public_filter_coverage_baseline
     LANGUAGE sql STABLE ROWS 1
     AS $$
+  SELECT * FROM search.public_filter_original_homes(owner,reg,original,ARRAY[home])
+$$;
+
+
+--
+-- Name: public_filter_original_homes(integer, text, uuid, integer[]); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.public_filter_original_homes(owner integer, reg text, original uuid, homes integer[]) RETURNS SETOF search.public_filter_coverage_baseline
+    LANGUAGE sql STABLE
+    AS $$
   SELECT b.* FROM search.public_filter_coverage_baseline b
-    WHERE (b.partition_no,b.registration,b.bootstrap,b.source_home)=(owner,reg,original,home)
+    WHERE (b.partition_no,b.registration,b.bootstrap)=(owner,reg,original) AND b.source_home=ANY(homes)
     AND NOT EXISTS (SELECT FROM core.subject_subscription_v1 s JOIN search.generation_publication j
       ON (j.partition_no,j.job,j.subscription_protocol)=(0,s.job,1) WHERE s.bootstrap=original)
   UNION ALL
-  SELECT 0,reg,original,home,(p.cut->>'epoch')::integer,(p.cut->>'privacy')::bigint,(p.cut->>'command')::bigint,
+  SELECT 0,reg,original,p.home,(p.cut->>'epoch')::integer,(p.cut->>'privacy')::bigint,(p.cut->>'command')::bigint,
     (p.cut->>'enqueue')::bigint,NULL::bigint,NULL::bigint,p.cut->>'receipt',p.cut->>'predecessor',p.cut->>'root'
-    FROM search.subject_receiver_cut_v1(original,home) p WHERE owner=0 AND p.registration=reg
+    FROM search.subject_receiver_cuts_v1(original,homes) p WHERE owner=0 AND p.registration=reg
 $$;
 
 
@@ -2350,15 +2361,30 @@ $$;
 CREATE FUNCTION search.subject_receiver_cut_v1(original uuid, home integer) RETURNS TABLE(birth bigint, registration text, cut jsonb)
     LANGUAGE sql STABLE ROWS 1
     AS $$
-  SELECT s.birth,p.registration,p.cuts->(home-p.first_home)
-  FROM core.subject_subscription_v1 s JOIN core.subject_retention_domain d ON d.singleton AND NOT d.fenced
-    AND (d.registration_generation,d.restore_generation)=(s.registration_generation,s.restore_generation)
-    AND d.store_identity=core.subject_retention_store_v1()
-  JOIN core.publication_authority_epoch g ON (g.home_no,g.generation)=(0,s.registration_generation)
-  JOIN dbos.workflow_writer_fence_domain restore ON restore.singleton AND restore.restore_generation=s.restore_generation
-  CROSS JOIN LATERAL (SELECT p.* FROM search.subject_receiver_page_v1 p WHERE p.birth=s.birth AND p.first_home<=home
-    ORDER BY p.first_home DESC LIMIT 1) p
-  WHERE s.bootstrap=original AND p.bootstrap=original AND home<p.end_home
+  SELECT p.birth,p.registration,p.cut FROM search.subject_receiver_cuts_v1(original,ARRAY[home]) p
+$$;
+
+
+--
+-- Name: subject_receiver_cuts_v1(uuid, integer[]); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_receiver_cuts_v1(original uuid, homes integer[]) RETURNS TABLE(home integer, birth bigint, registration text, cut jsonb)
+    LANGUAGE sql STABLE
+    AS $$
+  WITH receiver AS MATERIALIZED (
+    SELECT s.birth FROM core.subject_subscription_v1 s JOIN core.subject_retention_domain d ON d.singleton AND NOT d.fenced
+      AND (d.registration_generation,d.restore_generation)=(s.registration_generation,s.restore_generation)
+      AND d.store_identity=core.subject_retention_store_v1()
+    JOIN core.publication_authority_epoch g ON (g.home_no,g.generation)=(0,s.registration_generation)
+    JOIN dbos.workflow_writer_fence_domain restore ON restore.singleton AND restore.restore_generation=s.restore_generation
+    WHERE s.bootstrap=original
+  )
+  SELECT h.home,s.birth,p.registration,p.cuts->(h.home-p.first_home)
+  FROM receiver s CROSS JOIN (SELECT DISTINCT unnest(homes) AS home) h CROSS JOIN LATERAL (
+    SELECT p.first_home,p.end_home,p.bootstrap,p.registration,p.cuts FROM search.subject_receiver_page_v1 p
+    WHERE p.birth=s.birth AND p.first_home<=h.home ORDER BY p.first_home DESC LIMIT 1
+  ) p WHERE p.bootstrap=original AND h.home<p.end_home
 $$;
 
 
@@ -4098,6 +4124,133 @@ CREATE TABLE search.trending_term (
 
 
 --
+-- Name: type_collection_rank_build; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.type_collection_rank_build (
+    partition_no integer DEFAULT 0 NOT NULL,
+    physical_target text NOT NULL COLLATE pg_catalog."C",
+    incarnation text NOT NULL COLLATE pg_catalog."C",
+    publication_job uuid NOT NULL,
+    phase text DEFAULT 'backfill'::text NOT NULL,
+    after_partition integer DEFAULT '-1'::integer NOT NULL,
+    after_subject uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
+    backfill_complete boolean DEFAULT false NOT NULL,
+    release_digest text COLLATE pg_catalog."C",
+    CONSTRAINT type_collection_rank_build_after_partition_check CHECK (((after_partition >= '-1'::integer) AND (after_partition <= 4095))),
+    CONSTRAINT type_collection_rank_build_check CHECK (((phase <> 'ready'::text) OR (backfill_complete AND (release_digest IS NOT NULL)))),
+    CONSTRAINT type_collection_rank_build_incarnation_check CHECK (((octet_length(incarnation) >= 1) AND (octet_length(incarnation) <= 128))),
+    CONSTRAINT type_collection_rank_build_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT type_collection_rank_build_phase_check CHECK ((phase = ANY (ARRAY['backfill'::text, 'ready'::text]))),
+    CONSTRAINT type_collection_rank_build_physical_target_check CHECK (((octet_length(physical_target) >= 1) AND (octet_length(physical_target) <= 255)))
+);
+
+
+--
+-- Name: type_collection_rank_dirty; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.type_collection_rank_dirty (
+    partition_no integer NOT NULL,
+    physical_target text NOT NULL COLLATE pg_catalog."C",
+    incarnation text NOT NULL COLLATE pg_catalog."C",
+    subject uuid NOT NULL,
+    owner_epoch integer NOT NULL,
+    source_position bigint NOT NULL,
+    rank jsonb,
+    CONSTRAINT type_collection_rank_dirty_check CHECK ((partition_no = (((get_byte(uuid_send(subject), 10) * 256) + get_byte(uuid_send(subject), 11)) >> 4))),
+    CONSTRAINT type_collection_rank_dirty_incarnation_check CHECK (((octet_length(incarnation) >= 1) AND (octet_length(incarnation) <= 128))),
+    CONSTRAINT type_collection_rank_dirty_owner_epoch_check CHECK ((owner_epoch > 0)),
+    CONSTRAINT type_collection_rank_dirty_physical_target_check CHECK (((octet_length(physical_target) >= 1) AND (octet_length(physical_target) <= 255))),
+    CONSTRAINT type_collection_rank_dirty_rank_check CHECK (((jsonb_typeof(rank) = 'object'::text) AND (octet_length((rank)::text) <= 8192))),
+    CONSTRAINT type_collection_rank_dirty_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
+-- Name: type_collection_rank_key; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.type_collection_rank_key (
+    partition_no integer DEFAULT 0 NOT NULL,
+    physical_target text NOT NULL COLLATE pg_catalog."C",
+    incarnation text NOT NULL COLLATE pg_catalog."C",
+    subject uuid NOT NULL,
+    subject_type text NOT NULL COLLATE pg_catalog."C",
+    count_key integer NOT NULL,
+    name_key bytea NOT NULL,
+    security_revision bigint NOT NULL,
+    CONSTRAINT type_collection_rank_key_count_key_check CHECK (((count_key >= '-2147483647'::integer) AND (count_key <= 0))),
+    CONSTRAINT type_collection_rank_key_name_key_check CHECK (((name_key = decode('7a'::text, 'hex'::text)) OR (((octet_length(name_key) >= 1) AND (octet_length(name_key) <= 1537)) AND (get_byte(name_key, 0) = 115)))),
+    CONSTRAINT type_collection_rank_key_security_revision_check CHECK (((security_revision >= 0) AND (security_revision <= '9007199254740991'::bigint)))
+);
+
+
+--
+-- Name: type_collection_rank_publication; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.type_collection_rank_publication (
+    partition_no integer DEFAULT 0 NOT NULL,
+    physical_target text NOT NULL COLLATE pg_catalog."C",
+    incarnation text NOT NULL COLLATE pg_catalog."C",
+    subject_type text NOT NULL COLLATE pg_catalog."C",
+    revision bigint NOT NULL,
+    ready boolean DEFAULT false NOT NULL,
+    CONSTRAINT type_collection_rank_publication_incarnation_check CHECK (((octet_length(incarnation) >= 1) AND (octet_length(incarnation) <= 128))),
+    CONSTRAINT type_collection_rank_publication_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT type_collection_rank_publication_physical_target_check CHECK (((octet_length(physical_target) >= 1) AND (octet_length(physical_target) <= 255))),
+    CONSTRAINT type_collection_rank_publication_revision_check CHECK ((revision > 0)),
+    CONSTRAINT type_collection_rank_publication_subject_type_check CHECK (((octet_length(subject_type) >= 1) AND (octet_length(subject_type) <= 512)))
+);
+
+
+--
+-- Name: type_collection_rank_revision; Type: SEQUENCE; Schema: search; Owner: -
+--
+
+CREATE SEQUENCE search.type_collection_rank_revision
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: type_collection_rank_revision; Type: SEQUENCE OWNED BY; Schema: search; Owner: -
+--
+
+ALTER SEQUENCE search.type_collection_rank_revision OWNED BY search.type_collection_rank_publication.revision;
+
+
+--
+-- Name: type_collection_rank_settlement; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.type_collection_rank_settlement (
+    partition_no integer DEFAULT 0 NOT NULL,
+    physical_target text NOT NULL COLLATE pg_catalog."C",
+    incarnation text NOT NULL COLLATE pg_catalog."C",
+    subject uuid NOT NULL,
+    owner_epoch integer NOT NULL,
+    source_position bigint NOT NULL,
+    CONSTRAINT type_collection_rank_settlement_incarnation_check CHECK (((octet_length(incarnation) >= 1) AND (octet_length(incarnation) <= 128))),
+    CONSTRAINT type_collection_rank_settlement_owner_epoch_check CHECK ((owner_epoch > 0)),
+    CONSTRAINT type_collection_rank_settlement_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT type_collection_rank_settlement_physical_target_check CHECK (((octet_length(physical_target) >= 1) AND (octet_length(physical_target) <= 255))),
+    CONSTRAINT type_collection_rank_settlement_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
+-- Name: type_collection_rank_publication revision; Type: DEFAULT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.type_collection_rank_publication ALTER COLUMN revision SET DEFAULT nextval('search.type_collection_rank_revision'::regclass);
+
+
+--
 -- Name: discovery_copy discovery_copy_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -4770,6 +4923,46 @@ ALTER TABLE ONLY search.trending_term
 
 
 --
+-- Name: type_collection_rank_build type_collection_rank_build_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.type_collection_rank_build
+    ADD CONSTRAINT type_collection_rank_build_pkey PRIMARY KEY (partition_no, physical_target, incarnation);
+
+
+--
+-- Name: type_collection_rank_dirty type_collection_rank_dirty_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.type_collection_rank_dirty
+    ADD CONSTRAINT type_collection_rank_dirty_pkey PRIMARY KEY (partition_no, physical_target, incarnation, subject);
+
+
+--
+-- Name: type_collection_rank_key type_collection_rank_key_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.type_collection_rank_key
+    ADD CONSTRAINT type_collection_rank_key_pkey PRIMARY KEY (partition_no, physical_target, incarnation, subject);
+
+
+--
+-- Name: type_collection_rank_publication type_collection_rank_publication_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.type_collection_rank_publication
+    ADD CONSTRAINT type_collection_rank_publication_pkey PRIMARY KEY (partition_no, physical_target, incarnation, subject_type);
+
+
+--
+-- Name: type_collection_rank_settlement type_collection_rank_settlement_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.type_collection_rank_settlement
+    ADD CONSTRAINT type_collection_rank_settlement_pkey PRIMARY KEY (partition_no, physical_target, incarnation, subject);
+
+
+--
 -- Name: discovery_copy_generation; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -4886,6 +5079,13 @@ CREATE INDEX identity_writer_publication_gate_cut ON search.identity_writer_gate
 --
 
 CREATE INDEX identity_writer_target_frontier ON search.identity_writer USING btree (physical_target, partition_no);
+
+
+--
+-- Name: identity_writer_type_collection_rank_source; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX identity_writer_type_collection_rank_source ON search.identity_writer USING btree (physical_target, incarnation, partition_no, original_id) WHERE ((visible_position IS NOT NULL) AND (source_position IS NOT NULL));
 
 
 --
@@ -5236,6 +5436,20 @@ CREATE INDEX trending_term_rank ON search.trending_term USING btree (route, lang
 --
 
 CREATE INDEX trending_term_source ON search.trending_term USING btree (route, source_id, term_key);
+
+
+--
+-- Name: type_collection_rank_dirty_target; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX type_collection_rank_dirty_target ON search.type_collection_rank_dirty USING btree (physical_target, incarnation, partition_no, subject);
+
+
+--
+-- Name: type_collection_rank_page; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX type_collection_rank_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, subject_type, count_key, name_key, subject) INCLUDE (security_revision);
 
 
 --
@@ -6039,6 +6253,14 @@ ALTER TABLE ONLY search.subject_receiver_page_v1
 
 ALTER TABLE ONLY search.trending_member
     ADD CONSTRAINT trending_member_route_term_key_fkey FOREIGN KEY (route, term_key) REFERENCES search.trending_term(route, term_key) ON DELETE CASCADE;
+
+
+--
+-- Name: type_collection_rank_key type_collection_rank_key_partition_no_physical_target_inca_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.type_collection_rank_key
+    ADD CONSTRAINT type_collection_rank_key_partition_no_physical_target_inca_fkey FOREIGN KEY (partition_no, physical_target, incarnation, subject_type) REFERENCES search.type_collection_rank_publication(partition_no, physical_target, incarnation, subject_type);
 
 
 --

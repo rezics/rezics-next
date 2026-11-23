@@ -200,6 +200,8 @@ export async function checkHits<NativeHit extends Hit>(
     includeOutcomes?: boolean;
     /** Re-evaluate a stale indexed text hint against the current native Subject projection. */
     currentText?: (subject: IndexedSubject) => Promise<RelationFacetMatch>;
+    /** The caller's text and presentation use only the catalogue term projection. */
+    candidateTermsDeadline?: number;
   },
 ): Promise<{
   passed: { hit: NativeHit; subject: IndexedSubject }[];
@@ -271,6 +273,21 @@ export async function checkHits<NativeHit extends Hit>(
     ? hits.map(() => 'not_proven')
     : undefined;
   const partitions = [...groups];
+  const termIds = [...groups.values()].flatMap(({ ids }) => [...ids]);
+  const termSnapshots =
+    options?.candidateTermsDeadline !== undefined &&
+    source.readCandidateTerms &&
+    termIds.length > 0 &&
+    termIds.length <= REQUEST_SOURCE_KEYS &&
+    !options.conceptFilter &&
+    [...(plan?.leaves ?? clauses.values())].every((clause) => clause.facet === 'type')
+      ? await source.readCandidateTerms(termIds, options.candidateTermsDeadline)
+      : null;
+  if (termSnapshots) {
+    if (termSnapshots.size !== groups.size) throw new Error('Incomplete catalogue candidate page');
+    for (const [partition, { ids }] of groups)
+      validateRequestSourceSnapshot(termSnapshots.get(partition), partition, [...ids]);
+  }
   const lifetime = new RequestSourceLifetime();
   type Point = { probe: RelationFacetProbe; inverse?: true; result?: RelationFacetMatch };
   const pagePoints: Point[] = [];
@@ -289,7 +306,7 @@ export async function checkHits<NativeHit extends Hit>(
         if (lifetime.stopped) return;
         const chunk = ids.slice(offset, offset + REQUEST_SOURCE_KEYS);
         const read = await lifetime.start(async () => {
-          const snapshot = await source.read(partition, chunk);
+          const snapshot = termSnapshots?.get(partition) ?? (await source.read(partition, chunk));
           return { position: snapshot.position, subjects: validateRequestSourceSnapshot(snapshot, partition, chunk) };
         });
         if (!read.ok) return;

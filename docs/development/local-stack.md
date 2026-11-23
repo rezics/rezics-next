@@ -47,6 +47,10 @@ The managed dashboard is at `http://127.0.0.1:18891`. Get its sign-in URL with
 its owned Kernel worker. AppHost can restart these processes individually. Native Auth and the worker
 share a resource because the host owns the worker's private IPC binding. PostgreSQL and OpenSearch
 are listed with their existing endpoints. The `dev:infra` task owns those containers and their storage.
+The Web health check renders `/en` once at startup and after observed downtime. Recurring probes use
+`/_local/health`. Kernel probes use its reserved `/health` lane.
+The managed Kernel uses the SQL analysis inventory prepared for its process. Restart the Kernel resource
+to prepare and load a fresh inventory after a source change.
 
 Ctrl-C or `go-task dev:aspire:stop` stops the managed application processes. It leaves database,
 index, media, and development identity data in their existing storage. AppHost dashboard runs are

@@ -394,9 +394,12 @@ function populationResult(
   cost.inputKeys += 4 * withdrawals + 4 * row.own_births;
   cost.dependencyPoints += 3 * withdrawals + 2 * row.own_births;
   cost.rows += 3 * withdrawals + 2 * row.own_births;
-  cost.inputKeys += row.coverage_keys.length + 5 * row.own_homes + 2 * row.own_subjects;
-  cost.dependencyPoints += 2 * headsRead + 2 * row.own_homes + row.own_subjects;
-  cost.rows += 2 * headsRead + 2 * row.own_homes + row.own_subjects;
+  const receiverHomes = row.own_homes > 0 && !/discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget);
+  const homeKeys = receiverHomes ? 12 + 3 * row.own_homes : row.own_homes ? 3 + 2 * row.own_homes : 0;
+  cost.inputKeys += row.coverage_keys.length + homeKeys + 2 * row.own_subjects;
+  const homePoints = (receiverHomes ? 6 : 0) + 2 * row.own_homes;
+  cost.dependencyPoints += 2 * headsRead + homePoints + row.own_subjects;
+  cost.rows += 2 * headsRead + homePoints + row.own_subjects;
   const final = request.start !== null;
   if (
     cost.inputKeys > 1000 ||
@@ -580,8 +583,8 @@ async function readPopulations(
             name: publication
               ? maintenanceStart
                 ? 'semantic_privacy_publication_final_v3'
-                : 'semantic_privacy_published_page_final_v1'
-              : `semantic_privacy_${discovery ? 'discovery' : 'subjects'}_${role}_v3`,
+                : 'semantic_privacy_published_page_final_v2'
+              : `semantic_privacy_${discovery ? 'discovery' : 'subjects'}_${role}_v${final ? 5 : 4}`,
             text: sql,
             values,
             query_timeout: Math.max(1, deadline - Date.now()),

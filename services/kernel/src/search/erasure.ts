@@ -35,6 +35,7 @@ import { createRatedSubjectSource } from './rated-source.ts';
 import type { DiscoveryRegistry } from './discovery.ts';
 import type { PublicFilterSourceFactory } from '../semantic/index.ts';
 import { createSearchWriterGuard, readSearchWriterGenerationActions } from './writer-guard.ts';
+import { settleTypeCollectionRankErasure } from './type-collection-rank-publication.ts';
 import { assertNativeGenerationActionsVisible, GenerationReconciliationMismatch } from './generations.ts';
 import { isAdmittedSearchPrefix } from './consumer-name.ts';
 import { subjectConsumer } from './runner.ts';
@@ -669,6 +670,8 @@ async function advanceSearchErasure(
           // Adoption resolves the locator to current native gate/drain/copy custody each time.
           const result = await receive(() => guard.adoptPublication(fence, context));
           if (result.status !== 'held') return pending('writer-unavailable', 'drain');
+          if (!(await settleTypeCollectionRankErasure(pool, target, ids, context.deadline)))
+            return progress('more', 'drain');
           const merge = await engine('POST', `/${target.physicalTarget}/_forcemerge`, undefined, {
             only_expunge_deletes: true,
           });

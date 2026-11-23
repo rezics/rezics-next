@@ -23,7 +23,11 @@ import { currentDiscoveryFilter } from './discovery-filter.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { checkHits } from './disclosure/check.ts';
 import { SearchUnavailableError } from './opensearch.ts';
-import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';
+import {
+  REQUEST_SOURCE_KEYS,
+  validateRequestSourceAnchors,
+  validateRequestSourceSnapshot,
+} from './request-source-snapshot.ts';
 import { admitDiscoveryHit } from './discovery-http.ts';
 import type { IndexedSubject, SubjectSnapshot, SubjectSource } from './source.ts';
 import { projectCharacterPersonContexts } from './character-person.ts';
@@ -91,6 +95,56 @@ export async function readCandidateHomes<T extends { id: string }, Result>(
     }
   }
   return results;
+}
+
+function typePredicate(filter: DiscoveryFilterDocument): boolean {
+  if ('and' in filter) return filter.and.every(typePredicate);
+  if ('or' in filter) return filter.or.every(typePredicate);
+  if ('not' in filter) return typePredicate(filter.not);
+  return 'kind' in filter || 'type' in filter;
+}
+
+async function readSubjectHome(
+  source: SubjectSource,
+  partition: number,
+  ids: readonly string[],
+  terms?: ReadonlyMap<number, SubjectSnapshot> | null,
+) {
+  const rows = new Map<string, IndexedSubject>();
+  let position: bigint | undefined;
+  for (let offset = 0; offset < ids.length; offset += REQUEST_SOURCE_KEYS) {
+    const chunk = ids.slice(offset, offset + REQUEST_SOURCE_KEYS);
+    const snapshot = terms ? terms.get(partition) : await source.read(partition, chunk);
+    if (!snapshot) unavailable();
+    for (const [id, row] of validateRequestSourceSnapshot(snapshot, partition, chunk)) rows.set(id, row);
+    if (position !== undefined && snapshot.position !== position) unavailable();
+    position = snapshot.position;
+  }
+  if (position === undefined) unavailable();
+  return { position, rows };
+}
+
+async function readSubjectTerms(
+  source: SubjectSource,
+  keys: readonly { id: string }[],
+  filter: DiscoveryFilterDocument | undefined,
+  context: DiscoveryReadContext,
+  admit: AdmitHomeRead = (work) => work(),
+) {
+  const read = source.readCandidateTerms?.bind(source);
+  if (
+    !read ||
+    !keys.length ||
+    (filter && !typePredicate(filter)) ||
+    context.textField ||
+    (context.textQuery && context.currentTextProjection !== 'terms')
+  )
+    return null;
+  const ids = [...new Set(keys.map(({ id }) => id))];
+  if (ids.length > REQUEST_SOURCE_KEYS) return null;
+  const terms = await admit(() => read(ids, context.deadline));
+  if (terms && terms.size !== partitioned(keys).size) unavailable();
+  return terms;
 }
 
 export async function readCandidateAccounts(
@@ -193,19 +247,19 @@ export async function currentDiscoveryPrimaryCandidates(
     if (!selected.length) continue;
     const entry = registry.entries.find((value) => value.owner === owner);
     if (!entry) unavailable();
+    const terms = entry.owner === 'semantic' ? await readSubjectTerms(entry.source, selected, filter, context) : null;
     for (const [partition, group] of partitioned(selected)) {
       const ids = [...new Set(group.map(({ id }) => id))];
       if (entry.owner === 'semantic') {
-        const snapshot = await entry.source.read(partition, ids);
-        const current = validateRequestSourceSnapshot(snapshot, partition, ids);
-        subjects.set(partition, snapshot);
+        const { position, rows: current } = await readSubjectHome(entry.source, partition, ids, terms);
+        subjects.set(partition, { partition, position, subjects: [...current.values()] });
         for (const key of group) {
           const row = current.get(key.id);
           if (!row || row.type !== key.kind || byIdentity.has(identity(key))) continue;
           const candidate = {
             key,
             index: '',
-            sourcePosition: snapshot.position.toString(),
+            sourcePosition: position.toString(),
             revision: String(row.securityRevision),
             matched: [],
             sort: [],
@@ -263,6 +317,8 @@ export async function currentDiscoveryPrimaryCandidates(
           source: {
             ...entry.source,
             count: entry.source.count.bind(entry.source),
+            // read() owns the initial primary snapshot; its next read must reach the live source.
+            readCandidateTerms: async () => null,
             ...(entry.source.matchRelationFacets
               ? { matchRelationFacets: entry.source.matchRelationFacets.bind(entry.source) }
               : {}),
@@ -408,29 +464,23 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     return true;
   };
   if (source) {
+    const keys = semantic.map(({ key }) => key);
+    const terms = await readSubjectTerms(source, keys, filter, context, input.admitHomeRead);
     await readCandidateHomes(
-      semantic.map(({ key }) => key),
+      keys,
       async (partition, group) => {
-        const subjects: IndexedSubject[] = [];
-        let position: bigint | undefined;
         const ids = [...new Set(group.map(({ id }) => id))];
-        for (let offset = 0; offset < ids.length; offset += 256) {
-          const chunk = ids.slice(offset, offset + 256);
-          const snapshot = await source.read(partition, chunk);
-          subjects.push(...validateRequestSourceSnapshot(snapshot, partition, chunk).values());
-          if (position !== undefined && position !== snapshot.position) unavailable();
-          position = snapshot.position;
-        }
+        const { position, rows } = await readSubjectHome(source, partition, ids, terms);
         if (
           semantic.some(
             (candidate) =>
               partitionOf(candidate.key.route) === partition &&
               'sourcePosition' in candidate &&
-              BigInt(candidate.sourcePosition) > position!,
+              BigInt(candidate.sourcePosition) > position,
           )
         )
           unavailable();
-        snapshots.set(partition, { partition, position: position!, subjects });
+        snapshots.set(partition, { partition, position, subjects: [...rows.values()] });
       },
       input.admitHomeRead,
     );
@@ -577,31 +627,37 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       }
       // Hydration and context disclosure can cross native I/O. Retire the whole semantic window
       // if its candidate anchors changed after the first current-source snapshot.
+      const keys = selectedSemantic.map(({ key }) => key);
+      const ids = [...new Set(keys.map(({ id }) => id))];
+      const readAnchors = ids.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
+      const finalAnchors = readAnchors
+        ? await input.admitHomeRead(() => readAnchors(ids, context.deadline))
+        : undefined;
+      if (readAnchors && finalAnchors?.size !== partitioned(keys).size) unavailable();
       await readCandidateHomes(
-        selectedSemantic.map(({ key }) => key),
+        keys,
         async (partition, group) => {
-          const baseline = snapshots.get(partition);
           const ids = [...new Set(group.map(({ id }) => id))];
-          for (let offset = 0; offset < ids.length; offset += 256) {
-            const chunk = ids.slice(offset, offset + 256);
-            const after = await source.read(partition, chunk);
-            const currentRows = validateRequestSourceSnapshot(after, partition, chunk);
-            if (!baseline || after.position !== baseline.position)
+          const anchors = finalAnchors?.get(partition);
+          if (finalAnchors && !anchors) unavailable();
+          const { position, rows: currentRows } = anchors
+            ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
+            : await readSubjectHome(source, partition, ids);
+          const baseline = snapshots.get(partition)!;
+          if (position !== baseline.position) throw new SearchOperationError('search_restart_required');
+          const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
+          for (const id of ids) {
+            const previous = previousRows.get(id);
+            const current = currentRows.get(id);
+            if (
+              !previous ||
+              !current ||
+              current.visibility !== 'visible' ||
+              current.redirect !== null ||
+              current.securityRevision !== previous.securityRevision ||
+              current.type !== previous.type
+            )
               throw new SearchOperationError('search_restart_required');
-            const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
-            for (const id of chunk) {
-              const previous = previousRows.get(id);
-              const current = currentRows.get(id);
-              if (
-                !previous ||
-                !current ||
-                current.visibility !== 'visible' ||
-                current.redirect !== null ||
-                current.securityRevision !== previous.securityRevision ||
-                current.type !== previous.type
-              )
-                throw new SearchOperationError('search_restart_required');
-            }
           }
         },
         input.admitHomeRead,

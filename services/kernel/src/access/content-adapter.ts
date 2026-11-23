@@ -14,6 +14,8 @@ export type {
 } from '../request/access.ts';
 /** Native Access producer for Content's chosen operations. Composition installs it before use. */
 import type { ContentAccessPort } from '../content/access-port.ts';
+import { accessRoot } from './derived-access.ts';
+export type { accessRoot } from './derived-access.ts';
 import { readAccount, readPublicIdentities, readPublicIdentityObservations } from './account-data.ts';
 export type { readAccount, readPublicIdentities, readPublicIdentityObservations } from './account-data.ts';
 import { readAccountDiscoverySummaries } from './account-discovery-source.ts';
@@ -78,6 +80,7 @@ export type { ViewerActionBindings } from './viewer-actions.ts';
 export function createNativeContentAccess(): ContentAccessPort {
   return {
     accessCheck,
+    accessRoot,
     accessExplicitCheck,
     accessCommandAuthorization,
     actorOf,

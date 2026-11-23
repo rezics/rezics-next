@@ -128,6 +128,24 @@ export async function deliverContextRoleProvenance(
   return (await deliverNativeOccurrence(tx, input)).delivery;
 }
 
+/** Find only the next pending home. The operational selection still locks and validates its exact occurrences. */
+export async function readNextPendingContextRoleHome(
+  pool: Pool,
+  after: number,
+): Promise<{ home: number; configured: boolean } | null> {
+  const { rows } = await pool.query<{ home: number; configured: boolean }>(
+    `WITH next AS MATERIALIZED (
+       SELECT COALESCE(
+         (SELECT route FROM access.resource_role_provenance WHERE delivery='pending' AND route >= $1
+          ORDER BY route,occurrence LIMIT 1),
+         (SELECT route FROM access.resource_role_provenance WHERE delivery='pending' ORDER BY route,occurrence LIMIT 1)
+       ) >> 4 AS home
+     ) SELECT home, EXISTS (SELECT FROM core.partition WHERE partition_no=home) AS configured FROM next WHERE home IS NOT NULL`,
+    [(after + 1) * 16],
+  );
+  return rows[0] ?? null;
+}
+
 /** One LIVE mechanical selection followed by a native platform command, no Actor or
  * reconstructed permission. The pending index supplies at most eight exact occurrences in one home.
  * The cursor is only scheduling state: restarting at the beginning cannot lose pending work. */

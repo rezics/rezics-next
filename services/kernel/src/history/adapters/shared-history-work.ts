@@ -1,3 +1,4 @@
+import { pollHistoryWork } from './poll-work.ts';
 import type { WorkModule } from '../../work/registry.ts';
 import { verifyAgentIdentityRecoveryArtifactReadiness } from '../application/identity.ts';
 import {
@@ -7,6 +8,7 @@ import {
 } from '../application/shared.ts';
 import {
   advancePendingContextRoleProvenance,
+  readNextPendingContextRoleHome,
   type ContextRoleOccurrence,
 } from '../../access/shared-history-context.ts';
 import { registerZoneHistoryConsumers } from './zone-consumers.ts';
@@ -109,68 +111,52 @@ export const sharedHistoryWorkModule: WorkModule = {
         [digest, JSON.stringify(history.gaps())],
       );
       const generation = registration.rows[0]!.generation;
-      let stopped = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let running: Promise<void> = Promise.resolve();
       let contextHome = -1;
-      // Only native source keys, bounded by the fixed partition map. Losing this scheduling
-      // cursor on restart rereads pending rows; it never acknowledges or drops an occurrence.
+      // Only scheduling information stays in memory. Every pending occurrence remains in its native index on restart.
       const contextCursors = new Map<number, ContextRoleOccurrence>();
-      const tick = () => {
-        running = (async () => {
-          try {
-            // Keyset one configured home per existing unit, releasing discovery before entering
-            // its LIVE selection and released native command. No request-time all-home scan
-            // or account-bearing work payload.
-            const home = (
-              await context.pool.query<{ partition_no: number }>(
-                'SELECT partition_no FROM core.partition WHERE partition_no>$1 ORDER BY partition_no LIMIT 1',
-                [contextHome],
-              )
-            ).rows[0];
-            contextHome = home?.partition_no ?? -1;
-            if (home) {
-              const after = contextCursors.get(home.partition_no);
-              const progress = await advancePendingContextRoleProvenance(
-                { pool: context.pool, client: context.client, clock: context.clock },
-                { partition: home.partition_no, ...(after === undefined ? {} : { after }) },
-              );
-              if (progress.after) contextCursors.set(home.partition_no, progress.after);
-              else contextCursors.delete(home.partition_no);
-            }
-            await advanceOutstandingRecordHistory(context.pool, context.clock);
-            // Reopen one dependency-pending job per unit when the actual registry changes.
-            await context.pool.query(
-              `UPDATE core.preference_history_job SET phase='scan',scan_partition=0,verify_partition=0,
+      const contextRetryAt = new Map<number, number>();
+      return pollHistoryWork(async () => {
+        const candidate = await readNextPendingContextRoleHome(context.pool, contextHome);
+        contextHome = candidate?.home ?? -1;
+        let contextAdvanced = false;
+        if (candidate?.configured && (contextRetryAt.get(candidate.home) ?? 0) <= performance.now()) {
+          const home = candidate.home;
+          const after = contextCursors.get(home);
+          const progress = await advancePendingContextRoleProvenance(
+            { pool: context.pool, client: context.client, clock: context.clock },
+            { partition: home, ...(after === undefined ? {} : { after }) },
+          );
+          contextAdvanced = progress.attempted > progress.pending || progress.after !== null;
+          if (progress.after) contextCursors.set(home, progress.after);
+          else contextCursors.delete(home);
+          if (!progress.after && (progress.pending || (after && !progress.attempted))) {
+            contextRetryAt.set(home, performance.now() + 2_000);
+          } else {
+            contextRetryAt.delete(home);
+          }
+        }
+
+        // Reopen one dependency-pending job per unit when the actual registry changes.
+        const { rows } = await context.pool.query<{ reopened: boolean; record_due: boolean }>(
+          `WITH reopened AS (UPDATE core.preference_history_job SET phase='scan',scan_partition=0,verify_partition=0,
                scan_type=NULL,scan_locator=NULL,gap=NULL,registry_digest=$1,registry_generation=$2,next_run=now()
                WHERE job_id=(SELECT job_id FROM core.preference_history_job
                  WHERE registry_generation<$2 ORDER BY registry_generation,job_id LIMIT 1
-                 FOR UPDATE SKIP LOCKED)`,
-              [digest, generation],
-            );
-            await advanceSelectedHistoryOriginal({
-              pool: context.pool,
-              client: context.client,
-              registry: history,
-              env: context.env,
-              clock: context.clock,
-            });
-          } catch {
-            // Private source/SDK exceptions stay out of diagnostic and durable history.
-            console.error('shared_history_retry');
-          }
-        })().finally(() => {
-          if (!stopped) timer = setTimeout(tick, 25);
+                 FOR UPDATE SKIP LOCKED) RETURNING 1)
+               SELECT EXISTS (SELECT FROM reopened) AS reopened,
+                 EXISTS (SELECT FROM core.record_history_purge WHERE next_run <= now()) AS record_due`,
+          [digest, generation],
+        );
+        if (rows[0]!.record_due) await advanceOutstandingRecordHistory(context.pool, context.clock);
+        const selected = await advanceSelectedHistoryOriginal({
+          pool: context.pool,
+          client: context.client,
+          registry: history,
+          env: context.env,
+          clock: context.clock,
         });
-      };
-      tick();
-      return {
-        async stop() {
-          stopped = true;
-          if (timer) clearTimeout(timer);
-          await running;
-        },
-      };
+        return contextAdvanced || rows[0]!.reopened || rows[0]!.record_due || selected !== null;
+      }, 'shared_history_retry');
     });
   },
 };

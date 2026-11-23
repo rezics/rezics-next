@@ -113,6 +113,12 @@ An incomplete proof leaves the affected home on its existing reconciliation path
 Empty native partitions register replay with the Core checkpoint sentinel `(epoch NULL, position 0)`. Nonempty
 partitions retain their actual epoch and position; subsequent relay advances use the ordinary checkpoint CAS.
 
+The maintenance runner verifies the active population inventory when it observes a generation or changes its required
+owners, and every 30 seconds thereafter. Between inventory checks, a maintenance turn seeks the incomplete and
+uncertified partial indexes. Reopening certification invalidates the retained inventory immediately. The scope is
+one active generation in one runner. Allocation adds all home rows in one transaction, and retirement removes the
+whole generation. The request-time capability and currentness checks still use their own native observations.
+
 ## Retirement
 
 The old generation continues receiving relays until it is no longer active. Retirement stops its relays, verifies and

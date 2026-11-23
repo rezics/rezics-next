@@ -1128,6 +1128,10 @@ This population cannot supply a serving window.
 While materializing, the worker renews the same live PIT when half its lease remains. Search verifies its physical
 incarnation and saves the returned locator against the original observation revision. An expired materialization can restart after the original PIT has closed and the reconciled job still has no pinned
 bootstrap, execution, observation or publication fence. Cleanup retires that exact unadopted build in bounded batches.
+For an ordinary prepared request, expiry fences the original registration and materializing PIT after checking
+that neither a generation nor a private population owns the build. Search closes that PIT through custody.
+The Source aborts the build and releases the registration after its segments have drained. A worker retry can
+then retire its exact aborted locator, and a later capture receives a new bootstrap.
 
 An exact replay of a lost append reply performs one indexed raw-ordinal range seek and compares at most `b` stored payloads; the attempted request, read, bytes and lock stay charged. Failed attempts do not move the frontier. Finalization locks the exact observation and parent, scans at most `n` indexed raw keys once, proves raw and selected output ordinals each cover their exact contiguous range, then writes one completion state; it does not copy the payload. A page or mixed refill seeks the output index once and reads at most `p` rows, for `O(log n+p)` index work and response bytes proportional to that window. Retirement uses the existing admission/reference barrier and deletes at most 100 raw-key rows per invocation, including their output-index entries, before clearing the small parent counters and cursor. `N` remains global engine work, `n` is one selected build, `b` is append work, `p` is served work, and `n/o` captures filtering skew; these native bounds do not claim an OpenSearch latency bound.
 
@@ -1846,9 +1850,23 @@ source key equality, copy completeness, late-write pruning or erasure. No name/U
   authority and immutable publication inputs across the lists. Read each current Subject and summary key once per
   phase, and keep the exact filter, examined frontier, cursor and withdrawal proof for every list.
   New Subject generations sort segments by the mapped `name_sort` and `id` fields ascending, with missing keys
-  last. Book lists use this physical order for a bounded hit window and a total-hit threshold of one. First reads
-  on older layouts use preparation. Native cost checks compare a profiled replay on the same PIT with the actual
-  serving response and report the two transport byte counts separately.
+  last. Direct type lists verify this physical order, request a bounded hit window with a total-hit threshold of
+  one, and serve without profiling. A plain type page binds its request's own PIT to the published population.
+  Its final privacy check reads the original homes from the publication's receiver pages or legacy baseline,
+  and the candidate check reads the current Type and descriptive terms together. First reads on older layouts use preparation. Native cost checks compare
+  a profiled replay on the same PIT with the actual serving response and report the two transport byte counts
+  separately.
+- Public lists for an exact type or type pair use a shared native Collection-count publication with a B-tree order over
+  descending Collection count, normalized name with missing last, and Subject ID. It includes zero-count Subjects.
+  Each request seeks the selected type streams under one published cut and merges at most one raw window per type.
+  Search's native Subject writer supplies the exact Semantic identity, type, name key and Library public count used
+  by the published document. The active native Subject publication admits backfill and shares its writer admission
+  lock with rank capture. Backfill seeks a bounded native writer page and checks exact visible engine versions.
+  Later settled writers retain the newest change on the owning home. A bounded publication turn commits those
+  changes and advances affected type revisions. Source acknowledgements remove only the consumed versions.
+  A continuation binds the target incarnation, release and selected type revisions. Current Source and disclosure
+  checks still govern every nominated Subject. Under its writer fence, erasure settles the affected rank copies
+  before acknowledging their removal. Other filter shapes use their admitted order paths and preparation bounds.
 - Book text relevance keeps prepared execution. Even two required terms with one common Book can have long,
   interleaved posting lists. A short ranked window and a low total-hit threshold cannot bound that work.
   Preparation and serving each read current original and terminal identity witnesses for their raw Book hits.
@@ -2162,7 +2180,11 @@ It retains one scalar scheduling locator; the native publication job owns comple
 the ordinary writer's serializer and actual versions. The delivered `SearchWriterGuard` caps its native
 write chunks at 100 keys. Claims advance their native revision,
 so an expired attempt cannot overwrite a successor frontier. Due discovery re-enqueues the current unleased
-revision; only a claim, an advance, or expired-lease recovery changes that dispatchable frontier. Maintenance locators expire after 24 hours; this does
+revision; only a claim, an advance, or expired-lease recovery changes that dispatchable frontier. Ordinary Subject
+repairs can run up to four independently bounded repair steps per delivery before yielding the queue.
+Unchanged failure reasons back off from one second up to 30 seconds across restarts. A delayed delivery can resume
+immediately when it observes actual progress. An expired adopted serving build retires its exact input PIT and
+observation through native custody before its scheduler releases the repair locator. Maintenance locators expire after 24 hours; this does
 not allocate a public output slot or extend its native quota grant. Only the consumer producer owns current/building
 public output reservations. First-start discovery no longer aliases an empty generation in this composition.
 
@@ -2188,8 +2210,11 @@ that cursor. The publication's finite passes own population, repair, reconciliat
 the same worker. CLI rebuild waits for that worker-owned alias publication. Retirement
 still requires actual retained-copy and writer evidence. Live physical generations remain capped at three.
 Native Subject publication serializes alias changes by prefix. A settled predecessor can release its exact
-publication fence after observing a newer read alias. An unfinished predecessor retains its existing custody
-and waits when the read alias names a newer generation.
+publication fence after observing a newer read alias. For a reconciled legacy Subject with no subscription,
+PIT, fence or alias intent, the worker can settle its scheduler after confirming the newer alias's exact
+active publication, the predecessor's unfenced writer gate and its retained prepared build. The publication
+and observation continue to identify that physical copy for erasure and retirement. Other unfinished
+predecessors retain their scheduling revision for recovery.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;

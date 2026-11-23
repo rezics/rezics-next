@@ -16,7 +16,7 @@ import { subjectSource } from '../../src/semantic/search-source.ts';
 import { createDiscoveryProjection, nativeDiscoveryRegistry } from '../../src/search/account-discovery.ts';
 import { allocateDiscovery, advanceDiscovery, discoveryGenerations } from '../../src/search/generations.ts';
 import { discoveryDocumentId } from '../../src/search/discovery-documents.ts';
-import { discoveryIndexName } from '../../src/search/indices.ts';
+import { discoveryIndexName, discoveryIndexUuid } from '../../src/search/indices.ts';
 import { readAccountDiscoveryBindings } from '../../src/search/native-bindings.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
@@ -31,6 +31,7 @@ import { createSearchIdentityReceivingNative } from '../../src/search/identity-r
 import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
 import { digest, epochFixture, release, type EpochFixture } from '../semantic/support/identity-epoch.ts';
 import { interruptNativeStatement, libraryCutoverInput } from '../semantic/support/identity-epoch-cutover.ts';
+import { admitTestRankBuild } from './support/type-collection-rank-build.ts';
 import {
   createSearchIdentityReceivingStep,
   runSearchIdentityReceivingStep,
@@ -281,6 +282,33 @@ async function projectClaimedAccount() {
     },
   });
 }
+
+test('native identity settlement retains the rank of each original under its settled Source version', async () => {
+  const { original, terminal } = await originals(0xa410);
+  await writer().write(subjectPartition(original), [original], 0n);
+  const incarnation = await discoveryIndexUuid(search, index);
+  await admitTestRankBuild(f.admin, index, incarnation);
+  try {
+    const job = await admitted(original, terminal);
+    expect((await complete(job)).state).toBe('complete');
+    const ranked = await f.admin.query<{ subject: string }>(
+      `SELECT d.subject::text FROM search.type_collection_rank_dirty d JOIN search.identity_writer w
+         ON (w.partition_no,w.physical_target,w.incarnation,w.original_id)=(d.partition_no,d.physical_target,d.incarnation,d.subject)
+       WHERE d.physical_target=$1 AND d.subject=ANY($2::uuid[]) AND d.source_position=w.source_position`,
+      [index, [original, terminal]],
+    );
+    expect(new Set(ranked.rows.map((row) => row.subject))).toEqual(new Set([original, terminal]));
+  } finally {
+    await f.admin.query('DELETE FROM search.type_collection_rank_dirty WHERE physical_target=$1 AND incarnation=$2', [
+      index,
+      incarnation,
+    ]);
+    await f.admin.query('DELETE FROM search.type_collection_rank_build WHERE physical_target=$1 AND incarnation=$2', [
+      index,
+      incarnation,
+    ]);
+  }
+}, 90_000);
 
 test('the fixed Search participant uses genuine native original receiving custody and same-transaction acceptance applied recording and release while uncertain copies prevent completion', async () => {
   const { original, terminal } = await originals(0xb110);

@@ -1360,6 +1360,21 @@ $$;
 
 
 --
+-- Name: mark_relay_head_change(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.mark_relay_head_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' OR (NEW.partition_no, NEW.position) IS DISTINCT FROM (OLD.partition_no, OLD.position) THEN
+    NEW.relay_head_xid := pg_current_xact_id();
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: open_subject_subscription_v1(uuid, uuid); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -2875,6 +2890,7 @@ CREATE TABLE core.partition (
     moved_to text,
     epoch integer DEFAULT 1 NOT NULL,
     "position" bigint DEFAULT 0 NOT NULL,
+    relay_head_xid xid8,
     CONSTRAINT partition_check CHECK (((write_state = 'moved'::text) = (moved_to IS NOT NULL))),
     CONSTRAINT partition_epoch_check CHECK ((epoch > 0)),
     CONSTRAINT partition_partition_no_check CHECK ((partition_no >= 0)),
@@ -4025,6 +4041,13 @@ CREATE INDEX record_history_source_set_original ON core.record_history_source_se
 
 
 --
+-- Name: relay_head_change; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX relay_head_change ON core.partition USING btree (relay_head_xid, partition_no) WHERE (relay_head_xid IS NOT NULL);
+
+
+--
 -- Name: subject_access_original_keys; Type: INDEX; Schema: core; Owner: -
 --
 
@@ -4767,6 +4790,15 @@ CREATE TRIGGER relay_checkpoint_delete AFTER DELETE OR TRUNCATE ON core.consumer
 --
 
 CREATE TRIGGER relay_checkpoint_rewind AFTER UPDATE OF partition_no, consumer, "position" ON core.consumer_checkpoint FOR EACH ROW WHEN ((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.consumer IS DISTINCT FROM new.consumer)) OR (new."position" < old."position"))) EXECUTE FUNCTION core.invalidate_relay_checkpoints();
+
+
+--
+-- Name: partition relay_head_change; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER relay_head_change BEFORE INSERT OR UPDATE OF partition_no, "position" ON core.partition FOR EACH ROW EXECUTE FUNCTION core.mark_relay_head_change();
+
+ALTER TABLE core.partition ENABLE ALWAYS TRIGGER relay_head_change;
 
 
 --

@@ -4,20 +4,19 @@ import { memoizedValue } from '../../memoized.ts';
 import { SearchFreshnessSchema } from '../search-context.ts';
 import { chooseLabel } from '../../semantic/language.ts';
 import { compileKinds } from '../query.ts';
-import { readSubjectSummaries, summaryAuthorization, type SubjectSummary } from '../../semantic/summaries.ts';
+import {
+  prepareSummaryDecisions,
+  readSubjectSummaries,
+  summaryAuthorization,
+  type SubjectSummary,
+} from '../../semantic/summaries.ts';
 import { CoverSummarySchema, SubjectSummarySchema } from '../../semantic/http/summaries.ts';
 import { activeRelease, boundedActiveRelease } from '../../semantic/definitions.ts';
 import { deadlineFor, withRequestDeadline } from '../../request/deadline.ts';
 import { ProblemError } from '../../http/problem-error.ts';
-import { relatedReadDecisionEligibility, relatedReadEligibility } from '../../semantic/eligibility.ts';
+import { relatedReadEligibility } from '../../semantic/eligibility.ts';
 import { routeOf } from '../../route/route.ts';
-import {
-  prepareReadDecisions,
-  type Access,
-  type AccessCheck,
-  type Actor,
-  type Resource,
-} from '../../request/access.ts';
+import { type Access, type AccessCheck, type Actor, type Resource } from '../../request/access.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import type { Pool } from 'pg';
@@ -160,29 +159,6 @@ async function completeCatalogue<T>(deadline: number | undefined, read: (deadlin
 export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool; routeKey: Uint8Array }) {
   const readActiveRelease = (deadline: number) => boundedActiveRelease(pool, deadline, catalogueExpired);
 
-  async function prepareSubjectReads(authority: { access: Access; actor: Actor }, deadline: number) {
-    const decisions = await prepareReadDecisions(authority.access, {
-      actor: authority.actor,
-      actions: new Set(['subject:read']),
-      context: { pool, deadline },
-    });
-    const eligibility = relatedReadDecisionEligibility();
-    return async (client: Parameters<typeof decisions.decide>[0], ids: readonly string[]) => {
-      const allowed = new Map<string, boolean>();
-      for (let offset = 0; offset < ids.length; offset += 200) {
-        const batch = ids.slice(offset, offset + 200);
-        const read = await decisions.decide(client, {
-          action: 'subject:read',
-          resourceType: 'semantic.subject',
-          ids: batch,
-          eligibility,
-        });
-        for (const id of batch) allowed.set(id, read[id]?.allowed === true);
-      }
-      return allowed;
-    };
-  }
-
   async function readAllowedSubjects(
     ids: readonly string[],
     deadline: number,
@@ -191,7 +167,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
   ): Promise<ReadonlyMap<string, boolean>> {
     const keys = [...new Set(ids)];
     if (authority?.access.prepareReadDecisions) {
-      const read = await prepareSubjectReads(authority, deadline);
+      const read = await prepareSummaryDecisions({ ...authority, pool, deadline });
       return withBoundedReadOnlyTransaction(pool, deadline, (client) => read(client, keys));
     }
     const checks: [string, AccessCheck][] = [];
@@ -224,7 +200,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
         const authority = options.authority;
         // Prepare request authority once per summary attempt and verify the selected IDs on its snapshot.
         const prepareBatch = authority?.access.prepareReadDecisions
-          ? () => prepareSubjectReads(authority, deadline)
+          ? () => prepareSummaryDecisions({ ...authority, pool, deadline })
           : undefined;
         return readSubjectSummaries(
           {

@@ -147,6 +147,7 @@ async function enrichDiscoveryPage(
   const presentation = await readListPresentationFacts(
     {
       pool: config.pool,
+      coLocatedHomes: true,
       access: config.access,
       actor: context.actor,
       routeKey: config.routeKey,
@@ -456,6 +457,7 @@ export function createDefaultDiscoverySearch(
         now: () => config.clock().getTime(),
         resolve: async () => ({ ...current, registry }),
         currentTextMatches,
+        currentTextProjection: 'terms',
         async prepare(job) {
           // Enqueue on the existing durable default-worker path. No executor is launched by a request.
           work ??= createWorkClient(config.pool.options.connectionString ?? '', config.pool);
@@ -617,6 +619,7 @@ export function createDefaultDiscoverySearch(
           const finalPresentation = await readListPresentationFacts(
             {
               pool: config.pool,
+              coLocatedHomes: true,
               access: config.access,
               actor: context.actor,
               routeKey: config.routeKey,

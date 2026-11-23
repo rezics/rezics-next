@@ -8,6 +8,7 @@ source AS MATERIALIZED (
          array_agg(s.control_group ORDER BY s.subject_id) AS groups,
          array_agg(s.original ORDER BY s.subject_id) AS originals
   FROM source s, input WHERE s.control_partition=input.home AND s.control_group IS NOT NULL AND s.original IS NOT NULL
+  HAVING count(*) > 0
 ), points AS MATERIALIZED (
   SELECT g.requested_original,
          to_jsonb(g) || jsonb_build_object('published_epoch', g.published_epoch::text,

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { parseText } from '@rezics/search-text';
 import type { Access, AccountActor } from '../../src/request/access.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { currentDiscoveryCandidates, currentDiscoveryPrimaryCandidates } from '../../src/search/discovery-current.ts';
@@ -8,7 +9,12 @@ import { proveKindCount } from '../../src/search/kind-count-proof.ts';
 import { selectCurrentPredicatePage } from '../../src/search/current-predicate.ts';
 import type { DiscoveryEngineHit, DiscoveryReadContext, DiscoveryRegistryOptions } from '../../src/search/discovery.ts';
 import { SearchUnavailableError } from '../../src/search/opensearch.ts';
-import { subjectPartition, type IndexedSubject, type SubjectSnapshot } from '../../src/search/source.ts';
+import {
+  subjectPartition,
+  type IndexedSubject,
+  type SubjectAnchorSnapshot,
+  type SubjectSnapshot,
+} from '../../src/search/source.ts';
 import { queryPrivacyCurrentness, queryPrivacyProofs } from '../../src/search/query-privacy.ts';
 import { discloseQueryPrivacyPage } from '../../src/search/query-privacy-page.ts';
 import { privacyHeads } from './support/query-privacy-heads.ts';
@@ -270,6 +276,90 @@ test('an unready owner producer is readiness, not an empty successful collection
       context,
     ),
   ).rejects.toBeInstanceOf(SearchUnavailableError);
+});
+
+test('a simple Discovery window reads terms and fresh anchors once across Subject homes', async () => {
+  const rows = [book(1), book(2, { id: id(2).replace('00a0', '00b0') })];
+  const candidates = rows.map((row) => ({
+    ...hit(1),
+    key: { ...hit(1).key, route: routeOf(row.id)!, id: row.id },
+  }));
+  const registryWithTerms = registry(rows);
+  const owner = registryWithTerms.entries.find((entry) => entry.owner === 'semantic')!;
+  if (owner.owner !== 'semantic') throw new Error('Expected Subject owner');
+  const stages: string[] = [];
+  const terms = new Map<number, SubjectSnapshot>(
+    rows.map((row) => {
+      const partition = subjectPartition(row.id);
+      return [partition, { partition, position: 3n, subjects: [row] }];
+    }),
+  );
+  const anchors = new Map<number, SubjectAnchorSnapshot>(
+    rows.map(({ id, type, visibility, redirect, securityRevision }) => {
+      const partition = subjectPartition(id);
+      return [partition, { partition, position: 3n, subjects: [{ id, type, visibility, redirect, securityRevision }] }];
+    }),
+  );
+  owner.source.read = unused;
+  owner.source.readCandidateTerms = async (ids, deadline) => {
+    expect(ids).toEqual(rows.map((row) => row.id));
+    expect(deadline).toBe(context.deadline);
+    stages.push('terms');
+    return terms;
+  };
+  owner.source.readAnchors = async (ids, deadline) => {
+    expect(ids).toEqual(rows.map((row) => row.id));
+    expect(deadline).toBe(context.deadline);
+    stages.push('anchors');
+    return anchors;
+  };
+  const run = () =>
+    currentDiscoveryCandidates(
+      registryWithTerms,
+      candidates,
+      { and: [{ kind: { in: ['schema:Book'] } }, { or: [{ type: { in: ['schema:Book'] } }] }] },
+      bundledRelease,
+      context,
+    );
+  expect([...(await run()).keys()]).toEqual(candidates);
+  expect(stages).toEqual(['terms', 'anchors']);
+  const partition = subjectPartition(rows[1]!.id);
+  anchors.set(partition, { ...anchors.get(partition)!, subjects: [] });
+  await expect(run()).rejects.toMatchObject({ code: 'search_restart_required' });
+});
+
+test('ordinary Discovery text rechecks current values and the accepted Subject after hydration', async () => {
+  const live = book(1, { labels: [{ language: 'en', value: 'Public title' }] });
+  const renamed = book(2, { labels: [{ language: 'en', value: 'Replacement' }] });
+  const admitted = registry([live, renamed]);
+  const owner = admitted.entries.find((entry) => entry.owner === 'semantic')!;
+  if (owner.owner !== 'semantic') throw new Error('Expected Subject owner');
+  const candidates = [hit(1), hit(2)];
+  const partition = subjectPartition(live.id);
+  owner.source.read = unused;
+  owner.source.readCandidateTerms = async () =>
+    new Map([[partition, { partition, position: 3n, subjects: [live, renamed] }]]);
+  let finalPosition = 3n;
+  owner.source.readAnchors = async (ids) => {
+    expect(ids).toEqual([live.id]);
+    return new Map([[partition, { partition, position: finalPosition, subjects: [live] }]]);
+  };
+  const text = parseText('Public');
+  const current: DiscoveryReadContext = {
+    ...context,
+    textQuery: text,
+    currentTextProjection: 'terms',
+    async currentTextMatches(row, query) {
+      expect(query).toBe(text);
+      return row.labels.some((label) => label.value.includes('Public'));
+    },
+  };
+  const read = (access: DiscoveryReadContext) =>
+    currentDiscoveryCandidates(admitted, candidates, undefined, bundledRelease, access);
+  expect([...(await read(current)).keys()]).toEqual([candidates[0]!]);
+  expect((await read({ ...context, textQuery: text })).size).toBe(0);
+  finalPosition++;
+  await expect(read(current)).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
 test('primary membership reobserves the live Subject owner after hydration instead of replaying its initial snapshot', async () => {

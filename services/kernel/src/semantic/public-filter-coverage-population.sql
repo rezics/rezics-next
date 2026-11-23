@@ -9,7 +9,7 @@ WITH width AS (SELECT $5::integer AS plans,$1::jsonb AS members), input AS MATER
 ),
 binding AS MATERIALIZED (
   SELECT i.slot,i.execution_id,i.start_id AS requested_start,i.deadline,o.partition_no,o.observation,o.registration,o.queried,o.covered,
-    r.consumer,r.definition,coalesce(attached.generation,r.coverage_generation) AS coverage_generation,
+    r.consumer,r.definition,r.physical_target,coalesce(attached.generation,r.coverage_generation) AS coverage_generation,
     t.incarnation,b.bootstrap,b.book_withdrawals,b.read_definition,b.consumer AS bootstrap_consumer,
     b.snapshot_kind,b.coverage_generation AS covered_generation,coalesce(attached.coverage_root,b.coverage_root) AS coverage_root,
     coalesce(attached.bootstrap,b.bootstrap) AS coverage_bootstrap,
@@ -220,7 +220,7 @@ binding AS MATERIALIZED (
       -- Decode the entire retained window before admitting any keyed control. Repeats
       -- remain in execution/raw accounting; a native control at this ONE snapshot is
       -- read once per exact key, rather than twice for every repeated original.
-      SELECT k.id,b.coverage_bootstrap AS bootstrap,b.partition_no,b.coverage_registration AS registration,
+      SELECT k.id,
         coalesce(raw.key->>'owner'='accounts',false) AS account,
         coalesce((raw.key->>'owner',raw.key->>'kind') IN
           (('commerce','collection'),('content','review'),('content','space'))
@@ -232,14 +232,14 @@ binding AS MATERIALIZED (
       CROSS JOIN LATERAL (VALUES (b.window_value->'raw'->(r.ordinality::integer-1)->'key')) raw(key)
       CROSS JOIN LATERAL (VALUES (r.value->>'original'),(r.value->>'terminal')) k(id)
     ), own_keys AS MATERIALIZED (
-      SELECT DISTINCT id,account,bootstrap,partition_no,registration,
+      SELECT DISTINCT id,account,
         CASE WHEN id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
           THEN (('x'||substr(id,25,4))::bit(16)::integer >> 4) END AS source_home
       -- The retained mixed consumer rechecks metadata through the matching native owner at finish.
       -- Only Subject and Account keys address the controls below.
       FROM decoded_own WHERE NOT metadata
     ), home_keys AS MATERIALIZED (
-      SELECT DISTINCT bootstrap,partition_no,registration,source_home FROM own_keys
+      SELECT DISTINCT source_home FROM own_keys
     ), budgeted AS MATERIALIZED (
       -- Reserve the actual distinct composite keys, including misses, before either
       -- native control relation is dispatched. No accepted prefix of an oversized
@@ -249,20 +249,29 @@ binding AS MATERIALIZED (
         AND (SELECT count(*) FROM decoded)=coalesce(page_rounds,1)
         AND NOT EXISTS (SELECT 1 FROM decoded WHERE page_id IS NOT NULL AND page_status IS DISTINCT FROM 'complete')
         AND NOT EXISTS (SELECT 1 FROM own_keys WHERE source_home IS NULL)
-        AND 64+4*coalesce(jsonb_array_length(book_withdrawals),0)+cardinality(coverage_keys)+5*(SELECT count(*) FROM home_keys)
+        AND 64+4*coalesce(jsonb_array_length(book_withdrawals),0)+cardinality(coverage_keys)
+          +(SELECT CASE WHEN count(*)=0 THEN 0 WHEN member.physical_target ~ 'discovery-g[1-9][0-9]*$'
+            THEN 3+2*count(*) ELSE 12+3*count(*) END FROM home_keys)
           +(CASE WHEN book_withdrawals IS NULL THEN 2 ELSE 6 END)*(SELECT count(*) FROM own_keys WHERE NOT account)<=1000
+    ), baselines AS MATERIALIZED (
+      SELECT base.source_home,base.source_epoch,base.native_revision,base.native_claim_revision,base.source_position
+      FROM budgeted b CROSS JOIN LATERAL (
+        -- The mixed publication resolver proves a legacy baseline. Subject publications
+        -- may instead bind a subscription whose original cut lives on receiver pages.
+        SELECT base.* FROM search.public_filter_coverage_baseline base
+        WHERE b.physical_target ~ 'discovery-g[1-9][0-9]*$'
+          AND (base.partition_no,base.registration,base.bootstrap)=(b.partition_no,b.coverage_registration,b.coverage_bootstrap)
+          AND base.source_home=ANY(ARRAY(SELECT source_home FROM home_keys))
+        UNION ALL
+        SELECT original.* FROM search.public_filter_original_homes(b.partition_no,b.coverage_registration,b.coverage_bootstrap,
+          ARRAY(SELECT source_home FROM home_keys)) original
+        WHERE b.physical_target !~ 'discovery-g[1-9][0-9]*$'
+      ) base
     ), home_control AS MATERIALIZED (
       SELECT h.source_home,n.owner_epoch,n.population_fenced,base.source_epoch,
         base.native_revision,base.native_claim_revision,base.source_position
       FROM home_keys h CROSS JOIN budgeted b
-      -- Drive all three point reads from the deduplicated window, including missing keys.
-      LEFT JOIN LATERAL (
-        SELECT source_epoch,native_revision,native_claim_revision,source_position
-        FROM search.public_filter_coverage_baseline base
-        WHERE (base.partition_no,base.registration,base.bootstrap,base.source_home)=
-          (h.partition_no,h.registration,h.bootstrap,h.source_home)
-        OFFSET 0
-      ) base ON true
+      LEFT JOIN baselines base ON base.source_home=h.source_home
       LEFT JOIN LATERAL (
         SELECT owner_epoch,population_fenced FROM semantic.public_filter_privacy_head n
         WHERE n.partition_no=h.source_home OFFSET 0

@@ -156,6 +156,8 @@ type DiscoveryConfiguration = {
       countCandidateLimit: number;
     }>,
   ): Promise<ConceptFilterExecution | undefined>;
+  /** The installed text matcher only consumes public names, aliases and descriptions. */
+  currentTextProjection?: 'terms';
   currentTextMatches?: (
     physicalTarget: string,
     subject: IndexedSubject,
@@ -513,8 +515,12 @@ function executeDiscoverySearch(
         const physicalTarget = queried.consumer.physicalTarget;
         const currentTextMatches = (subject: IndexedSubject, query: TextNode) =>
           config.currentTextMatches!(physicalTarget, subject, query);
-        context = { ...context, currentTextMatches };
-        currentContext = { ...currentContext, currentTextMatches };
+        const text = {
+          currentTextMatches,
+          ...(config.currentTextProjection ? { currentTextProjection: config.currentTextProjection } : {}),
+        };
+        context = { ...context, ...text };
+        currentContext = { ...currentContext, ...text };
       }
       const hits: DiscoveryUnionHit[] = [];
       const selectedRaw = new Map<string, DiscoveryEngineHit>();

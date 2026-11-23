@@ -11,7 +11,7 @@ JOIN LATERAL (
 ) r ON true
 LEFT JOIN LATERAL (
   SELECT principal_id, principal_kind FROM editorial.write_basis
-  WHERE partition_no=$2::integer AND transaction_id=r.recorded_transaction_id LIMIT 1
+  WHERE partition_no=(wanted.route / 16) AND transaction_id=r.recorded_transaction_id LIMIT 1
 ) b ON true
 LEFT JOIN LATERAL (
   SELECT account_id, disclosed FROM semantic.statement_disclosure

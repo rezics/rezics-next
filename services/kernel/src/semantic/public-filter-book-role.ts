@@ -193,7 +193,10 @@ export async function readBookRole(
         homes.set(home, participants);
         return home;
       });
-      for (const participants of homes.values()) charge([...participants], 2, 5);
+      // The original cut binds its registration, subscription, storage and restore controls
+      // once. Each home then seeks its receiver page (birth, home) and its current privacy head.
+      charge(indices, 6, 12);
+      for (const participants of homes.values()) charge([...participants], 2, 3);
       for (const participants of owners.values()) charge(participants, 1, 2);
       // Limit the original per-plan footprint even when the same key was
       // charged to a sibling. Oversized windows cannot gain admission by sharing.
@@ -202,9 +205,10 @@ export async function readBookRole(
         const homeCount = new Set(keys.map((id) => partitionOf(routeOf(id)!))).size;
         if (
           64 +
+            12 +
             4 * withdrawals +
             row.coverage_keys.length +
-            5 * homeCount +
+            3 * homeCount +
             (first.book_withdrawals === null ? 2 : 6) * keys.length >
           1000
         )

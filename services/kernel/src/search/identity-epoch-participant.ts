@@ -89,6 +89,7 @@ import {
 } from './identity-search-writer-dispatch-sql.ts';
 import { applySearchIdentityWriterStep, readSearchIdentityDispatchBasis } from './identity-search-writer-dispatch.ts';
 import { searchNativeOriginalOperationSql, searchNativeReleaseAppliedSql } from './identity-receiving-native-work.ts';
+import { readTypeCollectionRankAdmissionSql } from './type-collection-rank-intake.ts';
 export type { SearchReceivingConfiguration };
 
 const participantStatementWork = (
@@ -137,6 +138,7 @@ function searchIdentityParticipantStatementCosts(): SearchReceivingWorkDeclarati
         [readSearchIdentityBulkResponseSql, 5, 5, 12288],
         [readSearchIdentityPlanBodySizeSql, 1, 1, 512],
         [searchIdentityWriterSettlementSql(), 1, 1, 2048],
+        [readTypeCollectionRankAdmissionSql, 1, 1, 512],
         [lockPublicationAdmission, 1, 1, 512],
         [lockPublicationFence, 1, 1, 512],
         [advanceWriterPublicationAdmissionSql, 1, 1, 512],

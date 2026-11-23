@@ -259,7 +259,7 @@ Decision: `createIdentityAdapterApplication` closes store, readers, admission, r
 
 Decision: `identity-adapters/index.ts` does not re-export `authorizeIdentityAdmission`; callers use the binding's declared public entry or the composed store, keeping admission ownership with the binding and avoiding a value-import cycle.
 
-Decision: Mapping pages capture one request deadline through the runtime-bound native read capability and pass it to every source and control snapshot in both evidence collections; each transaction settles before the next home begins.
+Mapping pages use one request deadline for all source and control reads. Callers that own a shared physical pool may opt into batching multiple source homes. Each of the two independent repeatable-read snapshots then reads the exact source, owner and control keys for the entire page. Home-isolated reads release each transaction before reading the next home.
 
 Adapters own independent repeatable-read collection, route/home selection, support jobs, SQL, authorization, prearm, native receipt hashing, binding proofs, admission and publication. Library keeps originals and source fences, Search keeps membership/currentness, Rating keeps visibility witnesses and hashing, and Content keeps lifecycle writes. Mapping/store/publication/admission and three-scale growth remain owner acceptance. No wildcard custody export, second Library resolver, permission cache or new protocol is introduced.
 
@@ -1602,8 +1602,10 @@ the existing deadline classification remains `deadline_exceeded` at HTTP boundar
 The active immutable release is resolved once, with its current activation rechecked before return.
 Only the actual terminal Type's effective `listPresentation.keyFacts` is used: at most four properties,
 three distinct actual values per property, and no vertical fallback for old releases without hints.
-`effectiveGlobalSlotFacts` supplies current compact or adopted Global authority under the public
-statement audience. The existing Search statement and Fact formatters supply item, time, quantity
+`effectiveGlobalSlotFactsBatch` reads up to 256 addressed slots on each existing snapshot.
+It folds compact history in log order, reads expanded candidates in adoption order, and checks
+candidate disclosure in batches of up to 256 under the public statement audience.
+The existing Search statement and Fact formatters supply item, time, quantity
 and patterned-code values. Unsafe integer or lossy decimal amounts are omitted, without rounding.
 Items independently resolve and authorize both original and terminal; unavailable items supply no
 ID or label and are not replaced by later values. Only actual current label facts are filled.
@@ -1616,7 +1618,10 @@ positions do not make a finite unaffected source wait. Each exact original/termi
 account and source-fence observation is freshly collected again before disclosure. Source tuple
 fences retain the native security revision, including an absent fence observation. There is no
 reusable authorization verdict, cached native time, whole-subject hydration or all-home sweep.
-Each source, control, account, tuple and related home is released before preparing another home.
+Each observation binds its routed keys and active logical homes in one physical snapshot for up to 100
+keys. Native Subject Access evaluates the page against visible security revisions prepared independently.
+Relation checkpoints and provenance retain the home of each exact Subject. Account states and source
+fences have independently bounded pages and remain part of the final currentness check.
 
 Commerce still owns attaching these facts **beside** `subject` on FULL members and checking the
 returned terminal against its selected member. This helper adds no summary fields or HTTP endpoint.
@@ -3018,8 +3023,10 @@ property, at most 256 locators per hit. Its checkpoint must cover that source's 
 match current source revision/security. These rows are locators, never qualifier authority. Across the whole hit,
 only four creator and four association candidate locators open selected slots; generic facts independently retain
 three locators for each of four configured properties (at most 12). All time/descriptive slots add at most 64 more
-slot reads: a conservative ceiling is 84 slot resolutions per hit per observation. Each resolver retains the existing
-33 compact log / 32 selection bound (2,772 compact log rows or 2,688 selected rows per hit). Exact provenance reads
+addresses, giving a conservative ceiling of 84 slot resolutions per hit per observation. Each 256-slot batch reads
+the current heads and compact histories together. Candidate and disclosure queries accept up to 256 selected entries
+at a time. Each resolver retains the existing 33 compact log / 32 selection bound (2,772 compact log rows or
+2,688 selected rows per hit). Exact provenance reads
 are grouped by native home and chunked at 256 candidate/revision keys. No history or degree-dependent scan occurs.
 
 Only four statements per category reach related preparation: at most 12 mains plus 48 qualifier item keys, plus

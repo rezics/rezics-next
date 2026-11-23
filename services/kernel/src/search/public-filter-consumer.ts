@@ -128,13 +128,14 @@ function validateText(text: TextNode): void {
 function validateOrder(capture: PublicFilterConsumerCaptureInput): void {
   if (!['id', 'name', 'relevance', 'collections', 'rating'].includes(capture.sort))
     throw new TypeError('Unknown capture order');
-  if (!Number.isInteger(capture.size) || capture.size < 1 || capture.size > 100)
-    throw new RangeError('Capture size must be an integer from 1 to 100');
   if (
     capture.pageSize !== undefined &&
     (!Number.isInteger(capture.pageSize) || capture.pageSize < 1 || capture.pageSize > 100)
   )
     throw new RangeError('Capture pageSize must be an integer from 1 to 100');
+  const maximumWindow = capture.pageSize === undefined ? 100 : Math.max(100, Math.min(200, 2 * capture.pageSize + 1));
+  if (!Number.isInteger(capture.size) || capture.size < 1 || capture.size > maximumWindow)
+    throw new RangeError(`Capture size must be an integer from 1 to ${maximumWindow}`);
   if (capture.generation !== undefined && (!Number.isSafeInteger(capture.generation) || capture.generation < 1))
     throw new TypeError('Invalid capture generation');
   if (capture.sort !== 'rating' && (capture.rating !== undefined || capture.ratingPhase !== undefined))
@@ -358,6 +359,23 @@ function iteratorSteps(body: unknown): number {
 export const measurePublicFilterIteratorSteps = iteratorSteps;
 
 type OrdinaryPlan = SearchPlan & { sort: 'relevance' | 'name' | 'id' | 'collections' };
+type OrdinaryCapture = OrdinaryPlan &
+  Pick<Partial<PublicFilterConsumerCaptureInput>, 'bookTypeList' | 'filterDocument'>;
+
+function isNameOrderedTypeCapture(
+  plan: Pick<SearchPlan, 'sort' | 'query' | 'boost' | 'overflowProperties'> &
+    Pick<Partial<PublicFilterConsumerCaptureInput>, 'filterDocument'>,
+): boolean {
+  return (
+    plan.sort === 'name' &&
+    plan.filterDocument !== undefined &&
+    'type' in plan.filterDocument &&
+    plan.query === undefined &&
+    plan.boost === undefined &&
+    !plan.overflowProperties?.length
+  );
+}
+
 type NativePitPayload = {
   pit_id: string;
   hits: {
@@ -393,7 +411,7 @@ function admitPitPayload(body: unknown, plan: OrdinaryPlan, physicalTarget: stri
 export async function queryPublicFilterConsumerPit(
   search: OpenSearch,
   retainedQueried: PublicFilterQueriedObservation,
-  retainedPlan: OrdinaryPlan & Pick<Partial<PublicFilterConsumerCaptureInput>, 'bookTypeList' | 'filterDocument'>,
+  retainedPlan: OrdinaryCapture,
   context: PublicFilterConsumerContext,
   retainPit?: (pit: string) => Promise<void>,
   servingPage = false,
@@ -414,9 +432,10 @@ export async function queryPublicFilterConsumerPit(
           : [{ id: 'asc' }];
   const hasOverflow = (plan.overflowProperties?.length ?? 0) > 0;
   const book = plan.bookTypeList === true;
-  const profile = !book || !servingPage;
+  const boundedPage = book || isNameOrderedTypeCapture(plan);
+  const profile = !boundedPage || !servingPage;
   const query =
-    book && plan.filterDocument
+    boundedPage && plan.filterDocument
       ? (plan.filter ?? compileFilter(plan.filterDocument, { prefix: 'f', relationOverflow: true }).query)
       : {
           bool: {
@@ -441,9 +460,9 @@ export async function queryPublicFilterConsumerPit(
       size: plan.size,
       sort,
       ...(plan.after === undefined ? {} : { search_after: plan.after }),
-      // Book pages publish no total. A native threshold of one retains the internal
+      // Type lists publish no total. A native threshold of one retains the internal
       // exact/lower-bound contract and lets the sorted collector stop at the page boundary.
-      track_total_hits: book ? 1 : 10_000,
+      track_total_hits: boundedPage ? 1 : 10_000,
       ...(profile && { profile: true }),
       _source: ['partition', 'security_revision'],
       ...(hasOverflow
@@ -454,7 +473,7 @@ export async function queryPublicFilterConsumerPit(
       timeoutMs: remaining(context),
       query: {
         allow_partial_search_results: false,
-        ...(book && {
+        ...(boundedPage && {
           filter_path:
             'error,status,timed_out,terminated_early,_shards,pit_id,hits.total,hits.hits' + (profile ? ',profile' : ''),
         }),
@@ -1818,16 +1837,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     restorePage?: 'subject' | 'mixed',
+    mixedCoveragePage = restorePage === 'mixed',
   ) {
     const restored = restorePage === 'subject' ? await restoreBookPageCut(binding, q, context) : undefined;
-    const mixedPage = restorePage === 'mixed';
     const result =
       restored ??
       (await binding.join(
         {
           queried: q,
           ...(execution === undefined ? {} : { execution }),
-          ...(mixedPage ? { mixedCoveragePage: true } : {}),
+          ...(mixedCoveragePage ? { mixedCoveragePage: true } : {}),
         },
         context,
       ));
@@ -2349,28 +2368,39 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     };
     const readMaterializing = async (q: PublicFilterQueriedObservation) =>
       (
-        await m.sql<{ state: string; queried: string; registration: string }>(
-          `SELECT state,queried,registration FROM search.public_filter_observation
+        await m.sql<{ state: string; queried: string; registration: string; expires_at: string }>(
+          `SELECT state,queried,registration,expires_at::text FROM search.public_filter_observation
          WHERE (partition_no,observation)=($1,$2)`,
           [locatorHome(q.snapshot.observation), q.snapshot.observation],
         )
       ).rows[0];
     const resumedPit =
-      !publication &&
-      !config.discoveryTarget &&
-      work.bootstrap.coveragePublication &&
-      !work.adopted &&
-      !work.queried &&
-      work.materializing
+      !publication && !config.discoveryTarget && !work.adopted && !work.queried && work.materializing
         ? await readMaterializing(work.materializing)
         : undefined;
-    if (resumedPit?.state === 'closed' && work.materializing) {
+    const ordinaryExpired =
+      !work.bootstrap.coveragePublication && resumedPit && Number(resumedPit.expires_at) <= Date.now();
+    if (
+      resumedPit &&
+      work.materializing &&
+      (work.bootstrap.coveragePublication ? resumedPit.state === 'closed' : ordinaryExpired)
+    ) {
       if (
         resumedPit.registration !== work.registration.id ||
         !isDeepStrictEqual(work.materializing.consumer, work.bootstrap.consumer)
       )
         return m.unavailable('observation_lost');
       await physical(work.materializing, m, context);
+      if (ordinaryExpired) {
+        if (!binding.fenceExpiredRegistration) return m.unavailable('source_pending');
+        const claim = { bootstrap: work.bootstrap.id, registration: work.registration.id, work: encoded };
+        const fenced = m.takePreparation(await binding.fenceExpiredRegistration(claim, context));
+        if (fenced.status !== 'fenced') return m.unavailable('observation_lost');
+        if (resumedPit.state !== 'closed') {
+          const closed = m.takePreparation(await custody.closeObservation(work.materializing, config.search, context));
+          if (closed.status !== 'closed') return m.unavailable('observation_lost');
+        }
+      }
       const retired = m.takePreparation(
         await binding.abort(
           {
@@ -2386,8 +2416,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       );
       if (retired.status === 'aborted') {
         owned.delete(work.materializing.snapshot.observation);
+        if (ordinaryExpired) return m.unavailable('observation_lost');
         return { status: 'preparing', repair: job, cost: m.cost };
       }
+      if (ordinaryExpired)
+        return retired.status === 'pending'
+          ? { status: 'preparing', repair: job, cost: m.cost }
+          : m.unavailable('source_pending');
       // A competing capture may already have retained the prepared observation.
       // Recover its original adoption before deciding whether this turn can serve.
       if ('reason' in retired && retired.reason !== 'binding_mismatch') return m.unavailable('source_pending');
@@ -2990,9 +3025,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return { status: 'captured', queried: q, repair: job, cost: m.cost };
     }
     try {
-      const joined = await join(q, undefined, m, context);
+      // On an adopted mixed page the native START and FINAL independently check its
+      // publication. The join still verifies the exact registration, original cut and PIT.
+      const mixedPage = Boolean(page && work.bootstrap.coveragePublication && 'representation' in plan);
+      const joined = await join(q, undefined, m, context, undefined, mixedPage);
       if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
-      if (preparedBook)
+      if (page && (preparedBook || mixedPage))
         page.capturedCut = { definition: joined.definition, covered: joined.covered, queried: structuredClone(q) };
       // An enclosing page starts once, after its complete native plan and cursor
       // boundary are closed. Baseline preparation cannot manufacture that start.
@@ -3300,7 +3338,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   usePublishedCoverage:
                     config.discoveryPreparation === 'enrollment'
                       ? ('reconcile' as const)
-                      : page && !config.discoveryTarget && snapshot === 'pit' && rankedBookCapture(canonical)
+                      : page &&
+                          !config.discoveryTarget &&
+                          snapshot === 'pit' &&
+                          !('representation' in canonical) &&
+                          (rankedBookCapture(canonical) || isNameOrderedTypeCapture(canonical))
                         ? ('independent-pit' as const)
                         : (true as const),
                 }
@@ -3488,7 +3530,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         (prefix !== undefined || (!mixed && page.queried === null && q.snapshot.kind === 'prepared'));
       const restoringMixed = mixed && restoring;
       const restorePage = restoring ? (mixed ? 'mixed' : 'subject') : undefined;
-      const cut = bookCut ?? (await join(q, undefined, m, context, restorePage));
+      const captured = mixed ? page?.capturedCut : undefined;
+      const cut =
+        bookCut ??
+        (captured && isDeepStrictEqual(captured.queried, q)
+          ? captured
+          : await join(q, undefined, m, context, restorePage));
       const plan = cut.definition.capture;
       if (
         page &&
@@ -3515,8 +3562,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const preparedMixed = mixed && q.snapshot.kind === 'prepared';
       const allowance = preparedMixed ? 600 : Math.min(600, 6 * pageSize + 3);
       const maxWindow = preparedMixed ? Math.min(200, allowance) : Math.min(200, 2 * pageSize + 1);
-      const size = prefix?.size ?? (preparedMixed ? Math.min(200, allowance) : plan.size);
-      if (!Number.isInteger(size) || size < 1 || size > maxWindow) throw new TypeError('Invalid retained refill size');
+      const requestedSize = prefix?.size ?? (preparedMixed ? Math.min(200, allowance) : plan.size);
+      if (!Number.isInteger(requestedSize) || requestedSize < 1 || requestedSize > maxWindow)
+        throw new TypeError('Invalid retained refill size');
+      // The first direct window funds at most a full public page and its lookahead.
+      // A sparse page can still refill under its original round and raw-candidate ceilings.
+      const size = page && !preparedMixed && page.rounds === 0 ? Math.min(101, requestedSize) : requestedSize;
       let after = 'purpose' in plan ? undefined : plan.after;
       let reused: RetainedWindow['raw'] = [];
       if (prefix) {
@@ -3607,8 +3658,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (raw.some((hit) => !('key' in hit))) return m.unavailable('observation_lost');
         let checked: Awaited<ReturnType<typeof ownMixedRows>>;
         try {
-          // Kind-only pages need the same current identity witness as unfiltered pages.
-          // Discovery still checks each candidate's current kind before disclosure.
+          // Own rows need only the current original/terminal and revision. A serving Discovery
+          // page proves ordinary text on current public values and rechecks the hydrated anchors.
           checked = await ownMixedRows(
             raw as readonly DiscoveryEngineHit[],
             m,
@@ -3617,7 +3668,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               q.snapshot.kind === 'pit' &&
               'representation' in plan &&
               (plan.filterDocument === undefined || 'kind' in plan.filterDocument) &&
-              plan.text === undefined,
+              (plan.text === undefined || (page !== undefined && plan.textField === undefined)),
           );
         } catch (error) {
           if (error instanceof MixedOwnerPending) return preparing();
@@ -3628,14 +3679,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         positions = checked.accepted;
       } else {
         if (raw.some((hit) => 'key' in hit)) return m.unavailable('observation_lost');
-        // A serving Book page checks each hit's current type, text and disclosure after
-        // this identity window. Its FINAL uses every examined original and terminal.
-        const rankedBook = page !== undefined && rankedBookCapture(plan);
+        // Serving type lists and ranked Books check the predicate independently after
+        // this identity window. FINAL uses every examined original and terminal.
+        const directPage =
+          page !== undefined &&
+          !('representation' in plan) &&
+          !('purpose' in plan) &&
+          (rankedBookCapture(plan) || isNameOrderedTypeCapture(plan));
         const checked = await ownRows(
           raw as SearchResult['hits'],
           m,
           context,
-          q.snapshot.kind === 'pit' && (rankedBook || ('bookTypeList' in plan && plan.bookTypeList === true)),
+          q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true)),
         );
         rows = checked.rows;
         positions = checked.accepted;
@@ -3703,7 +3758,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // The native Book page's FINAL validates the retained children, input
       // boundary, current coverage and own rows before publishing the result.
       if (!page?.bookCut) {
-        const finalJoined = await join(q, execution, m, context, restoringMixed ? 'mixed' : undefined);
+        const finalJoined = await join(
+          q,
+          execution,
+          m,
+          context,
+          restoringMixed ? 'mixed' : undefined,
+          Boolean(page && mixed),
+        );
         if (
           !isDeepStrictEqual(finalJoined.execution, { id: execution, start: started.start, ownRows: rows }) ||
           !isDeepStrictEqual(finalJoined.covered, cut.covered)

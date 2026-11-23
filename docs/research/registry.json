@@ -1,6 +1,12 @@
 {
   "reports": [
     {
+      "path": "docs/research/aspire-kernel-read-amplification-gpt-6.md",
+      "topic": "aspire-kernel-read-amplification",
+      "researcher": "gpt-6",
+      "state": "open"
+    },
+    {
       "path": "docs/research/cross-goal-model-boundaries-astra.md",
       "topic": "cross-goal-model-boundaries",
       "researcher": "gpt-6-astra",

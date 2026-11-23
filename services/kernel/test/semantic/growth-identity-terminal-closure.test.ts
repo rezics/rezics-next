@@ -69,7 +69,9 @@ test('fixed selected originals seek exact current entries through 256/1024/4096 
         [key.partition_no, terminal, unrelated, [key.generation, oldGeneration]],
       );
       await db.admin.query('ANALYZE semantic.identity_epoch_original');
-      const found = await capture(measured, () => readIdentityMappings(measured!.pool, [...ids, absent]));
+      const found = await capture(measured, () =>
+        readIdentityMappings(measured!.pool, [...ids, absent], { coLocatedHomes: true }),
+      );
       expect(found.value).toEqual([
         ...ids.map((id) => expect.objectContaining({ state: 'mapped', original: id, terminal })),
         { state: 'absent' },

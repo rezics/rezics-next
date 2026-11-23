@@ -405,14 +405,12 @@ source positions cannot skip a content card or expose partial viewer state.
 
 ### Cost: Content reaction summaries
 
-Let `P` be emitted rows (at most 20), `T` the distinct eligible Content target IDs among those rows, `H` the represented
-target partitions, `B` the existing raw candidate reservation (160), and `K=7` the installed `REACTION_KINDS` count.
+Let `P` be emitted rows (at most 20), `T` the distinct eligible Content target IDs among those rows, `B` the existing raw candidate reservation (160), and `K=7` the installed `REACTION_KINDS` count.
 The merge and existing selection keep their original `B` meaning and candidate/author/Space reservation (123 for mixed
 Home and 104 for Following at `P=20`); reaction projection adds no candidate, refill, identity, Space or authority read.
 `T≤P≤20`; the existing helper cap remains 100 and targets are deduplicated before calling it.
 
-`withReactionCounts` groups those IDs by their actual route partition and runs one `reaction-count-page.sql` statement
-per represented partition, so there are at most `H≤T` count statements. Each requested `(route,target_id)` performs an
+`withReactionCounts` runs one `reaction-count-page.sql` statement for a nonempty page. Each requested `(route,target_id)` performs an
 ordered `reaction_total` primary-key seek on `(route,target_id,kind)` and reads at most `K` kind rows: at most `T×K`
 physical count rows and `O(T×K)` result memory, independent of total reaction history. The SQL uses an unnested finite
 target array and does not scan other partitions. A successful empty result has zero rows and null `reactionsAsOf`;
@@ -420,13 +418,12 @@ freshness is the minimum stored `(source_epoch,source_position)` among rows actu
 
 For an account actor with `T>0`, `withViewerReactions` runs one current account-home statement, with one
 `reaction` primary-key seek on `(route,actor_account_id,target_id)` per target and at most `T` physical slot rows.
-Anonymous actors run no viewer statement and receive no viewer field. The projector uses `H` count-pool checkouts plus
+Anonymous actors run no viewer statement and receive no viewer field. The projector uses one count-pool checkout for a nonempty page plus
 one viewer checkout when authenticated, no transaction-control
 statements, and linear map/serialization work bounded by `T×K`; no SQL, checkout or result memory grows with global
 reaction rows. A dependency failure discards the page's Content summaries as described above.
 
-The added call chain is the feed-local projector, `withReactionCounts` → one connection/query per represented target
-partition, then (for an account) `withViewerReactions` → one connection/query on the current actor home. It performs no
+The added call chain is the feed-local projector, `withReactionCounts` → one connection/query for the selected targets, then (for an account) `withViewerReactions` → one connection/query on the current actor home. It performs no
 new Access preparation or final authority check; existing Following support, Content disclosure and selected Space
 revalidation still run for the entire output before return. The native reaction command, relay and source watermark
 remain their existing authorities.
@@ -439,25 +436,6 @@ returns `Promise<readonly FeedItem[]>` after rechecking exact native Subject ide
 observations. The bounded mixed Home composer installs it after foreign hydration for selected discovery, Following
 and Continue rows, repeats source and selected Space witnesses, and rewinds every represented lane to its exact input
 frontier on dependency failure. It does not replace `projectFeedReactions` or its thread/post/review fields.
-
-Operation-local cost uses `S` for the displayed feed page (`S <= 20`), `D` for distinct selected Semantic Subject IDs,
-`G` for their native partitions (`D <= S`, `G <= D`), and `A` for an authenticated reader. Preparation makes `D`
-native `subject:read` Access preparations and, when `A = 1`, one Global Context `reaction:set` preparation. Each
-prepared check is re-evaluated in both identity snapshots: each snapshot owns one pool checkout and repeatable-read
-transaction, one partition metadata read, one selected-identity seek per partition, at most `D` resource permission
-formulae, and at most one Global Context formula. The ordinary Access preparations retain their own bounded account,
-time, inverse, candidate, assignment and role reads/checkouts; they are not folded into the two page transactions or
-counted as one statement. The native Access owner bounds remain those in its [native work contract](../services/kernel/src/access/README.md#native-work-admission).
-
-After the first identity snapshot, aggregate coverage costs one native pool checkout and one `reaction_total` query
-per selected partition. Its lateral lookup is keyed by the selected target ID and yields at most five Subject kind
-rows. An authenticated viewer adds one `viewer_reactions` seek on the actor partition; anonymous composition adds
-none. The second identity snapshot repeats the exact identity and permission witnesses after these checkouts. There
-are no worker or external runner phases in this composer. The only retained native data are the bounded feed-row
-copies, selected identity observations and sparse five-kind projections; it does not load Subject document bodies.
-Measure retained/copy bytes from the actual selected summaries and measure response bytes with UTF-8 serialization of
-the mounted feed page. Output bytes and omitted zero counts do not establish the identity, Access, SQL, pool or
-transaction bounds.
 
 Only the three feed-local Semantic summary variants admit optional `subjectReactions: FeedSubjectReactions`.
 Semantic's `SubjectSummarySchema` and shared public summaries remain unchanged. `target` uses the native
@@ -482,27 +460,25 @@ Dependency failure propagates to the page owner rather than returning a guessed 
 
 ### Cost: selected Subject reaction preparation and confirmation
 
-- **Touches:** S exact selected Subject Access preparations, one Global Context action preparation for an account,
-  two identity/readability observations, native count-home batches, one account-home viewer batch, two action advice
-  evaluations and final security-revision comparison. Each identity observation owns one physical Kernel pool RR
-  snapshot (`BEGIN`, statement timeout, partition binding and `COMMIT`, or `ROLLBACK`). Foreign Access preparation
-  releases its connections before either snapshot; include its native Account/Auth, grant/denial, scope, eligibility,
-  operator and client pool work from the installed Access producers, not just the outer Kernel statements. Retained
-  native Subject summaries, their copies, reader-operand snapshots, identity rows, sparse five-kind maps, target watermarks and viewer slots
-  all count toward materialized and serialized UTF-8 bytes. A failed preparation returns no partial projection and
-  a same-input retry repeats preparation, reads and confirmation; page source retry remains the assembler's work.
-- **Bound:** S <= 20 selected unique Subjects, H <= S represented partitions, five admitted Subject kinds, and the
-  existing 20 displayed / 160 raw / one-round selection ceilings. Each identity observation adds H SQL statements,
-  one batched partition statement and three transaction/control statements; across both that is 2H + 8 statements,
-  plus at most two first-use compiled-schema freshness probes from the native partition reader, H native count statements and at most one viewer statement. Exact identity prefixes read at most S Subject
-  and S latest-redirect rows per observation; the redirect primary key ends in sequence, so selected merge history
-  is sought backwards with LIMIT 1. Counts seek at most seven native total rows per ID (the shared native reader's
-  physical bound), admit only the five Subject kinds and preserve zero-row coverage. The authenticated viewer
-  statement seeks at most S slots; anonymous reads have no viewer or action-advice work. Add S Access preparations,
-  2S native read verifications, one account action preparation and two action verifications with their own nested
-  producer bounds; these are not zero-cost booleans. Concealed/redirected rows consume their selected slots and
-  reduce output without refill. Retained projection rows/bytes are O(S * 5) plus the already-admitted Subject
-  summaries and their copies; sparse serialized output does not prove examined-row bounds.
+A nonempty page holds `S <= 20` distinct selected Subjects in `H <= S` logical partitions. The native batch
+prepares one `subject:read` Access handle and captures visible Subject security revisions in one keyed query.
+An account also prepares `reaction:set` on the Global Context. Access preparation releases its connections
+before the page snapshots. Include its time, grant, account, role, operator and client work under the
+[native Access work contract](../services/kernel/src/access/README.md#native-work-admission).
+
+The initial and final repeatable-read snapshots each bind the represented partitions in one read, then seek
+all selected Subject identities and latest redirects in one query. Each snapshot evaluates one Subject
+permission page and, for an account, one Global Context action. Public eligibility requires a matching
+preparation revision. Each snapshot includes its own checkout, transaction control and authoritative decision
+reads. Adapters that expose point authorization prepare and verify per Subject. Every identity query seeks at
+most one Subject and one latest redirect per selected key, independent of merge history.
+
+Between snapshots, one count query seeks every selected `(route,target_id)` pair, examining at most seven native
+kind rows and returning the five admitted Subject kinds. An account adds one viewer-slot query on its own partition.
+Final disclosure requires the original identity and revision. Concealed or redirected rows consume their slots.
+Copies of selected summaries, identities, watermarks, viewer slots and sparse five-kind results stay bounded
+by the displayed page. A same-input retry repeats the reads and confirmation.
+
 - **Growth check:** the mounted-page acceptance must hold S, H, limits and admitted bytes fixed while
   independently growing unrelated reactions, selected identity/merge history and account/authority history at
   256/1024/4096. Capture actual plans, examined rows/blocks, SQL/control work, all native pool/runner phases and

@@ -2655,7 +2655,54 @@ type AdvanceDiscoveryOptions = SearchTurnContext & {
   requiredKinds?: readonly string[];
   metadataProducers?: DiscoveryMetadataProducers;
   capabilityWitnesses?: DiscoveryCapabilityWitnesses;
+  activeCoverage?: ReturnType<typeof createDiscoveryActiveCoverage>;
 };
+
+function readActiveCoverage(pool: Pool, active: DiscoveryGeneration, requiredKinds: readonly string[]) {
+  return withSearchConnection(pool, async (client) => {
+    const coverage = await client.query<{ owner: string; complete: boolean; partitions: string }>(
+      `SELECT owner,bool_and(complete AND certified) AS complete,count(*)::text AS partitions
+       FROM search.discovery_population WHERE prefix=$1 AND generation=$2 AND owner=ANY($3::text[]) GROUP BY owner`,
+      [active.prefix, active.generation, requiredKinds],
+    );
+    const byOwner = new Map(coverage.rows.map((row) => [row.owner, row]));
+    return requiredKinds.every((kind) => {
+      const owner = byOwner.get(kind);
+      return owner?.complete === true && Number(owner.partitions) === PARTITIONS;
+    });
+  });
+}
+
+/** The runner owns one inventory proof for its active target. Certification can
+ * reopen immediately, so every turn still checks the pending indexes. */
+export function createDiscoveryActiveCoverage(pool: Pool, now = () => performance.now()) {
+  let inventory: { key: string; through: number } | undefined;
+  return async (target: DiscoveryGeneration, kinds: readonly string[]) => {
+    const key = JSON.stringify([target.prefix, target.generation, target.incarnation, target.uuid, [...kinds].sort()]);
+    if (inventory?.key !== key || now() >= inventory.through) {
+      // Allocation inserts all homes atomically. Whole-generation retirement
+      // removes them. Periodically recheck membership on the installed data.
+      const complete = await readActiveCoverage(pool, target, kinds);
+      inventory = complete ? { key, through: now() + 30_000 } : undefined;
+      return complete;
+    }
+    const ready = await withSearchConnection(pool, async (client) => {
+      const { rows } = await client.query<{ ready: boolean }>(
+        `SELECT NOT EXISTS (
+           SELECT 1 FROM search.discovery_population
+           WHERE prefix=$1 AND generation=$2 AND owner=ANY($3::text[]) AND NOT complete
+         ) AND NOT EXISTS (
+           SELECT 1 FROM search.discovery_population
+           WHERE prefix=$1 AND generation=$2 AND owner=ANY($3::text[]) AND NOT certified
+         ) AS ready`,
+        [target.prefix, target.generation, kinds],
+      );
+      return rows[0]?.ready === true;
+    });
+    if (!ready) inventory = undefined;
+    return ready;
+  };
+}
 
 /** One bounded maintenance step; failed external work leaves its actual frontier replayable. */
 export async function advanceDiscovery(options: AdvanceDiscoveryOptions) {
@@ -2707,23 +2754,10 @@ async function advanceDiscoveryTurn(
   const activePhysicalTargetMatches = active ? await discoveryPhysicalTargetMatches(search, active) : true;
   let activeCoverageComplete =
     !active || (activePhysicalTargetMatches && discoveryCapabilityMatches(active, active.capability, witnesses));
-  if (active && requiredKinds.length > 0) {
-    const coverage = await withSearchConnection(
-      pool,
-      async (client) =>
-        (
-          await client.query<{ owner: string; complete: boolean; partitions: string }>(
-            `SELECT owner,bool_and(complete AND certified) AS complete,count(*)::text AS partitions
-          FROM search.discovery_population WHERE prefix=$1 AND generation=$2 AND owner=ANY($3::text[]) GROUP BY owner`,
-            [prefix, active.generation, requiredKinds],
-          )
-        ).rows,
-    );
-    const byOwner = new Map(coverage.map((row) => [row.owner, row]));
-    activeCoverageComplete &&= requiredKinds.every((kind) => {
-      const owner = byOwner.get(kind);
-      return owner?.complete === true && Number(owner.partitions) === PARTITIONS;
-    });
+  if (active && activeCoverageComplete && requiredKinds.length > 0) {
+    activeCoverageComplete = await (options.activeCoverage
+      ? options.activeCoverage(active, requiredKinds)
+      : readActiveCoverage(pool, active, requiredKinds));
   }
   let retiredCapturedTarget = false;
   for (const candidate of generations) {

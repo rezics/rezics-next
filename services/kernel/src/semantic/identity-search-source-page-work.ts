@@ -35,6 +35,7 @@ import {
   SEARCH_INDEX_TERM_REPLAY_POINTS,
 } from './identity-search-index-terms.ts';
 import { prepareSearchIdentityOriginalSql } from '../search/identity-search-writer-plan-sql.ts';
+import { retainTypeCollectionRankActionsSql } from '../search/type-collection-rank-intake.ts';
 import { bindSemanticProducerRolesSql } from './erasure-producer.ts';
 import {
   anonymousSubjectFormulaBound,
@@ -112,7 +113,34 @@ export function identitySearchSourcePageCosts(): readonly PageCost[] {
       bytes: 32768,
       emptySeeks: 1,
     });
+    const rankItemWork = Object.freeze({
+      candidateKeys: 0,
+      identityMetadataRows: 0,
+      nativeRows: 1,
+      nativePoints: 3,
+      witnessKeys: 0,
+      statements: 1,
+      bytes: 10_240,
+      emptySeeks: 1,
+    });
     return Object.freeze([
+      Object.freeze({
+        sql: retainTypeCollectionRankActionsSql,
+        work: rankItemWork,
+        footprint(values: readonly unknown[]) {
+          // The identity participant settles one original per command; relay batches have their own budget.
+          const payload = values[4];
+          if (values.length !== 5 || typeof payload !== 'string') return;
+          const bytes = Buffer.byteLength(payload);
+          if (bytes > rankItemWork.bytes - 1024) return;
+          try {
+            const rows: unknown = JSON.parse(payload);
+            if (Array.isArray(rows) && rows.length === 1) return { ...rankItemWork, bytes: 1024 + bytes };
+          } catch {
+            return;
+          }
+        },
+      }),
       Object.freeze({
         sql: permissionCheckStatements.formula,
         work: Object.freeze({ ...permissionWork, nativeRows: 24 }),

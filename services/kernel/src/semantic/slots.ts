@@ -16,6 +16,9 @@ import insertExpandedAdoption from './slots-insert-expanded-adoption.sql';
 import readCurrentAcceptance from './slots-read-acceptance.sql';
 import readLatestAdoption from './slots-read-adoption.sql';
 import readCompactFacts from './slots-read-compact.sql';
+import readGlobalCandidates from './slots-read-global-candidates.sql';
+import readGlobalCompact from './slots-read-global-compact.sql';
+import readGlobalHeads from './slots-read-global-heads.sql';
 import readHiddenCandidates from './slots-read-hidden.sql';
 import readSlotOperation from './slots-read-operation.sql';
 import readSlotOperations from './slots-read-operations.sql';
@@ -87,6 +90,16 @@ export async function resolveSlot(
 }
 
 type SlotHead = { operation: string };
+type CompactRow = Candidate & { operation: string; tx: string };
+
+function compactSelection(rows: readonly CompactRow[]): Candidate[] {
+  const live = new Map<string, Candidate>();
+  for (const row of rows) {
+    live.delete(row.candidate_id);
+    if (row.operation === 'assert') live.set(row.candidate_id, row);
+  }
+  return [...live.values()];
+}
 
 async function resolveSlotAtHead(
   tx: CommandTransaction,
@@ -103,16 +116,8 @@ async function resolveSlotAtHead(
     const adoption = await latestAdoption(tx, subject, property, context, slot);
     return { expanded: true, compact: [] as Candidate[], adoption };
   }
-  const rows = (await readCompactFacts.run(tx, { route, subject_id: subject, slot_id: slot })) as (Candidate & {
-    operation: string;
-    tx: string;
-  })[];
-  const live = new Map<string, Candidate>();
-  for (const row of rows) {
-    live.delete(row.candidate_id);
-    if (row.operation === 'assert') live.set(row.candidate_id, row);
-  }
-  const compact = [...live.values()];
+  const rows = (await readCompactFacts.run(tx, { route, subject_id: subject, slot_id: slot })) as CompactRow[];
+  const compact = compactSelection(rows);
   const adoption: Adoption | null =
     context === GLOBAL_CONTEXT && compact.length
       ? {
@@ -336,6 +341,75 @@ export async function effectiveGlobalSlotFacts(
   const visible = await omitHidden(tx, subject, facts);
   await collectSemanticRecordFacts(tx, subject, visible);
   return { facts: visible, basis };
+}
+
+type GlobalSlot = { subject: string; property: string; slot?: string | undefined };
+type GlobalSlotView = { facts: FactRow[]; basis: Candidate[] | Adoption | null };
+
+/** Resolve addressed Global selections and their disclosure on the caller's single read snapshot. */
+export async function effectiveGlobalSlotFactsBatch(tx: CommandTransaction, slots: readonly GlobalSlot[]) {
+  const views: GlobalSlotView[] = slots.map(() => ({ facts: [], basis: [] }));
+  for (let offset = 0; offset < slots.length; offset += 256) {
+    const addresses = slots.slice(offset, offset + 256).map(({ subject, property, slot }, index) => ({
+      idx: offset + index,
+      route: routeOf(subject)!,
+      subject_id: subject,
+      slot_id: slot ?? slotId(subject, property),
+    }));
+    const heads = await readGlobalHeads.run(tx, { slots: jsonParameter(addresses), context_id: GLOBAL_CONTEXT });
+    const compact = [];
+    const candidates = [];
+    for (const head of heads) {
+      const address = addresses[head.idx - offset]!;
+      if (head.operation !== 'expand') {
+        compact.push(address);
+        continue;
+      }
+      const adoption = head.adoption as Adoption | null;
+      views[head.idx]!.basis = adoption;
+      if (adoption?.mode === 'replace') {
+        for (const [ordinal, entry] of adoption.selection.entries())
+          candidates.push({ ...address, ordinal, candidate_id: entry.candidate, rank: entry.rank });
+      }
+    }
+    if (compact.length) {
+      const histories = new Map<number, CompactRow[]>();
+      const rows = await readGlobalCompact.run(tx, { slots: jsonParameter(compact) });
+      for (const { idx, ...row } of rows) {
+        let history = histories.get(idx);
+        if (!history) histories.set(idx, (history = []));
+        history.push(row as CompactRow);
+      }
+      for (const [idx, history] of histories) {
+        const current = compactSelection(history);
+        views[idx] = { basis: current, facts: current.map((row) => candidateFact(slots[idx]!.property, row)) };
+      }
+    }
+    for (let start = 0; start < candidates.length; start += 256) {
+      const page = candidates.slice(start, start + 256);
+      const rows = await readGlobalCandidates.run(tx, { candidates: jsonParameter(page) });
+      // Every requested occurrence has exactly one current row, including repeated input slots.
+      if (rows.length !== page.length) throw new AccessUnavailableError('contention');
+      for (const row of rows) {
+        views[row.idx]!.facts.push(
+          candidateFact(slots[row.idx]!.property, row as Candidate, row.adopted_rank as Statement['rank']),
+        );
+      }
+    }
+    const entries = addresses.flatMap(({ idx, route, subject_id }) =>
+      views[idx]!.facts.map((fact) => ({ route, subject_id, candidate_id: fact.statement_id! })),
+    );
+    const hidden = new Set<string>();
+    for (let start = 0; start < entries.length; start += 256) {
+      for (const key of await hiddenCandidateKeys(tx, entries.slice(start, start + 256))) hidden.add(key);
+    }
+    for (const { idx, subject_id } of addresses) {
+      const view = views[idx]!;
+      if (hidden.size) view.facts = view.facts.filter((fact) => !hidden.has(`${subject_id}\n${fact.statement_id}`));
+      await collectSemanticRecordFacts(tx, subject_id, view.facts);
+    }
+  }
+  return views;
 }
 
 /** Current selection with the existing Context replacement, suppression and inheritance rules. */

@@ -18,7 +18,7 @@ export type {
   SubjectSummaryObservation,
 } from './contract/index.ts';
 export type { DisplaySummary, SummaryDependencies, SummaryReaderDependencies };
-export { summaryAuthorization } from './subject-reading-application.ts';
+export { prepareSummaryDecisions, summaryAuthorization } from './subject-reading-application.ts';
 
 /** Compatibility facade; native Subject pages call the same operation through their injected application. */
 export function readSubjectSummaries(

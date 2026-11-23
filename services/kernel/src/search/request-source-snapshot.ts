@@ -1,8 +1,8 @@
 import { isCalendarDate } from '@rezics/filter';
 import { SearchUnavailableError } from './opensearch.ts';
-import { subjectPartition, type IndexedSubject } from './source.ts';
+import { SUBJECT_CANDIDATE_BATCH, subjectPartition, type IndexedSubject, type SubjectAnchor } from './source.ts';
 
-export const REQUEST_SOURCE_KEYS = 256;
+export const REQUEST_SOURCE_KEYS = SUBJECT_CANDIDATE_BATCH;
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -40,11 +40,11 @@ function statement(value: unknown): boolean {
 }
 
 /** Bind current evidence to this exact bounded request before consumers use any returned facts. */
-export function validateRequestSourceSnapshot(
+export function validateRequestSourceAnchors(
   snapshot: unknown,
   partition: number,
   ids: readonly string[],
-): Map<string, IndexedSubject> {
+): Map<string, SubjectAnchor> {
   try {
     if (
       ids.length > REQUEST_SOURCE_KEYS ||
@@ -61,7 +61,7 @@ export function validateRequestSourceSnapshot(
     )
       throw new Error('Invalid observation');
     const requested = new Set(ids);
-    const subjects = new Map<string, IndexedSubject>();
+    const subjects = new Map<string, SubjectAnchor>();
     for (const subject of snapshot.subjects) {
       if (
         !record(subject) ||
@@ -72,18 +72,32 @@ export function validateRequestSourceSnapshot(
       )
         throw new Error('Invalid returned keys');
       if (
+        typeof subject.type !== 'string' ||
         !['visible', 'hidden', 'taken_down'].includes(subject.visibility as string) ||
         (subject.redirect !== null && !routable(subject.redirect)) ||
         !Number.isSafeInteger(subject.securityRevision) ||
         (subject.securityRevision as number) < 0
       )
         throw new Error('Invalid returned metadata');
-      subjects.set(subject.id, subject as unknown as IndexedSubject);
+      subjects.set(subject.id, subject as unknown as SubjectAnchor);
     }
-    // Establish custody and security metadata for the complete observation before reading facts.
-    for (const subject of subjects.values()) {
+    return subjects;
+  } catch (cause) {
+    throw new SearchUnavailableError('Invalid current Source observation', { cause });
+  }
+}
+
+export function validateRequestSourceSnapshot(
+  snapshot: unknown,
+  partition: number,
+  ids: readonly string[],
+): Map<string, IndexedSubject> {
+  const subjects = validateRequestSourceAnchors(snapshot, partition, ids);
+  try {
+    for (const value of subjects.values()) {
+      const subject: unknown = value;
       if (
-        typeof subject.type !== 'string' ||
+        !record(subject) ||
         !list(subject.labels, term) ||
         !list(subject.aliases, term) ||
         !list(subject.descriptions, term) ||
@@ -93,7 +107,7 @@ export function validateRequestSourceSnapshot(
       )
         throw new Error('Invalid returned state');
     }
-    return subjects;
+    return subjects as Map<string, IndexedSubject>;
   } catch (cause) {
     throw new SearchUnavailableError('Invalid current Source observation', { cause });
   }

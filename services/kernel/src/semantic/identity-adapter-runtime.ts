@@ -42,6 +42,7 @@ function nativeLeaves(): Omit<NativeIdentityCapabilities, 'reviewedPerson' | 'ad
   return {
     read: Object.freeze({
       requestDeadline: () => deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
+      withPhysicalReadSnapshot: withReadTransaction,
       withReadTransaction,
       withReadStatement,
     }),

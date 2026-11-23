@@ -15,7 +15,11 @@ import {
   REVIEW_DISCOVERY_READ_LIMIT,
   createReviewDiscoverySource,
 } from '../content/review-discovery.ts';
-import { readReviewDiscoveryChanges, refreshReviewDiscoveryChanges } from '../content/review-discovery-changes.ts';
+import {
+  readReviewDiscoveryChanges,
+  readReviewDiscoveryJournalHeads,
+  refreshReviewDiscoveryChanges,
+} from '../content/review-discovery-changes.ts';
 import {
   admitCollectionKindPreparationStep,
   bindCollectionKindPreparationStep,
@@ -171,6 +175,7 @@ export function composeSearchNativePorts(): SearchNativePorts {
     readPublicFilterSourceDefinition,
     readRelease,
     readReviewDiscoveryChanges,
+    readReviewDiscoveryJournalHeads,
     readScopeLeafEvidence,
     readSubjectErasureSourceProof,
     readSubjectSummaries,

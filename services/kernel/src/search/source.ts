@@ -99,6 +99,14 @@ export type SubjectSnapshot = {
   creditSearch?: ReadonlyMap<string, CreditSearchIndexProjection>;
 };
 
+export const SUBJECT_CANDIDATE_BATCH = 256;
+export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
+export type SubjectAnchorSnapshot = Readonly<{
+  partition: number;
+  position: bigint;
+  subjects: readonly SubjectAnchor[];
+}>;
+
 /** A page retains its source cuts and complete per-pool authorization until disclosure finishes. */
 export type RetainedRelationFacetPage = Readonly<{
   bounds: readonly Readonly<{ partition: number; probeBatchBound: number }>[];
@@ -109,6 +117,10 @@ export type RetainedRelationFacetPage = Readonly<{
 export interface SubjectSource {
   /** Unknown ids are omitted. Every id must route to `partition`. */
   read(partition: number, ids: readonly string[]): Promise<SubjectSnapshot>;
+  /** Exact current identity and source position, without presentation or ranking data. */
+  readAnchors?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
+  /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
+  readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
   /** Current text and presentation of a catalogue candidate. Null requests full hydration. */
   readCatalogueTextCandidate?(id: string): Promise<SubjectSnapshot | null>;
   /** Exact current name projection for installed Book TypeLists. Null requests full Source hydration. */

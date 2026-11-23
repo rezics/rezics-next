@@ -427,7 +427,7 @@ test('batched subject reaction counts', async () => {
       await trace.close();
       expect(counts.size).toBe(100);
       for (const count of counts.values()) expect(count).toEqual([{ kind: 'like', count: scale }]);
-      expect(trace.records.filter((record) => /\bcontent\.reaction_total\b/.test(record.statement))).toHaveLength(4);
+      expect(trace.records.filter((record) => /\bcontent\.reaction_total\b/.test(record.statement))).toHaveLength(1);
     },
   });
   expect(report.samples.map(({ scale }) => scale)).toEqual([64, 512, 4096]);

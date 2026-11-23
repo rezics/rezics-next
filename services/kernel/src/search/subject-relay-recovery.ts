@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import { assertCompleteSearch } from './complete-search.ts';
-import { bulkLines, type IndexAction } from './document.ts';
+import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { retainIndexWriteItems } from './write-actions.ts';
 
@@ -70,7 +70,7 @@ export async function proveSubjectRelayDispatch(
   search: OpenSearch,
   index: string,
   expected: ReadonlyMap<string, string>,
-): Promise<void> {
+): Promise<Map<string, IndexAction>> {
   const observed = await search.request<{
     hits?: { hits?: { _id: string; _index: string; _version: number; _source: unknown }[] };
   }>(
@@ -83,8 +83,10 @@ export async function proveSubjectRelayDispatch(
   const hits = observed.body.hits?.hits;
   if (observed.status !== 200 || !Array.isArray(hits) || hits.length !== expected.size)
     throw new SubjectRelayProofPending('Search relay original dispatch is not visible');
-  const seen = new Set<string>();
+  const actions = new Map<string, IndexAction>();
   for (const hit of hits) {
+    // A retained successful bulk receipt fixes the exact external version even for a writer predating intent hashes.
+    const identity = expected.get(hit?._id);
     if (
       !hit ||
       hit._index !== index ||
@@ -93,10 +95,16 @@ export async function proveSubjectRelayDispatch(
       hit._source === null ||
       typeof hit._source !== 'object' ||
       Array.isArray(hit._source) ||
-      seen.has(hit._id) ||
-      expected.get(hit._id) !== `${hit._version}:${documentDigest(hit._source)}`
+      actions.has(hit._id) ||
+      (identity !== String(hit._version) && identity !== `${hit._version}:${documentDigest(hit._source)}`)
     )
       throw new SubjectRelayProofPending('Search relay visible winner conflicts with its original dispatch');
-    seen.add(hit._id);
+    actions.set(hit._id, {
+      op: 'index',
+      id: hit._id,
+      version: BigInt(hit._version),
+      document: hit._source as SubjectDocument,
+    });
   }
+  return actions;
 }

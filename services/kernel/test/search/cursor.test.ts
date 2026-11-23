@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { decodeSearchCursor, encodeSearchCursor, type SearchSortValue } from '../../src/search/cursor.ts';
+import {
+  decodeSearchCursor,
+  encodeSearchCursor,
+  encodeTypeCollectionRankCursor,
+  typeCollectionRankContinuation,
+  type SearchSortValue,
+} from '../../src/search/cursor.ts';
 import {
   decodeRatingCursor,
   encodeRatingCursor,
@@ -51,6 +57,24 @@ test('search cursor preserves canonical requests and numeric primitive values', 
     after,
   });
   expect(await decodeRatingCursor(ring, binding, context, encoded, 1001)).toEqual(invalid);
+});
+
+test('Collection rank continuations preserve the exact type revisions and raw frontier', async () => {
+  const rankedBinding = { ...binding, request: { sort: 'collections', filter: { type: { in: ['schema:Movie'] } } } };
+  const continuation = {
+    cut: {
+      physicalTarget: 'test-subjects-g3',
+      incarnation: 'index-uuid',
+      types: [{ type: 'schema:Movie', revision: '9007199254740993' }],
+    },
+    after: [0, null, id] as const,
+  };
+  const release = 'release-digest';
+  const sealed = await encodeTypeCollectionRankCursor(ring, rankedBinding, 3, continuation, release, 1000);
+  const decoded = await decodeSearchCursor(ring, rankedBinding, sealed, 1001);
+  expect(decoded.ok && typeCollectionRankContinuation(decoded.after)).toEqual({ ...continuation, release });
+  expect(await decodeSearchCursor(ring, binding, sealed, 1001)).toEqual(invalid);
+  expect(typeCollectionRankContinuation(['type-collection-rank-v1', '{"cut":{}}'])).toBeNull();
 });
 
 test('search cursors interoperate with the shared search profile and reject default-profile tokens', async () => {

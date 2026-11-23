@@ -5,7 +5,12 @@ import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { lookupEventType } from '../events/catalogue.ts';
 import { REVIEW_DISCOVERY_CHANGED } from '../content/review-discovery-events.ts';
-import { readReviewDiscoveryChanges, refreshReviewDiscoveryChanges, withReadTransaction } from './native-bindings.ts';
+import {
+  readReviewDiscoveryChanges,
+  readReviewDiscoveryJournalHeads,
+  refreshReviewDiscoveryChanges,
+  withReadTransaction,
+} from './native-bindings.ts';
 import type { ReviewDiscoverySource } from '../content/review-discovery.ts';
 import { discoveryGenerations } from './generations.ts';
 import { withDiscoveryTarget, type DiscoveryProjection, type DiscoveryTarget } from './account-discovery.ts';
@@ -432,48 +437,57 @@ export function createReviewDiscoveryReceiving(options: {
     }
   }
 
-  /** Fair indexed pending seeks, with a fixed 4096-partition sweep for restart and missed wakeups.
-   * The existing supervisor calls this once per live target; there is no second poller or drain loop.
-   */
+  let nextRecoveryAt = 0;
   async function next(context?: ReviewReceivingContext) {
     return turn(context, async (deadline) => {
       const values = parameters(target);
       const home = await connection(pool, deadline, async (client) => {
-        await client.query(
-          `INSERT INTO search.review_discovery_receiving_scan(prefix,generation,index_uuid,incarnation,meaning)
-           VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
-          values,
-        );
-        const cursor = (
-          await client.query<{ partition_no: number }>(
-            `SELECT partition_no FROM search.review_discovery_receiving_scan WHERE ${targetWhere}`,
+        const { cursor, pending } = (
+          await client.query<{ cursor: number; pending: number | null }>(
+            `WITH scan AS MATERIALIZED (
+             SELECT COALESCE((SELECT partition_no FROM search.review_discovery_receiving_scan WHERE ${targetWhere}),0) AS cursor
+           )
+           SELECT cursor,(SELECT partition_no FROM (
+             (SELECT partition_no, 0 AS wrap FROM search.review_discovery_receiving WHERE ${targetWhere}
+              AND pending AND partition_no >= scan.cursor AND (claim IS NULL OR claim_until<=clock_timestamp())
+              ORDER BY partition_no LIMIT 1)
+             UNION ALL
+             (SELECT partition_no, 1 AS wrap FROM search.review_discovery_receiving WHERE ${targetWhere}
+              AND pending AND partition_no < scan.cursor AND (claim IS NULL OR claim_until<=clock_timestamp())
+              ORDER BY partition_no LIMIT 1)
+           ) AS candidates ORDER BY wrap LIMIT 1) AS pending FROM scan`,
             values,
           )
-        ).rows[0]!.partition_no;
-        let due: number | undefined;
-        // Two keyset seeks implement wraparound, both bounded by the fixed native partition domain.
-        for (const after of [cursor, 0]) {
-          const selected = (
-            await client.query<{ partition_no: number }>(
-              `SELECT partition_no FROM search.review_discovery_receiving WHERE ${targetWhere}
-               AND pending AND partition_no>=$6 AND (claim IS NULL OR claim_until<=clock_timestamp())
-               ORDER BY partition_no LIMIT 1`,
-              [...values, after],
-            )
-          ).rows[0];
-          if (selected) {
-            due = selected.partition_no;
-            break;
-          }
+        ).rows[0]!;
+        let selected = pending;
+        let successor: number;
+        if (pending !== null) {
+          successor = pending + 1;
+        } else {
+          if (Date.now() < nextRecoveryAt) return null;
+          const end = Math.min(cursor + 32, 4096);
+          const heads = await readReviewDiscoveryJournalHeads(client, cursor, end);
+          const received = await client.query<{ partition_no: number; acknowledged: string }>(
+            `SELECT partition_no,acknowledged::text FROM search.review_discovery_receiving WHERE ${targetWhere}
+             AND partition_no >= $6 AND partition_no < $7 AND status='ready'`,
+            [...values, cursor, end],
+          );
+          const acknowledged = new Map(received.rows.map((row) => [row.partition_no, BigInt(row.acknowledged)]));
+          let candidate = cursor;
+          while (candidate < end && acknowledged.get(candidate) === (heads.get(candidate) ?? 0n)) candidate++;
+          selected = candidate < end ? candidate : null;
+          successor = selected === null ? end : selected + 1;
+          if (selected === null) nextRecoveryAt = Date.now() + 2000;
         }
-        const selected = due ?? cursor;
-        await client.query(`UPDATE search.review_discovery_receiving_scan SET partition_no=$6 WHERE ${targetWhere}`, [
-          ...values,
-          (selected + 1) % 4096,
-        ]);
+        await client.query(
+          `INSERT INTO search.review_discovery_receiving_scan(prefix,generation,index_uuid,incarnation,meaning,partition_no)
+           VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (prefix,generation,index_uuid,incarnation,meaning)
+           DO UPDATE SET partition_no=EXCLUDED.partition_no`,
+          [...values, successor % 4096],
+        );
         return selected;
       });
-      return receive(home, deadline);
+      if (home !== null) return receive(home, deadline);
     });
   }
   return {

@@ -51,6 +51,8 @@ export function createRatedSubjectSource(
         ? { readCatalogueTextCandidate: native.readCatalogueTextCandidate.bind(native) }
         : {}),
       ...(native.readBookCandidateNames ? { readBookCandidateNames: native.readBookCandidateNames.bind(native) } : {}),
+      ...(native.readAnchors ? { readAnchors: native.readAnchors.bind(native) } : {}),
+      ...(native.readCandidateTerms ? { readCandidateTerms: native.readCandidateTerms.bind(native) } : {}),
       ...(native.creditSearch ? { creditSearch: native.creditSearch } : {}),
     },
     ratings,

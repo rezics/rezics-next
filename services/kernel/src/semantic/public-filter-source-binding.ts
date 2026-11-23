@@ -5114,27 +5114,45 @@ export function createNativePublicFilterSourceBinding(
         }>(work);
         const q = retained.queried;
         const pit = retained.materializing;
+        const original = q ?? pit;
         if (
-          !q ||
+          !original ||
           retained.adopted ||
           retained.registration.partition !== 0 ||
           retained.registration.id !== registration ||
           retained.bootstrap.id !== bootstrap ||
-          (q.snapshot.kind === 'prepared' && (q.snapshot.build !== bootstrap || q.snapshot.generation !== 1n)) ||
-          (pit && (pit.snapshot.kind !== 'pit' || !isDeepStrictEqual(pit.consumer, q.consumer)))
+          (q?.snapshot.kind === 'prepared' && (q.snapshot.build !== bootstrap || q.snapshot.generation !== 1n)) ||
+          (pit && (pit.snapshot.kind !== 'pit' || !isDeepStrictEqual(pit.consumer, original.consumer)))
         )
           throw new BindingError('binding_mismatch');
         // Lock the original claim and expired observation. A competing adoption updates the same
         // Source row. After this barrier it cannot publish the cut, even if Search closes in another process.
         const row = await db.query(
-          `/* semantic.native-keyed:7:15:1 */
+          `/* semantic.native-keyed:${q ? '7:15:1' : '10:25:1'} */
            WITH claim AS MATERIALIZED (
              SELECT b.bootstrap FROM semantic.public_filter_bootstrap b
              JOIN core.partition p ON p.partition_no=b.partition_no AND p.epoch=b.owner_epoch AND p.write_state='active'
              JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(b.partition_no,$2)
              JOIN search.public_filter_observation o ON (o.partition_no,o.registration,o.observation)=(r.partition_no,r.id,$5)
              WHERE (b.partition_no,b.bootstrap)=(0,$1) AND b.state IN ('begun','aborting') AND b.queried IS NULL
-               AND b.publication_job IS NULL AND b.coverage_publication IS NOT NULL AND b.consumer=$8 AND b.snapshot_kind=$9
+               AND b.publication_job IS NULL AND b.consumer=$8 AND b.snapshot_kind=$9
+               AND ${
+                 q
+                   ? 'b.coverage_publication IS NOT NULL'
+                   : `b.coverage_publication IS NULL
+                 AND b.publication_observation IS NULL AND b.publication_execution IS NULL
+                 AND r.physical_target=$13 AND NOT EXISTS (
+                   SELECT FROM search.generation_publication j
+                   WHERE (j.partition_no,j.physical_target,j.consumer)=(r.partition_no,r.physical_target,$14::jsonb))
+                 AND NOT EXISTS (
+                   SELECT FROM search.public_filter_prepared h WHERE
+                     (h.partition_no,h.registration,h.build,h.generation)=(r.partition_no,r.id,$3,1)
+                     AND h.population_job IS NOT NULL)
+                 AND NOT EXISTS (
+                   SELECT FROM search.public_filter_observation prepared WHERE
+                     (prepared.partition_no,prepared.registration,prepared.prepared_build,prepared.prepared_generation)
+                     =(r.partition_no,r.id,$3,1) AND prepared.state='open')`
+               }
                AND r.state='active' AND r.consumer_bootstrap=$3 AND r.consumer_work=$4
                AND o.queried=$6 AND o.covered=$7 AND o.expires_at<=$10 AND o.consumer_work IS NULL
                AND ($11::text IS NULL OR EXISTS (
@@ -5150,14 +5168,15 @@ export function createNativePublicFilterSourceBinding(
             registration,
             bootstrap,
             work,
-            q.snapshot.observation,
-            ports.search.encodeState(q),
+            original.snapshot.observation,
+            ports.search.encodeState(original),
             ports.search.encodeState({ observation: bootstrap }),
-            encode(q.consumer),
-            q.snapshot.kind,
+            encode(original.consumer),
+            q?.snapshot.kind ?? 'prepared',
             Date.now(),
-            pit?.snapshot.observation ?? null,
-            pit ? ports.search.encodeState(pit) : null,
+            q && pit ? pit.snapshot.observation : null,
+            q && pit ? ports.search.encodeState(pit) : null,
+            ...(q ? [] : [original.consumer.physicalTarget, original.consumer]),
           ],
         );
         return { status: row.rowCount === 1 ? ('fenced' as const) : ('pending' as const), cost };
@@ -5290,6 +5309,7 @@ export function createNativePublicFilterSourceBinding(
             materializing: PublicFilterQueriedObservation | null;
           }>(closed.work);
           const original = work.materializing ?? work.queried;
+          const ordinary = !closed.populationJob && cut.row.coverage_publication === null;
           if (closed.populationJob) {
             requirePopulationBaseline(cut.row);
             if (
@@ -5306,6 +5326,7 @@ export function createNativePublicFilterSourceBinding(
             work.bootstrap.id !== id ||
             work.registration.id !== closed.registration ||
             !original ||
+            (ordinary && (work.queried !== null || !work.materializing)) ||
             original.snapshot.observation !== closed.observation ||
             (work.materializing && work.materializing.snapshot.kind !== 'pit') ||
             (work.queried && !isDeepStrictEqual(work.queried.consumer, cut.bootstrap.consumer)) ||
@@ -5313,7 +5334,7 @@ export function createNativePublicFilterSourceBinding(
           )
             throw new BindingError('binding_mismatch');
           const result = await db.query(
-            `/* semantic.native-keyed:${closed.populationJob ? '50:67:19' : '43:49:19'} */
+            `/* semantic.native-keyed:${closed.populationJob ? '50:67:19' : ordinary ? '47:61:19' : '43:49:19'} */
              WITH owned AS MATERIALIZED (
                SELECT b.bootstrap,r.id FROM semantic.public_filter_bootstrap b
                JOIN core.partition p ON p.partition_no=b.partition_no AND p.epoch=b.owner_epoch AND p.write_state='active'
@@ -5323,9 +5344,18 @@ export function createNativePublicFilterSourceBinding(
                  AND b.publication_job IS NULL AND ${
                    closed.populationJob
                      ? 'b.coverage_publication IS NULL AND search.private_population_build($8::uuid,$2,$4,$9::jsonb)'
-                     : 'b.coverage_publication IS NOT NULL'
+                     : ordinary
+                       ? `b.coverage_publication IS NULL AND b.state='aborting'
+                        AND b.publication_observation IS NULL AND b.publication_execution IS NULL
+                        AND o.queried=$8 AND o.covered=$9 AND o.expires_at<=$10 AND o.consumer_work IS NULL
+                        AND r.physical_target=$11 AND NOT EXISTS (SELECT FROM search.generation_publication j
+                          WHERE (j.partition_no,j.physical_target,j.consumer)=(r.partition_no,r.physical_target,$12::jsonb))
+                        AND NOT EXISTS (SELECT FROM search.public_filter_prepared h
+                          WHERE (h.partition_no,h.registration,h.build,h.generation)=(r.partition_no,r.id,$4,1)
+                            AND h.population_job IS NOT NULL)`
+                       : 'b.coverage_publication IS NOT NULL'
                  }
-                 AND (($6::text IS NULL AND b.state='begun' AND b.snapshot_kind='prepared')
+                 AND (($6::text IS NULL AND b.state='${ordinary ? 'aborting' : 'begun'}' AND b.snapshot_kind='prepared')
                    OR (b.state='aborting' AND EXISTS (SELECT FROM search.public_filter_observation q
                        WHERE (q.partition_no,q.registration,q.observation)=(r.partition_no,r.id,$6)
                          AND q.state='closed' AND q.queried=$7)))
@@ -5365,6 +5395,15 @@ export function createNativePublicFilterSourceBinding(
               work.queried?.snapshot.observation ?? null,
               work.queried ? ports.search.encodeState(work.queried) : null,
               ...(closed.populationJob ? [closed.populationJob, cut.bootstrap.consumer] : []),
+              ...(ordinary
+                ? [
+                    ports.search.encodeState(original),
+                    ports.search.encodeState({ observation: id }),
+                    Date.now(),
+                    original.consumer.physicalTarget,
+                    original.consumer,
+                  ]
+                : []),
             ],
           );
           return { status: result.rowCount === 1 ? ('aborted' as const) : ('pending' as const), cost };

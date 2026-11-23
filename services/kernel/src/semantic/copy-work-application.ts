@@ -15,6 +15,7 @@ import type {
   CopyWorkSummaryBatch,
   CopyWorkSourceObservation,
   CopyWorkListPresentationOptions,
+  CopyWorkListPresentationDependencies,
 } from './copy-work-reader-port.ts';
 import type { IdentityMapping } from './identity-epoch-contract.ts';
 
@@ -279,7 +280,7 @@ export function createSemanticCopyWorkApplication(port: CopyWorkReaderPort) {
     createFacetPopulationSource: (config: Parameters<CopyWorkReaderPort['createFacetPopulationSource']>[0]) =>
       port.createFacetPopulationSource(config),
     readListPresentationFacts: (
-      deps: CopyWorkDisclosureDependencies,
+      deps: CopyWorkListPresentationDependencies,
       originals: readonly string[],
       options: CopyWorkListPresentationOptions = {},
     ) => port.readListPresentationFacts(deps, originals, options, port.searchEvidence),

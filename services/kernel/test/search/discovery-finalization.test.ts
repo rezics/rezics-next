@@ -19,6 +19,7 @@ import {
   admitSearchTurn,
   advanceDiscovery,
   checkDiscoveryCutBatch,
+  createDiscoveryActiveCoverage,
   discoveryConsumer,
   discoveryGenerations,
   readDiscoveryCuts,
@@ -47,6 +48,44 @@ import {
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { CANONICAL_GENERATION_COMMITTED, CANONICAL_GENERATION_DELIVERED } from '../../src/semantic/events.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
+
+test('active Discovery checks reopened population without repeating the generation inventory', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  const prefix = `coverage-${crypto.randomUUID().slice(0, 8)}-`;
+  let time = 0;
+  const target = {
+    prefix,
+    generation: 1,
+    state: 'active',
+    incarnation: crypto.randomUUID(),
+    uuid: 'coverage-index',
+    kinds: ['review'],
+    capability: null,
+  };
+  const coverage = createDiscoveryActiveCoverage(pool, () => time);
+  try {
+    await pool.query(
+      `INSERT INTO search.discovery_population(partition_no,prefix,generation,owner,complete,certified)
+       SELECT home,$1,1,'review',true,true FROM generate_series(0,4095) AS home`,
+      [prefix],
+    );
+    expect(await coverage(target, ['review'])).toBe(true);
+    await pool.query('UPDATE search.discovery_population SET certified=false WHERE prefix=$1 AND partition_no=10', [
+      prefix,
+    ]);
+    expect(await coverage(target, ['review'])).toBe(false);
+    await pool.query('UPDATE search.discovery_population SET certified=true WHERE prefix=$1 AND partition_no=10', [
+      prefix,
+    ]);
+    expect(await coverage(target, ['review'])).toBe(true);
+    await pool.query('DELETE FROM search.discovery_population WHERE prefix=$1 AND partition_no=10', [prefix]);
+    time += 30_000;
+    expect(await coverage(target, ['review'])).toBe(false);
+  } finally {
+    await pool.query('DELETE FROM search.discovery_population WHERE prefix=$1', [prefix]);
+    await pool.end();
+  }
+});
 
 test('64 certified mixed Discovery homes distinguish changed native cuts before activation', async () => {
   const pool = createPool(process.env.DATABASE_URL!);

@@ -3,6 +3,19 @@ import { RELEASE_FORMAT, releaseDigest, type Release } from '@rezics/definitions
 import { compilePublicFilterConsumerCapture } from '../../src/search/public-filter-consumer.ts';
 import { parseText } from '../../src/search/text.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+
+test('maximum public page admits a bounded 200-candidate capture', () => {
+  const compile = (size: number, pageSize: number) =>
+    compilePublicFilterConsumerCapture(
+      { sort: 'name', size, pageSize, filterDocument: undefined, text: undefined },
+      { release: bundledRelease, digest: bundledDigest },
+    );
+  expect(compile(200, 100).capture.size).toBe(200);
+  expect(() => compile(201, 100)).toThrow(RangeError);
+  expect(compile(100, 1).capture.size).toBe(100);
+  expect(() => compile(101, 1)).toThrow(RangeError);
+});
 
 test('negative qualified alternatives retain qualifier keys independently of containing overflow properties', () => {
   const property = (name: string, qualifiers: string[] = []) => ({

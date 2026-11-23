@@ -1,12 +1,14 @@
 /* semantic.own-rows */
-WITH withdrawal AS (SELECT $5::jsonb AS proof), keys AS MATERIALIZED (
-  SELECT * FROM unnest($1::uuid[],$2::integer[]) k(id,home)
+WITH withdrawal AS (SELECT $5::jsonb AS proof), input AS (SELECT $1::uuid[] AS ids,$2::integer[] AS homes),
+keys AS MATERIALIZED (
+  SELECT k.* FROM input i CROSS JOIN LATERAL unnest(i.ids,i.homes) k(id,home)
+), baselines AS MATERIALIZED (
+  SELECT b.source_home,b.source_epoch,b.source_position FROM input i
+  CROSS JOIN LATERAL search.public_filter_original_homes(0,$3,$4,i.homes) b
 ), homes AS MATERIALIZED (
   SELECT k.home,n.owner_epoch,n.population_fenced,b.source_epoch,b.source_position
   FROM (SELECT DISTINCT home FROM keys) k
-  LEFT JOIN LATERAL (
-    SELECT b.source_epoch,b.source_position FROM search.public_filter_original_home(0,$3,$4,k.home) b LIMIT 1
-  ) b ON true
+  LEFT JOIN baselines b ON b.source_home=k.home
   LEFT JOIN LATERAL (
     SELECT n.owner_epoch,n.population_fenced FROM semantic.public_filter_privacy_head n WHERE n.partition_no=k.home LIMIT 1
   ) n ON true

@@ -1,9 +1,10 @@
-import { accessCheck } from './access-port.ts';
-import type { AccessCheck, Actor } from '../request/access.ts';
+import { accessCheck, accessRoot, prepareReadDecisions } from './access-port.ts';
+import type { AccessCheck, AccessClient, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { partitionReadClients } from '../database/read-snapshot.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import { subjectReadEligibility } from '../semantic/eligibility.ts';
+import { withReadConnection } from './read-connection.ts';
+import { subjectReadEligibility, subjectRevisionEligibility } from '../semantic/eligibility.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import type { FeedItem, FeedSubjectReactionKind, FeedSubjectReactions } from './feed-contract.ts';
 import { withReactionCountsAndCoverage, withViewerReactions, type ContentReadDependencies } from './reads.ts';
@@ -12,7 +13,6 @@ import identities from './feed-subject-reactions.sql';
 const kinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
 const isKind = (value: string): value is FeedSubjectReactionKind => kinds.some((kind) => kind === value);
 type SubjectItem = Extract<FeedItem, { destination: { kind: 'subject' } }>;
-type Identity = Readonly<{ id: string; type: string; securityRevision: string; redirect: string | null }>;
 export type FeedSubjectReactionComposition = Readonly<{
   /** Invoke after foreign hydration and before the page's final source witnesses.
    * Failure must rewind every represented lane to its exact input frontier. */
@@ -54,35 +54,55 @@ export async function prepareFeedSubjectReactions(
   const readerWitness = JSON.stringify(actor);
   let finished = false;
   const context = { pool: dependencies.pool, deadline };
-  const checks = new Map<string, AccessCheck>();
-  const groups = new Map<number, string[]>();
   const ids = [...selected.keys()];
-  for (const id of ids) {
-    const route = routeOf(id)!;
-    const home = partitionOf(route);
-    groups.set(home, [...(groups.get(home) ?? []), id]);
-  }
-  for (let offset = 0; offset < ids.length; offset += 4) {
-    const checked = await Promise.allSettled(
-      ids.slice(offset, offset + 4).map(async (id) => {
-        const route = routeOf(id)!;
-        const check = await accessCheck(
-          dependencies.access,
-          actor,
-          'subject:read',
-          {
-            route,
-            id,
-            eligibility: subjectReadEligibility({ route, id }),
-          },
-          context,
-        );
-        return { id, check };
-      }),
+  const routes = ids.map((id) => routeOf(id)!);
+  const parameters = { ids, routes };
+  const readRevisions = async (client: AccessClient) => {
+    const result = await client.query<(typeof identities)['~reylo']['element']>(
+      identities.sql,
+      identities.params.map((name) => parameters[name as keyof typeof parameters]),
     );
-    for (const result of checked) {
-      if (result.status === 'rejected') throw result.reason;
-      checks.set(result.value.id, result.value.check);
+    const observed = new Map<string, string>();
+    for (const row of result.rows) {
+      if (
+        typeof row.id !== 'string' ||
+        typeof row.type !== 'string' ||
+        typeof row.securityRevision !== 'string' ||
+        !selected.has(row.id) ||
+        observed.has(row.id)
+      )
+        throw new TypeError('Unexpected feed Subject identity');
+      if (row.redirect === null && row.type === selected.get(row.id)!.summary.type)
+        observed.set(row.id, row.securityRevision);
+    }
+    return observed;
+  };
+  const decisions =
+    dependencies.access.prepareReadDecisions && accessRoot(dependencies.access) === dependencies.access
+      ? await prepareReadDecisions(dependencies.access, { actor, actions: new Set(['subject:read']), context })
+      : undefined;
+  // Bind the public floor to its security revision before either publication snapshot.
+  const prepared = decisions
+    ? await withReadConnection(dependencies.pool, deadline, ({ client }) => readRevisions(client))
+    : undefined;
+  const checks = new Map<string, AccessCheck>();
+  if (!decisions) {
+    for (let offset = 0; offset < ids.length; offset += 4) {
+      const chunk = ids.slice(offset, offset + 4);
+      const settled = await Promise.allSettled(
+        chunk.map(async (id) => {
+          const route = routeOf(id)!;
+          const check = await accessCheck(
+            dependencies.access,
+            actor,
+            'subject:read',
+            { route, id, eligibility: subjectReadEligibility({ route, id }) },
+            context,
+          );
+          checks.set(id, check);
+        }),
+      );
+      for (const result of settled) if (result.status === 'rejected') throw result.reason;
     }
   }
   // Advice uses the writer's Global Context operand, never a Subject-local grant.
@@ -94,33 +114,18 @@ export async function prepareFeedSubjectReactions(
     withReadTransaction(
       dependencies.pool,
       async (client) => {
-        await partitionReadClients(client, [...groups.keys(), ...(advice ? [0] : [])]);
-        const observed = new Map<string, Identity>();
-        for (const [partition, ids] of groups) {
-          const parameters = { partition, ids, routes: ids.map((id) => routeOf(id)!) };
-          const result = await client.query<(typeof identities)['~reylo']['element']>(
-            identities.sql,
-            identities.params.map((name) => parameters[name as keyof typeof parameters]),
-          );
-          for (const row of result.rows) {
-            if (
-              typeof row.id !== 'string' ||
-              typeof row.type !== 'string' ||
-              typeof row.securityRevision !== 'string' ||
-              !ids.includes(row.id) ||
-              observed.has(row.id)
-            )
-              throw new TypeError('Unexpected feed Subject identity');
-            const item = selected.get(row.id)!;
-            if (row.redirect !== null || row.type !== item.summary.type || !(await checks.get(row.id)!(client)))
-              continue;
-            observed.set(row.id, {
-              id: row.id,
-              type: row.type,
-              securityRevision: row.securityRevision,
-              redirect: row.redirect,
-            });
-          }
+        await partitionReadClients(client, [...routes.map(partitionOf), ...(advice ? [0] : [])]);
+        const observed = await readRevisions(client);
+        if (decisions && prepared && observed.size) {
+          const current = await decisions.decide(client, {
+            ids: [...observed.keys()],
+            action: 'subject:read',
+            resourceType: 'semantic.subject',
+            eligibility: subjectRevisionEligibility(prepared, observed),
+          });
+          for (const id of observed.keys()) if (!current[id]?.allowed) observed.delete(id);
+        } else {
+          for (const id of observed.keys()) if (!(await checks.get(id)!(client))) observed.delete(id);
         }
         return { observed, allowed: advice ? await advice(client) : false };
       },
@@ -174,7 +179,7 @@ export async function prepareFeedSubjectReactions(
         const before = initial.observed.get(item.key.id);
         const after = final.observed.get(item.key.id);
         const projection = projections.get(item.key.id);
-        if (!before || !after || !projection || before.securityRevision !== after.securityRevision) return [];
+        if (before === undefined || after !== before || !projection) return [];
         const subjectReactions: FeedSubjectReactions = {
           ...projection,
           action:

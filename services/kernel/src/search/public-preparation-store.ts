@@ -10,7 +10,8 @@ import { decode, encode } from './public-filter-codec.ts';
 import type { PublicFilterQueriedObservation, PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
 
 export const PUBLIC_PREPARATION_WORKFLOW = 'search.publicPreparation';
-export type PopulationFrontier = {
+type Retry = { retry?: { reason: string; delayMs: number } };
+export type PopulationFrontier = Retry & {
   kind: 'population';
   key: string;
   generation: number;
@@ -24,7 +25,9 @@ export type PopulationFrontier = {
   phase: 'scan' | 'replay' | 'native' | 'activate';
   pending: { keys: string[]; after: { route: number; id: string } | null; complete: boolean; position: string } | null;
 };
-export type PreparationLocator = PopulationFrontier | { kind: 'repair'; key: string; job: PublicFilterConsumerJob };
+export type PreparationLocator =
+  | PopulationFrontier
+  | (Retry & { kind: 'repair'; key: string; job: PublicFilterConsumerJob });
 
 type CloseLocator = { kind: 'close'; key: string; observation: string };
 export type PreparationRecord = {
@@ -144,6 +147,76 @@ export async function readPublicClose(pool: Pool, locator: CloseLocator, deadlin
     : null;
 }
 
+/** Resolve exact expired serving custody. A completed unadopted abort has no remaining copies to close. */
+export async function readExpiredPreparedRepair(pool: Pool, job: PublicFilterConsumerJob, deadline: number) {
+  const match = /^(0|[1-9][0-9]{0,3}):(bootstrap:)?(.+)$/.exec(job.job);
+  if (!match) return;
+  const bootstrap = match[2] ? decodeURIComponent(match[3]!) : undefined;
+  if (match[1] === '0' && bootstrap && /^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(bootstrap)) {
+    const retired = await withBoundedReadConnection(
+      pool,
+      deadline,
+      (client) =>
+        client.query(
+          `SELECT FROM semantic.public_filter_bootstrap b
+       WHERE (b.partition_no,b.bootstrap)=(0,$1) AND semantic.public_filter_native_json(b.consumer::jsonb)=$2::jsonb
+         AND b.snapshot_kind='prepared'
+         AND b.state='aborted' AND b.queried IS NULL AND b.publication_job IS NULL AND b.coverage_publication IS NULL
+         AND b.publication_observation IS NULL AND b.publication_execution IS NULL
+         AND NOT EXISTS (SELECT FROM search.public_filter_registration r
+           WHERE r.partition_no=b.partition_no AND r.consumer_bootstrap=$3)`,
+          [bootstrap.slice(2), job.consumer, bootstrap],
+        ),
+      lifetimeOptions,
+    );
+    if (retired.rowCount === 1) return [];
+  }
+  const row = (
+    await withBoundedReadConnection(
+      pool,
+      deadline,
+      (client) =>
+        client.query<{
+          queried: string;
+          consumer_work: string;
+          bootstrap: string;
+        }>(
+          `SELECT o.queried,o.consumer_work,o.consumer_bootstrap AS bootstrap FROM search.public_filter_observation o
+     JOIN search.public_filter_prepared p ON (p.partition_no,p.registration,p.build,p.generation)=
+       (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
+     JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.queried)=(o.partition_no,o.observation)
+       AND b.bootstrap=split_part(o.consumer_bootstrap,':',2)::uuid
+     WHERE o.partition_no=$1 AND o.${bootstrap === undefined ? 'observation' : 'consumer_bootstrap'}=$2
+       AND o.expires_at<=$3 AND o.prepared_build=o.consumer_bootstrap AND o.consumer_work IS NOT NULL
+       AND p.population_job IS NULL AND b.publication_job IS NULL AND b.coverage_publication IS NULL
+       AND b.snapshot_kind='prepared' AND b.state IN ('adopted','aborting','aborted')`,
+          [Number(match[1]), bootstrap ?? job.job, Date.now()],
+        ),
+      lifetimeOptions,
+    )
+  ).rows[0];
+  if (!row) return;
+  const queried = decode<PublicFilterQueriedObservation>(row.queried);
+  const work = decode<{
+    bootstrap: { id: string };
+    adopted: boolean;
+    queried: PublicFilterQueriedObservation;
+    materializing: PublicFilterQueriedObservation | null;
+  }>(row.consumer_work);
+  if (
+    queried.snapshot.kind !== 'prepared' ||
+    queried.snapshot.build !== row.bootstrap ||
+    !work.adopted ||
+    work.bootstrap.id !== row.bootstrap ||
+    encode(queried) !== encode(work.queried) ||
+    encode(queried.consumer) !== encode(job.consumer)
+  )
+    return;
+  const input = work.materializing;
+  if (input && (input.snapshot.kind !== 'pit' || encode(input.consumer) !== encode(job.consumer))) return;
+  return input ? [input, queried] : [queried];
+}
+
 /** One scalar operational frontier. It never stores public rows, permissions, cuts or coverage. */
 export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefix: string) {
   // The sweep position is a scheduling hint. The native lease, revision and workflow remain authoritative.
@@ -220,7 +293,7 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
                JOIN ${DBOS_SCHEMA}.workflow_status w ON w.workflow_uuid=format($5,p.id,p.revision)
                JOIN ${DBOS_SCHEMA}.workflow_input i USING(workflow_uuid)
                WHERE (p.partition_no,p.prefix,p.kind,p.locator->>'key')=(0,$1,'repair',$2)
-                 AND p.locator=$3::jsonb AND p.lease_until=0 AND p.due_at<=$4 AND p.expires_at>$4
+                 AND (p.locator - 'retry')=$3::jsonb AND p.lease_until=0 AND p.due_at<=$4 AND p.expires_at>$4
                  AND w.name=$6 AND w.application_name=$7 AND w.queue_name=$8 AND w.status IN ('ENQUEUED','PENDING')
                  AND i.inputs::jsonb #>> '{json,0,id}'=p.id::text
                  AND i.inputs::jsonb #>> '{json,0,prefix}'=p.prefix

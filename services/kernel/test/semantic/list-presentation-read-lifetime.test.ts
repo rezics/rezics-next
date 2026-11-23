@@ -130,10 +130,11 @@ function fixture() {
     within,
     discardConnection,
     withConnection,
-    async readPartition(client: PoolClient, home: number) {
-      homes.push(home);
+    async readPartitions(client: PoolClient, page: number[]) {
+      homes.push(...page);
       clients.push(client);
-      return (await client.query('partition', [home])).rows[0];
+      const row = (await client.query('partition', [page])).rows[0];
+      return page.map((partitionNo) => ({ ...row, partitionNo }));
     },
     async activeRelease(client: PoolClient) {
       const result = await client.query('release');

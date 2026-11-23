@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { registerHistoryFamilyCoverage } from '../../src/history/adapters/family-coverage-work.ts';
+import type { WorkService } from '../../src/work/registry.ts';
 import { noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { newId, partitionOf, PARTITIONS } from '../../src/route/route.ts';
 import { HistoryRegistry, type HistoryBarrier, type HistoryFamilySource } from '../../src/history/contract/registry.ts';
@@ -133,6 +135,37 @@ async function noAck(barrier: HistoryBarrier) {
     ).rows,
   ).toHaveLength(0);
 }
+
+test('a quiet native family worker rediscovers an incomplete definition', async () => {
+  let start!: () => WorkService | Promise<WorkService>;
+  registerHistoryFamilyCoverage({
+    pool: f.db.pool,
+    history: registry,
+    addService(fn) {
+      start = fn;
+    },
+  });
+  const service = await start();
+  async function waitForAdmission() {
+    const until = performance.now() + 5000;
+    while (performance.now() < until) {
+      const { rows } = await f.db.admin.query<{ admission_complete: boolean }>(
+        "SELECT admission_complete FROM core.history_family_definition WHERE family='access'",
+      );
+      if (rows[0]?.admission_complete) return;
+      await Bun.sleep(10);
+    }
+    throw new Error('Family worker did not admit the definition');
+  }
+  try {
+    await waitForAdmission();
+    await Bun.sleep(300);
+    await f.db.admin.query("UPDATE core.history_family_definition SET admission_complete=false WHERE family='access'");
+    await waitForAdmission();
+  } finally {
+    await service.stop();
+  }
+});
 
 test('native sealed complete family history coverage issues exact opaque root-bound proof with account-home current verification and routing invalidation, while missing historical producer or receiving custody remains pending without a final ACK cycle', async () => {
   const barrier = await erase(await account());

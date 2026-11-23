@@ -21,8 +21,10 @@ current fixed journal cut; `completed_cut` records only a finished receiving pas
 hint in this same receiving partition. None is the original native event position or the current refresh's
 `native_position`. Original tuples/identities are retained in the staged journal page and Content's append-only
 journal; independent original partitions are never compared. Duplicate/reordered wakeups can only increase
-`requested` in their receiving partition. A fair pending keyset and fixed 4096-partition sweep recover missed
-wakeups and initialize new targets independently. Retained targets keep their own state.
+`requested` in their receiving partition. Each turn serves the next indexed pending partition first. When the pending set is empty,
+recovery compares up to 32 consecutive journal heads against the target's ready acknowledgements. A gap or unseen
+partition runs the ordinary receive immediately. A fully current range advances the durable cursor and waits two
+seconds before the next comparison. Retained targets keep their own state.
 
 Each step claims one partition for 30 seconds, releases the checkout, reads one native page with limit 1–100,
 and persists its fixed cut and exact original identities. Nonempty pages call `refreshReviewDiscoveryChanges`
@@ -65,7 +67,7 @@ Per-step work is C_seek(b+1)+C_refresh(b)+C_stage(b)+C_visible(b)+C_commit, plus
 metadata operations. Fair scheduling uses at most two pending index seeks over the fixed 4096 receiving partitions;
 claimed rows can require examining that finite domain. Source size does not widen the admitted page. Catching up
 N raw changes takes ceil(N/b) nonempty steps and at most one final cut step, independently per target/partition;
-a complete missed-wakeup sweep adds 4096 empty partition visits. Retries add their actual finite refresh/write
+a caught-up target uses 128 bounded range comparisons per complete missed-wakeup sweep. Retries add their actual finite refresh/write
 work, without advancing acknowledgement before visible settlement. Sparse rejection and currentness invalidation
 still consume their raw journal identities and keyed removals; there is no refill loop.
 

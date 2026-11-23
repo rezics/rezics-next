@@ -22,21 +22,25 @@ async function append(partition: number): Promise<void> {
   const client = await admin.connect();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query<{ epoch: number; position: string }>(
-      'UPDATE core.partition SET position = position + 1 WHERE partition_no = $1 RETURNING epoch, position::text',
-      [partition],
-    );
-    const { epoch, position } = rows[0]!;
-    const id = crypto.randomUUID();
-    await client.query(
-      `INSERT INTO core.outbox (partition_no, position, event_seq, event_count, epoch, id, type, subject, data)
-       VALUES ($1, $2, 0, 1, $3, $4, $5, $6, $7)`,
-      [partition, position, epoch, Bun.randomUUIDv7(), CREATED, id, JSON.stringify({ id })],
-    );
+    await appendInTransaction(client, partition);
     await client.query('COMMIT');
   } finally {
     client.release();
   }
+}
+
+async function appendInTransaction(client: pg.PoolClient, partition: number): Promise<void> {
+  const { rows } = await client.query<{ epoch: number; position: string }>(
+    'UPDATE core.partition SET position = position + 1 WHERE partition_no = $1 RETURNING epoch, position::text',
+    [partition],
+  );
+  const { epoch, position } = rows[0]!;
+  const id = crypto.randomUUID();
+  await client.query(
+    `INSERT INTO core.outbox (partition_no, position, event_seq, event_count, epoch, id, type, subject, data)
+       VALUES ($1, $2, 0, 1, $3, $4, $5, $6, $7)`,
+    [partition, position, epoch, Bun.randomUUIDv7(), CREATED, id, JSON.stringify({ id })],
+  );
 }
 
 /** A consumer that starts at every partition's head, so only envelopes appended later are ahead of it. */
@@ -100,6 +104,33 @@ test('discovery rechecks pending homes and recovers a covered checkpoint after r
   expect(await pending()).toEqual([]);
   await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [consumer, home]);
   expect(await pending()).toEqual([home]);
+});
+
+test('discovery observes a late lower transaction ID and ignores a rolled back write', async () => {
+  const lateHome = 974;
+  const immediateHome = 976;
+  const consumer = await consumerAtHead();
+  const scan = createRelayDiscovery(pool);
+  const pending = async () => (await scan([consumer])).get(consumer)!.map((row) => row.partition_no);
+  const writer = await admin.connect();
+  try {
+    await writer.query('BEGIN');
+    await writer.query('SELECT pg_current_xact_id()');
+    await writer.query('SAVEPOINT append_event');
+    await appendInTransaction(writer, lateHome);
+    expect(await pending()).toEqual([]);
+    await append(immediateHome);
+    expect(await pending()).toEqual([immediateHome]);
+    await writer.query('COMMIT');
+    expect((await pending()).sort()).toEqual([lateHome, immediateHome]);
+    await writer.query('BEGIN');
+    await appendInTransaction(writer, lateHome - 1);
+    await writer.query('ROLLBACK');
+    expect((await pending()).sort()).toEqual([lateHome, immediateHome]);
+  } finally {
+    await writer.query('ROLLBACK');
+    writer.release();
+  }
 });
 
 test('a relay starts the partition with the oldest pending envelope first, not the lowest partition number', async () => {

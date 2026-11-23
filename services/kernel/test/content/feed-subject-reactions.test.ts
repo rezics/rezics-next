@@ -1,3 +1,4 @@
+import { deriveAccess } from '../../src/access/derived-access.ts';
 import { expect, test } from 'bun:test';
 import { AuthenticationError } from '../../src/request/authentication-error.ts';
 import { type Actor } from '../../src/request/access.ts';
@@ -5,6 +6,7 @@ import type { FeedItem } from '../../src/content/feed-contract.ts';
 import { prepareFeedSubjectReactions } from '../../src/content/feed-subject-reactions.ts';
 import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import counts from '../../src/content/reaction-count-page.sql';
+import identities from '../../src/content/feed-subject-reactions.sql';
 import { routeOf } from '../../src/route/route.ts';
 import { observeSql } from './support/sql-observer.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
@@ -159,40 +161,89 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
   }
 }, 120_000);
 
+async function nativeSubjectPage(world: Awaited<ReturnType<typeof createReactionRelayBase>>, labels: string[]) {
+  const dependencies = {
+    clock: () => new Date(),
+    pool: world.system.database.pool,
+    access: world.system.access,
+    tokens: world.system.tokenKeys,
+  };
+  const actor = world.system.actors.other.actor;
+  const ids: string[] = [];
+  for (const label of labels) {
+    const created = await world.command<{ subject: { id: string } }>('POST', '/v1/subjects', {
+      type: 'schema:Book',
+      labels: { en: label },
+    });
+    ids.push(created.subject.id);
+  }
+  const summaries = await readSubjectSummaries(
+    { ...dependencies, routeKey: world.system.routeKey, actor, deadline: Date.now() + 30_000 },
+    ids,
+    { languages: ['en'] },
+  );
+  const rows: FeedItem[] = ids.map((id) => {
+    const summary = summaries.get(id)!;
+    return {
+      id: `following:${id}`,
+      source: 'following',
+      occurredAt: null,
+      key: { owner: 'semantic', kind: summary.type, route: routeOf(id)!, id },
+      summary,
+      destination: { kind: 'subject', id, title: summary.label?.value ?? null },
+    };
+  });
+  return { dependencies, actor, rows, ids };
+}
+
+test('mixed-home Subject cards use a fixed number of identity and count queries and drop changed revisions', async () => {
+  const world = await createReactionRelayBase();
+  try {
+    const { dependencies, rows, ids } = await nativeSubjectPage(world, ['One batch key', 'Another batch key']);
+    const trace = observeSql(dependencies.pool);
+    try {
+      for (const page of [rows.slice(0, 1), rows]) {
+        const start = trace.records.length;
+        const read = await prepareFeedSubjectReactions(dependencies, { kind: 'anonymous' }, page, Date.now() + 30_000);
+        expect(await read.finish()).toHaveLength(page.length);
+        const statements = trace.records.slice(start);
+        expect(statements.filter((record) => record.statement === identities.sql)).toHaveLength(3);
+        expect(statements.filter((record) => record.statement === counts.sql)).toHaveLength(1);
+      }
+    } finally {
+      await trace.close();
+    }
+    const restricted = deriveAccess(dependencies.access, {
+      authorize(client, actor, action, resource, evidence, time) {
+        if (resource.id === ids[0]) return Promise.resolve(false);
+        return dependencies.access.authorize(client, actor, action, resource, evidence, time);
+      },
+    });
+    const adapted = await prepareFeedSubjectReactions(
+      { ...dependencies, access: restricted },
+      { kind: 'anonymous' },
+      rows,
+      Date.now() + 30_000,
+    );
+    expect((await adapted.finish()).map((item) => item.key.id)).toEqual([ids[1]!]);
+    const pending = await prepareFeedSubjectReactions(dependencies, { kind: 'anonymous' }, rows, Date.now() + 30_000);
+    await dependencies.pool.query(
+      'UPDATE semantic.subject SET security_revision = security_revision + 1 WHERE route = $1 AND subject_id = $2',
+      [routeOf(ids[0]!), ids[0]],
+    );
+    expect((await pending.finish()).map((item) => item.key.id)).toEqual([ids[1]!]);
+  } finally {
+    await world.system.close();
+  }
+}, 120_000);
+
 test('final native identity and account checks retire merged cards and suspended callers', async () => {
   const world = await createReactionRelayBase();
   try {
-    const dependencies = {
-      clock: () => new Date(),
-      pool: world.system.database.pool,
-      access: world.system.access,
-      tokens: world.system.tokenKeys,
-    };
-    const actor = world.system.actors.other.actor;
-    const ids: string[] = [];
-    for (const label of ['Original Home subject', 'Surviving Home subject']) {
-      const created = await world.command<{ subject: { id: string } }>('POST', '/v1/subjects', {
-        type: 'schema:Book',
-        labels: { en: label },
-      });
-      ids.push(created.subject.id);
-    }
-    const summaries = await readSubjectSummaries(
-      { ...dependencies, routeKey: world.system.routeKey, actor, deadline: Date.now() + 30_000 },
-      ids,
-      { languages: ['en'] },
-    );
-    const rows: FeedItem[] = ids.map((id) => {
-      const summary = summaries.get(id)!;
-      return {
-        id: `following:${id}`,
-        source: 'following',
-        occurredAt: null,
-        key: { owner: 'semantic', kind: summary.type, route: routeOf(id)!, id },
-        summary,
-        destination: { kind: 'subject', id, title: summary.label?.value ?? null },
-      };
-    });
+    const { dependencies, actor, rows, ids } = await nativeSubjectPage(world, [
+      'Original Home subject',
+      'Surviving Home subject',
+    ]);
     const pending = await prepareFeedSubjectReactions(dependencies, actor, rows, Date.now() + 30_000);
     const merged = await world.command<{ redirected: string; survivor: string }>(
       'POST',

@@ -9,7 +9,7 @@ type ContentReviewApi = Pick<
 >;
 type ContentReviewChangeApi = Pick<
   typeof import('../content/review-discovery-changes.ts'),
-  'readReviewDiscoveryChanges' | 'refreshReviewDiscoveryChanges'
+  'readReviewDiscoveryChanges' | 'readReviewDiscoveryJournalHeads' | 'refreshReviewDiscoveryChanges'
 >;
 type CommunitySpaceApi = Pick<
   typeof import('../community/space-discovery.ts'),

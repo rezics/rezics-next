@@ -107,6 +107,18 @@ rejected rows, duplicate identities, replayed candidates and empty lookahead; re
 The existing current-candidate and owner-hydration bounds apply within those same raw windows. The response retains at
 most `H = L` complete mixed hits, eight kind rows and one existing hit cursor plus the independent kind cursor.
 
+For a window whose Subject predicates use only kind, type and ordinary text, Semantic reads the exact routed
+Subject headers, terms and adopted text/language statements in one bounded snapshot per database. The Book
+catalogue uses the same projection when it requests descriptions or runs ordinary text disclosure. Each call
+accepts at most 256 candidate keys. Read work follows those keys and their admitted current values, with no
+population traversal. A wider or relational text definition uses the complete Source path. For a serving PIT with ordinary text and no filter or a kind filter, the
+retained consumer checks original/terminal identities and revisions in one read-only Subject batch.
+Search checks the text predicate against current public values using the queried generation's analyzer.
+A separate snapshot rechecks the selected Subject anchors after hydration. It compares the original per-home position and the exact
+type, visibility, redirect and security revision without repeating term, statement or rating projection.
+The [native growth check](../../test/semantic/growth-search-source-current-visit.test.ts) compares projected rows
+against the complete reader as unrelated Subjects grow.
+
 Enrichment receives `S <= H` Subject identities. Search passes the ordered **raw** list, including duplicates, to
 `readListPresentationFacts` once for display and once immediately before Search's final guard. Each call admits at
 most 100 raw originals, and its own complete mapping, original/terminal, selected fact, provenance, consent, account,

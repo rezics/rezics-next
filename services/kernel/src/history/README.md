@@ -158,6 +158,12 @@ requested deadline before charging the cumulative native balance. A copied, malf
 exhausted Source context refuses. It never creates a replacement frame or refunds work after a failed attempt,
 rollback or repeated call. The separate Library balance is untouched.
 
+Native History services drain runnable work at 25 ms intervals and recheck quiet inventories after 250 ms.
+Family coverage checks for incomplete definitions, due scans and stale domain generations before entering its
+claim transactions. Context provenance seeks the next pending home in its native delivery index, wrapping to
+the first pending home when it reaches the end. An unresolved page stays durable while that home waits two
+seconds before redrive. Record purges and selected History originals retain their native admission checks.
+
 The independent History/Work entry is `history/work.ts:advanceSelectedHistoryOriginal` from
 `access/shared-history-work.ts`. It admits the actual selected `core.preference_history_job` phase and scan/verify
 cursors through a released native command. The command's real transaction identity, immutable account barrier,

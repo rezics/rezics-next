@@ -19,14 +19,22 @@ import type {
 import type { ContextRecord } from './context.ts';
 import { fencedIds, fenceKey, withoutFencedEntries, type CandidateSource } from './fences.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
+import { accessRoot } from '../access/derived-access.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionReadClient, partitionReadClients } from '../database/pool.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartitions, readPartition } from '../partition/partition.ts';
-import { accessCheck, type Access, type AccessCheck, type AccessClient, type Actor } from '../request/access.ts';
-import { relatedReadEligibility } from './eligibility.ts';
+import {
+  accessCheck,
+  prepareReadDecisions,
+  type Access,
+  type AccessCheck,
+  type AccessClient,
+  type Actor,
+} from '../request/access.ts';
+import { relatedReadDecisionEligibility, relatedReadEligibility } from './eligibility.ts';
 import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Item, type Statement } from './item.ts';
 import { propertySlotViews, slotId, slotView } from './slots.ts';
 import { chooseLabel } from './language.ts';
@@ -248,6 +256,35 @@ export type SubjectSummaryBatchAuthorizer = (
   client: AccessClient,
   ids: readonly string[],
 ) => Promise<ReadonlyMap<string, boolean>>;
+
+export async function prepareSummaryDecisions(deps: {
+  access: Access;
+  actor: Actor;
+  pool: Pool;
+  deadline: number;
+}): Promise<SubjectSummaryBatchAuthorizer> {
+  const { access, actor, pool, deadline } = deps;
+  const decisions = await prepareReadDecisions(access, {
+    actor,
+    actions: new Set(['subject:read']),
+    context: { pool, deadline },
+  });
+  const eligibility = relatedReadDecisionEligibility();
+  return async (client, ids) => {
+    const allowed = new Map<string, boolean>();
+    for (let offset = 0; offset < ids.length; offset += 200) {
+      const batch = ids.slice(offset, offset + 200);
+      const read = await decisions.decide(client, {
+        action: 'subject:read',
+        resourceType: 'semantic.subject',
+        ids: batch,
+        eligibility,
+      });
+      for (const id of batch) allowed.set(id, read[id]?.allowed === true);
+    }
+    return allowed;
+  };
+}
 type SummarySources = readonly Readonly<{ partition: number; epoch: number; position: bigint }>[];
 export type SummaryCoverState = 'available' | 'absent' | 'concealed';
 export type SummaryObservationOptions = {
@@ -520,14 +557,18 @@ async function readSummaryBatch(
   const deadline = deps.deadline ?? deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
   const authorize =
     'access' in deps
-      ? summaryAuthorization(async (id, batch) =>
-          accessCheck(
-            deps.access,
-            deps.actor,
-            'subject:read',
-            { route: routeOf(id)!, id, eligibility: relatedReadEligibility({ route: routeOf(id)!, id }, batch) },
-            { pool: deps.pool, deadline, ...(deps.work ? { work: deps.work } : {}) },
-          ),
+      ? summaryAuthorization(
+          async (id, batch) =>
+            accessCheck(
+              deps.access,
+              deps.actor,
+              'subject:read',
+              { route: routeOf(id)!, id, eligibility: relatedReadEligibility({ route: routeOf(id)!, id }, batch) },
+              { pool: deps.pool, deadline, ...(deps.work ? { work: deps.work } : {}) },
+            ),
+          deps.access.prepareReadDecisions && !deps.work && accessRoot(deps.access) === deps.access
+            ? () => prepareSummaryDecisions({ pool: deps.pool, access: deps.access, actor: deps.actor, deadline })
+            : undefined,
         )
       : deps.authorize;
   const prepare = preparations.get(authorize);

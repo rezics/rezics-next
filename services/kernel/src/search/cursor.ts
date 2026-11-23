@@ -6,6 +6,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { PublicFilterConsumerJob, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import type { SearchConsumedWindow, SearchFrontier, SearchWindowWork } from './useful-page.ts';
 import type { RatingCursorContext } from './rating-cursor.ts';
+import type { TypeCollectionRankContinuation } from './type-collection-rank.ts';
 
 export type SearchCursorBinding = { operation: string; request: unknown; principal: string };
 export type SearchSortValue = string | number | null;
@@ -162,6 +163,61 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 function nonempty(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
+}
+
+const TYPE_COLLECTION_RANK_PREFIX = 'type-collection-rank-v1';
+
+export function encodeTypeCollectionRankCursor(
+  ring: KeyRing,
+  binding: SearchCursorBinding,
+  generation: number,
+  continuation: TypeCollectionRankContinuation,
+  release: string,
+  now: number,
+): Promise<string> {
+  return encodeSearchCursor(
+    ring,
+    binding,
+    { generation, after: [TYPE_COLLECTION_RANK_PREFIX, JSON.stringify({ ...continuation, release })] },
+    now,
+  );
+}
+
+export function typeCollectionRankContinuation(
+  after: readonly SearchSortValue[],
+): (TypeCollectionRankContinuation & Readonly<{ release: string }>) | null {
+  if (after.length !== 2 || after[0] !== TYPE_COLLECTION_RANK_PREFIX || typeof after[1] !== 'string') return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(after[1]);
+  } catch {
+    return null;
+  }
+  if (!record(value) || !nonempty(value.release) || !record(value.cut) || !Array.isArray(value.after)) return null;
+  const { physicalTarget, incarnation, types } = value.cut;
+  const [count, name, subject] = value.after;
+  if (
+    !nonempty(physicalTarget) ||
+    !nonempty(incarnation) ||
+    !Array.isArray(types) ||
+    types.length < 1 ||
+    types.length > 2 ||
+    types.some(
+      (item) =>
+        !record(item) ||
+        !nonempty(item.type) ||
+        typeof item.revision !== 'string' ||
+        !/^[1-9]\d{0,18}$/.test(item.revision),
+    ) ||
+    value.after.length !== 3 ||
+    !Number.isSafeInteger(count) ||
+    count < 0 ||
+    count > 2147483647 ||
+    (name !== null && typeof name !== 'string') ||
+    !nonempty(subject)
+  )
+    return null;
+  return { cut: { physicalTarget, incarnation, types }, after: [count, name, subject], release: value.release };
 }
 
 export function retainedSearchContinuation(after: readonly SearchSortValue[]): RetainedSearchContinuation | null {

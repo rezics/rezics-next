@@ -577,8 +577,10 @@ const worker = {
 export default {
   scheduled,
   async fetch(request: Request) {
-    const response = await worker.fetch(request);
     const path = new URL(request.url).pathname;
+    if (import.meta.env.DEV && path === '/_local/health' && request.method === 'GET')
+      return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+    const response = await worker.fetch(request);
     if (!path.startsWith('/auth/') && !path.startsWith('/_serverFn/')) return response;
     const headers = new Headers(response.headers);
     headers.set('X-Robots-Tag', 'noindex');

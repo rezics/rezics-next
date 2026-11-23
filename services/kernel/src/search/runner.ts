@@ -11,6 +11,7 @@ import {
 } from './account-discovery.ts';
 import {
   advanceDiscovery,
+  createDiscoveryActiveCoverage,
   discoveryGenerations,
   discoveryConsumer,
   DiscoveryProducerCoverageError,
@@ -54,6 +55,7 @@ import {
 } from './indices.ts';
 import { createSubjectIndexer } from './indexer.ts';
 import { createSearchWriterGuard } from './writer-guard.ts';
+import { advanceTypeCollectionRank } from './type-collection-rank-publication.ts';
 import type { SubjectListingSource, SubjectSource } from './source.ts';
 import type { DiscoveryProducerEntry } from './index.ts';
 
@@ -306,7 +308,19 @@ export async function startSearchIndexing(options: {
       }
 
       // Native retained-copy custody must drain before default retirement can delete an exact target.
-      if (options.publicPreparation) return;
+      if (options.publicPreparation) {
+        if (!paused && state.active !== null)
+          await turn.call(() =>
+            advanceTypeCollectionRank({
+              pool: options.pool,
+              search,
+              prefix: options.prefix,
+              generation: state.active!,
+              deadline: Math.min(turn.deadline, Date.now() + 2500),
+            }),
+          );
+        return;
+      }
       for (const generation of pendingRetirements) {
         if (stopped) return;
         try {
@@ -452,6 +466,7 @@ export function startDiscoveryIndexing(options: {
     relay: ReturnType<typeof startRelays>;
   };
   let installation: Installation | undefined;
+  const activeCoverage = createDiscoveryActiveCoverage(options.pool);
   let homePreparation: { allocation: string; next: number } | undefined;
   let lastRetirement = 0;
   let stopped = false,
@@ -502,6 +517,7 @@ export function startDiscoveryIndexing(options: {
         ...options,
         search,
         registry,
+        activeCoverage,
         requiredKinds: options.requiredKinds ?? Object.keys(metadataProducers ?? {}),
         ...(metadataProducers ? { metadataProducers } : {}),
         ...(ownerAdapters ? { capabilityWitnesses: ownerAdapters.capabilityWitnesses } : {}),

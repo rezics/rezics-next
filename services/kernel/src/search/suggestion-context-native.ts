@@ -150,7 +150,7 @@ export function createNativeSuggestionWorkContextReader(input: {
   routeKey: Uint8Array;
 }): SuggestionWorkContextReader {
   return async ({ subjectIds, languages, deadline }) => {
-    const dependencies = { ...input, deadline };
+    const dependencies = { ...input, deadline, coLocatedHomes: true as const };
     // Keep each Definitions snapshot separate from the projection's owner reads.
     const readCurrentRelease = () => activeRelease(input.pool, undefined, deadline);
     const initialRelease = await readCurrentRelease();

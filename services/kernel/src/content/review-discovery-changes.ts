@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { CommandUnavailableError } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { withReadTransaction } from '../semantic/read.ts';
@@ -32,6 +32,18 @@ export type ReviewDiscoveryRefresh = Readonly<{
   reviews: readonly IndexedReview[];
   removed: readonly string[];
 }>;
+
+/** Recovery scheduling hint. An actual receive revalidates the partition and journal cut. */
+export async function readReviewDiscoveryJournalHeads(client: PoolClient, first: number, end: number) {
+  if (!Number.isInteger(first) || !Number.isInteger(end) || first < 0 || end > 4096 || end <= first || end - first > 32)
+    throw new RangeError('Invalid review journal head range');
+  const result = await client.query<{ partition: number; position: string }>(
+    `SELECT route/16 AS partition, position::text FROM content.review_discovery_frontier
+     WHERE route >= $1 AND route < $2`,
+    [first * 16, end * 16],
+  );
+  return new Map(result.rows.map((row) => [row.partition, BigInt(row.position)]));
+}
 
 /** Exact sparse identity journal. This is not another native population page or census.
  * A complete page proves receiving progress only, not that upstream effects are drained. */

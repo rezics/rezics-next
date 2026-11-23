@@ -1,3 +1,4 @@
+import { retainTypeCollectionRankActions, TypeCollectionRankReadbackRequired } from './type-collection-rank-intake.ts';
 import { createHash } from 'node:crypto';
 import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
 import type { Pool } from 'pg';
@@ -2165,24 +2166,29 @@ export function createSearchWriterGuard(options: {
       );
       return true;
     }
-    const proveReceiptlessDispatches = async (includeLegacy: boolean) => {
+    const recoverVisibleActions = async (includeLegacy: boolean) => {
       const dispatched = await withReadTransaction(options.pool, async (tx) => {
         const owner = await readPartition(tx, partition);
         if (!owner || owner.writeState !== 'active') return [];
-        const { rows } = await tx.query<RelayDispatch>(
+        const { rows } = await tx.query<RelayDispatch & { relay_receipt: string | null }>(
           `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
-                  writer_position::text,relay_intent,source_position::text
+                  writer_position::text,relay_intent,source_position::text,relay_receipt
            FROM search.identity_writer
            WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3 AND owner_epoch=$4
              AND original_id=ANY($5::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
-             AND relay_receipt IS NULL AND relay_rejected_action IS NULL
-             AND (relay_intent IS NOT NULL OR ($6 AND repair_locator IS NULL))
+             AND relay_rejected_action IS NULL AND (
+               (relay_receipt IS NULL AND (relay_intent IS NOT NULL OR ($6 AND repair_locator IS NULL)))
+               OR (relay_receipt IS NOT NULL AND relay_receipt::jsonb->>'op'='index' AND EXISTS (
+                 SELECT FROM search.type_collection_rank_build WHERE (partition_no,physical_target,incarnation)=(0,$2,$3)
+                   AND phase IN ('backfill','ready')
+               ))
+             )
            ORDER BY original_id`,
           [partition, options.index, incarnation, owner.epoch, ids, includeLegacy],
         );
         return rows;
       });
-      const legacy = dispatched.filter((row) => row.relay_intent === null);
+      const legacy = dispatched.filter((row) => row.relay_intent === null && row.relay_receipt === null);
       const expected = new Map<string, string>();
       if (legacy.length) {
         // Older rows have no intent. Their enrollment point is the only recoverable version:
@@ -2204,17 +2210,37 @@ export function createSearchWriterGuard(options: {
         }
       }
       for (const row of dispatched) {
-        if (row.relay_intent === null) continue;
+        if (row.relay_intent === null) {
+          if (row.relay_receipt !== null) {
+            const { op, version, bulk } = JSON.parse(row.relay_receipt);
+            if (op !== 'index' || typeof version !== 'string' || !/^[1-9]\d{0,15}$/.test(version)) throw pending;
+            validateIndexWriteReceipt(bulk, options.index, [{ op, id: row.original_id, version: BigInt(version) }]);
+            expected.set(row.original_id, version);
+          }
+          continue;
+        }
         if (!/^[1-9]\d{0,15}:[a-f0-9]{64}$/.test(row.relay_intent)) throw pending;
         expected.set(row.original_id, row.relay_intent);
       }
-      if (expected.size) await proveSubjectRelayDispatch(options.search, options.index, expected);
-      return new Map(dispatched.map((row) => [row.original_id, { row, intent: expected.get(row.original_id)! }]));
+      const actions = expected.size
+        ? await proveSubjectRelayDispatch(options.search, options.index, expected)
+        : new Map<string, IndexAction>();
+      return new Map(
+        dispatched.map(({ relay_receipt, ...row }) => [
+          row.original_id,
+          { row, retained: relay_receipt, action: actions.get(row.original_id)! },
+        ]),
+      );
     };
-    const settleRelay = async (ownToken: string | null, includeLegacy = true) => {
+    const settleRelay = async (
+      ownToken: string | null,
+      includeLegacy = true,
+      submitted: readonly IndexAction[] = [],
+    ) => {
+      const ownActions = new Map(submitted.map((action) => [action.id, action]));
       const proven = ownToken
-        ? new Map<string, { row: RelayDispatch; intent: string }>()
-        : await proveReceiptlessDispatches(includeLegacy);
+        ? new Map<string, { row: RelayDispatch; retained: string | null; action: IndexAction }>()
+        : await recoverVisibleActions(includeLegacy);
       // First prove the original allocation is still addressed by the retained write alias.
       await checkAllocation();
       const result = await runCommand(options.pool, commandOptions, async (tx, context) => {
@@ -2245,7 +2271,12 @@ export function createSearchWriterGuard(options: {
         if (ownToken && rows.length !== ids.length) throw unavailable('Search relay lost its original bulk receipt');
         if (!rows.length) return noEffect(false);
         const attempts = new Map<string, { txId: string; position: string; version: string; ids: string[] }>();
+        const actions: IndexAction[] = [];
         for (const { relay_receipt: retained, ...row } of rows) {
+          const proof = proven.get(row.original_id);
+          if (proof && (proof.retained !== retained || !isDeepStrictEqual(row, proof.row)))
+            throw unavailable('Search relay dispatch changed after visibility proof');
+          let action = ownActions.get(row.original_id) ?? proof?.action;
           let version: string;
           if (retained !== null) {
             const { op, version: received, bulk } = JSON.parse(retained);
@@ -2256,13 +2287,20 @@ export function createSearchWriterGuard(options: {
             )
               throw unavailable('Search relay receipt has an invalid action');
             version = received;
+            if (op === 'delete') action = { op: 'delete', id: row.original_id, version: BigInt(version) };
+            if (
+              action &&
+              (action.op !== op ||
+                action.version !== BigInt(version) ||
+                (row.relay_intent !== null && subjectRelayIntent(action) !== row.relay_intent))
+            )
+              throw unavailable('Search relay receipt conflicts with its visible action');
             validateIndexWriteReceipt(bulk, options.index, [{ op, id: row.original_id, version: BigInt(version) }]);
           } else {
-            const proof = proven.get(row.original_id);
-            if (!proof || !isDeepStrictEqual(row, proof.row))
-              throw unavailable('Search relay dispatch changed after visibility proof');
-            version = proof.intent.split(':', 1)[0]!;
+            if (!proof) throw unavailable('Search relay dispatch lacks visibility proof');
+            version = String(proof.action.version);
           }
+          if (action) actions.push(action);
           const source = BigInt(version);
           if (source < BigInt(row.writer_position) || source >= completion.position)
             throw unavailable('Search relay dispatch has an invalid Source version');
@@ -2301,6 +2339,14 @@ export function createSearchWriterGuard(options: {
           if (settled.rowCount !== attempt.ids.length)
             throw unavailable('Search relay dispatch changed before settlement');
         }
+        await retainTypeCollectionRankActions(
+          tx,
+          options.index,
+          incarnation,
+          completion.epoch,
+          actions,
+          actions.length !== rows.length,
+        );
         return { value: true, events: changed() };
       });
       return result.value;
@@ -2310,6 +2356,7 @@ export function createSearchWriterGuard(options: {
       try {
         return await settleRelay(null, includeLegacy);
       } catch (error) {
+        if (error instanceof TypeCollectionRankReadbackRequired) return settleRelay(null, includeLegacy);
         if (!(error instanceof SubjectRelayProofPending) || !(await retryReceiptlessIndex())) throw error;
         return settleRelay(null, includeLegacy);
       }
@@ -2562,6 +2609,7 @@ export function createSearchWriterGuard(options: {
         value,
       ]);
       if (saved.rowCount !== 1) throw unavailable('Search writer lost its original bulk receipt');
+      await retainTypeCollectionRankActions(tx, options.index, source.incarnation, own.epoch, [action]);
       return bytes;
     },
     adoptGenerationPublicationBarrier: inspect,
@@ -2877,6 +2925,7 @@ export function createSearchWriterGuard(options: {
           action.version.toString(),
         ]);
         if (settled.rowCount !== 1) throw unavailable('Repair writer changed at final fence');
+        await retainTypeCollectionRankActions(tx, options.index, physical.incarnation, completion.epoch, [action]);
         await tx.query(
           `UPDATE search.identity_writer SET repair_receipt=$4
           WHERE partition_no=$1 AND physical_target=$2 AND original_id=$3 AND repair_locator=$5`,
@@ -2964,6 +3013,7 @@ export function createSearchWriterGuard(options: {
       const receipt = enrollment.value;
       let mayCancel = true;
       let sourcePosition: bigint | null = null;
+      let visibleActions: readonly IndexAction[] = [];
       let renewedEffect: { action: IndexAction; bulk: unknown } | undefined;
       const release = async () => {
         await runCommand(options.pool, commandOptions, async (tx, context) => {
@@ -2994,6 +3044,8 @@ export function createSearchWriterGuard(options: {
               )
             : await tx.query(settle.sql, [...custody, sourcePosition?.toString() ?? null]);
           if (result.rowCount !== ids.length) throw unavailable('Search writer enrollment changed before custody');
+          if (sourcePosition !== null)
+            await retainTypeCollectionRankActions(tx, options.index, incarnation, completion.epoch, visibleActions);
           if (renewal && renewedEffect) {
             const fresh: SearchRepairWriterReceipt = {
               ...renewal.input.receipt,
@@ -3059,12 +3111,13 @@ export function createSearchWriterGuard(options: {
             : options.search;
         if (relay) {
           await submit(token, receipt, actions, transport);
-          await settleRelay(token);
+          await settleRelay(token, true, actions);
           return;
         }
         await writeIndexActions(transport, options.index, actions, { rejectConflicts: true, writeAlias });
         await checkAllocation();
         sourcePosition = position;
+        visibleActions = actions;
         if (renewal) renewedEffect = { action: actions[0]!, bulk };
       } catch (error) {
         // No engine mutation was invoked on this branch. A failed release still retains native custody.

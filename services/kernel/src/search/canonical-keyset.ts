@@ -52,7 +52,9 @@ export async function readSearchIdentityMappings(
   const mappings: SearchIdentityMapping[] = [];
   for (let offset = 0; offset < originals.length; offset += MAPPING_PAGE)
     mappings.push(
-      ...(await readIdentityMappings(pool, originals.slice(offset, offset + MAPPING_PAGE))).map(searchIdentityMapping),
+      ...(
+        await readIdentityMappings(pool, originals.slice(offset, offset + MAPPING_PAGE), { coLocatedHomes: true })
+      ).map(searchIdentityMapping),
     );
   return mappings;
 }

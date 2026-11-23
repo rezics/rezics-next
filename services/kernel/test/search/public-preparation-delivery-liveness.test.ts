@@ -210,6 +210,33 @@ test('due discovery schedules a legacy maintenance repair on workflows under the
   expect(await store.claim(id, revision, Date.now() + 30_000)).toBeNull();
 });
 
+test('a restarted repair backs off unchanged results and resumes bounded work immediately on progress', async () => {
+  const owner = prefix();
+  const store = createPublicPreparationStore(pool, work, owner);
+  const job = repairJob();
+  const id = track(await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 60_000));
+  const stalled: DefaultPublicFilterRuntime['repair'] = async () => ({
+    status: 'unready',
+    reason: 'source_pending',
+    cost,
+  });
+  for (const delayMs of [1000, 2000]) {
+    const runtime = preparation(owner, stalled);
+    await runtime.run(id, (await read(owner, id))!.revision);
+    await runtime.stop();
+    const record = (await read(owner, id))!;
+    expect(record.locator.retry).toEqual({ reason: 'source_pending', delayMs });
+    expect(Number(record.due_at)).toBeGreaterThan(Date.now());
+    await pool.query('UPDATE search.public_preparation SET due_at=0 WHERE partition_no=0 AND id=$1', [id]);
+  }
+  let pages = 0;
+  const resumed = preparation(owner, async () => ({ status: ++pages === 3 ? 'settled' : 'progress', job, cost }));
+  await resumed.run(id, (await read(owner, id))!.revision);
+  await resumed.stop();
+  expect(pages).toBe(3);
+  expect(await read(owner, id)).toBeNull();
+});
+
 test('a retired physical generation ends the retained repair delivery', async () => {
   const owner = prefix();
   const store = createPublicPreparationStore(pool, work, owner);

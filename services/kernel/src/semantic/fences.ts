@@ -4,11 +4,11 @@ import type { Pool, PoolClient } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
 import type { ContentImportedFieldGroup, ContentQueryClient } from './contract/domain-ports.ts';
 import { importedTupleRouteOf } from './adapters/imported-route.ts';
-import { readFences, type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
+import { readFences, readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { partitionOf } from '../route/route.ts';
-import { readPartition } from '../partition/partition.ts';
+import { readPartitions } from '../partition/partition.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { withReadTransaction } from './read.ts';
 
@@ -174,7 +174,7 @@ function usable(source: CandidateSource | null): source is Source {
   );
 }
 
-/** Drop ids whose source tuple is taken down. One fence read per tuple partition, capped at 100 tuples. */
+/** Drop ids whose source tuple is taken down. One keyed read per hundred tuples on this database. */
 export async function fencedIds(
   client: Pick<PoolClient, 'query'>,
   routeKey: Uint8Array,
@@ -201,23 +201,18 @@ export async function fencedIds(
     }
   }
   if (tuples.length === 0) return new Set();
-  const byPartition = new Map<number, SourceFenceTuple[]>();
-  for (const tuple of tuples) {
-    const partition = partitionOf(tuple.route);
-    const group = byPartition.get(partition) ?? [];
-    group.push(tuple);
-    byPartition.set(partition, group);
+  if (requireActiveOwner) {
+    const homes = [...new Set(tuples.map(({ route }) => partitionOf(route)))];
+    const partitions = await readPartitions(client, homes);
+    if (partitions.length !== homes.length || partitions.some((partition) => partition.writeState !== 'active'))
+      throw new FencePending();
   }
   const gone = new Set<string>();
-  for (const [partition, group] of byPartition) {
-    if (requireActiveOwner && (await readPartition(client, partition))?.writeState !== 'active')
-      throw new FencePending();
-    for (let offset = 0; offset < group.length; offset += 100) {
-      const fences = await readFences(client, group.slice(offset, offset + 100));
-      for (const fence of fences) {
-        if (!fence.takenDown) continue;
-        for (const id of owners.get(fenceKey(fence)) ?? []) gone.add(id);
-      }
+  for (let offset = 0; offset < tuples.length; offset += 100) {
+    const fences = await readFencesInSnapshot(client, tuples.slice(offset, offset + 100));
+    for (const fence of fences) {
+      if (!fence.takenDown) continue;
+      for (const id of owners.get(fenceKey(fence)) ?? []) gone.add(id);
     }
   }
   return gone;

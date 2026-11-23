@@ -1931,20 +1931,11 @@ async function readReactionCountProjection<T extends { readonly id: string }>(
     ids.push(target.id);
   }
   if (ids.length > 100) throw new RangeError('At most 100 reaction count targets');
-  const groups = new Map<number, { ids: string[]; routes: number[] }>();
-  for (const id of ids) {
-    const home = route(id);
-    const partition = partitionOf(home);
-    const group = groups.get(partition) ?? { ids: [], routes: [] };
-    group.ids.push(id);
-    group.routes.push(home);
-    groups.set(partition, group);
-  }
   const sums = new Map<string, Map<ViewerReactionKind, number>>();
   const targetSources = new Map<string, ReactionCountFreshness>();
   let oldest: { epoch: number; position: bigint } | null = null;
-  for (const [partition, group] of groups) {
-    const parameters = { partition, target_ids: group.ids, routes: group.routes };
+  if (ids.length) {
+    const parameters = { target_ids: ids, routes: ids.map(route) };
     const rows = await withReadConnection(dependencies.pool, deadline, ({ client }) =>
       client.query<(typeof pageCounts)['~reylo']['element']>(
         pageCounts.sql,
@@ -1996,7 +1987,7 @@ async function readReactionCountProjection<T extends { readonly id: string }>(
   };
 }
 
-/** One index seek per partition over the page's targets. Zero kinds are omitted.
+/** One page of keyed aggregate lookups. Zero kinds are omitted.
  * The freshness is the oldest source watermark among the count rows actually read. */
 export async function withReactionCounts<T extends { readonly id: string }>(
   dependencies: ContentReadDependencies,
@@ -2030,7 +2021,7 @@ export function retainCurrentReactions<T extends object, E extends object>(curre
   } as T & E;
 }
 
-/** Read at most five relayed subject totals per id with one statement per target partition. */
+/** Read at most five relayed subject totals per id with one statement for the page. */
 export async function readSubjectReactionCounts(
   dependencies: Pick<ContentReadDependencies, 'pool'>,
   subjectIds: readonly string[],
@@ -2038,50 +2029,27 @@ export async function readSubjectReactionCounts(
 ): Promise<Map<string, SubjectReactionCounts>> {
   if (subjectIds.length < 1 || subjectIds.length > 100)
     throw new RangeError('Subject reaction count reads require 1 to 100 ids');
-  const counts = new Map<string, SubjectReactionCount[]>();
-  const groups = new Map<number, { ids: string[]; routes: number[] }>();
-  for (const id of subjectIds) {
-    let targetRoute = routeOf(id);
-    if (targetRoute === null) throw new TypeError('Invalid content identity');
-    if (counts.has(id)) continue;
-    counts.set(id, []);
-    const partition = partitionOf(targetRoute);
-    const group = groups.get(partition) ?? { ids: [], routes: [] };
-    group.ids.push(id);
-    group.routes.push(targetRoute);
-    groups.set(partition, group);
+  const ids = [...new Set(subjectIds)];
+  const parameters = { target_ids: ids, routes: ids.map(route) };
+  const counts = new Map(ids.map((id) => [id, [] as SubjectReactionCount[]]));
+  const read = (client: AccessClient) =>
+    client.query<(typeof pageSubjectReactionCounts)['~reylo']['element']>(
+      pageSubjectReactionCounts.sql,
+      pageSubjectReactionCounts.params.map((name) => parameters[name as keyof typeof parameters]),
+    );
+  const result =
+    deadline === undefined
+      ? await withConnection(dependencies.pool, read)
+      : await withReadConnection(dependencies.pool, deadline, ({ client }) => read(client));
+  for (const row of result.rows) {
+    if (typeof row.targetId !== 'string' || !subjectReactionKinds.includes(row.kind as SubjectReactionKind))
+      throw new TypeError('Invalid subject reaction count');
+    if (!Number.isSafeInteger(row.count) || row.count < 0) throw new TypeError('Invalid subject reaction count');
+    const counted = counts.get(row.targetId);
+    if (!counted) throw new TypeError('Unexpected subject reaction count target');
+    if (row.count > 0) counted.push({ kind: row.kind as SubjectReactionKind, count: row.count });
   }
-
-  for (const [partition, group] of groups) {
-    const parameters = { partition, target_ids: group.ids, routes: group.routes };
-    const read = () =>
-      withConnection(dependencies.pool, (client) =>
-        client.query<(typeof pageSubjectReactionCounts)['~reylo']['element']>(
-          pageSubjectReactionCounts.sql,
-          pageSubjectReactionCounts.params.map((name) => parameters[name as keyof typeof parameters]),
-        ),
-      );
-    const result =
-      deadline === undefined
-        ? await read()
-        : await withReadConnection(dependencies.pool, deadline, ({ client }) =>
-            client.query<(typeof pageSubjectReactionCounts)['~reylo']['element']>(
-              pageSubjectReactionCounts.sql,
-              pageSubjectReactionCounts.params.map((name) => parameters[name as keyof typeof parameters]),
-            ),
-          );
-    for (const row of result.rows) {
-      if (typeof row.targetId !== 'string' || !subjectReactionKinds.includes(row.kind as SubjectReactionKind))
-        throw new TypeError('Invalid subject reaction count');
-      if (!Number.isSafeInteger(row.count) || row.count < 0) throw new TypeError('Invalid subject reaction count');
-      const counted = counts.get(row.targetId);
-      if (!counted) throw new TypeError('Unexpected subject reaction count target');
-      if (row.count > 0) counted.push({ kind: row.kind as SubjectReactionKind, count: row.count });
-    }
-  }
-  const result = new Map<string, SubjectReactionCounts>();
-  for (const [id, rows] of counts) result.set(id, rows);
-  return result;
+  return counts;
 }
 
 export async function readThread(

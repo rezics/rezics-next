@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import type { ImportedFieldGroup } from './imported-contract.ts';
 import { partitionOf } from '../route/route.ts';
 import read from './read-source-fences.sql';
+import readKeys from './read-source-fence-keys.sql';
 
 export type SourceFenceTuple = Readonly<{
   route: number;
@@ -33,6 +34,22 @@ export async function readFences(
   client: Pick<PoolClient, 'query'>,
   tuples: readonly SourceFenceTuple[],
 ): Promise<readonly SourceFence[]> {
+  return readSourceFences(client, tuples, 'home');
+}
+
+/** The caller already owns the physical snapshot and any required home observations. */
+export async function readFencesInSnapshot(
+  client: Pick<PoolClient, 'query'>,
+  tuples: readonly SourceFenceTuple[],
+): Promise<readonly SourceFence[]> {
+  return readSourceFences(client, tuples, 'database');
+}
+
+async function readSourceFences(
+  client: Pick<PoolClient, 'query'>,
+  tuples: readonly SourceFenceTuple[],
+  scope: 'home' | 'database',
+): Promise<readonly SourceFence[]> {
   if (!Array.isArray(tuples) || tuples.length > 100) throw new RangeError('At most 100 source fence tuples');
   const homes = new Map<string, number>();
   const requested = new Map<string, SourceFenceTuple>();
@@ -63,25 +80,16 @@ export async function readFences(
     requested.set(exactKey(normalized), normalized);
   }
   if (requested.size === 0) return [];
-  const groups = new Map<number, SourceFenceTuple[]>();
-  for (const tuple of requested.values()) {
-    const partition = partitionOf(tuple.route);
-    const group = groups.get(partition) ?? [];
-    group.push(tuple);
-    groups.set(partition, group);
-  }
+  const groups = Map.groupBy(requested.values(), (tuple) => (scope === 'home' ? partitionOf(tuple.route) : null));
   const stored = new Map<string, (typeof read)['~reylo']['element']>();
   for (const [partition, tuples] of groups) {
-    const parameters: (typeof read)['~reylo']['input'] = { partition, tuples };
-    const values: Record<string, unknown> = {
-      partition: parameters.partition,
-      tuples: JSON.stringify(parameters.tuples),
-    };
+    const values: Record<string, unknown> = { partition, tuples: JSON.stringify(tuples) };
     // Use the compiled typed statement directly: run() also issues periodic
     // catalogue freshness queries, which do not belong in an exact fact read.
+    const query = partition === null ? readKeys : read;
     const { rows } = await client.query<(typeof read)['~reylo']['element']>(
-      read.sql,
-      read.params.map((name) => values[name]),
+      query.sql,
+      query.params.map((name) => values[name]),
     );
     for (const row of rows) stored.set(exactKey(row as SourceFenceTuple), row);
   }

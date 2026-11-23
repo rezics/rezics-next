@@ -1,4 +1,4 @@
--- One home and exact original/terminal/related keys. No display/history hydration.
+-- Exact original/terminal/related keys across covered homes. No display/history hydration.
 SELECT s.subject_id::text AS id, s.type, s.visibility,
        s.security_revision::text AS security, s.current_release AS release,
        r.revision, basis.epoch AS source_epoch, basis.position::text AS source_position, redirect.target::text AS redirect, agent.account_id::text AS account

@@ -1620,7 +1620,7 @@ async function runDevelopmentProcess(command: string[], env: NodeJS.ProcessEnv) 
 async function launchManagedKernel() {
   const env = { ...process.env, ...(await kernelEnvironment()), ...developmentKernelBindings() };
   Object.assign(env, await prepareDevelopmentNative(env));
-  await runDevelopmentProcess(stackStartPlan(env, origins).kernel, env);
+  await runDevelopmentProcess(['bun', 'run', '--cwd', 'services/kernel', 'start'], env);
 }
 
 /** Walk stacks skip `--watch` and can omit Vite until the child starts mounted pages. */

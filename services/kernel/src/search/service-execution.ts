@@ -28,9 +28,12 @@ import {
   decodeSearchCursor,
   encodeSearchCursor,
   encodeRetainedSearchCursor,
+  encodeTypeCollectionRankCursor,
   retainedSearchContinuation,
+  typeCollectionRankContinuation,
   type SearchSortValue,
 } from './cursor.ts';
+import { isTypeCollectionRankCurrent, readTypeCollectionRank } from './type-collection-rank.ts';
 import { composedBookCandidates, composedBookCurrent, composedBookFigures } from './composed-book-reads.ts';
 import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';
 import type { FactClause, Hit as CheckedHit } from './disclosure/check.ts';
@@ -1194,7 +1197,23 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
 
       const cursorIndexUuid = cursor?.ok ? cursor.indexUuid : undefined;
       const retained = cursor?.ok ? retainedSearchContinuation(cursor.after) : null;
-      if (publicFilters && cursor && !retained) throw new ProblemError('search_restart_required');
+      const rankedCursor = cursor?.ok ? typeCollectionRankContinuation(cursor.after) : null;
+      const requestedRankTypes =
+        publicFilters &&
+        native &&
+        !readContext?.savedCollection &&
+        !preparedScope &&
+        !text &&
+        sort === 'collections' &&
+        admitted &&
+        'type' in admitted
+          ? [...new Set(admitted.type.in)]
+          : [];
+      const rankTypes =
+        requestedRankTypes.length > 0 && requestedRankTypes.length <= 2 ? requestedRankTypes : undefined;
+      if (rankedCursor && (!rankTypes || rankedCursor.release !== native!.digest))
+        throw new ProblemError('search_restart_required');
+      if (publicFilters && cursor && !retained && !rankedCursor) throw new ProblemError('search_restart_required');
       if (!publicFilters && retained) throw new ProblemError('search_restart_required');
       // Authenticate the original operation/request/viewer before reading dynamic rating metadata.
       const rating = sort === 'rating' ? await ratingEpoch() : undefined;
@@ -1390,6 +1409,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         sourcePositions.clear();
         const { passed, relationRejected } = await sourceRequest(() =>
           disclosure.checkHits(disclosureSource, hits, clauses, {
+            ...((rankTypes || hasPublicBookSearchShape(request) || (!text && admitted && 'type' in admitted)) &&
+            !hitOptions.properties &&
+            !preparedScope &&
+            !rating
+              ? { candidateTermsDeadline: deadline }
+              : {}),
             ...(admitted && !preparedScope
               ? {
                   filter: catalogueFilter(admitted),
@@ -1624,9 +1649,29 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       let disposeRetainedPage: (() => Promise<void>) | undefined;
       let published = false;
       let firstPagePit: Extract<PublicFilterConsumerCapture, { status: 'captured' }> | undefined;
+      const indexedTypeList = !readContext?.savedCollection && !text && sort === 'name' && filter && 'type' in filter;
+      const readNameOrder = () => indexRequest(() => hasSubjectNameOrder(client, prefix, generation!));
+      const hasNameOrder = () => (bookPage ? (bookPage.nameOrdered ??= readNameOrder()) : readNameOrder());
       try {
-        if (runtime) {
+        const rank =
+          !retained && rankTypes
+            ? await sourceRequest(async () =>
+                readTypeCollectionRank(pool, {
+                  physicalTarget: subjectIndexName(prefix, generation!),
+                  incarnation: await indexRequest(() => readSubjectIndexUuid(client, prefix, generation!)),
+                  types: rankTypes,
+                  limit,
+                  deadline,
+                  ...(rankedCursor && { continuation: rankedCursor }),
+                }),
+              )
+            : undefined;
+        if (rankedCursor && rank?.state !== 'ready') throw new ProblemError('search_restart_required');
+        const rankPage = rank?.state === 'ready' ? rank : undefined;
+        if (runtime && !rankPage) {
           if (retained) {
+            if (indexedTypeList && retained.queried.snapshot.kind === 'pit' && !(await hasNameOrder()))
+              throw new ProblemError('search_restart_required');
             operations = await indexRequest(() =>
               runtime.resumeRequest(
                 retained.queried,
@@ -1638,12 +1683,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           } else {
             // A name-ordered type list already has its predicate and order in the
             // physical index. Its first page need not materialize the whole type.
-            const indexedTypeList =
-              !readContext?.savedCollection && !text && sort === 'name' && filter && 'type' in filter;
-            const readNameOrder = () => indexRequest(() => hasSubjectNameOrder(client, prefix, generation!));
-            const boundedOrder =
-              !capturePlan.bookTypeList ||
-              (await (bookPage ? (bookPage.nameOrdered ??= readNameOrder()) : readNameOrder()));
+            const boundedOrder = indexedTypeList && (await hasNameOrder());
             const boundedRelevance =
               !readContext?.savedCollection &&
               !preparedScope &&
@@ -1651,8 +1691,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               isBasicSearchText(text) &&
               sort === 'relevance' &&
               hasPublicBookSearchShape(request);
-            const snapshot =
-              indexedTypeList && boundedOrder ? 'pit' : boundedRelevance ? 'bounded-relevance' : 'prepared';
+            const snapshot = boundedOrder ? 'pit' : boundedRelevance ? 'bounded-relevance' : 'prepared';
             const bind = () =>
               runtime.bindRequest(
                 { plan: capturePlan, snapshot },
@@ -1692,32 +1731,43 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             retainedRead.continuation.queried.consumer.meaningDigest !== native?.digest)
         )
           throw request.cursor ? new ProblemError('search_restart_required') : indexNotReady();
+        const rankCandidates = rankPage ? await checkCandidates(rankPage.hits) : undefined;
+        if (rankPage && rankCandidates?.size !== rankPage.hits.length)
+          throw new ProblemError('search_restart_required');
         const useful =
-          retainedRead?.page ??
-          (await collectUsefulPage({
-            limit,
-            frontier: {
-              ...(cursor?.after === undefined ? {} : { after: cursor.after }),
-              ...(ratingPhase === undefined ? {} : { ratingPhase }),
-            },
-            read: async ({ after, ratingPhase: phase, size }) => {
-              const page = await indexRequest(() =>
-                searchSubjectHits(client, prefix, {
-                  ...plan,
-                  ...(matchEvidencePlan ? { query: matchEvidencePlan.query, matchEvidence: matchEvidencePlan } : {}),
-                  generation,
-                  size,
-                  ...(after === undefined ? {} : { after }),
-                  ...(rating ? { rating, ...(phase ? { ratingPhase: phase } : {}) } : {}),
-                }),
-              );
-              overflow ||= page.overflow === true;
-              return page;
-            },
-            check: checkCandidates,
-            canonicalId: (subject) =>
-              canonicalIds && canonicalIds.status === 'ready' ? canonicalIds.canonicalId(subject) : subject.id,
-          }));
+          rankPage && rankCandidates
+            ? {
+                status: rankPage.exhausted ? ('exhausted' as const) : ('filled' as const),
+                values: rankPage.hits.map((hit) => rankCandidates.get(hit)!),
+                frontier: { after: rankPage.hits.at(-1)?.sort, ratingPhase: undefined },
+              }
+            : (retainedRead?.page ??
+              (await collectUsefulPage({
+                limit,
+                frontier: {
+                  ...(cursor?.after === undefined ? {} : { after: cursor.after }),
+                  ...(ratingPhase === undefined ? {} : { ratingPhase }),
+                },
+                read: async ({ after, ratingPhase: phase, size }) => {
+                  const page = await indexRequest(() =>
+                    searchSubjectHits(client, prefix, {
+                      ...plan,
+                      ...(matchEvidencePlan
+                        ? { query: matchEvidencePlan.query, matchEvidence: matchEvidencePlan }
+                        : {}),
+                      generation,
+                      size,
+                      ...(after === undefined ? {} : { after }),
+                      ...(rating ? { rating, ...(phase ? { ratingPhase: phase } : {}) } : {}),
+                    }),
+                  );
+                  overflow ||= page.overflow === true;
+                  return page;
+                },
+                check: checkCandidates,
+                canonicalId: (subject) =>
+                  canonicalIds && canonicalIds.status === 'ready' ? canonicalIds.canonicalId(subject) : subject.id,
+              })));
         // Never publish a partial page or a raw-candidate continuation on work-bound exhaustion.
         // Native preparation must own the retained input; a request cannot fabricate a job.
         if (useful.status === 'preparing') throw indexNotReady();
@@ -1759,7 +1809,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           kindAfter,
           hitOptions.languages ?? [],
           publicCatalogueKindCounts(kindTypes, {
-            continuation: request.cursor !== undefined || request.kindCursor !== undefined || Boolean(retainedRead),
+            continuation:
+              request.cursor !== undefined || request.kindCursor !== undefined || Boolean(retainedRead || rankPage),
             exhausted,
           }),
         );
@@ -1785,22 +1836,31 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             : {}),
           next: exhausted
             ? null
-            : retainedRead
-              ? await encodeRetainedSearchCursor(cursors, cursorBinding, generation!, retainedRead.continuation, now)
-              : rating
-                ? await encodeRatingCursor(
-                    cursors,
-                    cursorBinding,
-                    rating,
-                    { generation: generation!, ...directCursor, phase: ratingPhase!, after: after! },
-                    now,
-                  )
-                : await encodeSearchCursor(
-                    cursors,
-                    cursorBinding,
-                    { generation: generation!, ...directCursor, after: after! },
-                    now,
-                  ),
+            : rankPage
+              ? await encodeTypeCollectionRankCursor(
+                  cursors,
+                  cursorBinding,
+                  generation!,
+                  { cut: rankPage.cut, after: rankPage.hits.at(-1)!.sort },
+                  native!.digest,
+                  now,
+                )
+              : retainedRead
+                ? await encodeRetainedSearchCursor(cursors, cursorBinding, generation!, retainedRead.continuation, now)
+                : rating
+                  ? await encodeRatingCursor(
+                      cursors,
+                      cursorBinding,
+                      rating,
+                      { generation: generation!, ...directCursor, phase: ratingPhase!, after: after! },
+                      now,
+                    )
+                  : await encodeSearchCursor(
+                      cursors,
+                      cursorBinding,
+                      { generation: generation!, ...directCursor, after: after! },
+                      now,
+                    ),
           ...observed,
         }).page;
         // This operation's final observation must follow all query and source work;
@@ -1824,6 +1884,17 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (scope && preparedScope && shown.length) {
           const finalValues = await evaluateScope(shown.map((subject) => subject.id));
           if (finalValues.some((value) => value !== true)) throw new ProblemError('search_restart_required');
+        }
+        if (rankPage && rankCandidates) {
+          const current = await checkCandidates(rankPage.hits);
+          if (
+            current.size !== rankCandidates.size ||
+            rankPage.hits.some((hit) => !isDeepStrictEqual(current.get(hit), rankCandidates.get(hit))) ||
+            (await indexRequest(() => readSubjectIndexUuid(client, prefix, generation!))) !==
+              rankPage.cut.incarnation ||
+            !(await sourceRequest(() => isTypeCollectionRankCurrent(pool, rankPage.cut, deadline)))
+          )
+            throw new ProblemError('search_restart_required');
         }
         if (viewer && shown.length) {
           const allowed = await sourceRequest(() =>

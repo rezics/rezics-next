@@ -5,11 +5,13 @@ import {
 } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
-import { readFences, type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
-import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { accessRoot } from '../access/derived-access.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
+import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { readPartition } from '../partition/partition.ts';
-import { accessCheck, type AccessClient } from '../request/access.ts';
+import { readPartitions, type Partition } from '../partition/partition.ts';
+import { accessCheck, prepareReadDecisions, type AccessClient } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type {
@@ -28,15 +30,16 @@ import {
   type WorkTarget,
 } from './list-presentation-work-context.ts';
 import { activeRelease } from './definition-release-read.ts';
-import { subjectReadEligibility } from './eligibility.ts';
+import { subjectReadEligibility, subjectRevisionEligibility } from './eligibility.ts';
 import { fenceKey, sourceTuple } from './fences.ts';
 import type { IdentityMapping } from './identity-epoch-contract.ts';
 import { readIdentityMappings } from './identity-adapters/identity-epoch-read.ts';
 import { isRelationProperty, type FactRow } from './item.ts';
 import { indexedStatement } from './search-source.ts';
-import { effectiveGlobalSlotFacts } from './slots.ts';
+import { effectiveGlobalSlotFactsBatch } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readLabels } from './subject.ts';
+import readFloors from './public-filter-identity-floors.sql';
 import subjectsSQL from './list-presentation-subjects.sql';
 import relationsSQL from './list-presentation-relations.sql';
 import provenanceSQL from './list-presentation-provenance.sql';
@@ -77,52 +80,48 @@ type Account = { id: string; state: string; fenced: boolean; epoch: string };
 function unready(): never {
   throw new ProblemError('semantic_not_ready');
 }
-function groups(ids: readonly string[]) {
-  const result = new Map<number, string[]>();
-  for (const id of new Set(ids)) {
-    const route = routeOf(id);
-    if (route === null) continue;
-    const partition = partitionOf(route),
-      list = result.get(partition) ?? [];
-    list.push(id);
-    result.set(partition, list);
-  }
-  return result;
+function* pages<T>(values: T[]) {
+  for (let offset = 0; offset < values.length; offset += 100) yield values.slice(offset, offset + 100);
+}
+function routedIds(ids: readonly string[]) {
+  return [...new Set(ids)].filter((id) => routeOf(id) !== null);
 }
 const json = (value: unknown) =>
   JSON.stringify(value, (_key, entry) => (typeof entry === 'bigint' ? entry.toString() : entry));
 const equal = (a: unknown, b: unknown) => json(a) === json(b);
 const entries = <T>(map: Map<string, T>) => [...map].sort(([a], [b]) => a.localeCompare(b));
 
-/** Each native home is released before Access preparation or any foreign home. */
+const readOptions = {
+  deadlineError: () => new AccessUnavailableError('deadline'),
+  mapError(error: unknown) {
+    try {
+      throwAccessUnavailable(error);
+    } catch (mapped) {
+      return mapped;
+    }
+    return error;
+  },
+  // The primitive exempts settled server errors; other native failures leave reuse uncertain.
+  isUncertainSettledQueryError: () => true,
+};
+
+/** Bind all covered logical homes on one physical snapshot, released before any foreign preparation. */
 async function snapshot<T>(
   deps: Dependencies,
-  home: number,
-  work: (client: AccessClient, position: bigint, epoch: number) => Promise<T>,
+  homes: number[],
+  work: (client: AccessClient, partitions: ReadonlyMap<number, Partition>) => Promise<T>,
 ) {
   return withBoundedReadOnlyTransaction(
     deps.pool,
     deps.deadline,
     async (client) => {
-      const partition = await readPartition(client, home);
-      if (!partition || partition.writeState !== 'active') unready();
-      const value = await work(client, partition.position, partition.epoch);
+      const partitions = new Map((await readPartitions(client, homes)).map((row) => [row.partitionNo, row]));
+      if (homes.some((home) => partitions.get(home)?.writeState !== 'active')) unready();
+      const value = await work(client, partitions);
       requireAccessDeadline(deps.deadline);
       return value;
     },
-    {
-      deadlineError: () => new AccessUnavailableError('deadline'),
-      mapError(error) {
-        try {
-          throwAccessUnavailable(error);
-        } catch (mapped) {
-          return mapped;
-        }
-        return error;
-      },
-      // The primitive exempts settled server errors; other native failures leave reuse uncertain.
-      isUncertainSettledQueryError: () => true,
-    },
+    readOptions,
   );
 }
 
@@ -137,11 +136,29 @@ async function observeSubjects(
   directionResolver?: ReleasedRelationDirectionResolver,
 ) {
   const results = new Map<string, SubjectObservation | null>();
-  for (const [home, group] of groups(ids)) {
-    for (let offset = 0; offset < group.length; offset += 100) {
-      const list = group.slice(offset, offset + 100);
-      // Prepare actual Access evidence with no source checkout. Never retain a verdict across reads.
-      const checks = new Map<string, Awaited<ReturnType<typeof accessCheck>>>();
+  for (const list of pages(routedIds(ids))) {
+    const routes = list.map((id) => routeOf(id)!);
+    const homes = routes.map(partitionOf);
+    const context = { pool: deps.pool, deadline: deps.deadline };
+    // A derived point adapter can impose additional resource policy.
+    const decisions =
+      deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access
+        ? await prepareReadDecisions(deps.access, { actor: deps.actor, actions: new Set(['subject:read']), context })
+        : undefined;
+    const floors = decisions
+      ? await withBoundedReadConnection(
+          deps.pool,
+          deps.deadline,
+          async (client) => {
+            const rows = await nativeSourceQuery(client, readFloors, { routes, ids: list });
+            return new Map(rows.filter((row) => row.visible).map((row) => [row.id, row.revision]));
+          },
+          readOptions,
+        )
+      : undefined;
+    // Prepare actual Access evidence with no source checkout. Never retain a verdict across reads.
+    const checks = new Map<string, Awaited<ReturnType<typeof accessCheck>>>();
+    if (!decisions)
       for (const id of list) {
         const route = routeOf(id)!;
         checks.set(
@@ -155,178 +172,195 @@ async function observeSubjects(
               id,
               eligibility: subjectReadEligibility({ route, id }),
             },
-            { pool: deps.pool, deadline: deps.deadline },
+            context,
           ),
         );
       }
-      const observed = await snapshot(deps, home, async (client, _position, epoch) => {
-        const rows = (await client.query<Header>(subjectsSQL.sql, [list.map((id) => routeOf(id)!), list])).rows;
-        const found = new Map(rows.map((row) => [row.id, row]));
-        const visible = new Map<string, SubjectObservation>();
-        for (const id of list) {
-          const row = found.get(id);
-          if (facts && !row) unready();
-          if (row?.visibility !== 'visible' || !(await checks.get(id)!(client))) continue;
-          if (row.revision === null || row.release === null) unready();
-          visible.set(id, { header: row, selected: [], basis: [], withheld: [] });
-        }
-        if (labels && visible.size) {
-          const values = await readLabels(client, [...visible.keys()]);
-          for (const [id, value] of visible) value.labels = values.get(id) ?? {};
-        }
-        if (!facts) return visible;
-        const requested = [...visible.values()].flatMap(({ header }) => {
-          if (header.redirect) return [];
-          const type = release.types[header.type];
-          if (!type) unready();
-          const plan = workContext ? listWorkPlan(release, header.type, evidence, directionResolver) : undefined;
-          return [
-            ...new Set([
-              ...(type.listPresentation?.keyFacts ?? []),
-              ...(plan ? [...plan.creators, ...plan.relations, ...plan.dates] : []),
-            ]),
-          ].map((property) => ({
-            route: routeOf(header.id)!,
-            id: header.id,
-            property,
-          }));
-        });
-        const relations = requested.filter(({ property }) => isRelationProperty(release, property));
-        const locators = relations.length
-          ? (
-              await client.query<{
-                id: string;
-                property: string;
-                slot: string;
-                candidate: string;
-                order_key: string;
-                source_revision: number;
-                source_security_revision: string;
-              }>(relationsSQL.sql, [json(relations), workContext ? 4 : 3])
-            ).rows
-          : [];
-        if (relations.length) {
-          const checkpoint = (
-            await client.query<{ epoch: number; position: string }>(
-              'SELECT epoch, position::text FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2',
-              [home, 'semantic_links'],
-            )
-          ).rows[0];
-          // Relation locators are never authority, including a projected empty range.
-          if (!checkpoint || checkpoint.epoch !== epoch) unready();
-          for (const { id } of relations) {
-            const header = visible.get(id)!.header;
-            if (
-              header.source_epoch === null ||
-              header.source_position === null ||
-              header.source_epoch !== epoch ||
-              BigInt(checkpoint.position) < BigInt(header.source_position)
-            )
-              unready();
-          }
-          for (const locator of locators) {
-            const header = visible.get(locator.id)!.header;
-            // The projection writes deltas. Once the checkpoint covers the Subject revision,
-            // an unchanged link can retain its older revision. Read the current slot below.
-            if (
-              header.revision === null ||
-              locator.source_revision > header.revision ||
-              locator.source_security_revision !== header.security
-            )
-              unready();
-          }
-        }
-        // Four candidate locators per category prove at most three disclosed entries plus lookahead.
-        // Generic facts retain their independent three-per-property prefix.
-        const workCandidates = new Set<string>();
-        if (workContext)
-          for (const [id, observation] of visible) {
-            const plan = listWorkPlan(release, observation.header.type, evidence, directionResolver);
-            if (!plan) continue;
-            for (const group of ['creators', 'relations'] as const)
-              for (const row of locators
-                .filter((row) => row.id === id && plan[group].includes(row.property))
-                .slice(0, 4))
-                workCandidates.add(`${id}/${row.candidate}`);
-          }
-        const selected: { id: string; property: string; fact: FactRow }[] = [];
-        for (const request of requested) {
-          const observation = visible.get(request.id)!;
-          const relation = isRelationProperty(release, request.property);
-          const allLocators = locators.filter((row) => row.id === request.id && row.property === request.property);
-          const generic = release.types[observation.header.type]!.listPresentation?.keyFacts.includes(request.property);
-          const chosenLocators = allLocators.filter(
-            (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
-          );
-          const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
-          observation.basis.push({
-            property: request.property,
-            locators: relation
-              ? locators.filter((row) => row.id === request.id && row.property === request.property)
-              : [],
-          });
-          for (const slot of slots) {
-            const view = await effectiveGlobalSlotFacts(client, request.id, request.property, slot);
-            observation.basis.push(view);
-            if (workContext) {
-              const basis = view.basis as { selection?: { rank: string }[] } | { rank: string }[] | null;
-              const count = (Array.isArray(basis) ? basis : (basis?.selection ?? [])).filter(
-                (entry) => entry.rank !== 'deprecated',
-              ).length;
-              if (
-                count >
-                  view.facts.filter((fact) =>
-                    ['normal', 'preferred'].includes((fact.body as { rank?: string }).rank ?? ''),
-                  ).length ||
-                (relation &&
-                  chosenLocators
-                    .filter((row) => row.slot === slot)
-                    .some((row) => !view.facts.some((fact) => fact.statement_id === row.candidate)))
-              )
-                observation.withheld.push(request.property);
-            }
-            for (const fact of view.facts) {
-              if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
-              selected.push({ id: request.id, property: request.property, fact });
-            }
-          }
-        }
-        for (let offset = 0; offset < selected.length; offset += 256) {
-          const page = selected.slice(offset, offset + 256);
-          const origins = (
-            await client.query<Origin>(provenanceSQL.sql, [
-              json(
-                page.map(({ id, fact }) => ({
-                  route: routeOf(id)!,
-                  id,
-                  candidate: fact.statement_id,
-                  revision: fact.fact_revision,
-                })),
-              ),
-              home,
-            ])
-          ).rows;
-          const byKey = new Map(origins.map((row) => [`${row.id}/${row.candidate}`, row]));
-          for (const entry of page) {
-            const origin = byKey.get(`${entry.id}/${entry.fact.statement_id}`);
-            if (!origin || origin.principal_kind === null) unready();
-            visible.get(entry.id)!.selected.push({ ...entry, origin });
-          }
-        }
-        return visible;
+    const observed = await snapshot(deps, homes, async (client, partitions) => {
+      const rows = (await client.query<Header>(subjectsSQL.sql, [routes, list])).rows;
+      const revisions = new Map(
+        rows.filter((row) => row.visibility === 'visible').map((row) => [row.id, row.security]),
+      );
+      const allowed =
+        decisions && floors && revisions.size
+          ? await decisions.decide(client, {
+              action: 'subject:read',
+              resourceType: 'semantic.subject',
+              ids: [...revisions.keys()],
+              eligibility: subjectRevisionEligibility(floors, revisions),
+            })
+          : undefined;
+      const found = new Map(rows.map((row) => [row.id, row]));
+      const visible = new Map<string, SubjectObservation>();
+      for (const id of list) {
+        const row = found.get(id);
+        if (facts && !row) unready();
+        if (row?.visibility !== 'visible' || !(allowed ? allowed[id]?.allowed : await checks.get(id)!(client)))
+          continue;
+        if (row.revision === null || row.release === null) unready();
+        visible.set(id, { header: row, selected: [], basis: [], withheld: [] });
+      }
+      if (labels && visible.size) {
+        const values = await readLabels(client, [...visible.keys()]);
+        for (const [id, value] of visible) value.labels = values.get(id) ?? {};
+      }
+      if (!facts) return visible;
+      const requested = [...visible.values()].flatMap(({ header }) => {
+        if (header.redirect) return [];
+        const type = release.types[header.type];
+        if (!type) unready();
+        const plan = workContext ? listWorkPlan(release, header.type, evidence, directionResolver) : undefined;
+        return [
+          ...new Set([
+            ...(type.listPresentation?.keyFacts ?? []),
+            ...(plan ? [...plan.creators, ...plan.relations, ...plan.dates] : []),
+          ]),
+        ].map((property) => ({
+          route: routeOf(header.id)!,
+          id: header.id,
+          property,
+        }));
       });
-      for (const id of list) results.set(id, observed.get(id) ?? null);
-    }
+      const relations = requested.filter(({ property }) => isRelationProperty(release, property));
+      const locators = relations.length
+        ? (
+            await client.query<{
+              id: string;
+              property: string;
+              slot: string;
+              candidate: string;
+              order_key: string;
+              source_revision: number;
+              source_security_revision: string;
+            }>(relationsSQL.sql, [json(relations), workContext ? 4 : 3])
+          ).rows
+        : [];
+      if (relations.length) {
+        const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
+        const checkpoints = await client.query<{ partition_no: number; epoch: number; position: string }>(
+          'SELECT partition_no, epoch, position::text FROM core.consumer_checkpoint WHERE partition_no=ANY($1::integer[]) AND consumer=$2',
+          [relationHomes, 'semantic_links'],
+        );
+        const byHome = new Map(checkpoints.rows.map((row) => [row.partition_no, row]));
+        // An empty projected range must also be covered by this specific home.
+        for (const { id, route } of relations) {
+          const home = partitionOf(route);
+          const epoch = partitions.get(home)!.epoch;
+          const checkpoint = byHome.get(home);
+          const header = visible.get(id)!.header;
+          if (
+            !checkpoint ||
+            checkpoint.epoch !== epoch ||
+            header.source_epoch === null ||
+            header.source_position === null ||
+            header.source_epoch !== epoch ||
+            BigInt(checkpoint.position) < BigInt(header.source_position)
+          )
+            unready();
+        }
+        for (const locator of locators) {
+          const header = visible.get(locator.id)!.header;
+          // The projection writes deltas. Once the checkpoint covers the Subject revision,
+          // an unchanged link can retain its older revision. Read the current slot below.
+          if (
+            header.revision === null ||
+            locator.source_revision > header.revision ||
+            locator.source_security_revision !== header.security
+          )
+            unready();
+        }
+      }
+      // Four candidate locators per category prove at most three disclosed entries plus lookahead.
+      // Generic facts retain their independent three-per-property prefix.
+      const workCandidates = new Set<string>();
+      if (workContext)
+        for (const [id, observation] of visible) {
+          const plan = listWorkPlan(release, observation.header.type, evidence, directionResolver);
+          if (!plan) continue;
+          for (const group of ['creators', 'relations'] as const)
+            for (const row of locators.filter((row) => row.id === id && plan[group].includes(row.property)).slice(0, 4))
+              workCandidates.add(`${id}/${row.candidate}`);
+        }
+      const groups = requested.map((request) => {
+        const observation = visible.get(request.id)!;
+        const relation = isRelationProperty(release, request.property);
+        const allLocators = locators.filter((row) => row.id === request.id && row.property === request.property);
+        const generic = release.types[observation.header.type]!.listPresentation?.keyFacts.includes(request.property);
+        const chosenLocators = allLocators.filter(
+          (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
+        );
+        const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
+        return { request, observation, relation, allLocators, chosenLocators, slots };
+      });
+      const addresses = groups.flatMap(({ request, slots }) =>
+        slots.map((slot) => ({ subject: request.id, property: request.property, ...(slot === undefined ? {} : { slot }) })),
+      );
+      const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses) : [];
+      const selected: { id: string; property: string; fact: FactRow }[] = [];
+      let index = 0;
+      for (const { request, observation, relation, allLocators, chosenLocators, slots } of groups) {
+        observation.basis.push({ property: request.property, locators: relation ? allLocators : [] });
+        for (const slot of slots) {
+          const view = views[index++]!;
+          observation.basis.push(view);
+          if (workContext) {
+            const basis = view.basis;
+            const count = (Array.isArray(basis) ? basis : (basis?.selection ?? [])).filter(
+              (entry) => entry.rank !== 'deprecated',
+            ).length;
+            if (
+              count >
+                view.facts.filter((fact) =>
+                  ['normal', 'preferred'].includes((fact.body as { rank?: string }).rank ?? ''),
+                ).length ||
+              (relation &&
+                chosenLocators
+                  .filter((row) => row.slot === slot)
+                  .some((row) => !view.facts.some((fact) => fact.statement_id === row.candidate)))
+            )
+              observation.withheld.push(request.property);
+          }
+          for (const fact of view.facts) {
+            if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
+            selected.push({ id: request.id, property: request.property, fact });
+          }
+        }
+      }
+      for (let offset = 0; offset < selected.length; offset += 256) {
+        const page = selected.slice(offset, offset + 256);
+        const origins = (
+          await client.query<Origin>(provenanceSQL.sql, [
+            json(
+              page.map(({ id, fact }) => ({
+                route: routeOf(id)!,
+                id,
+                candidate: fact.statement_id,
+                revision: fact.fact_revision,
+              })),
+            ),
+          ])
+        ).rows;
+        const byKey = new Map(origins.map((row) => [`${row.id}/${row.candidate}`, row]));
+        for (const entry of page) {
+          const origin = byKey.get(`${entry.id}/${entry.fact.statement_id}`);
+          if (!origin || origin.principal_kind === null) unready();
+          visible.get(entry.id)!.selected.push({ ...entry, origin });
+        }
+      }
+      return visible;
+    });
+    for (const id of list) results.set(id, observed.get(id) ?? null);
   }
   return results;
 }
 
 async function accounts(deps: Dependencies, ids: readonly string[]) {
   const results = new Map<string, Account>();
-  for (const [home, group] of groups(ids)) {
+  for (const group of pages(routedIds(ids))) {
+    const routes = group.map((id) => routeOf(id)!);
     const rows = await snapshot(
       deps,
-      home,
+      routes.map(partitionOf),
       async (client) =>
         (
           await client.query<Account>(
@@ -334,7 +368,7 @@ async function accounts(deps: Dependencies, ids: readonly string[]) {
        FROM unnest($1::integer[], $2::uuid[]) wanted(route,id)
        JOIN LATERAL (SELECT account_id,state,authn_fenced,minimum_authn_epoch FROM access.account
          WHERE route=wanted.route AND account_id=wanted.id LIMIT 1) a ON true ORDER BY a.account_id`,
-            [group.map((id) => routeOf(id)!), group],
+            [routes, group],
           )
         ).rows,
     );
@@ -344,21 +378,11 @@ async function accounts(deps: Dependencies, ids: readonly string[]) {
 }
 
 async function tuples(deps: Dependencies, values: readonly SourceFenceTuple[]) {
-  const homes = new Map<number, SourceFenceTuple[]>();
-  for (const tuple of new Map(values.map((value) => [fenceKey(value), value])).values()) {
-    const home = partitionOf(tuple.route),
-      group = homes.get(home) ?? [];
-    group.push(tuple);
-    homes.set(home, group);
-  }
+  const unique = new Map(values.map((value) => [fenceKey(value), value]));
   const results = new Map<string, SourceFence>();
-  for (const [home, group] of homes) {
-    const rows = await snapshot(deps, home, async (client) => {
-      const found = [];
-      for (let offset = 0; offset < group.length; offset += 100)
-        found.push(...(await readFences(client, group.slice(offset, offset + 100))));
-      return found;
-    });
+  for (const page of pages([...unique.values()])) {
+    const homes = page.map((tuple) => partitionOf(tuple.route));
+    const rows = await snapshot(deps, homes, (client) => readFencesInSnapshot(client, page));
     for (const row of rows) results.set(fenceKey(row), row);
   }
   if (results.size !== new Set(values.map(fenceKey)).size) unready();
@@ -434,12 +458,14 @@ export async function readNativeListPresentationFacts(
       try {
         const valid = input.filter((id) => routeOf(id) !== null);
         if (!valid.length) return result;
-        const active = await snapshot(deps, 0, (client) => activeRelease(client));
+        const active = await snapshot(deps, [0], (client) => activeRelease(client));
         if (!active) unready();
         const directionResolver = createReleasedRelationDirectionResolver(active.release, active.digest);
         const sources = await observeSubjects(deps, valid, active.release, false, evidence);
         const admitted = valid.filter((id) => sources.get(id) !== null);
-        const mapping = await readIdentityMappings(deps.pool, admitted);
+        const mapSubjects = (ids: readonly string[]) =>
+          readIdentityMappings(deps.pool, ids, { coLocatedHomes: deps.coLocatedHomes === true });
+        const mapping = await mapSubjects(admitted);
         if (mapping.some((value) => value.state === 'pending' || value.state === 'unavailable')) unready();
         const terminals = [...new Set(mapping.flatMap((value) => (value.state === 'mapped' ? [value.terminal] : [])))];
         const subjects = await observeSubjects(
@@ -530,7 +556,7 @@ export async function readNativeListPresentationFacts(
         const itemIds = [...new Set([...[...workDrafts.values()].flatMap(listWorkTargets), ...genericItemIds])];
         const itemMapping: IdentityMapping[] = [];
         for (let offset = 0; offset < itemIds.length; offset += 100)
-          itemMapping.push(...(await readIdentityMappings(deps.pool, itemIds.slice(offset, offset + 100))));
+          itemMapping.push(...(await mapSubjects(itemIds.slice(offset, offset + 100))));
         if (
           itemMapping.some(
             (value, index) =>
@@ -553,7 +579,7 @@ export async function readNativeListPresentationFacts(
         if (accountIds.some((id) => !authorStates.has(id))) unready();
 
         // Double collection of the complete finite dependency set proves a common current cut.
-        if (!equal(mapping, await readIdentityMappings(deps.pool, admitted))) unready();
+        if (!equal(mapping, await mapSubjects(admitted))) unready();
         if (!equal([...sources], [...(await observeSubjects(deps, valid, active.release, false, evidence))])) unready();
         if (
           !equal(
@@ -575,7 +601,7 @@ export async function readNativeListPresentationFacts(
           unready();
         const finalItemMapping: IdentityMapping[] = [];
         for (let offset = 0; offset < itemIds.length; offset += 100)
-          finalItemMapping.push(...(await readIdentityMappings(deps.pool, itemIds.slice(offset, offset + 100))));
+          finalItemMapping.push(...(await mapSubjects(itemIds.slice(offset, offset + 100))));
         if (
           !equal(itemMapping, finalItemMapping) ||
           !equal([...related], [...(await observeSubjects(deps, relatedIds, active.release, false, evidence, true))])
@@ -586,7 +612,7 @@ export async function readNativeListPresentationFacts(
           !equal([...fences], [...(await tuples(deps, sourceTuples))])
         )
           unready();
-        const finalActive = await snapshot(deps, 0, (client) => activeRelease(client));
+        const finalActive = await snapshot(deps, [0], (client) => activeRelease(client));
         if (finalActive?.digest !== active.digest) unready();
         const workTargets = new Map<string, WorkTarget | null>();
         for (const [index, id] of itemIds.entries()) {

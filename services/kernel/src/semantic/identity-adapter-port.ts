@@ -28,6 +28,7 @@ import type {
   BasisRead,
   HomeIdentity,
   IdentityBasisReadOptions,
+  IdentityMappingReadOptions,
   IdentityRepairEvidence,
 } from './identity-adapters/identity-epoch-read.ts';
 import type {
@@ -45,6 +46,8 @@ export type NativeIdentityQueryable = Readonly<{
 /** Narrow released-home read used by mapping and rating-review readers. */
 export type NativeIdentityRead = Readonly<{
   requestDeadline(): number;
+  /** All supplied logical homes are served by this pool under one repeatable-read snapshot. */
+  withPhysicalReadSnapshot?<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, deadline: number): Promise<T>;
   withReadStatement?<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, deadline: number): Promise<T>;
   withReadTransaction<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, deadline?: number): Promise<T>;
 }>;
@@ -161,7 +164,11 @@ export type NativeIdentityCapabilities = Readonly<{
 }>;
 
 export type IdentityNativeReaders = Readonly<{
-  readIdentityMappings(pool: Pool, originals: readonly string[]): Promise<IdentityMapping[]>;
+  readIdentityMappings(
+    pool: Pool,
+    originals: readonly string[],
+    options?: IdentityMappingReadOptions,
+  ): Promise<IdentityMapping[]>;
   readIdentityRatingReview(
     pool: Pool,
     input: Readonly<{ requestedOriginalId: string; canonicalTerminalId: string; deadline: number }>,

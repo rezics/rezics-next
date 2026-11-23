@@ -34,6 +34,7 @@ import { startDiscoveryIndexing } from '../../src/search/runner.ts';
 import { resolveDiscoveryOwnerAdapters } from '../../src/search/discovery-owner-registry.ts';
 import {
   createReviewDiscoveryReceiving,
+  REVIEW_RECEIVING_MEANING,
   requestReviewDiscoveryReceiving,
   readReviewDiscoveryReceiving,
 } from '../../src/search/review-discovery-receiving.ts';
@@ -552,6 +553,47 @@ test('default mixed supervisor applies current reviews and recovers exact journa
       acknowledged: restoredFrontier.acknowledged,
       completedCut: restoredFrontier.completedCut,
     });
+    // A reconciled range advances one recovery cursor; normal empty ticks leave every receiver untouched.
+    const values = [
+      prefix,
+      replacement.generation,
+      replacement.uuid,
+      replacement.incarnation,
+      REVIEW_RECEIVING_MEANING,
+    ];
+    await fixture.pool.query(
+      `INSERT INTO search.review_discovery_receiving(prefix,generation,index_uuid,incarnation,meaning,partition_no,status,acknowledged)
+       SELECT $1,$2,$3,$4,$5,home,'ready',COALESCE(head.position,0) FROM generate_series(0,31) home
+       LEFT JOIN content.review_discovery_frontier head ON head.route=home*16
+       ON CONFLICT (prefix,generation,index_uuid,incarnation,meaning,partition_no) DO NOTHING`,
+      values,
+    );
+    await fixture.pool.query(
+      'UPDATE search.review_discovery_receiving_scan SET partition_no=0 WHERE prefix=$1 AND generation=$2',
+      values.slice(0, 2),
+    );
+    const idle = createReviewDiscoveryReceiving({
+      pool: fixture.pool,
+      search,
+      projection: { ...projection, target: replacement },
+      source: nativeSource,
+    });
+    const queries: string[] = [];
+    await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _operands, dispatch) {
+          queries.push(sql);
+          return dispatch();
+        },
+      },
+      async () => {
+        expect(await idle.next()).toBeUndefined();
+        expect(await idle.next()).toBeUndefined();
+      },
+    );
+    expect(queries.filter((sql) => sql.includes('INSERT INTO search.review_discovery_receiving_scan'))).toHaveLength(1);
+    expect(queries.some((sql) => sql.includes('SET claim='))).toBe(false);
     expect(await visible(discoveryIndexName(prefix, replacement.generation))).toMatchObject([
       { names: ['Newest title'], descriptions: ['Returned opening'] },
     ]);

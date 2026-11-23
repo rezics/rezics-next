@@ -20,11 +20,13 @@ imports those fixtures.
 ## Consumer lag
 
 `core.consumer_lag` stores one row per consumer with the oldest pending envelope time and the time the relay observed
-it. Each discovery turn reads the map of partition heads once in a repeatable-read snapshot. A consumer's first
-scan visits the whole map. Subsequent scans check the previously pending homes and every head that changed, using
-the full scan when more than 128 homes need checking or the map is incomplete. Covered checkpoints can advance
-without exposing a new pending envelope. A deletion, truncation, move or rewind changes the native reset revision
-in the same transaction and forces a complete scan. Each polled consumer records its oldest pending time, or NULL
+it. A consumer's first scan visits the whole partition map in a repeatable-read snapshot. Each head change records
+its top-level transaction ID in an index on the partition. Subsequent scans probe for changes from transactions
+allocated after the previous snapshot or still open at that snapshot. This also discovers an older transaction
+that commits after a newer one. Discovery rechecks those homes and previously pending homes against native
+checkpoints in the same snapshot. More than 128 candidates trigger a full scan. Covered checkpoints can advance
+without exposing a new pending envelope. A checkpoint deletion, truncation, move or rewind changes the native reset
+revision in the same transaction and forces a complete scan. Each polled consumer records its oldest pending time, or NULL
 when caught up. Equal lag observations refresh the heartbeat after 60 seconds.
 
 `readConsumerLag(client, consumer)` returns the consumer's `{ oldestPendingAt, observedAt }` with one primary-key

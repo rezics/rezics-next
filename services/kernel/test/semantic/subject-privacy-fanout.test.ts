@@ -175,12 +175,20 @@ test('shared Subject withdrawal outlives legacy fanout and an enqueue during rec
     const pages = () => db.admin.query('SELECT * FROM search.subject_receiver_page_v1 WHERE birth=$1', [birth]);
     const saved = (await pages()).rows;
     expect(saved).toHaveLength(1);
+    const selected = `SELECT source_home,source_epoch,source_position,root
+      FROM search.public_filter_original_homes(0,$1,$2,$3) ORDER BY source_home`;
+    const addressed = [1, 0, 1, 2];
+    const originals = await db.admin.query(selected, [registration, bootstrap, addressed]);
+    expect(originals.rows.map((row) => row.source_home)).toEqual([0, 1]);
+    expect(originals.rows.map((row) => row.root)).toEqual(saved[0].cuts.map((cut: { root: string }) => cut.root));
+    expect((await db.admin.query(selected, [registration + '-other', bootstrap, addressed])).rows).toEqual([]);
     expect((await db.admin.query(adopt, [job])).rows[0].homes).toBe(2);
     expect((await pages()).rows).toEqual(saved);
     const stale = await db.admin.connect();
     try {
       await stale.query('BEGIN');
       await stale.query('UPDATE core.subject_retention_domain SET fenced=true WHERE singleton');
+      expect((await stale.query(selected, [registration, bootstrap, addressed])).rows).toEqual([]);
       await expect(stale.query(accept, [job])).rejects.toThrow();
     } finally {
       await stale.query('ROLLBACK');

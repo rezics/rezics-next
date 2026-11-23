@@ -60,6 +60,7 @@ export let readPublicCollectionDiscoverySummaries: SearchNativePorts['readPublic
 export let readPublicFilterSourceDefinition: SearchNativePorts['readPublicFilterSourceDefinition'];
 export let readRelease: SearchNativePorts['readRelease'];
 export let readReviewDiscoveryChanges: SearchNativePorts['readReviewDiscoveryChanges'];
+export let readReviewDiscoveryJournalHeads: SearchNativePorts['readReviewDiscoveryJournalHeads'];
 export let readScopeLeafEvidence: SearchNativePorts['readScopeLeafEvidence'];
 export let readSubjectErasureSourceProof: SearchNativePorts['readSubjectErasureSourceProof'];
 export let readSubjectSummaries: SearchNativePorts['readSubjectSummaries'];
@@ -135,6 +136,7 @@ export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePort
   readPublicFilterSourceDefinition = port.readPublicFilterSourceDefinition;
   readRelease = port.readRelease;
   readReviewDiscoveryChanges = port.readReviewDiscoveryChanges;
+  readReviewDiscoveryJournalHeads = port.readReviewDiscoveryJournalHeads;
   readScopeLeafEvidence = port.readScopeLeafEvidence;
   readSubjectErasureSourceProof = port.readSubjectErasureSourceProof;
   readSubjectSummaries = port.readSubjectSummaries;

@@ -279,6 +279,7 @@ function bindingKey(definition: SearchPublicFilterSourceDefinition) {
   };
 }
 type Job = {
+  ack_protocol: number;
   subscription_protocol: number;
   subject_fenced_cut: Buffer | null;
   job: string;
@@ -1441,7 +1442,11 @@ export function createSearchGenerationPublication(
                 phase === 'activate' && (job.phase === 'active' || (physical?.activeSubjectGeneration ?? null) !== null)
                   ? await aliasTarget(job, context, meter)
                   : null;
-              if (job.phase !== 'active' && newerSubjectAlias(job, current)) throw new Pending('source_pending');
+              if (job.phase !== 'active' && current && newerSubjectAlias(job, current)) {
+                if (!(await canSettleSupersededSubject(job, physical?.incarnation, current, client, context, meter)))
+                  throw new Pending('source_pending');
+                return work(job, client, current);
+              }
               if (
                 physical?.incarnation === job.native_incarnation &&
                 job.phase === 'reconciled' &&
@@ -2658,6 +2663,60 @@ export function createSearchGenerationPublication(
       locator({ ...job.consumer, physicalTarget: current }).generation > Number(job.generation)
     );
   }
+  async function canSettleSupersededSubject(
+    job: Job & { held_birth: string | null },
+    incarnation: string | undefined,
+    current: string,
+    client: PoolClient,
+    context: PublicFilterConsumerContext,
+    meter: Meter,
+  ) {
+    // A legacy first pass can finish after a successor has published. End only its scheduler.
+    // The publication, prepared observation, and physical allocation remain in native custody.
+    if (
+      job.phase !== 'reconciled' ||
+      job.ack_protocol !== 0 ||
+      job.subscription_protocol !== 0 ||
+      job.held_birth ||
+      job.fence ||
+      job.fenced_pass ||
+      job.pit ||
+      job.previous_target ||
+      job.previous_uuid ||
+      !job.observation ||
+      !job.bootstrap ||
+      !job.queried ||
+      !job.execution ||
+      incarnation !== job.native_incarnation
+    )
+      return false;
+    const successor = await discoveryIndexUuid(validationSearch(context, meter), current);
+    meter.inputKeys += 4;
+    meter.dependencyPoints += 4;
+    const retained = await client.query(
+      `SELECT 1 FROM search.generation_publication successor
+       JOIN search.identity_writer_gate g ON (g.partition_no,g.physical_target)=(0,$3)
+       JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,$5)
+       JOIN search.public_filter_prepared p ON (p.partition_no,p.registration,p.build,p.generation)=
+         (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
+       WHERE successor.partition_no=0 AND successor.family='subjects' AND successor.phase='active'
+         AND (successor.physical_target,successor.native_incarnation)=($1,$2) AND successor.fence IS NULL
+         AND g.incarnation=$4 AND g.publication_fence IS NULL
+         AND o.state='open' AND o.queried=$6 AND (o.prepared_build,o.consumer_bootstrap)=($7,$7)
+         AND p.population_job=$8 AND p.state='active' LIMIT 1`,
+      [
+        current,
+        successor,
+        job.physical_target,
+        job.native_incarnation,
+        job.observation,
+        job.queried,
+        job.bootstrap,
+        job.job,
+      ],
+    );
+    return !!retained.rowCount;
+  }
   async function installFence(job: Job, client: PoolClient, context: PublicFilterConsumerContext, meter: Meter) {
     guardAvailable();
     // Persist invocation intent before the native gate can be installed. A lost fence response is
@@ -2956,6 +3015,8 @@ export function createSearchGenerationPublication(
           if (typeof enrollmentAdvanced === 'boolean')
             return preparing('activate', enrollmentAdvanced, enrollmentAdvanced);
           const superseded = newerSubjectAlias(job, current);
+          if (superseded && job.phase === 'reconciled')
+            return { status: 'superseded' as const, consumer: job.consumer, cost: meter };
           if (job.phase === 'active') {
             if (current !== job.physical_target && !superseded) throw new Pending('source_pending');
             if (job.fence) {

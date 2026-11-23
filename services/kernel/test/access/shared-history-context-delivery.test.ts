@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import {
   advancePendingContextRoleProvenance,
+  readNextPendingContextRoleHome,
   deliverContextRoleProvenance,
   readContextRoleProvenance,
 } from '../../src/access/shared-history-context.ts';
@@ -237,6 +238,9 @@ test('released bounded redrive enrolls pending native input under its real platf
   const after = { route: resource.route, occurrence: (BigInt(pending.occurrence) - 1n).toString() };
   const drive = () =>
     advancePendingContextRoleProvenance({ pool: single, client, clock: f.clock }, { partition, after });
+  expect(await readNextPendingContextRoleHome(single, partition - 1)).toEqual({ home: partition, configured: true });
+  const wrapped = await readNextPendingContextRoleHome(single, 4095);
+  expect(wrapped).toEqual(await readNextPendingContextRoleHome(single, -1));
   const progress = await drive();
   expect(progress.attempted).toBeGreaterThanOrEqual(1);
   expect(progress.attempted).toBeLessThanOrEqual(8);

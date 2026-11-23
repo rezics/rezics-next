@@ -57,7 +57,7 @@ test('Book grain selections collect the first mapped names and resume ties on th
       } = await search.request<{ pit_id: string }>('POST', `/${index}/_search/point_in_time?keep_alive=1m`);
       try {
         const observation = { consumer, snapshot: { kind: 'pit' as const, observation: 'order', pit } };
-        const read = (types: (typeof BOOK_CATALOGUE_TYPES)[number][], after?: (string | null)[]) =>
+        const read = (types: (typeof BOOK_CATALOGUE_TYPES)[number][], after?: (string | null)[], book = true) =>
           queryPublicFilterConsumerPit(
             measured,
             observation,
@@ -65,7 +65,7 @@ test('Book grain selections collect the first mapped names and resume ties on th
               generation: 1,
               sort: 'name',
               size: 3,
-              bookTypeList: true,
+              ...(book && { bookTypeList: true as const }),
               filterDocument: { type: { in: types } },
               ...(after && { after }),
             },
@@ -92,6 +92,10 @@ test('Book grain selections collect the first mapped names and resume ties on th
         bytes.push(sample.responseBytes);
         const resumed = await read([...BOOK_CATALOGUE_TYPES], ['a', id(2)]);
         expect(resumed.result.hits.map((hit) => hit.sort)).toEqual([3, 4, 5].map((i) => ['a', id(i)]));
+        const generic = await read([...BOOK_CATALOGUE_TYPES], ['a', id(2)], false);
+        expect(generic.result.hits.map((hit) => hit.sort)).toEqual(resumed.result.hits.map((hit) => hit.sort));
+        expect(generic.result.total.relation).toBe('lower_bound');
+        expect(generic.engineIteratorSteps).toBeUndefined();
         const missing = await read([...BOOK_CATALOGUE_TYPES], ['\u{10ffff}', id(0)]);
         expect(missing.result.hits.map((hit) => hit.sort)).toEqual([[null, id(12)]]);
       } finally {

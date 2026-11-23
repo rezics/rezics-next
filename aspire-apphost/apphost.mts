@@ -21,11 +21,18 @@ const origins = {
   REZICS_LOCAL_STACK_KERNEL_ORIGIN: endpoints.kernel,
 };
 
-async function application(name: string, role: string, origin: string, healthPath: string) {
+async function application(name: string, role: string, origin: string, healthPath: string, startupPath?: string) {
   const port = Number(new URL(origin).port || '80');
+  const probe = async (path: string) => {
+    const response = await fetch(new URL(path, origin), { signal: AbortSignal.timeout(3000) }).catch(() => null);
+    await response?.body?.cancel().catch(() => {});
+    return response?.ok === true;
+  };
+  let started = false;
   await builder.addHealthCheck(name, async () => {
-    const response = await fetch(new URL(healthPath, origin), { signal: AbortSignal.timeout(3000) }).catch(() => null);
-    return { status: response?.ok ? HealthStatus.Healthy : HealthStatus.Unhealthy };
+    const alive = await probe(healthPath);
+    started = alive && (started || startupPath === undefined || (await probe(startupPath)));
+    return { status: started ? HealthStatus.Healthy : HealthStatus.Unhealthy };
   });
   const resource = await builder
     .addExecutable(name, bun!, root, ['services/auth/scripts/dev-stack.ts', role])
@@ -44,14 +51,14 @@ await builder.addConnectionString('postgresql').withConnectionProperty('Uri', en
 await builder.addExternalService('opensearch', endpoints.search).withHttpHealthCheck({ path: '/_cluster/health' });
 
 const identity = await application('native-auth-and-kernel-worker', 'host', endpoints.native, '/_local/health');
-const kernel = await application('rezics-kernel', 'kernel', endpoints.kernel, '/v1/definitions');
+const kernel = await application('rezics-kernel', 'kernel', endpoints.kernel, '/health');
 await kernel
   .waitFor(identity)
   .withOtlpExporter({ protocol: OtlpProtocol.HttpProtobuf })
   .withEnvironment('REZICS_KERNEL_TELEMETRY', '1');
 const auth = await application('auth-pages', 'pages', endpoints.issuer, '/.well-known/openid-configuration');
 await auth.waitFor(kernel).withEnvironment('REZICS_ASPIRE_FRONTEND_BINDINGS', frontendBindings);
-const web = await application('rezics-web', 'web', endpoints.web, '/en');
+const web = await application('rezics-web', 'web', endpoints.web, '/_local/health', '/en');
 await web.waitFor(auth).withEnvironment('REZICS_ASPIRE_FRONTEND_BINDINGS', frontendBindings);
 
 await builder.build().run();

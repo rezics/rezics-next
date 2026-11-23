@@ -6,6 +6,7 @@ import { createSubject } from '../../src/semantic/subject.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
+import type { IndexedSubject } from '../../src/search/source.ts';
 import {
   capture,
   checkGrowth,
@@ -275,3 +276,56 @@ test('derived current-head bounds hold as unrelated Subjects and obsolete histor
     }
   }
 }, 180_000);
+
+test('Catalogue candidate and anchor pages stay within one physical read as unrelated Subjects grow', async () => {
+  const ids: string[] = [];
+  const expected: IndexedSubject[] = [];
+  for (let index = 0; index < 20; index++) {
+    const partition = hotPartition + index;
+    const id = await writeSubject(partition * 16, `Candidate ${index}`, 'en');
+    ids.push(id);
+    expected.push((await source.read(partition, [id])).subjects[0]!);
+  }
+  const keys = [...ids, newId((hotPartition + 20) * 16)];
+  // Start on the planner's populated-table regime so a tiny-fixture B-tree height
+  // transition does not obscure repeated work at production-like index depth.
+  await seed({ pool: db.pool, admin: db.admin }, unrelated('semantic-catalogue-candidate-floor'), {
+    from: 0,
+    to: 32_768,
+  });
+  const report = await checkGrowth(db, {
+    name: 'Catalogue candidate and anchor pages stay within one physical read as unrelated Subjects grow',
+    scales: [64, 512, 4096],
+    bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+    counted: { read: () => ({}), limits: { connections: 1 }, bounds: { connections: 'constant' } },
+    repetitions: 3,
+    grow: (database, scale, previous) =>
+      seed({ pool: database.pool, admin: database.admin }, unrelated('semantic-catalogue-candidate-growth'), {
+        from: previous,
+        to: scale,
+      }),
+    operation: async () => {
+      const page = await source.readCandidateTerms!(keys, Date.now() + 5_000);
+      const anchors = await source.readAnchors!(keys, Date.now() + 5_000);
+      expect([...page!.values()].flatMap(({ subjects }) => subjects)).toEqual(
+        expected.map(({ relationFacetOverflow: _relations, ...candidate }) => candidate),
+      );
+      expect([...anchors.values()].flatMap(({ subjects }) => subjects)).toEqual(
+        expected.map(({ id, type, visibility, redirect, securityRevision }) => ({
+          id,
+          type,
+          visibility,
+          redirect,
+          securityRevision,
+        })),
+      );
+      expect([...anchors.values()].map(({ partition, position }) => ({ partition, position }))).toEqual(
+        [...page!.values()].map(({ partition, position }) => ({ partition, position })),
+      );
+    },
+  });
+  expect(report.samples).toHaveLength(3);
+  const one = await capture(db, () => source.readCandidateTerms!(keys.slice(0, 1)));
+  const many = await capture(db, () => source.readCandidateTerms!(keys));
+  expect(costOf(many.capture).statements).toBe(costOf(one.capture).statements);
+}, 90_000);

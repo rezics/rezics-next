@@ -17,6 +17,7 @@ import {
   claimDuePublicClose,
   createPublicPreparationStore,
   readPublicClose,
+  readExpiredPreparedRepair,
   PUBLIC_PREPARATION_BUDGET_MS,
   type PopulationFrontier,
   type PreparationLocator,
@@ -131,6 +132,14 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     // No reservation/output/grant is created here: this is the producer's already-admitted job locator.
     await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 24 * 60 * 60 * 1000, deadline);
   }
+  // The delayed successor carries its backoff through worker restarts. An observed change or actual
+  // source progress resets it immediately. The persisted revision still owns the only delivery.
+  function retryAfter(locator: PreparationLocator, reason: string, minimum = 1000) {
+    return {
+      reason,
+      delayMs: locator.retry?.reason === reason ? Math.min(locator.retry.delayMs * 2, 30_000) : minimum,
+    };
+  }
   async function population(
     record: PreparationRecord,
     state: PopulationFrontier,
@@ -138,14 +147,37 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     mayContinue: (sourceAdvanced: boolean) => boolean,
   ): Promise<string | undefined> {
     const context = { deadline: deliveryDeadline - preparationHandoffMs };
-    const advance = async (locator: PreparationLocator | null, delayMs = 0, ready = false, sourceAdvanced = false) => {
+    const advance = async (
+      locator: PopulationFrontier | null,
+      delayMs = 0,
+      ready = false,
+      sourceAdvanced = false,
+      waiting?: string,
+    ) => {
+      if (locator) {
+        const { retry: _prior, ...frontier } = locator;
+        if (waiting) {
+          const retry = retryAfter(state, waiting, delayMs);
+          locator = { ...frontier, retry };
+          delayMs = retry.delayMs;
+        } else if (
+          ready &&
+          !sourceAdvanced &&
+          state.retry?.reason.startsWith('activate:') &&
+          state.phase === 'native' &&
+          locator.phase === 'activate'
+        ) {
+          locator = { ...frontier, retry: state.retry };
+        } else locator = frontier;
+      }
       const continueInline = ready && mayContinue(sourceAdvanced);
       const revision = await store.advance(record, locator, delayMs, deliveryDeadline, continueInline);
       return continueInline ? (revision ?? undefined) : undefined;
     };
     const search = searchWithin(context.deadline);
     const index = subjectIndexName(options.prefix, state.generation);
-    if ((await indexUuid(search, index)) !== state.uuid) return advance(state, 5000);
+    if ((await indexUuid(search, index)) !== state.uuid)
+      return advance(state, 5000, false, false, 'incarnation_changed');
     // Resume the original native job directly. Re-registering from today's Source definition
     // can replace its consumer and strand a retained fence or ambiguous alias intent.
     if (state.publication === null) {
@@ -167,7 +199,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       ).rows[0];
       if (existing) return advance({ ...state, publication: existing.job, phase: 'native' }, 0, true);
       const release = await readRelease(context.deadline);
-      if (!release) return advance(state, 5000);
+      if (!release) return advance(state, 5000, false, false, 'release_missing');
       if (release.digest !== state.meaning) {
         // No native publication has been admitted for this frontier. Move its
         // typed locator to the active release; advance fences any older delivery.
@@ -186,7 +218,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       const prepared = await options.runtime.preparePublication(state.generation, context);
       if (prepared.status !== 'preparing') {
         reportUnavailable('prepare', state.generation, prepared);
-        return advance(state, 1000);
+        return advance(state, 1000, false, false, `prepare:${prepared.reason}`);
       }
       unavailable.delete('prepare');
       return advance({ ...state, publication: prepared.job.job, phase: 'native' }, 0, true);
@@ -221,6 +253,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         ready ? 0 : 1000,
         ready,
         ready && reconciliation.sourceAdvanced === true,
+        'reason' in reconciliation ? `step:${reconciliation.reason}` : undefined,
       );
     }
     const activated = await options.runtime.publication.activate(job, context, { batchSource: true });
@@ -234,12 +267,13 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         activated.advanced ? 0 : 1000,
         activated.advanced === true,
         activated.sourceAdvanced === true,
+        activated.advanced ? undefined : `activation:${next.phase}`,
       );
     }
-    if (activated.reason === 'deadline') return advance(state);
+    if (activated.reason === 'deadline') return advance(state, 1000, false, false, 'activate:deadline');
     // An unready activation can have durably restarted reconciliation. The subsequent step
     // will resolve its native phase, including a retained fence or ambiguous alias intent.
-    return advance({ ...state, phase: 'native' }, 1000);
+    return advance({ ...state, phase: 'native' }, 1000, false, false, `activate:${activated.reason}`);
   }
 
   return {
@@ -336,12 +370,24 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 record.locator.job,
                 mixed ? { deadline: context.deadline - preparationHandoffMs } : context,
               );
+              if (!mixed && 'reason' in outcome && outcome.reason !== 'deadline') {
+                const expired = await readExpiredPreparedRepair(options.pool, record.locator.job, context.deadline);
+                if (expired) {
+                  for (const queried of expired) await options.runtime.closeRetainedObservation(queried, context);
+                  await store.advance(record, null, 0, context.deadline);
+                  return;
+                }
+              }
               const progress = outcome.status === 'progress';
-              const inline = mixed && progress && mayContinue(true);
+              const inline = progress && mayContinue(mixed);
+              const { retry: _prior, ...locator } = record.locator;
+              const retry = 'reason' in outcome ? retryAfter(record.locator, outcome.reason) : undefined;
               const successor = await store.advance(
                 record,
-                outcome.status === 'settled' || outcome.status === 'retired' ? null : record.locator,
-                progress ? 0 : 1000,
+                outcome.status === 'settled' || outcome.status === 'retired'
+                  ? null
+                  : { ...locator, ...(retry && { retry }) },
+                retry?.delayMs ?? 0,
                 context.deadline,
                 inline,
               );

@@ -19,7 +19,11 @@ export type CopyWorkDisclosureDependencies = Readonly<{
   deadline: number;
 }>;
 
-export type CopyWorkListPresentationDependencies = CopyWorkDisclosureDependencies;
+export type CopyWorkListPresentationDependencies = CopyWorkDisclosureDependencies &
+  Readonly<{
+    /** Only compositions that serve the selected logical homes from one physical pool opt in. */
+    coLocatedHomes?: true;
+  }>;
 export type CopyWorkListPresentationOptions = Readonly<{ languages?: readonly string[]; workContext?: boolean }>;
 
 export type CopyWorkListFact =

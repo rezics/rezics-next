@@ -1078,7 +1078,7 @@ test('adopted serving handoff preserves live work and releases only the exact in
   }
 }, 300000);
 
-async function retireClosedPreparation(retainedPage: boolean) {
+async function retireClosedPreparation(retainedPage: boolean, ordinary = false) {
   const { createPublicFilterCustody } = await import('../../src/search/public-filter-custody.ts');
   const { createOpenSearch } = await import('../../src/search/opensearch.ts');
   const { publicFilterSource } = await nativeProducer();
@@ -1123,7 +1123,7 @@ async function retireClosedPreparation(retainedPage: boolean) {
         resolved.definition.readDefinition,
         bootstrap,
         JSON.stringify(tree(stored.consumer, 'value')),
-        crypto.randomUUID(),
+        ordinary ? null : crypto.randomUUID(),
       ],
     );
     const pit = await custody.openPit(
@@ -1189,6 +1189,22 @@ async function retireClosedPreparation(retainedPage: boolean) {
       );
     expect((await binding.abort(request, readContext())).status).toBe('pending');
     expect(await remaining()).toBe(19);
+    if (ordinary) {
+      const fence = (expected = work) =>
+        binding.fenceExpiredRegistration!(
+          { bootstrap: build, registration: stored.registration.id, work: expected },
+          readContext(),
+        );
+      expect((await fence()).status).toBe('pending');
+      await f.db.pool.query(
+        'UPDATE search.public_filter_observation SET expires_at=$2 WHERE partition_no=0 AND observation=$1',
+        [pit.queried.snapshot.observation, Date.now() - 1],
+      );
+      expect((await fence(JSON.stringify(tree({ ...retained, rounds: 99 }, 'value')))).status).toBe('pending');
+      expect((await fence()).status).toBe('fenced');
+      expect((await binding.abort(request, readContext())).status).toBe('pending');
+      expect(await remaining()).toBe(19);
+    }
     if (prepared) {
       const fence = (expected = work) =>
         binding.fenceExpiredRegistration!(
@@ -1256,6 +1272,24 @@ async function retireClosedPreparation(retainedPage: boolean) {
         )
       ).rowCount,
     ).toBe(0);
+    if (ordinary) {
+      const { readExpiredPreparedRepair } = await import('../../src/search/public-preparation-store.ts');
+      const job = { consumer: stored.consumer, job: '0:bootstrap:' + encodeURIComponent(build) };
+      expect(await readExpiredPreparedRepair(f.db.pool, job, Date.now() + 5000)).toEqual([]);
+      const fresh = await advanceNativePublicFilterPreparation(
+        binding,
+        {
+          source: publicFilterSource(f.config),
+          meaning: f.meaning,
+          capture: resolved.definition.capture,
+          consumer: stored.consumer,
+          snapshot: 'prepared',
+        },
+        readContext(),
+      );
+      expect(fresh?.status === 'preparing' || fresh?.status === 'begun').toBe(true);
+      if (fresh && 'bootstrap' in fresh) expect(fresh.bootstrap.id).not.toBe(build);
+    }
   } finally {
     await custody.close();
     await search.request('DELETE', `/${index}`);
@@ -1270,6 +1304,11 @@ test(
 test(
   'an expired unadopted prepared observation closes both original copies before releasing its claim',
   () => retireClosedPreparation(true),
+  120_000,
+);
+test(
+  'an ordinary preparation fences its exact expired materializing PIT and releases its registration for a fresh build',
+  () => retireClosedPreparation(false, true),
   120_000,
 );
 

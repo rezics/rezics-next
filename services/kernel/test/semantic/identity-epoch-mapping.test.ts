@@ -46,11 +46,11 @@ test('native mapping drains actual admitted cross-home effects with real receipt
   }
 }, 180_000);
 
-test('multi-home mapping collects complete local proofs twice and detects a real admission between homes', async () => {
+test('multi-home mapping batches exact keys into two physical snapshots and detects a real admission between them', async () => {
   const f = await createIdentityMappingFixture({ poolMax: 1 });
   try {
     const caps = createNativeIdentityCapabilities();
-    const { withReadStatement, ...transactions } = caps.read;
+    const { withReadStatement, withPhysicalReadSnapshot, ...transactions } = caps.read;
     const control = createIdentityReaders({ ...caps, read: transactions });
     const originals = await Promise.all(
       [0x7310, 0x7320].map(async (route) => (await f.create('Local mapping', route)).subject.id),
@@ -58,6 +58,7 @@ test('multi-home mapping collects complete local proofs twice and detects a real
     const [redirected, survivor] = originals as [string, string];
     const unknown = newId(0x7310);
     const keys = [redirected, survivor, unknown, redirected];
+    const physical = { coLocatedHomes: true };
     const expected = await control.readIdentityMappings(f.pool, keys);
     expect(expected.map(({ state }) => state)).toEqual(['mapped', 'mapped', 'absent', 'mapped']);
     let reads = 0;
@@ -69,14 +70,19 @@ test('multi-home mapping collects complete local proofs twice and detects a real
         ...caps.read,
         async withReadStatement(pool, read, deadline) {
           const result = await withReadStatement!(pool, read, deadline);
-          if (++reads === 2 && admit)
+          reads++;
+          return result;
+        },
+        async withPhysicalReadSnapshot(pool, read, deadline) {
+          const result = await withPhysicalReadSnapshot!(pool, read, deadline);
+          if (++reads === 1 && admit)
             job = await f.admit({ kind: 'merge', redirected, survivor, release: release.digest });
           return result;
         },
       },
     });
     const oneHome = [redirected, unknown, redirected];
-    expect(await reader.readIdentityMappings(f.pool, oneHome)).toEqual(
+    expect(await reader.readIdentityMappings(f.pool, oneHome, physical)).toEqual(
       await control.readIdentityMappings(f.pool, oneHome),
     );
     expect(reads).toBe(1);
@@ -84,15 +90,20 @@ test('multi-home mapping collects complete local proofs twice and detects a real
     expect(await reader.readIdentityMappings(f.pool, keys)).toEqual(expected);
     expect(reads).toBe(4);
     reads = 0;
+    expect(await reader.readIdentityMappings(f.pool, keys, physical)).toEqual(expected);
+    expect(reads).toBe(2);
+    reads = 0;
     admit = true;
-    const changed = await reader.readIdentityMappings(f.pool, keys);
+    const changed = await reader.readIdentityMappings(f.pool, keys, physical);
     expect(changed.every(({ state }) => state === 'unavailable')).toBe(true);
-    expect(reads).toBe(4);
+    expect(reads).toBe(2);
     expect(job).toBeDefined();
     admit = false;
     await f.drainMapping(job!, 512);
     expect(await f.nativeDirectRedirect(redirected)).toBe(survivor);
-    expect(await reader.readIdentityMappings(f.pool, keys)).toEqual(await control.readIdentityMappings(f.pool, keys));
+    expect(await reader.readIdentityMappings(f.pool, keys, physical)).toEqual(
+      await control.readIdentityMappings(f.pool, keys),
+    );
     reads = 0;
     expect(await reader.readIdentityMappings(f.pool, [redirected])).toEqual(
       await control.readIdentityMappings(f.pool, [redirected]),

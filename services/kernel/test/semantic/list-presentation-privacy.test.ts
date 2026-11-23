@@ -2,6 +2,9 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
+import headers from '../../src/semantic/list-presentation-subjects.sql';
+import floors from '../../src/semantic/public-filter-identity-floors.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import selectJobById from '../../src/semantic/identity-epoch-store-select-job-by-id.sql';
@@ -45,6 +48,49 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     expect(values.get(sparse)).toEqual({ id: sparse, facts: {} });
     expect(values.get(unknown)).toBeNull();
     expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('native list header and Access observations stay page-bounded across 1, 8 and 100 homes', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const id = await f.create('schema:Book');
+    const route = routeOf(id)!;
+    const ids = [id, ...Array.from({ length: 99 }, (_, index) => newId((route + (index + 1) * 16) % 65536))];
+    const trace = observeSql(f.pool);
+    try {
+      for (const width of [1, 8, 100]) {
+        const start = trace.records.length;
+        const page = await readListPresentationFacts(await f.deps(), ids.slice(0, width));
+        expect(page.get(id)).toEqual({ id, facts: {} });
+        expect([...page.values()].filter((value) => value === null)).toHaveLength(width - 1);
+        const records = trace.records.slice(start);
+        // Original and terminal, each collected initially and again before publication.
+        expect(records.filter((row) => row.statement === headers.sql)).toHaveLength(4);
+        expect(records.filter((row) => row.statement === floors.sql)).toHaveLength(4);
+      }
+      const baseline = trace.hold({ statement: floors.sql }, 'after');
+      const read = readListPresentationFacts(await f.deps(), [id]);
+      try {
+        await Promise.race([
+          baseline.entered,
+          read.then(() => {
+            throw new Error('Missing native revision baseline');
+          }),
+        ]);
+        await f.db.admin.query(
+          'UPDATE semantic.subject SET security_revision = security_revision + 1 WHERE route = $1 AND subject_id = $2',
+          [route, id],
+        );
+      } finally {
+        baseline.release();
+      }
+      await expect(read).rejects.toMatchObject({ code: 'semantic_not_ready' });
+    } finally {
+      await trace.close();
+    }
   } finally {
     await f.close();
   }

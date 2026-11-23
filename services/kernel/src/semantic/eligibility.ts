@@ -305,6 +305,20 @@ export async function prepareSubjectDetailCheck(
   return Object.assign(verify, check, { termCandidate });
 }
 
+/** Public eligibility requires the same visible security revision on both observations. */
+export function subjectRevisionEligibility(
+  prepared: ReadonlyMap<string, string>,
+  current: ReadonlyMap<string, string>,
+): ReadDecisionEligibility {
+  return async (_client, ids) =>
+    Object.fromEntries(
+      ids.map((id) => {
+        const revision = current.get(id);
+        return [id, revision !== undefined && prepared.get(id) === revision];
+      }),
+    );
+}
+
 export function subjectReadEligibility(
   resource: { route: number; id: string },
   action = 'subject:read',

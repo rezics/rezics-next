@@ -14,6 +14,7 @@ import scanPartitions from '../src/events/scan-partitions.sql';
 import { readWorkerConfig, startWorker } from '../src/worker.ts';
 import type { WorkContext } from '../src/work/registry.ts';
 import { capture, checkGrowth, openGrowthDatabase, type GrowthDatabase } from './support/growth.ts';
+import { testReceiptKeysEnv } from './support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -85,7 +86,11 @@ test('the worker relays a committed event to its effect without a caller naming 
       context.addEffects([effect]);
     },
   };
-  const env = { DATABASE_URL: databaseUrl, KERNEL_EXECUTOR_ID: `relay-test-${crypto.randomUUID()}` };
+  const env = {
+    ...testReceiptKeysEnv(),
+    DATABASE_URL: databaseUrl,
+    KERNEL_EXECUTOR_ID: `relay-test-${crypto.randomUUID()}`,
+  };
   const worker = await startWorker(readWorkerConfig(env), [module], env);
   try {
     const { epoch, position, subject } = await append(partition);

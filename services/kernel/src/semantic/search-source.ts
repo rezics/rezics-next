@@ -57,6 +57,7 @@ import { withReadTransaction } from './read.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { bookCandidateNames } from './search-source-book-names.ts';
 import { currentTerms, readCatalogueTextCandidate } from './search-source-terms.ts';
+import { searchCandidatePage } from './search-candidate-page.ts';
 
 export { readPartition };
 
@@ -215,6 +216,7 @@ export function subjectSource(
     });
   }
   return {
+    ...searchCandidatePage(pool, routeKey, (deadline, subject) => resumeSelection(pool, deadline, subject)),
     readSubjectKeyPage,
     canonicalNames: createSubjectCanonicalNames(pool),
     readCatalogueTextCandidate: (id) => readCatalogueTextCandidate(pool, id),

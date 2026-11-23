@@ -4,6 +4,7 @@
 import type * as NativeAccess from '../access/content-adapter.ts';
 
 export interface ContentAccessPort {
+  readonly accessRoot: typeof NativeAccess.accessRoot;
   readonly accessCheck: typeof NativeAccess.accessCheck;
   readonly accessExplicitCheck: typeof NativeAccess.accessExplicitCheck;
   readonly accessCommandAuthorization: typeof NativeAccess.accessCommandAuthorization;
@@ -63,6 +64,7 @@ function forward<K extends keyof ContentAccessPort>(key: K): ContentAccessPort[K
     Reflect.apply(contentAccess()[key], undefined, args)) as ContentAccessPort[K];
 }
 
+export const accessRoot = forward('accessRoot');
 export const accessCheck = forward('accessCheck');
 export const accessExplicitCheck = forward('accessExplicitCheck');
 export const accessCommandAuthorization = forward('accessCommandAuthorization');

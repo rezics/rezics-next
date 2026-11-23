@@ -707,6 +707,24 @@ test('scheduled preparation resumes its stored publication and advances four met
       `search.publicPreparation:${id}:${pending.revision}:population`,
     ]);
     expect(ready.rows).toEqual([{ status: 'ENQUEUED', queue_name: 'workflows' }]);
+
+    await maintenance.stop();
+    const durable = () =>
+      pool.query('SELECT * FROM search.generation_publication WHERE partition_no=0 AND job=$1', [retained]);
+    const originalPublication = (await durable()).rows;
+    expect(originalPublication).toHaveLength(1);
+    maintenance = start({
+      ...runtime,
+      publication: {
+        ...f.operations,
+        async activate(job) {
+          return { status: 'superseded', consumer: job.consumer, cost: zero };
+        },
+      },
+    });
+    await maintenance.run(id, pending.revision);
+    expect(await read()).toBeUndefined();
+    expect((await durable()).rows).toEqual(originalPublication);
   } finally {
     await maintenance.stop();
     await pool.query('DELETE FROM search.public_preparation WHERE partition_no=0 AND id=$1', [id]);
