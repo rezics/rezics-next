@@ -380,5 +380,5 @@ source/HTTP/cleanup acceptance proof remains outstanding.
 controls and exact returns. Directory and member counts describe only the received page; the native catalogue
 supplies no member totals. Contextual rename/delete retain captured revisions and original uncertain commands.
 Assignment and removal show the exact Subject/Label together, separately from Library status and Progress.
-Use the installed UI primitives and tokens when Impeccable references or its CLI are unavailable. Focused acceptance
-sources and actual route stories cover these states; ordinary suites and browser checks run in the dev verifier.
+Use the shared UI primitives and tokens. Focused acceptance sources and actual route stories cover these states.
+Ordinary suites and browser checks run in the dev verifier.

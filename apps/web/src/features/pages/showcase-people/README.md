@@ -43,7 +43,7 @@ another record. Sparse optional groups stay out of primary reading; requested un
 
 The profile refinement uses the source-only delivery window: focused regression sources and routed synthetic
 stories are authored here; test, typing, build, browser and capture verification run in the dev verifier.
-The existing reading components are the local design fallback when Impeccable references or its CLI are absent.
+Use the existing reading components as the design reference.
 
 Complete routed examples for all three families serve invented, contract-shaped profiles through the installed
 page plan and route tree. Each has rich, sparse and independently failed relation states; the rich examples include

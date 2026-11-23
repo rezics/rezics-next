@@ -489,9 +489,9 @@ requires title and visibility; its members are added through the existing owner 
 
 The design reads were this README, [placement journey](collection-placement-journey.md), the editor, transfer,
 presentation, save and publication components, their route callers and regression/story sources, and the read-only
-main checkout's `.reference/INDEX.md`. Impeccable references were absent from the supplied locations; the documented
-fallback uses installed shared UI and tokens. Focused acceptance source and named authoring stories accompany the
-change; test, typing, build, browser, native and visual execution remain deferred to the verifier.
+main checkout's `.reference/INDEX.md`. Use the shared UI components and tokens. Focused acceptance source and named
+authoring stories accompany the change. Test, typing, build, browser, native and visual execution remain deferred to
+the verifier.
 
 Decision: new Collection drafts reuse `useCollectionDraftNavigation`; meaningful title/description, explicit
 visibility or a presentation choice requests Stay/Leave. Review disclosure and whitespace alone stay pristine.
@@ -616,8 +616,7 @@ their existing owner; this outcome only composes private journal and explicit pu
 
 Design sources: this owner, `private-diary/{native,address,server,occurrence-server,occurrence-detail,reading-occurrence}`,
 `log-page`, `my-logs-page`, `logs-progress`, their existing regression sources, the installed client diary/journal
-contracts, and the read-only main checkout `.reference/INDEX.md`. Impeccable files are absent from the permitted
-skill/reference roots; use the documented project-context fallback in `docs/development/delivery.md#skill-instructions`.
+contracts, and the read-only main checkout `.reference/INDEX.md`.
 Mounted actual-route stories use constructed contract-shaped data; they are manual examples, not native acceptance.
 Focused acceptance source is maintained; test, compiler, build, browser and native execution are deferred.
 

@@ -41,9 +41,8 @@ Signup requirements and errors both describe their fields; handle entry disables
 Read Retry and a fresh authentication remain separate actions. Existing localized copy supplies all eight locales.
 
 Presentation orientation uses this document's Sign-in, Sign-up, Consent and Step-up sections, the named route/view
-sources and their existing regression fixtures, plus the read-only reference index. When Impeccable reference files
-or its CLI are unavailable, use this document's shared shadcn components, spacing, wrapped content and focus rules;
-no CLI installation or capture is required to compose the source. Named synthetic stories demonstrate presentation,
+sources and their existing regression fixtures, plus the read-only reference index. Follow this document's guidance
+on shared shadcn components, spacing, wrapped content and focus. Named synthetic stories demonstrate presentation,
 including long German copy, independently failed advice and retained unknown outcomes; they establish no native pass.
 
 This source window defers acceptance tests, browser checks and captures to the dev verifier. The final explicit

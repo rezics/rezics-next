@@ -17,7 +17,7 @@ existing owning visit.
 
 Sources read before design: this owner document, Web's [outcome and acceptance](../../../../docs/goals/web.md#acceptance),
 `workspace.tsx`, `controller.ts`, `contract.ts`, `routes/studio.tsx`, `tests/studio-native-drafts.test.tsx`,
-`tests/studio-publication-language.test.tsx`, the mounted saved-version fixture and Impeccable's craft floor.
+`tests/studio-publication-language.test.tsx` and the mounted saved-version fixture.
 The base has the published-reader and root-append visits but still has English shared editing copy and text-dependent
 publication/composer behavior; no merge or cherry-pick is needed.
 

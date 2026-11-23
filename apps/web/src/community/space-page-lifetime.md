@@ -190,7 +190,6 @@ boundary; closing it keeps existing controllers mounted under hidden/inert. Sele
 all currentness checks retain their native owners.
 
 The source design reads this document, `my-realms-lifetime.md`, the current `realm-home-header.tsx`, `space-page.tsx`,
-`realm-community/boards.tsx`, current-entry types and route stories. Impeccable's `skill/reference/layout.md` and
-`craft-floor.md` informed spacing, grouping and phone reflow; its unavailable local launcher uses the documented
-existing-context fallback. Current source supersedes historical hero captures. This source window defers acceptance,
-browser rendering and captures to the dev verifier; the worker submits only the required Web workspace typecheck.
+`realm-community/boards.tsx`, current-entry types and route stories. Current source supersedes historical hero
+captures. This source window defers acceptance, browser rendering and captures to the dev verifier. The worker
+submits only the required Web workspace typecheck.

@@ -158,8 +158,6 @@ Controls wrap at phone widths; cancelling a review returns focus only inside its
 All eight message catalogues supply the added bounded-page guidance.
 
 Source orientation: this document, `../realm-ban-lifetime.md`, `../realm-claim-current-review.md`, their current
-consumers and regression sources, and the read-only main checkout `.reference/INDEX.md`. Impeccable references were
-absent from the installed skills and named reference directories; the documented project-context fallback in
-`docs/development/delivery.md#skill-instructions` applies. Focused regression and named-state story sources are
-updated in the maintainer-authorized source window. Browser, native and ordinary acceptance execute after landing;
-the final installed Web workspace typecheck remains the worker's required gate.
+consumers and regression sources, and the read-only main checkout `.reference/INDEX.md`. Focused regression and
+named-state story sources are updated in the maintainer-authorized source window. Browser, native and ordinary
+acceptance execute after landing. The final installed Web workspace typecheck remains the worker's required gate.

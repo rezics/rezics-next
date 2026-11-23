@@ -200,8 +200,7 @@ Verification decision: deliver source and focused composition acceptance for the
 mounted journey and keyboard/eight-locale phone/desktop checks remain unverified. Repair defects established by earlier
 check results without submitting a new optional check under the current source-only policy.
 Design sources: this owner; the AniList, MAL and Bangumi presentation owners; and each provider's existing page,
-review, row, confirmation and results components. Installed Impeccable `reference/craft-floor.md` was absent from the
-available skill/reference directories; it is guidance, not a prerequisite.
+review, row, confirmation and results components.
 
 Decision: MAL current label assignments are an explicit action within the item's result, separate from the apply
 acknowledgement. A target change or unmount retires an outstanding assignment response; opening results does not

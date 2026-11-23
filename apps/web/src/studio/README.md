@@ -305,8 +305,8 @@ versions/inspect/restore and their selection callers, `contract.ts`, `post-revis
 `threads/post-reading-body.tsx`, the existing saved-version/header tests and `publication-body.tsx`.
 
 Sources read before design: this owner document, `revisions.tsx`, `controller.ts`, `contract.ts`, the workspace caller,
-`tests/studio-post-revision-headers.test.tsx`, the existing Studio mounted fixtures, Web's
-[acceptance](../../../../docs/goals/web.md#acceptance), and Impeccable's Operate refinement and craft-floor guidance.
+`tests/studio-post-revision-headers.test.tsx`, the existing Studio mounted fixtures and Web's
+[acceptance](../../../../docs/goals/web.md#acceptance).
 The native one-page header continuation and explicitly selected body reader already support this workflow.
 
 Deferred acceptance: the dev verifier runs `bun run --cwd apps/web test src/studio/version-navigation.test.ts
@@ -386,8 +386,8 @@ Sources read before design: this owner, the [native bounded-root contract](../..
 [Web outcome and acceptance](../../../../docs/goals/web.md#acceptance), installed `hosted-chapters-routes.d.ts`,
 `routes/studio.tsx`, `hosted-contract.ts`, `hosted-native.ts`, `hosted-actions.ts`, `hosted-inventory.ts`,
 `hosted-draft-picker.ts` and its view, `hosted-outline-window.ts`, `post-document-port.ts`, `hosted-workspace.ts`,
-workspace/structure callers, existing picker/outline regressions and Impeccable's craft floor. The base already has
-the generated append operation and bounded readers; no generator, Client declaration or native changes are needed.
+workspace/structure callers and existing picker/outline regressions. The base already has the generated append
+operation and bounded readers; no generator, Client declaration or native changes are needed.
 
 Deferred acceptance: the dev verifier runs `bun run --cwd apps/web test tests/studio-hosted-root-append.test.tsx
  tests/studio-hosted-draft-picker.test.tsx tests/studio-hosted-outline-window.test.ts tests/studio-hosted-outline.test.ts`.

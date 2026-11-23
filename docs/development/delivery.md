@@ -111,13 +111,10 @@ and notify its owner. Agree shared interfaces before consuming them; include con
 
 When a brief uses a skill, link its installed `SKILL.md` and name reference files as reads. Run only commands the
 skill documents, resolving its launcher from the installed skill directory rather than assuming a bare command
-exists on PATH. In Impeccable, `reference/craft-floor.md` is a document to read before UI edits, not a `craft-floor`
-CLI verb. Use the documented launcher for `context` or `detect`, within the task's authorized scope.
+exists on PATH.
 
-If the launcher fails, follow the skill's documented fallback. Impeccable permits reading existing project context
-and the applicable references directly and continuing the repair; a launcher failure alone does not require another
-source attempt, installation, a PATH change or repetition of passed checks on unchanged inputs. Preserve the source
-and valid evidence, and fix any actual product defect found during that review.
+If the launcher fails, follow the skill's documented fallback. Preserve the source and valid evidence, and fix any
+product defect found during that review.
 
 When an instruction caused the failure, correct its owning document and the affected active brief in the same
 turn; a temporary decision or retry message alone does not repair future instructions. Keep archived attempts as

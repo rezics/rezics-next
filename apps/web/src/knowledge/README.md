@@ -34,8 +34,6 @@ not native recordings or a new publisher.
 Sources read before this composition: [the product owner](../../../../docs/knowledge-workspaces.md),
 `private-page.tsx`, `navigation-page.tsx`, `page.tsx`, `history-panel.tsx`, `publication-panel.tsx`, their native
 operation types, source-lifetime callers and existing routed stories, plus the read-only main reference index.
-Installed Impeccable documents were absent from the permitted skill and reference directories; no launcher or
-installation is required for this source composition.
 
 Remaining API limits: exact private heads and outline pages do not supply a notebook title or unvisited ancestor
 labels. The interface uses document identity and visited breadcrumbs rather than inventing those labels. The
