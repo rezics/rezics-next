@@ -720,8 +720,11 @@ test('replacement observations and session ABA remove body and rows; late result
   await settle();
   expect(host.querySelector('[data-occurrence]')).toBeNull();
   expect(document.activeElement).toBe(outside);
-  const fresh = createIllustrativeHostedBook();
-  await render({ source: fresh.source, readingIdentity: fresh });
+  // Re-admit the same exact bytes after the old source observation is retired.
+  // A separately generated illustrative document has different block IDs and a different hash.
+  const fresh = observed(book.source);
+  await render({ source: fresh, readingIdentity: fresh });
+  expect(fresh.read.mock.calls.map(([request]) => request.address)).toEqual([chapter]);
   expect(host.querySelector('article')).not.toBeNull();
   await act(async () => {
     client.setQueryData(['session'], { state: 'signed-in', subject: 'other', csrfToken: 'other' });
@@ -856,7 +859,7 @@ test.each(['nested', 'moved'] as const)(
     expect(contents.state === 'ready' && contents.page.kind === 'contents' && contents.page.selected?.state).toBe(
       state === 'moved' ? 'moved' : 'here',
     );
-    expect(urls.filter((url) => /\/occurrences\/[^/]+$/.test(url.pathname))).toHaveLength(0);
+    expect(urls.filter((url) => /\/occurrences\/[^/]+(?:\/body)?$/.test(url.pathname))).toHaveLength(0);
     expect(
       urls
         .filter((url) => url.pathname.endsWith(`/occurrences/${ids.first}/metadata`))
@@ -878,15 +881,16 @@ test.each(['nested', 'moved'] as const)(
         chapter.selection,
       ),
     ).toBeNull();
-    expect(
-      urls.filter((url) => /\/occurrences\/[^/]+$/.test(url.pathname)).map((url) => url.searchParams.get('revisionId')),
-    ).toEqual([ids.release]);
+    expect(urls.filter((url) => /\/occurrences\/[^/]+$/.test(url.pathname))).toHaveLength(0);
+    const bodyReads = urls.filter((url) => url.pathname.endsWith('/body'));
+    expect(bodyReads.map((url) => [url.pathname, url.searchParams.get('revisionId')])).toEqual([
+      [`/v1/hostedCatalogues/${ids.catalogue}/occurrences/${ids.first}/body`, ids.release],
+    ]);
     expect(
       urls
         .filter((url) => url.pathname.endsWith(`/occurrences/${ids.first}/metadata`))
         .map((url) => url.searchParams.get('revisionId')),
     ).toEqual(state === 'moved' ? [ids.currentRelease] : []);
-    expect(urls.filter((url) => url.pathname.endsWith(`/occurrences/${ids.first}/body`))).toHaveLength(1);
     expect(
       urls.filter((url) => url.pathname.endsWith('/navigation')).map((url) => url.searchParams.get('limit')),
     ).toEqual(['1', '1']);
