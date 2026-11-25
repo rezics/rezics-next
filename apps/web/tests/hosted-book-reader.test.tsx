@@ -368,6 +368,25 @@ test('siblings, collapse/reopen and a failed branch leave the exact current chap
   expect(document.activeElement?.closest('[data-branch]')?.getAttribute('data-branch')).toBe(ids.secondPart);
 });
 
+test('a rejected outline source can be retried without replacing the current chapter', async () => {
+  const book = createIllustrativeHostedBook('nested', true);
+  const source = observed(book.source);
+  await mount(source, await book.chapter());
+  const article = host.querySelector('article');
+  expect(article).not.toBeNull();
+  source.read.mockImplementationOnce(async () => {
+    throw new Error('Standalone source disconnected');
+  });
+  await click(button(m.book_reader_root()));
+  expect(host.querySelector('article') === article).toBe(true);
+  expect(host.textContent).toContain(m.book_reader_unavailable());
+  const failed = source.read.mock.calls.at(-1)![0];
+  await click(button(m.book_reader_retry()));
+  expect(source.read.mock.calls.at(-1)![0]).toEqual(failed);
+  expect(host.querySelector('article') === article).toBe(true);
+  expect(host.querySelector(`[data-occurrence="${ids.part}"]`)).not.toBeNull();
+});
+
 test('two explicit sibling reads may settle out of order while one chapter remains open', async () => {
   const book = createIllustrativeHostedBook('nested', true);
   const source = observed(book.source);

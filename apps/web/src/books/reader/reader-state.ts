@@ -163,12 +163,18 @@ export function createBookReader(
     branchRequests.set(address.parentOccurrenceId, attempt);
     outline.begin(address, reveal);
     const operands = { address, locale, limit: BOOK_CONTENTS_LIMIT, ancestorLimit: BOOK_ANCESTOR_LIMIT } as const;
+    const branchCurrent = () =>
+      current() && ownConnection === connection && branchRequests.get(address.parentOccurrenceId) === attempt;
     try {
       await Promise.resolve();
-      if (!current() || ownConnection !== connection) return;
-      const result = await source.read(operands, controller.signal);
-      if (!current() || ownConnection !== connection || branchRequests.get(address.parentOccurrenceId) !== attempt)
-        return;
+      if (!branchCurrent()) return;
+      let result: BookReadResult;
+      try {
+        result = await source.read(operands, controller.signal);
+      } catch {
+        result = { state: 'unavailable' };
+      }
+      if (!branchCurrent()) return;
       if (result.state === 'ready') {
         if (result.page.kind === 'contents' && bookPageMatches(operands, result.page)) outline.accept(result.page);
         else outline.fail(address, 'unavailable');
