@@ -13,7 +13,8 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import type { typeFrame as TypeFrame } from '../../subject/definitions';
 import { validatePageBoard, validatePageRealm, validatePageNode, validateViewCursor } from './view-cursor';
 import { loadSubjectPage, PageReadError } from './subject-page-load';
-import { subjectBody, subjectRead } from './subject-read';
+import { subjectRead } from './subject-read';
+import { isRecord } from './shared';
 import type { SubjectPageData } from './page-model';
 import { loadContextSubject } from './context-subject';
 import {
@@ -116,37 +117,37 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
         data.board,
       );
       assertSubjectPageReadActive(signal);
-      let loaded = await loadSubjectPage(client, data.id, data.view, data.locale, {
+      const loaded = await loadSubjectPage(client, data.id, data.view, data.locale, {
         realm: data.realm,
         board: data.board,
         authorization,
         signal,
       });
       assertSubjectPageReadActive(signal);
-      if (loaded.kind === 'page') {
-        loaded = {
-          kind: 'page',
-          page: await includeReleasedWorkCatalogue(
-            client,
-            loaded.page,
-            subjectRead(loaded.page)?.subject,
-            authorization,
-            signal,
-          ),
-        };
-        loaded.page.requestedReader = data.reader;
-      }
-      const cardLocale = locales.find((locale) => locale === data.locale);
-      const shareCard =
-        data.realm === undefined && authorization === undefined && cardLocale !== undefined
-          ? projectShareCardPage(loaded, { id: data.id, locale: cardLocale })
-          : undefined;
-      // The overview already admits the exact Subject and locale. Resolve its display metadata
-      // here, alongside community decoration, instead of another browser-to-server round trip.
-      const type =
-        data.view === undefined && loaded.kind === 'page' ? subjectBody(loaded.page)?.subject.type : undefined;
+      // Both branches depend on the admitted Subject, but the current display descriptor does
+      // not depend on the historical catalogue release or any subsequent community decoration.
+      const subject = loaded.kind === 'page' ? subjectRead(loaded.page) : undefined;
+      const type = data.view === undefined && isRecord(subject?.body.related) ? subject?.subject.type : undefined;
+      const compose = async () => {
+        const enriched =
+          loaded.kind === 'page'
+            ? ({
+                kind: 'page',
+                page: await includeReleasedWorkCatalogue(client, loaded.page, subject?.subject, authorization, signal),
+              } as const)
+            : loaded;
+        assertSubjectPageReadActive(signal);
+        if (enriched.kind === 'page') enriched.page.requestedReader = data.reader;
+        const cardLocale = locales.find((locale) => locale === data.locale);
+        const shareCard =
+          data.realm === undefined && authorization === undefined && cardLocale !== undefined
+            ? projectShareCardPage(enriched, { id: data.id, locale: cardLocale })
+            : undefined;
+        const composed = await withComposedCommunity(client, enriched, signal);
+        return { ...composed, shareCard };
+      };
       const [composed, frame] = await Promise.all([
-        withComposedCommunity(client, loaded, signal),
+        compose(),
         type
           ? import('../../subject/definitions').then(({ typeFrame }) => {
               assertSubjectPageReadActive(signal);
@@ -155,7 +156,7 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
           : undefined,
       ]);
       assertSubjectPageReadActive(signal);
-      return { ...composed, shareCard, frame };
+      return { ...composed, frame };
     }),
   );
 

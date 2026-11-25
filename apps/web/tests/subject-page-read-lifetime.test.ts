@@ -89,10 +89,12 @@ mock.module('../src/kernel/client', () => ({
 
 const definitions = await import('../src/subject/definitions');
 const frameCalls: { type: string; locale: string }[] = [];
+let frameEntered: Deferred<void> | undefined;
 mock.module('../src/subject/definitions', () => ({
   ...definitions,
   typeFrame: async (type: string, locale: string) => {
     frameCalls.push({ type, locale });
+    frameEntered?.resolve();
     return { label: 'Livre', schemaOrgType: 'https://schema.org/Book' };
   },
 }));
@@ -229,6 +231,43 @@ test('the admitted overview transports localized type metadata in the same serve
   expect(frameCalls).toEqual([{ type: 'schema:Book', locale: 'fr' }]);
   expect(serverCalls).toHaveLength(1);
   client.clear();
+});
+
+test('the type read starts while the Book catalogue release is still pending', async () => {
+  installClient();
+  const releaseStarted = deferred<string>();
+  const release = deferred<{ status: number }>();
+  frameEntered = deferred<void>();
+  Object.assign(activeClient as object, {
+    definitions: {
+      releases: ({ digest }: { digest: string }) => ({
+        get: () => {
+          releaseStarted.resolve(digest);
+          return release.promise;
+        },
+      }),
+    },
+  });
+  const client = queryClient();
+  const pendingNativePage = nextNativeCall();
+  const pending = client.fetchQuery(subjectPageQuery(subjectId, 'fr'));
+  try {
+    (await pendingNativePage).result.resolve({ status: 200, data: recording });
+    expect(await releaseStarted.promise).toBe(recording.reads.r0.body.subject.release);
+    expect(await Promise.race([frameEntered.promise.then(() => true), Bun.sleep(300).then(() => false)])).toBe(true);
+    release.resolve({ status: 503 });
+    expect(await pending).toMatchObject({
+      kind: 'page',
+      frame: { label: 'Livre' },
+      page: { catalogue: { state: 'unavailable' } },
+    });
+    expect(serverCalls).toHaveLength(1);
+  } finally {
+    release.resolve({ status: 503 });
+    frameEntered = undefined;
+    await pending.catch(() => {});
+    client.clear();
+  }
 });
 
 test('ignored aborts cannot settle optional advice or author hydration', async () => {
