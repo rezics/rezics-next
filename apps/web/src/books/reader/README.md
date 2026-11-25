@@ -63,9 +63,10 @@ public `/books` catalogue. The locale rewrite exposes the same reader URL. The r
 The default catalogue visit is the current public publication's root contents. Subject discovery uses the same
 route with `view=catalogues`; its path ID is then the Subject ID. It calls the generated
 `subjects({id}).hostedCatalogues.get` once with `includeTitle=1`, `limit=20` and the original optional opaque cursor
-on initial, continuation and Retry reads. Empty and sparse windows retain More when supplied. Previous uses retained
-predecessor evidence, First page restarts the current Subject chooser, and Retry rereads the same URL. Each row opens
-its disclosed publication and retains `subject` and the independent chooser return descriptor in subsequent exact
+on initial, continuation and Retry reads. The subject chooser links back to the current work without a selection read
+or additional initial request. Published choices are full-width touch rows. Empty and sparse windows retain More
+when supplied. Previous uses retained predecessor evidence, First page restarts the current Subject chooser, and Retry
+rereads the same URL. Each row opens its disclosed publication and retains `subject` and the independent chooser return descriptor in subsequent exact
 chapter and contents links. `readHostedBookVisit` prepares the native Web
 session, reads the current publication with the installed generated catalogue operation, resolves any frozen
 release and selected occurrence, and produces `NativeHostedBookAdmission` for this visit. An omitted or empty

@@ -6,6 +6,7 @@ import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
@@ -292,40 +293,59 @@ export function HostedBookVisitView({
         lang={locale}
         data-slot="hosted-book-catalogues"
       >
+        <a
+          className="inline-flex min-h-11 w-fit max-w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          href={`/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(chooser.subjectId)}`}
+        >
+          <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+          {m.publication_back({}, options)}
+        </a>
         <h1 ref={catalogueHeading} tabIndex={-1} className="text-2xl font-semibold [overflow-wrap:anywhere]">
           {m.book_reader_catalogues_heading({}, options)}
         </h1>
         {page ? (
           <>
-            {page.items.length === 0 ? <p role="status">{m.book_reader_catalogues_empty({}, options)}</p> : null}
-            <ol className="grid min-w-0 gap-3">
-              {page.items.map((item, index) => {
-                const target = withBookCatalogueReturn(
-                  hostedBookHref(item.catalogueId, locale, {
-                    subject: page.subjectId,
-                    release: item.revisionId,
-                  }),
-                  chooser,
-                );
-                return (
-                  <li key={item.catalogueId} className="min-w-0">
-                    <a
-                      className={linkClass}
-                      data-book-catalogue={item.catalogueId}
-                      href={target}
-                      onClick={(event) => {
-                        if (!ordinaryActivation(event)) return;
-                        event.preventDefault();
-                        coordinates.captureFocus(event.detail === 0 ? { kind: 'heading' } : null, true);
-                        navigate(target);
-                      }}
-                    >
-                      {item.title || m.book_reader_publication({ number: index + 1 }, options)}
-                    </a>
-                  </li>
-                );
-              })}
-            </ol>
+            {page.items.length === 0 ? (
+              <p role="status" className="max-w-prose text-muted-foreground">
+                {m.book_reader_catalogues_empty({}, options)}
+              </p>
+            ) : (
+              <ol className="divide-y divide-border rounded-lg border border-border">
+                {page.items.map((item, index) => {
+                  const target = withBookCatalogueReturn(
+                    hostedBookHref(item.catalogueId, locale, {
+                      subject: page.subjectId,
+                      release: item.revisionId,
+                    }),
+                    chooser,
+                  );
+                  return (
+                    <li key={item.catalogueId} className="min-w-0">
+                      <a
+                        className="flex min-h-11 min-w-0 items-center gap-3 rounded-md px-3 py-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                        data-book-catalogue={item.catalogueId}
+                        href={target}
+                        onClick={(event) => {
+                          if (!ordinaryActivation(event)) return;
+                          event.preventDefault();
+                          coordinates.captureFocus(event.detail === 0 ? { kind: 'heading' } : null, true);
+                          navigate(target);
+                        }}
+                      >
+                        <BookOpen aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
+                          {item.title || m.book_reader_publication({ number: index + 1 }, options)}
+                        </span>
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-muted-foreground rtl:rotate-180"
+                        />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
           </>
         ) : (
           <>
@@ -333,43 +353,45 @@ export function HostedBookVisitView({
             <p className="text-sm text-muted-foreground">{m.book_reader_catalogues_recovery({}, options)}</p>
           </>
         )}
-        <nav aria-label={m.book_reader_catalogues_heading({}, options)} className="flex min-w-0 flex-wrap gap-3">
-          {!page ? (
-            <Button
-              variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
-              onClick={(event) => {
-                coordinates.captureCatalogueFocus(null, event.detail === 0);
-                reload();
-              }}
-            >
-              {m.book_reader_retry({}, options)}
-            </Button>
-          ) : null}
-          {previous ? (
-            <a
-              className={linkClass}
-              href={href(previous.cursor)}
-              onClick={(event) => traverse(event, previous.cursor, 'exact')}
-            >
-              {m.book_reader_catalogues_previous({}, options)}
-            </a>
-          ) : null}
-          {chooser.cursor !== null || !page ? (
-            <a className={linkClass} href={href(null)} onClick={(event) => traverse(event, null, 'first')}>
-              {m.book_reader_catalogues_first({}, options)}
-            </a>
-          ) : null}
-          {page?.nextCursor ? (
-            <a
-              className={linkClass}
-              href={href(page.nextCursor)}
-              onClick={(event) => traverse(event, page.nextCursor, 'next')}
-            >
-              {m.book_reader_catalogues_more({}, options)}
-            </a>
-          ) : null}
-        </nav>
+        {!page || previous || chooser.cursor !== null || page.nextCursor ? (
+          <nav aria-label={m.book_reader_catalogues_heading({}, options)} className="flex min-w-0 flex-wrap gap-3">
+            {!page ? (
+              <Button
+                variant="outline"
+                className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                onClick={(event) => {
+                  coordinates.captureCatalogueFocus(null, event.detail === 0);
+                  reload();
+                }}
+              >
+                {m.book_reader_retry({}, options)}
+              </Button>
+            ) : null}
+            {previous ? (
+              <a
+                className={linkClass}
+                href={href(previous.cursor)}
+                onClick={(event) => traverse(event, previous.cursor, 'exact')}
+              >
+                {m.book_reader_catalogues_previous({}, options)}
+              </a>
+            ) : null}
+            {chooser.cursor !== null || !page ? (
+              <a className={linkClass} href={href(null)} onClick={(event) => traverse(event, null, 'first')}>
+                {m.book_reader_catalogues_first({}, options)}
+              </a>
+            ) : null}
+            {page?.nextCursor ? (
+              <a
+                className={linkClass}
+                href={href(page.nextCursor)}
+                onClick={(event) => traverse(event, page.nextCursor, 'next')}
+              >
+                {m.book_reader_catalogues_more({}, options)}
+              </a>
+            ) : null}
+          </nav>
+        ) : null}
       </section>
     );
   }

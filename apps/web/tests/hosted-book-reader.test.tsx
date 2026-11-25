@@ -40,6 +40,7 @@ const globals = {
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
+  scrollTo: window.scrollTo.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
@@ -1258,9 +1259,14 @@ test('Subject discovery keeps sparse continuation and a current publication link
   }
   if (result.state !== 'ready') throw new Error('Expected sparse discovery');
   await render(result.value);
-  expect(host.querySelector('a')?.getAttribute('href')).toBe(
+  const links = [...host.querySelectorAll('a')];
+  expect(links.find((link) => link.textContent === m.publication_back())?.getAttribute('href')).toBe(
+    `/en/subjects/${ids.post}`,
+  );
+  expect(links.find((link) => link.textContent === m.book_reader_catalogues_more())?.getAttribute('href')).toBe(
     hostedBookSubjectHref(ids.post, 'en', illustrativeBookCursor),
   );
+  expect(host.querySelector('ol')).toBeNull();
   const row = {
     catalogueId: ids.catalogue,
     revisionId: ids.release,
@@ -1302,7 +1308,7 @@ test('Subject discovery keeps sparse continuation and a current publication link
     );
   }
   await render(continued.value, 'en', illustrativeBookCursor);
-  const chapterLink = new URL(host.querySelector('a')!.href);
+  const chapterLink = new URL(host.querySelector<HTMLAnchorElement>('[data-book-catalogue]')!.href);
   expect(chapterLink.pathname).toBe(`/en/books/${ids.catalogue}/read`);
   expect(chapterLink.searchParams.get('subject')).toBe(ids.post);
   expect(chapterLink.searchParams.get('release')).toBe(ids.release);
@@ -1317,7 +1323,7 @@ test('Subject discovery keeps sparse continuation and a current publication link
   await render(retried.value, 'en', illustrativeBookCursor);
   expect(host.querySelector('li a')?.textContent).toBe('A new current opening');
   expect(host.querySelectorAll('li a')).toHaveLength(1);
-  expect(host.querySelectorAll('a')).toHaveLength(2); // The direct continuation can restart without inventing Previous.
+  expect(host.querySelectorAll('nav a')).toHaveLength(1); // The direct continuation can restart without inventing Previous.
 
   response = { ...page, items: [{ ...row, title: 'x'.repeat(512) }] };
   expect(await read(illustrativeBookCursor)).toEqual({ state: 'ready', value: response });
@@ -1919,7 +1925,10 @@ test('chooser coordinates bound exact predecessors, preserve pending traversal, 
       expect(label({}, { locale })).not.toContain('book_reader_');
   }
   expect(bookCatalogueReturn({ subject: ids.post })).toBeNull();
+  expect(parseHostedBookSearch({ catalogueReturn: 1 }).catalogueReturn).toBe('1');
+  expect(parseHostedBookSearch({ catalogueReturn: '1' }).catalogueReturn).toBe('1');
   expect(() => parseHostedBookSearch({ catalogueReturn: 'other' })).toThrow();
+  expect(() => parseHostedBookSearch({ catalogueReturn: 2 })).toThrow();
   expect(() => parseHostedBookSearch({ catalogueCursor: 'x'.repeat(4097) })).toThrow();
   expect(() => parseHostedBookSearch({ view: 'catalogues', cursor: 'x'.repeat(4097) })).toThrow();
 });
@@ -2015,6 +2024,7 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
     const router = createRouter({
       routeTree: parent.addChildren([child]),
       history,
+      defaultPendingMinMs: 0,
       rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
     });
     host = document.createElement('main');

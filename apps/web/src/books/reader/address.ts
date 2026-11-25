@@ -44,7 +44,13 @@ const searchSchema = v.pipe(
     cursor: v.optional(cursor),
     returnParent: v.optional(hostedId),
     returnCursor: v.optional(cursor),
-    catalogueReturn: v.optional(v.literal('1')),
+    // The router JSON-decodes an unquoted query value of 1 before validation.
+    catalogueReturn: v.optional(
+      v.pipe(
+        v.union([v.literal('1'), v.literal(1)]),
+        v.transform(() => '1' as const),
+      ),
+    ),
     catalogueCursor: v.optional(cursor),
   }),
   v.check((search) => {
