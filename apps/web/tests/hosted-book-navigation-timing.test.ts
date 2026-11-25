@@ -80,3 +80,85 @@ test('an aborted visit never renders a chapter after neighbor reads', async () =
   );
   expect(result).toEqual({ state: 'unavailable' });
 });
+
+test.each(['contents', 'chapter'] as const)(
+  '%s overlaps initial publication reads but fences downstream content until both succeed',
+  async (kind) => {
+    const book = createIllustrativeHostedBook('moved');
+    const { api } = await book.ready;
+    const address = kind === 'chapter' ? await book.chapter(true) : book.contents();
+    const started: Array<string | null> = [];
+    const frozenStarted = Promise.withResolvers<void>();
+    const allowFrozen = Promise.withResolvers<void>();
+    let contentReads = 0;
+    const pending = readHostedBook(
+      {
+        ...api,
+        async catalogue(id, query) {
+          started.push(query.revisionId ?? null);
+          if (started.length === 1) {
+            frozenStarted.resolve();
+            await allowFrozen.promise;
+          }
+          return api.catalogue(id, query);
+        },
+        async children(...args) {
+          contentReads++;
+          return api.children(...args);
+        },
+        async resolve(...args) {
+          contentReads++;
+          return api.resolve(...args);
+        },
+        ...(api.body
+          ? {
+              async body(...args: Parameters<NonNullable<typeof api.body>>) {
+                contentReads++;
+                return api.body!(...args);
+              },
+            }
+          : {}),
+      },
+      { address, locale: 'en', limit: 40, ancestorLimit: 24 },
+      'Native book',
+      new AbortController().signal,
+    );
+    await frozenStarted.promise;
+    const inFlight = [...started];
+    const contentWhileWaiting = contentReads;
+    allowFrozen.resolve();
+    const result = await pending;
+    expect(inFlight).toEqual([ids.release, null]);
+    expect(contentWhileWaiting).toBe(0);
+    expect(result.state).toBe('ready');
+    expect(contentReads).toBe(1);
+    expect(started).toEqual([ids.release, null, ids.release, null]);
+  },
+);
+
+test('initial frozen denial takes precedence over an earlier failure of the concurrent current read', async () => {
+  const book = createIllustrativeHostedBook('moved');
+  const { api } = await book.ready;
+  const started: Array<string | null> = [];
+  const allowFrozen = Promise.withResolvers<void>();
+  const pending = readHostedBook(
+    {
+      ...api,
+      async catalogue(_id, query) {
+        started.push(query.revisionId ?? null);
+        if (!query.revisionId) return { state: 'changed' };
+        await allowFrozen.promise;
+        return { state: 'denied' };
+      },
+      async children() {
+        throw new Error('Content cannot start before publication admission');
+      },
+    },
+    { address: book.contents(), locale: 'en', limit: 40, ancestorLimit: 24 },
+    'Native book',
+    new AbortController().signal,
+  );
+  allowFrozen.resolve();
+  expect(await pending).toEqual({ state: 'denied' });
+  expect(started).toEqual([ids.release, null]);
+});

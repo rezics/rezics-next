@@ -184,6 +184,19 @@ export async function decodeHostedBookDocument(
  * One bounded reader observation over admitted native reads. No descendant expansion, row hydration,
  * neighbour search, refill or body/head substitution. The host owns the title and admission lifetime.
  */
+/** Start independent reads together without changing their failure precedence. */
+async function parallelInOrder<T, U>(first: Promise<T>, second: Promise<U>): Promise<[T, U]> {
+  const [value, later] = await Promise.all([
+    first,
+    second.then(
+      (value) => ({ ok: true, value }) as const,
+      (error: unknown) => ({ ok: false, error }) as const,
+    ),
+  ]);
+  if (!later.ok) throw later.error;
+  return [value, later.value];
+}
+
 export async function readHostedBook(
   api: HostedCatalogueApi,
   request: BookReadRequest,
@@ -209,15 +222,26 @@ export async function readHostedBook(
       live();
       return value;
     }
-    const frozen = await read(() => api.catalogue(publication.id, selectedQuery));
-    requireCondition(
-      frozen.kind === 'publication' &&
-        frozen.catalogueId === publication.id &&
-        frozen.revisionId === publication.releaseRevisionId &&
-        frozen.sourceRevisionId === publication.structureRevisionId,
-    );
-    const now = await read(() => api.catalogue(publication.id, { kind: 'publication' }));
-    requireCondition(now.kind === 'publication' && now.catalogueId === publication.id && now.sourceRevisionId !== null);
+    // Both point reads have independent native disclosure. Do not start body or tree work
+    // until both match; the last two release observations below still happen after the content.
+    async function readFrozen() {
+      const frozen = await read(() => api.catalogue(publication.id, selectedQuery));
+      requireCondition(
+        frozen.kind === 'publication' &&
+          frozen.catalogueId === publication.id &&
+          frozen.revisionId === publication.releaseRevisionId &&
+          frozen.sourceRevisionId === publication.structureRevisionId,
+      );
+      return frozen;
+    }
+    async function readCurrent() {
+      const now = await read(() => api.catalogue(publication.id, { kind: 'publication' }));
+      requireCondition(
+        now.kind === 'publication' && now.catalogueId === publication.id && now.sourceRevisionId !== null,
+      );
+      return now;
+    }
+    const [frozen, now] = await parallelInOrder(readFrozen(), readCurrent());
     if (
       expectedCurrent &&
       (now.revisionId !== expectedCurrent.releaseRevisionId ||
@@ -316,16 +340,7 @@ export async function readHostedBook(
         }
       }
       // Neighbors share frozen admission but neither needs the other's answer.
-      // Keep previous-first error precedence, without waiting for next on a fatal previous result.
-      const [previous, upcoming] = await Promise.all([
-        navigation('previous'),
-        navigation('next').then(
-          (value) => ({ ok: true, value }) as const,
-          (error: unknown) => ({ ok: false, error }) as const,
-        ),
-      ]);
-      if (!upcoming.ok) throw upcoming.error;
-      const next = upcoming.value;
+      const [previous, next] = await parallelInOrder(navigation('previous'), navigation('next'));
       requireCondition(
         previous.state !== 'available' ||
           next.state !== 'available' ||
