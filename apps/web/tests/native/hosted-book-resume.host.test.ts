@@ -1,0 +1,114 @@
+import { expect, setDefaultTimeout } from 'bun:test';
+import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+
+setDefaultTimeout(900_000);
+
+const lifecycle = new NativeTestLifecycle('hosted Book member resume');
+let stack: NativeWebStack;
+let auth: NativeAuthStack;
+
+nativeBeforeAll(lifecycle, 600_000, async () => {
+  stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  auth = await startAuthStack(stack);
+});
+nativeAfterAll(lifecycle, 180_000);
+
+nativeTest(
+  'member saves a mid-chapter block and Library Continue restores that block',
+  240_000,
+  async () => {
+    const chapterTitle = 'Control chapter · Beside the harbor steps';
+    const paragraphs = Array.from(
+      { length: 28 },
+      (_, i) =>
+        `Ferry stop ${i + 1}. The lantern keeper watched the evening boats cross the harbor. A light in each window marked the way home.`,
+    );
+    const targetText = paragraphs[14]!;
+    const fixture = await createPrepublishedReaderControl(stack, paragraphs.join('\n'));
+    console.info('hosted-book-resume: exact publication seeded');
+
+    const journey = await auth.signIn('bob', { returnTo: `/en/subjects/${fixture.subjectId}` });
+    const page = journey.context.pages().at(-1);
+    if (!page) throw new Error('Member sign-in did not retain its browser page');
+    page.setDefaultTimeout(25_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.getByRole('link', { name: 'Read hosted books', exact: true }).click();
+    const chooser = page.locator('[data-slot="hosted-book-catalogues"]');
+    await chooser.locator(`[data-book-catalogue="${fixture.catalogueId}"]`).click();
+    await page.getByRole('link', { name: `Read chapter · ${chapterTitle}`, exact: true }).click();
+    await page.getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
+    console.info('hosted-book-resume: member opened exact chapter through the work');
+
+    const article = page.locator('article.book-reading-display');
+    const target = article.getByText(targetText, { exact: true });
+    await target.waitFor({ state: 'attached' });
+    const blockId = await target.evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
+    if (!blockId) throw new Error('The mid-chapter paragraph did not expose a stable block ID');
+    expect(await article.locator('[data-block-id]').first().getAttribute('data-block-id')).not.toBe(blockId);
+
+    const save = page.getByRole('button', { name: 'Save visible block', exact: true });
+    await save.waitFor();
+    await target.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await target.evaluate((node) => {
+      const panel = document.querySelector('[data-slot="reading-position"]');
+      if (!panel) throw new Error('The chapter has no reading position panel');
+      window.scrollBy({
+        top: node.getBoundingClientRect().top - panel.getBoundingClientRect().bottom - 12,
+        behavior: 'instant',
+      });
+    });
+    // Playwright's normal click can first scroll an offscreen button back to the start.
+    // Require that the control is already hit-testable where the reader is.
+    expect(
+      await save.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }),
+    ).toBe(true);
+    await save.click();
+    await page.getByText('Reading position saved.', { exact: true }).waitFor();
+    const saved = await fixture.member.libraryHostedReading.metadata.get({ query: { subjectId: fixture.subjectId } });
+    expect(saved.status).toBe(200);
+    expect(saved.data).toMatchObject({
+      state: 'saved',
+      address: {
+        occurrenceId: fixture.occurrenceId,
+        publicationRevisionId: fixture.publicationRevisionId,
+        targetPostId: fixture.chapter.postId,
+        targetRevisionId: fixture.chapter.revisionId,
+        targetSha256: fixture.chapter.sha256,
+        documentPosition: { blockId, offset: 0 },
+      },
+    });
+    console.info('hosted-book-resume: exact mid-chapter block saved and read back');
+
+    // Use another tab in the same signed-in context, not the reader's in-memory state.
+    await page.close();
+    const resumed = await journey.context.newPage();
+    await resumed.setViewportSize({ width: 390, height: 844 });
+    resumed.setDefaultTimeout(25_000);
+    await resumed.goto(`${stack.web}/en/library/continue`, { waitUntil: 'domcontentloaded' });
+    await resumed.locator(`a[href*="occurrence=${fixture.occurrenceId}"]`).filter({ hasText: chapterTitle }).click();
+    await resumed.getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
+    const url = new URL(resumed.url());
+    expect(url.searchParams.get('bodyRevision')).toBe(fixture.chapter.revisionId);
+    expect(url.searchParams.get('occurrence')).toBe(fixture.occurrenceId);
+    expect(url.href).not.toContain(blockId);
+    await resumed.waitForFunction((id) => {
+      const block = [...document.querySelectorAll('article.book-reading-display [data-block-id]')].find(
+        (node) => node.getAttribute('data-block-id') === id,
+      );
+      const panel = document.querySelector('[data-slot="reading-position"]');
+      if (!block || !panel) return false;
+      const top = block.getBoundingClientRect().top;
+      const inset = panel.getBoundingClientRect().bottom;
+      return window.scrollY > 0 && inset > 0 && top >= inset && top <= inset + 40;
+    }, blockId);
+    console.info('hosted-book-resume: fresh tab Library Continue restored the exact block');
+  },
+  lifecycle,
+);

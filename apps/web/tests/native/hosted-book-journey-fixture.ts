@@ -212,7 +212,10 @@ export async function readNativePost(client: KernelClient, postId: string) {
   return data.post;
 }
 
-export async function createPrepublishedReaderControl(stack: NativeWebStack): Promise<HostedReaderControl> {
+export async function createPrepublishedReaderControl(
+  stack: NativeWebStack,
+  chapterText = 'A separate reader control keeps its own lantern beside the harbor steps.',
+): Promise<HostedReaderControl> {
   const base = await createJourneySubject(stack, 'Prepublished reader control');
   const opening = await createPost(
     base.author,
@@ -227,7 +230,7 @@ export async function createPrepublishedReaderControl(stack: NativeWebStack): Pr
     base.board.boardId,
     base.subjectId,
     'Prepublished reader control · Chapter draft',
-    'A separate reader control keeps its own lantern beside the harbor steps.',
+    chapterText,
   );
   const creationKey = randomUUID();
   const occurrenceId = await hostedOccurrenceId(opening.postId, creationKey);

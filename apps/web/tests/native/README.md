@@ -58,6 +58,19 @@ Vite Worker can start. A test that needs a driver control not yet present is als
 | page-states: native suspended persona personal read is 401 invalid_credentials with invalid_token challenge and no personal content | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API: index the fixture's three matching titles           |
 | search-page: anonymous zh-Hans Book search renders native order localized unique facets and no engine totals                        | Failing | `beforeEach/afterEach hook timed out for this test`                               | Search API indexing; driver task for `nativeSearch`             |
 
+## Hosted Book member resume
+
+Run the focused checkout independently of the Studio author journey:
+
+```sh
+bun apps/web/scripts/check.ts --host tests/native/hosted-book-resume.host.test.ts
+```
+
+This witness seeds an exact publication, uses the signed-in phone viewport to enter from the work, saves a noninitial
+visible block, and opens Library Continue in a fresh tab. It requires the matching exact chapter and the saved block
+in the viewport without exposing the private block ID in the public URL. It neither opens Studio nor depends on the
+author journey's lifecycle or outcome.
+
 ## Hosted Book author-to-reader journey
 
 Run the existing Auth/native-stack witness after coherent source and generated-client publication:
