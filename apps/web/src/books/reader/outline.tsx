@@ -95,7 +95,7 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
       : null;
     action();
   };
-  if (!reader.current()) return null;
+  if (!reader.canShow()) return null;
   return (
     <div id={outlineId} className="grid min-w-0 gap-3 [overflow-wrap:anywhere]" data-slot="book-outline">
       {page?.kind === 'chapter' ? (

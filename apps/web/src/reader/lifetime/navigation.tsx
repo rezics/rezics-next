@@ -67,13 +67,18 @@ export function useReaderVisit<Locale extends string>(scope: string, locale: Loc
       active = false;
       for (const notify of [...listeners]) notify();
     };
+    const isCurrent = () =>
+      active &&
+      readLocale() === locale &&
+      browserAddress() === address &&
+      (!navigation || navigation.address() === route);
     const current = () => {
-      if (readLocale() !== locale || browserAddress() !== address || (navigation && navigation.address() !== route))
-        retire();
+      if (!isCurrent()) retire();
       return active;
     };
     return {
       locale,
+      isCurrent,
       current,
       retire,
       subscribe(notify: () => void) {

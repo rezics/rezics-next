@@ -90,17 +90,14 @@ export function createBookReader(
     if (!options.contentsNavigation) contents.retire();
     publish({ address: snapshot.address, state: 'retired', page: null, focus: null });
   };
+  const admissionCurrent = () => source.getSnapshot() === observation && guard();
+  const addressCurrent = () => contents.generation() === contentsGeneration && options.routeCurrent?.() !== false;
   const current = () => {
     if (!active) return false;
-    if (source.getSnapshot() !== observation) {
+    if (!admissionCurrent()) {
       if (contents.generation() === contentsGeneration) contents.retire();
       retire();
-    }
-    if (!guard()) {
-      if (contents.generation() === contentsGeneration) contents.retire();
-      retire();
-    }
-    if (contents.generation() !== contentsGeneration || (active && options.routeCurrent?.() === false)) retire();
+    } else if (!addressCurrent()) retire();
     return active && connected;
   };
   const read = async (address: BookAddress, focus: BookReaderState['focus'] = { kind: 'heading' }) => {
@@ -232,6 +229,8 @@ export function createBookReader(
         });
       };
     },
+    /** A render can hide stale content without notifying another subscriber during render. */
+    canShow: () => active && connected && admissionCurrent() && addressCurrent(),
     current,
     retire,
     retireBoundary() {

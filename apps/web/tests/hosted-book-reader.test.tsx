@@ -1154,6 +1154,7 @@ test('the default production route reads native contents and exact chapters, the
   canonical.rel = 'canonical';
   canonical.href = 'https://reader.test/en/';
   document.head.append(canonical);
+  const renderErrors = spyOn(console, 'error');
   try {
     const { Route } = await import('../src/routes/books_.$id.read');
     setLocale('en', { reload: false });
@@ -1243,7 +1244,16 @@ test('the default production route reads native contents and exact chapters, the
     expect(host.querySelector(`[data-occurrence="${ids.part}"]`)).not.toBeNull();
     expect(host.querySelector(`[data-occurrence="${ids.reused}"]`)).not.toBeNull();
     expect(host.textContent).not.toContain(m.book_reader_previous_page());
+    expect(
+      renderErrors.mock.calls.some(
+        ([message, _updated, rendering]) =>
+          typeof message === 'string' &&
+          message.startsWith('Cannot update a component') &&
+          rendering === 'BookOutlineView',
+      ),
+    ).toBe(false);
   } finally {
+    renderErrors.mockRestore();
     canonical.remove();
     mock.module('../src/books/reader/native-visit', () => actualVisit);
     mock.module('../src/books/reader/native-read', () => actualRead);

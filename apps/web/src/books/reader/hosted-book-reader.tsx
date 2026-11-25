@@ -123,7 +123,7 @@ export function HostedBookReader({
   const reader = useMemo(() => {
     const sessionVersion = sessionRevision();
     return createBookReader(source, openingAddress, locale, () => sessionRevision() === sessionVersion, {
-      routeCurrent: route.current,
+      routeCurrent: route.isCurrent,
       ...(contentsNavigation !== undefined ? { contentsNavigation } : {}),
       ...(contentsReturn !== undefined ? { contentsReturn } : {}),
       ...(onNavigate !== undefined ? { navigate: onNavigate } : {}),
