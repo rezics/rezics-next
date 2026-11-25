@@ -216,10 +216,12 @@ test('siblings, collapse/reopen and a failed branch leave the exact current chap
       return null;
     },
   });
-  const part = button(`${m.book_reader_contents()} · Part I · The journey`);
-  await click(part);
+  const partButton = () => button(`${m.book_reader_contents()} · Part I · The journey`);
+  await click(partButton());
   await click(button(`${m.book_reader_contents()} · The observatory`));
   await click(button(`${m.book_reader_open_chapter()} · Dawn / 黎明`));
+  // The contents canvas and the chapter's shell navigation are distinct DOM surfaces.
+  const part = partButton();
   const article = host.querySelector('article');
   const current = checkpointCurrent!;
   const first = await book.chapter();
