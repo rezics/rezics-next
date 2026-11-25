@@ -5,7 +5,7 @@ import type { Response } from 'playwright';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
-import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 import { observeWebDocumentModules } from './web-document-modules.ts';
 
 setDefaultTimeout(900_000);
@@ -14,8 +14,9 @@ const lifecycle = new NativeTestLifecycle('hosted Book member resume');
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
-nativeBeforeAll(lifecycle, 600_000, async () => {
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
+  // Drive the shipped browser bundle, not Vite's cold graph of individual source modules.
+  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, bundledClient: true });
   // The isolated native stack starts with product exposure closed. Use its real platform
   // commands, leaving the member's own-account and checkpoint authorization unchanged.
   for (const group of ['personal_library', 'reading_progress']) {
