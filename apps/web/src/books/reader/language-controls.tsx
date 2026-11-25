@@ -6,7 +6,7 @@ import { bookPreferredLanguages, type BookLanguageSource } from './languages';
 import { createBookLanguageVisit } from './language-state';
 import type { BookChapterAddress, BookChapterPage } from './source';
 
-const control = 'h-auto min-h-7 whitespace-normal text-start';
+const control = 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] sm:min-h-8';
 
 export function BookLanguageControls({
   source,
@@ -41,7 +41,7 @@ export function BookLanguageControls({
         if (event.currentTarget.open && state.state === 'idle') void visit.load(null);
       }}
     >
-      <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-8">
         {m.book_reader_language_heading({}, options)}
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/languages:rotate-180" />
       </summary>
@@ -56,7 +56,7 @@ export function BookLanguageControls({
           type="button"
           variant="outline"
           className={control}
-          disabled={busy || state.state === 'retired'}
+          disabled={state.state === 'selecting' || state.state === 'retired'}
           onClick={(event) =>
             void visit.choose({ language: null, preferredLanguages: preferred() }, event.detail === 0)
           }

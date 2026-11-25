@@ -2499,6 +2499,36 @@ test('Book reading display remains usable with blocked storage and bounds text s
   }
 });
 
+test('Automatic chapter language can supersede a pending list of translations', async () => {
+  const book = createIllustrativeHostedBook();
+  const address = await book.chapter();
+  type LanguageSource = import('@rezics/reader').BookLanguageSource;
+  const pending = Promise.withResolvers<Awaited<ReturnType<LanguageSource['list']>>>();
+  const list = mock<LanguageSource['list']>(() => pending.promise);
+  const select = mock<LanguageSource['select']>(async () => ({
+    state: 'ready',
+    value: { address, language: null, title: 'Dawn / 黎明' },
+  }));
+  const source = observed({ ...book.source, languages: { list, select } });
+  await mount(source, address);
+  await waitForChapter('The keeper opened the eastern shutters.');
+  const panel = host.querySelector<HTMLDetailsElement>('[data-slot="book-language-controls"]')!;
+  await click(panel.querySelector('summary')!);
+  const attempt = await waitForReader(() => list.mock.calls[0], 'pending translation list');
+  const automatic = [...panel.querySelectorAll('button')].find(
+    (entry) => entry.textContent === m.book_reader_language_automatic(),
+  )!;
+  expect(automatic.disabled).toBe(false);
+  await click(automatic);
+  expect(attempt[2].aborted).toBe(true);
+  expect(select).toHaveBeenCalledTimes(1);
+  await waitForChapter('The keeper opened the eastern shutters.');
+  expect(source.read.mock.calls[1]![0].address.languagePreference?.language).toBeNull();
+  await act(async () => pending.resolve({ state: 'ready', value: { choices: [], nextCursor: null } }));
+  expect(host.querySelector('[data-slot="book-language-controls"] p[role="status"]')).toBeNull();
+  expect(source.read).toHaveBeenCalledTimes(2);
+});
+
 test('Book language choice mints an exact body address while Automatic and chapter navigation preserve independent preference', async () => {
   const { fromPlainText, serializeDocument } = await import('@rezics/document');
   const { hostedBookAddressHref, parseHostedBookSearch } = await import('../src/books/reader/address');
