@@ -94,7 +94,18 @@ nativeTest(
     );
     const targetText = paragraphs[14]!;
     const fixture = await createPrepublishedReaderControl(stack, paragraphs.join('\n'));
-    console.info('hosted-book-resume: exact publication seeded');
+    const [contents, directPost] = await Promise.all([
+      fixture.member.hostedCatalogues({ id: fixture.catalogueId }).children.get({
+        query: { kind: 'publication', revisionId: fixture.publicationRevisionId, limit: '20' },
+      }),
+      fixture.anonymous.posts({ id: fixture.chapter.postId }).get(),
+    ]);
+    expect(directPost.status, 'The source remains private outside its Book').toBe(404);
+    expect(contents.status).toBe(200);
+    expect(contents.data?.items).toContainEqual(
+      expect.objectContaining({ occurrenceId: fixture.occurrenceId, kind: 'chapter', availability: 'available' }),
+    );
+    console.info('hosted-book-resume: member can read the exact hosted occurrence without exposing its source Post');
 
     const journey = await openMemberWork(fixture.subjectId, fixture.subjectTitle);
     const page = journey.continueOnPage();

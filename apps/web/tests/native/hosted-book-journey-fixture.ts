@@ -234,6 +234,12 @@ export async function createPrepublishedReaderControl(
   );
   const creationKey = randomUUID();
   const occurrenceId = await hostedOccurrenceId(opening.postId, creationKey);
+  const target = {
+    threadId: chapter.threadId,
+    postId: chapter.postId,
+    revisionId: chapter.revisionId,
+    sha256: chapter.sha256,
+  };
   const created = await base.author.hostedCatalogues.post(
     {
       postId: opening.postId,
@@ -245,12 +251,7 @@ export async function createPrepublishedReaderControl(
           position: 0,
           title: 'Control chapter · Beside the harbor steps',
           kind: 'chapter',
-          target: {
-            threadId: chapter.threadId,
-            postId: chapter.postId,
-            revisionId: chapter.revisionId,
-            sha256: chapter.sha256,
-          },
+          target,
         },
       ],
     },
@@ -260,6 +261,15 @@ export async function createPrepublishedReaderControl(
     catalogueId: string;
     revisionId: string;
   };
+  // Selecting a draft in a public catalogue does not itself disclose the source.
+  // Only the exact revision is readable through this Book; the direct Post must remain private.
+  const consent = await base.author
+    .posts({ id: chapter.postId })
+    .$issueRevisionDisclosure.post(
+      { catalogueId: structure.catalogueId, target },
+      { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
+    );
+  admitted(consent, 200, 'Generated exact Book-scoped chapter consent');
   const published = await base.author.hostedCatalogues({ id: opening.postId }).$publish.post(
     {
       expectedRevisionId: structure.revisionId,
