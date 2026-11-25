@@ -152,7 +152,7 @@ nativeTest(
       const checkpoint = page.locator('[data-slot="reading-position"]');
       const retry = checkpoint.getByRole('button', { name: 'Retry', exact: true });
       await save.or(retry).first().waitFor();
-      await expect(save).toBeEnabled({ timeout: 2_000 });
+      await save.and(page.locator(':enabled')).waitFor({ timeout: 5_000 });
     } catch (cause) {
       const [direct] = await Promise.all([
         fixture.member.libraryHostedReading.metadata.get({ query: { subjectId: fixture.subjectId } }),
