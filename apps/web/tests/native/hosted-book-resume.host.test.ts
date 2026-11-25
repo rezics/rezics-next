@@ -1,8 +1,11 @@
+import { slug } from '@rezics/definitions/slug';
 import { expect, setDefaultTimeout } from 'bun:test';
+import type { Response } from 'playwright';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
-import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { observeWebDocumentModules } from './web-document-modules.ts';
 
 setDefaultTimeout(900_000);
 
@@ -12,9 +15,72 @@ let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
   stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
-  auth = await startAuthStack(stack);
+  auth = await startAuthStack(stack, { traceModules: true });
 });
 nativeAfterAll(lifecycle, 180_000);
+
+async function openMemberWork(subjectId: string, title: string) {
+  const returnTo = `/en/subjects/${subjectId}`;
+  const canonicalWork = new URL(`${returnTo}/${slug(title)}`, stack.web);
+  const trace = auth.moduleFailureTrace;
+  /* Keep the real Auth → ID-only URL → canonical Work redirect chain. Only the final document's
+     script loader should contribute to a startup failure report. */
+  let documentStatus: number | undefined;
+  const runtimeErrors = new Set<string>();
+  let detachEvents: (() => void) | undefined;
+  try {
+    return await auth.signIn('bob', {
+      returnTo,
+      observePage: async (page) => {
+        const observeResponse = (response: Response) => {
+          if (
+            response.url() === canonicalWork.href &&
+            response.request().isNavigationRequest() &&
+            response.frame() === page.mainFrame()
+          )
+            documentStatus = response.status();
+        };
+        // Browser error messages may contain URLs or credentials. Report only fixed error classes.
+        const observeError = (error: Error) => {
+          if (page.url() === canonicalWork.href)
+            runtimeErrors.add(
+              /^(?:TypeError|ReferenceError|SyntaxError|RangeError)$/u.test(error.name) ? error.name : 'other',
+            );
+        };
+        page.on('response', observeResponse);
+        page.on('pageerror', observeError);
+        detachEvents = () => {
+          page.off('response', observeResponse);
+          page.off('pageerror', observeError);
+        };
+        if (trace)
+          trace.document = await observeWebDocumentModules(page, canonicalWork, (url) => {
+            if (url.origin !== canonicalWork.origin) return 'outside-web';
+            if (url.pathname === '/@vite/client') return 'vite-client';
+            if (url.pathname === '/@id/__x00__virtual:tanstack-start-dev-client-entry') return 'start-dev-client-entry';
+            if (url.pathname.includes('/deps/')) return 'vite-optimized-dependency';
+            if (url.pathname.startsWith('/assets/')) return 'built-asset';
+            return 'other-web';
+          });
+      },
+    });
+  } catch (cause) {
+    const document = trace?.document;
+    const modules = document?.snapshot();
+    const bootstrap = document && (await settledWithin(document.bootstrap(), 500).catch(() => null));
+    throw new Error(
+      `Hosted Book Work startup: ${JSON.stringify({ documentStatus, runtimeErrors: [...runtimeErrors], modules, bootstrap })}`,
+      { cause },
+    );
+  } finally {
+    detachEvents?.();
+    if (trace?.document) {
+      const document = trace.document;
+      delete trace.document;
+      await settledWithin(document.close(), 500).catch(() => {});
+    }
+  }
+}
 
 nativeTest(
   'member saves a mid-chapter block and Library Continue restores that block',
@@ -30,13 +96,13 @@ nativeTest(
     const fixture = await createPrepublishedReaderControl(stack, paragraphs.join('\n'));
     console.info('hosted-book-resume: exact publication seeded');
 
-    const journey = await auth.signIn('bob', { returnTo: `/en/subjects/${fixture.subjectId}` });
-    const page = journey.context.pages().at(-1);
-    if (!page) throw new Error('Member sign-in did not retain its browser page');
+    const journey = await openMemberWork(fixture.subjectId, fixture.subjectTitle);
+    const page = journey.continueOnPage();
     page.setDefaultTimeout(25_000);
     await page.setViewportSize({ width: 390, height: 844 });
 
     await page.getByRole('link', { name: 'Read hosted books', exact: true }).click();
+    console.info('hosted-book-resume: signed-in Work page mounted and Read opened');
     const chooser = page.locator('[data-slot="hosted-book-catalogues"]');
     await chooser.locator(`[data-book-catalogue="${fixture.catalogueId}"]`).click();
     const reader = page.locator('[data-slot="hosted-book-reader"]');
