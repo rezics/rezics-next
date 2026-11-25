@@ -197,7 +197,6 @@ function BookReaderView({
     () => ({ current: focusOwner === undefined ? null : { owner: focusOwner } }),
     [reader],
   );
-  const [contentsOutlet, setContentsOutlet] = useState<HTMLDivElement | null>(null);
   const display = useBookDisplay();
   const pinNavigation = display.display.navigation === 'pinned';
   const page = state.page;
@@ -418,24 +417,24 @@ function BookReaderView({
       }
     : null;
   const rootPage = page?.kind === 'contents' && page.address.parentOccurrenceId === null;
+  const outline = (
+    <BookOutlineView
+      reader={reader}
+      locale={locale}
+      page={page}
+      selection={state.address.selection}
+      destination={destination}
+      registerRow={(id, element) => {
+        if (element) rows.current.set(id, element);
+        else rows.current.delete(id);
+      }}
+    />
+  );
   return (
     <>
-      <ShellContextNavigation
-        label={labels.contents}
-        documentOutlet={page?.kind === 'contents' ? contentsOutlet : null}
-      >
-        <BookOutlineView
-          reader={reader}
-          locale={locale}
-          page={page}
-          selection={state.address.selection}
-          destination={destination}
-          registerRow={(id, element) => {
-            if (element) rows.current.set(id, element);
-            else rows.current.delete(id);
-          }}
-        />
-      </ShellContextNavigation>
+      {page?.kind === 'chapter' ? (
+        <ShellContextNavigation label={labels.contents}>{outline}</ShellContextNavigation>
+      ) : null}
       <ReaderWorkspace
         rootRef={root}
         headingId={headingId}
@@ -600,7 +599,8 @@ function BookReaderView({
         ) : page?.kind === 'contents' ? (
           <>
             <Contents page={page} locale={locale} destination={destination} />
-            <div ref={setContentsOutlet} className="min-w-0 empty:hidden" />
+            {/* The contents page owns its outline; the global Menu must not gate rendering it. */}
+            {outline}
           </>
         ) : (
           <div className="grid justify-items-start gap-4 border-y py-6">

@@ -148,6 +148,23 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+test('the contents page owns one chapter outline in its reading canvas', async () => {
+  const book = createIllustrativeHostedBook();
+  await book.ready;
+  const source = observed(book.source);
+  await mount(source, book.contents(ids.nested), {
+    hrefForAddress: (address) => (address.kind === 'chapter' ? '/en/selected-chapter' : undefined),
+  });
+  const outlines = host.querySelectorAll('[data-slot="book-outline"]');
+  expect(outlines).toHaveLength(1);
+  const content = host.querySelector('[data-slot="reading-content"]');
+  expect(content?.contains(outlines[0]!)).toBe(true);
+  const link = content?.querySelector<HTMLAnchorElement>('a[href="/en/selected-chapter"]');
+  expect(link).not.toBeNull();
+  await click(link!);
+  expect(host.querySelector('article.book-reading-display')).not.toBeNull();
+});
+
 test('nested expansion reads one bounded branch per activation; reused bodies keep exact operands and return focus', async () => {
   const book = createIllustrativeHostedBook();
   await book.ready;

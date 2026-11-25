@@ -39,7 +39,27 @@ nativeTest(
     await page.getByRole('link', { name: 'Read hosted books', exact: true }).click();
     const chooser = page.locator('[data-slot="hosted-book-catalogues"]');
     await chooser.locator(`[data-book-catalogue="${fixture.catalogueId}"]`).click();
-    await page.getByRole('link', { name: `Read chapter · ${chapterTitle}`, exact: true }).click();
+    const reader = page.locator('[data-slot="hosted-book-reader"]');
+    const chapter = reader
+      .locator(`[data-occurrence="${fixture.occurrenceId}"] a[href*="view=chapter"]`)
+      .filter({ hasText: chapterTitle });
+    try {
+      await chapter.click();
+    } catch (error) {
+      const root = await fixture.member.hostedCatalogues({ id: fixture.catalogueId }).children.get({
+        query: { kind: 'publication', revisionId: fixture.publicationRevisionId, limit: '20' },
+      });
+      const state = await page.evaluate(() => ({
+        path: location.pathname,
+        heading: document.querySelector('main h1')?.textContent?.trim(),
+        outline: document.querySelector('main [data-slot="book-outline"]') !== null,
+        statuses: [...document.querySelectorAll('main [role="status"]')].map((element) => element.textContent?.trim()),
+      }));
+      throw new Error(
+        `Cannot open the published chapter: ${JSON.stringify({ ...state, rootStatus: root.status, rootItems: root.data?.items.map(({ kind, availability }) => ({ kind, availability })) })}`,
+        { cause: error },
+      );
+    }
     await page.getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
     console.info('hosted-book-resume: member opened exact chapter through the work');
 
