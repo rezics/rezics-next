@@ -311,10 +311,17 @@ async function nestedJourney({
 }) {
   if (!parameters.readerJourney) return;
   const canvas = within(canvasElement);
-  await canvas.findByText('Part I · The journey');
-  await userEvent.click(canvas.getByRole('button', { name: `${m.book_reader_contents()} · Part I · The journey` }));
-  await userEvent.click(await canvas.findByRole('button', { name: `${m.book_reader_contents()} · The observatory` }));
+  const part = await canvas.findByRole('button', { name: `${m.book_reader_contents()} · Part I · The journey` });
+  await userEvent.click(part);
+  const observatory = await canvas.findByRole('button', { name: `${m.book_reader_contents()} · The observatory` });
+  await userEvent.click(observatory);
   const first = await canvas.findByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn / 黎明` });
+  const narrow = (first.ownerDocument.defaultView?.innerWidth ?? 1280) < 640;
+  for (const control of [part, observatory, first]) {
+    const bounds = control.getBoundingClientRect();
+    await expect(bounds.height).toBeGreaterThanOrEqual(narrow ? 44 : 32);
+    if (narrow) await expect(bounds.width).toBeGreaterThanOrEqual(44);
+  }
   await userEvent.click(first);
   await canvas.findByRole('heading', { level: 1, name: 'Dawn / 黎明' });
   await expect(canvas.getByRole('article')).toHaveTextContent('The keeper opened the eastern shutters.');

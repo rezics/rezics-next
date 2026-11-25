@@ -295,7 +295,8 @@ function BookReaderView({
           : appearance === 'step'
             ? 'w-full flex-col items-start justify-center gap-1 font-normal'
             : '';
-    const className = appearance === 'step' ? cn(control, layout, readingControl) : `${control} ${layout}`;
+    const className =
+      appearance === 'row' || appearance === 'step' ? cn(control, layout, readingControl) : `${control} ${layout}`;
     const ref = (element: HTMLElement | null) => {
       if (!extra?.row) return;
       if (element) rows.current.set(extra.row, element);
