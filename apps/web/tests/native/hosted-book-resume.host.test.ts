@@ -148,7 +148,34 @@ nativeTest(
     expect(await article.locator('[data-block-id]').first().getAttribute('data-block-id')).not.toBe(blockId);
 
     const save = page.getByRole('button', { name: 'Save visible block', exact: true });
-    await save.waitFor();
+    try {
+      const checkpoint = page.locator('[data-slot="reading-position"]');
+      const retry = checkpoint.getByRole('button', { name: 'Retry', exact: true });
+      await save.or(retry).first().waitFor();
+      await expect(save).toBeEnabled({ timeout: 2_000 });
+    } catch (cause) {
+      const [direct] = await Promise.all([
+        fixture.member.libraryHostedReading.metadata.get({ query: { subjectId: fixture.subjectId } }),
+        stack.syncKernelRequests(),
+      ]);
+      const browserReads = stack
+        .kernelRequests()
+        .filter((request) => !request.fixtureRequest && request.url.startsWith('/v1/libraryHostedReading/metadata?'))
+        .slice(-4)
+        .map(({ responseStatus, access }) => ({
+          responseStatus,
+          authenticated: access?.authenticated,
+          authorized: access?.authorized,
+        }));
+      const panel = await page.evaluate(() => {
+        const section = document.querySelector('[data-slot="reading-position"]');
+        return { present: Boolean(section), status: section?.querySelector('[role="status"]')?.textContent?.trim() };
+      });
+      throw new Error(
+        `Hosted Book checkpoint unavailable: ${JSON.stringify({ directStatus: direct.status, directState: direct.data?.state, browserReads, panel })}`,
+        { cause },
+      );
+    }
     await target.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await target.evaluate((node) => {
       const panel = document.querySelector('[data-slot="reading-position"]');
