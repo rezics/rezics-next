@@ -123,6 +123,28 @@ async function settle() {
     await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
   });
 }
+async function waitForReader<T>(read: () => T | null | undefined, label: string): Promise<T> {
+  const deadline = performance.now() + 1_000;
+  for (;;) {
+    const value = read();
+    if (value != null) return value;
+    if (performance.now() >= deadline) throw new Error('Reader did not reach: ' + label);
+    await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 5)));
+  }
+}
+function waitForChapter(text: string) {
+  // The illustrative adapter still verifies bytes through asynchronous Web Crypto.
+  return waitForReader(() => {
+    const article = host.querySelector('article');
+    return article?.textContent?.includes(text) ? article : null;
+  }, text);
+}
+function waitForHeadingFocus() {
+  return waitForReader(() => {
+    const heading = host.querySelector('h1');
+    return document.activeElement === heading ? heading : null;
+  }, 'chapter heading focus');
+}
 function button(label: string, exact = true) {
   const result = [...host.querySelectorAll<HTMLButtonElement>('button')].find((element) =>
     exact ? element.textContent === label : element.textContent?.startsWith(label),
@@ -163,7 +185,9 @@ test('the contents page owns one chapter outline in its reading canvas', async (
   const link = content?.querySelector<HTMLAnchorElement>('a[href="/en/selected-chapter"]');
   expect(link).not.toBeNull();
   await click(link!);
-  expect(host.querySelector('article.book-reading-display')).not.toBeNull();
+  expect(
+    (await waitForChapter('The keeper opened the eastern shutters.')).classList.contains('book-reading-display'),
+  ).toBe(true);
 });
 
 test('opening contents publishes one complete outline update', async () => {
@@ -293,9 +317,9 @@ test('nested expansion reads one bounded branch per activation; reused bodies ke
   await click(button(`${m.book_reader_open_chapter()} · Dawn, an echo / 再読`));
   expect(source.read).toHaveBeenCalledTimes(4);
   expect(source.read.mock.calls[3]![0]).toEqual({ address: reused, locale: 'en', limit: 40, ancestorLimit: 24 });
-  expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
+  await waitForChapter('The keeper opened the eastern shutters.');
   expect(host.querySelector('h1')?.textContent).toBe('Dawn, an echo / 再読');
-  expect(document.activeElement).toBe(host.querySelector('h1'));
+  await waitForHeadingFocus();
   expect(host.querySelector('nav')?.textContent).toContain('Part I · The journey');
   expect(host.querySelector('nav')?.textContent).toContain('The observatory');
   await click(button(m.book_reader_contents()));
@@ -311,6 +335,7 @@ test('nested expansion reads one bounded branch per activation; reused bodies ke
   expect(host.querySelector('article')).toBeNull();
   await click(button(m.book_reader_retry()));
   expect(source.read.mock.calls.at(-1)![0].address).toEqual(reused);
+  await waitForChapter('The keeper opened the eastern shutters.');
   expect(host.querySelector('h1')?.textContent).toBe('Dawn, an echo / 再読');
 });
 
@@ -329,8 +354,8 @@ test('siblings, collapse/reopen and a failed branch leave the exact current chap
   await click(button(`${m.book_reader_contents()} · The observatory`));
   await click(button(`${m.book_reader_open_chapter()} · Dawn / 黎明`));
   // The contents canvas and the chapter's shell navigation are distinct DOM surfaces.
+  const article = await waitForChapter('The keeper opened the eastern shutters.');
   const part = partButton();
-  const article = host.querySelector('article');
   const current = checkpointCurrent!;
   const first = await book.chapter();
   const secondPart = button(
@@ -372,8 +397,7 @@ test('a rejected outline source can be retried without replacing the current cha
   const book = createIllustrativeHostedBook('nested', true);
   const source = observed(book.source);
   await mount(source, await book.chapter());
-  const article = host.querySelector('article');
-  expect(article).not.toBeNull();
+  const article = await waitForChapter('The keeper opened the eastern shutters.');
   source.read.mockImplementationOnce(async () => {
     throw new Error('Standalone source disconnected');
   });
@@ -406,8 +430,7 @@ test('two explicit sibling reads may settle out of order while one chapter remai
   await act(async () => coast.resolve(await book.source.read(coastRequest[0], coastRequest[1])));
   await settle();
   await click(button(`${m.book_reader_open_chapter()} · The harbor at low water / 退潮後的港口`));
-  const article = host.querySelector('article');
-  expect(article).not.toBeNull();
+  const article = await waitForChapter('By noon the mud below the quay');
   await act(async () => part.resolve(await book.source.read(partRequest[0], partRequest[1])));
   await settle();
   expect(host.querySelector('article')).toBe(article);
@@ -583,6 +606,7 @@ test('sparse continuation, failure and retry retain the opaque cursor and the se
   expect(host.textContent).toContain(m.book_reader_level_end());
   await click(button(m.book_reader_return_chapter()));
   expect(source.read.mock.calls[3]![0].address).toEqual(chapter);
+  await waitForChapter('The keeper opened the eastern shutters.');
   await click(button(m.book_reader_contents()));
   expect(source.read.mock.calls[4]![0].address).toEqual(address);
 });
@@ -661,7 +685,7 @@ test('keyboard navigation mirrors RTL, ignores selection and editable controls, 
       : result;
   });
   await mount(source, await book.chapter());
-  const article = host.querySelector<HTMLElement>('article')!;
+  const article = await waitForChapter('The keeper opened the eastern shutters.');
   const key = async (target: Element, key: string, options: KeyboardEventInit = {}) => {
     await act(async () =>
       target.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })),
@@ -685,7 +709,7 @@ test('keyboard navigation mirrors RTL, ignores selection and editable controls, 
   await key(article, 'ArrowLeft');
   expect(source.read).toHaveBeenCalledTimes(2);
   expect(source.read.mock.calls[1]![0].address).toEqual(await book.chapter(true));
-  expect(document.activeElement).toBe(host.querySelector('h1'));
+  await waitForHeadingFocus();
   expect(host.querySelector('h1')?.textContent).toBe('Dawn, an echo / 再読');
 });
 
@@ -725,7 +749,7 @@ test('replacement observations and session ABA remove body and rows; late result
   const fresh = observed(book.source);
   await render({ source: fresh, readingIdentity: fresh });
   expect(fresh.read.mock.calls.map(([request]) => request.address)).toEqual([chapter]);
-  expect(host.querySelector('article')).not.toBeNull();
+  await waitForChapter('The keeper opened the eastern shutters.');
   await act(async () => {
     client.setQueryData(['session'], { state: 'signed-in', subject: 'other', csrfToken: 'other' });
     client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
@@ -2381,7 +2405,7 @@ test('Book reading display persists locally without replacing exact content or r
   const source = observed(book.source);
   const address = await book.chapter();
   await mount(source, address);
-  const article = host.querySelector('article')!;
+  const article = await waitForChapter('The keeper opened the eastern shutters.');
   const document = article.querySelector('.post-reading-document');
   const content = document?.innerHTML;
   expect(article.dataset.size).toBe('17');
@@ -2421,7 +2445,7 @@ test('Book reading display persists locally without replacing exact content or r
   client.clear();
   host.remove();
   await mount(source, address);
-  expect(host.querySelector('article')?.dataset.size).toBe('18');
+  expect((await waitForChapter('The keeper opened the eastern shutters.')).dataset.size).toBe('18');
   expect(host.querySelector('article')?.dataset.width).toBe('narrow');
   expect(host.querySelector('article')?.dataset.face).toBe('serif');
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
@@ -2578,8 +2602,7 @@ test('Book language choice mints an exact body address while Automatic and chapt
   await click(host.querySelector<HTMLElement>('[data-slot="book-language-controls"] summary')!);
   expect(languages.list).toHaveBeenCalledTimes(1);
   await click(button('frLes volets'));
-  expect(host.querySelector('article')?.textContent).toContain('Le gardien ouvre les volets.');
-  expect(host.querySelector('article')?.getAttribute('lang')).toBe('fr');
+  expect((await waitForChapter('Le gardien ouvre les volets.')).getAttribute('lang')).toBe('fr');
   expect(host.getAttribute('lang')).not.toBe('fr');
   const selected = source.read.mock.calls.at(-1)![0].address;
   expect(selected.selection).toEqual(french.selection);
@@ -2600,12 +2623,19 @@ test('Book language choice mints an exact body address while Automatic and chapt
     'Book',
   );
   expect(restored.state === 'ready' && restored.address.selection).toEqual(french.selection);
-  await click(host.querySelector<HTMLElement>('[data-slot="book-language-controls"] summary')!);
-  await click(button(m.book_reader_language_automatic()));
+  const languagePanel = host.querySelector<HTMLDetailsElement>('[data-slot="book-language-controls"]')!;
+  await click(languagePanel.querySelector('summary')!);
+  expect(languagePanel.open).toBe(true);
+  // Display settings also has an Automatic option, for text direction rather than chapter language.
+  const automatic = [...languagePanel.querySelectorAll('button')].find(
+    (element) => element.textContent === m.book_reader_language_automatic(),
+  );
+  expect(automatic).toBeDefined();
+  await click(automatic!);
   expect(source.read.mock.calls.at(-1)![0].address.languagePreference?.language).toBeNull();
-  expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
+  await waitForChapter('The keeper opened the eastern shutters.');
   await render({ address: selected });
-  expect(host.querySelector('article')?.textContent).toContain('Le gardien ouvre les volets.');
+  await waitForChapter('Le gardien ouvre les volets.');
   expect(source.read.mock.calls.at(-1)![0].address.selection).toEqual(french.selection);
 });
 
