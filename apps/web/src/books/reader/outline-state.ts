@@ -35,6 +35,33 @@ export function createBookOutline() {
       state: 'idle',
       attempt: null,
     };
+  const selectRoot = (address: BookContentsAddress) => {
+    const parent = address.parentOccurrenceId;
+    const root = !snapshot.opened || parent === null || !origins.has(parent) ? parent : snapshot.root;
+    snapshot = { ...snapshot, root, opened: true };
+  };
+  const observe = (page: BookContentsPage, advance: boolean) => {
+    const parent = page.address.parentOccurrenceId;
+    const branch = ensure(page.address);
+    const seen = identities.get(key(parent)) ?? new Set<string>();
+    const added: BookOccurrence[] = [];
+    for (const row of page.rows) {
+      if (seen.has(row.occurrenceId)) continue;
+      seen.add(row.occurrenceId);
+      origins.set(row.occurrenceId, page.address);
+      added.push(row);
+    }
+    identities.set(key(parent), seen);
+    // Keep the first revealed order. A repeated/sparse page can advance only its native continuation.
+    branches.set(parent, {
+      ...branch,
+      address: !advance && branch.page ? branch.address : page.address,
+      rows: added.length ? [...branch.rows, ...added] : branch.rows,
+      page: !advance && branch.page ? branch.page : page,
+      state: !advance && branch.page ? branch.state : 'ready',
+      attempt: !advance && branch.page ? branch.attempt : null,
+    });
+  };
   return {
     getSnapshot: () => snapshot,
     branch: (parent: string | null) => branches.get(parent),
@@ -45,9 +72,7 @@ export function createBookOutline() {
       };
     },
     root(address: BookContentsAddress) {
-      const parent = address.parentOccurrenceId;
-      const root = !snapshot.opened || parent === null || !origins.has(parent) ? parent : snapshot.root;
-      snapshot = { ...snapshot, root, opened: true };
+      selectRoot(address);
       emit();
     },
     expand(address: BookContentsAddress) {
@@ -63,27 +88,15 @@ export function createBookOutline() {
       const branch = ensure(address);
       update(address.parentOccurrenceId, { ...branch, state: 'loading', attempt: address });
     },
-    accept(page: BookContentsPage, advance = true) {
-      const parent = page.address.parentOccurrenceId;
-      const branch = ensure(page.address);
-      const seen = identities.get(key(parent)) ?? new Set<string>();
-      const added: BookOccurrence[] = [];
-      for (const row of page.rows) {
-        if (seen.has(row.occurrenceId)) continue;
-        seen.add(row.occurrenceId);
-        origins.set(row.occurrenceId, page.address);
-        added.push(row);
-      }
-      identities.set(key(parent), seen);
-      // Keep the first revealed order. A repeated/sparse page can advance only its native continuation.
-      update(parent, {
-        ...branch,
-        address: !advance && branch.page ? branch.address : page.address,
-        rows: added.length ? [...branch.rows, ...added] : branch.rows,
-        page: !advance && branch.page ? branch.page : page,
-        state: !advance && branch.page ? branch.state : 'ready',
-        attempt: !advance && branch.page ? branch.attempt : null,
-      });
+    accept(page: BookContentsPage) {
+      observe(page, true);
+      emit();
+    },
+    /** Admit the document page and its visible root in one outline notification. */
+    show(page: BookContentsPage) {
+      observe(page, false);
+      selectRoot(page.address);
+      emit();
     },
     fail(address: BookContentsAddress, state: Exclude<BookReadResult['state'], 'ready'>) {
       update(address.parentOccurrenceId, { ...ensure(address), state, attempt: address });

@@ -165,6 +165,23 @@ test('the contents page owns one chapter outline in its reading canvas', async (
   expect(host.querySelector('article.book-reading-display')).not.toBeNull();
 });
 
+test('opening contents publishes one complete outline update', async () => {
+  const book = createIllustrativeHostedBook();
+  await book.ready;
+  const navigation = createBookContentsNavigation();
+  const states: { opened: boolean; ready: boolean }[] = [];
+  const unsubscribe = navigation.outline.subscribe(() => {
+    const { root, opened } = navigation.outline.getSnapshot();
+    states.push({ opened, ready: navigation.outline.branch(root)?.state === 'ready' });
+  });
+  try {
+    await mount(book.source, book.contents(), { contentsNavigation: navigation });
+    expect(states).toEqual([{ opened: true, ready: true }]);
+  } finally {
+    unsubscribe();
+  }
+});
+
 test('nested expansion reads one bounded branch per activation; reused bodies keep exact operands and return focus', async () => {
   const book = createIllustrativeHostedBook();
   await book.ready;

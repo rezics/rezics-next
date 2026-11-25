@@ -134,8 +134,7 @@ export function createBookReader(
       request = undefined;
       if (result.state === 'ready' && result.page.kind === 'contents') {
         contents.observe(result.page.address);
-        outline.accept(result.page, false);
-        outline.root(result.page.address);
+        outline.show(result.page);
       }
       publish(
         result.state === 'ready'
