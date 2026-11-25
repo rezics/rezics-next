@@ -519,6 +519,7 @@ function BookReaderView({
         busy={state.state === 'loading'}
         locale={locale}
         readingMode={pinNavigation ? 'pinned' : 'flow'}
+        pinReadingPosition={page?.kind === 'chapter' && pinNavigation}
       >
         {page?.kind === 'chapter' ? (
           <>

@@ -1637,7 +1637,12 @@ test('block positions are article-scoped, exact, once-only and cancelled by scro
   const article = document.createElement('article');
   const controls = document.createElement('section');
   controls.getBoundingClientRect = () => new window.DOMRect(0, 0, 390, 80) as DOMRect;
-  document.body.append(controls, article);
+  const frame = document.createElement('div');
+  frame.dataset.slot = 'reading-position';
+  frame.dataset.pinned = 'true';
+  frame.style.scrollMarginTop = '72px';
+  frame.append(controls);
+  document.body.append(frame, article);
   const add = (id: string, top: number, parent = article) => {
     const block = document.createElement('p');
     block.setAttribute('data-block-id', id);
@@ -1677,7 +1682,7 @@ test('block positions are article-scoped, exact, once-only and cancelled by scro
     const focused = document.activeElement;
     position.restore(saved, controls);
     await settle();
-    expect(scroll.mock.calls).toEqual([[{ top: 504, behavior: 'instant' }]]);
+    expect(scroll.mock.calls).toEqual([[{ top: 432, behavior: 'instant' }]]);
     expect(document.activeElement).toBe(focused);
     expect(saved.address.documentPosition.offset).toBe(37);
     position.restore(saved, controls);
@@ -1723,8 +1728,17 @@ test('block positions are article-scoped, exact, once-only and cancelled by scro
       stop();
     }
     expect(scroll.mock.calls).toHaveLength(1);
+    frame.dataset.pinned = 'false';
+    const flowing = createCheckpointPosition(page, { current: article }, () => true);
+    const stopFlowing = flowing.connect();
+    await settle();
+    flowing.restore(saved, controls);
+    await settle();
+    expect(scroll.mock.calls[1]).toEqual([{ top: 512, behavior: 'instant' }]);
+    stopFlowing();
     savedBlock.remove();
   } finally {
+    frame.remove();
     window.scrollBy = original;
   }
 });
@@ -1783,7 +1797,18 @@ test('a fresh exact reading restores the private block after admission and leave
     expect(scroll.mock.calls).toHaveLength(1);
     const link = [...host.querySelectorAll('a')].find((a) => a.textContent === m.book_reader_checkpoint_resume())!;
     const url = new URL(link.href);
-    expect([...url.searchParams.keys()].sort()).toEqual(['occurrence', 'release', 'subject', 'view']);
+    expect([...url.searchParams.keys()].sort()).toEqual([
+      'bodyPost',
+      'bodyRevision',
+      'bodySha256',
+      'occurrence',
+      'release',
+      'subject',
+      'view',
+    ]);
+    expect(url.searchParams.get('bodyPost')).toBe(chapter.selection.body.postId);
+    expect(url.searchParams.get('bodyRevision')).toBe(chapter.selection.body.revisionId);
+    expect(url.searchParams.get('bodySha256')).toBe(chapter.selection.body.sha256);
     expect(url.hash).toBe('');
     await settle();
     expect(scroll.mock.calls).toHaveLength(1);

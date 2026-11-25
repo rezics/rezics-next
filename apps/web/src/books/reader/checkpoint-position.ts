@@ -31,16 +31,24 @@ export function sameCheckpointPosition(
   return left === right || (left?.blockId === right?.blockId && left?.offset === right?.offset);
 }
 
-function visibleTop(controls: HTMLElement | null, height: number): number {
+function checkpointInsets(viewport: Window, controls: HTMLElement | null) {
+  const frame = controls?.closest<HTMLElement>('[data-slot="reading-position"]');
+  const header = frame ? Number.parseFloat(viewport.getComputedStyle(frame).scrollMarginTop) || 0 : 0;
+  return { header, pinned: frame?.dataset.pinned !== 'false' };
+}
+
+function visibleTop(viewport: Window, controls: HTMLElement | null): number {
+  const { header } = checkpointInsets(viewport, controls);
   const rect = controls?.getBoundingClientRect();
-  // Only a toolbar actually intersecting the viewport can cover the reading body.
-  return rect && rect.top < height && rect.bottom > 0 ? Math.max(0, rect.bottom) + 16 : 16;
+  // Do not select text behind the app header or an on-screen checkpoint panel.
+  const covered = rect && rect.top < viewport.innerHeight && rect.bottom > header ? rect.bottom : header;
+  return covered + 16;
 }
 
 /** One bounded, explicit Save scan. Geometry chooses a block, never a character offset. */
 export function captureCheckpointBlock(article: HTMLElement, controls: HTMLElement | null): DocumentPosition | null {
   const viewport = article.ownerDocument.defaultView!;
-  const top = visibleTop(controls, viewport.innerHeight);
+  const top = visibleTop(viewport, controls);
   let chosen: { element: HTMLElement; top: number } | null = null;
   for (const element of article.querySelectorAll<HTMLElement>('[data-block-id]')) {
     const rect = element.getBoundingClientRect();
@@ -146,8 +154,9 @@ export function createCheckpointPosition(
         const rect = anchor.getBoundingClientRect();
         // A hidden spoiler or otherwise unrendered anchor must not redirect the viewport.
         if (rect.width <= 0 || rect.height <= 0) return;
-        // Once the block reaches the top, the chapter toolbar will be stuck there too.
-        const inset = (controls?.getBoundingClientRect().height ?? 0) + 16;
+        const { header, pinned } = checkpointInsets(viewport, controls);
+        // A pinned panel follows the restored block; an unpinned one scrolls out of the way.
+        const inset = header + (pinned ? (controls?.getBoundingClientRect().height ?? 0) : 0) + 16;
         viewport.scrollBy({ top: rect.top - inset, behavior: 'instant' });
       });
     },

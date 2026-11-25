@@ -14,6 +14,7 @@ type ReaderWorkspaceProps = {
   busy: boolean;
   locale: string;
   readingMode: 'pinned' | 'flow';
+  pinReadingPosition: boolean;
 };
 
 /** A shared presentation frame for the Book identity, contents context and reading area. */
@@ -31,6 +32,7 @@ export function ReaderWorkspace({
   busy,
   locale,
   readingMode,
+  pinReadingPosition,
 }: ReaderWorkspaceProps) {
   return (
     <section
@@ -58,7 +60,17 @@ export function ReaderWorkspace({
         </div>
       </header>
       {controls}
-      {readingPosition ? <div data-slot="reading-position">{readingPosition}</div> : null}
+      {readingPosition ? (
+        <div
+          data-slot="reading-position"
+          data-pinned={pinReadingPosition}
+          className={`min-w-0 scroll-mt-[var(--shell-header-height,0px)] ${
+            pinReadingPosition ? 'sticky top-[var(--shell-header-height,0px)] z-20 self-start' : ''
+          }`}
+        >
+          {readingPosition}
+        </div>
+      ) : null}
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6" data-slot="reading-content">
         {children}
       </div>

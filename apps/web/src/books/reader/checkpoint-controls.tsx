@@ -25,7 +25,7 @@ export type HostedBookCheckpointControlsProps = {
   recoverCurrent?: () => void;
 };
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
+const control = 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] sm:min-h-8';
 
 /** Shared wrapping controls; recovery announces a result without taking focus from another task. */
 export function HostedBookCheckpointControls({
@@ -89,7 +89,7 @@ export function HostedBookCheckpointControls({
     <section
       ref={controlsRef}
       aria-label={m.book_reader_checkpoint_title({}, options)}
-      className={`${chapter ? 'sticky top-0 z-20' : ''} min-w-0 border-y bg-background/95 px-1 py-2`}
+      className="min-w-0 border-y bg-background/95 px-1 py-2"
     >
       <h2 className="sr-only">{m.book_reader_checkpoint_title({}, options)}</h2>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" aria-busy={busy}>

@@ -181,8 +181,8 @@ Content's existing multilingual prose measure, outline, wide blocks and anchor r
 can be pinned or unpinned without changing the body, focus or saved position. The choice persists as a device-local
 display preference, defaults to pinned when absent, and stays unchanged when typography is reset. The primary
 chapter navigation and display controls use larger targets on narrow screens. Unpinned navigation shows full neighbour
-titles; pinned navigation keeps their full accessible names. Checkpoint Save and Continue remain directly available;
-saved-position review and Clear sit in a disclosure. Progress extensions follow the body and fail independently.
+titles; pinned navigation keeps their full accessible names. The pinned checkpoint panel stays below the app header
+so Save is reachable mid-chapter; unpinning lets it scroll away. Saved-position review and Clear sit in a disclosure. Progress extensions follow the body and fail independently.
 
 Decision: this frontend source-only refactor window defers tests, typing, builds, browser, capture and native
 acceptance to the dev verifier, overriding generic worker verification instructions. Preserve existing regression
@@ -218,11 +218,11 @@ renderer keeps authored IDs on code and table defaults or caller-output wrappers
 and restore its existing block identity together with its authored language and direction.
 
 `checkpoint-position.ts` binds capture and restoration to one current page and its article ref. Save scans that
-article once, below the sticky checkpoint controls, choosing the innermost block at the viewport's reading edge or
+article once, below the app header and any visible checkpoint controls, choosing the innermost block at the viewport's reading edge or
 the first visible block below it. It does not scan the global document or retain an anchor index. The initial private
 checkpoint observation may restore once, after the renderer mounts, only when the prepared viewer remains current,
 resume is available, catalogue/publication/occurrence/revision/digest match the admitted body, and its anchor exists
-and is rendered. Restoration scrolls instantly below the controls without focusing. User wheel, touch, pointer,
+and is rendered. Restoration scrolls instantly below the header and any pinned checkpoint controls without focusing. User wheel, touch, pointer,
 scroll-key input or a changed viewport cancels the pending restoration; ordinary initial navigation focus settles
 before the restore frame. Missing/hidden anchors, old null positions and stale exact coordinates leave normal
 chapter navigation usable. No observer waits for a missing anchor and later readback never moves the reader.
