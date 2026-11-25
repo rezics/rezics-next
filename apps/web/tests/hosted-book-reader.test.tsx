@@ -58,7 +58,7 @@ const { HostedBookReader } = await import('../src/books/reader/hosted-book-reade
 const { NativeHostedBookReader } = await import('../src/books/reader/native-hosted-book-reader');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
-const { bookDisplayStorageKey } = await import('../src/books/reader/display-settings');
+const { bookDisplayStorageKey, parseBookDisplay } = await import('../src/books/reader/display-settings');
 
 let root: Root | undefined;
 let host: HTMLElement;
@@ -2114,6 +2114,9 @@ test('Book reading display persists locally without replacing exact content or r
   const content = document?.innerHTML;
   expect(article.dataset.size).toBe('17');
   expect(article.dataset.face).toBe('sans');
+  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
+  await click(button(m.book_reader_hide_controls()));
+  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
   await click(host.querySelector<HTMLButtonElement>(`button[aria-label="${m.book_reader_display_larger()}"]`)!);
   await click(button(m.book_reader_display_narrow()));
   await click(button(m.book_reader_display_serif()));
@@ -2131,6 +2134,7 @@ test('Book reading display persists locally without replacing exact content or r
   expect(Object.keys(JSON.parse(saved)).sort()).toEqual([
     'face',
     'indent',
+    'navigation',
     'punctuation',
     'size',
     'spacing',
@@ -2148,21 +2152,36 @@ test('Book reading display persists locally without replacing exact content or r
   expect(host.querySelector('article')?.dataset.size).toBe('18');
   expect(host.querySelector('article')?.dataset.width).toBe('narrow');
   expect(host.querySelector('article')?.dataset.face).toBe('serif');
+  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
   await click(button(m.book_reader_display_reset()));
+  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
+  await click(button(m.book_reader_show_controls()));
+  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
   expect(host.querySelector('article')?.dataset.size).toBe('17');
   expect(host.querySelector('article')?.dataset.face).toBe('sans');
   expect(JSON.stringify(admitted.exactDocument)).toBe(original);
+});
+
+test('Book reading display keeps the previous pin default for old or invalid stored preferences', () => {
+  expect(parseBookDisplay(JSON.stringify({ version: 1, size: 24, face: 'serif' }))).toMatchObject({
+    size: 24,
+    face: 'serif',
+    navigation: 'pinned',
+  });
+  expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'flow' })).navigation).toBe('flow');
+  expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'unknown' })).navigation).toBe('pinned');
 });
 
 test('Book reading display remains usable with blocked storage and bounds text size choices', async () => {
   const book = createIllustrativeHostedBook();
   await book.ready;
   const source = observed(book.source);
-  const read = spyOn(window.localStorage, 'getItem').mockImplementation(() => {
-    throw new Error('Storage denied');
-  });
-  const write = spyOn(window.localStorage, 'setItem').mockImplementation(() => {
-    throw new Error('Storage denied');
+  const priorStorage = Object.getOwnPropertyDescriptor(window, 'localStorage');
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    get() {
+      throw new DOMException('Storage denied', 'SecurityError');
+    },
   });
   try {
     await mount(source, await book.chapter());
@@ -2179,8 +2198,8 @@ test('Book reading display remains usable with blocked storage and bounds text s
     expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
     expect(host.textContent).toContain(m.book_reader_display_unavailable());
   } finally {
-    read.mockRestore();
-    write.mockRestore();
+    if (priorStorage) Object.defineProperty(window, 'localStorage', priorStorage);
+    else Reflect.deleteProperty(window, 'localStorage');
   }
 });
 

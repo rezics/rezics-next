@@ -178,7 +178,9 @@ open their exact body in the center. Container disclosure buttons expand in plac
 separate Read and expansion controls. Current
 selection remains visible and focusable; sparse windows keep their exact More/Retry operands. The chapter uses
 Content's existing multilingual prose measure, outline, wide blocks and anchor renderer. Compact chapter navigation
-can be pinned or unpinned without changing the body, focus or saved position. Unpinned navigation shows full neighbour
+can be pinned or unpinned without changing the body, focus or saved position. The choice persists as a device-local
+display preference, defaults to pinned when absent, and stays unchanged when typography is reset. The primary
+chapter navigation and display controls use larger targets on narrow screens. Unpinned navigation shows full neighbour
 titles; pinned navigation keeps their full accessible names. Checkpoint Save and Continue remain directly available;
 saved-position review and Clear sit in a disclosure. Progress extensions follow the body and fail independently.
 

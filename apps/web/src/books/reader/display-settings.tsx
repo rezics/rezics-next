@@ -13,6 +13,7 @@ export type BookDisplay = {
   indent: boolean;
   spacing: 'auto' | 'none';
   punctuation: 'standard' | 'strict';
+  navigation: 'pinned' | 'flow';
 };
 export const defaultBookDisplay: Readonly<BookDisplay> = {
   size: 17,
@@ -21,6 +22,7 @@ export const defaultBookDisplay: Readonly<BookDisplay> = {
   indent: false,
   spacing: 'auto',
   punctuation: 'standard',
+  navigation: 'pinned',
 };
 
 /** Display choices only: no document, chapter coordinates, identity or private reading state. */
@@ -38,6 +40,7 @@ export function parseBookDisplay(value: string | null): BookDisplay {
       indent: row.indent === true,
       spacing: row.spacing === 'none' ? 'none' : 'auto',
       punctuation: row.punctuation === 'strict' ? 'strict' : 'standard',
+      navigation: row.navigation === 'flow' ? 'flow' : 'pinned',
     };
   } catch {
     return { ...defaultBookDisplay };
@@ -72,7 +75,8 @@ export function useBookDisplay() {
 }
 
 type DisplayOwner = ReturnType<typeof useBookDisplay>;
-const control = 'h-auto min-h-6 whitespace-normal';
+const control = 'h-auto min-h-11 whitespace-normal sm:min-h-8';
+const sizeControl = 'min-h-11 min-w-11 sm:min-h-8 sm:min-w-8';
 
 export function BookDisplaySettings({ display, change, storageAvailable, locale }: DisplayOwner & { locale: string }) {
   const options = { locale: locale as never };
@@ -103,7 +107,7 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
   );
   return (
     <details data-slot="book-display-settings" className="group/display min-w-0 border-b pb-3">
-      <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium sm:min-h-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
         {m.book_reader_display_settings({}, options)}
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/display:rotate-180" />
       </summary>
@@ -115,6 +119,7 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
               type="button"
               variant="outline"
               size="icon-sm"
+              className={sizeControl}
               disabled={index <= 0}
               aria-label={m.book_reader_display_smaller({}, options)}
               onClick={() => change({ size: bookTextSizes[index - 1]! })}
@@ -128,6 +133,7 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
               type="button"
               variant="outline"
               size="icon-sm"
+              className={sizeControl}
               disabled={index >= bookTextSizes.length - 1}
               aria-label={m.book_reader_display_larger({}, options)}
               onClick={() => change({ size: bookTextSizes[index + 1]! })}
@@ -171,7 +177,7 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
             size="sm"
             variant="ghost"
             className={control}
-            onClick={() => change(defaultBookDisplay)}
+            onClick={() => change({ ...defaultBookDisplay, navigation: display.navigation })}
           >
             {m.book_reader_display_reset({}, options)}
           </Button>

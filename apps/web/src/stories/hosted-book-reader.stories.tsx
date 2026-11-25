@@ -350,12 +350,25 @@ export const ExactChapter: Story = {
     await userEvent.click(await canvas.findByText(m.book_reader_display_settings()));
     const article = canvasElement.querySelector('article')!;
     const document = article.querySelector('.post-reading-document');
-    await userEvent.click(canvas.getByRole('button', { name: m.book_reader_display_larger() }));
+    const reader = canvasElement.querySelector('[data-slot="hosted-book-reader"]');
+    const larger = canvas.getByRole('button', { name: m.book_reader_display_larger() });
+    if ((larger.ownerDocument.defaultView?.innerWidth ?? 1280) < 640) {
+      const target = larger.getBoundingClientRect();
+      await expect(target.width).toBeGreaterThanOrEqual(44);
+      await expect(target.height).toBeGreaterThanOrEqual(44);
+    }
+    await userEvent.click(larger);
+    const unpin = canvas.queryByRole('button', { name: m.book_reader_hide_controls() });
+    if (unpin) await userEvent.click(unpin);
+    await expect(reader).toHaveAttribute('data-reading-mode', 'flow');
     await userEvent.click(canvas.getByRole('button', { name: m.book_reader_display_serif() }));
     await expect(article).toHaveAttribute('data-face', 'serif');
     await expect(article.querySelector('.post-reading-document')).toBe(document);
     await userEvent.click(canvas.getByRole('button', { name: m.book_reader_display_reset() }));
     await expect(article).toHaveAttribute('data-size', '17');
+    await expect(reader).toHaveAttribute('data-reading-mode', 'flow');
+    await userEvent.click(canvas.getByRole('button', { name: m.book_reader_show_controls(), exact: true }));
+    await expect(reader).toHaveAttribute('data-reading-mode', 'pinned');
   },
 };
 export const SavedContinue: Story = { args: { checkpoint: 'saved' } };

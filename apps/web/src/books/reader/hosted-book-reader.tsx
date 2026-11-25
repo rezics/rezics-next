@@ -42,6 +42,7 @@ import {
 } from './source';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
+const readingControl = 'min-h-11 sm:min-h-8';
 const focusable = 'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
 export type HostedBookReaderProps = {
   address: BookAddress;
@@ -197,8 +198,8 @@ function BookReaderView({
     [reader],
   );
   const [contentsOutlet, setContentsOutlet] = useState<HTMLDivElement | null>(null);
-  const [pinNavigation, setPinNavigation] = useState(true);
   const display = useBookDisplay();
+  const pinNavigation = display.display.navigation === 'pinned';
   const page = state.page;
   const isPageCurrent = useCallback(
     () => reader.current() && reader.getSnapshot() === state && state.state === 'ready',
@@ -287,15 +288,15 @@ function BookReaderView({
     const href = supplied?.startsWith('/') && !supplied.startsWith('//') && !/[\\\s]/.test(supplied) ? supplied : null;
     const appearance = extra?.appearance ?? 'control';
     const variant = extra?.selected ? 'secondary' : appearance === 'control' ? 'outline' : 'ghost';
-    const className = `${control} ${
+    const layout =
       appearance === 'breadcrumb'
         ? 'min-h-6 min-w-0 shrink justify-start font-normal text-muted-foreground [&_bdi]:min-w-0 [&_bdi]:wrap-anywhere'
         : appearance === 'row'
           ? 'w-full justify-between gap-3 font-normal'
           : appearance === 'step'
             ? 'w-full flex-col items-start justify-center gap-1 font-normal'
-            : ''
-    }`;
+            : '';
+    const className = appearance === 'step' ? cn(control, layout, readingControl) : `${control} ${layout}`;
     const ref = (element: HTMLElement | null) => {
       if (!extra?.row) return;
       if (element) rows.current.set(extra.row, element);
@@ -478,7 +479,7 @@ function BookReaderView({
           page?.kind === 'chapter' ? (
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-1">
               <Button
-                className={`${control} gap-2 px-2`}
+                className={cn(control, readingControl, 'gap-2 px-2')}
                 variant="ghost"
                 onClick={(event) => act((focus) => reader.openContents(undefined, 'exact', focus), event.detail === 0)}
               >
@@ -486,10 +487,9 @@ function BookReaderView({
                 {labels.contents}
               </Button>
               <Button
-                className={`${control} gap-2 px-2 text-muted-foreground`}
+                className={cn(control, readingControl, 'gap-2 px-2 text-muted-foreground')}
                 variant="ghost"
-                aria-pressed={pinNavigation}
-                onClick={() => setPinNavigation((value) => !value)}
+                onClick={() => display.change({ navigation: pinNavigation ? 'flow' : 'pinned' })}
               >
                 {pinNavigation ? (
                   <PinOff aria-hidden="true" className="size-4 shrink-0" />
@@ -588,7 +588,7 @@ function BookReaderView({
               {step(page.previous, false)}
               <Button
                 variant="ghost"
-                className={`${control} self-center px-2`}
+                className={cn(control, readingControl, 'self-center px-2')}
                 onClick={(event) => act((focus) => reader.openContents(undefined, 'exact', focus), event.detail === 0)}
               >
                 {labels.contents}
