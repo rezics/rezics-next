@@ -3,8 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import { DocumentBody } from '@rezics/editor/reader';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createBookReader } from '../src/books/reader/reader-state';
-import type { BookChapterAddress, BookChapterPage, HostedBookSource } from '../src/books/reader/source';
+import { createBookReader, type BookChapterAddress, type BookChapterPage, type HostedBookSource } from '@rezics/reader';
 
 test('a standalone host renders an admitted chapter from memory with the shared document renderer', async () => {
   const publication = { id: 'book', structureRevisionId: 'structure', releaseRevisionId: 'release' };

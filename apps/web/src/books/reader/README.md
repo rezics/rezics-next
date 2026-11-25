@@ -4,6 +4,9 @@
 native adapter and `PostReadingBody`, which owns readable measure, outline, spoilers, references and admitted media.
 Semantic Work, Series and Edition bibliography stays with the [literary catalogue reader](../../features/catalogue/literary-reader/README.md).
 
+The transport-independent state and source interfaces live in [`@rezics/reader`](../../../../../packages/reader/README.md).
+The Web host composes the native source, route, document view and Library checkpoint around that package.
+
 Decision: mount the retained reader at the localized `/books/$id/read` route; resolve URL release/occurrence selections
 through native public catalogue disclosure and the prepared session, retain bounded return coordinates in links,
 and reread on browser return. The current literary Subject view links to the same route's bounded Subject catalogue

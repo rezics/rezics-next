@@ -1,0 +1,24 @@
+{
+  "name": "@rezics/reader",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./contents-navigation": "./src/contents-navigation.ts",
+    "./languages": "./src/languages.ts",
+    "./language-state": "./src/language-state.ts",
+    "./outline-state": "./src/outline-state.ts",
+    "./reader-state": "./src/reader-state.ts",
+    "./source": "./src/source.ts"
+  },
+  "scripts": {
+    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json",
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rezics/definitions": "workspace:*",
+    "@rezics/editor": "workspace:*"
+  }
+}

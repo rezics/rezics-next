@@ -118,6 +118,7 @@
         "@rezics/filter": "workspace:*",
         "@rezics/money": "workspace:*",
         "@rezics/progress": "workspace:*",
+        "@rezics/reader": "workspace:*",
         "@rezics/ui": "workspace:*",
         "@tailwindcss/vite": "4.3.3",
         "@tanstack/react-query": "5.105.0",
@@ -359,6 +360,13 @@
     },
     "packages/progress": {
       "name": "@rezics/progress",
+    },
+    "packages/reader": {
+      "name": "@rezics/reader",
+      "dependencies": {
+        "@rezics/definitions": "workspace:*",
+        "@rezics/editor": "workspace:*",
+      },
     },
     "packages/search-text": {
       "name": "@rezics/search-text",
@@ -1297,6 +1305,8 @@
     "@rezics/overlay": ["@rezics/overlay@workspace:apps/overlay"],
 
     "@rezics/progress": ["@rezics/progress@workspace:packages/progress"],
+
+    "@rezics/reader": ["@rezics/reader@workspace:packages/reader"],
 
     "@rezics/search-text": ["@rezics/search-text@workspace:packages/search-text"],
 
