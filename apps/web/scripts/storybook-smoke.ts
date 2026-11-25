@@ -133,7 +133,7 @@ export async function smokeStorybook(origin?: string, suppliedBrowser?: Browser)
         const globals = scenario.globals ? `&globals=${encodeURIComponent(scenario.globals)}` : '';
         if (scenario.composed) {
           await page.goto(`${base}index.html`, { waitUntil: 'domcontentloaded' });
-          await page.getByText('Components', { exact: true }).waitFor({ state: 'visible', timeout: 30_000 });
+          await page.getByText('UI Library', { exact: true }).waitFor({ state: 'visible', timeout: 30_000 });
         }
         await page.goto(`${base}index.html?path=/story/${storyId}${globals}`, { waitUntil: 'domcontentloaded' });
         const iframe = page.locator(scenario.composed ? '#storybook-ref-ui' : '#storybook-preview-iframe');

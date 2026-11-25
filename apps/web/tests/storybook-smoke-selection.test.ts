@@ -179,7 +179,11 @@ async function publicationSmoke(failure?: string, failedScenario = 2) {
           if (composed)
             frames.set('#storybook-ref-ui', preview(selected.slice(3), index === failedScenario ? failure : undefined));
         },
-        getByText: () => ({ waitFor: async () => undefined }),
+        getByText: (name: string, options: { exact: boolean }) => {
+          expect(name).toBe('UI Library');
+          expect(options.exact).toBe(true);
+          return { waitFor: async () => undefined };
+        },
         locator: (selector: string) => ({
           waitFor: async () => undefined,
           elementHandle: async () => ({ contentFrame: async () => frames.get(selector) }),

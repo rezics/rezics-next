@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { SidebarProvider } from '@rezics/ui/shadcn/sidebar';
+import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -22,12 +24,20 @@ type Story = StoryObj<typeof meta>;
 
 function ShellPattern({ visitor }: { visitor: 'Signed In' | 'Signed Out' }) {
   const session = visitor === 'Signed In' ? 'signed-in' : 'signed-out';
+  const [open, setOpen] = useState(true);
   return (
     <PatternStory visitor={visitor} path={pagePaths.shell}>
-      <main className="flex w-full max-w-4xl items-center gap-3 p-4" aria-label="Shell controls">
-        <NavigationToggle collapsed={false} onToggle={() => undefined} pathname="/" session={session} />
-        <AccountMenu session={session} csrfToken={visitor === 'Signed In' ? 'story-csrf-token' : null} />
-      </main>
+      <SidebarProvider className="min-h-0" open={open} onOpenChange={setOpen}>
+        <main className="flex w-full max-w-4xl items-center gap-3 p-4" aria-label="Shell controls">
+          <NavigationToggle
+            collapsed={!open}
+            onToggle={() => setOpen((value) => !value)}
+            visit={{ locale: getLocale(), pathname: pagePaths.shell }}
+            session={session}
+          />
+          <AccountMenu session={session} csrfToken={visitor === 'Signed In' ? 'story-csrf-token' : null} />
+        </main>
+      </SidebarProvider>
     </PatternStory>
   );
 }
@@ -36,10 +46,7 @@ async function accountMenu(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const canvas = within(context.canvasElement);
   await userEvent.click(await canvas.findByRole('button', { name: m.account_menu() }));
-  const content =
-    window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches
-      ? await within(document.body).findByRole('dialog', { name: m.account_menu() })
-      : await within(document.body).findByRole('dialog', { name: m.account_menu() });
+  const content = await within(document.body).findByRole('dialog', { name: m.account_menu() });
   await waitFor(() => expect(content).toBeVisible());
   return content;
 }
@@ -89,6 +96,8 @@ export const Navigation: Story = {
     const canvas = within(context.canvasElement);
     if (!window.matchMedia('(max-width: 767px)').matches) {
       await expect(canvas.queryByRole('button', { name: m.shell_open_navigation() })).toBeNull();
+      await userEvent.click(await canvas.findByRole('button', { name: m.shell_collapse_navigation() }));
+      await expect(await canvas.findByRole('button', { name: m.shell_expand_navigation() })).toBeVisible();
       return;
     }
     await userEvent.click(await canvas.findByRole('button', { name: m.shell_open_navigation() }));
