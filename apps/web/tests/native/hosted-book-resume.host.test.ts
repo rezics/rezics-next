@@ -1,5 +1,6 @@
 import { slug } from '@rezics/definitions/slug';
 import { expect, setDefaultTimeout } from 'bun:test';
+import { randomUUID } from 'node:crypto';
 import type { Response } from 'playwright';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
@@ -15,6 +16,16 @@ let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
   stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  // The isolated native stack starts with product exposure closed. Use its real platform
+  // commands, leaving the member's own-account and checkpoint authorization unchanged.
+  for (const group of ['personal_library', 'reading_progress']) {
+    const opened = await stack.kernel(
+      `/v1/platform/exposure/${group}:open`,
+      { method: 'POST', headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
+      'governor',
+    );
+    expect(opened.status, `Enable ${group} in the isolated native fixture`).toBe(200);
+  }
   auth = await startAuthStack(stack, { traceModules: true });
 });
 nativeAfterAll(lifecycle, 180_000);
@@ -94,12 +105,15 @@ nativeTest(
     );
     const targetText = paragraphs[14]!;
     const fixture = await createPrepublishedReaderControl(stack, paragraphs.join('\n'));
-    const [contents, directPost] = await Promise.all([
+    const [contents, directPost, checkpoint] = await Promise.all([
       fixture.member.hostedCatalogues({ id: fixture.catalogueId }).children.get({
         query: { kind: 'publication', revisionId: fixture.publicationRevisionId, limit: '20' },
       }),
       fixture.anonymous.posts({ id: fixture.chapter.postId }).get(),
+      fixture.member.libraryHostedReading.metadata.get({ query: { subjectId: fixture.subjectId } }),
     ]);
+    expect(checkpoint.status, 'The member can read private checkpoint metadata').toBe(200);
+    expect(checkpoint.data).toEqual({ state: 'none', subjectId: fixture.subjectId });
     expect(directPost.status, 'The source remains private outside its Book').toBe(404);
     expect(contents.status).toBe(200);
     expect(contents.data?.items).toContainEqual(
