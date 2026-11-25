@@ -257,6 +257,9 @@ function OutlineBranch({
           {m.book_reader_loading({}, options)}
         </p>
       ) : null}
+      {!busy && branch.rows.length === 0 && more?.state === 'more' ? (
+        <p className="px-2 text-sm text-muted-foreground">{m.book_reader_empty({}, options)}</p>
+      ) : null}
       {retry ? (
         <div className="grid justify-items-start gap-1 px-2">
           <p role="status" className="text-sm text-muted-foreground">
