@@ -151,8 +151,15 @@ nativeTest(
         { cause: error },
       );
     }
-    await page.getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
+    const chapterHeading = page.getByRole('heading', { name: chapterTitle, exact: true });
+    await chapterHeading.waitFor();
     console.info('hosted-book-resume: member opened exact chapter through the work');
+    await page.evaluate(() => history.back());
+    await chapter.waitFor();
+    await page.evaluate(() => history.forward());
+    await chapterHeading.waitFor();
+    expect(new URL(page.url()).searchParams.get('occurrence')).toBe(fixture.occurrenceId);
+    console.info('hosted-book-resume: browser Back and Forward restored the exact chapter');
 
     const article = page.locator('article.book-reading-display');
     const target = article.getByText(targetText, { exact: true });
