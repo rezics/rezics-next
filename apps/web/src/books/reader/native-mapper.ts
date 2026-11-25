@@ -315,8 +315,17 @@ export async function readHostedBook(
           return { state: 'unavailable' };
         }
       }
-      const previous = await navigation('previous');
-      const next = await navigation('next');
+      // Neighbors share frozen admission but neither needs the other's answer.
+      // Keep previous-first error precedence, without waiting for next on a fatal previous result.
+      const [previous, upcoming] = await Promise.all([
+        navigation('previous'),
+        navigation('next').then(
+          (value) => ({ ok: true, value }) as const,
+          (error: unknown) => ({ ok: false, error }) as const,
+        ),
+      ]);
+      if (!upcoming.ok) throw upcoming.error;
+      const next = upcoming.value;
       requireCondition(
         previous.state !== 'available' ||
           next.state !== 'available' ||
