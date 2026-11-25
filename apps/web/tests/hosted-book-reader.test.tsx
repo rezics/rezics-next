@@ -1173,6 +1173,8 @@ test('the default production route reads native contents and exact chapters, the
     const router = createRouter({
       routeTree: parent.addChildren([child]),
       history,
+      // This witness checks navigation, not the router’s visual pending dwell.
+      defaultPendingMinMs: 0,
       rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
     });
     host = document.createElement('main');

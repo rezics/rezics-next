@@ -53,6 +53,8 @@ export function createBookReader(
     reload?: (focus: BookReaderFocus) => void;
     contentsNavigation?: BookContentsNavigation;
     initialFocus?: BookReaderFocus;
+    /** Address departure ends this read without clearing route-owned contents. */
+    routeCurrent?: () => boolean;
   } = {},
 ) {
   const observation = source.getSnapshot();
@@ -98,7 +100,7 @@ export function createBookReader(
       if (contents.generation() === contentsGeneration) contents.retire();
       retire();
     }
-    if (contents.generation() !== contentsGeneration) retire();
+    if (contents.generation() !== contentsGeneration || (active && options.routeCurrent?.() === false)) retire();
     return active && connected;
   };
   const read = async (address: BookAddress, focus: BookReaderState['focus'] = { kind: 'heading' }) => {

@@ -122,19 +122,14 @@ export function HostedBookReader({
   const openingAddress = reopening?.owner === owner ? reopening.address : address;
   const reader = useMemo(() => {
     const sessionVersion = sessionRevision();
-    return createBookReader(
-      source,
-      openingAddress,
-      locale,
-      () => route.current() && sessionRevision() === sessionVersion,
-      {
-        ...(contentsNavigation !== undefined ? { contentsNavigation } : {}),
-        ...(contentsReturn !== undefined ? { contentsReturn } : {}),
-        ...(onNavigate !== undefined ? { navigate: onNavigate } : {}),
-        ...(onReload !== undefined ? { reload: onReload } : {}),
-        ...(focusOnRead !== undefined ? { initialFocus: focusOnRead.focus } : {}),
-      },
-    );
+    return createBookReader(source, openingAddress, locale, () => sessionRevision() === sessionVersion, {
+      routeCurrent: route.current,
+      ...(contentsNavigation !== undefined ? { contentsNavigation } : {}),
+      ...(contentsReturn !== undefined ? { contentsReturn } : {}),
+      ...(onNavigate !== undefined ? { navigate: onNavigate } : {}),
+      ...(onReload !== undefined ? { reload: onReload } : {}),
+      ...(focusOnRead !== undefined ? { initialFocus: focusOnRead.focus } : {}),
+    });
   }, [source, addressKey, locale, readingIdentity, sessionRevision, route, reopening, owner, contentsNavigation]);
   const previous = useRef(reader);
   if (previous.current !== reader) previous.current.retire();
@@ -148,7 +143,7 @@ export function HostedBookReader({
     };
   }, [reader, session]);
   useLayoutEffect(() => {
-    if (!route.current()) reader.retireBoundary();
+    if (!route.current()) reader.retire();
   });
   return (
     <BookReaderView
