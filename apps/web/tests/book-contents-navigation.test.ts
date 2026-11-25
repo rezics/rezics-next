@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createIllustrativeHostedBook, illustrativeBookIds as ids } from '../src/books/reader/illustrative-source';
 import { createBookContentsNavigation } from '../src/books/reader/contents-navigation';
 import { createBookReader } from '../src/books/reader/reader-state';
 import type { BookContentsAddress } from '../src/books/reader/source';
@@ -92,4 +93,41 @@ test('a retired reader cannot erase coordinates admitted by the next route incar
   contents.observe(address('next-route-page'));
   expect(reader.current()).toBe(false);
   expect(contents.previous(address('next-route-page'))).toEqual(address(null));
+});
+
+test('outline branch views only change for their own page or direct disclosure controls', async () => {
+  const book = createIllustrativeHostedBook('nested', true);
+  const outline = createBookContentsNavigation().outline;
+  const getPage = async (address: ReturnType<typeof book.contents>) => {
+    const result = await book.source.read(
+      { address, locale: 'en', limit: 40, ancestorLimit: 24 },
+      new AbortController().signal,
+    );
+    if (result.state !== 'ready' || result.page.kind !== 'contents') throw new Error('Expected an outline page');
+    return result.page;
+  };
+  outline.show(await getPage(book.contents()));
+  const root = outline.getRootSnapshot();
+  outline.begin(book.contents(ids.part), 'branch');
+  const rootWithPartExpanded = outline.branchView(null);
+  outline.accept(await getPage(book.contents(ids.part)));
+  expect(outline.getRootSnapshot()).toBe(root);
+  expect(outline.branchView(null)).toBe(rootWithPartExpanded);
+  const firstPart = outline.branchView(ids.part);
+  outline.begin(book.contents(ids.secondPart), 'branch');
+  expect(outline.branchView(null)).not.toBe(rootWithPartExpanded);
+  expect(outline.branchView(ids.part)).toBe(firstPart);
+  const rootWithBothExpanded = outline.branchView(null);
+  outline.accept(await getPage(book.contents(ids.secondPart)));
+  expect(outline.branchView(null)).toBe(rootWithBothExpanded);
+  expect(outline.branchView(ids.part)).toBe(firstPart);
+  outline.collapse(ids.secondPart);
+  expect(outline.branchView(null)).not.toBe(rootWithBothExpanded);
+  expect(outline.branchView(ids.part)).toBe(firstPart);
+  outline.retire();
+  expect(outline.branchView(ids.part)).toBeUndefined();
+  const closedRoot = outline.getRootSnapshot();
+  expect(closedRoot.opened).toBe(false);
+  outline.retire();
+  expect(outline.getRootSnapshot()).not.toBe(closedRoot);
 });

@@ -411,6 +411,28 @@ test('a rejected outline source can be retried without replacing the current cha
   expect(host.querySelector(`[data-occurrence="${ids.part}"]`)).not.toBeNull();
 });
 
+test('opening another contents branch does not rerender already revealed chapter rows', async () => {
+  const book = createIllustrativeHostedBook('nested', true);
+  let firstChapterRenders = 0;
+  await mount(book.source, book.contents(), {
+    hrefForAddress(address) {
+      if (address.kind === 'chapter' && address.selection.occurrenceId === ids.first) firstChapterRenders++;
+      return null;
+    },
+  });
+  await click(button(`${m.book_reader_contents()} · Part I · The journey`));
+  await click(button(`${m.book_reader_contents()} · The observatory`));
+  expect(firstChapterRenders).toBeGreaterThan(0);
+  const previous = firstChapterRenders;
+  await click(
+    button(
+      `${m.book_reader_contents()} · Part II · The coast, the town, and the long way home / 海岸、町、そして帰り道`,
+    ),
+  );
+  expect(host.textContent).toContain('The harbor at low water / 退潮後的港口');
+  expect(firstChapterRenders - previous).toBe(0);
+});
+
 test('two explicit sibling reads may settle out of order while one chapter remains open', async () => {
   const book = createIllustrativeHostedBook('nested', true);
   const source = observed(book.source);

@@ -13,17 +13,30 @@ export type BookOutlineBranch = Readonly<{
 /** Only explicitly opened branches and rows. Bodies and inferred descendants never enter this store. */
 export function createBookOutline() {
   const branches = new Map<string | null, BookOutlineBranch>();
+  const views = new Map<string | null, Readonly<{ branch: BookOutlineBranch }>>();
   const identities = new Map<string, Set<string>>();
   const origins = new Map<string, BookContentsAddress>();
   const listeners = new Set<() => void>();
-  let snapshot = { root: null as string | null, opened: false, version: 0 };
+  let rootView: Readonly<{ root: string | null; opened: boolean }> = { root: null, opened: false };
+  let snapshot = { ...rootView, version: 0 };
   const key = (parent: string | null) => JSON.stringify(parent);
   const emit = () => {
-    snapshot = { ...snapshot, version: snapshot.version + 1 };
+    snapshot = { ...rootView, version: snapshot.version + 1 };
     for (const listener of [...listeners]) listener();
   };
-  const update = (parent: string | null, value: BookOutlineBranch) => {
+  const setBranch = (parent: string | null, value: BookOutlineBranch) => {
+    const wasExpanded = branches.get(parent)?.expanded ?? false;
     branches.set(parent, value);
+    views.set(parent, { branch: value });
+    if (parent === null || wasExpanded === value.expanded) return;
+    // A direct parent also renders the toggle for this child; deeper descendants and siblings do not.
+    const origin = origins.get(parent);
+    if (!origin) return;
+    const branch = branches.get(origin.parentOccurrenceId);
+    if (branch) views.set(origin.parentOccurrenceId, { branch });
+  };
+  const update = (parent: string | null, value: BookOutlineBranch) => {
+    setBranch(parent, value);
     emit();
   };
   const ensure = (address: BookContentsAddress): BookOutlineBranch =>
@@ -37,8 +50,8 @@ export function createBookOutline() {
     };
   const selectRoot = (address: BookContentsAddress) => {
     const parent = address.parentOccurrenceId;
-    const root = !snapshot.opened || parent === null || !origins.has(parent) ? parent : snapshot.root;
-    snapshot = { ...snapshot, root, opened: true };
+    const root = !rootView.opened || parent === null || !origins.has(parent) ? parent : rootView.root;
+    if (!rootView.opened || rootView.root !== root) rootView = { root, opened: true };
   };
   const observe = (page: BookContentsPage, advance: boolean) => {
     const parent = page.address.parentOccurrenceId;
@@ -53,7 +66,7 @@ export function createBookOutline() {
     }
     identities.set(key(parent), seen);
     // Keep the first revealed order. A repeated/sparse page can advance only its native continuation.
-    branches.set(parent, {
+    setBranch(parent, {
       ...branch,
       address: !advance && branch.page ? branch.address : page.address,
       rows: added.length ? [...branch.rows, ...added] : branch.rows,
@@ -64,6 +77,8 @@ export function createBookOutline() {
   };
   return {
     getSnapshot: () => snapshot,
+    getRootSnapshot: () => rootView,
+    branchView: (parent: string | null) => views.get(parent),
     branch: (parent: string | null) => branches.get(parent),
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -113,10 +128,12 @@ export function createBookOutline() {
     },
     retire() {
       branches.clear();
+      views.clear();
       identities.clear();
       origins.clear();
-      snapshot = { root: null, opened: false, version: snapshot.version + 1 };
-      for (const listener of [...listeners]) listener();
+      // Closed roots may still show chapter context; repaint them when their authority ends.
+      rootView = { root: null, opened: false };
+      emit();
     },
   };
 }

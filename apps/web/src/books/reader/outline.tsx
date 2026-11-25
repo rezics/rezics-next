@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { BookReader } from './reader-state';
@@ -40,7 +40,7 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
     </div>
   );
   const outline = reader.outline;
-  const snapshot = useSyncExternalStore(outline.subscribe, outline.getSnapshot, outline.getSnapshot);
+  const snapshot = useSyncExternalStore(outline.subscribe, outline.getRootSnapshot, outline.getRootSnapshot);
   const options = { locale: locale as never };
   const outlineId = useId();
   const regions = useRef(new Map<string | null, HTMLElement>());
@@ -68,26 +68,40 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
     };
   }, [intent]);
   useLayoutEffect(() => {
-    const pending = intent.current;
-    if (!pending || outline.branch(pending.parent)?.state === 'loading') return;
-    const frame = requestAnimationFrame(() => {
-      if (intent.current !== pending || !reader.current()) return;
-      const branch = outline.branch(pending.parent);
-      const region = regions.current.get(pending.parent);
-      if (!branch?.expanded || !region) {
+    let frame: number | undefined;
+    const cancel = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+    };
+    const schedule = () => {
+      cancel();
+      const pending = intent.current;
+      if (!pending || outline.branch(pending.parent)?.state === 'loading') return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        if (intent.current !== pending || !reader.current()) return;
+        const branch = outline.branch(pending.parent);
+        const region = regions.current.get(pending.parent);
+        if (!branch?.expanded || !region) {
+          intent.current = null;
+          return;
+        }
+        const active = document.activeElement;
+        if (active !== pending.owner && !(active === document.body && !pending.owner?.isConnected)) return;
+        const added = region.querySelectorAll<HTMLElement>(':scope > ol > li[data-occurrence]')[pending.before];
+        const target =
+          added?.querySelector<HTMLElement>('a, button') ?? region.querySelector<HTMLElement>('[data-branch-result]');
         intent.current = null;
-        return;
-      }
-      const active = document.activeElement;
-      if (active !== pending.owner && !(active === document.body && !pending.owner?.isConnected)) return;
-      const added = region.querySelectorAll<HTMLElement>(':scope > ol > li[data-occurrence]')[pending.before];
-      const target =
-        added?.querySelector<HTMLElement>('a, button') ?? region.querySelector<HTMLElement>('[data-branch-result]');
-      intent.current = null;
-      target?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [snapshot, reader, outline, intent]);
+        target?.focus();
+      });
+    };
+    const stop = outline.subscribe(schedule);
+    schedule();
+    return () => {
+      stop();
+      cancel();
+    };
+  }, [reader, outline, intent]);
   const request: BranchAction = (parent, action, keyboard) => {
     if (!reader.current()) return;
     intent.current = keyboard
@@ -151,7 +165,7 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
   );
 }
 
-function OutlineBranch({
+const OutlineBranch = memo(function BookOutlineBranchView({
   reader,
   locale,
   parent,
@@ -167,7 +181,9 @@ function OutlineBranch({
 }) {
   const id = useId();
   const options = { locale: locale as never };
-  const branch = reader.outline.branch(parent);
+  const outline = reader.outline;
+  const readView = useCallback(() => outline.branchView(parent), [outline, parent]);
+  const branch = useSyncExternalStore(outline.subscribe, readView, readView)?.branch;
   if (!branch?.expanded) return null;
   const busy = branch.state === 'loading';
   const failed = branch.state !== 'ready' && branch.state !== 'idle' && !busy;
@@ -301,4 +317,4 @@ function OutlineBranch({
       ) : null}
     </div>
   );
-}
+});
