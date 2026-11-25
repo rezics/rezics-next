@@ -155,14 +155,14 @@ export function createBookReader(
       publish({ address, state: 'unavailable', page: null, focus });
     }
   };
-  const readBranch = async (address: BookContentsAddress) => {
+  const readBranch = async (address: BookContentsAddress, reveal?: 'branch' | 'root') => {
     if (!current() || branchRequests.has(address.parentOccurrenceId)) return;
     if (!samePublication(initialAddress.publication, address.publication)) return;
     const controller = new AbortController();
     const attempt = { controller, address };
     const ownConnection = connection;
     branchRequests.set(address.parentOccurrenceId, attempt);
-    outline.begin(address);
+    outline.begin(address, reveal);
     const operands = { address, locale, limit: BOOK_CONTENTS_LIMIT, ancestorLimit: BOOK_ANCESTOR_LIMIT } as const;
     try {
       await Promise.resolve();
@@ -177,6 +177,12 @@ export function createBookReader(
     } finally {
       if (branchRequests.get(address.parentOccurrenceId) === attempt) branchRequests.delete(address.parentOccurrenceId);
     }
+  };
+  const revealBranch = (address: BookContentsAddress, root: boolean) => {
+    const branch = outline.branch(address.parentOccurrenceId);
+    if (!branch?.page && branch?.state !== 'loading')
+      void readBranch(branch?.attempt ?? address, root ? 'root' : 'branch');
+    else outline.reveal(address, root);
   };
   const move = (address: BookAddress, focus: BookReaderFocus = { kind: 'heading' }) => {
     if (!options.navigate) {
@@ -233,9 +239,7 @@ export function createBookReader(
     read,
     openOutline(address: BookContentsAddress) {
       if (!current()) return;
-      const branch = outline.expand(address);
-      outline.root(address);
-      if (!branch.page && branch.state !== 'loading') void readBranch(branch.attempt ?? address);
+      revealBranch(address, true);
     },
     toggleBranch(address: BookContentsAddress) {
       if (!current()) return;
@@ -244,8 +248,7 @@ export function createBookReader(
         outline.collapse(address.parentOccurrenceId);
         return;
       }
-      outline.expand(address);
-      if (!branch?.page && branch?.state !== 'loading') void readBranch(branch?.attempt ?? address);
+      revealBranch(address, false);
     },
     moreBranch(parent: string | null) {
       if (!current()) return;

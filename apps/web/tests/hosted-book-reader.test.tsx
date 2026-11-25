@@ -228,6 +228,51 @@ test('retiring from an outline notification cannot republish the former contents
   }
 });
 
+test('revealing a root and a nested branch publishes only one loading state per action', async () => {
+  const book = createIllustrativeHostedBook();
+  const chapter = await book.chapter();
+  const root = book.contents();
+  const part = book.contents(ids.part);
+  const source = observed(book.source);
+  const reader = createBookReader(source, chapter, 'en');
+  const ready = Promise.withResolvers<void>();
+  const stopReady = reader.subscribe(() => {
+    if (reader.getSnapshot().state === 'ready') ready.resolve();
+  });
+  const disconnect = reader.connect();
+  try {
+    await ready.promise;
+    for (const [address, open] of [
+      [root, () => reader.openOutline(root)],
+      [part, () => reader.toggleBranch(part)],
+    ] as const) {
+      const observed: unknown[] = [];
+      const done = Promise.withResolvers<void>();
+      const stop = reader.outline.subscribe(() => {
+        const branch = reader.outline.branch(address.parentOccurrenceId);
+        observed.push([reader.outline.getSnapshot().opened, branch?.expanded, branch?.state]);
+        if (branch?.state === 'ready') done.resolve();
+      });
+      try {
+        open();
+        expect(observed).toEqual([[true, true, 'loading']]);
+        await done.promise;
+        expect(observed).toEqual([
+          [true, true, 'loading'],
+          [true, true, 'ready'],
+        ]);
+      } finally {
+        stop();
+      }
+    }
+    expect(source.read).toHaveBeenCalledTimes(3); // Exact chapter, root, and requested part only.
+    expect(reader.getSnapshot().address).toEqual(chapter);
+  } finally {
+    stopReady();
+    disconnect();
+  }
+});
+
 test('nested expansion reads one bounded branch per activation; reused bodies keep exact operands and return focus', async () => {
   const book = createIllustrativeHostedBook();
   await book.ready;

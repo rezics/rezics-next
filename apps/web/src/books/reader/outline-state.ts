@@ -71,22 +71,24 @@ export function createBookOutline() {
         listeners.delete(listener);
       };
     },
-    root(address: BookContentsAddress) {
-      selectRoot(address);
-      emit();
-    },
-    expand(address: BookContentsAddress) {
+    reveal(address: BookContentsAddress, root: boolean) {
       const branch = ensure(address);
+      if (root) selectRoot(address);
       update(address.parentOccurrenceId, { ...branch, expanded: true });
-      return branch;
     },
     collapse(parent: string | null) {
       const branch = branches.get(parent);
       if (branch) update(parent, { ...branch, expanded: false });
     },
-    begin(address: BookContentsAddress) {
+    begin(address: BookContentsAddress, reveal?: 'branch' | 'root') {
       const branch = ensure(address);
-      update(address.parentOccurrenceId, { ...branch, state: 'loading', attempt: address });
+      if (reveal === 'root') selectRoot(address);
+      update(address.parentOccurrenceId, {
+        ...branch,
+        expanded: reveal !== undefined || branch.expanded,
+        state: 'loading',
+        attempt: address,
+      });
     },
     accept(page: BookContentsPage) {
       observe(page, true);
