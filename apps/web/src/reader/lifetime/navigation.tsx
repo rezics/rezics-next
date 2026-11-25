@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useRef, useSyncExternalStore } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import type { ReaderNavigation } from './contract';
@@ -108,9 +108,13 @@ export function useReaderVisit<Locale extends string>(scope: string, locale: Loc
     };
   }, [navigation, client, scope, locale, readLocale]);
   const previous = useRef(visit);
-  if (previous.current !== visit) previous.current.retire();
-  previous.current = visit;
-  useSyncExternalStore(visit.subscribe, visit.current, () => true);
+  useLayoutEffect(() => {
+    const former = previous.current;
+    previous.current = visit;
+    if (former !== visit) former.retire();
+  }, [visit]);
+  // React may read this snapshot while another component is rendering.
+  useSyncExternalStore(visit.subscribe, visit.isCurrent, () => true);
   return visit;
 }
 

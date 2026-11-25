@@ -59,7 +59,7 @@ export function createBookReader(
 ) {
   const observation = source.getSnapshot();
   const contents = options.contentsNavigation ?? createBookContentsNavigation();
-  const contentsGeneration = contents.generation();
+  let contentsGeneration = contents.generation();
   const outline = contents.outline;
   const branchRequests = new Map<string | null, { controller: AbortController; address: BookContentsAddress }>();
   let active = true;
@@ -202,7 +202,12 @@ export function createBookReader(
         listeners.delete(listener);
       };
     },
-    connect() {
+    connect(prepareContents?: () => number | undefined) {
+      // The mount owner may establish a new shared contents scope at first commit.
+      // An existing reader must never acquire authority over a later generation.
+      if (active && connection === 0) {
+        contentsGeneration = prepareContents?.() ?? contentsGeneration;
+      }
       connected = true;
       const ownConnection = ++connection;
       stopSource = source.subscribe(() => {

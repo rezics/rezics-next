@@ -507,24 +507,32 @@ test.each(['publication', 'locale', 'viewer', 'source'] as const)(
     const outside = document.createElement('button');
     document.body.append(outside);
     outside.focus();
-    if (replacement === 'viewer') {
-      await act(async () =>
-        client.setQueryData(['session'], { state: 'signed-in', subject: 'other', csrfToken: 'new' }),
-      );
-    } else if (replacement === 'locale') {
-      window.history.replaceState(null, '', 'https://reader.test/fr/');
-      setLocale('fr', { reload: false });
-      await render({ locale: 'fr' });
-    } else if (replacement === 'publication') {
-      await render({
-        address: {
-          ...book.contents(),
-          publication: { ...illustrativePublication, releaseRevisionId: 'another-release' },
-        },
-      });
-    } else {
-      const fresh = createIllustrativeHostedBook();
-      await render({ source: fresh.source, readingIdentity: fresh });
+    const renderErrors = spyOn(console, 'error');
+    try {
+      if (replacement === 'viewer') {
+        await act(async () =>
+          client.setQueryData(['session'], { state: 'signed-in', subject: 'other', csrfToken: 'new' }),
+        );
+      } else if (replacement === 'locale') {
+        window.history.replaceState(null, '', 'https://reader.test/fr/');
+        setLocale('fr', { reload: false });
+        await render({ locale: 'fr' });
+      } else if (replacement === 'publication') {
+        await render({
+          address: {
+            ...book.contents(),
+            publication: { ...illustrativePublication, releaseRevisionId: 'another-release' },
+          },
+        });
+      } else {
+        const fresh = createIllustrativeHostedBook();
+        await render({ source: fresh.source, readingIdentity: fresh });
+      }
+      expect(
+        renderErrors.mock.calls.filter(([message]) => String(message).includes('Cannot update a component')),
+      ).toEqual([]);
+    } finally {
+      renderErrors.mockRestore();
     }
     expect(attempt[1].aborted).toBe(true);
     await act(async () => pending.resolve(result));

@@ -85,33 +85,16 @@ export function HostedBookReader({
   const session = useMemo(() => readerSessionSource(client), [client]);
   const sessionRevision = credentialMode === 'anonymous' ? session.publicReadSnapshot : session.snapshot;
   const addressKey = JSON.stringify(address);
-  const boundary = useRef({
-    source,
-    addressKey,
-    locale,
-    readingIdentity,
-    credentialMode,
-    publication: address.publication,
-    languagePreference: address.languagePreference,
-  });
-  const former = boundary.current;
-  if (
-    former.locale !== locale ||
-    former.credentialMode !== credentialMode ||
-    !sameBookLanguagePreference(former.languagePreference, address.languagePreference) ||
-    !samePublication(former.publication, address.publication) ||
-    (former.addressKey === addressKey && (former.source !== source || former.readingIdentity !== readingIdentity))
-  )
-    contentsNavigation?.retire();
-  boundary.current = {
-    source,
-    addressKey,
-    locale,
-    readingIdentity,
-    credentialMode,
-    publication: address.publication,
-    languagePreference: address.languagePreference,
-  };
+  const boundary = useRef<{
+    source: HostedBookSource;
+    addressKey: string;
+    locale: string;
+    readingIdentity: unknown;
+    credentialMode: ReadCredentialMode;
+    publication: BookAddress['publication'];
+    languagePreference: BookAddress['languagePreference'];
+    contentsNavigation: BookContentsNavigation | undefined;
+  } | null>(null);
   const readLocale = useCallback(() => locale, [locale]);
   const owner = useMemo(() => ({}), [source, addressKey, locale, readingIdentity, credentialMode]);
   const incarnation = useRef({ owner, generation: 0 });
@@ -131,12 +114,34 @@ export function HostedBookReader({
       ...(focusOnRead !== undefined ? { initialFocus: focusOnRead.focus } : {}),
     });
   }, [source, addressKey, locale, readingIdentity, sessionRevision, route, reopening, owner, contentsNavigation]);
-  const previous = useRef(reader);
-  if (previous.current !== reader) previous.current.retire();
-  previous.current = reader;
   useLayoutEffect(() => {
+    const disconnect = reader.connect(() => {
+      const former = boundary.current;
+      boundary.current = {
+        source,
+        addressKey,
+        locale,
+        readingIdentity,
+        credentialMode,
+        publication: address.publication,
+        languagePreference: address.languagePreference,
+        contentsNavigation,
+      };
+      if (
+        former &&
+        former.contentsNavigation === contentsNavigation &&
+        (former.locale !== locale ||
+          former.credentialMode !== credentialMode ||
+          !sameBookLanguagePreference(former.languagePreference, address.languagePreference) ||
+          !samePublication(former.publication, address.publication) ||
+          (former.addressKey === addressKey &&
+            (former.source !== source || former.readingIdentity !== readingIdentity)))
+      ) {
+        contentsNavigation?.retire();
+        return contentsNavigation?.generation();
+      }
+    });
     const stopSession = session.subscribe(reader.current);
-    const disconnect = reader.connect();
     return () => {
       stopSession();
       disconnect();
