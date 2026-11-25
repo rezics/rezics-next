@@ -64,11 +64,13 @@ export function createHostedBookNavigation() {
     contents,
     catalogues,
     bind(identity: string) {
-      if (scope !== null && scope !== identity) {
+      const replaced = scope !== null && scope !== identity;
+      scope = identity;
+      if (replaced) {
         contents.retire();
         cancelFocus();
+        return contents.generation();
       }
-      scope = identity;
     },
     retireReading() {
       contents.retire();
@@ -97,7 +99,8 @@ export function createHostedBookNavigation() {
       catalogueFocus = { owner, catalogueId };
       watchFocus(owner);
     },
-    focusOnRead: () => pendingFocus,
+    focusOnRead: (identity?: string) =>
+      scope === null || identity === undefined || scope === identity ? pendingFocus : undefined,
     catalogueFocusOnRead: () => catalogueFocus,
     cancelFocus,
   };
@@ -176,22 +179,28 @@ export function HostedBookVisitView({
   const coordinates = navigation ?? localNavigation;
   const client = useContext(QueryClientContext);
   const session = readerSessionSource(client);
-  if (visit.state === 'ready') {
+  const readingScope = (() => {
+    if (visit.state !== 'ready') return null;
     const { publication, viewer, currentReleaseRevisionId, currentStructureRevisionId } = visit.admission;
-    coordinates.bind(
-      JSON.stringify([
-        publication.id,
-        publication.structureRevisionId,
-        publication.releaseRevisionId,
-        currentReleaseRevisionId,
-        currentStructureRevisionId,
-        locale,
-        viewer.kind,
-        viewer.kind === 'session' ? viewer.subject : null,
-        viewer.kind === 'anonymous' ? session.publicReadSnapshot() : session.snapshot(),
-      ]),
-    );
-  } else coordinates.retireReading();
+    return JSON.stringify([
+      publication.id,
+      publication.structureRevisionId,
+      publication.releaseRevisionId,
+      currentReleaseRevisionId,
+      currentStructureRevisionId,
+      locale,
+      viewer.kind,
+      viewer.kind === 'session' ? viewer.subject : null,
+      viewer.kind === 'anonymous' ? session.publicReadSnapshot() : session.snapshot(),
+    ]);
+  })();
+  const prepareContentsScope = useCallback(
+    () => (readingScope === null ? undefined : coordinates.bind(readingScope)),
+    [coordinates, readingScope],
+  );
+  useLayoutEffect(() => {
+    if (readingScope === null) coordinates.retireReading();
+  }, [coordinates, readingScope, visit]);
   const chooser =
     visit.state === 'catalogues'
       ? { subjectId: visit.page.subjectId, cursor: location?.search.cursor ?? null }
@@ -252,7 +261,7 @@ export function HostedBookVisitView({
     },
     [locale, navigate, visit, coordinates, catalogueReturn],
   );
-  const focusOnRead = coordinates.focusOnRead();
+  const focusOnRead = coordinates.focusOnRead(readingScope ?? undefined);
   const reread = (focus: BookReaderFocus = null) => {
     coordinates.captureFocus(focus);
     reload();
@@ -525,6 +534,7 @@ export function HostedBookVisitView({
         onNavigate={open}
         onReload={reread}
         contentsNavigation={coordinates.contents}
+        prepareContentsScope={prepareContentsScope}
         {...(focusOnRead !== undefined ? { focusOnRead } : {})}
         {...(renderProgress !== undefined ? { renderProgress } : {})}
         {...(subjectId && viewer.kind === 'session'

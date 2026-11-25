@@ -1268,6 +1268,73 @@ test('the default production route reads native contents and exact chapters, the
   }
 });
 
+test('replacing route admission clears the old outline without an update during render', async () => {
+  const { HostedBookVisitView, createHostedBookNavigation } = await import('../src/books/reader/route');
+  const { observeHostedBookVisit } = await import('../src/books/reader/visit');
+  const actualRead = { ...(await import('../src/books/reader/native-read')) };
+  const book = createIllustrativeHostedBook('nested', true);
+  const { api } = await book.ready;
+  const visit = await observeHostedBookVisit(
+    api,
+    { catalogueId: ids.catalogue, locale: 'en', search: {} },
+    { kind: 'anonymous' },
+    m.book_reader_title(),
+  );
+  if (visit.state !== 'ready') throw new Error('Expected an admitted book');
+  const read = mock(
+    async ({ data }: Parameters<typeof actualRead.readNativeHostedBook>[0]): Promise<BookReadResult> => {
+      const result = await readHostedBook(api, data.request, data.publicationTitle, new AbortController().signal);
+      if (result.state !== 'ready') return result;
+      return {
+        ...result,
+        page: { ...result.page, currentReleaseRevisionId: data.currentReleaseRevisionId },
+      };
+    },
+  );
+  mock.module('../src/books/reader/native-read', () => ({ ...actualRead, readNativeHostedBook: read }));
+  setLocale('en', { reload: false });
+  window.history.replaceState(null, '', 'https://reader.test/en/');
+  host = document.createElement('main');
+  document.body.append(host);
+  root = createRoot(host);
+  const navigation = createHostedBookNavigation();
+  const render = (value: typeof visit) =>
+    act(async () =>
+      root!.render(
+        <StrictMode>
+          <HostedBookVisitView
+            visit={value}
+            navigation={navigation}
+            locale="en"
+            navigate={() => {}}
+            reload={() => {}}
+          />
+        </StrictMode>,
+      ),
+    );
+  const renderErrors = spyOn(console, 'error');
+  try {
+    await render(visit);
+    await settle();
+    await click(button(`${m.book_reader_contents()} · Part I · The journey`));
+    expect(navigation.contents.outline.branch(ids.part)?.expanded).toBe(true);
+    const generation = navigation.contents.generation();
+    const before = read.mock.calls.length;
+    await render({ ...visit, admission: { ...visit.admission, currentReleaseRevisionId: 'new-release' } });
+    await settle();
+    expect(read).toHaveBeenCalledTimes(before + 1);
+    expect(navigation.contents.generation()).toBe(generation + 1);
+    expect(navigation.contents.outline.branch(ids.part)).toBeUndefined();
+    expect(host.textContent).toContain('Part I · The journey');
+    expect(
+      renderErrors.mock.calls.filter(([message]) => String(message).includes('Cannot update a component')),
+    ).toEqual([]);
+  } finally {
+    renderErrors.mockRestore();
+    mock.module('../src/books/reader/native-read', () => actualRead);
+  }
+});
+
 test('the route entry retains one Router visit and releases contents and focus on session, page and path departure', async () => {
   const { createRootRoute, createRoute, createRouter, createMemoryHistory } = await import('@tanstack/react-router');
   const { hostedBookNavigationForRouter } = await import('../src/books/reader/route');

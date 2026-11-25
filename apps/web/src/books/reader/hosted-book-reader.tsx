@@ -60,6 +60,8 @@ export type HostedBookReaderProps = {
   onReload?: (focus?: BookReaderFocus) => void;
   /** Explicitly revealed outline and bounded return coordinates, scoped by the route host. */
   contentsNavigation?: BookContentsNavigation;
+  /** Establish a route-owned scope at mount; return the generation only when it was replaced. */
+  prepareContentsScope?: () => number | undefined;
   focusOnRead?: { focus: BookReaderFocus; owner: Element | null };
   /** Native Library checkpoint controls share the admitted page lifetime. */
   renderCheckpoint?: (page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => ReactNode;
@@ -76,6 +78,7 @@ export function HostedBookReader({
   credentialMode = 'session',
   contentsReturn,
   contentsNavigation,
+  prepareContentsScope,
   onNavigate,
   onReload,
   focusOnRead,
@@ -113,7 +116,18 @@ export function HostedBookReader({
       ...(onReload !== undefined ? { reload: onReload } : {}),
       ...(focusOnRead !== undefined ? { initialFocus: focusOnRead.focus } : {}),
     });
-  }, [source, addressKey, locale, readingIdentity, sessionRevision, route, reopening, owner, contentsNavigation]);
+  }, [
+    source,
+    addressKey,
+    locale,
+    readingIdentity,
+    sessionRevision,
+    route,
+    reopening,
+    owner,
+    contentsNavigation,
+    prepareContentsScope,
+  ]);
   useLayoutEffect(() => {
     const disconnect = reader.connect(() => {
       const former = boundary.current;
@@ -127,6 +141,8 @@ export function HostedBookReader({
         languagePreference: address.languagePreference,
         contentsNavigation,
       };
+      const scopeGeneration = prepareContentsScope?.();
+      if (scopeGeneration !== undefined) return scopeGeneration;
       if (
         former &&
         former.contentsNavigation === contentsNavigation &&
