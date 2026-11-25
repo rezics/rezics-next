@@ -13,6 +13,7 @@ import {
   illustrativePublication,
 } from '../src/books/reader/illustrative-source';
 import { createBookContentsNavigation } from '../src/books/reader/contents-navigation';
+import { createBookReader } from '../src/books/reader/reader-state';
 import { createHostedCatalogueApi } from '../src/books/reader/native-api';
 import type { HostedDiscoveryPage } from '../src/books/reader/discovery';
 import { decodeHostedBookDocument, readHostedBook } from '../src/books/reader/native-mapper';
@@ -179,6 +180,51 @@ test('opening contents publishes one complete outline update', async () => {
     expect(states).toEqual([{ opened: true, ready: true }]);
   } finally {
     unsubscribe();
+  }
+});
+
+test('retiring contents reveals the cleared window and generation together', async () => {
+  const book = createIllustrativeHostedBook();
+  await book.ready;
+  const navigation = createBookContentsNavigation();
+  const address = book.contents();
+  navigation.observe(address);
+  navigation.stage(book.contents(ids.part));
+  let observed: { generation: number; window: ReturnType<typeof navigation.getSnapshot> } | undefined;
+  const unsubscribe = navigation.outline.subscribe(() => {
+    observed = { generation: navigation.generation(), window: navigation.getSnapshot() };
+  });
+  navigation.retire();
+  unsubscribe();
+  expect(observed).toEqual({
+    generation: 1,
+    window: { current: null, predecessors: [], staged: null },
+  });
+});
+
+test('retiring from an outline notification cannot republish the former contents page', async () => {
+  const book = createIllustrativeHostedBook();
+  await book.ready;
+  const navigation = createBookContentsNavigation();
+  const reader = createBookReader(book.source, book.contents(), 'en', undefined, { contentsNavigation: navigation });
+  const published = Promise.withResolvers<void>();
+  const states: string[] = [];
+  const unsubscribeReader = reader.subscribe(() => states.push(reader.getSnapshot().state));
+  const unsubscribeOutline = navigation.outline.subscribe(() => {
+    if (navigation.outline.getSnapshot().opened) {
+      reader.retireBoundary();
+      published.resolve();
+    }
+  });
+  const disconnect = reader.connect();
+  try {
+    await published.promise;
+    expect(reader.getSnapshot()).toMatchObject({ state: 'retired', page: null });
+    expect(states).toEqual(['loading', 'retired']);
+  } finally {
+    unsubscribeOutline();
+    unsubscribeReader();
+    disconnect();
   }
 });
 

@@ -37,10 +37,11 @@ export function createBookContentsNavigation() {
     getSnapshot: () => window,
     generation: () => generation,
     retire() {
-      outline.retire();
       generation += 1;
       first = false;
       window = { predecessors: [], current: null, staged: null };
+      // Subscribers can synchronously observe the visit when the outline is cleared.
+      outline.retire();
     },
     resolve(address: BookContentsAddress, movement: BookContentsMovement): BookContentsAddress {
       const observed = movement === 'level' && address.cursor === null ? latest(address.parentOccurrenceId) : null;

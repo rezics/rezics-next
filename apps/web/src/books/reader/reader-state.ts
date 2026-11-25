@@ -135,6 +135,8 @@ export function createBookReader(
       if (result.state === 'ready' && result.page.kind === 'contents') {
         contents.observe(result.page.address);
         outline.show(result.page);
+        // Publishing the outline can synchronously retire this visit.
+        if (!current() || ownTicket !== ticket || ownConnection !== connection) return;
       }
       publish(
         result.state === 'ready'
