@@ -20,7 +20,6 @@ import { SubjectRatingPopulations } from '../../features/pages/subject-rating-po
 import { useSubjectPersonalReader } from '../../features/pages/subject-personal-reader';
 import { useSubjectReactionReader } from '../../features/pages/subject-reaction-reader';
 import {
-  subjectFrameQuery,
   subjectLabelUndoFromSearch,
   subjectLibraryQuery,
   subjectPageQuery,
@@ -61,12 +60,7 @@ export function SubjectOverview({
     notifyOnChangeProps: [],
   });
   const labelUndo = subjectLabelUndoFromSearch(search);
-  const type = subjectPageType(page);
-  const frameQuery = useQuery({
-    ...subjectFrameQuery(type ?? '', locale),
-    enabled: type !== undefined,
-  });
-  const frame = frameQuery.data ?? {};
+  const frame = data.type ?? {};
   const relationsQuery = useQuery(subjectRelationsQuery(pageRelationProperties(page), locale));
   const relations = relationsQuery.data ?? {};
   const reactionsQuery = useQuery(subjectReactionsQuery(id, locale));

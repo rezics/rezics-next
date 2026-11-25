@@ -13,7 +13,7 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import type { typeFrame as TypeFrame } from '../../subject/definitions';
 import { validatePageBoard, validatePageRealm, validatePageNode, validateViewCursor } from './view-cursor';
 import { loadSubjectPage, PageReadError } from './subject-page-load';
-import { subjectRead } from './subject-read';
+import { subjectBody, subjectRead } from './subject-read';
 import type { SubjectPageData } from './page-model';
 import { loadContextSubject } from './context-subject';
 import {
@@ -141,9 +141,21 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
         data.realm === undefined && authorization === undefined && cardLocale !== undefined
           ? projectShareCardPage(loaded, { id: data.id, locale: cardLocale })
           : undefined;
-      const composed = await withComposedCommunity(client, loaded, signal);
+      // The overview already admits the exact Subject and locale. Resolve its display metadata
+      // here, alongside community decoration, instead of another browser-to-server round trip.
+      const type =
+        data.view === undefined && loaded.kind === 'page' ? subjectBody(loaded.page)?.subject.type : undefined;
+      const [composed, frame] = await Promise.all([
+        withComposedCommunity(client, loaded, signal),
+        type
+          ? import('../../subject/definitions').then(({ typeFrame }) => {
+              assertSubjectPageReadActive(signal);
+              return typeFrame(type, data.locale);
+            })
+          : undefined,
+      ]);
       assertSubjectPageReadActive(signal);
-      return { ...composed, shareCard };
+      return { ...composed, shareCard, frame };
     }),
   );
 

@@ -87,6 +87,15 @@ mock.module('../src/kernel/client', () => ({
   acceptLanguage: () => '',
 }));
 
+const definitions = await import('../src/subject/definitions');
+const frameCalls: { type: string; locale: string }[] = [];
+mock.module('../src/subject/definitions', () => ({
+  ...definitions,
+  typeFrame: async (type: string, locale: string) => {
+    frameCalls.push({ type, locale });
+    return { label: 'Livre', schemaOrgType: 'https://schema.org/Book' };
+  },
+}));
 const { subjectPageQuery, subjectViewPagesQuery } = await import('../src/features/pages/subject-queries');
 const { readPageAuthors } = await import('../src/identity/read');
 const { readTermsPageAuthority } = await import('../src/features/catalogue/subject-terms-request');
@@ -110,6 +119,7 @@ function installClient() {
   serverWaiters.length = 0;
   nativeWaiters.length = 0;
   activeClient = {
+    accounts: { get: async () => ({ status: 200, data: { accounts: [] } }) },
     pages: {
       $read: {
         post: (_body: unknown, options: { fetch?: { signal?: AbortSignal } }) => {
@@ -200,6 +210,25 @@ test('an exact remaining observer retains shared work and a fresh return gets a 
   await succeeded.promise;
   expect(freshObserver.getCurrentResult().data).toMatchObject({ kind: 'page', page: { subject: subjectId } });
   leaveFresh();
+});
+
+test('the admitted overview transports localized type metadata in the same server response', async () => {
+  installClient();
+  frameCalls.length = 0;
+  const client = queryClient();
+  const first = nextNativeCall();
+  const page = client.fetchQuery(subjectPageQuery(subjectId, 'fr'));
+  (await first).result.resolve({
+    status: 200,
+    data: { ...recording, catalogue: { state: 'unavailable', type: 'schema:Book' } },
+  });
+  expect(await page).toMatchObject({
+    kind: 'page',
+    frame: { label: 'Livre', schemaOrgType: 'https://schema.org/Book' },
+  });
+  expect(frameCalls).toEqual([{ type: 'schema:Book', locale: 'fr' }]);
+  expect(serverCalls).toHaveLength(1);
+  client.clear();
 });
 
 test('ignored aborts cannot settle optional advice or author hydration', async () => {

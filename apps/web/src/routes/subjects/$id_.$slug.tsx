@@ -9,13 +9,11 @@ import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { isView } from '@rezics/composition';
-import { subjectPageType } from '../../features/pages/subject-page-summary';
 import { catalogueFileSourceId } from '../../features/catalogue/catalogue-file-reader/navigation';
 import { subjectHead } from '../../features/pages/subject-head';
 import { subjectTabs } from '../../features/pages/views';
 import { postSubjectRatingForm, type SubjectRatingFormHint } from '../../features/pages/rating-actions';
 import {
-  subjectFrameQuery,
   subjectCanonicalQuery,
   subjectRequestReader,
   subjectKernelClient,
@@ -322,12 +320,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
           location.hash,
         ),
       );
-    const type = subjectPageType(page.page);
-    const [typeData, documentLabels] = await awaitSubjectRoute(signal, () =>
-      Promise.all([
-        context.queryClient.ensureQueryData(subjectFrameQuery(type ?? '', getLocale())),
-        readSubjectDocumentLabels(page.page.subject!, getLocale(), deps.labelResult, deps.labelUndo, deps.undoKey),
-      ]),
+    const documentLabels = await awaitSubjectRoute(signal, () =>
+      readSubjectDocumentLabels(page.page.subject!, getLocale(), deps.labelResult, deps.labelUndo, deps.undoKey),
     );
     return {
       ...data,
@@ -338,7 +332,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       page: page.page,
       communityQueryKey: pageQuery.queryKey,
       tabs: subjectTabs(page.page),
-      type: typeData,
+      type: page.frame ?? {},
       documentLabels,
     };
   },
