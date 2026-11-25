@@ -551,6 +551,8 @@ async function startDurableWorker(
   const child = spawn(
     process.execPath,
     [
+      // The native Worker uses fixture storage, never a developer's Kernel .env.
+      '--no-env-file',
       '--preload',
       'reylo/register',
       '--preload',
