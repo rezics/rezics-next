@@ -595,6 +595,9 @@ test('exact Collection restore uses committed deletion metadata and preserves th
   expect(await json(await request('GET', path(shelf.id)))).toEqual(restored);
 });
 
+// Given a curator can maintain a public Collection,
+// When they add the same Subject several times, reorder by occurrence, edit notes and remove one occurrence,
+// Then bounded owner, other-account and anonymous reads agree on the surviving order and count.
 test('members support duplicate subjects first after last moves notes removal and cursor pages', async () => {
   const shelf = await collection('public');
   const a = await add(shelf.id, { note: 'Original' });

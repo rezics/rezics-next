@@ -250,6 +250,10 @@ test(
   180_000,
 );
 
+// Given Alice has set an active Library state for a book,
+// When she records progress, clears only that state, and then completes the session,
+// Then Continue leaves the book only after completion; exact session history survives.
+// The reciprocal case keeps an independently active state when its session completes.
 test(
   'Continue start record complete and state clear preserve independent native state sessions and history',
   () =>

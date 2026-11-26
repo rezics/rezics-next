@@ -146,6 +146,9 @@ test.serial(
   },
 );
 
+// Given an owner previously applied a Bangumi export for the same matched Subject,
+// When the owner reviews and applies a changed export,
+// Then the original Library Entry incarnation receives the new state rather than a duplicate.
 test.serial('changed Bangumi re-import updates the same Entry incarnation', async () => {
   const firstUpload = await preview([record()]);
   const firstReview = await review(firstUpload.uploadId, 0);

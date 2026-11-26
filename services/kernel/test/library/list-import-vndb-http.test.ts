@@ -79,6 +79,10 @@ beforeAll(async () => {
   matched = created.results[0].value.id;
 }, 120000);
 afterAll(() => f?.close());
+// Given the owner uploads a VNDB export with matched, unmatched and unsupported evidence,
+// When they review the private preview and apply only explicitly confirmed rows,
+// Then only the two selected Library states change, exact retries do not add effects,
+// and unrelated reading, copy and purchase facts stay unchanged.
 test('own HTTP upload, admitted VN identifier, explicit unmatched resolution and bounded confirmed outcomes retain private losses', async () => {
   const target = await f.createSubject('game');
   const before = await f.inspect();

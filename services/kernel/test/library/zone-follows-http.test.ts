@@ -12,6 +12,10 @@ afterAll(async () => {
   await f?.close();
 });
 
+// Given another account explicitly follows two public Zones,
+// When a publisher makes a followed Zone private or deletes it,
+// Then the owner's bounded Following reads conceal inaccessible target details,
+// exact replay cannot restore visibility, and native unfollow still removes the retained edge.
 test('published Zone follows use common receipts, bounded pages and retained-edge removal after read loss', async () => {
   const zones = [await f.create(), await f.create()];
   const privateAttempt = await f.call('owner', 'PUT', `/v1/follows/${zones[0]!.id}`);

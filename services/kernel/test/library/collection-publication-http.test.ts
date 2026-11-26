@@ -50,6 +50,10 @@ describe('native whole-query publication through the existing default worker', (
     await f?.close();
   });
 
+  // Given a curator owns a private dynamic Collection with two matches,
+  // When the curator asks to publish the whole current query and retries the original command,
+  // Then one job is observed, other credentials cannot inspect it, and the default worker
+  // publishes exactly those members for admitted readers.
   test('a curator requests and inspects an actual whole-query publication with current denial and exact retry', async () => {
     const subjectIds = [await f.subject('Whole-query first match'), await f.subject('Whole-query second match')];
     for (const subjectId of subjectIds) await f.entry(subjectId);
