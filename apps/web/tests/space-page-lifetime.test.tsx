@@ -1,5 +1,4 @@
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, StrictMode, useState, type ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Root } from 'react-dom/client';
@@ -20,7 +19,8 @@ function markMemory(stage: string, details: Record<string, string | number> = {}
 }
 
 markMemory('fixture-entry', { bun: Bun.version, constrainedMemory: process.constrainedMemory() ?? 0 });
-const happyDomPath = Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)));
+// Resolve Web's own declared dev dependency, not a different installation visible from Puck's package root.
+const happyDomPath = Bun.resolveSync('happy-dom', import.meta.dir);
 if (traceMemory) {
   let version = 'unknown';
   try {
