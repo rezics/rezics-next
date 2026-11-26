@@ -71,11 +71,12 @@ async function commerceWrites() {
   const row = (
     await db.admin.query(
       `SELECT
+         (SELECT count(*)::int FROM commerce.offer) AS offers,
          (SELECT count(*)::int FROM commerce.purchase_order) AS orders,
          (SELECT count(*)::int FROM core.receipt) AS receipts,
          (SELECT count(*)::int FROM core.outbox) AS outbox`,
     )
-  ).rows[0] as { orders: number; receipts: number; outbox: number };
+  ).rows[0] as { offers: number; orders: number; receipts: number; outbox: number };
   return row;
 }
 
@@ -243,7 +244,7 @@ test('a closed purchases group answers 403 platform_closed identically to anonym
     const before = await commerceWrites();
     const calls = [
       { method: 'GET' as const, path: `/v1/offers/${newId(0x5500)}` },
-      { method: 'POST' as const, path: '/v1/orders', body: { offerId: newId(0x5500) } },
+      { method: 'POST' as const, path: '/v1/orders', body: { offerId: newId(0x5500), expectedOfferRevision: 1 } },
       { method: 'GET' as const, path: `/v1/orders/${newId(0x3300)}` },
       { method: 'GET' as const, path: '/v1/entitlements' },
       { method: 'GET' as const, path: `/v1/entitlements/${newId(0x3300)}` },
@@ -267,7 +268,7 @@ test('a closed purchases group answers 403 platform_closed identically to anonym
   }
 });
 
-test('after the purchases and selling groups are opened by data the offer and checkout flow works as before', async () => {
+test('opening purchases and selling does not make a legacy subject reference a sellable benefit', async () => {
   await Promise.all([purchasesClosed, sellingClosed]);
   await bootstrapGovernance(db.pool, governor);
   for (const group of ['purchases', 'selling']) {
@@ -286,36 +287,15 @@ test('after the purchases and selling groups are opened by data the offer and ch
     unitAmountMinor: 1200,
     taxCode: 'txcd_10302000',
   };
+  // This old shape remains for exact receipt replay. A new offer must capture a native Post or Edition.
+  const before = await commerceWrites();
+  const providerRequests = fake.requests.length;
   const created = await request('POST', '/v1/offers', 'seller', input);
-  expect(created.status).toBe(201);
-  const offer = (await created.json()).offer;
-  expect(Object.keys(offer).sort()).toEqual([
-    'currency',
-    'id',
-    'state',
-    'summary',
-    'targetSubjectId',
-    'title',
-    'unitAmountMinor',
-  ]);
-  const { summary, ...offerFields } = offer;
-  expect(summary).toBeNull();
-  const listed = await request('GET', `/v1/offers/${offer.id}`, 'anonymous');
-  expect(listed.status).toBe(200);
-  expect(await listed.json()).toEqual({ offer: { ...offerFields, revision: 1, subject: summary } });
-  const checkout = await request('POST', '/v1/orders', 'buyer', { offerId: offer.id, expectedOfferRevision: 1 });
-  expect(checkout.status).toBe(201);
-  const order = (await checkout.json()).order;
-  expect(checkout.headers.get('location')).toBe(`/v1/orders/${order.id}`);
-  expect(order).toMatchObject({ offerId: offer.id, settlement: 'pending', entitlementId: null });
-  expect(order.checkoutUrl).toStartWith('https://');
-  const read = await request('GET', `/v1/orders/${order.id}`, 'buyer');
-  expect(read.status).toBe(200);
-  expect((await read.json()).order.id).toBe(order.id);
+  expect(created.status).toBe(403);
+  expect(await created.json()).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
   const entitlements = await request('GET', '/v1/entitlements', 'buyer');
   expect(entitlements.status).toBe(200);
   expect(await entitlements.json()).toEqual({ entitlements: [], next: null });
-  const delisted = await request('POST', `/v1/offers/${offer.id}:delist`, 'seller', { expectedRevision: 1 });
-  expect(delisted.status).toBe(200);
-  expect((await delisted.json()).offer).toMatchObject({ id: offer.id, state: 'delisted' });
+  expect(await commerceWrites()).toEqual(before);
+  expect(fake.requests).toHaveLength(providerRequests);
 });
