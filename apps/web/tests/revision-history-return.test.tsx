@@ -255,7 +255,11 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     ['', page([firstRevision], cursor)],
     [cursor, page([otherRevision, targetRevision], null)],
   ]);
-  const view = await mount(`/en/threads/${selected.threadId}/prepared?cursor=thread-page&post=${selected.id}`);
+  const boardReturn =
+    '/en/boards/00000000-0000-4000-8000-000000000001?cursor=opaque%2Bpage&sort=hot#board-thread-00000000-0000-4000-8000-000000000002--ordinary-1';
+  const view = await mount(
+    `/en/threads/${selected.threadId}/prepared?cursor=thread-page&post=${selected.id}&boardReturn=${encodeURIComponent(boardReturn)}`,
+  );
   try {
     await click(button(view.host, m.thread_history_show()));
     expect(historyReads.map(({ cursor: value }) => value)).toEqual([undefined]);
@@ -278,7 +282,8 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     expect(view.host.textContent).not.toContain('The original edition leaves room for the reader to pause.');
     expect(view.router.state.location.href).toContain('historyReturn=');
     expect(view.router.state.location.href).not.toContain(cursor);
-    const { resolveHistoryReturnTarget } = await import('../src/threads/revision-return/history-return');
+    const { markHistoryReturnCommand, resolveHistoryReturnTarget } =
+      await import('../src/threads/revision-return/history-return');
     const token = new URL(view.router.state.location.href, 'https://site.test').searchParams.get('historyReturn')!;
     const returnTarget = resolveHistoryReturnTarget(
       token,
@@ -289,6 +294,15 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     );
     expect(returnTarget).toBeDefined();
     expect(returnTarget?.threadId).toBe(selected.threadId);
+    expect(returnTarget?.boardReturn).toBe(boardReturn);
+    expect(
+      markHistoryReturnCommand(
+        { ...returnTarget!, boardReturn: boardReturn.replace('sort=hot', 'sort=new') },
+        targetRevision.revisionId,
+        true,
+      ),
+    ).toBe(false);
+    expect(new URL(view.router.state.location.href, 'https://site.test').searchParams.has('boardReturn')).toBe(false);
 
     const historyResolved = nextResolved(view.router);
     const historyRead = waitForHistoryRead(3);
@@ -299,6 +313,9 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     );
     await act(async () => historyResolved);
     expect(view.router.state.location.href).toContain('/threads/');
+    expect(new URL(view.router.state.location.href, 'https://site.test').searchParams.get('boardReturn')).toBe(
+      boardReturn,
+    );
     expect(view.router.state.location.href).toContain('historyReturn=');
     await historyRead;
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
