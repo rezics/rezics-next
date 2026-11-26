@@ -337,9 +337,14 @@ test('the signed-in Board route opens the localized workbench for that exact boa
         if (!trigger) throw new Error('Board actions trigger was missing');
         await act(async () => {
           trigger.click();
-          await new Promise((resolve) => setTimeout(resolve, 0));
         });
-        const links = [...browser.document.querySelectorAll('a[href]')];
+        // The desktop panel is loaded on first open. A timer tick does not imply that its import has resolved.
+        const deadline = Date.now() + 2_000;
+        const menuLinks = () => [...browser.document.querySelectorAll('a[role="menuitem"][href]')];
+        while (!menuLinks().length && Date.now() < deadline) {
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 16)));
+        }
+        const links = menuLinks();
         expect(links[0]?.getAttribute('href')).toBe(`/fr/boards/${boardId}`);
         expect(links).toHaveLength(signedIn ? 2 : 1);
         if (signedIn) {
