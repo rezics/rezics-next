@@ -341,8 +341,10 @@ async function mountFileRoute(tree: ReturnType<typeof fileRouteTree>, entry: str
 const host = window.document.createElement('main') as unknown as HTMLElement;
 window.document.body.append(host);
 const clients = new Set<QueryClient>();
-function testClient() {
-  const next = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+function testClient({ keepLoaderQuery = false } = {}) {
+  const next = new QueryClient({
+    defaultOptions: { queries: { retry: false, ...(keepLoaderQuery ? {} : { gcTime: 0 }) } },
+  });
   // useSession observes the cache without attaching a QueryObserver. Keep seeded identity
   // across router preparation and React mounting, as the document's session query does.
   next.setQueryDefaults(sessionQuery.queryKey, { gcTime: sessionQuery.gcTime });
@@ -994,7 +996,9 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
 
   test('current signed-in page results render under their exact session observation and ordinary rerenders preserve them', async () => {
     const loaded = await (async () => {
-      const nextClient = testClient();
+      // The route holds an exact Query result across an async loader-to-render handoff.
+      // Use the browser's default retention here; immediate GC would invalidate that result.
+      const nextClient = testClient({ keepLoaderQuery: true });
       client = nextClient;
       nextClient.setQueryData(sessionQuery.queryKey, viewer());
       pageReader = async (input) => pageFor(input.address, false, input.credentialMode);
