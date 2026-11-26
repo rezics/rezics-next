@@ -74,6 +74,9 @@ export function BookLanguageControls({
             </Button>
           </div>
         ) : null}
+        {state.state === 'ready' && state.selectionFailed ? (
+          <p role="status">{m.book_reader_language_unavailable({}, options)}</p>
+        ) : null}
         {state.state === 'ready' && state.choices.length === 0 ? (
           <p>{m.book_reader_language_empty({}, options)}</p>
         ) : null}

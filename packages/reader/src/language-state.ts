@@ -13,6 +13,7 @@ export type BookLanguageState = Readonly<{
   choices: readonly BookLanguageChoice[];
   cursor: string | null;
   nextCursor: string | null;
+  selectionFailed?: true;
 }>;
 
 /** One replacing metadata page and one native selection; no body bytes or private positions enter this owner. */
@@ -94,8 +95,15 @@ export function createBookLanguageVisit(
     async choose(preference: BookLanguagePreference, keyboard: boolean) {
       if (!active || !current() || state.state === 'selecting' || !bookLanguagePreferenceWithinBounds(preference))
         return;
+      const prior = state;
       const { ticket, signal } = begin();
-      publish({ state: 'selecting', choices: [], cursor: state.cursor, nextCursor: null });
+      const selectionFailed = () =>
+        publish(
+          prior.state === 'ready'
+            ? { ...prior, selectionFailed: true }
+            : { state: 'unavailable', choices: [], cursor: prior.cursor, nextCursor: null },
+        );
+      publish({ state: 'selecting', choices: [], cursor: prior.cursor, nextCursor: null });
       try {
         const result = await source.select(address, preference, signal);
         if (!live(ticket)) return;
@@ -105,14 +113,14 @@ export function createBookLanguageVisit(
           (result.value.language !== null && canonicalLanguageKey(result.value.language) !== result.value.language) ||
           result.value.address.selection.bodyLanguage !== (result.value.language ?? undefined)
         ) {
-          publish({ state: 'unavailable', choices: [], cursor: state.cursor, nextCursor: null });
+          selectionFailed();
           return;
         }
         const destination = { ...result.value.address, languagePreference: preference };
         retire();
         selected(destination, keyboard);
       } catch {
-        if (live(ticket)) publish({ state: 'unavailable', choices: [], cursor: state.cursor, nextCursor: null });
+        if (live(ticket)) selectionFailed();
       }
     },
   };
