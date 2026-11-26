@@ -218,7 +218,7 @@ export function BoardCommunityMenu({ boardId, signedIn = false }: { boardId: str
     <Menu
       title={m.board_more_actions()}
       trigger={
-        <Button variant="ghost" size="icon" aria-label={m.board_more_actions()}>
+        <Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={m.board_more_actions()}>
           <EllipsisIcon />
         </Button>
       }
