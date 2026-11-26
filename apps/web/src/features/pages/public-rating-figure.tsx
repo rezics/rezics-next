@@ -13,9 +13,9 @@ export function PublicRatingFigure({
   remaining?: number;
 }) {
   const options = { locale: locale as never };
-  const number = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(value);
   const published = hasPublicMean(figure);
   if (figure.count === 0 && figure.state !== 'updating') return null;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
   return (
     <div data-slot="public-rating-figure" data-state={figure.state} className="space-y-1 text-sm">
       {figure.count > 0 && (
@@ -26,14 +26,14 @@ export function PublicRatingFigure({
                 <strong className="tabular-nums">
                   {m.rating_public_mean(
                     {
-                      mean: number(figure.mean),
-                      maximum: number(PUBLIC_RATING_SCALE.max),
+                      mean: number.format(figure.mean),
+                      maximum: number.format(PUBLIC_RATING_SCALE.max),
                     },
                     options,
                   )}
                 </strong>
               ) : null,
-              m.rating_public_count({ count: number(figure.count) }, options),
+              m.rating_public_count({ count: number.format(figure.count) }, options),
             ]}
           />
         </p>
@@ -45,7 +45,7 @@ export function PublicRatingFigure({
       ) : !published && figure.count > 0 ? (
         <p className="text-muted-foreground">
           {remaining !== undefined && remaining > 0
-            ? m.subject_ratings_remaining({ count: number(remaining) }, options)
+            ? m.subject_ratings_remaining({ count: number.format(remaining) }, options)
             : m.rating_public_insufficient({}, options)}
         </p>
       ) : null}

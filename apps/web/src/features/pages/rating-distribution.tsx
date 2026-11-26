@@ -37,12 +37,12 @@ export function RatingDistribution({
     return null;
 
   const options = { locale: locale as never };
-  const number = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   // An honestly supplied all-zero series stays empty, with no division by zero.
   const maximum = histogram.reduce((max, count) => Math.max(max, count), 0) || 1;
   return (
     <details data-slot="rating-distribution">
-      <summary className="hitbox-y-[8px] list-item list-inside min-h-7 max-w-full cursor-pointer text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <summary className="list-item list-inside min-h-11 max-w-full cursor-pointer py-2.5 text-start text-sm font-medium whitespace-normal wrap-anywhere sm:min-h-8 sm:py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {m.subject_ratings_distribution({}, options)}
       </summary>
       <ol
@@ -51,7 +51,7 @@ export function RatingDistribution({
         className="mt-3 max-w-xl space-y-1.5 text-xs tabular-nums"
       >
         {histogram.map((count, index) => {
-          const label = number(displayRating(scale.min + index * scale.displayStep, scale));
+          const label = number.format(displayRating(scale.min + index * scale.displayStep, scale));
           return (
             <li key={index} className="grid grid-cols-[3.5rem_minmax(0,1fr)_max-content] items-center gap-2">
               <span>{label}</span>
@@ -60,7 +60,7 @@ export function RatingDistribution({
               </span>
               <span className="text-end">
                 <span className="sr-only">{m.subject_ratings_bucket_count({}, options)} </span>
-                {number(count)}
+                {number.format(count)}
               </span>
             </li>
           );
