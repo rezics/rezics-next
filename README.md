@@ -15,6 +15,8 @@ REZICS is being rebuilt from scratch. This branch holds only what the rewrite ha
   - `legacy-final`: all consolidated work at the start of the rewrite.
   - `legacy-main-final`: the last `main` that passed the merge gate.
 
+- **Reference code.** [Browse useful upstream implementations and pinned clone commands](docs/reference-code.md).
+
 ## Reading legacy code
 
 ```sh
