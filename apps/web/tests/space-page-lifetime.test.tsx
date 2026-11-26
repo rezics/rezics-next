@@ -4,13 +4,34 @@ import { act, createElement, StrictMode, useState, type ReactNode } from 'react'
 import type { QueryClient } from '@tanstack/react-query';
 import type { Root } from 'react-dom/client';
 import * as start from '../.storybook/react-start';
+import { requireWebCheckCustody } from '../scripts/web-check-custody';
 import type { SpacePageQueryResult } from '../src/community/space-queries';
 import type { RealmBoard, RealmHome, SpacePageData, ShelfPage, PublishedSubject } from '../src/community/space';
 import type { SpacePageAdmission, SpacePageTarget } from '../src/community/space-page-lifetime';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+// This fixture mounts full routes in Happy DOM. A test-name filter still evaluates the entire module.
+requireWebCheckCustody();
+
+const traceMemory = process.env.REZICS_WEB_SPACE_FIXTURE_MEMORY_TRACE === '1';
+function markMemory(stage: string, details: Record<string, string | number> = {}) {
+  if (!traceMemory) return;
+  const { rss, heapUsed } = process.memoryUsage();
+  console.error(JSON.stringify({ fixture: 'space-page-lifetime', stage, rss, heapUsed, ...details }));
+}
+
+markMemory('fixture-entry', { bun: Bun.version, constrainedMemory: process.constrainedMemory() ?? 0 });
+const happyDomPath = Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)));
+if (traceMemory) {
+  let version = 'unknown';
+  try {
+    ({ version } = await Bun.file(new URL('../package.json', Bun.pathToFileURL(happyDomPath))).json());
+  } catch {
+    // The path remains diagnostic if the installed layout changes.
+  }
+  markMemory('happy-dom-resolved', { path: happyDomPath, version });
+}
+const { Window } = await import(happyDomPath);
+markMemory('happy-dom-imported');
 const window = new Window({ url: 'https://site.test/en/spaces/atlas-member' });
 const canonical = window.document.createElement('link');
 canonical.rel = 'canonical';
@@ -42,6 +63,7 @@ const previousGlobals = new Map(
 );
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+markMemory('dom-ready');
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -199,6 +221,7 @@ mock.module('../src/community/space-actions', () => ({
   readSpaceSetupBoardChoices: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
   readRealmPublicationPreparation: async () => ({ kind: 'unavailable' }),
 }));
+markMemory('before-product-imports');
 const actualMembership = await import('../src/community/realm-membership');
 const actualHeader = await import('../src/community/realm-home-header');
 mock.module('../src/accounts/resource-access/link', () => ({ ResourceAccessLink: () => null }));
@@ -264,6 +287,7 @@ const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { Route: spaceRoute } = await import('../src/routes/spaces/$address');
 const { Route: realmRoute } = await import('../src/routes/realms/$id');
+markMemory('product-imports-ready');
 
 type RouteLoader = (input: {
   params: { address: string };
@@ -285,6 +309,7 @@ function fileRouteTree(route: unknown, path: string) {
 }
 
 async function mountFileRoute(tree: ReturnType<typeof fileRouteTree>, entry: string, queryClient: QueryClient) {
+  markMemory('file-route-mount-entry');
   clients.add(queryClient);
   await close(queryClient);
   calls.pages.length = 0;
@@ -301,6 +326,7 @@ async function mountFileRoute(tree: ReturnType<typeof fileRouteTree>, entry: str
   await nextRouter.load();
   root = createRoot(host);
   await act(async () => {
+    markMemory('before-file-route-render');
     root!.render(
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={nextRouter} />
@@ -308,6 +334,7 @@ async function mountFileRoute(tree: ReturnType<typeof fileRouteTree>, entry: str
     );
     await tick();
   });
+  markMemory('file-route-mount-ready');
 }
 
 const host = window.document.createElement('main') as unknown as HTMLElement;
@@ -444,6 +471,7 @@ async function mount(
     queryClient?: QueryClient;
   } = {},
 ) {
+  markMemory('mount-entry');
   const nextClient = options.queryClient ?? testClient();
   clients.add(nextClient);
   await close(nextClient);
@@ -470,9 +498,11 @@ async function mount(
     <RouterProvider router={nextRouter} />
   );
   await act(async () => {
+    markMemory('before-react-render');
     root!.render(<QueryClientProvider client={nextClient}>{contents}</QueryClientProvider>);
     await tick();
   });
+  markMemory('mount-ready');
 }
 
 async function repaint(node: ReactNode) {

@@ -16,6 +16,11 @@ to its exact clean committed snapshot and the finite deployment validation comma
 also go remote. Workspace typecheck scripts remain direct compiler routes; this slice adds no competing small-unit
 classifier.
 
+The full Realm/Space lifetime fixture mounts real routes in Happy DOM. Run it with
+`bun run --cwd apps/web check --tests-only tests/space-page-lifetime.test.tsx`, not with direct `bun test` on a
+development machine. A test-name filter does not avoid module initialization. For a bounded diagnostic, set
+`REZICS_WEB_SPACE_FIXTURE_MEMORY_TRACE=1` on the routed invocation to log memory at fixture load and mount boundaries.
+
 The adapter invokes the agreed Performance CLI with individual argv tokens:
 
 ```text
