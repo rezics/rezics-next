@@ -1,0 +1,251 @@
+import { workBuyoutAcquisitionKey, type WorkBuyoutScope } from './work-buyout.ts';
+
+export type SubscriptionIntent = Readonly<{
+  subscriptionId: string;
+  buyerAccountId: string;
+  creatorAccountId: string;
+  scope: WorkBuyoutScope;
+  offerRevision: string;
+  consentRevision: string;
+  providerNamespace: string;
+  livemode: boolean;
+  currency: string;
+  unitVersion: string;
+  amountMinor: number;
+  cadence: 'month' | 'year';
+}>;
+
+export type SubscriptionPeriod = Readonly<{ startsAt: string; endsAt: string }>;
+
+export type SubscriptionState = Readonly<{
+  terms: SubscriptionIntent;
+  /** Closed by default: null denotes no affirmative recurring authorization. */
+  renewalConsent: string | null;
+  /** Latest admitted provider period; refund or dispute leaves its exact bounds intact. */
+  latest: (SubscriptionPeriod & { movementId: string; usable: boolean }) | null;
+}>;
+
+export type SubscriptionPeriodAttempt = Readonly<{
+  terms: SubscriptionIntent;
+  period: SubscriptionPeriod;
+  kind: 'initial' | 'renewal';
+}>;
+
+type ScopeObserverInput = {
+  buyerAccountId: string;
+  scope: WorkBuyoutScope;
+  now: string;
+};
+
+function utc(value: string): number | null {
+  if (typeof value !== 'string') return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString() === value ? time : null;
+}
+
+function acquisitionKey(scope: WorkBuyoutScope) {
+  try {
+    return workBuyoutAcquisitionKey(scope);
+  } catch {
+    return null;
+  }
+}
+
+function validTerms(value: SubscriptionIntent): boolean {
+  return (
+    [
+      value.subscriptionId,
+      value.buyerAccountId,
+      value.creatorAccountId,
+      value.offerRevision,
+      value.consentRevision,
+      value.providerNamespace,
+      value.unitVersion,
+    ].every((part) => typeof part === 'string' && part.length > 0) &&
+    acquisitionKey(value.scope) !== null &&
+    value.buyerAccountId !== value.creatorAccountId &&
+    typeof value.livemode === 'boolean' &&
+    /^[a-z]{3}$/.test(value.currency) &&
+    Number.isSafeInteger(value.amountMinor) &&
+    value.amountMinor > 0 &&
+    (value.cadence === 'month' || value.cadence === 'year')
+  );
+}
+
+function sameTerms(a: SubscriptionIntent, b: SubscriptionIntent): boolean {
+  return (
+    validTerms(a) &&
+    validTerms(b) &&
+    a.subscriptionId === b.subscriptionId &&
+    a.buyerAccountId === b.buyerAccountId &&
+    a.creatorAccountId === b.creatorAccountId &&
+    acquisitionKey(a.scope) === acquisitionKey(b.scope) &&
+    a.offerRevision === b.offerRevision &&
+    a.consentRevision === b.consentRevision &&
+    a.providerNamespace === b.providerNamespace &&
+    a.livemode === b.livemode &&
+    a.currency === b.currency &&
+    a.unitVersion === b.unitVersion &&
+    a.amountMinor === b.amountMinor &&
+    a.cadence === b.cadence
+  );
+}
+
+/** UTC anniversary, clamped to the last day of the target month. */
+function periodEnds(start: number, cadence: SubscriptionIntent['cadence']): number {
+  const end = new Date(start);
+  const day = end.getUTCDate();
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + (cadence === 'month' ? 1 : 12) + 1, 0);
+  end.setUTCDate(Math.min(day, end.getUTCDate()));
+  return end.getTime();
+}
+
+function validPeriod(period: SubscriptionPeriod, cadence: SubscriptionIntent['cadence']): boolean {
+  const begin = utc(period.startsAt);
+  const end = utc(period.endsAt);
+  return begin !== null && end !== null && end === periodEnds(begin, cadence);
+}
+
+/** Capture fresh buyer consent before the native owner persists an initial purchase attempt. */
+export function prepareInitialSubscription(
+  terms: SubscriptionIntent,
+  period: SubscriptionPeriod,
+  consent: Readonly<{ revision: string; allowRenewal: boolean }>,
+  now: string,
+): { state: SubscriptionState; attempt: SubscriptionPeriodAttempt } | null {
+  if (
+    !validTerms(terms) ||
+    consent.revision !== terms.consentRevision ||
+    typeof consent.allowRenewal !== 'boolean' ||
+    utc(now) === null ||
+    period.startsAt !== now ||
+    !validPeriod(period, terms.cadence)
+  )
+    return null;
+
+  const captured = Object.freeze({ ...terms, scope: Object.freeze({ ...terms.scope }) });
+  return {
+    state: { terms: captured, renewalConsent: consent.allowRenewal ? consent.revision : null, latest: null },
+    attempt: Object.freeze({ terms: captured, period: Object.freeze({ ...period }), kind: 'initial' }),
+  };
+}
+
+/**
+ * Prepare only from a current private buyer-home observation. The owning native command must lock the
+ * state, reject another attempt for this start, and persist this exact request before provider dispatch.
+ * No caller can infer or restore renewal consent from an existing order, saved card, or paid period.
+ */
+export function prepareSubscriptionRenewal(
+  state: SubscriptionState,
+  requested: SubscriptionIntent,
+  period: SubscriptionPeriod,
+  now: string,
+): SubscriptionPeriodAttempt | null {
+  const observedAt = utc(now);
+  if (
+    !sameTerms(state.terms, requested) ||
+    state.renewalConsent !== requested.consentRevision ||
+    !state.latest?.usable ||
+    !validPeriod(state.latest, requested.cadence) ||
+    !validPeriod(period, requested.cadence) ||
+    period.startsAt !== state.latest.endsAt ||
+    observedAt === null ||
+    observedAt < utc(period.startsAt)! ||
+    observedAt >= utc(period.endsAt)!
+  )
+    return null;
+  return Object.freeze({
+    kind: 'renewal',
+    terms: Object.freeze({ ...state.terms, scope: Object.freeze({ ...state.terms.scope }) }),
+    period: Object.freeze({ ...period }),
+  });
+}
+
+export function cancelSubscriptionRenewal(state: SubscriptionState): SubscriptionState {
+  return state.renewalConsent === null ? state : { ...state, renewalConsent: null };
+}
+
+export type SubscriptionSettlement = SubscriptionPeriodAttempt &
+  Readonly<{
+    movementId: string;
+    outcome: 'paid' | 'refunded' | 'disputed';
+  }>;
+
+type SettlementResult = { kind: 'rejected' | 'replay' } | { kind: 'updated'; state: SubscriptionState };
+
+/**
+ * Only normalized provider evidence replayed against the persisted original attempt is admissible.
+ * Dispatch, durable movement deduplication and all writes belong to a native buyer-home transaction.
+ * A paid, already admitted attempt can reconcile after cancellation; it never restores renewal.
+ */
+export function applySubscriptionSettlement(
+  state: SubscriptionState,
+  attempt: SubscriptionPeriodAttempt,
+  evidence: SubscriptionSettlement,
+): SettlementResult {
+  if (
+    !sameTerms(state.terms, attempt.terms) ||
+    !sameTerms(attempt.terms, evidence.terms) ||
+    !validPeriod(attempt.period, state.terms.cadence) ||
+    (attempt.kind !== 'initial' && attempt.kind !== 'renewal') ||
+    attempt.kind !== evidence.kind ||
+    attempt.period.startsAt !== evidence.period.startsAt ||
+    attempt.period.endsAt !== evidence.period.endsAt ||
+    typeof evidence.movementId !== 'string' ||
+    !evidence.movementId ||
+    !['paid', 'refunded', 'disputed'].includes(evidence.outcome)
+  )
+    return { kind: 'rejected' };
+
+  const latest = state.latest;
+  if (latest?.movementId === evidence.movementId) {
+    if (latest.startsAt !== attempt.period.startsAt || latest.endsAt !== attempt.period.endsAt)
+      return { kind: 'rejected' };
+    // Late payment duplicates must not resurrect a revoked period.
+    if (evidence.outcome === 'paid' || !latest.usable) return { kind: 'replay' };
+    return { kind: 'updated', state: { ...state, latest: { ...latest, usable: false } } };
+  }
+  if (
+    (state.latest
+      ? attempt.kind !== 'renewal' || attempt.period.startsAt !== state.latest.endsAt
+      : attempt.kind !== 'initial') ||
+    evidence.outcome !== 'paid'
+  )
+    return { kind: 'rejected' };
+
+  return {
+    kind: 'updated',
+    state: {
+      ...state,
+      latest: { ...attempt.period, movementId: evidence.movementId, usable: true },
+    },
+  };
+}
+
+/** Payment facts only: publication, source currentness and final reader authorization remain separate. */
+export function workCommerceReadBasis(
+  request: ScopeObserverInput,
+  buyout: Readonly<{ buyerAccountId: string; scope: WorkBuyoutScope; active: boolean }> | null,
+  subscription: SubscriptionState | null,
+): 'buyout' | 'subscription' | 'none' {
+  const scope = acquisitionKey(request.scope);
+  if (!request.buyerAccountId || scope === null) return 'none';
+  if (buyout?.active && buyout.buyerAccountId === request.buyerAccountId && acquisitionKey(buyout.scope) === scope)
+    return 'buyout';
+
+  const now = utc(request.now);
+  if (
+    subscription?.latest?.usable &&
+    now !== null &&
+    validTerms(subscription.terms) &&
+    subscription.terms.buyerAccountId === request.buyerAccountId &&
+    acquisitionKey(subscription.terms.scope) === scope &&
+    validPeriod(subscription.latest, subscription.terms.cadence) &&
+    now >= utc(subscription.latest.startsAt)! &&
+    now < utc(subscription.latest.endsAt)!
+  )
+    return 'subscription';
+
+  return 'none';
+}
