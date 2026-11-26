@@ -2,22 +2,22 @@ import { useId, type ComponentType } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 
+export type SpaceFollowSession = 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
+
 /** Personal subscriptions follow the carrying Space, independently of Realm membership. */
 export function SpaceFollowSection({
   targetId,
   Follow,
   returnTo,
   locale,
-  signedOut,
-  canManage,
+  session,
   showsRealm,
 }: {
   targetId: string;
   Follow: ComponentType<{ targetId: string }>;
   returnTo: string;
   locale: string;
-  signedOut: boolean;
-  canManage: boolean;
+  session: SpaceFollowSession;
   showsRealm: boolean;
 }) {
   const scopeId = useId();
@@ -29,24 +29,28 @@ export function SpaceFollowSection({
       data-slot="community-space-follow"
     >
       <p className="text-sm font-medium text-muted-foreground">{m.space_follow_label()}</p>
-      {signedOut ? (
+      {session === 'signed-out' ? (
         <Button
           nativeButton={false}
           variant="outline"
           className="min-h-11 sm:min-h-9"
           render={<a href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`} />}
         >
-          {m.library_follow()}
+          {m.search_space_sign_in()}
         </Button>
-      ) : (
+      ) : session === 'signed-in' ? (
         <Follow targetId={targetId} />
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {session === 'unknown' ? m.library_follow_loading() : m.library_follow_unavailable()}
+        </p>
       )}
       {showsRealm ? (
         <p id={scopeId} className="max-w-56 text-sm text-muted-foreground">
           {m.home_owner_follow_context()}
         </p>
       ) : null}
-      {canManage && !signedOut ? (
+      {session === 'signed-in' ? (
         <a
           href={`/${encodeURIComponent(locale)}/library/following?kind=space`}
           className="inline-flex min-h-11 max-w-full items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground sm:min-h-9"

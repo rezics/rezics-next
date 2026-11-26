@@ -4,7 +4,7 @@ import { sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
-import { SpaceFollowSection } from './space-follow-section';
+import { SpaceFollowSection, type SpaceFollowSession } from './space-follow-section';
 import { RealmCommunityBoards } from './realm-community/boards';
 import { CommunitySectionNavigation } from './realm-community/navigation';
 import { RealmBansPanel } from './realm-bans-panel';
@@ -510,7 +510,7 @@ export function SpacePage(props: {
         key={`${props.page.space.id}:${props.page.realm?.id ?? ''}:${viewer ?? state}:${shellRevision}`}
         {...props}
         viewer={viewer}
-        signedOut={state === 'signed-out'}
+        followSession={state === 'signed-in' && !viewer ? 'unavailable' : state}
         shelfGeneration={source.current.shelfGeneration}
       />
     </Departure>
@@ -525,9 +525,13 @@ function SpaceHome({
   lifecycleAdapter,
   realmClaimAdapter,
   viewer,
-  signedOut,
+  followSession,
   shelfGeneration,
-}: Parameters<typeof SpacePage>[0] & { viewer: string | null; signedOut: boolean; shelfGeneration: number }) {
+}: Parameters<typeof SpacePage>[0] & {
+  viewer: string | null;
+  followSession: SpaceFollowSession;
+  shelfGeneration: number;
+}) {
   const { localizedHref, initialReturn, readingReturn, readingReturnRef, updateReadingReturn, setReadingReturn } =
     useSpaceReadingReturn(page, application.href, application.locale);
   const pageRoot = useRef<HTMLElement | null>(null);
@@ -646,8 +650,7 @@ function SpaceHome({
         Follow={FollowTargetControl}
         returnTo={readingReturn}
         locale={locale}
-        signedOut={signedOut}
-        canManage={viewer !== null}
+        session={followSession}
         showsRealm={Boolean(showCommunity)}
       />
       {page.realm && !realmRemoved && (nativeObservation ? true : readable && !frozen) ? (
