@@ -47,6 +47,8 @@ function BoardDirectoryPage() {
   const query = useQuery(boardDirectoryQuery(request));
   const [previous, setPrevious] = useState<BoardDirectoryPrevious>();
   const result = query.isError ? { state: 'unavailable' as const } : (query.data ?? initial);
+  // A same-request refresh does not dismount the published rows or the focused continuation link.
+  const showLoading = query.isFetching && result.state !== 'ready';
   const onNavigate = (destination: BoardDirectoryRequest) => {
     setPrevious(boardDirectoryPrevious(request, result, destination, contribution));
     void navigate({
@@ -62,12 +64,10 @@ function BoardDirectoryPage() {
     <BoardDirectory
       request={request}
       {...(contribution ? { contribution } : {})}
-      result={query.isFetching ? { state: 'loading' } : result}
+      result={showLoading ? { state: 'loading' } : result}
       {...(previous ? { previous } : {})}
       onNavigate={onNavigate}
-      onRetry={() => {
-        void query.refetch();
-      }}
+      onRetry={() => query.refetch()}
     />
   );
 }

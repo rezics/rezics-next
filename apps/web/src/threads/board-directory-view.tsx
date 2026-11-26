@@ -23,7 +23,7 @@ type Props = {
   result: BoardDirectoryState;
   previous?: BoardDirectoryPrevious;
   onNavigate?: (request: BoardDirectoryRequest) => void;
-  onRetry: () => void;
+  onRetry: () => void | Promise<unknown>;
 };
 
 const actionClassName =
@@ -41,16 +41,22 @@ export function BoardDirectory({ request, contribution, result, previous, onNavi
     contribution?.subject ?? null,
     contribution?.subjectTitle ?? null,
   ]);
-  const [keyboardRetry, setKeyboardRetry] = useState<string | null>(null);
+  const [keyboardRetry, setKeyboardRetry] = useState<{ identity: string; settled: boolean } | null>(null);
+  const sawRetryLoading = useRef(false);
   const resultRegion = useRef<HTMLElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!keyboardRetry) return;
-    if (keyboardRetry !== requestIdentity) {
+    if (keyboardRetry.identity !== requestIdentity) {
       setKeyboardRetry(null);
       return;
     }
-    if (result.state !== 'loading') {
+    if (result.state === 'loading') sawRetryLoading.current = true;
+    // The click can commit before the query observer publishes its loading state.
+    if (
+      result.state !== 'loading' &&
+      (result.state !== 'unavailable' || keyboardRetry.settled || sawRetryLoading.current)
+    ) {
       setKeyboardRetry(null);
       (result.state === 'unavailable' ? retryButton.current : resultRegion.current)?.focus();
       return;
@@ -133,8 +139,15 @@ export function BoardDirectory({ request, contribution, result, previous, onNavi
               variant="outline"
               className={actionClassName}
               onClick={(event) => {
-                if (event.detail === 0) setKeyboardRetry(requestIdentity);
-                onRetry();
+                const intent = event.detail === 0 ? { identity: requestIdentity, settled: false } : null;
+                sawRetryLoading.current = false;
+                setKeyboardRetry(intent);
+                const retry = onRetry();
+                if (intent && retry) {
+                  const settle = () =>
+                    setKeyboardRetry((current) => (current === intent ? { ...intent, settled: true } : current));
+                  void retry.then(settle, settle);
+                }
               }}
             >
               {m.board_directory_retry()}

@@ -11,8 +11,10 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
+import recording from '../src/kernel/recorded/board.json';
+import type { DirectoryBoard } from '../src/threads/board-directory';
 
-type DirectoryResult = { state: 'ready'; boards: never[]; next: null } | { state: 'unavailable' };
+type DirectoryResult = { state: 'ready'; boards: DirectoryBoard[]; next: string | null } | { state: 'unavailable' };
 type DirectoryRequest = { purpose: 'discussion' | 'reviews'; cursor?: string; limit: number };
 const calls: DirectoryRequest[] = [];
 let readDirectory: () => Promise<DirectoryResult> = async () => ({ state: 'unavailable' });
@@ -51,6 +53,7 @@ const globals = {
   KeyboardEvent: window.KeyboardEvent,
   FocusEvent: window.FocusEvent,
   getComputedStyle: window.getComputedStyle.bind(window),
+  scrollTo: window.scrollTo.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
@@ -63,7 +66,12 @@ for (const [key, value] of Object.entries(globals))
 const { createRoot } = await import('react-dom/client');
 const { Route } = await import('../src/routes/boards/index');
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet });
-const boardRoute = Route.update({ id: '/boards/', path: '/boards/', getParentRoute: () => rootRoute } as never);
+const boardRoute = Route.update({
+  id: '/boards/',
+  path: '/boards/',
+  getParentRoute: () => rootRoute,
+  head: () => ({}),
+} as never);
 const awayRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/away',
@@ -97,6 +105,7 @@ async function mount() {
   );
   return {
     host,
+    client,
     router,
     close: async () => {
       await act(async () => root.unmount());
@@ -106,10 +115,16 @@ async function mount() {
   };
 }
 
+// React Query batches external store notifications onto the next timer turn.
+const publishQuery = () => new Promise<void>((done) => setTimeout(done, 10));
+
 async function retryByKeyboard(host: HTMLElement) {
   const button = host.querySelector('button')!;
   button.focus();
-  await act(async () => button.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 0 })));
+  await act(async () => {
+    button.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 0 }));
+    await publishQuery();
+  });
   return button;
 }
 
@@ -120,21 +135,72 @@ test('the route refetch restores keyboard position on success or keeps the retry
   const view = await mount();
   try {
     const initialRetry = view.host.querySelector('button')!;
-    expect(document.activeElement).not.toBe(initialRetry);
+    expect(document.activeElement === initialRetry).toBe(false);
     let failure = deferred<DirectoryResult>();
     readDirectory = () => failure.promise;
     await retryByKeyboard(view.host);
-    expect(view.host.querySelector('button')).toBeNull();
+    expect(view.host.querySelector('button') === null).toBe(true);
     expect(view.host.querySelector('[aria-busy="true"]')).not.toBeNull();
-    await act(async () => failure.resolve({ state: 'unavailable' }));
-    expect(document.activeElement).toBe(view.host.querySelector('button'));
+    await act(async () => {
+      failure.resolve({ state: 'unavailable' });
+      await publishQuery();
+    });
+    expect(document.activeElement === view.host.querySelector('button')).toBe(true);
     let success = deferred<DirectoryResult>();
     readDirectory = () => success.promise;
     await retryByKeyboard(view.host);
-    await act(async () => success.resolve({ state: 'ready', boards: [], next: null }));
-    expect(document.activeElement).toBe(view.host.querySelector('section[aria-busy="false"]'));
+    await act(async () => {
+      success.resolve({ state: 'ready', boards: [], next: null });
+      await publishQuery();
+    });
+    expect(document.activeElement === view.host.querySelector('section[aria-busy="false"]')).toBe(true);
     expect(calls).toHaveLength(3);
     expect(calls.every((request) => request.purpose === 'reviews' && request.cursor === cursor)).toBe(true);
+  } finally {
+    await view.close();
+  }
+});
+
+test('a background refresh leaves the exact public page and focused continuation in place until a result arrives', async () => {
+  await setLocale('en', { reload: false });
+  calls.length = 0;
+  const board: DirectoryBoard = {
+    ...recording.board,
+    community: null,
+    title: 'A public review board',
+    purpose: 'reviews',
+    availability: 'available',
+    visibility: 'published',
+  };
+  readDirectory = async () => ({ state: 'ready', boards: [board], next: 'signed:next/+opaque=' });
+  const view = await mount();
+  try {
+    const next = view.host.querySelector<HTMLAnchorElement>('nav a[href*="next"]')!;
+    expect(next).not.toBeNull();
+    await act(async () => next.focus());
+    const pending = deferred<DirectoryResult>();
+    readDirectory = () => pending.promise;
+    let refreshing!: Promise<void>;
+    await act(async () => {
+      refreshing = view.client.refetchQueries({ queryKey: ['board-directory'] });
+      await publishQuery();
+    });
+    try {
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toEqual(calls[0]);
+      expect(view.host.querySelector('h2')?.textContent).toBe(board.title);
+      expect(view.host.querySelector('nav a[href*="next"]') === next).toBe(true);
+      expect(document.activeElement === next).toBe(true);
+    } finally {
+      await act(async () => {
+        pending.resolve({ state: 'unavailable' });
+        await refreshing;
+        await publishQuery();
+      });
+    }
+    expect(view.host.querySelector('h2')).toBeNull();
+    expect(view.host.querySelector('nav a[href*="next"]')).toBeNull();
+    expect(view.host.querySelector('button')).not.toBeNull();
   } finally {
     await view.close();
   }
@@ -163,9 +229,12 @@ test('focus, pointer use, request identity changes and navigation cancel a pendi
           }),
         );
       if (cancel === 'navigation') await act(async () => view.router.navigate({ to: '/away' }));
-      await act(async () => pending.resolve({ state: 'unavailable' }));
-      expect(document.activeElement).not.toBe(view.host.querySelector('button'));
-      if (cancel === 'focus') expect(document.activeElement).toBe(outside);
+      await act(async () => {
+        pending.resolve({ state: 'unavailable' });
+        await publishQuery();
+      });
+      expect(document.activeElement === view.host.querySelector('button')).toBe(false);
+      if (cancel === 'focus') expect(document.activeElement === outside).toBe(true);
       if (cancel === 'navigation') expect(view.host.textContent).toBe('Away');
     } finally {
       outside.remove();
