@@ -162,3 +162,38 @@ test('initial frozen denial takes precedence over an earlier failure of the conc
   expect(await pending).toEqual({ state: 'denied' });
   expect(started).toEqual([ids.release, null]);
 });
+
+test('exact chapter reads frozen neighbors while the first ancestor is still pending', async () => {
+  const book = createIllustrativeHostedBook();
+  const { api } = await book.ready;
+  const chapter = await book.chapter(true);
+  const started: string[] = [];
+  const ancestorStarted = Promise.withResolvers<void>();
+  const releaseAncestor = Promise.withResolvers<void>();
+  const pending = readHostedBook(
+    {
+      ...api,
+      async metadata(id, occurrenceId, query) {
+        if (occurrenceId === ids.nested) {
+          started.push('ancestor');
+          ancestorStarted.resolve();
+          await releaseAncestor.promise;
+        }
+        return api.metadata(id, occurrenceId, query);
+      },
+      async navigate(id, occurrenceId, query) {
+        started.push(query.direction);
+        return api.navigate(id, occurrenceId, query);
+      },
+    },
+    { address: chapter, locale: 'en', limit: 40, ancestorLimit: 24 },
+    'Native book',
+    new AbortController().signal,
+  );
+  await ancestorStarted.promise;
+  const inFlight = [...started];
+  releaseAncestor.resolve();
+  const result = await pending;
+  expect(inFlight).toEqual(['ancestor', 'previous', 'next']);
+  expect(result.state === 'ready' && result.page.kind === 'chapter' && result.page.address).toEqual(chapter);
+});

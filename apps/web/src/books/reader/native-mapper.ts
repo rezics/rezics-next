@@ -318,9 +318,6 @@ export async function readHostedBook(
         currentLocationUnavailable = true;
       }
       requireCondition(row.availability === 'available');
-      const path = currentLocationUnavailable
-        ? await ancestors(row.parentId, frozen, selectedQuery)
-        : await ancestors(row.parentId);
       async function navigation(direction: 'previous' | 'next'): Promise<BookNavigation> {
         try {
           const response = await read(() =>
@@ -339,8 +336,15 @@ export async function readHostedBook(
           return { state: 'unavailable' };
         }
       }
-      // Neighbors share frozen admission but neither needs the other's answer.
-      const [previous, next] = await parallelInOrder(navigation('previous'), navigation('next'));
+      const pathRead = currentLocationUnavailable
+        ? ancestors(row.parentId, frozen, selectedQuery)
+        : ancestors(row.parentId);
+      // The ancestor chain and both frozen neighbors are independent after body admission.
+      // Keep the earlier ancestor failure precedence even when a neighbor fails first.
+      const [path, [previous, next]] = await parallelInOrder(
+        pathRead,
+        parallelInOrder(navigation('previous'), navigation('next')),
+      );
       requireCondition(
         previous.state !== 'available' ||
           next.state !== 'available' ||
