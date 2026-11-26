@@ -105,6 +105,8 @@ mock.module('../src/threads/reads', () => ({
 const { createRoot } = await import('react-dom/client');
 const { flushSync } = await import('react-dom');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
+  await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
 const { ThreadReading } = await import('../src/threads/thread-reading');
 const { ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
@@ -159,13 +161,16 @@ const host = window.document.createElement('main') as unknown as HTMLElement;
 window.document.body.append(host);
 let root: ReturnType<typeof createRoot>;
 let client: InstanceType<typeof QueryClient>;
+let router: ReturnType<typeof createRouter>;
 let props: Props;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 function render() {
   root.render(
     <StrictMode>
       <QueryClientProvider client={client}>
-        <ThreadReading {...props} />
+        <RouterContextProvider router={router}>
+          <ThreadReading {...props} />
+        </RouterContextProvider>
       </QueryClientProvider>
     </StrictMode>,
   );
@@ -204,6 +209,10 @@ beforeEach(() => {
   props = baseline();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, viewer());
+  router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/en/threads/one/reading'] }),
+  });
   root = createRoot(host);
 });
 afterEach(async () => {
@@ -334,7 +343,7 @@ for (const boundary of boundaries) {
   });
 }
 
-test('current explicit recovery shares one pending read, retains disclosure on close/reopen and supports retry', async () => {
+test('explicit recovery shares one pending read, refreshes settled previews and supports retry', async () => {
   await paint();
   const current = reader!;
   await act(async () => {
@@ -352,7 +361,9 @@ test('current explicit recovery shares one pending read, retains disclosure on c
   expect(context().textContent).toContain('Current parent author');
   expect(context().textContent).toContain('Private recovered excerpt');
   expect(context().textContent).toContain('CC-BY-4.0');
-  expect(context().querySelector('a')?.getAttribute('href')).toBe(`/${getLocale()}/@current_parent`);
+  expect(context().querySelector(`a[href="/${getLocale()}/@current_parent"]`)?.textContent).toBe(
+    'Current parent author',
+  );
   expect(
     context().querySelector(`a[href="${exactRevisionHref({ postId: parentId, revisionId }, getLocale())}"]`),
   ).not.toBeNull();
@@ -363,15 +374,18 @@ test('current explicit recovery shares one pending read, retains disclosure on c
   await click(m.thread_reply_parent_view());
   await paint();
   expect(reader).toBe(current);
-  expect(requests).toHaveLength(1);
-  await act(async () => {
-    void current.load(parentId);
-    await tick();
-  });
+  expect(requests).toHaveLength(2);
+  expect(context().textContent).toContain(m.thread_reply_parent_loading());
+  expect(context().textContent).not.toContain('Current parent author');
+  expect(context().textContent).not.toContain('Private recovered excerpt');
+  expect(
+    context().querySelector(`a[href="${exactRevisionHref({ postId: parentId, revisionId }, getLocale())}"]`),
+  ).toBeNull();
   await finish(1, Response.json({ code: 'forbidden' }, { status: 403 }));
   expect(context().textContent).toContain(m.thread_reply_parent_unavailable());
   expect(context().textContent).not.toContain('Private recovered excerpt');
   await click(m.exact_revision_retry());
+  expect(requests).toHaveLength(3);
   await finish(2);
   expect(context().textContent).toContain('Private recovered excerpt');
   expect(lookups).toHaveLength(3);
@@ -483,7 +497,13 @@ test('default standalone prepared reading uses its explicit page admission witho
     );
   }
   const cached = client.getQueryData(sessionQuery.queryKey);
-  await act(async () => root.render(<ThreadReading {...props} Post={PreparedPost} />));
+  await act(async () =>
+    root.render(
+      <RouterContextProvider router={router}>
+        <ThreadReading {...props} Post={PreparedPost} />
+      </RouterContextProvider>,
+    ),
+  );
   expect(lookups).toEqual([]);
   await click(m.thread_reply_parent_view());
   await finish(0);
