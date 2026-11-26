@@ -20,8 +20,9 @@ Each queued read checks its original scope and pending ownership immediately bef
 Retirement clears the private preview and pending ownership permanently. Returning to old account fields or page
 values cannot revive that reader. A replacement scope starts closed and empty, and needs another explicit action.
 An in-flight read may finish remotely, but its retired result cannot restore context. Losing the final row subscriber
-clears that parent's ownership, so a late result cannot be lent to a newly subscribed row. Close/reopen within a live
-scope retains the current result and shares one pending read per parent. Retry remains an explicit current action.
+clears that parent's ownership, so a late result cannot be lent to a newly subscribed row. Closing discards the
+rendered excerpt; a completion while closed is discarded too. Reopening starts one current point read rather
+than redisclosing a settled preview. A same-parent read still in flight is shared. Retry remains explicit.
 
 Effect cleanup disconnects the reader and clears its generation, previews and pending work. Strict Mode effect replay
 may reconnect the same still-current scope; old connection work stays invalid. Explicit disposal and scope retirement

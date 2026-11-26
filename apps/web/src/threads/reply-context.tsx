@@ -80,8 +80,16 @@ export class ReplyParentReader {
   toggle(parentId: string) {
     if (!this.current()) return;
     const view = this.get(parentId);
-    this.set(parentId, { ...view, open: !view.open });
-    if (!view.open && view.result.state === 'idle') void this.load(parentId);
+    if (view.open) {
+      this.set(parentId, idle);
+      return;
+    }
+    if (this.pending.has(parentId)) {
+      this.set(parentId, { open: true, result: { state: 'loading' } });
+      return;
+    }
+    // An explicit reopening must not redisclose an old point read after moderation or an edit.
+    void this.load(parentId);
   }
   load(parentId: string): Promise<void> {
     if (!this.current()) return Promise.resolve();
@@ -100,10 +108,11 @@ export class ReplyParentReader {
             result.state === 'available' && (result.id !== parentId || result.threadId !== this.threadId)
               ? { state: 'unavailable' as const }
               : result;
-          this.set(parentId, { open: this.get(parentId).open, result: admitted });
+          this.set(parentId, this.get(parentId).open ? { open: true, result: admitted } : idle);
         },
         () => {
-          if (ownsRequest()) this.set(parentId, { open: this.get(parentId).open, result: { state: 'unavailable' } });
+          if (ownsRequest())
+            this.set(parentId, this.get(parentId).open ? { open: true, result: { state: 'unavailable' } } : idle);
         },
       )
       .finally(() => {

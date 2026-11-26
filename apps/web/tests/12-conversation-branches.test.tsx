@@ -37,6 +37,8 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { sessionQuery } = await import('../src/session/query');
 const { ConversationBranches } = await import('../src/threads/conversation-branches');
 const { ReplyContext, ReplyButton, ReplyParentReader } = await import('../src/threads/reply-context');
 const { ThreadReplyComposer } = await import('../src/threads/reply-context-composer');
@@ -60,6 +62,7 @@ const parents = new Map(posts.map((item) => [item.id, item]));
 const host = browser.document.createElement('main') as unknown as HTMLElement;
 browser.document.body.append(host);
 let root: ReturnType<typeof createRoot> | undefined;
+let queryClient: InstanceType<typeof QueryClient> | undefined;
 let scope = {};
 function Harness({ hash = '', reader }: { hash?: string; reader?: InstanceType<typeof ReplyParentReader> }) {
   const listRef = useRef<HTMLOListElement>(null);
@@ -101,8 +104,19 @@ function Harness({ hash = '', reader }: { hash?: string; reader?: InstanceType<t
   );
 }
 const paint = async (props: ComponentProps<typeof Harness> = {}) => {
-  root ??= createRoot(host);
-  await act(async () => root!.render(<Harness {...props} />));
+  if (!root) {
+    root = createRoot(host);
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Keep the real composer's preference and media hooks mounted without a live session lookup.
+    queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+  }
+  await act(async () =>
+    root!.render(
+      <QueryClientProvider client={queryClient!}>
+        <Harness {...props} />
+      </QueryClientProvider>,
+    ),
+  );
 };
 const row = (index: number) => host.querySelector<HTMLElement>(`[data-conversation-row="${index}"]`)!;
 const button = (container: HTMLElement, text: string) =>
@@ -111,6 +125,8 @@ const click = (element: HTMLElement) => act(async () => element.click());
 afterEach(async () => {
   if (root) await act(async () => root!.unmount());
   root = undefined;
+  queryClient?.clear();
+  queryClient = undefined;
   scope = {};
 });
 afterAll(async () => {
@@ -245,6 +261,41 @@ test('absent parents keep exact localized navigation and explicit shared reads; 
   });
   expect(row(4).textContent).not.toContain('Retired secret');
   expect(reader.get(id(900))).toEqual({ open: false, result: { state: 'idle' } });
+});
+
+// Given: an off-page parent was previously read, then the native point read stops disclosing it.
+// When: the reader closes and explicitly reopens the same preview.
+// Then: one fresh read owns the panel; neither loading nor the refusal displays the old writing.
+test('reopening an off-page parent never shows the previous disclosure during a fresh read', async () => {
+  const parentId = id(900);
+  const parentExcerpt = 'Previously available parent writing';
+  let reads = 0;
+  let refuse!: () => void;
+  const reader = new ReplyParentReader(thread.id, async () => {
+    if (++reads === 1)
+      return { state: 'available', id: parentId, threadId: thread.id, excerpt: parentExcerpt, licence: 'MIT' };
+    return new Promise((resolve) => {
+      refuse = () => resolve({ state: 'unavailable' });
+    });
+  });
+  await paint({ reader });
+  expect(reads).toBe(0);
+  await click(button(row(4), m.thread_reply_parent_view()));
+  expect(row(4).textContent).toContain(parentExcerpt);
+  await click(button(row(4), m.thread_reply_parent_close()));
+  expect(reads).toBe(1);
+  await click(button(row(4), m.thread_reply_parent_view()));
+  expect(reads).toBe(2);
+  expect(row(4).textContent).toContain(m.thread_reply_parent_loading());
+  expect(row(4).textContent).not.toContain(parentExcerpt);
+  await act(async () => {
+    const pending = reader.load(parentId);
+    refuse();
+    await pending;
+  });
+  expect(reads).toBe(2);
+  expect(row(4).textContent).toContain(m.thread_reply_parent_unavailable());
+  expect(row(4).textContent).not.toContain(parentExcerpt);
 });
 
 for (const size of [1, 10, 100])
