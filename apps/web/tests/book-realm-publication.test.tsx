@@ -8,48 +8,53 @@ import { preparationFixture } from './realm-publication-preparation-fixture';
 
 const work = '00000000-0000-4000-8000-000000000001';
 const realm = '00000000-0000-4000-8000-000000000002';
+const secondRealm = '00000000-0000-4000-8000-000000000005';
 const head = '00000000-0000-4000-8000-000000000003';
 const withdrawnHead = '00000000-0000-4000-8000-000000000004';
 
+// The Web preload imports the application in beforeAll. Install its DOM and
+// server-function boundary before the preload and React DOM capture an SSR host.
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: 'https://site.test/en/subjects/book/literary' });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  location: window.location,
+  HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLFormElement: window.HTMLFormElement,
+  HTMLInputElement: window.HTMLInputElement,
+  Element: window.Element,
+  Node: window.Node,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  MutationObserver: window.MutationObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
+mock.module('cloudflare:workers', () => ({ env: {} }));
+// The injected transport is deliberately not evidence of a native production round-trip.
+mock.module('../src/community/space-actions', () => ({
+  changeRealmPublication: () => {
+    throw new Error('Unexpected native write');
+  },
+  resolveBookPublicationSpace: () => {
+    throw new Error('Unexpected native Space lookup');
+  },
+  readRealmPublicationPreparation: () => {
+    throw new Error('Unexpected native read');
+  },
+}));
+
 test('Book Realm editor prepares only the fixed work, then publishes, withdraws, and republishes after remount', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/subjects/book/literary' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    location: window.location,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  mock.module('@tanstack/react-start', () => start);
-  mock.module('@tanstack/react-start/server', () => start);
-  mock.module('cloudflare:workers', () => ({ env: {} }));
-  // The injected transport is deliberately not evidence of a native production round-trip.
-  mock.module('../src/community/space-actions', () => ({
-    changeRealmPublication: () => {
-      throw new Error('Unexpected native write');
-    },
-    resolveBookPublicationSpace: () => {
-      throw new Error('Unexpected native Space lookup');
-    },
-    readRealmPublicationPreparation: () => {
-      throw new Error('Unexpected native read');
-    },
-  }));
   const { BookRealmPublication, bookPublicationDestination } =
     await import('../src/features/catalogue/book-realm-publication');
   const { createRoot } = await import('react-dom/client');
@@ -96,14 +101,17 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     expect(target?.disabled).toBe(false);
     await act(async () => target!.click());
   };
-  const select = async (value: string) => {
+  const enter = async (value: string) => {
     const input = container.querySelector<HTMLInputElement>('input')!;
     const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set!;
     await act(async () => {
       set.call(input, value);
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
-    const form = input.form!;
+  };
+  const select = async (value: string) => {
+    await enter(value);
+    const form = container.querySelector<HTMLInputElement>('input')!.form!;
     await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
   };
   try {
@@ -118,6 +126,9 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     });
     expect(bookPublicationDestination('/spaces/not-a-realm/settings', window.location.origin)).toBeNull();
     await render('first');
+    const destination = container.querySelector<HTMLInputElement>('input')!;
+    expect(button(m.realm_publication_read())?.disabled).toBe(false);
+    expect(destination.labels?.[0]?.textContent).toBe(m.realm_publication_destination());
     await select('https://elsewhere.test/en/realms/' + realm);
     expect(reads).toEqual([]);
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
@@ -125,6 +136,22 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     expect(reads).toEqual([{ realmId: realm, subjectId: work }]);
     expect(writes).toHaveLength(0);
     expect(container.querySelectorAll('input')).toHaveLength(1);
+    const previousPublish = button(m.realm_publication_publish());
+    expect(previousPublish?.disabled).toBe(false);
+    await enter(secondRealm);
+    expect(previousPublish?.isConnected).toBe(false);
+    expect(button(m.realm_publication_publish())).toBeUndefined();
+    expect(reads).toHaveLength(1);
+    expect(writes).toHaveLength(0);
+    await select(secondRealm);
+    expect(reads.at(-1)).toEqual({ realmId: secondRealm, subjectId: work });
+    expect(writes).toHaveLength(0);
+    await select(realm);
+    expect(reads).toEqual([
+      { realmId: realm, subjectId: work },
+      { realmId: secondRealm, subjectId: work },
+      { realmId: realm, subjectId: work },
+    ]);
     await click(m.realm_publication_publish());
     expect(writes[0]).toMatchObject({ realmId: realm, subjectId: work, action: 'publish', ifMatch: null });
     await select(realm);

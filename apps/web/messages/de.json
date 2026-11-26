@@ -9915,6 +9915,7 @@
   "realm_publication_current_adopted": "Die aktuelle Entscheidung ist angenommen.",
   "realm_publication_current_rejected": "Die aktuelle Entscheidung ist abgelehnt.",
   "realm_publication_current_withdrawn": "Die aktuelle Entscheidung ist zurückgezogen.",
+  "realm_publication_destination": "Realm-ID, Space-Adresse oder Link",
   "realm_publication_decided_at": "Entschieden am {at}",
   "realm_publication_denied": "Die Veröffentlichungsberechtigung oder der Zugriff ist nicht mehr verfügbar. Deine Änderung wurde abgelehnt.",
   "realm_publication_head_unavailable": "Die aktuelle Veröffentlichung ist nicht lesbar. Lade das Regal erneut, um zu sehen, was verfügbar ist.",

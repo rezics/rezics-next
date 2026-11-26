@@ -9915,6 +9915,7 @@
   "realm_publication_current_adopted": "目前決定為採納。",
   "realm_publication_current_rejected": "目前決定為拒絕。",
   "realm_publication_current_withdrawn": "目前決定為撤回。",
+  "realm_publication_destination": "Realm ID、Space 位址或連結",
   "realm_publication_decided_at": "決定時間：{at}",
   "realm_publication_denied": "發布權限或存取權限已不可用，變更遭拒。",
   "realm_publication_head_unavailable": "無法閱讀目前的發布。請重新載入書架，以查看可用的內容。",

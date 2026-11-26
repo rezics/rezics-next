@@ -9915,6 +9915,7 @@
   "realm_publication_current_adopted": "The current decision is adopted.",
   "realm_publication_current_rejected": "The current decision is rejected.",
   "realm_publication_current_withdrawn": "The current decision is withdrawn.",
+  "realm_publication_destination": "Realm ID, Space address, or link",
   "realm_publication_decided_at": "Decided at {at}",
   "realm_publication_denied": "Publication permission or access is no longer available. Your change was refused.",
   "realm_publication_head_unavailable": "The current publication is not readable. Reload the shelf to see what is available.",

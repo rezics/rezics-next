@@ -9915,6 +9915,7 @@
   "realm_publication_current_adopted": "当前决定为采纳。",
   "realm_publication_current_rejected": "当前决定为拒绝。",
   "realm_publication_current_withdrawn": "当前决定为撤回。",
+  "realm_publication_destination": "Realm ID、Space 地址或链接",
   "realm_publication_decided_at": "决定时间：{at}",
   "realm_publication_denied": "发布权限或访问权限已不可用，更改被拒绝。",
   "realm_publication_head_unavailable": "当前发布无法阅读。请重新加载书架，查看目前有哪些内容。",

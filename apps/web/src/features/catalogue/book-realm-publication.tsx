@@ -136,7 +136,7 @@ export function BookRealmPublication({
       <form onSubmit={select} className="flex min-w-0 flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1 basis-64 space-y-1">
           <label htmlFor={formId} className="text-sm font-medium">
-            {m.search_realm_author_realm()}
+            {m.realm_publication_destination()}
           </label>
           <Input
             id={formId}
@@ -144,9 +144,14 @@ export function BookRealmPublication({
             placeholder="/spaces/…"
             value={text}
             maxLength={2048}
+            disabled={uncertain}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? formId + '-error' : undefined}
             onChange={(event) => {
+              // A newly typed destination must not leave the old Realm actionable.
+              setIntent(null);
+              setLookup(null);
+              setLookupFailure(null);
               setText(event.target.value);
               setInvalid(false);
             }}

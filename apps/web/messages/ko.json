@@ -9915,6 +9915,7 @@
   "realm_publication_current_adopted": "현재 결정은 채택입니다.",
   "realm_publication_current_rejected": "현재 결정은 거부입니다.",
   "realm_publication_current_withdrawn": "현재 결정은 철회입니다.",
+  "realm_publication_destination": "Realm ID, Space 주소 또는 링크",
   "realm_publication_decided_at": "결정 시각: {at}",
   "realm_publication_denied": "게시 권한 또는 접근을 더 이상 사용할 수 없습니다. 변경은 거부되었습니다.",
   "realm_publication_head_unavailable": "현재 게시를 읽을 수 없습니다. 이용 가능한 내용을 보려면 서가를 다시 불러오세요.",

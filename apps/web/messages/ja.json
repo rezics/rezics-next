@@ -9915,6 +9915,7 @@
   "realm_publication_current_adopted": "現在の判断は採用です。",
   "realm_publication_current_rejected": "現在の判断は却下です。",
   "realm_publication_current_withdrawn": "現在の判断は取り下げです。",
+  "realm_publication_destination": "Realm ID、Space のアドレス、またはリンク",
   "realm_publication_decided_at": "判断日時: {at}",
   "realm_publication_denied": "掲載権限またはアクセス権が失われたため、変更は拒否されました。",
   "realm_publication_head_unavailable": "現在の掲載は読めません。利用できるものを見るには、棚を再読み込みしてください。",
