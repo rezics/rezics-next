@@ -45,6 +45,14 @@ export function conversationPostElement(list: HTMLOListElement | null, anchorId:
   if (!list) return null;
   const constructor = list.ownerDocument.defaultView?.HTMLElement;
   if (!constructor) return null;
+  const root = list.getRootNode();
+  if (root.nodeType === 9 || root.nodeType === 11) {
+    // Document and fragment ID lookup avoid materializing every ID in the thread.
+    const indexed = (root as Document | DocumentFragment).getElementById(anchorId);
+    if (!indexed) return null;
+    if (indexed !== list && indexed instanceof constructor && list.contains(indexed)) return indexed;
+  }
+  // Duplicate IDs may point outside the admitted list. Detached trees also lack an ID index.
   for (const item of list.querySelectorAll('[id]'))
     if (item.id === anchorId && item instanceof constructor) return item as HTMLElement;
   return null;
