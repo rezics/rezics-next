@@ -343,6 +343,9 @@ window.document.body.append(host);
 const clients = new Set<QueryClient>();
 function testClient() {
   const next = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  // useSession observes the cache without attaching a QueryObserver. Keep seeded identity
+  // across router preparation and React mounting, as the document's session query does.
+  next.setQueryDefaults(sessionQuery.queryKey, { gcTime: sessionQuery.gcTime });
   clients.add(next);
   return next;
 }
