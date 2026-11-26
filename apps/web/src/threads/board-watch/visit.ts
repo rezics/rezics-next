@@ -176,7 +176,9 @@ export class BoardWatchVisit {
 
   private acceptRead(result: BoardWatchReadResult, command: BoardWatchView['command']) {
     if (result.kind === 'current') {
-      const recoveredCommand = command === 'denied' ? 'none' : command;
+      // A successful explicit inspection retires a ruled-out command, but not an uncertain or acknowledged one.
+      const recoveredCommand = command === 'denied' || command === 'conflict' ? 'none' : command;
+      if (command === 'conflict') this.command = undefined;
       this.publish({
         phase: 'current',
         page: result.page,

@@ -194,6 +194,39 @@ test('a revision conflict requires explicit current-state inspection', async () 
   expect(button(m.board_watch_start())).toBeDefined();
 });
 
+test('after a command conflict, inspection replaces the stale notice with current watching state', async () => {
+  let reads = 0;
+  const commands: BoardWatchCommand[] = [];
+  const native: BoardWatchNative = {
+    async read() {
+      reads++;
+      return { kind: 'current', page: page('board-a', reads > 1, reads === 1 ? 7 : 9) };
+    },
+    async set(command) {
+      commands.push(command);
+      return { kind: 'conflict' };
+    },
+  };
+  render({ ...baseline, native });
+  await settle();
+  await click(m.board_watch_start());
+  expect(reads).toBe(1);
+  expect(host.textContent).toContain(m.board_watch_conflict());
+  expect(button(m.board_watch_stop())).toBeUndefined();
+
+  await click(m.board_watch_check_again());
+  expect(reads).toBe(2);
+  expect(host.textContent).toContain(m.board_watch_current_watching());
+  expect(host.textContent).not.toContain(m.board_watch_conflict());
+  expect(button(m.board_watch_check_again())).toBeUndefined();
+  await click(m.board_watch_stop());
+  expect(commands.map(({ watching, expectedRevision }) => ({ watching, expectedRevision }))).toEqual([
+    { watching: true, expectedRevision: 7 },
+    { watching: false, expectedRevision: 9 },
+  ]);
+  expect(commands[1]?.idempotencyKey).not.toBe(commands[0]?.idempotencyKey);
+});
+
 test('signed-out readers get a safe Board return and make no private request', async () => {
   let reads = 0;
   const native: BoardWatchNative = {
