@@ -43,11 +43,14 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     changeRealmPublication: () => {
       throw new Error('Unexpected native write');
     },
+    resolveBookPublicationSpace: () => {
+      throw new Error('Unexpected native Space lookup');
+    },
     readRealmPublicationPreparation: () => {
       throw new Error('Unexpected native read');
     },
   }));
-  const { BookRealmPublication, bookPublicationRealm } =
+  const { BookRealmPublication, bookPublicationDestination } =
     await import('../src/features/catalogue/book-realm-publication');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -104,8 +107,16 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
   };
   try {
-    expect(bookPublicationRealm('https://elsewhere.test/en/realms/' + realm, window.location.origin)).toBeNull();
-    expect(bookPublicationRealm('/spaces/not-a-realm', window.location.origin)).toBeNull();
+    expect(bookPublicationDestination('https://elsewhere.test/en/realms/' + realm, window.location.origin)).toBeNull();
+    expect(bookPublicationDestination('/en/spaces/Example?node=publications', window.location.origin)).toEqual({
+      kind: 'space',
+      address: 'example',
+    });
+    expect(bookPublicationDestination('Example', window.location.origin)).toEqual({
+      kind: 'space',
+      address: 'example',
+    });
+    expect(bookPublicationDestination('/spaces/not-a-realm/settings', window.location.origin)).toBeNull();
     await render('first');
     await select('https://elsewhere.test/en/realms/' + realm);
     expect(reads).toEqual([]);

@@ -411,6 +411,38 @@ export const readRealmPublications = createServerFn({ method: 'GET' })
     };
   });
 
+/** Resolve a local Space link to one canonical publication destination, never to a URL to fetch. */
+export const resolveBookPublicationSpace = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => {
+    const { address } = validateAddress(input);
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(address)) throw notFound();
+    return { address: address.toLowerCase() };
+  })
+  .handler(
+    async ({
+      data,
+    }): Promise<{ kind: 'ready'; realmId: string; reader: string } | { kind: 'denied' | 'unavailable' }> => {
+      const { authorization, reader, request } = await setupReadPreparation();
+      if (!authorization || reader.kind !== 'session') return { kind: 'denied' };
+      const denied = (status: number) => [401, 403, 404].includes(status);
+      const options = { headers: { authorization }, fetch: { signal: request.signal, cache: 'no-store' as const } };
+      try {
+        const client = kernelClient();
+        const address = await client.spaceAddresses(data).get(options);
+        if (address.error || !address.data) return { kind: denied(address.status) ? 'denied' : 'unavailable' };
+        const spaceId = address.data.spaceId;
+        const result = await client.spaces({ spaceId }).get(options);
+        if (result.error || !result.data) return { kind: denied(result.status) ? 'denied' : 'unavailable' };
+        const space = result.data.space;
+        if (space.spaceId !== spaceId || !space.realmId || !idempotencyKeyPattern.test(space.realmId))
+          return { kind: 'denied' };
+        return { kind: 'ready', realmId: space.realmId, reader: reader.subject };
+      } catch {
+        return { kind: 'unavailable' };
+      }
+    },
+  );
+
 /** Selected work inspection uses the same private session transport as the existing commands. */
 export const readRealmPublicationPreparation = createServerFn({ method: 'GET' })
   .validator((input: unknown) => {

@@ -4,27 +4,36 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { PublicationControls, usePublicationControls } from '../../community/publication-controls-view';
 import type { PublicationSend } from '../../community/publication-subject-picker';
 import type { PublicationPrepare } from '../../community/realm-publication-preparation';
-import { changeRealmPublication, readRealmPublicationPreparation } from '../../community/space-actions';
+import {
+  changeRealmPublication,
+  readRealmPublicationPreparation,
+  resolveBookPublicationSpace,
+} from '../../community/space-actions';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
+const address = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const noSaved = () => {};
 const prepareNative: PublicationPrepare = (input) => readRealmPublicationPreparation({ data: input });
 
-/** Match only the exact local Realm route, never resolve or fetch a user-supplied URL. */
-export function bookPublicationRealm(value: string, siteOrigin: string): string | null {
+type BookPublicationDestination = { kind: 'realm'; realm: string } | { kind: 'space'; address: string };
+
+/** Match only a local destination; never resolve or fetch a user-supplied URL. */
+export function bookPublicationDestination(value: string, siteOrigin: string): BookPublicationDestination | null {
   const text = value.trim();
-  if (uuid.test(text)) return text.toLowerCase();
+  if (uuid.test(text)) return { kind: 'realm', realm: text.toLowerCase() };
+  if (address.test(text)) return { kind: 'space', address: text.toLowerCase() };
   if (text.length > 2048 || !/^(?:\/|https?:\/\/)/i.test(text)) return null;
   try {
     const url = new URL(text, siteOrigin);
     if (url.origin !== siteOrigin || url.username || url.password) return null;
-    const route = /^\/(?:(?<locale>[a-zA-Z-]+)\/)?realms\/(?<id>[^/]+)\/?$/.exec(url.pathname)?.groups;
-    if (!route?.id || !uuid.test(route.id) || (route.locale && !locales.some((locale) => locale === route.locale)))
-      return null;
-    return route.id.toLowerCase();
+    const route = /^\/(?:(?<locale>[a-zA-Z-]+)\/)?(?<kind>realms|spaces)\/(?<id>[^/]+)\/?$/.exec(url.pathname)?.groups;
+    if (!route?.id || (route.locale && !locales.some((locale) => locale === route.locale))) return null;
+    if (route.kind === 'realms' && uuid.test(route.id)) return { kind: 'realm', realm: route.id.toLowerCase() };
+    if (route.kind === 'spaces' && address.test(route.id)) return { kind: 'space', address: route.id.toLowerCase() };
+    return null;
   } catch {
     return null;
   }
@@ -45,6 +54,8 @@ export function BookRealmPublication({
   const [invalid, setInvalid] = useState(false);
   const [intent, setIntent] = useState<{ realm: string } | null>(null);
   const attempted = useRef<typeof intent>(null);
+  const [lookup, setLookup] = useState<{ address: string; reader: string; csrf: string } | null>(null);
+  const [lookupFailure, setLookupFailure] = useState<'denied' | 'unavailable' | null>(null);
   const csrf = session.csrfToken;
   const send = useMemo<PublicationSend>(
     () =>
@@ -76,16 +87,44 @@ export function BookRealmPublication({
     void choose({ id: work, title: '', label: '', labels: {}, types: [], cover: null });
   }, [choose, intent, locked, work]);
 
+  useEffect(() => {
+    if (!lookup) return;
+    if (session.state !== 'signed-in' || lookup.reader !== session.subject || lookup.csrf !== session.csrfToken) {
+      setLookup(null);
+      return;
+    }
+    const abort = new AbortController();
+    void resolveBookPublicationSpace({ data: { address: lookup.address }, signal: abort.signal })
+      .then((result) => {
+        if (abort.signal.aborted) return;
+        if (result.kind === 'ready' && result.reader === lookup.reader) setIntent({ realm: result.realmId });
+        else setLookupFailure(result.kind === 'unavailable' ? 'unavailable' : 'denied');
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setLookupFailure('unavailable');
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setLookup(null);
+      });
+    return () => abort.abort();
+  }, [lookup, session.state, session.subject, session.csrfToken]);
+
   const select = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!signedIn || uncertain) return;
-    const realm = bookPublicationRealm(text, window.location.origin);
-    if (!realm) {
+    if (!signedIn || !session.subject || !csrf || uncertain || lookup) return;
+    const destination = bookPublicationDestination(text, window.location.origin);
+    setLookupFailure(null);
+    if (!destination) {
       setInvalid(true);
       return;
     }
     setInvalid(false);
-    setIntent({ realm });
+    if (destination.kind === 'realm') setIntent({ realm: destination.realm });
+    else {
+      // Retire the previous review before starting the new lookup.
+      setIntent(null);
+      setLookup({ address: destination.address, reader: session.subject, csrf });
+    }
   };
 
   return (
@@ -97,12 +136,12 @@ export function BookRealmPublication({
       <form onSubmit={select} className="flex min-w-0 flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1 basis-64 space-y-1">
           <label htmlFor={formId} className="text-sm font-medium">
-            {m.following_reading_realm_id()}
+            {m.search_realm_author_realm()}
           </label>
           <Input
             id={formId}
             className="min-h-11"
-            placeholder="/realms/…"
+            placeholder="/spaces/…"
             value={text}
             maxLength={2048}
             aria-invalid={invalid || undefined}
@@ -118,10 +157,16 @@ export function BookRealmPublication({
             </p>
           )}
         </div>
-        <Button type="submit" variant="outline" className="min-h-11" disabled={!signedIn || uncertain}>
+        <Button type="submit" variant="outline" className="min-h-11" disabled={!signedIn || uncertain || !!lookup}>
           {m.realm_publication_read()}
         </Button>
       </form>
+      {lookup && <p role="status">{m.realm_publication_reading()}</p>}
+      {lookupFailure && (
+        <p role="status">
+          {lookupFailure === 'denied' ? m.realm_publication_denied() : m.realm_publication_preparation_unavailable()}
+        </p>
+      )}
       {intent && (
         <PublicationControls
           control={control}
