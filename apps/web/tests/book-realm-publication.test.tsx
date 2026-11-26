@@ -1,0 +1,154 @@
+import { expect, mock, test } from 'bun:test';
+import { dirname } from 'node:path';
+import { act } from 'react';
+import type { PublicationChange, PublicationOutcome } from '../src/community/publication-controls';
+import type { PublicationPrepare } from '../src/community/realm-publication-preparation';
+import * as start from '../.storybook/react-start';
+import { preparationFixture } from './realm-publication-preparation-fixture';
+
+const work = '00000000-0000-4000-8000-000000000001';
+const realm = '00000000-0000-4000-8000-000000000002';
+const head = '00000000-0000-4000-8000-000000000003';
+const withdrawnHead = '00000000-0000-4000-8000-000000000004';
+
+test('Book Realm editor prepares only the fixed work, then publishes, withdraws, and republishes after remount', async () => {
+  const { Window } = await import(
+    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+  );
+  const window = new Window({ url: 'https://site.test/en/subjects/book/literary' });
+  const globals = {
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    location: window.location,
+    HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLFormElement: window.HTMLFormElement,
+    Element: window.Element,
+    Node: window.Node,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  mock.module('@tanstack/react-start', () => start);
+  mock.module('@tanstack/react-start/server', () => start);
+  mock.module('cloudflare:workers', () => ({ env: {} }));
+  // The injected transport is deliberately not evidence of a native production round-trip.
+  mock.module('../src/community/space-actions', () => ({
+    changeRealmPublication: () => {
+      throw new Error('Unexpected native write');
+    },
+    readRealmPublicationPreparation: () => {
+      throw new Error('Unexpected native read');
+    },
+  }));
+  const { BookRealmPublication, bookPublicationRealm } =
+    await import('../src/features/catalogue/book-realm-publication');
+  const { createRoot } = await import('react-dom/client');
+  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { sessionQuery } = await import('../src/session/query');
+  const { m } = await import('../src/paraglide/messages.js');
+  const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
+  const previousLocale = getLocale;
+  overwriteGetLocale(() => 'en');
+  const viewer = { state: 'signed-in', subject: 'fixture-curator', csrfToken: 'fixture-csrf' };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(sessionQuery.queryKey, viewer);
+  const container = document.createElement('main');
+  document.body.append(container);
+  const root = createRoot(container);
+  const reads: Parameters<PublicationPrepare>[0][] = [];
+  const writes: PublicationChange[] = [];
+  let decision: string | null = null;
+  let verdict: 'adopt' | 'withdraw' = 'adopt';
+  let deny = false;
+  const prepare: PublicationPrepare = async (input) => {
+    reads.push(input);
+    return deny ? { kind: 'denied' } : preparationFixture(viewer.subject, () => decision, verdict)(input);
+  };
+  const send = async (input: PublicationChange): Promise<PublicationOutcome> => {
+    writes.push(input);
+    verdict = input.action === 'withdraw' ? 'withdraw' : 'adopt';
+    decision = input.action === 'withdraw' ? withdrawnHead : head;
+    return { kind: 'saved', head: decision };
+  };
+  const transport = { prepare, send };
+  const render = async (key: string) => {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <BookRealmPublication key={key} work={work} title="Exact Book" transport={transport} />
+        </QueryClientProvider>,
+      ),
+    );
+  };
+  const button = (label: string) => [...container.querySelectorAll('button')].find((x) => x.textContent === label);
+  const click = async (label: string) => {
+    const target = button(label);
+    expect(target?.disabled).toBe(false);
+    await act(async () => target!.click());
+  };
+  const select = async (value: string) => {
+    const input = container.querySelector<HTMLInputElement>('input')!;
+    const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set!;
+    await act(async () => {
+      set.call(input, value);
+      input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    const form = input.form!;
+    await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  };
+  try {
+    expect(bookPublicationRealm('https://elsewhere.test/en/realms/' + realm, window.location.origin)).toBeNull();
+    expect(bookPublicationRealm('/spaces/not-a-realm', window.location.origin)).toBeNull();
+    await render('first');
+    await select('https://elsewhere.test/en/realms/' + realm);
+    expect(reads).toEqual([]);
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    await select('https://site.test/en/realms/' + realm + '?node=publications');
+    expect(reads).toEqual([{ realmId: realm, subjectId: work }]);
+    expect(writes).toHaveLength(0);
+    expect(container.querySelectorAll('input')).toHaveLength(1);
+    await click(m.realm_publication_publish());
+    expect(writes[0]).toMatchObject({ realmId: realm, subjectId: work, action: 'publish', ifMatch: null });
+    await select(realm);
+    await click(m.realm_publication_review_withdraw());
+    expect(writes[1]).toMatchObject({
+      realmId: realm,
+      subjectId: work,
+      action: 'withdraw',
+      ifMatch: JSON.stringify(head),
+    });
+    await render('fresh');
+    await select(realm);
+    expect(container.textContent).toContain(m.realm_publication_current_withdrawn());
+    expect(writes).toHaveLength(2);
+    await click(m.realm_publication_publish());
+    expect(writes[2]).toMatchObject({
+      realmId: realm,
+      subjectId: work,
+      action: 'publish',
+      ifMatch: JSON.stringify(withdrawnHead),
+    });
+    await render('no-authority');
+    deny = true;
+    await select(realm);
+    expect(container.textContent).toContain(m.realm_publication_denied());
+    expect(button(m.realm_publication_publish())).toBeUndefined();
+    expect(writes).toHaveLength(3);
+  } finally {
+    await act(async () => root.unmount());
+    overwriteGetLocale(previousLocale);
+    client.clear();
+    await window.happyDOM.close();
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});

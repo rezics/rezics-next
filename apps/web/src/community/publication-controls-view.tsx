@@ -129,6 +129,7 @@ export function usePublicationControls(
   reader = '',
   prepare: PublicationPrepare = unavailablePublicationPreparation,
   sourceIdentity?: object,
+  fixedWork = false,
 ) {
   const locale = getLocale();
   const pageLifetime = useSpacePageLifetime();
@@ -243,7 +244,7 @@ export function usePublicationControls(
   const actions = draft.bind();
   const unresolved = state.busy || state.outcome?.kind === 'unavailable';
   useAuthoringDeparture(
-    unresolved || (!!state.target && state.outcome?.kind !== 'saved'),
+    unresolved || (!fixedWork && !!state.target && state.outcome?.kind !== 'saved'),
     unresolved,
     JSON.stringify([
       realmId,
@@ -272,14 +273,16 @@ type PublicationControlsProps = {
   control: ReturnType<typeof usePublicationControls>;
   refresh: () => Promise<void>;
   onCommand?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
+  fixedWork?: boolean | undefined;
 };
 
 export function PublicationControls(props: PublicationControlsProps) {
   return <PublicationControlsVisit key={props.control.scope} {...props} />;
 }
 
-function PublicationControlsVisit({ control, refresh, search, onCommand }: PublicationControlsProps) {
-  const [open, setOpen] = useState(false);
+function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWork }: PublicationControlsProps) {
+  const [expanded, setOpen] = useState(false);
+  const open = fixedWork || expanded;
   const locale = getLocale();
   const searchSubjects = useMemo(() => search ?? publicationSubjectSearch(locale), [search, locale]);
   const selected = control.target;
@@ -373,26 +376,30 @@ function PublicationControlsVisit({ control, refresh, search, onCommand }: Publi
 
   return (
     <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-      <Button
-        ref={opener}
-        className="h-auto min-h-7 max-w-full whitespace-normal"
-        variant="outline"
-        aria-expanded={open}
-        onClick={() => {
-          if (open) {
-            focusRequest.current = null;
-            opener.current?.focus();
-          }
-          setOpen(!open);
-        }}
-      >
-        {m.realm_publication_curate()}
-      </Button>
+      {!fixedWork && (
+        <Button
+          ref={opener}
+          className="h-auto min-h-7 max-w-full whitespace-normal"
+          variant="outline"
+          aria-expanded={open}
+          onClick={() => {
+            if (open) {
+              focusRequest.current = null;
+              opener.current?.focus();
+            }
+            setOpen(!open);
+          }}
+        >
+          {m.realm_publication_curate()}
+        </Button>
+      )}
       {open ? (
         <div className="min-w-0 max-w-xl space-y-3">
-          <ContentItemHeading level={3} className="text-lg font-semibold">
-            {m.realm_publication_curate()}
-          </ContentItemHeading>
+          {!fixedWork && (
+            <ContentItemHeading level={3} className="text-lg font-semibold">
+              {m.realm_publication_curate()}
+            </ContentItemHeading>
+          )}
           <fieldset disabled={control.locked} className="min-w-0 space-y-3">
             {selected ? (
               <ContentItemFrame
@@ -449,35 +456,37 @@ function PublicationControlsVisit({ control, refresh, search, onCommand }: Publi
                     {m.realm_publication_confirm()}
                   </p>
                 </div>
-                <ListRowControl data-content-item-slot="actions" className="min-w-0">
-                  <Button
-                    className="h-auto min-h-7 max-w-full whitespace-normal"
-                    variant="ghost"
-                    onClick={(event) => {
-                      const scope = control.scope;
-                      const current = rendered.current;
-                      if (
-                        mounted.current &&
-                        current.open &&
-                        current.scope === scope &&
-                        current.targetId === selected.id &&
-                        document.activeElement === event.currentTarget
-                      ) {
-                        focusRequest.current = {
-                          scope,
-                          targetId: null,
-                          destination: 'picker',
-                          origin: event.currentTarget,
-                        };
-                      }
-                      control.choose(null);
-                    }}
-                  >
-                    {m.realm_publication_clear()}
-                  </Button>
-                </ListRowControl>
+                {!fixedWork && (
+                  <ListRowControl data-content-item-slot="actions" className="min-w-0">
+                    <Button
+                      className="h-auto min-h-7 max-w-full whitespace-normal"
+                      variant="ghost"
+                      onClick={(event) => {
+                        const scope = control.scope;
+                        const current = rendered.current;
+                        if (
+                          mounted.current &&
+                          current.open &&
+                          current.scope === scope &&
+                          current.targetId === selected.id &&
+                          document.activeElement === event.currentTarget
+                        ) {
+                          focusRequest.current = {
+                            scope,
+                            targetId: null,
+                            destination: 'picker',
+                            origin: event.currentTarget,
+                          };
+                        }
+                        control.choose(null);
+                      }}
+                    >
+                      {m.realm_publication_clear()}
+                    </Button>
+                  </ListRowControl>
+                )}
               </ContentItemFrame>
-            ) : (
+            ) : fixedWork ? null : (
               <div ref={picker}>
                 <EntityPicker
                   key={control.scope}
@@ -530,7 +539,10 @@ function PublicationControlsVisit({ control, refresh, search, onCommand }: Publi
                   </p>
                 ) : null}
                 <ListRowControl data-content-item-slot="actions" className="flex flex-wrap gap-2">
-                  {(['publish', 'withdraw', 'reject'] as const).map((action) => (
+                  {(fixedWork
+                    ? [preparation.current?.verdict === 'adopt' ? ('withdraw' as const) : ('publish' as const)]
+                    : (['publish', 'withdraw', 'reject'] as const)
+                  ).map((action) => (
                     <Button
                       key={action}
                       className="h-auto min-h-7 max-w-full whitespace-normal"
@@ -654,15 +666,17 @@ function PublicationControlsVisit({ control, refresh, search, onCommand }: Publi
                         {m.realm_publication_review()}
                       </Button>
                     </ListRowControl>
-                    <ListRowControl data-content-item-slot="actions">
-                      <Button
-                        className="h-auto min-h-7 max-w-full whitespace-normal"
-                        variant="outline"
-                        onClick={() => void refresh()}
-                      >
-                        {m.realm_shelf_restart()}
-                      </Button>
-                    </ListRowControl>
+                    {!fixedWork && (
+                      <ListRowControl data-content-item-slot="actions">
+                        <Button
+                          className="h-auto min-h-7 max-w-full whitespace-normal"
+                          variant="outline"
+                          onClick={() => void refresh()}
+                        >
+                          {m.realm_shelf_restart()}
+                        </Button>
+                      </ListRowControl>
+                    )}
                   </div>
                 </>
               ) : null}
