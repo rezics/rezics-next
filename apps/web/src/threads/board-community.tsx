@@ -11,6 +11,7 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Menu } from '@rezics/ui/menu';
 import { EllipsisIcon } from 'lucide-react';
+import { workbenchQueueHref, workbenchSearch } from '../moderation/workbench-queue/scope';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -212,6 +213,7 @@ export function BoardCommunity({
 }
 
 export function BoardCommunityMenu({ boardId, signedIn = false }: { boardId: string; signedIn?: boolean }) {
+  const locale = getLocale();
   return (
     <Menu
       title={m.board_more_actions()}
@@ -221,13 +223,13 @@ export function BoardCommunityMenu({ boardId, signedIn = false }: { boardId: str
         </Button>
       }
       entries={[
-        { type: 'link', label: m.board_threads_heading(), href: `/${getLocale()}/boards/${boardId}` },
+        { type: 'link', label: m.board_threads_heading(), href: `/${locale}/boards/${boardId}` },
         ...(signedIn
           ? [
               {
                 type: 'link' as const,
-                label: m.moderation_reports_heading(),
-                href: `/${getLocale()}/boards/${boardId}/moderation`,
+                label: m.moderation_workbench_heading(),
+                href: `/${locale}${workbenchQueueHref(workbenchSearch({ board: boardId }))}`,
               },
             ]
           : []),

@@ -277,7 +277,7 @@ test('the reports route is signed-in, noindex, private, and conceals refused rea
   expect(read).toContain('if (!authorization || !readerOrigin) throw notFound()');
 });
 
-test('the signed-in Board route delegates its localized moderation link to the actions menu', async () => {
+test('the signed-in Board route opens the localized workbench for that exact board', async () => {
   const boardRoute = await Bun.file(new URL('../src/routes/boards/$id.tsx', import.meta.url)).text();
   expect(boardRoute).toContain(
     "overflow={<BoardCommunityMenu boardId={id} signedIn={session.state === 'signed-in'} />}",
@@ -340,10 +340,15 @@ test('the signed-in Board route delegates its localized moderation link to the a
           await new Promise((resolve) => setTimeout(resolve, 0));
         });
         const links = [...browser.document.querySelectorAll('a[href]')];
-        expect(links.map((link) => link.getAttribute('href'))).toEqual([
-          `/fr/boards/${boardId}`,
-          ...(signedIn ? [`/fr/boards/${boardId}/moderation`] : []),
-        ]);
+        expect(links[0]?.getAttribute('href')).toBe(`/fr/boards/${boardId}`);
+        expect(links).toHaveLength(signedIn ? 2 : 1);
+        if (signedIn) {
+          const destination = new URL(links[1]!.getAttribute('href')!, browser.location.origin);
+          expect(destination.pathname).toBe('/fr/moderation/workbench');
+          expect(destination.searchParams.get('board')).toBe(boardId);
+          expect(destination.searchParams.get('queue')).toBe('reports');
+          expect(destination.searchParams.has('realm')).toBe(false);
+        }
       } finally {
         await act(async () => root.unmount());
       }
