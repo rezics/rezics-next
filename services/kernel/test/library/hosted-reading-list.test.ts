@@ -239,6 +239,9 @@ function projectHostedReadingPosition(occurrenceId: string, position: number) {
   };
 }
 
+// Given a signed-in reader saves exact chapter addresses across a published catalogue's history.
+// When the reader lists private checkpoints and opens a selected saved address.
+// Then the list is bounded and body-free, and opening keeps the saved history subject to current disclosure.
 test('owner checkpoint pages keep exact history, current disclosure and body-free metadata', async () => {
   const firstDocument = fromPlainText('Saved exact chapter');
   const secondDocument = fromPlainText('Second chapter');

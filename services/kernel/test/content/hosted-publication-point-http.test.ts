@@ -226,6 +226,9 @@ function fromPlainText(text: string): ReturnType<typeof createPlainText> {
   return document;
 }
 
+// Given a Book has ordered placements and explicit consent for a selected private source.
+// When the author publishes one chapter, replaces a specific published body, retries and tries a stale write.
+// Then new and old exact reads keep their correct bytes and order, replay is stable, and another Book cannot reuse the consent.
 test('native point HTTP publishes, replaces and reads only exact ordered Book selections', async () => {
   const publicA = await f.native.thread('published', fromPlainText('Public source A'));
   const publicB = await f.native.thread('published', fromPlainText('Public sibling B'));

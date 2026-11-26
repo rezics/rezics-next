@@ -24,6 +24,9 @@ type NavigationPage = Readonly<{
   nextCursor: string | null;
 }>;
 
+// Given the editor has a selected nested draft containing both chapters and non-chapter markers.
+// When the editor navigates in two directions and continues using the returned cursors.
+// Then the exact revision yields ordered chapter-only pages without duplicate entries and reports exhaustion at both ends.
 test('mounted chapter navigation pages exact nested snapshots in both directions', async () => {
   const catalogue = await f.native.thread();
   const path = `/v1/hostedCatalogues/${catalogue.firstPost.id}`;

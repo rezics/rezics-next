@@ -52,6 +52,9 @@ test('rejects malformed trees and cross-route selectors at HTTP boundaries and e
   expect(denied.status).toBe(403);
 });
 
+// Given an author edits a catalogue that already has a selected release.
+// When the author appends a root occurrence and retries the same command.
+// Then the original receipt replays and both the selected release and the replacement binding are unchanged.
 test('mounted root append admits owners, replays its anchor, and leaves the release and replacement bound intact', async () => {
   const catalogue = await f.native.thread();
   const catalogueRoute = routeOf(catalogue.firstPost.id);

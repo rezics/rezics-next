@@ -94,6 +94,9 @@ test('erasure after body hydration conceals exact resume and its acknowledged by
   expect(result.value).not.toHaveProperty('post');
 });
 
+// Given an author has an acknowledged private draft.
+// When the author lists it, resumes the exact body, saves and retries, then publishes.
+// Then the original save replays, a competing revision is refused, and only the author can resume until publication.
 test('acknowledged native draft returns privately, resumes exact bytes, conflicts, recovers and publishes once', async () => {
   const thread = await f.thread('draft');
   const post = thread.firstPost;

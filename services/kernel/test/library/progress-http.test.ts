@@ -537,6 +537,9 @@ test('owners start and record every mode, page units and changes, and publish an
   expect(sessions.map((item) => item.id)).toContain(reread.id);
 });
 
+// Given a reader has a private session with chapter and volume measures.
+// When the reader records each measure and tries old or repeated writes.
+// Then measures stay separate, replay keeps the original outcome, and a different account cannot read the session.
 test('owners keep chapter and volume measures independent in one session with revision and replay protection', async () => {
   const subjectId = await createSubject();
   const created = await start(subjectId, 'scalar_amount', 'chapter', {

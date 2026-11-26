@@ -42,6 +42,9 @@ async function cleanupStage(catalogueId: string, stageId: string) {
   throw new Error('The bounded language staging fixture did not finish cleanup');
 }
 
+// Given an author binds an alternate language to a draft chapter and obtains its exact source disclosure.
+// When the author publishes, changes the draft, and later revokes the source disclosure.
+// Then an anonymous reader receives the selected authorized language, retains exact old bytes until revocation, and can fall back without exposing revoked bytes.
 test('chapter languages freeze authored bodies, select preferred keys, preserve old exact links and obey source revocation', async () => {
   const book = await f.native.thread('published');
   const english = await f.native.thread('published', fromPlainText('The original English chapter.'));

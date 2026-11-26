@@ -276,6 +276,9 @@ test('Freeze emits once for the first input version and not for exact or fresh-k
   expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeFreeze + 1);
 });
 
+// Given a Book has an observed draft and selected publication.
+// When an author starts preparation and resumes its batches for whole and nested selections.
+// Then the complete candidate is private, and repeated steps reuse their original acknowledgement.
 test('mounted whole and nested selection builds complete private candidates with exact retry and resume', async () => {
   const book = await newBook(37);
   const startBody = {
@@ -737,6 +740,9 @@ test('selection progress exposes only its pinned binding and rejects new batches
   expect(await selectedRelease(releaseBook.catalogueId)).toBe(changedRelease.value.revisionId);
 });
 
+// Given an unpublished Book has more than one draft choice and already bound language bodies.
+// When an author prepares a first release for a selected root.
+// Then the prepared result carries only the requested placements and exact body alternatives.
 test('first publication prepares only the selected private root and its exact language bodies', async () => {
   const opening = await f.native.thread('draft');
   const english = fromPlainText('The lantern stayed lit until the ferry docked.');
