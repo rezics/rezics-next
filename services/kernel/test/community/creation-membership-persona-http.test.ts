@@ -83,7 +83,15 @@ test.serial('a delegated Realm administrator can edit only their Realm and canno
 
   // Given a real membership, joining alone does not authorize Realm settings changes.
   await json(await call('POST', membershipPath(managed), administrator), 202);
-  await driver.settle();
+  // Wait for this member's published state, not for unrelated maintenance queues to empty.
+  const memberPath = `/v1/realms/${managed.realmId}/members/me`;
+  const deadline = Date.now() + 30_000;
+  while (true) {
+    const membership = await json<{ state: string }>(await call('GET', memberPath, administrator));
+    if (membership.state === 'member') break;
+    if (Date.now() >= deadline) throw new Error(`Realm join did not become visible: ${membership.state}`);
+    await Bun.sleep(250);
+  }
   expect(await currentMember(managed, administrator)).toEqual([{ role: 'member' }]);
   await worker.stop();
   try {
