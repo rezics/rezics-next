@@ -2,6 +2,17 @@ import Stripe from 'stripe';
 import { stripeEvidenceMoneyUnit, type StripeMoneyProvenance } from './money.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { stripeTransport } from './stripe-transport.ts';
+import {
+  admitPaymentProfileProviderScope,
+  paymentProfileCustomerRequest,
+  paymentProfileCustomerResult,
+  paymentProfileSetupLocator,
+  paymentProfileSetupRequest,
+  paymentProfileSetupResult,
+  paymentProfileSetupSecret,
+  type PaymentProfileProviderScope,
+  type StripePaymentProfilePort,
+} from './payment-profile-provider.ts';
 import { assertCheckoutEvidence, assertTransactionBound, CheckoutMismatchError } from './settlement.ts';
 import {
   MAX_ORDER_TRANSACTIONS,
@@ -20,6 +31,8 @@ export type StripePortConfig = {
   apiKey: string;
   managedPayments: boolean;
   accountNamespace?: string;
+  /** Explicit private testing wiring only. Never read from server configuration. */
+  enableTestPaymentProfiles?: true;
   host?: string;
   port?: number;
   protocol?: 'http' | 'https';
@@ -148,7 +161,9 @@ function responseApiVersion(value: unknown): string | null {
   return typeof version === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.[a-z]+)?$/.test(version) ? version : null;
 }
 
-export function createStripePort(config: StripePortConfig): StripePort & StripeCheckoutLocatorPort {
+export function createStripePort(
+  config: StripePortConfig,
+): StripePort & StripeCheckoutLocatorPort & StripePaymentProfilePort {
   const timeoutMs = config.timeoutMs ?? 20_000;
   const retries = config.maxNetworkRetries ?? 2;
   if (
@@ -202,8 +217,57 @@ export function createStripePort(config: StripePortConfig): StripePort & StripeC
   }
 
   const managedPayments = config.managedPayments;
+  function admitPaymentProfile(scope: PaymentProfileProviderScope) {
+    try {
+      admitPaymentProfileProviderScope(
+        {
+          ...(config.accountNamespace === undefined ? {} : { namespace: config.accountNamespace }),
+          testOnly: config.enableTestPaymentProfiles === true && /^sk_test_[A-Za-z0-9_]+$/.test(config.apiKey),
+          managedPayments,
+        },
+        scope,
+      );
+    } catch {
+      throw new StripeUnavailableError('Stripe payment profile is not available');
+    }
+  }
   return {
     managedPayments,
+    async createPaymentProfileCustomer(scope) {
+      admitPaymentProfile(scope);
+      const { params, idempotencyKey } = paymentProfileCustomerRequest(scope, config.clock());
+      return call(1, { params, idempotencyKey }, async (stripe) =>
+        paymentProfileCustomerResult(scope, await stripe.customers.create(params, { idempotencyKey })),
+      );
+    },
+    async createPaymentProfileSetup(input) {
+      admitPaymentProfile(input);
+      const { params, idempotencyKey } = paymentProfileSetupRequest(input, config.clock());
+      return call(1, { params, idempotencyKey }, async (stripe) => {
+        const setup = await stripe.setupIntents.create(params, { idempotencyKey });
+        const setupIntentId = paymentProfileSetupResult(input, setup);
+        return { setupIntentId, clientSecret: paymentProfileSetupSecret(setupIntentId, setup.client_secret) };
+      });
+    },
+    async observePaymentProfileSetup(input) {
+      admitPaymentProfile(input);
+      const id = paymentProfileSetupLocator(input);
+      return call(1, { id }, async (stripe) => {
+        const setup = await stripe.setupIntents.retrieve(id);
+        const setupIntentId = paymentProfileSetupResult(input, setup);
+        if (setupIntentId !== id)
+          throw new StripeUnavailableError('Stripe payment profile setup evidence is unavailable');
+        const status = known(setup.status, [
+          'succeeded',
+          'canceled',
+          'requires_payment_method',
+          'requires_confirmation',
+          'requires_action',
+          'processing',
+        ]);
+        return { setupIntentId, status: status === 'succeeded' || status === 'canceled' ? status : 'pending' };
+      });
+    },
     createCheckoutSession(request, idempotencyKey) {
       return call(1, { request, idempotencyKey }, async (stripe) => {
         // https://docs.stripe.com/api/checkout/sessions/create: inline price_data, one item, order correlation.
