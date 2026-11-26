@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SpaceFollowSection } from '../src/community/space-follow-section';
+import { m } from '../src/paraglide/messages.js';
 
 const Follow = ({ targetId }: { targetId: string }) => <span data-follow-target={targetId} />;
 const common = {
@@ -16,6 +17,7 @@ test('the Realm presentation describes the carrying Space follow and its filtere
   expect(html).toContain('data-follow-target="native-space-id"');
   expect(html).not.toContain('data-follow-target="native-realm-id"');
   expect(html).toContain('/en/library/following?kind=space');
+  expect(html).toContain(m.shell_manage_following());
   expect(html).toMatch(/aria-describedby="([^"]+)".*?<p id="\1"/s);
 });
 

@@ -51,7 +51,7 @@ export function SpaceFollowSection({
           href={`/${encodeURIComponent(locale)}/library/following?kind=space`}
           className="inline-flex min-h-11 max-w-full items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground sm:min-h-9"
         >
-          {m.library_following()}
+          {m.shell_manage_following()}
         </a>
       ) : null}
     </section>
