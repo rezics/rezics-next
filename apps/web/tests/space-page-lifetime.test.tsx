@@ -224,12 +224,15 @@ mock.module('../src/community/space-actions', () => ({
 markMemory('before-product-imports');
 const actualMembership = await import('../src/community/realm-membership');
 const actualHeader = await import('../src/community/realm-home-header');
+// Capture the component values before mock.module replaces their live exports.
+const realMembership = actualMembership.RealmMembership;
+const realHeader = actualHeader.RealmHomeHeader;
 mock.module('../src/accounts/resource-access/link', () => ({ ResourceAccessLink: () => null }));
 mock.module('../src/library/follow-target-control', () => ({ FollowTargetControl: () => null }));
 mock.module('../src/community/realm-membership', () => ({
   ...actualMembership,
-  RealmMembership: (props: Parameters<typeof actualMembership.RealmMembership>[0]) => {
-    if (!showMembershipHarness) return createElement(actualMembership.RealmMembership, props);
+  RealmMembership: (props: Parameters<typeof realMembership>[0]) => {
+    if (!showMembershipHarness) return createElement(realMembership, props);
     return createElement(
       'button',
       {
@@ -258,10 +261,8 @@ mock.module('../src/community/realm-claim-panel', () => ({ RealmClaimPanel: () =
 mock.module('../src/community/container-lifecycle-controls', () => ({ ContainerLifecyclePanel: () => null }));
 mock.module('../src/community/realm-home-header', () => ({
   ...actualHeader,
-  RealmHomeHeader: (props: Parameters<typeof actualHeader.RealmHomeHeader>[0]) =>
-    showMembershipHarness
-      ? createElement('header', null, props.participation)
-      : createElement(actualHeader.RealmHomeHeader, props),
+  RealmHomeHeader: (props: Parameters<typeof realHeader>[0]) =>
+    showMembershipHarness ? createElement('header', null, props.participation) : createElement(realHeader, props),
 }));
 
 const { createRoot } = await import('react-dom/client');
