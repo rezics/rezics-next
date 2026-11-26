@@ -85,6 +85,9 @@ async function moderate(target: string, action: 'hide' | 'restore') {
   );
 }
 
+// Given: a Work with a stored zero vote in the authenticated reader's inventory.
+// When: follow the returned action to replace the vote, replay it after dropping the first response, then clear it.
+// Then: use the exact revision and receipt; neither current inventory nor replay resurrects a cleared vote.
 test('My ratings returns the current native vote and uses its original command for change, replay and clear', async () => {
   const target = await fixture.createSubject({
     type: 'schema:Book',

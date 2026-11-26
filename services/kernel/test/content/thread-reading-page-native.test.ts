@@ -22,6 +22,9 @@ beforeEach(async () => {
   await f.setTime(Date.now() + ++window * 60_000);
 });
 
+// Given: a published thread and 22 replies with exact revisions.
+// When: read and continue as guest, compare signed-in controls, then apply a native takedown.
+// Then: retain exact revision keys and conceal the moderated thread as missing.
 test('mounted personas retain exact opening/reply revisions, cursor, guest controls and concealment', async () => {
   const thread = await f.thread();
   const posts: Array<{ id: string; revisionId: string }> = [];

@@ -160,6 +160,9 @@ test("a vote put or delete that changes the vote answers its command's session c
   }
 });
 
+// Given: an accepted native vote and its original key.
+// When: replay the command and submit an unchanged value.
+// Then: return the same receipt on replay and create no session component for the no-op.
 test('a replayed vote command answers the same body and component, and a no-op put records no component', async () => {
   const subjectId = await subject();
   const path = `/v1/subjects/${subjectId}/ratings/00000000-0000-7000-8000-000000000001/vote`;

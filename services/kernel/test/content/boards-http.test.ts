@@ -136,6 +136,9 @@ async function invalid(url: string, token?: string) {
   expect(result.response.headers.get(SESSION_HEADER)).toBeNull();
 }
 
+// Given: a published empty Board.
+// When: read Board metadata and its thread window without a session.
+// Then: return the native envelopes; reject out-of-range limits and unknown sorts.
 test('board metadata and listing mount once with the actual read action and plural envelope', async () => {
   const operation = openApiDocument(app).paths['/v1/boards/{id}/threads']?.get;
   expect(operation?.operationId).toBe('board_threads.list');
@@ -166,6 +169,9 @@ test('board metadata and listing mount once with the actual read action and plur
     await invalid(path(id, values));
 });
 
+// Given: three threads tied on the primary sort key.
+// When: read a one-item page, insert a newer thread, then continue the old cursor.
+// Then: advance without repeating rows; the oldest sort reverses both ordering keys.
 test('keyset ties reverse both keys and newer insertion cannot repeat an existing entry', async () => {
   const id = await board();
   const records = await Promise.all([thread(id), thread(id), thread(id)]);
@@ -181,6 +187,9 @@ test('keyset ties reverse both keys and newer insertion cannot repeat an existin
   expect(oldest.body.threads.map((r: { id: string }) => r.id)).toEqual(ascending);
 });
 
+// Given: a query-bound continuation from a published Board.
+// When: reuse it with other query, Board, viewer, clock or sort inputs.
+// Then: reject changed bindings without returning a different window.
 test('signed cursors bind board normalized query sort verified viewer epoch and trusted expiry clock', async () => {
   const id = await board();
   await thread(id);
@@ -235,6 +244,9 @@ test('signed cursors bind board normalized query sort verified viewer epoch and 
   await invalid(path(id, { cursor: stale, query: 'searchable' }));
 });
 
+// Given: a thread projection that can be paused.
+// When: read projected candidates after changing native thread or Board disclosure.
+// Then: omit currently concealed rows rather than trusting the projection.
 test('every returned candidate passes current thread root and board disclosure while projection is paused', async () => {
   const id = await board();
   const f = await thread(id);
@@ -287,6 +299,9 @@ test('hidden board and unknown board give identical404 without content or sessio
   }
 });
 
+// Given: a full raw Board window containing only hidden candidates.
+// When: continue using the server-signed cursor.
+// Then: advance from the last scanned key to exhaustion despite empty public results.
 test('entire hidden candidate page makes bounded progress from the last scanned key until exhaustion', async () => {
   const id = await board();
   for (let i = 0; i < 201; i++) {

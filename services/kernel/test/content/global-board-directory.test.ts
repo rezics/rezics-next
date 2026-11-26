@@ -58,6 +58,9 @@ afterAll(async () => {
   await world?.close();
 });
 
+// Given: published Global boards with different purposes, including an empty board.
+// When: anonymous and governance readers page a selected purpose.
+// Then: return the true matching boards and an exact signed continuation.
 test('anonymous and governance readers discover actual empty Global boards by purpose with signed continuation', async () => {
   const operation = openApiDocument(world.kernel).paths?.['/v1/boards']?.get;
   expect(operation).toMatchObject({ 'x-exposure': 'public', 'x-action': 'board:read' });

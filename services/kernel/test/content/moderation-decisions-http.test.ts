@@ -162,6 +162,9 @@ describe('moderation decisions through HTTP and committed effects', () => {
       await effect!.run(event);
     }
   }
+  // Given: a moderator with exact target authority.
+  // When: take down a thread or post and replay the same command.
+  // Then: retain one decision with canonical reason, decider and time; replay adds no effect.
   test('each thread or post takedown stores one decision with its statement, decider and time, and a replay stores no second', async () => {
     for (const kind of ['thread', 'post'] as const) {
       const { id, key, path, result } = await decide(kind);
@@ -185,6 +188,9 @@ describe('moderation decisions through HTTP and committed effects', () => {
       expect(routeOf(rows[0].decision_id)).toBe(routeOf(id));
     }
   });
+  // Given: an authored target and a stored moderation decision.
+  // When: deliver and retrieve the decision after applying reader preferences.
+  // Then: only the affected author sees the decision and appeal deadline.
   test("the target's author is sent the decision whatever their preferences and reads it with its appeal deadline, and anyone else gets 404", async () => {
     await db.admin.query(
       `INSERT INTO access.account_preferences (route,account_id,spoiler_level,suitability,version,notifications)
@@ -258,6 +264,9 @@ describe('moderation decisions through HTTP and committed effects', () => {
     const operation = openApiDocument(app).paths?.['/v1/moderation-decisions/{id}']?.get;
     expect(operation?.operationId).toBe('moderation_decision.get');
   });
+  // Given: a populated Board moderation history with a protected target.
+  // When: page exact decisions and revoke access before another read.
+  // Then: preserve cursor selection and skip the now-concealed target.
   test('board history pages exact decisions, binds selection, and skips a protected target after permission loss', async () => {
     const historyBoard = newId(0x4321);
     await db.admin.query(
@@ -364,6 +373,9 @@ describe('moderation decisions through HTTP and committed effects', () => {
       ]);
     }
   });
+  // Given: three sizes of per-target decision history.
+  // When: run native point writes and reads against each size.
+  // Then: check the declared growth bound rather than treating wall-clock variance as a result.
   test('moderation decision writes and reads stay constant as decisions per target grow', async () => {
     for (const operation of ['takedown', 'read'] as const) {
       const { id } = await decide();

@@ -140,6 +140,9 @@ async function snapshot() {
   }
 }
 
+// Given: a moderator with native authoring authority.
+// When: publish an opening, append a post and nested replies, then revise the post.
+// Then: retain exact ancestry, canonical content and immutable old revisions.
 test('a moderator authors a thread, post, nested reply and revision like any author with canonical bytes and digests', async () => {
   const [a, b, c] = fixture.subjectIds;
   const firstInput = input('Moderator opening', 'CC-BY-4.0', [a!]);
@@ -214,6 +217,9 @@ test('a moderator authors a thread, post, nested reply and revision like any aut
   ).toEqual([post.revisionId, edited.revisionId].sort());
 });
 
+// Given: a published thread and anonymous or suspended callers.
+// When: attempt post, reply or takedown operations without the required authority.
+// Then: refuse the writes without changing native state.
 test('anonymous and suspended callers cannot post or reply and anonymous cannot take down, changing nothing', async () => {
   const thread = success(
     await driver.create(

@@ -179,6 +179,9 @@ test('rating question and own vote routes are mounted once with their declared a
     }
 });
 
+// Given: a Work rating question and an authorized voter.
+// When: reject malformed writes, then PUT, read, replace, replay and DELETE the vote.
+// Then: require integer units and an idempotency key; preserve exact replay and a clear tombstone.
 test('votes use strict integer JSON, require idempotency keys, and can be read or tombstoned by their owner', async () => {
   const subjectId = await subject();
   const base = `/v1/subjects/${subjectId}/ratings/00000000-0000-7000-8000-000000000001/vote`;
@@ -214,6 +217,9 @@ test('votes use strict integer JSON, require idempotency keys, and can be read o
   expect(tombstone.rows).toEqual([{ units: null, revision: 3 }]);
 });
 
+// Given: two authenticated accounts rating the same Work/question.
+// When: read using each account after independent writes.
+// Then: return only that account’s current vote or 404 before it has voted.
 test('a vote read always belongs to the authenticated account', async () => {
   const subjectId = await subject();
   const base = `/v1/subjects/${subjectId}/ratings/00000000-0000-7000-8000-000000000001/vote`;
@@ -234,6 +240,9 @@ test('rating question reads return the stored label, grain, and integer unit sca
   });
 });
 
+// Given: a non-standard question without its required atomic guard.
+// When: submit matching question evidence twice with the same vote key.
+// Then: both attempts return retryable guard unavailability and store no vote.
 test('a non-standard question observation answers 503 atomic_guard_unavailable and retries the original command', async () => {
   const subjectId = await subject();
   const extraQuestion = newId(0x2201);
