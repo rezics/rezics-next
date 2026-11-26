@@ -26,6 +26,7 @@ the actor and starting state, the operation at the real boundary, and the expect
 Do not restate individual assertions in prose. Choose an exact scenario selector and capture its fixture source
 and revision in the owning capability inventory. Mark missing scenarios explicitly instead of treating a route
 or OpenAPI entry as covered.
+Use the [native journey map](native-journey-map.md) to start from existing runnable boundaries and their gaps.
 
 For example, joining a Realm does not grant settings authority. A delegated administrator updates that Realm,
 not a different one. Revoking the grant denies a new edit and an exact-key replay of an earlier edit. The valid
