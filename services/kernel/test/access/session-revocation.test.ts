@@ -212,6 +212,8 @@ afterAll(async () => {
   }
 });
 
+// Native workflow scenario: the account owner approves revocation through its signed session.
+// Observe the advanced epoch and committed receipt before Auth drains sessions, not just a terminal response.
 test("revoking a person's sessions commits the Access epoch fence and its durable receipt before Auth revokes anything", async () => {
   const subject = await person('revoke_order');
   const before = await fenceState(subject.accountId);
@@ -369,6 +371,8 @@ test('a replay revokes nothing twice', async () => {
   expect(await receipts(own.accountId)).toEqual({ command: 1, fences: 1 });
 });
 
+// Native authority matrix: compare the account owner and platform governor with an unrelated actor
+// and with organization-level owner/manager roles. Membership does not confer global session control.
 test('the subject itself and platform governance may revoke and nobody else may', async () => {
   const subject = await person('revoke_authority');
   const stranger = await person('revoke_stranger');

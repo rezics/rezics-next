@@ -221,6 +221,8 @@ async function upload(person: Person, stage: 'reserved' | 'uploaded' | 'availabl
   return id;
 }
 
+// API scenario: the owner updates its profile; anonymous, owner and another reader see only
+// the public profile. The private PATCH result remains no-store; batched identity has a smaller wire shape.
 test('an account edits its display name biography links and avatar and chooses its public views with one PATCH and the public profile read by handle then returns the new values', async () => {
   avatar = await upload(owner);
   const result = await patch(owner, {
@@ -285,6 +287,8 @@ test("the operator of an automated account edits that account's profile", async 
   expect((await patch(bot, { displayName: 'Intruder' }, owner.bearer)).status).toBe(403);
 });
 
+// API scenario: an authenticated non-owner and an anonymous caller try the same profile mutation.
+// Count rejection as correct only when the account state also remains unchanged.
 test("another account and an anonymous request change nothing and are refused as today's account commands refuse them", async () => {
   const before = await profile(owner);
   for (const [bearer, status, code] of [

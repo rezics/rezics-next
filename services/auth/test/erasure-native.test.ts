@@ -17,6 +17,8 @@ async function eventually(probe: () => Promise<boolean>, timeout = 30_000) {
   }
 }
 
+// Native workflow scenario: delete one person's Auth data without deleting the surviving person's
+// related records. Exercise separate Auth/Kernel stores, interrupted progress, and the original consent cutoff.
 test('existing deletion caller drains real Auth stores before user deletion; default host resumes native progress and preserves the original consent cutoff without custody or ACK fabrication', async () => {
   const f = await nativeFixture();
   try {

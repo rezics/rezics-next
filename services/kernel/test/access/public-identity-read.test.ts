@@ -271,6 +271,8 @@ test('the public batch returns visible identities in first-request order and hid
   ]);
 });
 
+// API scenario: a public reader batches human, organization, automated and erased IDs.
+// Assert the exact disclosure fields, including removal of a deleted automated account's operator.
 test('the public identity names no private field for any kind and hides the operator of a deleted account', async () => {
   const { body } = await request(
     identities([
@@ -309,6 +311,8 @@ test('the public identity names no private field for any kind and hides the oper
   ]);
 });
 
+// Performance scenario: point and batch requests for erased identities stop at the account row.
+// An empty/minimized response alone is not evidence that private metadata was not fetched.
 test('deleted actor and organization point and batch reads stop at the account row', async () => {
   const expected: PublicIdentity[] = [
     { id: identity.deletedOrganization, kind: 'organization', state: 'deleted' },

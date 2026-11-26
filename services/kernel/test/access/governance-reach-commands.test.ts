@@ -122,6 +122,9 @@ async function reachFor(transactionId: string) {
   ).rows;
 }
 
+// API scenario: a platform governor takes down or erases cross-route content without a direct resource grant.
+// Require governance evidence on the exact committed receipt; compare replay, downstream failure,
+// unprivileged denial and successful local moderation without platform-governance attribution.
 test.serial('mounted commands commit governance reach only with their successful receipt transaction', async () => {
   const pool = system.database.pool;
   const governanceId = (

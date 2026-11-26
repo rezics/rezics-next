@@ -196,6 +196,8 @@ async function seed(prefix: string, database: GrowthDatabase, scale: number, pre
     await database.admin.query(`VACUUM (ANALYZE) ${table}`);
 }
 
+// Performance scenario: a signed website client rotates a valid token through Auth; carry forward
+// the returned token, not a replay. Measure real Auth storage as history grows; the Access boundary is a fixture.
 test('checkGrowth keeps website refresh rotation constant as family history and unrelated tokens grow', async () => {
   const report = await checkGrowth(db, {
     name: 'website refresh rotation',
@@ -221,6 +223,8 @@ test('checkGrowth keeps website refresh rotation constant as family history and 
   console.info('Website refresh rotation growth:', JSON.stringify(report.samples));
 }, 180000);
 
+// Performance scenario: a signed website client submits a token consumed by one prior rotation.
+// Denial counts only with a revoked family row. Prepare a fresh family state per scale.
 test('checkGrowth keeps website refresh replay revocation constant without walking family history', async () => {
   let replayed = '';
   const report = await checkGrowth(db, {
