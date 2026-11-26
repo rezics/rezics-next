@@ -65,6 +65,30 @@ the original Library, labels, profiles, dynamic Collection and shelf outcomes, n
 custody and growth requirements. Signed fixtures require no live Stripe calls. Private provider/account setup is an
 external condition, never a substitute for deterministic acceptance.
 
+### Private consumer capability verification
+
+[Private consumer scope](../commerce.md#private-consumer-commerce) is an explicitly requested follow-on to the
+closed first-public scope above. Verify the backend through its actual Kernel API or owning native worker. A REZICS
+frontend, browser, screenshots, live Stripe account, and real charges are not prerequisites for that proof.
+Use the repository's Bun runner, isolated migrated PostgreSQL, native Auth/Access and production worker, with
+the deterministic Stripe boundary (including signature, retry and reordering cases). Test method names and
+fixture comments may identify the user scenario; assertions prove its effects and prohibitions.
+
+| Job | Native acceptance scenario |
+| --- | --- |
+| Reuse one payment account | An admitted buyer adds and removes a method through provider evidence, reuses it across two independent sellers, and elects to pay once without saving. Same-email accounts, different modes or namespaces, retired consent and stale replay do not attach the method. |
+| Buy and read a Work, including Early Access | Creator chooses a price; admitted buyer accepts exact terms, signed payment settles once, and current protected reads admit two separately published languages and a later chapter without a second charge. An unrelated chapter, revoked translation assignment, or foreign account cannot use the entitlement. |
+| Apply existing chapter payments | Two concurrent quotes cannot consume the same principal; a refunded or disputed source, different currency/unit and another account cannot fund the upgrade. A zero residual uses an idempotent native acquisition, not a pretend provider receipt. |
+| Prepay support or subscribe separately | Signed payment starts exactly one 30-day, 90-day or one-year term and access ends at its stated deadline without another provider call. Renewal requires a separate subscription and consent; canceling or expiring that subscription cannot remove a purchased Work. |
+| Keep private capabilities private | Anonymous, ordinary signed-in, wrong-owner and revoked callers see neither protected bodies nor private order or payment data. Denied commands and closed provider ingress write no orders, ledger entries, entitlements or outbox effects. |
+
+Run the existing prior-scope closed-default and captured-edition API baselines with
+`bun run --cwd services/kernel check --tests-only test/commerce/exposure.test.ts test/commerce/paid-content-journey.test.ts test/economy/access-fence.test.ts`.
+These tests inspect existing purchase and wallet behavior; they do not certify the new Work/support/payment-account
+journeys. The new standalone rule files provide narrower deterministic evidence until native producers, persistence,
+routes and consumers exist. Record the tested revision, boundary and result rather than inferring acceptance from
+the presence of a spec, module, or frontend.
+
 Cover buyers including refunded buyers, same-route other buyers, creators and other creators, anonymous,
 suspended/terminal and repair operators through real native Auth/Access/Kernel/DBOS boundaries and actual provider
 adapter requests. Pages use real APIs, recorded responses, Web review and screenshots. No local check alone proves
