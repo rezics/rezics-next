@@ -4,6 +4,7 @@ import { sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
+import { SpaceFollowSection } from './space-follow-section';
 import { RealmCommunityBoards } from './realm-community/boards';
 import { CommunitySectionNavigation } from './realm-community/navigation';
 import { RealmBansPanel } from './realm-bans-panel';
@@ -636,20 +637,15 @@ function SpaceHome({
   const coverSrc = application.coverSrc;
   const participation = !spaceRemoved ? (
     <div className="flex min-w-0 flex-col items-stretch gap-5 sm:flex-row sm:flex-wrap sm:items-start">
-      <section aria-label={m.space_follow_label()} className="min-w-0 space-y-2">
-        <p className="text-sm font-medium text-muted-foreground">{m.space_follow_label()}</p>
-        {signedOut ? (
-          <Button
-            nativeButton={false}
-            variant="outline"
-            render={<a href={`/auth/sign-in?return_to=${encodeURIComponent(readingReturn)}`} />}
-          >
-            {m.library_follow()}
-          </Button>
-        ) : (
-          <FollowTargetControl targetId={page.space.id} />
-        )}
-      </section>
+      <SpaceFollowSection
+        targetId={page.space.id}
+        Follow={FollowTargetControl}
+        returnTo={readingReturn}
+        locale={locale}
+        signedOut={signedOut}
+        canManage={viewer !== null}
+        showsRealm={Boolean(showCommunity)}
+      />
       {page.realm && !realmRemoved && (nativeObservation ? true : readable && !frozen) ? (
         <RealmMembership
           realm={page.realm}
