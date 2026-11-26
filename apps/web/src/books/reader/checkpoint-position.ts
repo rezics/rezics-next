@@ -142,10 +142,18 @@ export function createCheckpointPosition(
       )
         return;
       const { blockId } = checkpoint.address.documentPosition;
-      // Attribute comparison avoids selector interpolation of an external block ID.
-      const anchor = [...body.querySelectorAll<HTMLElement>('[data-block-id]')].find(
-        (element) => element.getAttribute('data-block-id') === blockId,
-      );
+      // Look up the exact block within the admitted article without collecting every anchor.
+      const css = body.ownerDocument.defaultView?.CSS;
+      let anchor: HTMLElement | null = null;
+      if (typeof css?.escape === 'function' && !blockId.includes('\0')) {
+        anchor = body.querySelector<HTMLElement>(`[data-block-id="${css.escape(blockId)}"]`);
+      } else {
+        for (const element of body.querySelectorAll<HTMLElement>('[data-block-id]')) {
+          if (element.getAttribute('data-block-id') !== blockId) continue;
+          anchor = element;
+          break;
+        }
+      }
       if (!anchor) return;
       const viewport = body.ownerDocument.defaultView!;
       frame = viewport.requestAnimationFrame(() => {
