@@ -119,6 +119,7 @@ export function RatingControlView({
   returnTo,
   state,
   pending,
+  recovering = false,
   failure,
   onSet,
   onClear,
@@ -133,6 +134,7 @@ export function RatingControlView({
   returnTo: string;
   state: RatingControlState;
   pending: boolean;
+  recovering?: boolean;
   failure: string | null;
   onSet: (units: number) => void;
   onClear: () => void;
@@ -195,6 +197,7 @@ export function RatingControlView({
     );
 
   const value = hideValue ? null : draft;
+  const locked = pending || recovering;
   const scale = question.scale;
   const sliderValue =
     value ?? scale.min + Math.floor((scale.max - scale.min) / scale.displayStep / 2) * scale.displayStep;
@@ -205,11 +208,11 @@ export function RatingControlView({
       : `${displayNumber.value(units)} / ${displayNumber.max}`;
   const valueText = display(value);
   const clearOnKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Home' && !pending && event.target instanceof HTMLInputElement && event.target.type === 'range') {
+    if (event.key === 'Home' && !locked && event.target instanceof HTMLInputElement && event.target.type === 'range') {
       editing.current = true;
       setDraft(scale.min);
     }
-    if ((event.key === 'Delete' || event.key === 'Backspace') && !pending && state.units !== null) {
+    if ((event.key === 'Delete' || event.key === 'Backspace') && !locked && state.units !== null) {
       event.preventDefault();
       editing.current = false;
       setDraft(null);
@@ -234,7 +237,7 @@ export function RatingControlView({
             method="post"
             onSubmit={(event) => {
               event.preventDefault();
-              if (pending || value === null || value === state.units) return;
+              if (locked || value === null || value === state.units) return;
               editing.current = false;
               onSet(value);
             }}
@@ -259,8 +262,8 @@ export function RatingControlView({
         </div>
         <Slider.Root
           data-slot="slider"
-          disabled={nativeFallback && pending}
-          aria-disabled={pending}
+          disabled={nativeFallback && locked}
+          aria-disabled={locked}
           locale={locale}
           name="units"
           thumbAlignment="edge"
@@ -268,7 +271,7 @@ export function RatingControlView({
           min={question.scale.min}
           onValueChange={(next) => {
             const units = Array.isArray(next) ? next[0] : next;
-            if (!pending && typeof units === 'number') {
+            if (!locked && typeof units === 'number') {
               editing.current = true;
               setDraft(
                 Math.min(
@@ -306,11 +309,11 @@ export function RatingControlView({
         <div className="flex flex-wrap gap-5">
           <Button
             className={actionClassName}
-            disabled={nativeFallback && (pending || value === null || value === state.units)}
-            aria-disabled={pending || value === null || value === state.units}
+            disabled={nativeFallback && (locked || value === null || value === state.units)}
+            aria-disabled={locked || value === null || value === state.units}
             onClick={() => {
               editing.current = false;
-              if (!pending && value !== null && value !== state.units) onSet(value);
+              if (!locked && value !== null && value !== state.units) onSet(value);
             }}
             type="button"
           >
@@ -318,10 +321,10 @@ export function RatingControlView({
           </Button>
           <Button
             className={actionClassName}
-            disabled={nativeFallback && (pending || state.units === null)}
-            aria-disabled={pending || state.units === null}
+            disabled={nativeFallback && (locked || state.units === null)}
+            aria-disabled={locked || state.units === null}
             onClick={() => {
-              if (pending || state.units === null) return;
+              if (locked || state.units === null) return;
               editing.current = false;
               setDraft(null);
               onClear();
@@ -615,7 +618,8 @@ function MountedSubjectRatingControl({
               : { kind: 'ready', units: own.units };
 
   const change = (units: number | null) => {
-    if (!binding?.isCurrent() || !mounted.current || activePending.current) return;
+    // Resolve the original command before a new rating can replace its recovery receipt.
+    if (!binding?.isCurrent() || !mounted.current || activePending.current || retryable) return;
     const command = personalScoreWriteCommand(null, units);
     const expectedCredential = queryClient.getQueryData<BrowserSession>(sessionQueryKey)?.csrfToken ?? '';
     const request = boundRatingCommand(subjectId, units, binding, question, command.key, expectedCredential);
@@ -723,6 +727,7 @@ function MountedSubjectRatingControl({
         onSet={change}
         pending={pending || reading.kind === 'loading'}
         preserveDraft={retryable}
+        recovering={original !== null}
         returnTo={returnTo}
         state={state}
         subjectId={subjectId}

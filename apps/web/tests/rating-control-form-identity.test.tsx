@@ -155,6 +155,7 @@ test('composed rating controls label and submit their own question, value and re
       }),
     };
     const commands: RatingWriteInput[] = [];
+    let outcome: 'uncertain' | 'successful' = 'uncertain';
     const renderRecovery = async (
       question = questions[0]!,
       own: SubjectOwnRating = { reader: 'reader', kind: 'ready', units: 10 },
@@ -174,7 +175,7 @@ test('composed rating controls label and submit their own question, value and re
               binding={lease}
               write={async (input) => {
                 commands.push(input);
-                return 'uncertain';
+                return outcome;
               }}
             />
           </QueryClientProvider>,
@@ -190,6 +191,18 @@ test('composed rating controls label and submit their own question, value and re
       question: { id: questions[0]!.id, revision: 1, meaning: 'Your rating' },
     });
     expect(Object.isFrozen(commands[0])).toBe(true);
+    const lockedForm = host.querySelector('form')!;
+    const lockedSlider = lockedForm.querySelector<HTMLInputElement>('input[type="range"]')!;
+    const lockedButtons = [...lockedForm.querySelectorAll<HTMLButtonElement>('button')];
+    expect(lockedSlider.disabled).toBe(true);
+    expect(lockedButtons).toHaveLength(2);
+    expect(lockedButtons.every((button) => button.disabled)).toBe(true);
+    await act(async () => {
+      lockedSlider.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+      lockedButtons[1]!.click();
+      lockedForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(commands).toHaveLength(1);
     const unavailable = { reader: 'reader', kind: 'unavailable' } as const;
     await renderRecovery({ ...questions[0]!, revision: 2, scale: questions[1]!.scale }, unavailable);
     expect(host.textContent).toContain(m.subject_rating_control_unavailable({}, { locale: 'en' }));
@@ -211,6 +224,14 @@ test('composed rating controls label and submit their own question, value and re
     expect(host.textContent).toContain(m.subject_rating_control_read_separate({}, { locale: 'en' }));
     expect(commands).toHaveLength(2);
     read.mockRestore();
+    await renderRecovery();
+    outcome = 'successful';
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="rating-recovery"] button')!.click());
+    expect(commands).toHaveLength(3);
+    expect(commands[2]).toBe(commands[0]);
+    expect(host.querySelector('[data-slot="rating-recovery"]')).toBeNull();
+    expect(host.querySelector<HTMLInputElement>('form input[type="range"]')?.disabled).toBe(false);
+    outcome = 'uncertain';
     await renderRecovery(questions[0]!, undefined, { ...binding });
     expect(host.querySelector('[data-slot="rating-recovery"]')).toBeNull();
     expect(host.querySelector('form')!.getAttribute('action')).toBe('/en/original#rating');
