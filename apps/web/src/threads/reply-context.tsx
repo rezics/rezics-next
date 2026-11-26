@@ -182,7 +182,7 @@ export function ReplyContext({
           nativeButton={false}
           variant="link"
           size="sm"
-          className="h-auto min-h-6 max-w-full whitespace-normal"
+          className="h-auto min-h-11 sm:min-h-8 max-w-full whitespace-normal"
           render={<a href={navigation.exactHref(parentId)} />}
         >
           {m.thread_branch_parent_destination()}
@@ -208,7 +208,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
         type="button"
         variant="ghost"
         size="sm"
-        className="h-auto min-h-6 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
+        className="h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
         aria-expanded={open}
         aria-controls={regionId}
         onClick={() => reader.toggle(parentId)}
@@ -230,7 +230,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto min-h-6 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
+                className="h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
                 onClick={() => void reader.load(parentId)}
               >
                 {m.exact_revision_retry()}
@@ -268,7 +268,7 @@ export function ReplyButton({ disabled, onReply }: { disabled: boolean; onReply:
       type="button"
       variant="ghost"
       size="sm"
-      className="h-auto min-h-6 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
+      className="h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
       disabled={disabled}
       onClick={onReply}
     >

@@ -22,7 +22,7 @@ import {
 } from './conversation-page-model';
 
 const controlClass =
-  'h-auto min-h-7 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]';
+  'h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]';
 
 type ParentNavigation = { exactHref: (parentId: string) => string };
 const ParentNavigationContext = createContext<ParentNavigation | undefined>(undefined);
@@ -247,10 +247,7 @@ export function ConversationBranches({
                       {m.conversation_opening()}
                     </span>
                   ) : null}
-                  <a
-                    href={`#${row.anchorId}`}
-                    className={cn(controlClass, 'inline-flex min-h-6 items-center hover:underline')}
-                  >
+                  <a href={`#${row.anchorId}`} className={cn(controlClass, 'inline-flex items-center hover:underline')}>
                     {m.thread_branch_position({ position: row.index + 1 })}
                   </a>
                   {row.relatedCount > 0 ? (
@@ -258,7 +255,7 @@ export function ConversationBranches({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className={cn(controlClass, 'min-h-6')}
+                      className={controlClass}
                       aria-expanded={!collapsed}
                       aria-controls={row.related.map((index) => `branch-row-${thread.id}-${index}`).join(' ')}
                       onClick={(event) => toggle(row, event.currentTarget)}
