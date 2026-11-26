@@ -293,7 +293,7 @@ export function SpaceSetupPage({
 }
 
 /** Share the current native setup result without adding a second admission read. */
-export function useSpaceSetupRead(spaceId: string) {
+export function useSpaceSetupRead(spaceId: string, enabled = true) {
   const session = useSession();
   const hydrated = useHydrated();
   const queryClient = useContext(QueryClientContext) ?? null;
@@ -309,6 +309,7 @@ export function useSpaceSetupRead(spaceId: string) {
   const observation = sessionSource?.observation();
   const matches = sessionMatches(cached, session);
   const readReady =
+    enabled &&
     hydrated &&
     !!queryClient &&
     matches &&

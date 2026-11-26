@@ -595,7 +595,6 @@ function SpaceHome({
     setAdmissions((previous) => (previous[operation] === admitted ? previous : { ...previous, [operation]: admitted }));
   }, []);
   const management = useMemo(() => ({ entered, report }), [entered, report]);
-  const setup = useSpaceSetupRead(page.space.id);
   const orphaned =
     nativeObservation?.viewer.state === 'orphaned' ||
     realmRestricted === 'orphaned' ||
@@ -615,9 +614,14 @@ function SpaceHome({
     readable,
   });
   const managementRestricted = realmRemoved || orphaned || !readable;
+  const nativeManageAdmitted = nativeObservation?.actions.manage === 'admitted' && !orphaned;
+  // Native home already decides management admission; setup details belong to the opened workspace.
+  const setup = useSpaceSetupRead(
+    page.space.id,
+    !nativeObservation || (entered && nativeManageAdmitted && !managementRestricted),
+  );
   const setupAdmitted =
     !managementRestricted && setup?.kind === 'ready' && Object.values(setup.permitted).some(Boolean);
-  const nativeManageAdmitted = nativeObservation?.actions.manage === 'admitted' && !orphaned;
   const admitted =
     viewer !== null &&
     (nativeObservation
