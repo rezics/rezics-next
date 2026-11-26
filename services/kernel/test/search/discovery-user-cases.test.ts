@@ -140,6 +140,8 @@ async function facets(
   }
 }
 
+// Reader journey: enumerate keyword chips, then apply each actual chip to the catalogue query.
+// The 2/default/20 page-size arms compare identical membership, no counts, and advancing opaque cursors.
 test('every eligible native keyword is reachable through count-free continuation and refines actual books', async () => {
   for (const size of [2, undefined, 20]) {
     const values: string[] = [];
@@ -255,6 +257,8 @@ test('actual suspended pre-deletion credentials answer the existing native revok
   }
 });
 
+// A configured discovery route is a backend navigation target. Publish/activate once; time reads separately.
+// Continue just the chosen TypeList node; the sibling 204 prevents redoing an unrelated panel on next page.
 test('configured TypeList uses real native aggregate continuation beyond twenty-four and retains sibling independence', async () => {
   const filter = { statement: { property: 'schema:keywords', in: entries.map(({ tag }) => tag.id) } };
   const document: CompositionDocument = {

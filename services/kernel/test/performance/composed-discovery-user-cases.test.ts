@@ -108,6 +108,8 @@ test('every reserved public, owner, and bulk cell is named before the remaining 
   expect(cells.some(({ job }) => (BULK_JOBS as readonly string[]).includes(job))).toBe(true);
 });
 
+// Growth control: vary only sparse nonmatches, with the query and exact matching Book held constant.
+// Check actual counted work and bytes; do not compare seeding or catch-up wall time as request latency.
 test('released long-harem book plan keeps native work bounded as sparse Books grow at 64/512/4096', async () => {
   const report = await checkGrowth(database!, {
     name: 'Released long-harem book direct plan with sparse nonmatching Books',
@@ -163,6 +165,8 @@ test('released long-harem book plan keeps native work bounded as sparse Books gr
   }
 }, 600_000);
 
+// Prepared and direct routes can share correctness oracles, but preparation is a distinct work phase.
+// Do not report a measured native plan as HTTP route throughput.
 test('native prepared book and recipe plans disclose their actual page and preparation work', async () => {
   const jobs = [
     { filter: filters.combined, expected: [books.subjects['B-long'].id] },
@@ -182,6 +186,8 @@ test('native prepared book and recipe plans disclose their actual page and prepa
   }
 }, 180_000);
 
+// Warm HTTP phase: public requests must preserve exact Books and Recipes across personas and cursors.
+// A complete page traversal and a known empty result both check useful success, not merely status.
 test('production HTTP gives Anonymous and Alice the same released public jobs, including deep and empty pages', async () => {
   const bookJob = [books.subjects['B-long'].id];
   const bookControls = ['B-long', 'B-edge', 'B-characters'].map(
@@ -220,6 +226,8 @@ for (const job of PUBLIC_JOBS) {
   }
 }
 
+// Owner query is a separate workload: Alice's private history refines the same public definitions.
+// Do not warm or time it with an anonymous bearer or a different owner's precomputed result.
 test('quick-vegetarian-not-cooked uses Alice history over admitted Collections while public definitions stay public', async () => {
   const job = 'quick-vegetarian-not-cooked' as const;
   const expected = expectedIds(world!, job, 'curated-collection');

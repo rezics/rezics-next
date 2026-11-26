@@ -104,6 +104,8 @@ async function eventually(read: () => Promise<HttpResponse>, expected: string[])
   throw new Error(`Native released relation did not converge to ${JSON.stringify(expected)}: ${JSON.stringify(last)}`);
 }
 
+// Publish the author relation, then find its exact Book. Worker/module assertions prevent fixture-only success.
+// Index convergence and revoked-bearer denial are independent from the successful warm search read.
 test('released author adoption reaches exactly its book through the native default Semantic and Search consumers', async () => {
   const client = createDriverClient();
   clients.add(client);
@@ -153,6 +155,8 @@ test('a foreign target reduction with Search paused withholds adopted relation e
   expect(ids(await related(driver, text, author))).toEqual([]);
 }, 600_000);
 
+// Follow a discovered Book to its canonical subject route. With Search paused, detail must disclose
+// the current native author candidate and rank, not the old body retained by the listing index.
 test('current candidate replacement and rank are observed while Search retains its earlier source body', async () => {
   const client = createDriverClient();
   clients.add(client);
@@ -177,6 +181,8 @@ test('current candidate replacement and rank are observed while Search retains i
   await eventually(() => related(driver, text, author), [book]);
 }, 600_000);
 
+// A hidden Book disappears from discovery and refuses direct navigation before repair can catch up.
+// Keep the readiness and denial paths out of the warm successful-read throughput numerator.
 test('source moderation with Search paused withholds the released book before and after delayed repair', async () => {
   const client = createDriverClient();
   clients.add(client);

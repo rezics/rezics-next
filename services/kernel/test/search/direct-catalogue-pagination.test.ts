@@ -17,6 +17,9 @@ import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 
 type Native = { hits: { hits: { _id: string }[] } };
 
+// Minimal steady-generation navigation: real OpenSearch + Semantic source through Kernel HTTP.
+// Read page one, pass the exact returned cursor, verify both original IDs, then verify an honest empty query.
+// Unique index prefix and final cleanup are fixture hygiene; paused relay is a control, not a production baseline.
 test('direct catalogue pagination returns the original Books on a steady generation', async () => {
   const prefix = `test-${crypto.randomUUID().slice(0, 8)}-`;
   const index = subjectIndexName(prefix, 1);

@@ -29,6 +29,7 @@ beforeAll(async () => {
     const subject = created.body.subject as { id: string };
     subjects.set(subject.id, { type: type!, title });
   }
+  // Qualify a real searchable corpus before exercising browsing. This convergence wait is not request latency.
   const until = performance.now() + 30_000;
   while (true) {
     const response = await search();
@@ -42,6 +43,8 @@ afterAll(async () => {
   await client.close();
 }, 240_000);
 
+// Browse across kinds with the same public request as Anonymous and as an authenticated editor.
+// Keep known IDs and public card fields in a load oracle; a fast 200 with missing hits is not success.
 test('one native request mixes configured subject kinds and carries public generic bases', async () => {
   for (const persona of ['anonymous', 'editor'] as const) {
     const response = await search({}, persona);
@@ -90,6 +93,8 @@ test('NOT remains closed to anonymous and editor callers when only basic search 
   }
 }, 120_000);
 
+// Continue the kind directory and the hit stream independently, using the exact opaque token returned by each.
+// No repeated totals on continuation; an invented token cannot substitute for page navigation.
 test('kind metadata pages are opaque and hit continuations do not repeat counts', async () => {
   const initial = await search({ limit: 1, sort: 'id' });
   expect(initial.status).toBe(200);
