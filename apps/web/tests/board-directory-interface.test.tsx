@@ -337,3 +337,26 @@ test('loading, sparse continuation and final empty differ while every native wri
     );
   });
 });
+
+test('a directly opened terminal Board page can return to the same directory start', async () => {
+  await withDirectory(async ({ host, render, click }) => {
+    const { previous: _previous, ...direct } = props;
+    const firstPage = { purpose: request.purpose, limit: request.limit };
+    const calls: BoardDirectoryRequest[] = [];
+    await render(
+      <BoardDirectory
+        {...direct}
+        result={{ state: 'ready', boards: [], next: null }}
+        onNavigate={(destination) => calls.push(destination)}
+      />,
+    );
+    const restart = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
+      (link) => link.textContent === m.board_directory_restart(),
+    )!;
+    expect(restart.getAttribute('href')).toBe(boardDirectoryHref(firstPage, 'en', contribution));
+    expect(host.textContent).not.toContain(m.board_directory_previous());
+    expect(host.textContent).not.toContain(m.board_directory_next());
+    expect(await click(restart)).toBe(true);
+    expect(calls).toEqual([firstPage]);
+  });
+});
