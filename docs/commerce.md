@@ -15,7 +15,29 @@ require explicit platform gate admission in addition to their existing scopes, o
 Provider ingress remains disabled or unmounted while Commerce is closed; a valid provider signature alone does
 not open the system. Commerce pages and embedded purchase entry follow the same closure.
 
-The retained contracts and acceptance below describe closed capabilities, not an instruction to advance them.
+## Private consumer commerce
+
+Implement and verify these paths with deterministic provider evidence and explicit account admission.
+This does not open public purchase entry, live charging, creator payouts or automatic renewals.
+Existing Post and fixed-Edition grants keep their captured scopes; no history is implicitly widened.
+
+| Consumer job | Required behavior |
+| --- | --- |
+| Manage payment methods once | One Rezics account view for provider-managed methods. Bind an opaque provider customer to the exact buyer, provider namespace and test/live mode. Save and redisplay only with explicit on-session consent. Do not store card data or treat a saved method as consent for a future charge. A profile never holds spendable funds. |
+| Buy a Work at its author's price | Capture the admitted Work identity, price, currency/unit, terms and eligible delivery scope on the order. Fulfil only after associated settlement evidence. The grant has no expiry; refunds, disputes and revocation remain separate current-access decisions. |
+| Buy an unfinished serial | Use the same non-expiring Work grant for an explicitly offered serial. Published future chapters under that Work become readable without charging again. Unpublished drafts, withdrawn sources and unrelated works are not granted. |
+| Upgrade chapters to a Work | Apply eligible settled net chapter principal for that buyer and Work, in the same exact currency/unit, capped at the quoted Work price. Capture the quote and reserve each claimed source exactly once. Refunds, disputes, tax, credits already spent, and concurrent attempts cannot produce over-credit; a zero-price residual still needs native fulfilment evidence. |
+| Prepay author support | Provide 30-day, 90-day or one-year support as an explicit, one-time purchase. Record the exact paid period and expiry; no renewal or fallback charge. Support alone grants no ownership of the author's Works. |
+| Read across languages | The buyout belongs to the Work, not a language or an Edition. For each read, Content verifies the current authorized Work relationship of the offered translation or chapter. Route aliases, labels and discovery results confer no access. Preserve current publisher/source and reader checks. |
+| Subscribe separately | Recurring billing, if implemented, needs distinct terms and affirmative renewal consent. An expired subscription removes only access that depended on it; it does not remove a valid Work purchase. |
+
+Payment profiles must be reconciled before provider checkout can use them. Freeze the exact profile binding in
+the original order attempt; do not attach a new profile to a replay or send a browser-supplied customer identifier
+to the provider. Keep provider profile removal and account erasure separate from financial evidence retention.
+Verify closed-default and ordinary-login denial as well as admitted payment, exact replay, refund, reader use,
+cross-language access, concurrent claim, expiry and restoration before considering broader exposure.
+The [Economy ledger](economy.md) is not the owner of offers or reading rights; pass it only the separately
+authorized immutable financial evidence it needs for postings.
 
 ## Recorded money presentation
 
