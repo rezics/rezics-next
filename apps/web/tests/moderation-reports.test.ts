@@ -335,9 +335,14 @@ test('the signed-in Board route opens the localized workbench for that exact boa
         const trigger = host.querySelector('button');
         expect(Boolean(trigger)).toBe(true);
         if (!trigger) throw new Error('Board actions trigger was missing');
+        // The desktop Base UI trigger opens on the primary mouse-down. HTMLElement.click()
+        // emits only click, so it never opens this menu in Happy DOM.
         await act(async () => {
-          trigger.click();
+          trigger.dispatchEvent(
+            new browser.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, detail: 1 }),
+          );
         });
+        expect(trigger.getAttribute('aria-expanded')).toBe('true');
         // The desktop panel is loaded on first open. A timer tick does not imply that its import has resolved.
         const deadline = Date.now() + 2_000;
         const menuLinks = () => [...browser.document.querySelectorAll('a[role="menuitem"][href]')];
