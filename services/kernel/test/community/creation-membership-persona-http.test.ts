@@ -65,6 +65,51 @@ async function realm(visibility: 'public' | 'protected', actor = fixture.owner) 
   ).realm;
 }
 const membershipPath = (realm: Realm) => `/v1/realms/${realm.realmId}/membership`;
+
+test.serial('a delegated Realm administrator can edit only their Realm and cannot replay after revocation', async () => {
+  const managed = await realm('public');
+  const unrelated = await realm('public');
+  const administrator = fixture.member;
+  const title = 'A clearer welcome for members';
+  const edit = (target: Realm, key = JSON.stringify(crypto.randomUUID())) =>
+    driver.request({
+      method: 'PATCH',
+      path: `/v1/realms/${target.realmId}`,
+      actor: administrator,
+      body: { title },
+      key,
+      ifMatch: JSON.stringify(target.headRevisionId),
+    });
+
+  // Given a real membership, joining alone does not authorize Realm settings changes.
+  await json(await call('POST', membershipPath(managed), administrator), 202);
+  await driver.settle();
+  expect(await currentMember(managed, administrator)).toEqual([{ role: 'member' }]);
+  await worker.stop();
+  try {
+    await refused(() => edit(managed), 403);
+    await grant(administrator, managed.realmId, ['realm:manage'], true, fixture.owner);
+
+    // When the owner delegates settings authority, the administrator can update only that Realm.
+    await refused(() => edit(unrelated), 403);
+    const accepted = JSON.stringify(crypto.randomUUID());
+    const changed = (await json<{ realm: Realm & { title: string } }>(await edit(managed, accepted))).realm;
+    expect(changed).toMatchObject({ realmId: managed.realmId, title });
+    expect(changed.headRevisionId).not.toBe(managed.headRevisionId);
+
+    // Revoking authority stops new changes and exact old-key replay, without undoing the prior valid edit.
+    await grant(administrator, managed.realmId, ['realm:manage'], false, fixture.owner);
+    await refused(() => edit(managed, accepted), 403);
+    await refused(() => edit(changed), 403);
+    const current = await json<{ realm: Realm & { title: string } }>(
+      await call('GET', `/v1/realms/${managed.realmId}`, fixture.owner),
+    );
+    expect(current.realm).toMatchObject({ title, headRevisionId: changed.headRevisionId });
+  } finally {
+    await restartWorker();
+  }
+}, 120_000);
+
 async function add(realm: Realm, account: Account, actor: Account | null = fixture.owner) {
   return call('POST', `/v1/realms/${realm.realmId}/members`, actor, { accountId: account.id });
 }
