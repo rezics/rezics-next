@@ -1,6 +1,6 @@
-import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
@@ -54,8 +54,9 @@ const baseline: BoardWatchControlProps = {
 let host: HTMLDivElement;
 let root: Root;
 
-function render(props: BoardWatchControlProps) {
-  act(() => root.render(<BoardWatchControl {...props} />));
+function render(props: BoardWatchControlProps, strict = false) {
+  const control = <BoardWatchControl {...props} />;
+  act(() => root.render(strict ? <StrictMode>{control}</StrictMode> : control));
 }
 
 async function settle() {
@@ -248,30 +249,51 @@ test('signed-out readers get a safe Board return and make no private request', a
 test('retiring a Board page visit rejects its late watch receipt and keeps the replacement authority', async () => {
   let release!: (result: Awaited<ReturnType<BoardWatchNative['set']>>) => void;
   const late = new Promise<Awaited<ReturnType<BoardWatchNative['set']>>>((resolve) => (release = resolve));
+  let releaseRead!: (result: Awaited<ReturnType<BoardWatchNative['read']>>) => void;
+  const nextRead = new Promise<Awaited<ReturnType<BoardWatchNative['read']>>>((resolve) => (releaseRead = resolve));
+  const reads: string[] = [];
   const commands: BoardWatchCommand[] = [];
   const native: BoardWatchNative = {
     async read(request) {
-      return { kind: 'current', page: page(request.boardId, request.boardId === 'board-b', 5) };
+      reads.push(request.boardId);
+      return request.boardId === 'board-b' ? nextRead : { kind: 'current', page: page(request.boardId, false, 5) };
     },
     async set(command) {
       commands.push(command);
       return late;
     },
   };
-  render({ ...baseline, native });
-  await settle();
-  await click(m.board_watch_start());
-  render({
-    ...baseline,
-    boardId: 'board-b',
-    authority: { key: 'board-visit-b', isCurrent: () => true },
-    native,
-  });
-  await settle();
-  release({ kind: 'acknowledged', watching: true, revision: 6 });
-  await settle();
-  expect(commands).toHaveLength(1);
-  expect(commands[0]?.boardId).toBe('board-a');
-  expect(host.textContent).toContain(m.board_watch_current_watching());
-  expect(host.textContent).not.toContain(m.board_watch_command_acknowledged());
+  const errors = spyOn(console, 'error');
+  try {
+    render({ ...baseline, native }, true);
+    await settle();
+    await click(m.board_watch_start());
+    render(
+      {
+        ...baseline,
+        boardId: 'board-b',
+        authority: { key: 'board-visit-b', isCurrent: () => true },
+        native,
+      },
+      true,
+    );
+    expect(host.textContent).toContain(m.board_watch_checking());
+    expect(host.textContent).not.toContain(m.board_watch_current_not_watching());
+    expect(button(m.board_watch_start())).toBeUndefined();
+    release({ kind: 'acknowledged', watching: true, revision: 6 });
+    await settle();
+    expect(host.textContent).toContain(m.board_watch_checking());
+    expect(host.textContent).not.toContain(m.board_watch_command_acknowledged());
+
+    releaseRead({ kind: 'current', page: page('board-b', true, 5) });
+    await settle();
+    expect(reads).toEqual(['board-a', 'board-b']);
+    expect(commands).toHaveLength(1);
+    expect(commands[0]?.boardId).toBe('board-a');
+    expect(host.textContent).toContain(m.board_watch_current_watching());
+    expect(host.textContent).not.toContain(m.board_watch_command_acknowledged());
+    expect(errors.mock.calls.flat().join(' ')).not.toContain('while rendering a different component');
+  } finally {
+    errors.mockRestore();
+  }
 });

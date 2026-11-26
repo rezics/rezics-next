@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { SignInPrompt } from '../write-prompts';
@@ -57,13 +57,10 @@ function SignedInBoardWatchControl({
     native,
   };
   const latest = useRef<{ value: BoardWatchVisitBinding }>({ value });
-  latest.current = { value };
-  const visitRef = useRef<BoardWatchVisit | null>(null);
-  if (!visitRef.current?.matches(value)) {
-    visitRef.current?.retire();
-    visitRef.current = new BoardWatchVisit(value, () => latest.current);
-  }
-  const visit = visitRef.current;
+  const [visit, setVisit] = useState(() => new BoardWatchVisit(value, () => latest.current));
+  // Select the empty replacement view before commit without publishing to the previous store.
+  // A discarded render neither updates its authority nor disconnects the committed visit.
+  if (!visit.matches(value)) setVisit(new BoardWatchVisit(value, () => latest.current));
   const view = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const host = useRef<HTMLDivElement>(null);
   const hadFocus = useRef(false);
@@ -79,7 +76,12 @@ function SignedInBoardWatchControl({
     view.command === 'unknown' ||
     (view.phase === 'current' && advice === 'denied');
 
-  useEffect(() => visit.connect(), [visit]);
+  useLayoutEffect(() => {
+    latest.current = { value };
+  });
+  // Disconnect in commit, before input or late work can use the previous Board visit.
+  // The visit itself distinguishes a StrictMode reconnect from a permanent departure.
+  useLayoutEffect(() => visit.connect(), [visit]);
   useEffect(() => {
     const element = host.current;
     if (!element || !hadFocus.current || busy) return;

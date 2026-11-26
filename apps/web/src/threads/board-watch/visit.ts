@@ -61,7 +61,7 @@ export class BoardWatchVisit {
   }
 
   matches(binding: BoardWatchVisitBinding): boolean {
-    return !this.retired && sameVisit(this.original, binding);
+    return sameVisit(this.original, binding);
   }
 
   snapshot = (): BoardWatchView => this.view;
