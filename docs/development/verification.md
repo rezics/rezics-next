@@ -18,6 +18,32 @@ fixture data, every applicable surface cell with frozen scenarios or an explicit
 native acceptance command. Completion and promotion refuse incomplete manifests. A manifest entry or parallel
 specification without its passing native binding is not proof.
 
+### Executable user journeys
+
+For every routine capability, keep an executable native scenario close to the owning tests, even if no REZICS
+client exists. Name the user intent in the test title. Use short comments above consequential steps to identify
+the actor and starting state, the operation at the real boundary, and the expected observable effect or refusal.
+Do not restate individual assertions in prose. Choose an exact scenario selector and capture its fixture source
+and revision in the owning capability inventory. Mark missing scenarios explicitly instead of treating a route
+or OpenAPI entry as covered.
+
+For example, joining a Realm does not grant settings authority. A delegated administrator updates that Realm,
+not a different one. Revoking the grant denies a new edit and an exact-key replay of an earlier edit. The valid
+edit stays committed. These conditions are asserted by the native Realm management scenario in
+[`creation-membership-persona-http.test.ts`](../../services/kernel/test/community/creation-membership-persona-http.test.ts).
+
+Use the same API path, personas, state and business success criteria in matching performance cases. Keep correctness
+assertions and preparation separate from the timed window; compare only runs with validated fixture identity,
+equivalent initial state and independent resources or serially restored state. Report planned arrivals, correctly
+completed operations, p50/p95/p99 when supported, error classes and any durable effects or visibility deadline the
+job promises. An HTTP success alone is not a successful mutation or correct search result. Never send load at an
+unprepared, unapproved real account or production service.
+
+Apply this across publishing and reading; Realm, Board and moderation; reviews, replies and ratings; Library,
+follows and imports; discovery and search; Accounts, Access and governance; and closed Commerce and Economy.
+Use real native APIs/workers and migrated storage. Replace only external dependencies with deterministic adapters.
+Browser tests remain useful for browser behavior, not for proving the underlying capability.
+
 Build and prove frontend surfaces in Storybook 11 with `addon-vitest` and `addon-a11y`. Every route has page stories using recorded API
 responses for populated, empty, long or overflowing content, preparing or unavailable, and error states, for each
 applicable viewer (anonymous, member, owner or curator, suspended), on desktop and phone. Cover every control state
