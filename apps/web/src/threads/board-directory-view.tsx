@@ -85,6 +85,8 @@ export function BoardDirectory({ request, contribution, result, previous, onNavi
     previous?.request.purpose === request.purpose &&
     previous.target === request.cursor &&
     sameBoardContribution(previous.contribution, contribution);
+  const firstPage = { purpose: request.purpose, limit: request.limit };
+  const needsDirectoryStart = Boolean(request.cursor && !canGoBack);
   const next = result.state === 'ready' && result.next !== request.cursor ? result.next : null;
   const subjectContext = contribution ? m.board_directory_subject({ title: contribution.subjectTitle }) : undefined;
   return (
@@ -154,8 +156,8 @@ export function BoardDirectory({ request, contribution, result, previous, onNavi
             </Button>
             {request.cursor ? (
               <a
-                href={boardDirectoryHref({ purpose: request.purpose, limit: request.limit }, locale, contribution)}
-                onClick={navigate({ purpose: request.purpose, limit: request.limit })}
+                href={boardDirectoryHref(firstPage, locale, contribution)}
+                onClick={navigate(firstPage)}
                 className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
               >
                 {m.board_directory_restart()}
@@ -231,7 +233,7 @@ export function BoardDirectory({ request, contribution, result, previous, onNavi
           )
         ) : null}
       </section>
-      {result.state === 'ready' && (canGoBack || next) ? (
+      {result.state === 'ready' && (canGoBack || needsDirectoryStart || next) ? (
         <nav aria-label={m.board_directory_pages()} className="flex flex-wrap items-center gap-2">
           {canGoBack && previous ? (
             <a
@@ -240,6 +242,15 @@ export function BoardDirectory({ request, contribution, result, previous, onNavi
               className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
             >
               {m.board_directory_previous()}
+            </a>
+          ) : null}
+          {needsDirectoryStart ? (
+            <a
+              href={boardDirectoryHref(firstPage, locale, contribution)}
+              onClick={navigate(firstPage)}
+              className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
+            >
+              {m.board_directory_restart()}
             </a>
           ) : null}
           {next ? (
