@@ -4,7 +4,9 @@ import { sha256 } from 'k6/crypto';
 import { SharedArray } from 'k6/data';
 import execution from 'k6/execution';
 import http from 'k6/http';
-import { Counter, Rate, Trend } from 'k6/metrics';
+import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
+import { hasCurrentSubjectEvidence, matchesPublicSearchOrder } from './search-evidence.js';
+import { arrivalBudget, offeredByOperation } from './arrival-budget.js';
 
 function positiveInteger(name, fallback) {
   const value = Number(__ENV[name] ?? fallback);
@@ -21,16 +23,39 @@ const accounts = new SharedArray('actors', () => {
   if (new Set(rows.map((x) => x.id)).size !== rows.length) throw new Error('Duplicate fixture account');
   return rows;
 });
-const books = new SharedArray('books', () => {
-  const rows = JSON.parse(open(__ENV.MIXED_FIXTURE)).subjects ?? [];
+const rawCorpus = __ENV.MIXED_PUBLIC_READ_FIXTURE;
+const rankFixture = __ENV.MIXED_PUBLIC_RANK_FIXTURE;
+if (rankFixture && !rawCorpus) throw new Error('MIXED_PUBLIC_RANK_FIXTURE requires the original public catalogue');
+const subjects = new SharedArray('subjects', () => {
+  const rows = JSON.parse(open(rawCorpus || __ENV.MIXED_FIXTURE)).subjects ?? [];
+  if (rawCorpus && (!Array.isArray(rows) || !rows.length || rows.some((x) => !x.kind)))
+    throw new Error('The public catalogue fixture requires subjects with their original kind');
+  if (Array.isArray(rows) && new Set(rows.map((row) => row.id)).size !== rows.length)
+    throw new Error('Duplicate fixture subject');
   if (!Array.isArray(rows) || rows.some((x) => !x.id || !x.text))
     throw new Error('Each fixture subject requires its id and searchable text');
+  if (rankFixture) {
+    const ranks = JSON.parse(open(rankFixture));
+    return rows.map((row) => {
+      const order = ranks[row.id];
+      if (
+        !Array.isArray(order) ||
+        order.length > 20 ||
+        order.some((key) => !Array.isArray(key) || key.length !== 3 || key.some((v) => typeof v !== 'string' || !v)) ||
+        !order.some(([owner, kind, id]) => owner === 'semantic' && kind === row.kind && id === row.id) ||
+        new Set(order.map((key) => JSON.stringify(key))).size !== order.length
+      )
+        throw new Error(`Invalid expected public Search order for ${row.id}`);
+      return { ...row, expectedOrder: order };
+    });
+  }
   return rows;
 });
 const rate = positiveInteger('MIXED_RATE', 1000);
 const seconds = positiveInteger('MIXED_SECONDS', 60);
 const vus = positiveInteger('MIXED_VUS', 100);
 const target = __ENV.MIXED_MIN_RPS ? positiveInteger('MIXED_MIN_RPS') : undefined;
+const p95Budget = __ENV.MIXED_P95_MS ? positiveInteger('MIXED_P95_MS') : undefined;
 const timeout = positiveInteger('MIXED_TIMEOUT_MS', 5000);
 const probeLimit = positiveInteger('MIXED_FRESHNESS_MS', 30000);
 const setupLimit = positiveInteger('MIXED_READY_MS', probeLimit);
@@ -39,10 +64,16 @@ if (!['per-actor', 'shared'].includes(replayFallback)) throw new Error('Invalid 
 const seedBatchSize = 4;
 
 // One dispatch per slot. Count the occurrence of each operation in this cycle once, outside the measured loop.
-const mix =
-  'subject inbox subject search create inbox subject search subject inbox subject search replay subject inbox create search subject inbox subject'.split(
-    ' ',
-  );
+const profiles = {
+  extended:
+    'subject inbox subject search create inbox subject search subject inbox subject search replay subject inbox create search subject inbox subject',
+  capacity:
+    'subject subject subject search subject subject create subject subject search subject subject subject subject search subject create subject subject subject',
+};
+const profile = __ENV.MIXED_PROFILE ?? 'extended';
+if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
+if (profile === 'capacity' && !rawCorpus) throw new Error('Capacity acceptance requires MIXED_PUBLIC_READ_FIXTURE');
+const mix = profiles[profile].split(' ');
 const mixCounts = {};
 const slots = mix.map((name) => {
   const offset = mixCounts[name] ?? 0;
@@ -55,11 +86,14 @@ const operations = Object.fromEntries(
     {
       valid: new Rate(`mixed_${name}_valid`),
       latency: new Trend(`mixed_${name}_ms`, true),
+      successfulLatency: new Trend(`mixed_${name}_successful_ms`, true),
       completedInWindow: new Counter(`mixed_${name}_success_in_window`),
+      withinBudget: p95Budget ? new Rate(`mixed_${name}_within_budget`) : undefined,
     },
   ]),
 );
 const started = new Counter('mixed_started');
+const windowStart = new Gauge('mixed_window_start_ms');
 const settled = new Counter('mixed_settled');
 const seedReplays = new Counter('mixed_seed_replays');
 const previousCreateReplays = new Counter('mixed_previous_create_replays');
@@ -67,14 +101,29 @@ const visible = new Counter('index_visible_samples');
 const completedInWindow = new Counter('mixed_success_in_window');
 const valid = new Rate('mixed_valid');
 const latency = new Trend('mixed_ms', true);
+const setupVisibility = new Rate('mixed_setup_visible');
 const probeOk = new Rate('index_probe_visible');
 const probeCreates = new Rate('index_probe_created');
 const probeMs = new Trend('index_probe_ms', true);
 const probeSearches = new Counter('index_probe_searches');
+const probeOutcomes = Object.fromEntries(
+  ['visible', 'missing', 'unavailable', 'rate_limited', 'transport', 'other'].map((name) => [
+    name,
+    new Counter(`index_probe_search_${name}`),
+  ]),
+);
 const errors = Object.fromEntries(
   ['transport', '401', '403', '404', '409', '422', '429', '500', '503', 'other_status', 'wrong_result'].map((name) => [
     name,
     new Counter(`mixed_error_${name}`),
+  ]),
+);
+
+const unavailableCodes = ['index_not_ready', 'overloaded', 'semantic_not_ready', 'partition_unavailable', 'other'];
+const unavailable = Object.fromEntries(
+  Object.keys(operations).map((name) => [
+    name,
+    Object.fromEntries(unavailableCodes.map((code) => [code, new Counter(`mixed_${name}_503_${code}`)])),
   ]),
 );
 
@@ -102,11 +151,29 @@ export const options = {
   systemTags: ['status', 'method', 'name', 'scenario', 'expected_response', 'error_code'],
   thresholds: {
     mixed_valid: ['rate==1'],
+    ...Object.fromEntries(Object.keys(operations).map((name) => [`mixed_${name}_valid`, ['rate==1']])),
+    mixed_setup_visible: ['rate==1'],
     index_probe_visible: ['rate==1'],
     dropped_iterations: ['count==0'],
     mixed_settled: [`count>=${rate * seconds}`],
     index_visible_samples: ['count>0'],
     ...(target ? { mixed_success_in_window: [`count>=${target * seconds}`] } : {}),
+    ...(target && profile === 'capacity'
+      ? Object.fromEntries(
+          Object.entries(mixCounts).map(([name, count]) => [
+            `mixed_${name}_success_in_window`,
+            [`count>=${Math.ceil((target * seconds * count) / mix.length)}`],
+          ]),
+        )
+      : {}),
+    ...(p95Budget
+      ? Object.fromEntries(
+          Object.keys(operations).flatMap((name) => [
+            [`mixed_${name}_successful_ms`, [`p(95)<${p95Budget}`]],
+            [`mixed_${name}_within_budget`, ['rate>=0.95']],
+          ]),
+        )
+      : {}),
   },
 };
 
@@ -190,14 +257,35 @@ function prepareReplayReceipts() {
   return receipts;
 }
 
-function search(account, book, limit = timeout) {
+function search(account, subject, limit = timeout, languages) {
+  if (languages) {
+    const response = request(
+      'subject.search',
+      '/v1/subjects:search',
+      'POST',
+      account,
+      { representation: 'discovery-v1', text: subject.text, languages, limit: 20 },
+      undefined,
+      limit,
+    );
+    const hits = value(response)?.hits;
+    const found =
+      response.status === 200 &&
+      Array.isArray(hits) &&
+      (!rankFixture || matchesPublicSearchOrder(hits, subject.expectedOrder)) &&
+      hits.some(
+        (hit) =>
+          hit?.key?.id === subject.id && hit.key.kind === subject.kind && hasCurrentSubjectEvidence(hit, subject.id),
+      );
+    return { response, found };
+  }
   const response = request(
     'subject.search',
     '/v1/subjects:search',
     'POST',
     account,
     {
-      text: book.text,
+      text: subject.text,
       filter: { type: { in: ['schema:Book'] } },
       languages: ['en'],
       limit: 10,
@@ -210,7 +298,7 @@ function search(account, book, limit = timeout) {
     response.status === 200 &&
     Number.isFinite(Date.parse(page?.as_of)) &&
     Array.isArray(page?.subjects) &&
-    page.subjects.some((x) => x.id === book.id);
+    page.subjects.some((x) => x.id === subject.id);
   return { response, found };
 }
 
@@ -224,7 +312,13 @@ function observeIndex(account, book, measured, observationLimit = probeLimit) {
     if (remaining <= 0) break;
     const result = search(account, book, Math.min(timeout, remaining));
     status = result.response.status;
-    if (measured) probeSearches.add(1);
+    if (measured) {
+      probeSearches.add(1);
+      const outcome = result.found
+        ? 'visible'
+        : ({ 0: 'transport', 200: 'missing', 429: 'rate_limited', 503: 'unavailable' }[status] ?? 'other');
+      probeOutcomes[outcome].add(1);
+    }
     if (result.found && Date.now() <= deadline) return { ms: Date.now() - ack, status };
     if (status !== 200 && status !== 503 && status !== 429 && status !== 0) break;
     sleep(Math.min(250, Math.max(0, deadline - Date.now())) / 1000);
@@ -233,7 +327,7 @@ function observeIndex(account, book, measured, observationLimit = probeLimit) {
 }
 
 export function setup() {
-  const receipts = prepareReplayReceipts();
+  const receipts = mixCounts.replay ? prepareReplayReceipts() : [];
   const run = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   const key = `q${run}seed`;
   const { id, response } = create(accounts[0], key);
@@ -242,25 +336,34 @@ export function setup() {
       `Setup subject creation failed (HTTP ${response.status}, ${value(response)?.code ?? 'invalid subject'})`,
     );
   const result = observeIndex(accounts[0], { id, text: key }, false, setupLimit);
-  if (result.ms === null) throw new Error(`Setup subject never became searchable (last HTTP ${result.status})`);
+  setupVisibility.add(result.ms !== null);
+  if (result.ms === null) {
+    const message = `Setup subject never became searchable (last HTTP ${result.status})`;
+    if (!subjects.length) throw new Error(message);
+    console.error(message);
+  }
   return { run, seed: { id, key }, receipts };
 }
 
 let lastReceipt;
 export function mixed({ run, seed, receipts }) {
   const index = execution.scenario.iterationInTest;
+  if (index === 0) {
+    windowStart.add(execution.scenario.startTime);
+    console.info(`Mixed request window opened at ${new Date(execution.scenario.startTime).toISOString()}`);
+  }
   const { name, offset } = slots[index % slots.length];
   // Rotate each operation independently, including actor/book counts divisible by the length of the mix.
   const occurrence = Math.floor(index / slots.length) * mixCounts[name] + offset;
   const actor = occurrence % accounts.length;
   const account = accounts[actor];
-  const book = books.length ? books[occurrence % books.length] : { id: seed.id, text: seed.key };
+  const subject = subjects.length ? subjects[occurrence % subjects.length] : { id: seed.id, text: seed.key };
   started.add(1);
   const start = Date.now();
   let response, ok;
   if (name === 'subject') {
-    response = request('subject.read', `/v1/subjects/${book.id}`, 'GET');
-    ok = response.status === 200 && value(response)?.subject?.id === book.id;
+    response = request('subject.read', `/v1/subjects/${subject.id}`, 'GET');
+    ok = response.status === 200 && value(response)?.subject?.id === subject.id;
   } else if (name === 'inbox') {
     response = request('notifications.count', `/v1/accounts/${account.id}/notifications/count`, 'GET', account);
     const count = value(response);
@@ -274,7 +377,8 @@ export function mixed({ run, seed, receipts }) {
       count.witness?.kind === 'current-disclosure' &&
       Number.isFinite(Date.parse(count.witness.at));
   } else if (name === 'search') {
-    const result = search(account, book);
+    const languages = rawCorpus ? (occurrence % 2 ? ['en'] : ['zh-Hant', 'en']) : undefined;
+    const result = search(account, subject, timeout, languages);
     response = result.response;
     ok = result.found;
   } else if (name === 'create') {
@@ -293,12 +397,14 @@ export function mixed({ run, seed, receipts }) {
   const end = Date.now();
   latency.add(end - start);
   operations[name].latency.add(end - start);
+  if (ok === true) operations[name].successfulLatency.add(end - start);
   settled.add(1);
   valid.add(ok === true);
   operations[name].valid.add(ok === true);
   const successfulInWindow = ok && end < execution.scenario.startTime + seconds * 1000 ? 1 : 0;
   completedInWindow.add(successfulInWindow);
   operations[name].completedInWindow.add(successfulInWindow);
+  if (p95Budget) operations[name].withinBudget.add(successfulInWindow === 1 && end - start < p95Budget);
   if (!ok) {
     const status = response.status;
     const reason =
@@ -310,6 +416,10 @@ export function mixed({ run, seed, receipts }) {
             ? String(status)
             : 'other_status';
     errors[reason].add(1);
+    if (status === 503) {
+      const code = value(response)?.code;
+      unavailable[name][unavailableCodes.includes(code) ? code : 'other'].add(1);
+    }
   }
 }
 
@@ -328,6 +438,12 @@ export function indexVisibility({ run }) {
 
 export function handleSummary({ metrics }) {
   const values = (metric) => metrics[metric]?.values ?? {};
+  const planned = rate * seconds;
+  const dispatched = values('mixed_started').count ?? 0;
+  const dropped = values('dropped_iterations').count ?? 0;
+  // The executor can schedule a final iteration exactly on the duration boundary.
+  const scheduled = dispatched + dropped;
+  const offered = offeredByOperation(mix, Math.max(planned, scheduled));
   const operation = (name) => {
     const v = values(`mixed_${name}_valid`);
     const inWindow = values(`mixed_${name}_success_in_window`).count ?? 0;
@@ -335,41 +451,69 @@ export function handleSummary({ metrics }) {
       successful: v.passes ?? 0,
       failed: v.fails ?? 0,
       successfulInWindow: inWindow,
+      successfulAfterWindow: (v.passes ?? 0) - inWindow,
       successfulRps: inWindow / seconds,
       latencyMs: values(`mixed_${name}_ms`),
+      ...(p95Budget && {
+        arrivalBudget: arrivalBudget(offered[name], values(`mixed_${name}_within_budget`).passes ?? 0, p95Budget),
+      }),
+      unavailable: Object.fromEntries(
+        unavailableCodes.map((code) => [code, values(`mixed_${name}_503_${code}`).count ?? 0]),
+      ),
+      successfulLatencyMs: v.passes ? values(`mixed_${name}_successful_ms`) : null,
     };
   };
   const outcomes = values('mixed_valid');
   const successful = outcomes.passes ?? 0;
   const failed = outcomes.fails ?? 0;
   const inWindow = values('mixed_success_in_window').count ?? 0;
-  const dispatched = values('mixed_started').count ?? 0;
   const probes = values('index_probe_visible');
-  const dropped = values('dropped_iterations').count ?? 0;
-  // The executor can schedule a final iteration exactly on the duration boundary.
-  const planned = rate * seconds;
-  const scheduled = dispatched + dropped;
   const report = {
     actorAndSubjectSha256: sha256(
-      JSON.stringify([Array.from(accounts, (actor) => actor.id), Array.from(books, (book) => [book.id, book.text])]),
+      JSON.stringify([
+        Array.from(accounts, (actor) => actor.id),
+        Array.from(subjects, (subject) => [subject.id, subject.text]),
+      ]),
       'hex',
     ),
+    profile,
     mixPer20Arrivals: mixCounts,
     offeredRps: rate,
     durationSeconds: seconds,
+    windowStartMs: dispatched ? (values('mixed_window_start_ms').value ?? null) : null,
     preAllocatedVUs: vus,
     targetRps: target ?? null,
+    successfulP95BudgetMs: p95Budget ?? null,
     accounts: accounts.length,
-    fixtureBooks: books.length || 1,
+    ...(rawCorpus
+      ? {
+          publicCorpusSha256: sha256(
+            JSON.stringify(Array.from(subjects, ({ id, kind, text }) => [id, kind, text])),
+            'hex',
+          ),
+        }
+      : { fixtureBooks: subjects.length || 1 }),
+    fixtureSubjects: subjects.length || 1,
+    searchMode: rawCorpus ? 'original-title-discovery' : 'book',
+    searchOrderChecked: Boolean(rankFixture),
+    ...(rankFixture && {
+      searchOrderSha256: sha256(
+        JSON.stringify(Array.from(subjects, ({ id, expectedOrder }) => [id, expectedOrder])),
+        'hex',
+      ),
+    }),
+    setupVisibility: values('mixed_setup_visible'),
     planned,
     scheduled,
     dispatched,
     droppedByK6: dropped,
     missedArrivals: Math.max(planned, scheduled) - dispatched,
+    failedArrivals: Math.max(planned, scheduled) - inWindow,
     unfinished: dispatched - successful - failed,
     successful,
     failed,
     successfulInWindow: inWindow,
+    successfulAfterWindow: successful - inWindow,
     successfulRps: inWindow / seconds,
     latencyMs: values('mixed_ms'),
     operations: Object.fromEntries(Object.keys(operations).map((n) => [n, operation(n)])),
@@ -385,6 +529,9 @@ export function handleSummary({ metrics }) {
       createFailures: values('index_probe_created').fails ?? 0,
       notObservedAfterAck: (values('index_probe_created').passes ?? 0) - (probes.passes ?? 0),
       searches: values('index_probe_searches').count ?? 0,
+      searchOutcomes: Object.fromEntries(
+        Object.keys(probeOutcomes).map((name) => [name, values(`index_probe_search_${name}`).count ?? 0]),
+      ),
       maxObservationMs: probeLimit,
       pollIntervalMs: 250,
       observedLatencyMs: values('index_probe_ms'),

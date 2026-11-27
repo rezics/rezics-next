@@ -1,0 +1,51 @@
+/** Compare the complete ordered public page, including hits from other owners. */
+export function matchesPublicSearchOrder(hits, order) {
+  return (
+    Array.isArray(hits) &&
+    Array.isArray(order) &&
+    hits.length === order.length &&
+    hits.every((hit, i) => {
+      const [owner, kind, id] = order[i];
+      return hit?.key?.owner === owner && hit.key.kind === kind && hit.key.id === id;
+    })
+  );
+}
+
+/** Confirm that the original Subject has a usable explanation in the public Search response. */
+export function hasCurrentSubjectEvidence(hit, id) {
+  const evidence = hit?.matchEvidence;
+  if (
+    evidence?.state !== 'current' ||
+    evidence.source?.id !== id ||
+    !Number.isSafeInteger(evidence.source.revision) ||
+    evidence.source.revision < 0 ||
+    typeof evidence.query !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(evidence.query) ||
+    !Array.isArray(evidence.reasons) ||
+    !evidence.reasons.length ||
+    evidence.reasons.length > 3
+  )
+    return false;
+  return evidence.reasons.every((reason) => {
+    if (
+      !['title', 'alias', 'description'].includes(reason?.field) ||
+      typeof reason.language !== 'string' ||
+      !/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/i.test(reason.language) ||
+      typeof reason.text !== 'string' ||
+      !Array.isArray(reason.spans) ||
+      !reason.spans.length ||
+      reason.spans.length > 8
+    )
+      return false;
+    return reason.spans.every(
+      (span) =>
+        Number.isInteger(span?.start) &&
+        Number.isInteger(span.end) &&
+        span.start >= 0 &&
+        span.start < span.end &&
+        span.end <= reason.text.length &&
+        !/[\uD800-\uDBFF]/.test(reason.text.charAt(span.start - 1)) &&
+        !/[\uDC00-\uDFFF]/.test(reason.text.charAt(span.end)),
+    );
+  });
+}
