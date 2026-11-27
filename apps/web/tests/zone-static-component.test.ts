@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { chromium } from 'playwright';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
@@ -75,6 +76,55 @@ test('static Zone documents render through the common renderer with localized, k
       expect(new URL(requests[0]!.url).pathname).toBe(`/v1/zones/${zone.id}:readPage`);
       expect(await requests[0]!.json()).toEqual({ target: { route }, languages: [locale] });
     }
+  }
+});
+
+test('a Zone can open a separately configured page and return to the same home at phone width', async () => {
+  const { client, requests } = fakeClient();
+  const id = staticZoneHomeFake.zone.id;
+  const base = '/en/zones/' + id;
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+    await page.route('https://zone.example.test/**', async (intercept) => {
+      const path = new URL(intercept.request().url()).pathname;
+      const route = path === base ? '' : path === base + '/guide' ? 'guide' : undefined;
+      if (route === undefined) return intercept.fulfill({ status: 404 });
+      const outcome = await readZonePageForRoute(client, { id, locale: 'en', target: { route } });
+      if (outcome.kind !== 'page') return intercept.fulfill({ status: 404 });
+      return intercept.fulfill({
+        contentType: 'text/html',
+        body: renderToStaticMarkup(
+          createElement(ZoneShell, {
+            zone: outcome.page.zone,
+            route,
+            locale: 'en',
+            children: createElement('h1', null, route ? 'Configured detail' : 'Catalogue index'),
+          }),
+        ),
+      });
+    });
+    await page.goto('https://zone.example.test' + base);
+    expect(await page.getByRole('heading', { name: 'Catalogue index' }).isVisible()).toBe(true);
+    await page.getByRole('navigation').getByRole('link', { name: 'Guide' }).click();
+    expect(new URL(page.url()).pathname).toBe(base + '/guide');
+    expect(await page.getByRole('heading', { name: 'Configured detail' }).isVisible()).toBe(true);
+    await page
+      .getByRole('navigation')
+      .locator('a[href="' + base + '"]')
+      .click();
+    expect(new URL(page.url()).pathname).toBe(base);
+    expect(await page.getByRole('heading', { name: 'Catalogue index' }).isVisible()).toBe(true);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual(
+      Array(3).fill('/v1/zones/' + id + ':readPage'),
+    );
+    expect(await Promise.all(requests.map(async (request) => (await request.json()).target.route))).toEqual([
+      '',
+      'guide',
+      '',
+    ]);
+  } finally {
+    await browser.close();
   }
 });
 

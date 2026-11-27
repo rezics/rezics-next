@@ -13,6 +13,12 @@ first public Zone resource, lifecycle and page-read contract under [scope](scope
 The eight `packages/definitions/presentation/*/zone.json` starters are inert input data. They instantiate
 nothing until a person submits a create command; subsequent definition releases never rewrite a Zone.
 
+A Zone can use its ordinary home document as a list-first or analysis-first entry. A list-first
+Zone can link from its admitted page navigation to a separately configured analysis page under the
+same Zone ID; do not reserve a route name or introduce another resource or creation mode. Static
+navigation and layout use the existing reader. Live metrics follow [entity analysis](entity-analysis.md)
+and the relevant source owners; neither a Zone link nor selecting a default document mounts a source.
+
 The product value is scoped catalogue navigation: open a Zone, browse its admitted catalogue or collection
 context, open an eligible Subject, and return to the same context. An empty or unavailable scope must not
 silently fall back to Global. The Zone supplies the navigation and presentation; a Realm governs a community's
