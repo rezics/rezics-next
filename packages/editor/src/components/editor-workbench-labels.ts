@@ -28,7 +28,20 @@ export const editorWorkbenchLabels = {
   close: 'Close',
 };
 
-export type EditorWorkbenchLabels = { readonly [K in keyof typeof editorWorkbenchLabels]: string };
+export const editorSourceLabels = {
+  editBlockSource: 'Edit block Markdown',
+  sourceDescription: 'Edit one block using bold, italic, inline code, or a code fence. Other blocks stay unchanged.',
+  sourceInput: 'Block Markdown source',
+  sourceUnavailable:
+    'This selection cannot round-trip as Markdown. Choose one supported top-level paragraph, heading, or code block.',
+  sourceInvalid: 'Use one block of the same kind and supported formatting. No changes were applied.',
+  sourceStale: 'The document changed while this was open. Copy your source or reopen the block to try again.',
+};
+
+export type EditorSourceLabels = { readonly [K in keyof typeof editorSourceLabels]: string };
+export type EditorWorkbenchLabels = {
+  readonly [K in keyof typeof editorWorkbenchLabels]: string;
+} & Partial<EditorSourceLabels>;
 
 export function editorLabel(template: string, values: Readonly<Record<string, string | number>>): string {
   return template.replace(/\{(\w+)\}/g, (placeholder, key: string) => String(values[key] ?? placeholder));

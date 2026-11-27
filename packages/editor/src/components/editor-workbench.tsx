@@ -1,5 +1,6 @@
 'use client';
 
+import type { DocumentProfile } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import type { Editor } from '@tiptap/core';
@@ -42,6 +43,7 @@ import { tableCommands, runTableCommand, type TableCommandName } from './editor-
 import { tableControlLabels } from './editor-upstream/reactjs-tiptap-editor/table-labels.ts';
 import { editorWorkbenchLabels, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
 import { productControlLabels } from './editor-upstream/reactjs-tiptap-editor/control-labels.ts';
+import { EditorBlockSourceControl } from './editor-block-source-control.tsx';
 
 export type EditorPreset = 'writing' | 'knowledge' | 'compact';
 export const editorPresetPreferences: Readonly<Record<EditorPreset, EditorPreferences>> = {
@@ -59,6 +61,7 @@ export type EditorWorkbenchHandle = {
 
 type Props = {
   editor: Editor;
+  profile: DocumentProfile;
   labels: RichTextEditorLabels;
   workbenchLabels?: Partial<EditorWorkbenchLabels>;
   preferences: EditorPreferences;
@@ -85,6 +88,7 @@ const selectionCommandIds = new Set(['ruby', 'footnote', 'language', 'textStyle'
 /** Tools subscribe locally; the editor root never renders on ordinary document transactions. */
 export function EditorWorkbench({
   editor,
+  profile,
   labels,
   workbenchLabels,
   preferences,
@@ -344,6 +348,17 @@ export function EditorWorkbench({
             <ListTree data-icon="inline-start" />
             <span className="hidden md:inline">{text.outline}</span>
           </Button>
+        ) : null}
+        {!readOnly ? (
+          <EditorBlockSourceControl
+            editor={editor}
+            profile={profile}
+            isCurrent={isCurrent}
+            labels={text}
+            apply={labels.apply}
+            cancel={labels.cancel}
+            showTrigger={preset !== 'compact' && !toolbarHidden}
+          />
         ) : null}
         {!readOnly ? (
           <>

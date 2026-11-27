@@ -15,6 +15,26 @@ Hosts supply document identity, authorization, media, mentions, saving and publi
 The static reader never imports the editing entry. Editor depends on UI primitives and Document; UI has no
 editor dependency or re-exports. Preference consumers may import the pure leaf without React or browser APIs.
 
+## Edit one block as Markdown
+
+Writing and Knowledge workbenches expose **Edit block Markdown** for a single selected top-level paragraph,
+heading, or code block. The editor exposes an initial projection only when parsing it reconstructs the exact
+native node. Paragraphs and headings use one CommonMark line with plain text, bold, italic, or inline code
+when the combination round-trips. Code blocks use a complete backtick or tilde fence, an optional language
+tag of up to 64 ASCII letters, digits, underscores, dots, pluses, hashes, or hyphens, and retain all LF line
+breaks and whitespace in their bodies. Source text and the validated result are subject to the existing
+snapshot byte budget; unrepresentable input is refused, not trimmed into an editable conversion.
+
+The applied source must remain that same block kind. It may change heading level or code language, not block
+ID, language/direction metadata, text alignment or other blocks. Invalid or stale Apply retains the source
+draft for correction; Cancel discards it without editing. A successful Apply uses the existing native
+transaction, history and snapshot callbacks, never the host Save or Publish. A retired visit cannot apply.
+
+LaTeX, wiki links and superscript/subscript spellings are not rendered math, resolved wiki links or native marks.
+Complete recognized notation spans either stay literal or are refused if Markdown would alter their spelling;
+put ambiguous markup in inline code or a fenced code block to retain it verbatim. Rich links, notes, ruby, styling, media and opaque components are not
+editable through this projection. This is not a document-wide Markdown exporter or a local desktop codec.
+
 ## Development
 
 Run `bun run storybook` to use the existing shared UI Storybook on port 6007. Follow the shared

@@ -1255,6 +1255,7 @@ export function RichTextEditor({
           key={`workbench-${visit}-${editable}`}
           ref={workbench}
           editor={editor}
+          profile={value.profile}
           labels={resolvedLabels}
           {...(workbenchLabels ? { workbenchLabels } : {})}
           preferences={preferenceValue}
