@@ -35,6 +35,15 @@ The ordinary 72-title HTTP corpus did not exercise these generic related-item lo
 the change's throughput impact. A separate summary-proof candidate cut native summary statements 144 → 72
 for the same title corpus but moved full HTTP p95 from 65.17 to 67.39 ms; it was not promoted.
 
+**Search candidate positions.** `9c978309e0e` checks each candidate only against the current Source position
+of its own home. Previously each of `H` homes walked all `N` Subject candidates. Regrouping by the already
+validated routed identity makes the total candidate-position comparisons linear in `N`. Every nomination,
+including a duplicate with a later position, must still pass its own check. A native HTTP comparison matched
+all 72 original title searches and six 6-, 20- and 50-result catalogue pages. The title cohort used 346 versus
+112 position checks and recorded p95 61.58 versus 54.71 ms. A 50-result page with lookahead used 2,601 versus
+51 checks. These timings came from alternating sequential requests with counters enabled. They do not establish
+mixed-load capacity.
+
 **False restarts on broad signals.** A committed Discovery path compares partition position before comparing the
 matched subjects. A write to any selected home can invalidate proof even when no relevant data changed. If
 independent unrelated writes arrive as Poisson processes with rates `λ_i`, a proof window of duration `Δ` sees

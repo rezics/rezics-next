@@ -143,6 +143,14 @@ one and three probe creations failed respectively. This sample cannot establish 
 The paired scheduler was rejected. Its 350/s foreground gain accompanied lower native settlements
 and faster backlog growth at both offered rates.
 
+An independent registered run linked every overlapping ordinary search grant to its captured Book creation
+event when present. At 350/s, 92 of 224 Subject turns contained a birth and used 61.55 of 68.79 grant-seconds.
+The 92 birth-bearing Discovery turns used 38.04 of 45.92 grant-seconds across 223 turns. At 120/s the
+corresponding fractions were 60.29/66.31 and 40.80/47.63. Time was clipped to each 20-second window.
+Birth-free turns can still perform legitimate work. Eliminating *all* such turns would remove at most 10.5%
+of Subject grant time and 17.2% of Discovery grant time in the 350/s sample. Reordering those turns cannot
+close the publication capacity gap on its own.
+
 ## Large reverse dependencies
 
 [Discovery reverse credit lookup](../../../services/kernel/src/search/account-discovery.ts) paginates in 500s
