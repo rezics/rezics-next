@@ -23,13 +23,15 @@ export const Home: Story = {
       if (!link) throw new Error('Missing Explore route ' + path);
       await userEvent.click(link);
     };
-    await expect(await view.findByRole('searchbox')).toBeVisible();
+    expect(canvasElement.querySelector('[data-zone-page] form')).toBeNull();
+    await expect(await view.findByRole('link', { name: /Realm/ })).toBeVisible();
     await follow(home + '/communities');
     await expect(await view.findByRole('link', { name: /Realm/ })).toHaveAttribute(
       'href',
       '/' + getLocale() + '/realms',
     );
     await follow(home);
-    await expect(await view.findByRole('searchbox')).toBeVisible();
+    expect(canvasElement.querySelector('[data-zone-page] form')).toBeNull();
+    await expect(await view.findByRole('link', { name: /Realm/ })).toBeVisible();
   },
 };

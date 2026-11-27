@@ -44,6 +44,7 @@ test('Explore is ordinary valid Zone configuration, with explicit existing desti
     expect(planReads(platformRegistry, document, { subject: null }).reads).toEqual({});
     const content = Array.from(walkStructuralContent(platformRegistry, document.content));
     expect(content.filter((node) => node.type === 'Heading' && node.props.level === 1)).toHaveLength(1);
+    expect(content.some((node) => node.type === 'SearchBox')).toBe(false);
     for (const { props } of content.filter((node) => node.type === 'LinkGrid'))
       for (const { href } of props.links as { href: string }[]) destinations.add(href);
   }
@@ -71,7 +72,7 @@ test('the owner can save and preview this authored configuration without a new Z
   expect(fixture.calls.filter((call) => call.url.endsWith(':publish'))).toHaveLength(0);
 });
 
-test('configured Explore works at phone and desktop widths, preserving Zone route and forwarding Search to the actual destination', async () => {
+test('configured Explore works at phone and desktop widths, preserving the routed Zone and leaving search to the shell', async () => {
   const kernel = createKernelClient('https://kernel.example.test', { fetch: createFakeKernelFetch(fixtures) });
   for (const target of [{ route: 'missing' }, { subject: fixtures.subjects[0]!.id }] as const) {
     expect(await readZonePageForRoute(kernel, { id: exploreZonePreviewId, locale: 'en', target })).toEqual({
@@ -88,7 +89,6 @@ test('configured Explore works at phone and desktop widths, preserving Zone rout
       const home = '/' + locale + exploreZonePreviewPath;
       await page.route('https://explore.example.test/**', async (intercept) => {
         const path = new URL(intercept.request().url()).pathname;
-        if (path === '/' + locale + '/search') return intercept.fulfill({ body: 'Search destination' });
         if (path !== home && !path.startsWith(home + '/')) return intercept.fulfill({ status: 404 });
         const route = path === home ? '' : path.slice(home.length + 1);
         const result = await readZonePageForRoute(kernel, { id: exploreZonePreviewId, locale, target: { route } });
@@ -122,17 +122,14 @@ test('configured Explore works at phone and desktop widths, preserving Zone rout
       const nav = page.getByRole('navigation');
       const opening = page.getByRole('heading', { level: 1, name: locale === 'en' ? 'Explore' : '探索' });
       expect(await opening.isVisible()).toBe(true);
-      expect(await page.getByRole('searchbox').isVisible()).toBe(true);
+      expect(await page.locator('[data-zone-page] form').count()).toBe(0);
       await nav.locator('a[href="' + home + '/works"]').click();
       expect(await page.locator('a[href="/' + locale + '/catalogue/people"]').isVisible()).toBe(true);
       await nav.locator('a[href="' + home + '/communities"]').click();
       expect(await page.locator('a[href="/' + locale + '/realms"]').isVisible()).toBe(true);
       await nav.locator('a[href="' + home + '"]').click();
-      await page.getByRole('searchbox').fill('Toaru');
-      await page.getByRole('searchbox').press('Enter');
-      const search = new URL(page.url());
-      expect(search.pathname).toBe('/' + locale + '/search');
-      expect(search.searchParams.get('q')).toBe('Toaru');
+      expect(await opening.isVisible()).toBe(true);
+      expect(await page.locator('[data-zone-page] form').count()).toBe(0);
       await page.close();
     }
   } finally {

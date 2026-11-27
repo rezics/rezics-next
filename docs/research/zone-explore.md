@@ -8,8 +8,8 @@ interest, show a short labelled group, and give readers a way to continue. Do no
 metrics or personalization from the anonymous markup, and do not copy Reddit's categories or ranking.
 
 Rezics starts with two intents: find a work and find people who share an interest. The Explore home
-offers the existing Search form, paths into the book, comic, game and screen catalogues, and a route
-into Realm discovery. Its sibling documents provide the work and community entrances under the same
+offers paths into the book, comic, game and screen catalogues and a route into Realm discovery. Search
+stays in the shared app header; the Zone document does not mount a second form. Its sibling documents provide the work and community entrances under the same
 Zone ID. Creator/contributor browsing belongs under works. This is a directory, not a following feed
 or an analytics dashboard.
 
@@ -17,8 +17,9 @@ The authored configuration is `apps/web/src/zones/examples/explore.ts`. It is va
 Zone owner create/configure commands with empty mounts, and a private installation would use an ordinary
 native ID. The preview binds a separate development-only ID and renders via the same routed reader and
 shared theme. There is no new resource type, global `/explore` route, new creation option, automatic
-installation or hard-coded production ID. No source is mounted for this slice. Search and linked
-catalogues are explicitly platform destinations, not search within a Zone.
+installation or hard-coded production ID. No source is mounted for this slice. The linked catalogues are explicitly platform destinations. A shell scope must follow the
+[existing search authority and request-only constraints](../search-conditions.md);
+a Zone location, ID or display name cannot by itself advertise a working Zone-scoped search.
 
 A later dynamic pass can add a small curated set of currently discoverable works or Realms, with
 bounded continuation to the corresponding owner list. Keep editorial, popular, recently active and

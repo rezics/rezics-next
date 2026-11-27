@@ -23,7 +23,6 @@ const games = copy('Games', '遊戲', '游戏');
 const screen = copy('Animation & screen', '動畫與影視', '动画与影视');
 const people = copy('Creators & contributors', '創作者與貢獻者', '创作者与贡献者');
 const realms = copy('Browse Realms', '瀏覽 Realm 社群', '浏览 Realm 社群');
-const search = copy('Search for a work or creator', '搜尋作品或創作者', '搜索作品或创作者');
 
 type Copy = ReturnType<typeof copy>;
 type Link = { href: string; label: Copy };
@@ -38,7 +37,7 @@ const stack = (id: string, children: CompositionNode[]): CompositionNode => ({
   props: { id, gap: 'sm', children },
 });
 const document = (content: CompositionNode[]): CompositionDocument => ({
-  root: { props: { appearance: { surface: 'cards' } } },
+  root: { props: { appearance: { density: 'compact' } } },
   content,
 });
 
@@ -62,13 +61,8 @@ export function exploreZoneConfiguration(): ZoneConfiguration {
             heading('title', names, 1),
             text(
               'opening',
-              copy(
-                'Start with a work you love, or find something you did not know to look for.',
-                '從你喜歡的作品出發，也看看原本沒想到要找的東西。',
-                '从你喜欢的作品出发，也看看原本没想到要找的东西。',
-              ),
+              copy('Browse works and communities by interest.', '按興趣逛作品、找同好。', '按兴趣逛作品、找同好。'),
             ),
-            { type: 'SearchBox', props: { id: 'search', placeholder: search } },
           ]),
           stack('works', [
             heading('works-title', works, 2),
@@ -79,9 +73,9 @@ export function exploreZoneConfiguration(): ZoneConfiguration {
             text(
               'community-intro',
               copy(
-                'Find people to read, play, and compare notes with. Each Realm has its own community and rules.',
-                '找人一起讀、一起玩、交換心得。各 Realm 都有自己的社群與規則。',
-                '找人一起读、一起玩、交换心得。各 Realm 都有自己的社群与规则。',
+                'Read, play and compare notes with other fans.',
+                '找人一起讀、一起玩、交換心得。',
+                '找人一起读、一起玩、交换心得。',
               ),
             ),
             links('community-paths', [communityLink]),
