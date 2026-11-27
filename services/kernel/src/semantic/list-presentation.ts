@@ -699,17 +699,17 @@ export async function prepareNativeListPresentationFacts(
     for (const [id, state] of extra.states) authorStates.set(id, state);
     if (relatedAccounts.some((id) => !authorStates.has(id))) unready();
 
-    const workTargets = new Map<string, WorkTarget | null>();
+    const relatedTargets = new Map<string, WorkTarget | null>();
     for (const [index, id] of itemIds.entries()) {
       const identity = itemMapping[index];
       if (identity?.state === 'pending' || identity?.state === 'unavailable') {
-        workTargets.set(id, { state: 'unavailable' });
+        relatedTargets.set(id, { state: 'unavailable' });
         continue;
       }
       const original = related.get(id);
       const terminal = identity?.state === 'mapped' ? related.get(identity.terminal) : null;
       if (!original || !terminal || !liveAccount(original.header.account) || !liveAccount(terminal.header.account)) {
-        workTargets.set(id, null);
+        relatedTargets.set(id, null);
         continue;
       }
       if (
@@ -718,7 +718,7 @@ export async function prepareNativeListPresentationFacts(
         terminal.header.redirect
       )
         unready();
-      workTargets.set(id, { id: identity.terminal, type: terminal.header.type, labels: terminal.labels ?? {} });
+      relatedTargets.set(id, { id: identity.terminal, type: terminal.header.type, labels: terminal.labels ?? {} });
     }
     for (const [index, original] of admitted.entries()) {
       const identity = mapping[index]!;
@@ -735,23 +735,15 @@ export async function prepareNativeListPresentationFacts(
       for (const [property, values] of projected.get(identity.terminal)!) {
         const disclosed = values.flatMap((value): CopyWorkListFact[] => {
           if (value.kind !== 'item') return [value];
-          const identity = itemMapping[itemIds.indexOf(value.id)];
-          const original = related.get(value.id);
-          const terminal = identity?.state === 'mapped' ? related.get(identity.terminal) : null;
-          if (!original || !terminal || !liveAccount(original.header.account) || !liveAccount(terminal.header.account))
-            return [];
-          if (
-            original.header.redirect !==
-              (identity!.state === 'mapped' && identity!.terminal !== value.id ? identity!.terminal : null) ||
-            terminal.header.redirect
-          )
-            unready();
+          const target = relatedTargets.get(value.id);
+          if (!target) return [];
+          if ('state' in target) return unready();
           return [
             {
               kind: 'item',
-              id: identity!.state === 'mapped' ? identity!.terminal : value.id,
+              id: target.id,
               labels: evidence.chooseTexts(
-                Object.entries(terminal.labels ?? {}).map(([language, value]) => ({ language, value })),
+                Object.entries(target.labels).map(([language, value]) => ({ language, value })),
                 languages,
                 undefined,
               ),
@@ -763,7 +755,7 @@ export async function prepareNativeListPresentationFacts(
       const workContext = finishListWorkContext(
         identity.terminal,
         workDrafts.get(identity.terminal),
-        workTargets,
+        relatedTargets,
         active.release,
         evidence,
         languages,
