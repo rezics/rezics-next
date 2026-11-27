@@ -1,6 +1,6 @@
 import type { RealmPresentationImage } from '../../threads/board-community-source';
 
-export type RealmDiscoverySort = 'popular' | 'trending';
+export type RealmDiscoverySort = 'all' | 'popular' | 'trending';
 
 export type RealmDiscoveryCard = Readonly<{
   realmId: string;

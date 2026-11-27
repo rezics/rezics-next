@@ -20,17 +20,19 @@ export function RealmDirectory({
     <div className="flex w-full max-w-3xl flex-col gap-6">
       <h1 className="text-2xl font-semibold">{m.realm_directory_heading({}, options)}</h1>
       <ToggleGroup
-        aria-label={m.search_sort_label({}, options)}
+        aria-label={m.realm_directory_heading({}, options)}
         variant="outline"
         value={[sort]}
         onValueChange={([next]) => {
-          if (next === 'popular' || next === 'trending') onSortChange(next);
+          if (next === 'all' || next === 'popular' || next === 'trending') onSortChange(next);
         }}
         className="max-w-full flex-wrap"
       >
+        <ToggleGroupItem value="all">{m.realm_directory_all({}, options)}</ToggleGroupItem>
         <ToggleGroupItem value="popular">{m.realm_discovery_popular({}, options)}</ToggleGroupItem>
         <ToggleGroupItem value="trending">{m.realm_discovery_trending({}, options)}</ToggleGroupItem>
       </ToggleGroup>
+      {sort !== 'all' ? <p className="text-sm text-muted-foreground">{m.realm_directory_ranked({}, options)}</p> : null}
       <SearchRealmDiscovery initial={loading} locale={locale} sort={sort} />
     </div>
   );

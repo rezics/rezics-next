@@ -7,19 +7,19 @@ import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/realms/directory')({
   validateSearch: (search: Record<string, unknown>) =>
-    search.sort === 'trending' ? { sort: 'trending' as const } : {},
+    search.sort === 'popular' || search.sort === 'trending' ? { sort: search.sort } : {},
   head: ({ match }) => pageHead({ title: m.realm_directory_heading() }, pageHeadContext(match.pathname)),
   component: RealmDirectoryRoute,
 });
 
 function RealmDirectoryRoute() {
-  const { sort = 'popular' } = Route.useSearch();
+  const { sort = 'all' } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <RealmDirectory
       locale={getLocale()}
       sort={sort}
-      onSortChange={(next) => void navigate({ search: next === 'trending' ? { sort: next } : {} })}
+      onSortChange={(next) => void navigate({ search: next === 'all' ? {} : { sort: next } })}
     />
   );
 }

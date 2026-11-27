@@ -1,12 +1,13 @@
-import { exactRealmPresentationImage, readRealmPresentationImages } from './domain-ports.ts';
 import type { RealmPresentationImage } from '../content/realm-media.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import { decodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 
 export const DISCOVERY_DEFINITION_VERSION = 1;
 export const DISCOVERY_CANDIDATE_CAP = 20;
+export const DISCOVERY_CURSOR_LIFETIME = 15 * 60_000;
 const DAY_MS = 86_400_000;
 
 export type DiscoverySort = 'popular' | 'trending';
@@ -50,7 +51,7 @@ export type DiscoveryCursorContext = {
   publicationEpoch: string;
 };
 
-function binding(context: DiscoveryCursorContext): CursorBinding {
+function rankBinding(context: DiscoveryCursorContext): CursorBinding {
   if (context.sort !== 'popular' && context.sort !== 'trending') throw new ProblemError('invalid_request');
   return {
     operation: 'community.realms.discovery',
@@ -60,6 +61,10 @@ function binding(context: DiscoveryCursorContext): CursorBinding {
       definition: DISCOVERY_DEFINITION_VERSION,
     },
   };
+}
+
+function rankListBinding({ parameters }: CursorBinding) {
+  return { route: 'GET /v1/realms/discovery', viewer: null, query: parameters };
 }
 
 function validPosition(position: DiscoveryPosition): boolean {
@@ -86,42 +91,47 @@ function assertContext(context: DiscoveryCursorContext): void {
   }
 }
 
-/** Encode the last examined candidate, including when every examined candidate was suppressed. */
+/** Keep the last examined rank and identity confidential, including on sparse pages. */
 export function encodeDiscoveryCursor(
   tokens: KeyRing,
   context: DiscoveryCursorContext,
   position: DiscoveryPosition,
   now: number,
-): string {
+): Promise<string> {
   assertContext(context);
   if (!validPosition(position)) throw new TypeError('Invalid discovery rank position');
-  return encodeCursor(
+  return encodeListCursor(
     tokens,
-    binding(context),
+    rankListBinding(rankBinding(context)),
     {
       epoch: context.partitionEpoch,
-      after: [context.cutoff, context.publicationEpoch, position.count, position.realmId],
+      after: [context.cutoff, context.publicationEpoch, position.count, position.realmId, now],
     },
-    now,
+    new Date(now),
   );
 }
 
-export function decodeDiscoveryCursor(
+export async function decodeDiscoveryCursor(
   tokens: KeyRing,
   context: DiscoveryCursorContext,
   token: string,
   now: number,
-): DiscoveryPosition {
+): Promise<DiscoveryPosition> {
   assertContext(context);
-  const decoded = decodeCursor(tokens, binding(context), token, now);
-  if (!decoded.ok || decoded.after.length !== 4) throw new ProblemError('invalid_cursor');
-  const [cutoff, publicationEpoch, count, realmId] = decoded.after;
+  const binding = rankBinding(context);
+  const legacy = token.includes('.');
+  const decoded = legacy
+    ? decodeCursor(tokens, binding, token, now)
+    : await decodeListCursor(tokens, rankListBinding(binding), token, new Date(now));
+  if (!decoded.ok || decoded.after.length !== (legacy ? 4 : 5)) throw new ProblemError('invalid_cursor');
+  const [cutoff, publicationEpoch, count, realmId, issuedAt] = decoded.after;
   if (
     typeof cutoff !== 'string' ||
     typeof publicationEpoch !== 'string' ||
     typeof count !== 'string' ||
     typeof realmId !== 'string' ||
-    !validPosition({ count, realmId })
+    !validPosition({ count, realmId }) ||
+    (!legacy && (typeof issuedAt !== 'number' || issuedAt - now > 60_000 || now - issuedAt > DISCOVERY_CURSOR_LIFETIME))
   ) {
     throw new ProblemError('invalid_cursor');
   }
@@ -141,7 +151,8 @@ import { DISCOVERY_PARTITION, discoverySnapshot, stateColumns } from './discover
 import {
   currentDiscoveryCandidates,
   prepareDiscoveryAccess,
-  readDiscoveryCards,
+  readDiscoveryAvatars,
+  readPublicRealmCards,
   type DiscoveryCandidate,
 } from './discovery-projection-read.ts';
 
@@ -182,7 +193,9 @@ export async function listRealmDiscovery(
         publicationEpoch: anchor.publication_epoch,
       };
       const after =
-        input.cursor === undefined ? null : decodeDiscoveryCursor(deps.tokens, context, input.cursor, at.getTime());
+        input.cursor === undefined
+          ? null
+          : await decodeDiscoveryCursor(deps.tokens, context, input.cursor, at.getTime());
       const column = input.sort === 'popular' ? 'popular' : 'trending';
       const rows = (
         await client.query<DiscoveryCandidate>(
@@ -199,33 +212,29 @@ export async function listRealmDiscovery(
   let cards = new Map<string, DiscoveryRealm>();
   if (page.rows.length) {
     const decisions = await prepareDiscoveryAccess(deps.pool, deps.access, deadline);
-    const first = await readDiscoveryCards(deps.pool, decisions, page.rows, cutoff, at.toISOString(), {
-      deadline,
-      now: deps.deadlineNow,
-    });
-    const avatars = new Map<string, RealmPresentationImage>();
-    // All owner snapshots are released. Only selected avatars of the examined,
-    // anonymously readable candidates reach the native media authority.
-    for (const [realmId, card] of first) {
-      if (card.avatarMediaId === null) continue;
-      const { avatar } = await readRealmPresentationImages(
-        { pool: deps.pool, access: deps.access, clock: deps.clock },
-        { realmId, avatarMediaId: card.avatarMediaId, bannerMediaId: null },
-        { actor: { kind: 'anonymous' }, deadline },
-      );
-      if (avatar.state !== 'available') continue;
-      const image = exactRealmPresentationImage(avatar.value);
-      if (image && image.id === card.avatarMediaId && image.containerId === realmId) avatars.set(realmId, image);
-    }
+    const budget = { deadline, now: deps.deadlineNow };
+    const first = await readPublicRealmCards(
+      deps.pool,
+      decisions,
+      page.rows.map(({ realm_id }) => realm_id),
+      at.toISOString(),
+      budget,
+      { candidates: page.rows, cutoff },
+    );
+    const avatars = await readDiscoveryAvatars(deps, deadline, first);
     const current = await currentDiscoveryCandidates(
       deps.pool,
       page.rows.filter((row) => first.has(row.realm_id)),
-      { deadline, now: deps.deadlineNow },
+      budget,
     );
-    const final = await readDiscoveryCards(deps.pool, decisions, current, cutoff, deps.clock().toISOString(), {
-      deadline,
-      now: deps.deadlineNow,
-    });
+    const final = await readPublicRealmCards(
+      deps.pool,
+      decisions,
+      current.map(({ realm_id }) => realm_id),
+      deps.clock().toISOString(),
+      budget,
+      { candidates: current, cutoff },
+    );
     for (const [realmId, card] of final) {
       if (first.get(realmId)?.binding !== card.binding) continue;
       cards.set(realmId, { ...card.value, avatar: avatars.get(realmId) ?? null });
@@ -258,7 +267,12 @@ export async function listRealmDiscovery(
     }),
     next:
       page.rows.length === limit.candidates && last
-        ? encodeDiscoveryCursor(deps.tokens, page.context, { count: last.count, realmId: last.realm_id }, at.getTime())
+        ? await encodeDiscoveryCursor(
+            deps.tokens,
+            page.context,
+            { count: last.count, realmId: last.realm_id },
+            at.getTime(),
+          )
         : null,
   };
 }
