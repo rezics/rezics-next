@@ -70,20 +70,53 @@ test('renewal requires exact affirmative consent, terms, adapter scope and calen
   expect(prepareSubscriptionRenewal(active, terms, next, start)).toBeNull();
   expect(prepareSubscriptionRenewal(active, terms, next, nextEnd)).toBeNull();
   expect(prepareSubscriptionRenewal(active, terms, { ...next, endsAt: '2028-03-31T00:00:00.000Z' }, end)).toBeNull();
-  expect(prepareSubscriptionRenewal(active, terms, next, end)).toEqual({ kind: 'renewal', terms, period: next });
+  const reservation = prepareSubscriptionRenewal(active, terms, next, end)!;
+  expect(reservation.attempt).toEqual({ kind: 'renewal', terms, period: next });
+  expect(reservation.state.pending).toBe(reservation.attempt);
 });
 
-test('cancellation preserves paid time and never revives renewal when original pending attempt settles', () => {
+test('the deterministic test period starts, renews, cancels and expires without changing a buyout', () => {
   const entry = initial(true);
+  expect(entry.state.pending).toBe(entry.attempt);
+  expect(workCommerceReadBasis(read(start), null, entry.state)).toBe('none');
   const active = paid(entry.state, entry.attempt);
+  expect(active.pending).toBeNull();
+  expect(workCommerceReadBasis(read(start), null, active)).toBe('subscription');
+
+  // Cancellation before reservation forbids new attempts and preserves only the already paid time.
   const canceled = cancelSubscriptionRenewal(active);
-  expect(workCommerceReadBasis(read(start), null, canceled)).toBe('subscription');
+  expect(workCommerceReadBasis(read('2028-02-28T23:59:59.999Z'), null, active)).toBe('subscription');
+  expect(workCommerceReadBasis(read('2028-02-28T23:59:59.999Z'), null, canceled)).toBe('subscription');
   expect(workCommerceReadBasis(read(end), null, canceled)).toBe('none');
   expect(prepareSubscriptionRenewal(canceled, terms, next, end)).toBeNull();
-  const attempt = prepareSubscriptionRenewal(active, terms, next, end)!;
-  const reconciled = paid(canceled, attempt, 'invoice-2');
+
+  const reservation = prepareSubscriptionRenewal(active, terms, next, end)!;
+  const evidence = { ...reservation.attempt, movementId: 'invoice-2', outcome: 'paid' as const };
+  expect(applySubscriptionSettlement(canceled, reservation.attempt, evidence).kind).toBe('rejected');
+  expect(workCommerceReadBasis(read(end), null, reservation.state)).toBe('none');
+  expect(prepareSubscriptionRenewal(reservation.state, terms, next, end)).toBeNull();
+  expect(
+    applySubscriptionSettlement(reservation.state, entry.attempt, {
+      ...entry.attempt,
+      movementId: 'invoice-1',
+      outcome: 'paid',
+    }).kind,
+  ).toBe('replay');
+
+  // A value-equivalent captured attempt can reconcile after cancellation, without restoring consent.
+  const retained = JSON.parse(JSON.stringify(reservation.state)) as SubscriptionState;
+  const canceledAfterReservation = cancelSubscriptionRenewal(retained);
+  const reconciled = paid(canceledAfterReservation, reservation.attempt, 'invoice-2');
   expect(reconciled.renewalConsent).toBeNull();
+  expect(reconciled.pending).toBeNull();
+  expect(applySubscriptionSettlement(reconciled, reservation.attempt, evidence).kind).toBe('replay');
   expect(workCommerceReadBasis(read(end), null, reconciled)).toBe('subscription');
+  expect(workCommerceReadBasis(read('2028-03-28T23:59:59.999Z'), null, reconciled)).toBe('subscription');
+  expect(workCommerceReadBasis(read(nextEnd), null, reconciled)).toBe('none');
+  expect(workCommerceReadBasis(read(nextEnd), buyout, reconciled)).toBe('buyout');
+  expect(
+    prepareSubscriptionRenewal(reconciled, terms, { startsAt: nextEnd, endsAt: '2028-04-29T00:00:00.000Z' }, nextEnd),
+  ).toBeNull();
 });
 
 test('mismatched, duplicate and reversed payments cannot expand rights; a lifetime purchase wins independently', () => {
@@ -97,6 +130,10 @@ test('mismatched, duplicate and reversed payments cannot expand rights; a lifeti
   expect(applySubscriptionSettlement(state, entry.attempt, { ...movement, movementId: 'invoice-2' }).kind).toBe(
     'rejected',
   );
+  const wrongKind = { ...entry.attempt, kind: 'renewal' as const };
+  expect(
+    applySubscriptionSettlement(state, wrongKind, { ...wrongKind, movementId: 'invoice-1', outcome: 'refunded' }).kind,
+  ).toBe('rejected');
   const reversed = applySubscriptionSettlement(state, entry.attempt, { ...movement, outcome: 'refunded' });
   if (reversed.kind !== 'updated') throw Error(reversed.kind);
   expect(applySubscriptionSettlement(reversed.state, entry.attempt, movement).kind).toBe('replay');

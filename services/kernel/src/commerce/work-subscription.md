@@ -13,13 +13,22 @@ composition. It does not affect any fixed Edition, Post or Work buyout or prepai
   attempts without truncating paid time. An already admitted attempt can reconcile after
   cancellation but cannot restore future permission.
 - The buyer-home command must serialize cancellation and renewal admission. It must reserve one
-  attempt per period, check current account and private Commerce admission, durably capture the
-  exact inputs and use a stable provider key before making any provider call. The settlement
-  handler must verify signed associated evidence, globally claim its provider movement once, and
-  recover ambiguous and older dispositions in existing financial evidence. This policy only
-  projects the latest matching period; it does not replace custody, evidence history or refunds.
+  attempt per period, check current account and private Commerce admission, and atomically persist
+  the returned state and exact attempt with a stable provider key before any provider call. New
+  paid evidence only advances the matching pending reservation. Cancelling leaves that reservation
+  intact, and settling it clears the reservation without restoring consent. A retry of the latest
+  movement must also match the original attempt kind and period. The settlement handler must verify
+  signed associated evidence, globally claim its provider movement once, and recover ambiguous and
+  older dispositions in existing financial evidence. This policy only projects the latest matching
+  period; it does not replace custody, evidence history or refunds.
 - A separately valid lifetime buyout wins before considering any optional subscription. This
   selects only a payment fact, never protected bytes. Content and Access still validate live
   programme assignment, scope, current publication and the exact reader. The current worktree
   has no persistence, routes, background scheduler, provider dispatch, or production consumer
   for this seam. Reuse the existing Commerce and Content owners when integrating them.
+
+The [focused lifecycle test](../../test/commerce/work-subscription.test.ts) runs the actual policy
+with fixed UTC observations and synthetic test evidence only. It demonstrates denial before
+payment, renewal with consent, both orders of cancellation and reservation, exact replay, expiry,
+and independent lifetime purchase selection. It is not native transaction, signed provider,
+protected-byte, or release acceptance.

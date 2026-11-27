@@ -17,18 +17,27 @@ export type SubscriptionIntent = Readonly<{
 
 export type SubscriptionPeriod = Readonly<{ startsAt: string; endsAt: string }>;
 
-export type SubscriptionState = Readonly<{
-  terms: SubscriptionIntent;
-  /** Closed by default: null denotes no affirmative recurring authorization. */
-  renewalConsent: string | null;
-  /** Latest admitted provider period; refund or dispute leaves its exact bounds intact. */
-  latest: (SubscriptionPeriod & { movementId: string; usable: boolean }) | null;
-}>;
-
 export type SubscriptionPeriodAttempt = Readonly<{
   terms: SubscriptionIntent;
   period: SubscriptionPeriod;
   kind: 'initial' | 'renewal';
+}>;
+
+export type SubscriptionState = Readonly<{
+  terms: SubscriptionIntent;
+  /** Closed by default: null denotes no affirmative recurring authorization. */
+  renewalConsent: string | null;
+  /** Exact admitted attempt awaiting settlement. Cancelling future renewal does not remove it. */
+  pending: SubscriptionPeriodAttempt | null;
+  /** Latest settled period; refund or dispute leaves its exact bounds intact. */
+  latest:
+    | (SubscriptionPeriod & { kind: SubscriptionPeriodAttempt['kind']; movementId: string; usable: boolean })
+    | null;
+}>;
+
+type SubscriptionAdmission = Readonly<{
+  state: SubscriptionState;
+  attempt: SubscriptionPeriodAttempt;
 }>;
 
 type ScopeObserverInput = {
@@ -107,13 +116,25 @@ function validPeriod(period: SubscriptionPeriod, cadence: SubscriptionIntent['ca
   return begin !== null && end !== null && end === periodEnds(begin, cadence);
 }
 
+function captureAttempt(
+  kind: SubscriptionPeriodAttempt['kind'],
+  terms: SubscriptionIntent,
+  { startsAt, endsAt }: SubscriptionPeriod,
+): SubscriptionPeriodAttempt {
+  return Object.freeze({
+    kind,
+    terms: Object.freeze({ ...terms, scope: Object.freeze({ ...terms.scope }) }),
+    period: Object.freeze({ startsAt, endsAt }),
+  });
+}
+
 /** Capture fresh buyer consent before the native owner persists an initial purchase attempt. */
 export function prepareInitialSubscription(
   terms: SubscriptionIntent,
   period: SubscriptionPeriod,
   consent: Readonly<{ revision: string; allowRenewal: boolean }>,
   now: string,
-): { state: SubscriptionState; attempt: SubscriptionPeriodAttempt } | null {
+): SubscriptionAdmission | null {
   if (
     !validTerms(terms) ||
     consent.revision !== terms.consentRevision ||
@@ -124,16 +145,21 @@ export function prepareInitialSubscription(
   )
     return null;
 
-  const captured = Object.freeze({ ...terms, scope: Object.freeze({ ...terms.scope }) });
+  const attempt = captureAttempt('initial', terms, period);
   return {
-    state: { terms: captured, renewalConsent: consent.allowRenewal ? consent.revision : null, latest: null },
-    attempt: Object.freeze({ terms: captured, period: Object.freeze({ ...period }), kind: 'initial' }),
+    state: {
+      terms: attempt.terms,
+      renewalConsent: consent.allowRenewal ? consent.revision : null,
+      pending: attempt,
+      latest: null,
+    },
+    attempt,
   };
 }
 
 /**
  * Prepare only from a current private buyer-home observation. The owning native command must lock the
- * state, reject another attempt for this start, and persist this exact request before provider dispatch.
+ * state and persist the returned state with the exact attempt before dispatch; preparing is not a write.
  * No caller can infer or restore renewal consent from an existing order, saved card, or paid period.
  */
 export function prepareSubscriptionRenewal(
@@ -141,11 +167,12 @@ export function prepareSubscriptionRenewal(
   requested: SubscriptionIntent,
   period: SubscriptionPeriod,
   now: string,
-): SubscriptionPeriodAttempt | null {
+): SubscriptionAdmission | null {
   const observedAt = utc(now);
   if (
     !sameTerms(state.terms, requested) ||
     state.renewalConsent !== requested.consentRevision ||
+    state.pending !== null ||
     !state.latest?.usable ||
     !validPeriod(state.latest, requested.cadence) ||
     !validPeriod(period, requested.cadence) ||
@@ -155,11 +182,8 @@ export function prepareSubscriptionRenewal(
     observedAt >= utc(period.endsAt)!
   )
     return null;
-  return Object.freeze({
-    kind: 'renewal',
-    terms: Object.freeze({ ...state.terms, scope: Object.freeze({ ...state.terms.scope }) }),
-    period: Object.freeze({ ...period }),
-  });
+  const attempt = captureAttempt('renewal', state.terms, period);
+  return { state: { ...state, pending: attempt }, attempt };
 }
 
 export function cancelSubscriptionRenewal(state: SubscriptionState): SubscriptionState {
@@ -200,13 +224,23 @@ export function applySubscriptionSettlement(
 
   const latest = state.latest;
   if (latest?.movementId === evidence.movementId) {
-    if (latest.startsAt !== attempt.period.startsAt || latest.endsAt !== attempt.period.endsAt)
+    if (
+      latest.kind !== attempt.kind ||
+      latest.startsAt !== attempt.period.startsAt ||
+      latest.endsAt !== attempt.period.endsAt
+    )
       return { kind: 'rejected' };
     // Late payment duplicates must not resurrect a revoked period.
     if (evidence.outcome === 'paid' || !latest.usable) return { kind: 'replay' };
     return { kind: 'updated', state: { ...state, latest: { ...latest, usable: false } } };
   }
+  const pending = state.pending;
   if (
+    !pending ||
+    !sameTerms(pending.terms, attempt.terms) ||
+    pending.kind !== attempt.kind ||
+    pending.period.startsAt !== attempt.period.startsAt ||
+    pending.period.endsAt !== attempt.period.endsAt ||
     (state.latest
       ? attempt.kind !== 'renewal' || attempt.period.startsAt !== state.latest.endsAt
       : attempt.kind !== 'initial') ||
@@ -218,7 +252,8 @@ export function applySubscriptionSettlement(
     kind: 'updated',
     state: {
       ...state,
-      latest: { ...attempt.period, movementId: evidence.movementId, usable: true },
+      pending: null,
+      latest: { ...pending.period, kind: pending.kind, movementId: evidence.movementId, usable: true },
     },
   };
 }
