@@ -103,7 +103,8 @@ test('My Zones list trash and starter creation are a real owner-to-reader produc
   // Reader navigation is an ordinary route, never an owner token, configuration payload or readiness claim.
   expect(new URL(zonePaths('ja', created.zone.id).reader, 'https://site.invalid').search).toBe('');
   expect(api.calls.every((call) => call.authorization === 'Bearer synthetic-viewer')).toBe(true);
-  expect(starterChoices).toHaveLength(8);
+  expect(starterChoices).toHaveLength(9);
+  expect(starterChoices.some(({ id }) => id === 'club')).toBe(true);
   for (const starter of starterChoices) expect(Object.keys(starter.labels).sort()).toEqual([...UI_LOCALES].sort());
   expect(copyStarter('book')!.labels.ja).not.toBe(input.labels.ja);
   expect(copyStarter('__proto__')).toBeUndefined();

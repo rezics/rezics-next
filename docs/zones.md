@@ -13,6 +13,14 @@ first public Zone resource, lifecycle and page-read contract under [scope](scope
 The eight `packages/definitions/presentation/*/zone.json` starters are inert input data. They instantiate
 nothing until a person submits a create command; subsequent definition releases never rewrite a Zone.
 
+The Web create flow also offers an optional Club starter using the same Zone configuration and private
+create command. It supplies an ordinary directory home and a separate configured `overview` page, reached
+through the normal Zone navigation. The overview places catalogue and community destinations side by side;
+editors may replace them with the existing permitted links. It does not reserve `overview` for other Zones,
+install an instance, create a second catalogue, or mount any data sources. No live Realm or catalogue statistics
+are read by this starter; the [index view plan](research/zone-index-views.md) describes separate owner-admitted
+summary and event reads for an eligible future mixed detail page.
+
 The product value is scoped catalogue navigation: open a Zone, browse its admitted catalogue or collection
 context, open an eligible Subject, and return to the same context. An empty or unavailable scope must not
 silently fall back to Global. The Zone supplies the navigation and presentation; a Realm governs a community's
