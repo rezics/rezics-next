@@ -1,0 +1,468 @@
+# Capacity bounds for equivalent serving designs
+
+[Serving-design summary](feasible-design.md) · [Capacity evidence](capacity.md) · [Performance acceptance](../../goals/performance.md#acceptance)
+
+Prefer a live, set-oriented reader if it fits the combined resource budget. Use a revision-addressed
+projection where the live reader exceeds that budget and the saved read work pays for maintenance,
+stale reads and repair. Both paths need a recoverable publisher with independent budgets for native
+work, external bulk work and visibility. The numbers below are conditional bounds for candidate
+designs. The scope follows `f39310d15d6` and the separate acceptance axes in `d170f3a7cfe`.
+
+## Observable equivalence
+
+Let `X(t)` be committed owner state at cut `t`, including facts, identities, releases and
+authority. Let `I(g,s)` denote the actual searchable snapshot at observation `s` of physical
+generation `g`. A cut is an owner-supported observation with the required ordering and fencing.
+An index point in time freezes the physical input to ranking and pagination. Its authority
+still comes from the current owner. [OpenSearch point in time](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/)
+
+- **Detail.** Return the complete native DTO for the subject, requested languages, release and viewer,
+  including nested facts, provenance, variants and ordering where exposed. A replacement proof must
+  show that every input affecting the payload or its disclosure was valid for an admissible owner
+  observation. A current authority observation follows preparation where the owner requires it.
+  An authority change before that observation must withhold or enter the existing recovery path.
+- **Search.** For the same normalized query, viewer, release, physical generation and keyset frontier,
+  run the admitted ranking. Return the same ordered, fully disclosed distinct results and match
+  evidence, with the same facet/count confidence, lookahead, exhaustion and confidential continuation.
+  The query has a total order including its tie-break and null rules. Whole-query FINAL must prove the
+  selected window and its prefix/frontier under the original execution and current dependencies.
+  This includes absent related edges, higher-ranked excluded or newly eligible candidates, both
+  original and canonical identities, and operands of correlated negation. A proof for
+  `NOT EXISTS(y: Edge(x,y) AND P(y))` includes the relevant edge range and changes to eligibility
+  of matching targets. Keep counts and cursors confidential for withheld results. A stale or
+  unavailable proof returns the owner's existing refusal, retry, restart or preparation outcome
+  under the original deadline, work and admission limits.
+- **Create.** For the same authorized operation and idempotency identity, atomically commit canonical
+  state, uniqueness, provenance, the original receipt and the required durable outbox obligations.
+  Acknowledge after durable commit with the recorded settings. Lost responses and concurrent
+  attempts resolve to the original outcome. Revalidate late authority through the command's native
+  custody. Charge failed and repeated attempts even when they produce no new commit.
+- **Publication and revocation.** Every eligible committed Book must converge to exact-ID public
+  visibility through each required active-generation lane, with its source version, correct index
+  state and durable checkpoint. A relevant revoke committed before current authorization must
+  take effect even with an old PIT, pending repair, stale DTO or unrefreshed index. Overlapping
+  operations follow the owner observation order. Keep generation replacement, erasure and replay
+  semantics through crash and restart. A client token or old grant requires fresh owner evidence.
+  Zanzibar illustrates the use of a causal revision to prevent a newer content change from being
+  served with older permissions. Rezics additionally needs proof of ranked-query completeness.
+  [Search owner contract](../../../services/kernel/src/search/README.md) · [Search recovery and keysets](../../goals/search.capabilities.md#freshness-and-recovery) · [Zanzibar](https://www.usenix.org/conference/atc19/presentation/pang)
+
+A compact proof is admissible only if any committed change that could alter the observed answer
+changes the proof or is covered by an exact repair. Otherwise two inputs can produce identical
+evidence and different required responses. A concurrent insertion above the returned keyset
+boundary, a relation insertion invalidating a negative, and an A → B → A release transition
+are three controls for this property. A payload hash can detect changed bytes. The authority head
+also has to detect a change of authority with unchanged bytes.
+
+## What the receipts constrain
+
+- **Registered A route isolation.** At 263/53/35 offered/s without the worker, PostgreSQL,
+  OpenSearch, HTTP and Auth used 14.3/138.5/52.0 CPU-ms per correct Detail/Search/Create.
+  Separate low-loss samples report 20.57/208.25/111.49 permit-ms. Conditional extrapolation
+  gives 36.70 cores and 57.81 permits at the target. Detail and Create alone would cost
+  15.925 cores. At 150 standalone Search arrivals/s, 31.84/32 permits were occupied,
+  admission wait averaged 287.29 ms, hold 352.02 ms, and data-pool wait 0.063 ms per checkout.
+  [Capacity evidence](capacity.md#model)
+- **Registered A full-body mix.** At 1,000 scheduled/s for 20 s, the frozen source and
+  ordinary worker served 4,043/238/95 correct responses in window (202.15/11.90/4.75 per
+  second). The successful-only p95s were 479/1,209/1,227 ms. There were 64 late successes,
+  one unsent slot and 97 durable load Books after drain. All four in-loop visibility probe
+  Creates failed, leaving visibility latency unobserved for the window. [Full-body receipt](capacity.md#full-detail-validation-during-concurrent-traffic)
+- **Registered A publication diagnostic.** At 350 offered/s, 166 acknowledged births across
+  163 homes were correlated with both lanes through drain. Distinct birth-bearing turns
+  occupied 466.73 + 297.29 = 764.02 grant-ms/birth. Nine exclusive grants support at most
+  11.78 births/s at that cost. Discovery also held 96.2 session-ms/birth in its external
+  stage. Removing that much from both grant and session hold would leave an optimistic
+  13.48 births/s. For 162 exact first scans per lane, the mean eligibility delay from ack
+  was 2.22/2.26 s and the mean wait from eligibility to grant was 1.98/2.00 s. Discovery's
+  through-drain visibility p95 was 7.047 s. Same-home dwell up to 1 s combined none of
+  these births. In-window occupancies were 3.44 Subject and 2.30 Discovery grants, and
+  about 3.04 for the other consumers combined. The other-consumer sum comes from the
+  labeled scheduler intervals and is specific to this window. [Publication receipt](indexing-and-relays.md#ordinary-publication-the-resource-budget-cannot-meet-the-target-at-observed-cost)
+- **Registered B scoped Subject writer.** At `77b3af7b8f7`, the ordinary and lost-dispatch-COMMIT
+  retry samples took 65.4 and 110.9 ms, with 37.9 and 87.5 ms of external bulk wall time. The
+  unresolved dispatch emitted no bulk or checkpoint. Bulk wall combines engine work, transport
+  and refresh. Probe those phases independently to price publication under load. [Phase receipt](subject-relay-phase.md#registered-b-result)
+
+The retained local extracts for these checks are `registered-a-capacity-measurements-v3.json`,
+`strict-1000-full-detail/mixed-score.json`, `strict-1000-full-detail-v1-summary.json` and
+`index-queue-admission-v1-summary.json` under `.temp/latency-goal/`, the stage and scheduler receipts in
+`index-queue-admission/{index-queue-admission-v1-stages,durations}.json` and `registered-capacity-summary.md`, and the registered B receipt in
+`.temp/dot-subject-relay-phase-native.log`. Treat revision, cohort, instrumentation and boundary
+differences as part of each observation.
+
+## Inverting the workload
+
+Let `x = (750, 150, 100)` be correct in-window completions/s for Detail, Search and Create.
+For a fixed window of length `T`, each route must satisfy `correct_r >= x_r T`. The harness also
+offers the same mix at, for example, 1,050/s, yielding an asymptotic useful fraction requirement
+of `1,000/1,050 = 95.24%` on **each** route. Use actual per-route slots for a finite cycle.
+At an offer of exactly 1,000/s, a single dropped, wrong or late arrival loses useful throughput.
+These are necessary count bounds only. Offering surplus does not waive the zero-invalid/zero-drop checks. The extra work from a higher offered rate still consumes resources. Unique commits after drain
+and probe births also consume publication capacity. [Fixed-arrival workload](../../../scripts/performance/README.md#mixed-api)
+
+For a resource `j`, integrate occupied units over the window. Dividing by window length gives
+mean occupancy. Equivalently, in a stationary cohort with finite means, multiply each class
+rate by its mean demand. In the following equations costs are resource-ms per successful
+operation including its internal retries, or resource-ms per separately counted attempt, and
+the factors of 1,000 convert to occupied units:
+
+```text
+L_j = (sum_r x_r E[d_j,r] + F_j + B_j) / 1000
+necessary for headroom: L_j < capacity_j
+```
+
+`F_j` is resource-ms/s spent on all attempts outside the useful cohort, including late work,
+refusals, timeouts and unacknowledged attempts that consume resources. `B_j` includes Auth and
+ordinary background activity that has not already been attributed to the foreground, including
+worker scans, rebuild or repair when present. Assign each operation to one bucket per resource.
+At window edges integrate clipped lifetimes for occupancy and separately retain full demand
+through drain for event attribution. This prevents work in progress from disappearing.
+
+For each route `r`, `c_r` is host CPU-ms, `a_r` is permit-ms, and `b_ri` is data
+session-ms for replica `i`. Each is the mean per useful operation in the specified window.
+The replica contributes `x_ri` useful operations/s of route `r`.
+
+- **Host CPU.** Require `750 c_D + 150 c_S + 100 c_C + F_cpu + B_cpu < 12,000`. Sum
+  on-CPU time of the app, PostgreSQL, OpenSearch and Auth/worker in the assigned envelope.
+  Check actual quota, runnable delay and throttling across processes.
+- **Normal foreground permits.** Require `750 a_D + 150 a_S + 100 a_C + F_a + B_a < 32,000`.
+  Apply separately to the four replicas, eight permits each on the registered shape. Count
+  waits inside the permit. Bearer and health admission have independent lifetimes.
+- **PostgreSQL pools.** Require `sum_r x_ri b_ri + F_i + B_i < 10,000` session-ms/s in each of
+  the four HTTP data pools. Apply the same inequality to the ten-connection Worker pool and
+  each Auth/health pool at its configured cap. Sum simultaneous leases as separate units,
+  including lock wait and idle-in-transaction. The registered 82 configured normal connections
+  and PostgreSQL's `max_connections=100` describe a separate physical ceiling.
+- **Relay grants.** For birth rate `β`, require
+  `β(g_Subject + g_Discovery) + G_other < 9,000` shared grant-ms/s. Charge birth-free turns,
+  non-birth retries and other lanes to `G_other`, excluding the turns already charged to
+  births. Each scheduler's own ceiling also applies. At 100 births/s, the exclusive bound
+  is 90 ms across both lanes. If competing work retained the measured 3.04-grant occupancy,
+  the two birth lanes could spend at most 59.6 ms per birth before reserve.
+- **Physical I/O and engine.** For each bottleneck unit such as durable bytes, flush groups,
+  index actions or transport bytes, require `sum_k λ_k E[units_k] < sustainable units/s`
+  for the operation mix and fixed durability. Each Create needs its durable LSN before ack.
+  Price group commit using observed flush groups and bytes. Serialization and wire bandwidth
+  still carry the full returned DTO.
+
+The foreground process can wait on a PostgreSQL socket, a subprocess pipe, an external bulk
+response, the CPU scheduler or its own queue while a permit remains held. A PostgreSQL session
+can wait on a lock, data/WAL I/O or a client while remaining checked out. A sampled pipe or socket
+wait alone identifies where an observer slept. Correlate the peer, process CPU, dispatch and reply
+spans before attributing the interval to engine work or transport. The request wall time is the
+length of its actual dependency critical path, including queues and pauses. Parallel children
+contribute their maximum critical-path length at their join, while concurrent hold across distinct
+leased sessions contributes their sum to the pool. A session and its enclosing grant can each be
+occupied by the same interval in their own budgets. [PostgreSQL wait events](https://www.postgresql.org/docs/16/monitoring-stats.html) · [HTTP replica allocation](../../../services/kernel/src/http/replicas.ts) · [Relay grants](../../../services/kernel/src/events/relays.ts)
+
+For every serialized home, stripe, shard writer or lock key `h`, require
+`ρ_h = sum_k λ_k E[n_h,k l_h,k]/1000 < 1`, where `n_h,k` is visits per input and
+`l_h,k` is mean exclusive hold per visit within that input. Measure the total held time over visits
+if they differ. Split occupant time and wait time. Include lock transfers through COMMIT, workers,
+failed attempts and collisions between distinct homes on one stripe. At 100 creates/s, a key taking
+50% of creates and held for 24 ms per visit needs 1.2 exclusive lanes even with every other home
+idle. The bound is 20 ms for that key before reserve or other work. Add other lock owners before
+using any headroom. Shrinking the exclusive section requires the same namespace uniqueness,
+provenance and recovery proof. [Birth gate and native observations](transactions-and-web.md#create-long-shared-exclusive-sections) · [PostgreSQL locks](https://www.postgresql.org/docs/16/explicit-locking.html) · [PostgreSQL WAL and sync](https://www.postgresql.org/docs/16/runtime-config-wal.html)
+
+## Two designs and their necessary costs
+
+**A. Native current reads with shared set operations.** Detail reads active slots and exact
+relation/authority inputs on owner-supported snapshots, batches unique keys within each
+observation, and renders the full DTO. Search keeps the released physical ranking and its real
+START. It advances the native ordered prefix, groups hydration and current disclosure, and
+closes with the independent whole-query FINAL. Read columns and dependencies needed for the
+current answer once per valid observation. Charge an independent observation again when the
+owner requires it. The lower envelope includes source reads for each unresolved dependency group,
+serialized passes on the dependency path, rank and candidate examination, and the complete
+body. With no ordered predicate evidence covering a range, certifying an empty or final page
+can require examining that whole admissible range. Batching can reduce dispatch without
+reducing examined work.
+
+**B. Revision-addressed presentation and maintained dependency summaries.** Materialize shared
+viewer-independent current presentation inputs and supported predicate/order summaries, keyed
+by source revision, release and generation where applicable. Store enough inverse lineage or
+range witnesses to repair work when facts, rank inputs or absence change. Keep the same ranking
+and keyset semantics, using the original physical rank when a projection has no equivalence proof.
+At request time verify current authority, versions and complete whole-query FINAL, including negative
+dependencies. Fill exact missing work through the owner on a bounded fallback or use the existing
+recovery outcome. A cache hit avoids repeated reconstruction only when the evidence matches.
+Share viewer-independent work across queries. Record a shared security fence on the authoritative
+change and check it at disclosure. This avoids requiring synchronous rebuild of all affected DTOs
+for a revoke, while obsolete searchable material remains subject to the current fence and later
+repair. Incremental view maintenance formalizes how to propagate deltas, including negation.
+Its algorithms leave the fanout, proof and recovery costs to measure on this workload. [DBSP](https://doi.org/10.1007/s00778-025-00922-y)
+
+For each resource, the designs pay the following terms. `v_r` is work common to a useful
+route, including rendering/wire work for reads and durable commit/receipt for Create.
+`n` is raw Search candidates actually consumed including refills, repeats and lookahead,
+`u` is unique exact dependency keys, `m` is native rows or postings examined for the proof,
+and `b` is batch count. Let `J_A` be direct native work and `J_B` the projection fetch and
+verification work. Each includes all needed dimensions `(n,u,m,b,bytes)` on that resource.
+Let `H_r` be the additional cost of an exact fallback or restart, zero for a request that completes
+without either. `ν_z` is the rate of a change class such as births, content edits, dependency
+edits, grants/revokes or release changes. `U_z` is total maintenance demand for one change,
+including source-side writes, projected home/key fanout, retries, repair and rebuild apportioned
+to that class. Its independent baseline scan cost stays in `B_j`.
+
+```text
+A foreground per successful operation >= E[v_r + J_A]
+B foreground per successful operation >= E[v_r + J_B + H_r]
+B additional maintenance per second >= sum_z ν_z E[U_z]
+
+If U_z touches F_z keys at per-key costs e_i:
+E[U_z] >= E[sum_(i=1..F_z) e_i] plus anchor/verification/fence costs.
+B improves a resource only if:
+sum_r x_r E[J_A - J_B - H_r] > sum_z ν_z E[U_z]
+```
+
+The comparison cancels equal common costs and assumes equal useful rates and other overhead
+for that resource. Include the measured overhead difference when they diverge. If observable
+dependencies can each change the answer independently, every such dependency needs a value
+or a witness covering its range. For an observation with `u_i` unresolved keys and an admitted
+batch width of `k_i`, a plan using only exact-key reads needs at least `ceil(u_i/k_i)` dispatches
+for that observation. A batches these reads independently at each required cut. B can reduce
+`u_i` by maintaining proof-bearing summaries, and then pays each dependency's maintenance or
+fallback cost. On both designs, the longest chain of non-overlappable observations, including
+the required response work after them, lower-bounds wall time.
+
+For a lower bound, price these terms with unavoidable work on the actual plan. For a planning
+upper allocation, include error paths and covariance. High-fanout changes can also increase
+per-key costs and concentrate on one home, so multiplying population averages can underprice
+them. Index or predicate summaries move cost into maintaining the very facts that allow
+the reader to skip work. A rare high-fanout edit or release can breach a short-window demand
+even when its long-run average is small.
+
+If an ordered scan has no sound pushdown and each raw candidate is independently eligible with
+probability `p`, filling `K` slots with one lookahead needs an expected `(K+1)/p` nominations in an
+unbounded stream. Under exhaustion or clustered eligibility, inspect the actual distribution and
+separately account for what proves exhaustion. For `K=10`, `p=0.25` gives 44 nominations and
+`p=0.10` gives 110. An illustrative CPU allocation for Search A is
+`7 + 0.25 E[n]` ms, reaching 18 ms at 44. Search B at `7 + 0.18 E[n]` reaches 14.92 ms
+there. With 110 candidates the same expressions cost 34.5 and 26.8 ms even before any omitted
+proof, restart or fallback. A native range summary, predicate pushdown or cheaper per-candidate
+proof must pay for that difference. Decreasing the requested page width or dropping denied
+candidates from the measurements would change the comparison.
+
+If unrelated updates across touched homes arrive independently at total rate `w` and the proof
+uses a broad home fence for duration `Δ` seconds, its first-attempt survival is `exp(-w Δ)`.
+For `w=50/s` and `Δ=40` ms this is 13.5%. With independent fresh windows, the geometric mean
+is 7.39 attempts if unbounded. A bounded attempt limit preserves admission while turning many
+such requests into refusals. Bursts and overlapping attempts violate independence. Exact dependency
+evidence is only valid if it covers changes that can add a previously absent or higher-ranked result.
+
+## Publication and failure recovery
+
+Both designs can use the same durable publication pipeline. Create leaves its ordered outbox
+obligation in the canonical transaction. A bounded native stage claims or renews a fenced intent,
+prepares the correct incarnation and source mutation, and commits before leasing external effort.
+Dispatch already-ready intents in bounded cross-home batches, with a partial flush that progresses
+when there is only one ready home. Retain per-home source order or an equivalent proven version
+fence. Release native session and grant during the external wait where the fence permits. Record
+or reconcile per-item bulk outcomes against exact generation, source revision, action and durable
+intent. A success for one item authorizes no sibling action. Separate applied state and visibility
+proof, and advance the owner's checkpoint only for a verified contiguous prefix in its own home.
+Charge the visibility stage and completion transaction even if they share batches. [OpenSearch bulk and refresh](https://docs.opensearch.org/latest/api-reference/document-apis/bulk/) · [Refresh scheduling](https://docs.opensearch.org/latest/api-reference/index-apis/refresh/)
+
+The crash cuts are before durable Create, after commit and before HTTP acknowledgment, after native
+claim and before send, after external application with a lost reply, after partial success, after
+refresh with settlement pending, and after a generation or authority change during retry. Recover
+each through the original receipt or a durable obligation whose effect can be verified or safely
+reapplied. Fencing prevents a late retry from replacing a newer document or resurrecting a tombstone.
+An external write acknowledgment by itself does not prove search visibility or the checkpoint.
+A bulk outcome that cannot be proven stays pending. Keep pending obligations reconstructible after a
+process crash, bounded in memory, and durably enumerable even when every submission slot is in use.
+The same-home ordering fence counts as a capacity lane if it remains exclusive during visibility.
+Holding it for an illustrative 500 ms at 3 eligible items/s would exceed that lane even with
+ample external submission slots.
+
+Let `w_l` be lane-specific external actions per eligible source change, `μ_l` verified
+settlements/s when backlogged, and `β_l` eligible obligations/s including competing edits
+and repair in that lane. For each stage, weight each change class by the number of visits and
+work per visit. For external submission, class rates times `E[w_l]` yield the distinct action
+rate before retries. With conserved identities and an initial pending set,
+
+```text
+pending_l(t) = pending_l(0) + eligible_l(0,t) - verified_settlements_l(0,t)
+stable drain requires μ_l > β_l for each lane and serialized home.
+```
+
+Count only complete distinct obligations per active generation, and full Books when both required
+lanes settle. Record oldest pending age, actual generation, and exact-ID public visibility with
+the same source version. The acknowledgment-to-visibility path includes inventory, claim queue,
+preparation, batch dwell, bulk/index execution, refresh, verification and any owner gating needed
+for public visibility. Run a cold/idle control under the original Search owner criteria
+(15 s for the frozen new-Subject search/suggest outcome, ordinary edits within 60 s healthy and
+readiness beyond 5 minutes of actual source-to-searchable lag). A response acknowledged in time
+can coexist with a growing backlog. [Search freshness and recovery](../../goals/search.capabilities.md#freshness-and-recovery)
+
+## A conditional operating region
+
+These are simultaneous illustrative allocations in resource-ms per useful operation, including
+nested costs assigned to that operation. Treat the higher ends as binding simultaneously. Settings
+and common overhead reserves are for this example.
+
+| Quantity                                         | A                                                 | B                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Detail / Search / Create CPU                     | 4–4.6 / 15–18 / 15–19                             | 2.5–3.3 / 11–15 / 15–19                                                             |
+| Detail / Search / Create normal permit hold      | 10–13 / 36–43 / 40–47                             | 7–10 / 30–36 / 40–47                                                                |
+| Detail / Search / Create total data session hold | 8–12 / 38–51 / 45–55                              | 5–8 / 28–38 / 45–55                                                                 |
+| Native publication per Book across both lanes    | 36–45 grant-ms and 25–40 Worker session-ms        | Same                                                                                |
+| Additional maintenance                           | Common background and failed work allocated below | Up to 1.0 host core and 1.5 Worker connections in addition to the common allocation |
+
+Reserve up to 1.3 cores for common background, failure and other work, two normal permits and
+two HTTP data sessions for overhead, two Worker sessions and 3.1 shared grants for other work.
+Any B maintenance that uses grants must fit in that reserve or explicitly reprice it.
+At 750/150/100, the upper allocations consume:
+
+| Budget                                      | A upper occupancy | B upper occupancy |                   Assigned cap |
+| ------------------------------------------- | ----------------: | ----------------: | -----------------------------: |
+| Host CPU including reserves                 |              9.35 |             8.925 |                       12 cores |
+| Normal foreground permits including reserve |             22.90 |             19.60 |                     32 permits |
+| Foreground data sessions including reserve  |             24.15 |             19.20 | 40 sessions, four pools of ten |
+| Worker data sessions including reserves     |              6.00 |              7.50 |                    10 sessions |
+| Shared relay grants including reserve       |              7.60 |              7.60 |                       9 grants |
+
+For illustration, at 1,050/s with _all_ 1,050 arrivals succeeding and all 105 births publishing,
+scale the foreground and per-birth terms by 1.05. Allow B's entire maintenance allotment to
+scale by 1.05 as well. With the common reserves held fixed, A and B use at most 9.753 and
+9.306 cores, 23.945 and 20.480 normal permits, 25.258 and 20.060 HTTP sessions, 6.20 and 7.775
+Worker sessions, and 7.825 grants each. This arithmetic assumes constant per-operation demand
+and still has to pass the separate budgets below. Splitting A's 22.90 permits evenly uses
+5.725 per replica. With overhead fixed at 0.5 per replica, a replica handling 36% of each route
+would occupy 8.024 permits and fail even with spare slots elsewhere.
+
+The same region requires external capacity. Illustratively, six concurrent bulk slots,
+at least eight items per bulk in aggregate in each lane, and at most 120 ms mean submission
+service per bulk give `2 × 100/8 × 0.120 = 3` occupied slots at the birth floor for one action per
+birth per lane. This leaves three slots for burst, edits or slower batches. Use actual
+`total occupied bulk-slot seconds / distinct verified items` for uneven batch sizes, repeated
+actions and retries. At four items per bulk this example consumes all six slots before other
+work. Ready batching must yield its realized batch distribution and oldest dwell with the existing
+worker. Use separate bounded backlog for visibility verification. For example, at 200 external
+items/s and 1 s of mean time after submit before visibility settlement, Little's law implies 200
+pending items on average for that portion. That average cannot size a bounded queue under burst
+or recovery. Add checkpointer, verifier, engine CPU, memory, bytes and physical I/O to the measured
+budgets, as well as local relay ceilings, Auth and database pool limits.
+
+For example, if 5% independent eligibility were the mix-wide Search case, the same candidate
+model would examine 220 raw nominations on average. Holding the other upper allocations constant,
+Search would use 62 ms with A or 46.6 ms with B. Total CPU would rise to 15.95 and 13.665 cores,
+respectively. Both exceed 12 cores even before allowing the aged or sparse cases to increase
+their other resource demands.
+
+A similar inverse calculation works for disk. If measured sustainable WAL bandwidth after
+reserving heap/checkpoint I/O were 6 MiB/s and 2.5 MiB/s went to non-Create work, 100 Creates/s
+could consume up to about 35.8 KiB of WAL each, including retries charged to those Creates.
+The separate flush-group and device latency constraints still apply. The sampled 23,508-byte
+median for one deferred-constraint phase covers one part of one command. Use the actual mixed
+physical workload to set both bounds. [Create observations](transactions-and-web.md#create-long-shared-exclusive-sections)
+
+For the A and B upper route vectors the foreground CPU difference is
+`750(4.6−3.3) + 150(18−15) = 1,425 CPU-ms/s`. Suppose B's additional cost has 2 ms per birth
+for one local update, 200 CPU-ms/s of fixed fence/repair work, and 20 edits/s at 0.5 ms per
+affected key. At 40 keys/edit it spends 0.8 core. The 1.0-core planning cap allows 60 keys/edit
+under those assumptions. At 1,000 keys/edit the edit term alone costs 10 cores. If the 0.8-core
+case also incurs an extra 10 ms per Detail fallback beyond the chosen route vector, its
+0.625-core advantage over A disappears at 8.33% of Details. If fallback is already charged
+in the observed route vector, leave it there. Currentness also has to pass during the high-fanout
+event. If the projection needs to wait for all rewrites before it can withhold a newly revoked
+result, that design fails the authority contract.
+
+## Tails, burst and trustworthy latency
+
+Track latency from scheduled arrival to the complete correct answer. For a route `r`, use the offered
+population `G_r(t) = count(correct within t and in window)/offered_r`. A capacity pass scores
+the count independently of the conditional p95/p99 of successful responses. An interactive pass
+uses the public-read journey's 100 ms default at its own 12 journeys/s, with its two-request
+pagination budget and zero dropped iterations. If applying the optional strict mixed diagnostic,
+each route needs `G_r(100 ms) >= 0.95`. Search and durable Create still report their own tails,
+without inheriting a universal 100 ms mixed SLO. Clock freshness from durable ack and report
+censoring and failed probe Creates separately. [Performance acceptance](../../goals/performance.md#acceptance) · [Public-read workload](../../../scripts/performance/README.md#public-read-latency)
+
+One sufficient illustrative single-read envelope at the interactive load is at most 15 ms
+before permit acquisition, 60 ms for the admitted critical path through FINAL, and 15 ms for
+remaining delivery. Give each stage a failure fraction at most 1.5% over the offered cohort
+and charge wrong/missing results to at least one stage. The union bound gives at least 95.5%
+correct within 90 ms without assuming independence. For the pagination journey apply the
+same accounting to both calls and the complete journey clock. The means in the operating
+region leave these stage envelopes unverified.
+
+For a serial queue with Poisson arrivals and independent service `S` seconds, the
+Pollaczek–Khinchine mean waiting time is `λ E[S²]/(2(1−ρ))`. For independent renewal arrivals
+and finite variances, Kingman's heavy-traffic approximation is
+`(ρ/(1−ρ)) (CV_arrival² + CV_service²) E[S]/2`. They illustrate the effects of bursts and long
+holds at a serialized lane. Neither supplies a percentile for the real multi-resource service.
+For Poisson 100/s, a constant 5 ms service and a service of 1 ms on 99% versus 401 ms on 1%
+both use `ρ=0.5`. Mean queue waits are 2.5 ms and 160.9 ms respectively. At infinite second
+moment the M/G/1 mean wait can be infinite even with `ρ<1`. For a request waiting on
+`f` parallel branches, a per-branch tail probability `ε` gives at most `fε` for their union,
+or `1−(1−ε)^f` under independence. Use joint request traces and arrival-aligned per-route
+histograms for end-to-end quantiles. [Heavy-traffic queue analysis](https://arxiv.org/abs/2206.09844) · [The Tail at Scale](https://research.google/pubs/the-tail-at-scale/)
+
+Replay timestamped arrivals per home/stripe/generation and measure bursts over several window
+sizes. A useful deterministic check assumes arrivals bounded by `σ+λt` over any interval of
+length `t`, and a stage that, when backlogged, supplies at least `μ max(0,t−T_0)` service.
+For `μ>λ`, the maximum vertical gap bounds the backlog by `σ+λT_0` and the maximum horizontal
+gap bounds delay by `T_0+σ/μ` in a FIFO fluid model. The service curve has to be established
+under contention and interruption before either is a bound on a real lane. For example, 200
+births/s over two seconds against a constant service of 125/s creates at least 150 pending
+births from empty. At 100/s afterward it needs at least six seconds to drain at the same
+service, before accounting for another outage, batch dwell or refresh. Compute practical
+margins from the hottest lane's observed arrivals and oldest age, then verify cold start,
+low volume, skew, and recovery. In a sustained overload, finite queues convert excess demand
+to typed failures or deferred work, so correctness can hold while capacity fails.
+[Le Boudec and Thiran, Network Calculus](https://leboudec.github.io/netcal/)
+
+## Smallest native decision evidence
+
+Use existing native entry points and paired original inputs. Each result must identify the
+source revision, hardware/quota, PG settings, physical generation, exact route/actor and clock
+cohort. Existing receipts establish the baselines above. These are the future measurements
+required to qualify one design, in decision order.
+
+1. **Semantic, Access and Search.** Match one stable full Detail and first, deep, sparse and
+   empty/final Search pages. Interleave a revoke, higher-ranked insertion, correlated anti-join
+   change and A → B → A release. Use anonymous and signed-in actors across original and canonical
+   identities. Compare full DTO digests, order, match evidence, facet/count status, cursor replay
+   and actual START/FINAL cuts. Count `n,u,m,b` and bytes from engine and native growth receipts
+   with unrelated history varied independently. A stale disclosure, misplaced result, false
+   exhaustion, mismatched evidence or growth with unrelated history rejects the path. Reuse
+   the native keyset and current-disclosure fixtures for the selected owner proofs.
+   [Keysets](../../../services/kernel/test/search/canonical-keyset.test.ts) · [Current disclosure](../../../services/kernel/test/search/owner-current-disclosure.test.ts)
+2. **Kernel and PostgreSQL.** Trace short paired correct calls on the same inputs and two
+   physical connections. Replay recorded arrival peaks. Recover `x,F,B,c,a,b` from offered
+   and ended requests, process/cgroup CPU and throttling, permit events and aligned pool leases.
+   Correlate client waits with engine CPU and count actual rows, buffers, WAL and bytes.
+   An exceeded budget, per-replica or pool cap, or route tail constraint sends the design back
+   for repricing before mixed acceptance.
+3. **Command, Access and PostgreSQL.** Create on one home, distinct homes sharing a stripe,
+   and distinct stripes. Include retry with the same identity, concurrent revoke and loss of the
+   durable COMMIT reply. Recover `λ_k,n_h,l_h` from admitted command/backend lock tags and
+   acquisition-to-release through COMMIT. Hold synchronous settings fixed and measure WAL bytes,
+   flush groups and timings with PostgreSQL and device counters. A second birth, lost durable
+   state, wrong authority or `ρ_h>=1` rejects the cut or critical section at that key mix.
+4. **Semantic and Search.** Observe one local birth, common edit, high-fanout dependency edit
+   and release change through the native writer and worker. Obtain `ν_z,F_z,U_z,w,Δ,H_r`
+   from real outbox classes, affected keys, exact proof mismatch and cold/hit/fallback work.
+   Keep the empirical joint per-home distribution. If maintenance and fallback consume the
+   read savings, a hot home is unstable, or revoke requires synchronous global fanout, prefer
+   A for the shape if it meets its own budget.
+5. **Search and Events.** Stage two ready distinct homes and one sparse arrival. Run every
+   crash cut and a mixed bulk response with the ordinary worker, exact ID and both active lanes.
+   Obtain `β_l, μ_l, g, w_l` and batch widths from durable outbox, claim/release, per-item
+   receipts and checkpoints. Record separate submission, refresh, verification, hold and
+   oldest-age observations. Unverifiable settlement, resurrection, no progress at full grant
+   occupancy, unbudgeted native hold, sustained backlog growth or a missed freshness control
+   rejects the publisher. Verify each lane and count complete Books across both. The existing
+   lost-dispatch and position fixtures supply native controls, with the cross-lane crash cuts
+   still requiring the ordinary composed worker. [Lost-dispatch control](../../../services/kernel/test/search/subject-guard-drain.test.ts) · [Position controls](../../../services/kernel/test/search/freshness-positions.test.ts)
+
+Once these component checks pass, combined native acceptance requires the existing fixed-arrival
+run with ordinary Auth/Search workers, all offered slots counted and the three acceptance axes
+scored independently. The first decisive experiment is a shared exact currentness and demand
+capture for A, plus a two-home publisher recovery witness. B earns a native experiment where
+that capture exposes reusable read work and its measured change distribution fits the maintenance
+budget. A system-wide rewrite based solely on the historical extrapolation would leave both
+hypotheses untested.
