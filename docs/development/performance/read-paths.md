@@ -600,7 +600,13 @@ The native slot suite compared the scalar and batched display values on the same
 snapshot, including a real Global rejection and an absent property. It also verified that the
 rejected candidate stayed absent from the effective selection and that display used one batch
 rejection query. The candidate passed all 49 assertions; the control failed the batch-query
-assertion after its values matched. The HTTP decision fixtures used in a separate fresh-database
-run returned 401 while creating their initial authenticated Subject on both arms, before reaching
-the display check. The 216 paired anonymous HTTP bodies and native slot suite provide separate
-coverage. Registered-machine Detail uses its own full-body reference.
+assertion after its values matched. In the mounted decision suite the HTTP Kernel and the
+fixture's authentication adapter now bind the same dedicated receipt keys. Previously the
+Kernel inherited process keys and the adapter attempted to install different keys on that pool,
+causing valid fixture actors to receive 401 before Create. With the explicit keys, the two
+Global decision cases passed 50 assertions on a fresh database using the actual signed actors.
+A separate full-suite run on each slot reader passed four of six cases. Two pre-existing
+expectations differed on both readers: invalid selection returned 404 instead of 400 and a
+Community Context view returned 404 instead of 200. The 216 paired anonymous HTTP bodies and
+native slot suite exercise separate surfaces. Registered-machine Detail uses its own full-body
+reference.

@@ -6,6 +6,7 @@ import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { createRealAccess } from './real-access.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
@@ -49,6 +50,7 @@ beforeAll(async () => {
 const kernel = createKernel({
   pool,
   access: realAccess.access,
+  receiptKeys: testReceiptKeys(),
   tokens,
   routeKey: new Uint8Array(32).fill(4),
   writeRate: realAccess.writeRate,
