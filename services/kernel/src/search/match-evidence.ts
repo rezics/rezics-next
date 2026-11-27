@@ -72,6 +72,7 @@ export function compileMatchEvidence(compiled: CompiledText): MatchEvidenceQuery
     highlight: {
       pre_tags: ['<em>'],
       post_tags: ['</em>'],
+      encoder: 'html',
       require_field_match: true,
       fields: Object.fromEntries(
         textFields.flatMap((field) =>
@@ -203,8 +204,7 @@ function parseFragment(value: unknown): Fragment | undefined {
     text += character;
     index += character.length;
   }
-  if (open !== undefined || text.length === 0 || spans.length === 0 || spans.length > MATCH_EVIDENCE_LIMITS.spans)
-    return undefined;
+  if (open !== undefined || text.length === 0 || spans.length === 0) return undefined;
   if (!text.isWellFormed() || Buffer.byteLength(text, 'utf8') > MATCH_EVIDENCE_LIMITS.textBytes) return undefined;
   if (
     spans.some(
@@ -217,7 +217,7 @@ function parseFragment(value: unknown): Fragment | undefined {
     )
   )
     return undefined;
-  return { text, spans };
+  return { text, spans: spans.slice(0, MATCH_EVIDENCE_LIMITS.spans) };
 }
 
 type CandidateSource = { field: MatchEvidenceField; language: string; value: string };
@@ -241,32 +241,27 @@ export function projectMatchEvidence(
   if (!highlight || typeof highlight !== 'object' || Array.isArray(highlight)) return { state: 'unavailable' };
   const fields = highlight as Record<string, unknown>;
   const reasons: MatchEvidenceReason[] = [];
-  let certifiedFields = 0;
+  const reported = new Set<string>();
+  const sources: CandidateSource[] = [];
+  let scanned = 0;
+  for (const source of currentSources(subject)) {
+    scanned += Buffer.byteLength(source.language, 'utf8') + Buffer.byteLength(source.value, 'utf8');
+    if (scanned > MATCH_EVIDENCE_LIMITS.scanBytes) return { state: 'unavailable' };
+    sources.push(source);
+  }
   for (const [engineField, publicField] of [
     ['names', 'title'],
     ['descriptions', 'description'],
   ] as const) {
     if (!plan.names[engineField].some((name) => matched.has(name))) continue;
-    certifiedFields++;
     const fragments = fields[engineField];
-    if (
-      !Array.isArray(fragments) ||
-      fragments.length < 1 ||
-      fragments.length > MATCH_EVIDENCE_LIMITS.reasons ||
-      reasons.length + fragments.length > MATCH_EVIDENCE_LIMITS.reasons
-    )
+    if (!Array.isArray(fragments) || fragments.length < 1 || fragments.length > MATCH_EVIDENCE_LIMITS.reasons)
       return { state: 'unavailable' };
     for (const rawFragment of fragments) {
       const fragment = parseFragment(rawFragment);
       if (!fragment) return { state: 'unavailable' };
-      // Scan bounded native fields; only matching identities allocate memory. A
-      // later accepted alias remains attributable within the scan-byte budget.
       const identities = new Map<string, CandidateSource>();
-      let scanned = 0;
-      for (const source of currentSources(subject)) {
-        const size = Buffer.byteLength(source.language, 'utf8') + Buffer.byteLength(source.value, 'utf8');
-        if (scanned + size > MATCH_EVIDENCE_LIMITS.scanBytes) break;
-        scanned += size;
+      for (const source of sources) {
         if (
           (engineField === 'names'
             ? source.field === 'title' || source.field === 'alias'
@@ -274,23 +269,26 @@ export function projectMatchEvidence(
           source.value.includes(fragment.text)
         ) {
           identities.set(`${source.field}\0${source.language}\0${source.value}`, source);
-          if (identities.size > 1) return { state: 'unavailable' };
+          if (identities.size > 1) break;
         }
       }
-      if (identities.size !== 1) return { state: 'unavailable' };
+      if (identities.size === 0) return { state: 'unavailable' };
+      // A short ambiguous excerpt cannot identify its language. A different excerpt
+      // from the same engine response may still uniquely identify a current source.
+      if (identities.size > 1) continue;
       const source = [...identities.values()][0]!;
+      const reason = JSON.stringify([source.field, source.language, fragment.text]);
+      if (reported.has(reason)) continue;
+      reported.add(reason);
       reasons.push({ field: source.field, language: source.language, text: fragment.text, spans: fragment.spans });
     }
   }
-  if (certifiedFields === 0 || reasons.length === 0 || reasons.length > MATCH_EVIDENCE_LIMITS.reasons)
-    return { state: 'unavailable' };
-  const identities = new Set(reasons.map((reason) => `${reason.field}\0${reason.language}\0${reason.text}`));
-  if (identities.size !== reasons.length) return { state: 'unavailable' };
+  if (reasons.length === 0) return { state: 'unavailable' };
   return {
     state: 'current',
     source: { id: subject.id, revision: subject.securityRevision },
     query: plan.queryBinding,
-    reasons,
+    reasons: reasons.slice(0, MATCH_EVIDENCE_LIMITS.reasons),
   };
 }
 

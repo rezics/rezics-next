@@ -115,3 +115,49 @@ test('native truncated excerpts keep exact source characters, and scan truncatio
     ),
   ).toEqual({ state: 'unavailable' });
 });
+
+test('independent excerpts retain their own verified source and bounded real spans', () => {
+  const plan = compileMatchEvidence(compileText(parseText('harbor'), { field: 'search_text', prefix: 't' }));
+  const title = Array.from({ length: 10 }, () => 'Harbor').join('/');
+  const record = subject({ labels: [{ language: 'en', value: title }] });
+  const current = projectMatchEvidence(
+    record,
+    { matched: ['e_n_t0'], highlight: { names: ['<em>Harbor</em>', title.replaceAll('Harbor', '<em>Harbor</em>')] } },
+    plan,
+  );
+  expect(current.state).toBe('current');
+  if (current.state !== 'current') throw new Error('Missing verified title');
+  expect(current.reasons).toHaveLength(1);
+  const [reason] = current.reasons;
+  expect(reason).toMatchObject({ field: 'title', language: 'en', text: title });
+  expect(reason!.spans).toHaveLength(MATCH_EVIDENCE_LIMITS.spans);
+  expect(reason!.spans.every(({ start, end }) => title.slice(start, end) === 'Harbor')).toBe(true);
+  const long = { language: 'en', value: 'x'.repeat(MATCH_EVIDENCE_LIMITS.scanBytes) };
+  expect(
+    projectMatchEvidence(
+      subject({ labels: [{ language: 'en', value: 'Harbor' }, long, { language: 'ja', value: 'Harbor' }] }),
+      { matched: ['e_n_t0'], highlight: { names: ['<em>Harbor</em>'] } },
+      plan,
+    ),
+  ).toEqual({ state: 'unavailable' });
+});
+
+test('escaped source markup and repeated engine excerpts preserve one verified title reason', () => {
+  const plan = compileMatchEvidence(compileText(parseText('harbor'), { field: 'search_text', prefix: 't' }));
+  expect(plan.highlight.encoder).toBe('html');
+  const current = subject({ labels: [{ language: 'en', value: 'Harbor & <Sea>' }], aliases: [] });
+  const excerpt = '<em>Harbor</em> &amp; &lt;Sea&gt;';
+  expect(
+    projectMatchEvidence(current, { matched: ['e_n_t0'], highlight: { names: [excerpt, excerpt] } }, plan),
+  ).toMatchObject({
+    state: 'current',
+    reasons: [{ field: 'title', language: 'en', text: 'Harbor & <Sea>', spans: [{ start: 0, end: 6 }] }],
+  });
+  expect(
+    projectMatchEvidence(
+      { ...current, labels: [...current.labels, { language: 'und', value: 'Harbor & <Sea>' }] },
+      { matched: ['e_n_t0'], highlight: { names: [excerpt, excerpt] } },
+      plan,
+    ),
+  ).toEqual({ state: 'unavailable' });
+});

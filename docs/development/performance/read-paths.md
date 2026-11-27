@@ -396,3 +396,37 @@ index source. Both arms issued 5,356 commands for Detail and 2,154 for the index
 Search issued 19,278/19,354 commands including the refusal. This serial short-history sample
 shows no general reduction in HTTP or PostgreSQL round trips. The ordinary Worker and concurrent
 writes were absent. The registered mixed capacity result is documented in [Capacity](capacity.md).
+
+## Strict results on the integrated Kernel source
+
+The portable PostgreSQL and engine snapshots can run with different Kernel source. The frozen
+service already includes a terminal discovery reader and a combined candidate window. Those two
+implementations are absent from the integrated Kernel at `9a114bf83f3`. On one instrumented
+pass of 72 original titles the frozen service issued 216 combined candidate-anchor commands.
+It never called the four readers from `3827b0adbb9`. Matching SQL text containing the generic
+term view counts the combined anchor and cannot establish that a particular changed query ran.
+
+Two private restores compared the Kernel source at `9a114bf83f3` with a control using the
+preceding four SQL readers and statement names. Both used the same migrations, package sources,
+7,271-Subject snapshot, physical engine snapshot and three warm-up requests. All 72 raw titles
+were issued serially without an indexing worker. Each arm issued 13,343 PostgreSQL commands,
+produced 62 correct responses, five HTTP 503s and five HTTP 200s whose expected hit had
+unavailable match evidence. The same ten titles failed in both arms. The successful content
+count requires both the complete archived rank order and valid current evidence.
+
+Three of the five evidence failures discarded all reasons when one excerpt matched multiple
+current field/language identities. Two failed the excerpt parser. The flat-field projection
+now validates the bounded source inventory once, skips ambiguous excerpts, deduplicates proven
+reasons, and enforces the response span limit after validating the full fragment. The engine
+encodes literal source markup separately from its highlight tags. An excerpt with no matching
+current source, malformed markup or an oversized source inventory still fails verification.
+With only this change on the integrated Kernel, all 67 HTTP 200 responses passed strict checks;
+the same five requests still returned 503. All six native projection tests passed. The reference
+failed both new cases. This fixes real match evidence without changing the input text or
+the required ranking query.
+
+On two successive passes of these 72 titles, the integrated Kernel before the excerpt change
+issued 216 registration work-save updates and 72 registration work-clear updates in each pass.
+Session-and-input tracing found no identical command and parameters reissued within the same
+observed repeatable-read transaction on the initial capture. Equal parameters in separate
+transactions establish neither the same snapshot nor permission to reuse prior disclosure.
