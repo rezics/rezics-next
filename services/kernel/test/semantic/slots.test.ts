@@ -5,7 +5,9 @@ import { newId } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT, StaleEditorialHeadError } from '../../src/semantic/definitions.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import {
+  effectiveGlobalSlotFactsBatch,
   expandSlot,
+  propertySlotViews,
   insertAcceptance,
   insertAdoption,
   resolveSlot,
@@ -23,6 +25,13 @@ test('expansion preserves multiple compact revisions, view order, provenance and
   const client = await pool.connect();
   await client.query('BEGIN');
   try {
+    const immutableTables = ['fact', 'candidate', 'acceptance', 'adoption', 'revision'];
+    // PostgreSQL checks pending row triggers before firing a table's TRUNCATE guard.
+    for (const table of immutableTables) {
+      await client.query('SAVEPOINT immutable');
+      await expect(client.query(`TRUNCATE semantic.${table} CASCADE`)).rejects.toMatchObject({ code: '23514' });
+      await client.query('ROLLBACK TO SAVEPOINT immutable');
+    }
     const route = 471;
     const subject = newId(route);
     const property = 'schema:author';
@@ -101,8 +110,28 @@ test('expansion preserves multiple compact revisions, view order, provenance and
       insertAdoption(client, subject, property, GLOBAL_CONTEXT, 1, 'suppress', [], 3),
     ).rejects.toBeInstanceOf(StaleEditorialHeadError);
     expect(await insertAdoption(client, subject, property, GLOBAL_CONTEXT, 2, 'suppress', [], 3)).toBe(3);
+    expect(await insertAcceptance(client, subject, candidate, GLOBAL_CONTEXT, 2, 'reject', 3, slot)).toBe(3);
+    const properties = [property, 'schema:isbn'];
+    const expected = [];
+    for (const property of properties) expected.push(await slotView(client, subject, property));
+    const queries: string[] = [];
+    const measured = {
+      query: ((...args: unknown[]) => {
+        const cfg = args[0];
+        if (typeof cfg === 'string') queries.push(cfg);
+        else if (cfg && typeof cfg === 'object' && 'text' in cfg) queries.push(String(cfg.text));
+        return Reflect.apply(client.query, client, args);
+      }) as typeof client.query,
+    };
+    const views = await propertySlotViews(measured, subject, properties, GLOBAL_CONTEXT, {});
+    expect(properties.map((property) => views.get(property))).toEqual(expected);
+    expect(views.get(property)!.facts.map((fact) => fact.statement_id)).toContain(candidate);
+    const effective = await effectiveGlobalSlotFactsBatch(client, [{ subject: subject, property: property }]);
+    expect(effective[0]!.facts.map((fact) => fact.statement_id)).not.toContain(candidate);
+    expect(queries.filter((sql) => sql.includes('semantic.acceptance_current') && sql.includes('jsonb_to_recordset'))).toHaveLength(1);
+    expect(queries.filter((sql) => sql.startsWith('SELECT mode, head, selection, revision FROM semantic.adoption'))).toHaveLength(0);
 
-    for (const table of ['fact', 'candidate', 'acceptance', 'adoption', 'revision']) {
+    for (const table of immutableTables) {
       for (const sql of [
         `UPDATE semantic.${table} SET route = route WHERE subject_id = $1`,
         `DELETE FROM semantic.${table} WHERE subject_id = $1`,
@@ -111,9 +140,6 @@ test('expansion preserves multiple compact revisions, view order, provenance and
         await expect(client.query(sql, [subject])).rejects.toMatchObject({ code: '23514' });
         await client.query('ROLLBACK TO SAVEPOINT immutable');
       }
-      await client.query('SAVEPOINT immutable');
-      await expect(client.query(`TRUNCATE semantic.${table} CASCADE`)).rejects.toMatchObject({ code: '23514' });
-      await client.query('ROLLBACK TO SAVEPOINT immutable');
     }
     await client.query('SAVEPOINT wrong_route');
     await expect(

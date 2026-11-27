@@ -1612,6 +1612,8 @@ the existing deadline classification remains `deadline_exceeded` at HTTP boundar
 The active immutable release is resolved once, with its current activation rechecked before return.
 Only the actual terminal Type's effective `listPresentation.keyFacts` is used: at most four properties,
 three distinct actual values per property, and no vertical fallback for old releases without hints.
+Global Detail display uses the same addressed batches. For each expanded slot it also reads the latest rejected candidates up to the remaining display limit, excludes selected IDs after the limit, and applies the current visibility witness to the selected and rejected facts together.
+
 `effectiveGlobalSlotFactsBatch` reads up to 256 addressed slots on each existing snapshot.
 It folds compact history in log order, reads expanded candidates in adoption order, and checks
 candidate disclosure in batches of up to 256 under the public statement audience.

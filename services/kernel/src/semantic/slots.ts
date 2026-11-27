@@ -19,6 +19,7 @@ import readCompactFacts from './slots-read-compact.sql';
 import readGlobalCandidates from './slots-read-global-candidates.sql';
 import readGlobalCompact from './slots-read-global-compact.sql';
 import readGlobalHeads from './slots-read-global-heads.sql';
+import readGlobalRejections from './slots-read-global-rejections.sql';
 import readHiddenCandidates from './slots-read-hidden.sql';
 import readSlotOperation from './slots-read-operation.sql';
 import readSlotOperations from './slots-read-operations.sql';
@@ -280,6 +281,15 @@ export async function propertySlotViews(
 ) {
   const views = new Map<string, Awaited<ReturnType<typeof slotView>>>();
   if (!properties.length) return views;
+  if (context === GLOBAL_CONTEXT) {
+    const display = await globalSlotFactsBatch(
+      tx,
+      properties.map((property) => ({ subject, property })),
+      true,
+    );
+    for (const [index, property] of properties.entries()) views.set(property, { facts: display[index]!.facts });
+    return views;
+  }
   const slots = properties.map((property) => ({ property, slot: slotId(subject, property) }));
   const rows = await readSlotOperations.run(tx, {
     route: routeOf(subject)!,
@@ -348,6 +358,10 @@ type GlobalSlotView = { facts: FactRow[]; basis: Candidate[] | Adoption | null }
 
 /** Resolve addressed Global selections and their disclosure on the caller's single read snapshot. */
 export async function effectiveGlobalSlotFactsBatch(tx: CommandTransaction, slots: readonly GlobalSlot[]) {
+  return globalSlotFactsBatch(tx, slots, false);
+}
+
+async function globalSlotFactsBatch(tx: CommandTransaction, slots: readonly GlobalSlot[], includeRejected: boolean) {
   const views: GlobalSlotView[] = slots.map(() => ({ facts: [], basis: [] }));
   for (let offset = 0; offset < slots.length; offset += 256) {
     const addresses = slots.slice(offset, offset + 256).map(({ subject, property, slot }, index) => ({
@@ -359,6 +373,7 @@ export async function effectiveGlobalSlotFactsBatch(tx: CommandTransaction, slot
     const heads = await readGlobalHeads.run(tx, { slots: jsonParameter(addresses), context_id: GLOBAL_CONTEXT });
     const compact = [];
     const candidates = [];
+    const expanded = [];
     for (const head of heads) {
       const address = addresses[head.idx - offset]!;
       if (head.operation !== 'expand') {
@@ -367,6 +382,7 @@ export async function effectiveGlobalSlotFactsBatch(tx: CommandTransaction, slot
       }
       const adoption = head.adoption as Adoption | null;
       views[head.idx]!.basis = adoption;
+      if (includeRejected) expanded.push(address);
       if (adoption?.mode === 'replace') {
         for (const [ordinal, entry] of adoption.selection.entries())
           candidates.push({ ...address, ordinal, candidate_id: entry.candidate, rank: entry.rank });
@@ -389,11 +405,28 @@ export async function effectiveGlobalSlotFactsBatch(tx: CommandTransaction, slot
       const page = candidates.slice(start, start + 256);
       const rows = await readGlobalCandidates.run(tx, { candidates: jsonParameter(page) });
       // Every requested occurrence has exactly one current row, including repeated input slots.
-      if (rows.length !== page.length) throw new AccessUnavailableError('contention');
+      if (!includeRejected && rows.length !== page.length) throw new AccessUnavailableError('contention');
       for (const row of rows) {
         views[row.idx]!.facts.push(
           candidateFact(slots[row.idx]!.property, row as Candidate, row.adopted_rank as Statement['rank']),
         );
+      }
+    }
+    if (expanded.length) {
+      const remaining = expanded.flatMap((address) => {
+        const { facts, basis } = views[address.idx]!;
+        const limit = 32 - facts.length;
+        const adoption = basis as Adoption | null;
+        const excluded = adoption?.mode === 'replace' ? adoption.selection.map((entry) => entry.candidate) : [];
+        return limit > 0 ? [{ ...address, cap: limit, excluded }] : [];
+      });
+      if (remaining.length) {
+        const rejected = await readGlobalRejections.run(tx, {
+          slots: jsonParameter(remaining),
+          context_id: GLOBAL_CONTEXT,
+        });
+        for (const row of rejected)
+          views[row.idx]!.facts.push(candidateFact(slots[row.idx]!.property, row as Candidate, 'deprecated'));
       }
     }
     const entries = addresses.flatMap(({ idx, route, subject_id }) =>

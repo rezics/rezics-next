@@ -538,3 +538,59 @@ second pass with no foreground mutations, rebuild or ordinary indexing worker. S
 publication and recovery state at its real ownership boundary and test how many durability
 barriers a fully current search still requires. Row count and connection-pool size alone do
 not explain this case. [PostgreSQL WAL I/O counters](https://www.postgresql.org/docs/19/wal-configuration.html)
+
+### Search plan coverage of the original-title suite
+
+The portable service snapshot includes an alternate live reader which can prove exhaustion of a
+bounded, ordered result on the current physical generation. Instrumenting its actual choice
+on all 72 untouched inputs showed that **all 72** used this reader in both passes. Both passes
+met the same full-rank and current-evidence checks. The warm pass took 44.39 ms median and
+60.07 ms p95, with 6,451 PostgreSQL commands and zero client-backend WAL fsyncs. The alternate
+service and the integrated Kernel are different source trees. Their difference is not a
+single-change attribution. These results establish the coverage bias of this catalogue sample
+and the attainable cost of this type of read in isolation.
+
+A separate native check exercised the regular API with three common terms (`Fate`, `魔法`,
+`the`) and page size two. It followed the real returned cursor through the first three pages
+for each term. It also exercised one empty search and two original titles, including
+`ヴァルキリープロファイル2 -シルメリア-` pasted literally. All 12 pages on each service had
+the same ordered owner/kind/route/id keys and continuation presence. There were no duplicate
+keys across pages. All nine pages of the common terms and the empty search used the portable
+service's retained path. Its three common-term first pages took 666, 193 and 143 ms; the first
+was also the first request to that process. Their six second/third pages took 84–163 ms.
+The integrated control with the attributed reader took 217–288 ms on those six continuations.
+These are individual observations. The six extra queries supplement the original corpus and
+have no independent completeness oracle of their own. Preserve both paths in future acceptance.
+
+### Batched Global statement display on the integrated Detail route
+
+The integrated Kernel read Global adoption and rejected candidates separately for each expanded
+property while constructing one native Detail response. Each observation belongs to the same
+Subject snapshot. Resolve the addressed property slots together using the existing batch reader.
+For display, include each expanded slot's latest rejected set, capped after counting the selected
+facts. Exclude selected candidate IDs after taking that per-slot cap, preserve display order and
+apply current hidden-candidate filtering. The effective selection used by previews and authority
+continues to omit display-only rejections. Non-Global Context resolution still uses its own rules.
+
+On separate private restores at 7,271 Subjects, all 144 full Detail-body digests per arm matched
+the independent local reference. Forward/reverse SQL commands were 3,439/3,435 on the reference
+and 2,744/2,737 on the batch reader. Median times were 12.89/10.42 vs 8.89/7.85 ms. Corresponding
+p95 was 20.89/19.69 vs 17.30/12.37 ms. Both warm runs had zero client-backend WAL fsyncs.
+
+A separate comparison alternated the two Kernels on the same database for three passes. All
+216 full-body pairs matched. Mean SQL commands dropped from 47.73 to 38.05. Mean Bun process
+CPU was 6.89 vs 6.12 ms per request; the private PostgreSQL container's mean CPU delta was 5.38
+vs 3.98 ms. The application counter includes the local issuer in the same process. The database
+cgroup also includes any background activity during that request. Measured HTTP p95 was 20.39
+vs 16.61 ms. The measured CPU reduction across these two processes is approximately 2.18 ms
+per Detail. At 750 Detail/s that is a conditional saving of 1.63 cores, excluding all other
+routes, background work and any change in demand under contention.
+
+The native slot suite compared the scalar and batched display values on the same PostgreSQL
+snapshot, including a real Global rejection and an absent property. It also verified that the
+rejected candidate stayed absent from the effective selection and that display used one batch
+rejection query. The candidate passed all 49 assertions; the control failed the batch-query
+assertion after its values matched. The HTTP decision fixtures used in a separate fresh-database
+run returned 401 while creating their initial authenticated Subject on both arms, before reaching
+the display check. The 216 paired anonymous HTTP bodies and native slot suite provide separate
+coverage. Registered-machine Detail uses its own full-body reference.
