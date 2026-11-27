@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
+import type { PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createSemanticTitleInputsAdapter } from '../../src/semantic/adapters/title-inputs.ts';
@@ -57,6 +58,90 @@ async function titleClock(): Promise<Map<number, bigint>> {
   );
   return new Map(result.rows.map((row) => [row.partitionNo, BigInt(row.revision)]));
 }
+
+test('a title home records committed writers across repeated changes, savepoints and overlapping transactions', async () => {
+  const pool = driver.fixtures.pool;
+  const home = 3017;
+  const read = async (client: PoolClient) => {
+    const result = await client.query<{ revision: string }>(
+      'SELECT revision::text FROM semantic.title_input_home_revision WHERE partition_no=$1',
+      [home],
+    );
+    return BigInt(result.rows[0]!.revision);
+  };
+  const bump = (client: PoolClient) => client.query('SELECT semantic.bump_title_input_home_revision($1)', [home]);
+  const updates = async (client: PoolClient) =>
+    (
+      await client.query<{ writes: number }>(`SELECT n_tup_upd::int AS writes FROM pg_stat_xact_user_tables
+      WHERE relid='semantic.title_input_home_revision'::regclass`)
+    ).rows[0]!.writes;
+  const writer = await pool.connect();
+  const other = await pool.connect();
+  try {
+    const before = await read(writer);
+    const basis = await currentBasis();
+    await writer.query('BEGIN');
+    await writer.query('SAVEPOINT first_touch');
+    await bump(writer);
+    expect(await read(writer)).toBe(before + 1n);
+    expect(await read(other)).toBe(before);
+    await writer.query('ROLLBACK TO SAVEPOINT first_touch');
+    await writer.query('RELEASE SAVEPOINT first_touch');
+    expect(await read(writer)).toBe(before);
+    await writer.query('ROLLBACK');
+    expect(await currentBasis()).toBe(basis);
+
+    await writer.query('BEGIN');
+    const updatesBefore = await updates(writer);
+    for (let n = 0; n < 8; n++) await bump(writer);
+    expect(await read(writer)).toBe(before + 1n);
+    expect((await updates(writer)) - updatesBefore).toBe(1);
+    await writer.query('SAVEPOINT repeated_touch');
+    await bump(writer);
+    await writer.query('ROLLBACK TO SAVEPOINT repeated_touch');
+    await writer.query('RELEASE SAVEPOINT repeated_touch');
+    expect(await read(writer)).toBe(before + 1n);
+    expect(await currentBasis()).toBe(basis);
+
+    await other.query('BEGIN');
+    const pid: number = (await other.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    const second = bump(other);
+    try {
+      const deadline = Date.now() + 5_000;
+      while (
+        !(await writer.query('SELECT pg_backend_pid()=ANY(pg_blocking_pids($1)) AS blocked', [pid])).rows[0].blocked
+      ) {
+        if (Date.now() >= deadline) throw new Error('The second title writer did not reach the first writer');
+        await Bun.sleep(10);
+      }
+    } finally {
+      await writer.query('COMMIT');
+      await second;
+    }
+    expect(await read(writer)).toBe(before + 1n);
+    expect(await read(other)).toBe(before + 2n);
+    const firstBasis = await currentBasis();
+    expect(firstBasis).not.toBe(basis);
+    await other.query('COMMIT');
+    expect(await currentBasis()).not.toBe(firstBasis);
+    expect(await read(writer)).toBe(before + 2n);
+
+    // A copied numeric stamp alone cannot impersonate this writer's own tuple.
+    await writer.query('BEGIN');
+    const xid = (await writer.query('SELECT pg_current_xact_id()::text AS xid')).rows[0].xid;
+    await other.query('UPDATE semantic.title_input_home_revision SET writer_xid=$2 WHERE partition_no=$1', [home, xid]);
+    await bump(writer);
+    expect(await read(writer)).toBe(before + 3n);
+  } finally {
+    try {
+      await writer.query('ROLLBACK');
+      await other.query('ROLLBACK');
+    } finally {
+      writer.release();
+      other.release();
+    }
+  }
+}, 30_000);
 
 test('native title currentness follows term and original-language writers', async () => {
   const subjectId = await createSubject(`Title input ${randomUUID()}`);

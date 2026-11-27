@@ -162,10 +162,11 @@ commands. The `title_input_home_revision` clock is seeded for every home under w
 `20261114000100_title_inputs_revision.sql`; row triggers advance it in the same transaction as changes to Subject
 visibility, current term heads and facts, Subject revisions, redirects, original-language facts/adoption/candidates,
 candidate disclosure, retractions, lifecycle, and identity mappings, dirty state, control groups, original directory
-rows and only the native commit currently referenced by an original's closure registration. An identity mapping write
-advances both its source home and old/new control homes. This
-covers empty homes without scanning subjects or history. A failed source transaction rolls back its revision too;
-concurrent writes serialize on the affected revision row, so committed source changes cannot lose an increment.
+rows and only the native commit currently referenced by an original's closure registration. An identity mapping write advances both its source home and old/new control homes. This covers empty homes
+without scanning subjects or history. The clock identifies changes between committed read snapshots.
+A writer can reuse its own home invalidation when both its full transaction ID and native tuple writer match.
+The first change from each independent writer advances the revision under the home row lock. Savepoint and transaction
+rollbacks restore the prior clock with the source data. A tuple written in a subtransaction can advance again.
 Truncation is covered by a bounded update of the fixed 4,096 revision rows. The basis is independent of requested
 IDs and uses no sampled maximum, process cache or relayed projection. Any missing or inactive owner or title clock
 prevents a current observation.
