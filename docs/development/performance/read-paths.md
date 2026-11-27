@@ -467,3 +467,35 @@ covered publication, failed reconciliation, recovery and malformed mapping evide
 corrections await the startup allocation before querying it and include the physical writer
 aliases in the native resolve receipt. The registry test now checks the shared analyzer and the
 separate index sort settings; its previous whole-settings equality failed on the reference too.
+
+### Transfer of an adopted mixed Discovery PIT
+
+A mixed first-page Search took three durable steps after Source adopted its original point-in-time
+index view. It saved adopted work on the registration, copied that work to the observation, then
+cleared the registration. It now uses the same atomic transfer as the existing Subject page path.
+The statement locks the original registration, verifies its work and bootstrap, and conditionally
+updates its own open, empty observation before releasing the registration. The prior PIT intent
+remains recoverable until that statement commits. Source adoption, physical binding, the independent
+whole-query closing check and current owner disclosure still execute.
+
+On a fresh copy of the 7,271-Subject fixture per arm, the checked-in reader plus this change and
+the control both passed the 72 original titles in forward and reverse order. Each complete page
+retained the archived ranking and the expected current evidence. The lightweight phase observer
+included the entire duration of each client PostgreSQL command, plus complete engine requests.
+The single-client control spent a mean 267.4 ms in outstanding PostgreSQL commands and 22.6 ms
+in engine requests in the reverse pass (unions within each resource). Wall time averaged 318.5 ms.
+
+| Ordered then reversed, 72 Search requests each | Control | Atomic handoff |
+| --- | ---: | ---: |
+| PostgreSQL commands | 13,914 / 13,388 | 13,770 / 13,242 |
+| Mean HTTP (ms) | 361.03 / 318.48 | 329.76 / 298.67 |
+| Median HTTP (ms) | 339.74 / 299.62 | 307.04 / 276.54 |
+| p95 HTTP (ms) | 611.43 / 431.88 | 470.26 / 366.64 |
+| Whole-instance WAL insert advance (bytes) | 8,094,504 / 5,194,272 | 7,901,776 / 5,125,736 |
+
+The median paired saving by title was 21.51 ms in the forward and 23.76 ms in the reverse pass.
+The transfer reduced three control statements to one across all inputs; its two row updates
+remain durable. The native storage regression checks the persisted owner after stale work,
+wrong bootstrap and wrong target attempts, then races two transfers and retries after the winner.
+One transfer succeeds and the winner's work remains on that exact observation. No freshness or
+mixed-load claim follows from this single-client comparison.

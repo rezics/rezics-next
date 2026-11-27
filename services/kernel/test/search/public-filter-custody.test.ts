@@ -1,3 +1,4 @@
+import { pageControls } from '../../src/search/book-page-controls.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { drainReleasedPublicationPit } from '../../src/search/publication-proof-copy.ts';
 import { pageControls } from '../../src/search/book-page-controls.ts';
@@ -1374,3 +1375,42 @@ test('accepted native wide release capture and cold keyed recovery retain full i
     await db.close();
   }
 }, 600_000);
+
+test('a mixed search handoff leaves one recoverable owner across a CAS miss, race and retry', async () => {
+  const { registration, queried } = await setup();
+  const home = registration.partition;
+  const observation = queried.snapshot.observation;
+  const bootstrap = crypto.randomUUID();
+  const original = 'original PIT work';
+  await pool.query(
+    'UPDATE search.public_filter_registration SET consumer_work=$3,consumer_bootstrap=$4 WHERE (partition_no,id)=($1,$2)',
+    [home, registration.id, original, bootstrap],
+  );
+  const owner = async () => (await pool.query(
+    `SELECT r.consumer_work AS registration,o.consumer_work AS observation,o.consumer_bootstrap AS bootstrap
+       FROM search.public_filter_registration r JOIN search.public_filter_observation o
+         ON (o.partition_no,o.registration)=(r.partition_no,r.id)
+       WHERE (r.partition_no,r.id,o.observation)=($1,$2,$3)`,
+    [home, registration.id, observation],
+  )).rows[0];
+  const transfer = (prior: string, originalBootstrap: string, target: string, next: string) =>
+    pool.query(pageControls.transfer(1), [home, registration.id, prior, originalBootstrap, target, next]);
+  try {
+    for (const [prior, cut, target] of [
+      ['stale work', bootstrap, observation],
+      [original, crypto.randomUUID(), observation],
+      [original, bootstrap, 'another observation'],
+    ] as const) {
+      expect((await transfer(prior, cut, target, 'wrong owner')).rowCount).toBe(0);
+      expect(await owner()).toEqual({ registration: original, observation: null, bootstrap: null });
+    }
+    const candidates = ['adopted A', 'adopted B'];
+    const raced = await Promise.all(candidates.map((next) => transfer(original, bootstrap, observation, next)));
+    expect(raced.map((result) => result.rowCount).sort()).toEqual([0, 1]);
+    const winner = candidates[raced.findIndex((result) => result.rowCount === 1)]!;
+    expect((await transfer(original, bootstrap, observation, 'retry after lost reply')).rowCount).toBe(0);
+    expect(await owner()).toEqual({ registration: null, observation: winner, bootstrap });
+  } finally {
+    await registry.closeObservation(queried, search, context());
+  }
+});

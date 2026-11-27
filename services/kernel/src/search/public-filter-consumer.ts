@@ -2870,6 +2870,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     } else await physical(q, m, context);
     let transferred = false;
     const servingSubject = !publication && !config.discoveryTarget && work.bootstrap.coveragePublication !== undefined;
+    // A mixed page transfers the adopted PIT directly from its original registration.
+    // Both the first delivery and recovery use the same guarded handoff.
+    const transferDiscoveryPit =
+      page &&
+      config.discoveryTarget &&
+      !publication &&
+      config.discoveryPreparation !== 'repair' &&
+      !work.independentPit &&
+      q.snapshot.kind === 'pit';
     if (!work.adopted && !publication) {
       // Native adopt joins the exact PIT and performs the Source CAS. The
       // Book capture has already recovered the cut before opening that PIT.
@@ -2928,7 +2937,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (!(await transfer)) return m.unavailable('source_pending');
         m.cost.frontierWrites += 2;
         transferred = true;
-      } else if (!servingSubject) encoded = await save(work, encoded, true, m);
+      } else if (!servingSubject && !transferDiscoveryPit) encoded = await save(work, encoded, true, m);
     }
     if (config.discoveryPreparation === 'repair' && !work.bootstrap.coveragePublication) {
       // Move the original work and release the registration together. A retry
@@ -2953,7 +2962,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return { status: 'preparing', repair: job, cost: m.cost };
     }
     // Transfer work to THIS immutable observation before clearing the registration's bootstrap intent.
-    if (!transferred && servingSubject) {
+    if (!transferred && (servingSubject || transferDiscoveryPit)) {
       if (work.independentPit) {
         // Keep the reclaimable intent until the final immutable Source join succeeds.
         const joined = await join(q, undefined, m, context);
@@ -2970,7 +2979,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         encoded,
         work.bootstrap.id,
         q.snapshot.observation,
-        encodeWork(work),
+        transferDiscoveryPit ? boundedWork(work) : encodeWork(work),
         ...(work.independentPit
           ? [
               encodeNative(q),
