@@ -4,6 +4,17 @@ Publish a fixed candidate while [development continues on `dev`](delivery.md#dir
 The resident owns release scope and trade-offs. Capability owners supply and repair their evidence. The existing
 publisher advances `main` and confirms the running revision. Feature exposure follows [public scope](../scope.md).
 
+## Post-launch cadence
+
+After the first public release, Rezics targets **one verified public version per day**. Work in small,
+independently shippable increments on `dev`; qualify a pinned batch while the next batch is being developed.
+A merge, preview publication, or private test build does not count as a public version. Record the observed
+running revision and publication time.
+
+Daily is a delivery target, not permission to skip qualification or expose internal features. Hold or split a
+batch that cannot qualify; keep the last verified release serving and record the missed day and the blocking
+outcome. This cadence does not change the first-public prerequisites or the separate candidate time budget below.
+
 ## Candidate and time budget
 
 Start the clock when the scoped batch enters release qualification. Record the previous qualified revision, the
