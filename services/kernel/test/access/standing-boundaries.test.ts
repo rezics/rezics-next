@@ -9,6 +9,7 @@ import {
 import { createGrantCommands, GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { createDelegationCommands } from '../../src/access/delegation-commands.ts';
 import { accessCheck, accessCommandAuthorization, type Resource } from '../../src/request/access.ts';
+import { ensureStandingParentGrant } from '../../src/access/standing-parent.ts';
 import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
 import { runCommand, authoritativeTimeValue, type CommandAuthorization } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -244,13 +245,8 @@ test('one-time setup marker cannot resurrect a revoked standing grant under anot
     context,
     () => new GrantDeniedError(),
   );
-  await installStandingParentGrant({
-    access: f.access,
-    parent: await f.parent(),
-    authority,
-    context,
-    actions: ['subject:create'],
-  });
+  const setup = { access: f.access, parent: await f.parent(), authority, context, actions: ['subject:create'] };
+  await Promise.all(Array.from({ length: 4 }, () => ensureStandingParentGrant(setup)));
   await f.reader.query(
     "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_kind='active_accounts'",
     [f.resource.route, f.resource.id],
@@ -266,6 +262,14 @@ test('one-time setup marker cannot resurrect a revoked standing grant under anot
       })
     ).replayed,
   ).toBe(true);
+  // Startup relies on the permanent installation even after both revocation and receipt expiry.
+  await f.reader.query(
+    `DELETE FROM core.receipt WHERE command_kind='access.standing-parent.install'
+     AND transaction_id IN (SELECT transaction_id FROM access.standing_parent_installation
+       WHERE route=$1 AND resource_id=$2 AND actions=ARRAY['subject:create']::text[])`,
+    [f.resource.route, f.resource.id],
+  );
+  await ensureStandingParentGrant(setup);
   await f.grant(f.principal, 'subject:create');
   await f.grant(f.principal, 'access:grant');
   const other = await f.context(f.principal);

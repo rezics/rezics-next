@@ -8,6 +8,8 @@ import { GrantDeniedError } from './resource-access-errors.ts';
 import { validActions, validResource, type GrantCommandContext } from './grant-command.ts';
 import type { ParentAnchor } from './parent-creation.ts';
 import install from './standing-parent-install.sql';
+import readInstallation from './standing-parent-installed.sql';
+import { deadlineClient } from './deadline.ts';
 
 /** Narrow, one-time trusted setup. The owning module supplies the real parent
  * port and an already validated, parent-bound command authority from its initial
@@ -91,4 +93,27 @@ export async function installStandingParentGrant(input: {
       };
     },
   );
+}
+
+/** Process startup needs the durable installation, including a grant that was later revoked. */
+export async function ensureStandingParentGrant(
+  input: Parameters<typeof installStandingParentGrant>[0],
+): Promise<void> {
+  const { route, id } = input.parent.resource;
+  const client = deadlineClient(input.context.pool, input.context.deadline);
+  const key = { route, resource_id: id, actions: [...new Set(input.actions)].sort() };
+  const installed = async () => (await readInstallation.run(client, key)).installed;
+  if (await installed()) return;
+  try {
+    await installStandingParentGrant(input);
+  } catch (error) {
+    // Two startups can both observe an empty marker. The winner commits its grants and marker together.
+    const conflict = error as { code?: string; constraint?: string } | null;
+    if (
+      conflict?.code !== '23505' ||
+      conflict.constraint !== 'standing_parent_installation_pkey' ||
+      !(await installed())
+    )
+      throw error;
+  }
 }

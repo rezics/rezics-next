@@ -25,6 +25,7 @@ export interface ContentAccessPort {
   readonly deadlineClient: typeof NativeAccess.deadlineClient;
   readonly durableInitiatorCommitment: typeof NativeAccess.durableInitiatorCommitment;
   readonly initializeResourceGrants: typeof NativeAccess.initializeResourceGrants;
+  readonly ensureStandingParentGrant: typeof NativeAccess.ensureStandingParentGrant;
   readonly installStandingParentGrant: typeof NativeAccess.installStandingParentGrant;
   readonly notificationAllowed: typeof NativeAccess.notificationAllowed;
   readonly parentCreationAuthorization: typeof NativeAccess.parentCreationAuthorization;
@@ -85,6 +86,7 @@ export const creationDeclares = forward('creationDeclares');
 export const deadlineClient = forward('deadlineClient');
 export const durableInitiatorCommitment = forward('durableInitiatorCommitment');
 export const initializeResourceGrants = forward('initializeResourceGrants');
+export const ensureStandingParentGrant = forward('ensureStandingParentGrant');
 export const installStandingParentGrant = forward('installStandingParentGrant');
 export const notificationAllowed = forward('notificationAllowed');
 export const parentCreationAuthorization = forward('parentCreationAuthorization');

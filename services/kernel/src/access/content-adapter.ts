@@ -68,8 +68,8 @@ import { createResourceCreationManifest } from './creation-manifest.ts';
 export type { createResourceCreationManifest } from './creation-manifest.ts';
 import { initializeResourceGrants } from './resource-initialization.ts';
 export type { initializeResourceGrants } from './resource-initialization.ts';
-import { installStandingParentGrant } from './standing-parent.ts';
-export type { installStandingParentGrant } from './standing-parent.ts';
+import { ensureStandingParentGrant, installStandingParentGrant } from './standing-parent.ts';
+export type { ensureStandingParentGrant, installStandingParentGrant } from './standing-parent.ts';
 import { readViewerActions } from './viewer-actions.ts';
 export type { readViewerActions } from './viewer-actions.ts';
 export type { PublicIdentity, PublicIdentityObservation } from './account-data.ts';
@@ -100,6 +100,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     deadlineClient,
     durableInitiatorCommitment,
     initializeResourceGrants,
+    ensureStandingParentGrant,
     installStandingParentGrant,
     notificationAllowed,
     parentCreationAuthorization,
