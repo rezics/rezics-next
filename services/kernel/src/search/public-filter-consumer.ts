@@ -1,4 +1,4 @@
-import { treeByteLength } from './public-filter-codec.ts';
+import { encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
@@ -1595,8 +1595,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         locatorHome(page.queried!.snapshot.observation),
         page.id,
         execution,
-        encodeNative({ id: execution, start: page.start!, ownRows: rows }),
-        encodeState(window),
+        encodeRetainedWindow({ id: execution, start: page.start!, ownRows: rows }),
+        encodeRetainedWindow(window),
         reserved - window.raw.length,
         encodeState(page.m.cost),
         window.raw.length,
@@ -3751,7 +3751,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (appended.status !== 'appended') return m.unavailable('observation_lost');
         await m.sql(
           'UPDATE search.public_filter_execution SET consumer_window=$4 WHERE (partition_no,observation,id)=($1,$2,$3) AND consumer_window IS NULL',
-          [locatorHome(q.snapshot.observation), q.snapshot.observation, execution, encodeState(window)],
+          [locatorHome(q.snapshot.observation), q.snapshot.observation, execution, encodeRetainedWindow(window)],
         );
       }
       if (!completedFirstWindow) await save(work, encoded, false, m, page, 'saveWindow');

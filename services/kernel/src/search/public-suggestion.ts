@@ -6,7 +6,7 @@ import type { PublicFilterNativeSource } from '../semantic/index.ts';
 import type { PublicFilterCost, PublicFilterSource } from '../semantic/index.ts';
 import { createPublicFilterConsumerOperations } from './public-filter-consumer.ts';
 import { createPublicFilterCustody } from './public-filter-custody.ts';
-import { encode, tree } from './public-filter-codec.ts';
+import { encode, encodeRetainedWindow } from './public-filter-codec.ts';
 import type {
   PublicFilterConsumerCapture,
   PublicFilterConsumerContext,
@@ -252,21 +252,16 @@ export async function createPublicSuggestionOperations(
           // Keep every admitted native candidate, including an empty window. Own rows
           // alone cannot establish which bounded engine response this execution covered.
           // The v2 template supplies no sort tuples, so this window cannot seed refill.
-          const window = JSON.stringify(
-            tree(
-              {
-                parent: null,
-                consumed: 0,
-                before: undefined,
-                raw: hits,
-                exhausted: hits.length < plan.size,
-                rounds: 1,
-                charged: hits.length,
-                continuation: false,
-              },
-              'value',
-            ),
-          );
+          const window = encodeRetainedWindow({
+            parent: null,
+            consumed: 0,
+            before: undefined,
+            raw: hits,
+            exhausted: hits.length < plan.size,
+            rounds: 1,
+            charged: hits.length,
+            continuation: false,
+          });
           const retainWindow = {
             text: `WITH locked AS (
               SELECT o.partition_no,o.observation FROM search.public_filter_observation o

@@ -4,21 +4,31 @@ type ScalarTag = 'scalar' | 'value';
 export function tree(value: unknown, scalarTag: ScalarTag = 'scalar'): Tree {
   return pack(value, scalarTag);
 }
-function pack(value: unknown, scalarTag: ScalarTag, references?: ReadonlyMap<object, number>): Tree {
+function pack(value: unknown, scalarTag: ScalarTag, references?: ReadonlyMap<object, number>, inlineJson = false): Tree {
   if (value === undefined) return ['undefined'];
   if (typeof value === 'bigint') return ['bigint', value.toString()];
   if (typeof value === 'object' && value !== null) {
     const reference = references?.get(value);
     if (reference !== undefined) return ['reference', reference];
   }
-  if (Array.isArray(value)) return ['array', value.map((child) => pack(child, scalarTag, references))];
-  if (value !== null && typeof value === 'object')
-    return [
-      'object',
-      Object.keys(value)
-        .sort()
-        .map((key) => [key, pack((value as Record<string, unknown>)[key], scalarTag, references)]),
-    ];
+  if (Array.isArray(value)) {
+    const children = value.map((child) => pack(child, scalarTag, references, inlineJson));
+    if (inlineJson) {
+      // A hole in a tagged array has no decoded value. Never turn it into a valid JSON null.
+      for (const child of children) requireValue(child);
+      if (children.every(([tag]) => tag === 'value')) return ['value', children.map((child) => child[1])];
+    }
+    return ['array', children];
+  }
+  if (value !== null && typeof value === 'object') {
+    const fields = Object.keys(value)
+      .sort()
+      .map((key) => [key, pack((value as Record<string, unknown>)[key], scalarTag, references, inlineJson)] as const);
+    if (inlineJson && fields.every(([, child]) => child[0] === 'value')) {
+      return ['value', Object.fromEntries(fields.map(([key, child]) => [key, child[1]]))];
+    }
+    return ['object', fields];
+  }
   requireValue(
     value === null ||
       typeof value === 'string' ||
@@ -50,6 +60,9 @@ function untree(value: Tree, references: readonly unknown[] = []): unknown {
   }
 }
 export const encode = (value: unknown) => JSON.stringify(tree(value));
+
+/** Page readers in both JavaScript and PostgreSQL consume a JSON subtree directly under a value tag. */
+export const encodeRetainedWindow = (value: unknown) => JSON.stringify(pack(value, 'value', undefined, true));
 
 /** Opt-in sharing preserves the full canonical content, including values decoded separately from legacy rows. */
 export function encodeWithReferences(
