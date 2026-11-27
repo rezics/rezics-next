@@ -2,11 +2,8 @@ import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
-import { lookupEventType } from '../events/catalogue.ts';
-import { BATCH_ENVELOPES } from '../events/log.ts';
-import { LINKS_PROJECTED, SUBJECT_PAGE_WORK_COMMITTED } from './events.ts';
-import { SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
-import readMaintenance from './link-checkpoint-maintenance.sql';
+import { readUnaffectingProjectionSuffixes } from '../events/log.ts';
+import { linksUnaffected } from './link-projection-inputs.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SessionComponent } from '../tokens/session.ts';
@@ -52,13 +49,6 @@ export async function pendingMergeSources(
 
 type Behind = NonNullable<Awaited<ReturnType<typeof readLinkCheckpoint.run>>>;
 
-const completionEvents = [
-  LINKS_PROJECTED,
-  SUBJECT_PAGE_WORK_COMMITTED,
-  SEMANTIC_LOCATOR_ADVANCED,
-  'com.rezics.semantic.provider-review.projected.v1',
-];
-
 async function coversSubjectAnchor(client: PoolClient, behind: Behind, anchor: SessionComponent): Promise<boolean> {
   if (
     behind.partition_no !== anchor.partition ||
@@ -67,18 +57,8 @@ async function coversSubjectAnchor(client: PoolClient, behind: Behind, anchor: S
     behind.checkpoint_position === null
   )
     return false;
-  const checkpoint = BigInt(behind.checkpoint_position);
-  const span = anchor.position - checkpoint;
-  if (checkpoint <= 0n || span <= 0n || span > BigInt(BATCH_ENVELOPES)) return false;
-
-  const { rows } = await client.query<{ kind: string; payload: unknown }>(readMaintenance.sql, [
-    anchor.partition,
-    anchor.epoch,
-    checkpoint.toString(),
-    anchor.position.toString(),
-    completionEvents,
-  ]);
-  return rows.length === Number(span) && rows.every(({ kind, payload }) => lookupEventType(kind)?.Check(payload));
+  const suffix = { ...anchor, after: BigInt(behind.checkpoint_position), through: anchor.position };
+  return readUnaffectingProjectionSuffixes(client, [suffix], linksUnaffected);
 }
 
 function checkpointWaitReason(row: Behind, subject: string): SubjectLinkWaitReason {
@@ -150,7 +130,7 @@ export async function subjectLinksCovered(
     return behind === null;
   }
   // Only the detail reader supplies its authorized Subject home anchor. A positive link
-  // checkpoint plus a complete suffix of already committed maintenance has no link work left.
+  // checkpoint plus a complete suffix classified by the same link worker proves there is no outstanding link work.
   if (
     behind &&
     anchor &&

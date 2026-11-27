@@ -498,6 +498,18 @@ test('Subject GET sees the applied relation while the link checkpoint trails its
   } finally {
     await observer.close();
   }
+  // A later native create on the same home adds no link input. The reader can prove
+  // this from the complete suffix without moving the worker's durable checkpoint.
+  const unrelated = await createFixed(partition, 'schema:Book', 'Another Book without relations');
+  expect(unrelated.component.position).toBeGreaterThan(position);
+  const afterCreate = await read();
+  expect(afterCreate.response.status).toBe(200);
+  expect(afterCreate.body.subject.statements['schema:author'][0].value.content).toBe(author.id);
+  const progress = await admin.query(
+    "SELECT position::text FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer='semantic_links'",
+    [partition],
+  );
+  expect(progress.rows[0]?.position).toBe(String(book.component.position));
   const foreign = await createFixed((partition + 1) % 4096, 'schema:Person', 'Pending foreign Subject');
   const pending = encodeSession(tokens, `account:${accounts.reader}`, [
     { ...book.component, position },
