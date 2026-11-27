@@ -1,4 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
+import { dirname } from 'node:path';
+import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SpaceFollowSection } from '../src/community/space-follow-section';
 import { m } from '../src/paraglide/messages.js';
@@ -39,4 +41,48 @@ test.each([
   expect(html).not.toContain('data-follow-target');
   expect(html).not.toContain('/auth/sign-in');
   expect(html).not.toContain('/library/following');
+});
+
+test('an unavailable session can reload the exact current Realm page without following', async () => {
+  const { Window } = await import(
+    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+  );
+  const window = new Window({ url: `https://site.test${common.returnTo}?cursor=next#realm-boards-heading` });
+  const globals = {
+    window,
+    document: window.document,
+    HTMLElement: window.HTMLElement,
+    Element: window.Element,
+    Node: window.Node,
+    MutationObserver: window.MutationObserver,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const initial = window.location.href;
+  const reload = spyOn(window.location, 'reload').mockImplementation(() => {});
+  const { createRoot } = await import('react-dom/client');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<SpaceFollowSection {...common} session="unknown" />));
+    expect(host.querySelector('button')).toBeNull();
+    await act(async () => root.render(<SpaceFollowSection {...common} session="unavailable" />));
+    expect(host.querySelector('[data-follow-target]')).toBeNull();
+    const retry = host.querySelector('button');
+    expect(retry?.textContent).toBe(m.shell_client_reload());
+    expect(reload).not.toHaveBeenCalled();
+    await act(async () => retry!.click());
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe(initial);
+  } finally {
+    await act(async () => root.unmount());
+    reload.mockRestore();
+    await window.happyDOM.abort();
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
 });

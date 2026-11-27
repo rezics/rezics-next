@@ -41,9 +41,16 @@ export function SpaceFollowSection({
       ) : session === 'signed-in' ? (
         <Follow targetId={targetId} />
       ) : (
-        <p role="status" className="text-sm text-muted-foreground">
-          {session === 'unknown' ? m.library_follow_loading() : m.library_follow_unavailable()}
-        </p>
+        <>
+          <p role="status" className="text-sm text-muted-foreground">
+            {session === 'unknown' ? m.library_follow_loading() : m.library_follow_unavailable()}
+          </p>
+          {session === 'unavailable' ? (
+            <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+              {m.shell_client_reload()}
+            </Button>
+          ) : null}
+        </>
       )}
       {showsRealm ? (
         <p id={scopeId} className="max-w-56 text-sm text-muted-foreground">
