@@ -53,6 +53,17 @@ boundary, not the portion attributable to storage, WAL or upstream database work
 inapplicable data-modifying CTEs from each privacy stage matched 48 alternating real feed pairs, including
 continuations, but moved successful p95 96.07 → 147.64 ms. It was not promoted.
 
+Local dev change `236f58f3d1e` writes ordinary JSON subtrees directly inside the existing value tag for
+completed executions and retained windows. PostgreSQL and JavaScript decoded the same canonical data for
+72 persisted payloads. Eight combinations of serving versions and languages traversed three pages with
+matching ordered items. Reservation, dispatch, and the independent final disclosure check still execute.
+
+On 96 alternating 20-item Home HTTP pairs the old and new handlers returned identical ordered items, source
+statuses and continuation presence. Median/p95 latency moved from 66.21/98.98 to 63.82/81.36 ms. The two
+independent 48-pair series had p95 values of 102.39/81.36 and 91.20/78.27 ms, respectively, in old/new
+order. Completed execution and window SQL parameters totaled 1,403,840 and 973,504 bytes across the two
+arms. These are parameter sizes before database storage. This experiment did not measure WAL or browser load.
+
 ## Sequential Web requests
 
 The committed [Subject route](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) can sequence four

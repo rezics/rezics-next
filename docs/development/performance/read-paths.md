@@ -12,6 +12,19 @@
 | Anonymous Home exact batching: 2,952 → 144 policy evaluations over 36 reads with equal payloads, no repeatable HTTP improvement.                                                                                                                   | Policy call count alone is not an acceptance metric.                                                                                                                   |
 | Committed staged list presentation `c9355017c89`: 72 identical full ranked results and continuation presence, SQL 12,151 → 6,537; p95 91.01 → 57.95 ms in the paired sequential test.                                                              | Reusing exact shared presentation evidence is useful. The mixed/freshness outcome still needs its own gate.                                                            |
 
+## Initial registration and repair
+
+Change `e6136033e50` bounds ordinary registration by the size of one native enrollment group and the live
+input budget. The last group seals the original cut. A subsequent repair turn opens its PIT. In a fresh
+native registration, the old backend executed two enrollment transactions for the first 18 homes (16 and
+2), followed by receipt verification and adoption. The candidate used one enrollment transaction and
+adopted its 16 receipts. Over the next 144 homes from the same starting position, statements fell from
+176 to 144 and commits from 24 to 18. All 4,096 homes acquired distinct, complete original receipts on
+both runs. The regression verifies monotonic progression, the 16-statement ceiling on every continuation,
+and actual PIT adoption on the original bootstrap. The initial capture request is outside these per-turn
+figures. Later consumer repair still fails the one-frontier bound or exhausts the existing small fixture's
+256-turn loop. The isolated enrollment proof does not qualify full repair or steady-state Book indexing.
+
 ## Source-level mechanisms
 
 **Repeated presentation and proof.** [Discovery currentness](../../../services/kernel/src/search/discovery-current.ts)
