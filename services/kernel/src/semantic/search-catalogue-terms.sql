@@ -18,7 +18,7 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (
   SELECT jsonb_agg(jsonb_build_array(f.kind,f.language,f.operation,f.body) ORDER BY f.slot_id,f.log_seq) AS facts
   FROM (
-    SELECT f.kind,f.language,f.operation,f.body,f.slot_id,f.log_seq FROM semantic.current_term_fact f
+    SELECT f.kind,f.language,f.operation,f.body,f.slot_id,f.log_seq FROM semantic.read_current_subject_terms(i.route, i.id) f
     WHERE (f.route,f.subject_id)=(i.route,i.id) AND f.kind<>'statement'
     ORDER BY f.slot_id,f.log_seq LIMIT 65
   ) f

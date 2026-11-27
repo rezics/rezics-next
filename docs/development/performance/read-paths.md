@@ -332,3 +332,46 @@ range reduced some buffer counts but could still choose a route-only bitmap scan
 whole Subject's history once per head. At the last revision the original candidate-term query
 visited 147 fact rows and probed five heads per fact. One proposed range visited 740 fact rows
 across the five heads. The generic view was kept on its original definition.
+
+## Current terms in indexing and descriptive publication
+
+The credit name, catalogue term and full search source readers previously joined each Subject's
+retained facts to its current term heads. A named PostgreSQL generic plan for a Book with 165
+active term heads and 127 English title corrections examined its head roster 307 times for the
+full search source. The descriptive publication query selected a ten-key page and evaluated
+the current-term join again for each key to obtain immutable fact metadata.
+
+These four readers now seek the primary key from each active head's current sequence and read
+the first group of equal slot IDs. A slot has at most 33 sequences. The outer slot equality
+rejects a neighboring group if the intended slot has no qualifying row. The publication window
+materializes its key list and reads those native facts by their full primary keys in the same
+statement. Its continuation and source budget still use the original key order.
+
+The fixture used PostgreSQL 19, 7,270 unrelated Subjects for planner statistics, 16 aliases, a
+description, three primary labels and either zero or 160 additional language labels on the
+measured Book. The 127 corrections used the Book terms API. Each revision (1, 16 and 128) ran
+the complete prepared queries in reference/candidate/candidate/reference order in a single
+read-only snapshot. Both widths returned identical complete rows in every comparison.
+At revision 128 for the wider Book the whole statements recorded:
+
+| Reader | Shared buffer hits before / after | Execution time before / after (ms, two samples per arm) |
+| --- | ---: | ---: |
+| Credit names, ten results | 41,109 / 626 | 15.85–15.93 / 0.89–0.90 |
+| Catalogue terms, up to 65 | 2,777 / 638 | 3.09–3.11 / 0.96–0.97 |
+| Full index source terms | 7,311 / 626 | 7.91–8.15 / 0.89 |
+| Descriptive publication, ten keys | 452,212 / 741 | 150.31–151.16 / 0.95–0.96 |
+
+For the five-head Book at the same revision, publication used 5,226 / 113 buffer hits.
+The wider source visited 50,655 / 165 heads and publication visited 1,815 / 165. A prior
+candidate that kept the second membership join used 7,077 buffer hits and still visited
+1,815 heads. The complete active roster can still contribute work once per page.
+
+The [regression](../../../services/kernel/test/semantic/current-term-history.test.ts) checks
+current aliases, descriptions and multilingual labels through revisions, walks the mixed term
+and statement pages to exhaustion, and advances a slot past its last fact inside a rolled-back
+transaction. The native publication repair and Relay suites passed on both arms, including
+the source budget, recovery, replay and tombstones. The separate current-selection growth suite
+in the tested clean source compared a 917-byte observation with an uninitialized zero-byte
+baseline on both arms. Initializing that fixture value in an isolated rerun exposed a second
+shared failure on its required nonrelation selection index. That selection path remains
+unqualified by this suite.

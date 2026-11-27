@@ -18,7 +18,7 @@ SELECT requested.subject_id::text AS id,
 FROM requested
 CROSS JOIN LATERAL (
   SELECT f.kind, f.language, f.operation, f.body, f.slot_id, f.log_seq
-  FROM semantic.current_term_fact f
+  FROM semantic.read_current_subject_terms(requested.route, requested.subject_id) f
   CROSS JOIN input
   WHERE f.route = requested.route AND f.subject_id = requested.subject_id
     AND f.kind IN ('label', 'alias')

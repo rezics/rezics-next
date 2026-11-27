@@ -884,6 +884,13 @@ Every module embedding a chosen subject label uses `languageRanges` and `chooseL
 
 Reads of the latest label for each language use `semantic.current_label_fact`. Its active term head identifies the current slot and its support transaction. The fact lookup seeks that slot from the first current sequence before selecting the newest asserted label. Replacing a language can create another immutable slot without expanding subsequent current-label reads.
 
+The index source, catalogue term reader, credit names and descriptive publication window use
+`semantic.read_current_subject_terms` for one routed Subject. Each active head seeks its first
+current sequence in the fact primary key and reads the matching slot group. The head supplies
+the support transaction. A head with no remaining assertion cannot borrow a neighboring slot.
+The descriptive window selects its ordered fact keys once and retrieves their metadata by the
+same primary keys in that statement's snapshot.
+
 The original language is read alongside labels in the same batched statement, with one additional indexed fact range per subject. For multivalued original languages, use the first live preferred statement, then the first live normal statement in slot order. Expanded slots use the current Global adoption. Retracted, deprecated and hidden statements are excluded.
 
 The projection stores a base row with the nil UUID and a row per distinct value across all declared filter qualifiers. A two-role statement appears once in each role page and once unfiltered. Every row carries the holder type and its order key. Name keys use English then the first language tag (without reader or original-language preferences), NFKC case folding and a 256-character cap. Position keys use a fixed-width decimal encoding, preserving large integer ordinals; dates normalize signed years and date parts. The holder computes these keys with its write release. Global adoption of a publication date and identity writes through `updateSubjectIdentity` enqueue paged outbound-link re-emission when holder keys change. Changing a property's declared order or filter list in a release requires a projection rebuild; adding a second qualifier does not backfill existing rows.
