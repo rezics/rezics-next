@@ -106,6 +106,33 @@ and 100 unique committed creates per second. Record successful throughput and p9
 arrivals, retries, and indexing freshness. Search's [cold publication acceptance](search.capabilities.md)
 applies independently.
 
+Do not use the mixed write stress workload as a product traffic forecast. In particular, 100 unique Book
+creates/s is an explicit write stress budget, not an estimate of activity at 400 simultaneous users. Do not
+convert user concurrency to requests/s without a measured or explicitly modeled per-journey arrival profile.
+Database control results likewise do not qualify the API workload.
+
+Score capacity, interactive latency, and publication separately on named workloads:
+
+- **Capacity:** Retain the mixed successful-throughput floors above on the pinned host and production-shaped
+  correctness, authorization and durability. Count errors, drops and late completions, and report p95/p99 by
+  route. An isolated or low-load latency pass cannot qualify this workload.
+- **Interactive reads:** Retain the 100 ms default of the [public-read journey workload](../../scripts/performance/README.md#public-read-latency)
+  at its specified load. An all-route 100 ms budget in the mixed run is an optional strict diagnostic, not a
+  universal latency SLO for ranked Search and a durable Create under saturation. Report exact-ranked Search
+  and Create acknowledgement tails separately. Adopt a separate threshold for either only with a named
+  user journey, measurement point and representative workload; do not set it from a failed stress run.
+- **Publication:** Measure durable acknowledgement to exact-ID public visibility independently, and compare
+  active-generation births, settlements and oldest pending age under sustained load. A quick response or
+  sparse visibility probes alone do not prove a stable index; retain [Search freshness and recovery](search.capabilities.md#freshness-and-recovery)
+  and preserve revocation, ranking and durable acknowledgement. Do not move index refresh into Create just
+  to make one latency number cover both.
+
+[Google SRE](https://sre.google/sre-book/service-level-objectives/) recommends different objectives for
+different workload classes. [The Tail at Scale](https://research.google/pubs/the-tail-at-scale/) motivates
+a responsive interaction budget, not a bound on durable write latency. [OpenSearch](https://docs.opensearch.org/latest/api-reference/document-apis/bulk/)
+documents the independent refresh/throughput tradeoff. These delineate the measurements; none establishes
+a Rezics-specific throughput ceiling on the assigned hardware.
+
 Root, module and native evidence retain separate meaning. Root SQL acceptance uses the supported Reylo types through
 the affected Web/root checks; fast copy-on-write preparation does not establish SQL closure. Infrastructure failure
 or unavailable evidence is neither denial nor a product pass. Use [verification](../development/verification.md)

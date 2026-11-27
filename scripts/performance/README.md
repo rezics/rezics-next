@@ -11,12 +11,15 @@ KERNEL_URL=http://127.0.0.1:4100 MIXED_FIXTURE="$PWD/.temp/performance/fixture.j
   MIXED_PROFILE=capacity MIXED_PUBLIC_READ_FIXTURE="$PWD/.temp/performance/public-subjects.json" \
   MIXED_PUBLIC_RANK_FIXTURE="$PWD/.temp/performance/public-rank.json" \
   MIXED_PUBLIC_DETAIL_FIXTURE="$PWD/.temp/performance/public-detail.json" \
-  MIXED_RATE=1050 MIXED_MIN_RPS=1000 MIXED_P95_MS=100 MIXED_SECONDS=60 MIXED_VUS=150 \
+  MIXED_RATE=1050 MIXED_MIN_RPS=1000 MIXED_SECONDS=60 MIXED_VUS=150 \
   MIXED_REPORT="$PWD/.temp/performance/mixed-api.json" \
   k6 run --quiet --no-usage-report scripts/performance/mixed-api.js
 ```
 
-Set `MIXED_P95_MS` to require each operation to return correct results within the latency budget.
+For the optional strict mixed latency comparison, set `MIXED_P95_MS=100` on the same unchanged
+workload. This is a shared diagnostic budget for all request classes, not a replacement for the
+[separate capacity, interactive and publication criteria](../../docs/goals/performance.md#acceptance).
+It requires each operation to return correct results within the budget.
 Under `operations`, `arrivalBudget.withinBudget` counts correct responses below that duration that also
 finished inside the load window. `missedBudget` includes every other offered slot, including requests
 that never started. The denominator follows the ordered request mix through the greater of the planned
