@@ -41,6 +41,8 @@ through Media → Anime revealed a third tier with five work/adaptation links. E
 discussion and community utilities. The Community tree can include recently updated pages rather than
 only fixed links. The public [navigation configuration](https://toarumajutsunoindex.fandom.com/wiki/MediaWiki:Wiki-navigation)
 and its History confirm that Universe and Media have landing pages and that latest changes is a dynamic entry.
+The anonymous Action API returned revision [1105803](https://toarumajutsunoindex.fandom.com/wiki/MediaWiki:Wiki-navigation?oldid=1105803).
+Its wikitext defines the curator's tree; Explore is supplied by the platform rather than written in that tree.
 The [live version page](https://toarumajutsunoindex.fandom.com/wiki/Special:Version) reported MediaWiki 1.43.10,
 FandomDesktop, VisualEditor, Parsoid and PortableInfobox during review. Use it over the archived app for
 deployment evidence. This is an observed example, not a reason to force those names or four levels on every Zone.
@@ -56,7 +58,10 @@ The live Huiji Cockpit page exposed a separate visitor navigation surface for th
 changes, site information, useful links, donation ranking and fuel pool. Changes opened a change list;
 site information led to crew, permissions, gadgets and namespaces. The anonymous overview exposed aggregate
 activity and role-based crew lists, not write permission. The public wiki's rating/share controls are
-actions, not content sections. Cockpit is not the public wiki's content menu. For Rezics this supports separate reader, contributor and owner entry points on one shared
+actions, not content sections. Cockpit is not the public wiki's content menu.
+At 390 × 844 in BrowserOS, the Huiji visitor opened the mobile overlay, expanded World in place, and followed
+Characters to its actual category page. The overlay put site navigation before the platform shortcuts.
+This is stronger phone-viewport navigation evidence than the separate desktop-width FandomMobile inspection. For Rezics this supports separate reader, contributor and owner entry points on one shared
 platform, with gated controls rather than repackaging all tools into the Zone reader header.
 
 ## What to deliver and how to measure it
