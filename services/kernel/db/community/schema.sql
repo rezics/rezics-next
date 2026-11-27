@@ -2305,6 +2305,13 @@ CREATE INDEX publication_head_adopted_subject ON community.publication_head USIN
 
 
 --
+-- Name: publication_head_subject_home; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX publication_head_subject_home ON community.publication_head USING btree (subject_id, route, realm_id) WHERE (verdict = 'adopt'::text);
+
+
+--
 -- Name: realm_ban_current; Type: INDEX; Schema: community; Owner: -
 --
 

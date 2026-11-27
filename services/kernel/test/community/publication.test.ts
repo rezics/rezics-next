@@ -1,3 +1,5 @@
+import { createKernel } from '../../src/http/kernel.ts';
+import { readPublicationBookHome } from '../../src/community/publication-book-home.ts';
 import { AuthenticationError } from '../../src/request/access.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { productionActions } from '../support/production-actions.ts';
@@ -16,7 +18,7 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { trustedAccessPorts } from '../support/trusted-access.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
-import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
+import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 
 const routeKey = new Uint8Array(32).fill(37);
 const root = { route: 0, id: GLOBAL_CONTEXT };
@@ -92,8 +94,10 @@ async function fixture(pool: Pool, admin: Pool) {
     },
   });
   const actors: AccountActor[] = [];
+  const tokens: string[] = [];
   async function issueActors() {
     actors.length = 0;
+    tokens.length = 0;
     for (const id of ids) {
       const signin = await auth.handler(
         new Request(`${issuer}/signin`, {
@@ -124,6 +128,7 @@ async function fixture(pool: Pool, admin: Pool) {
       const actor = await access.authenticate(token, { pool, deadline: Date.now() + 600_000 });
       if (actor.kind !== 'account') throw new Error('Auth did not issue an account actor');
       actors.push(actor);
+      tokens.push(token);
     }
   }
   for (const id of ids) {
@@ -145,6 +150,9 @@ async function fixture(pool: Pool, admin: Pool) {
     access,
     get actor() {
       return actors[0]!;
+    },
+    get bearer() {
+      return tokens[0]!;
     },
     get other() {
       return actors[1]!;
@@ -544,3 +552,38 @@ test("a Realm's publication list is a keyset page whose every item passes final 
   ).not.toContain(subjects[2]);
   expect(await publication.readPublication(deps(), realmId, subjects[2]!, owner)).toBeNull();
 });
+
+test('Book editor inventory lists manageable same-home adoptions without implying global coverage', async () => {
+  const { realmId, route } = await createRealm();
+  const local = await insertSubject(route);
+  const remote = await insertSubject(route >> 4 === 0x432 ? 0x4331 : 0x4321);
+  const inventory = (id: string) => readPublicationBookHome(deps(), id, readContext(f.actor));
+  const empty = { state: 'ready', scope: 'same-home', allRealms: 'preparing', items: [] };
+  expect(await inventory(local)).toEqual(empty);
+  const adopted = await publication.publish(deps(), f.actor, { realmId, subjectId: local }, context());
+  await publication.publish(deps(), f.actor, { realmId, subjectId: remote }, context());
+  expect(await inventory(remote)).toEqual(empty);
+  const placed = { ...empty, items: [{ realmId, title: input.title }] };
+  expect(await inventory(local)).toEqual(placed);
+  const kernel = createKernel({ pool, routeKey, access: f.access, receiptKeys: testReceiptKeys() });
+  const url = `https://community.api.test/v1/books/${local}/realmPlacements/sameHome`;
+  const authorizedRead = () => kernel.handle(new Request(url, { headers: { authorization: `Bearer ${f.bearer}` } }));
+  const authorized = await authorizedRead();
+  expect(authorized.status).toBe(200);
+  expect(authorized.headers.get('cache-control')).toBe('private, no-store');
+  expect(await authorized.json()).toEqual(placed);
+  // Private inventory hides the existence of the route from an anonymous reader.
+  expect((await kernel.handle(new Request(url))).status).toBe(404);
+  expect(await readPublicationBookHome(deps(), local, readContext({ kind: 'anonymous' }))).toBeNull();
+  const outsider = await readPublicationBookHome(deps(), local, readContext(f.other));
+  expect(outsider === null || (outsider.state === 'ready' && outsider.items.length === 0)).toBe(true);
+  await publication.withdraw(
+    deps(),
+    f.actor,
+    { realmId, subjectId: local, expectedHead: adopted.value.publicationId },
+    context(),
+  );
+  const withdrawn = await authorizedRead();
+  expect(withdrawn.status).toBe(200);
+  expect(await withdrawn.json()).toEqual(empty);
+}, 120_000);

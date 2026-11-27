@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import type { PublicationChange, PublicationOutcome } from '../src/community/publication-controls';
+import type { BookRealmHomeRead } from '../src/community/book-realm-placement-read';
 import type { PublicationPrepare } from '../src/community/realm-publication-preparation';
 import * as start from '../.storybook/react-start';
 import { preparationFixture } from './realm-publication-preparation-fixture';
@@ -72,6 +73,17 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
   const root = createRoot(container);
   const reads: Parameters<PublicationPrepare>[0][] = [];
   const writes: PublicationChange[] = [];
+  const inventoryReads: string[] = [];
+  const inventoryScope = { scope: 'same-home', allRealms: 'preparing' } as const;
+  const admittedRealms = [
+    { realmId: realm, title: 'Realm A' },
+    { realmId: secondRealm, title: 'Realm B' },
+  ];
+  let inventoryValue: Extract<BookRealmHomeRead, { kind: 'read' }>['value'] = {
+    ...inventoryScope,
+    state: 'ready',
+    items: admittedRealms,
+  };
   let decision: string | null = null;
   let verdict: 'adopt' | 'withdraw' = 'adopt';
   let deny = false;
@@ -87,7 +99,14 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     decision = input.action === 'withdraw' ? withdrawnHead : head;
     return { kind: 'saved', head: decision };
   };
-  const transport = { prepare, send };
+  const transport = {
+    prepare,
+    send,
+    async inventory(subject: string): Promise<BookRealmHomeRead> {
+      inventoryReads.push(subject);
+      return { kind: 'read', reader: viewer.subject, value: inventoryValue };
+    },
+  };
   const render = async (key: string) => {
     await act(async () =>
       root.render(
@@ -178,13 +197,20 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
       action: 'publish',
       ifMatch: JSON.stringify(withdrawnHead),
     });
-    await select(secondRealm);
+    expect(inventoryReads).toEqual([]);
+    expect(container.textContent).toContain(m.realm_publication_same_home_notice());
+    await click(m.realm_publication_same_home_read());
+    expect(inventoryReads).toEqual([work]);
+    expect(button('Realm A')?.disabled).toBe(false);
+    await click('Realm B');
+    expect(reads.at(-1)).toEqual({ realmId: secondRealm, subjectId: work });
     const beforeRecovery = reads.length;
     unavailableWrite = true;
     await click(m.realm_publication_review_withdraw());
     expect(writes).toHaveLength(4);
     const remembered = button(realm)!;
     expect(remembered.disabled).toBe(true);
+    expect(button('Realm A')?.disabled).toBe(true);
     await act(async () => remembered.click());
     expect(reads).toHaveLength(beforeRecovery);
     expect(button(m.realm_publication_retry())).toBeDefined();
@@ -193,11 +219,25 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     expect(writes).toHaveLength(5);
     expect(writes[4]).toEqual(writes[3]);
     expect(button(realm)?.disabled).toBe(false);
+    expect(container.textContent).toContain(m.realm_publication_removed());
+    expect(button('Realm B')).toBeUndefined();
+    inventoryValue = { ...inventoryScope, state: 'preparing' };
+    await click(m.realm_publication_same_home_read());
+    expect(container.textContent).toContain(m.realm_publication_same_home_unavailable());
+    expect(container.textContent).not.toContain(m.realm_publication_same_home_empty());
+    expect(container.textContent).toContain(m.realm_publication_removed());
+    inventoryValue = { ...inventoryScope, state: 'ready', items: [admittedRealms[0]!] };
+    await click(m.realm_publication_same_home_read());
+    expect(button('Realm A')).toBeDefined();
+    expect(button('Realm B')).toBeUndefined();
+    expect(inventoryReads).toEqual([work, work, work]);
+    expect(writes).toHaveLength(5);
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { ...viewer, subject: 'another-curator' });
     });
     expect(button(realm)).toBeUndefined();
     expect(button(secondRealm)).toBeUndefined();
+    expect(button('Realm A')).toBeUndefined();
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, viewer);
     });

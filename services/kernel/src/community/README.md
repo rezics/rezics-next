@@ -2355,3 +2355,14 @@ selected Realm avatars use the existing native media producer (one selected medi
 after preparation discards changed bindings. Search repeats the complete observation at final
 disclosure, including current action and media bindings. This adds four bounded owner rounds for
 S ≤ 100 and R ≤ S, rather than any per-card HTTP detail reads or unrestricted scans.
+
+
+### Book editor same-home placement inventory
+
+The authenticated Book editor may read `/v1/books/:subjectId/realmPlacements/sameHome`. This is a bounded
+current-adoptions view for the Book's native partition, not an all-Realm list. One indexed prefix over the
+authoritative current head admits up to 20 candidates (one overflow lookahead) and checks Book access and
+each placement's current publish, Realm and host-Space authority. An unavailable, moved or unstable source
+or overflow returns same-home `preparing` without a partial page. An empty ready result is scoped to
+manageable same-home placements; `allRealms` remains `preparing`. No inverse projection, broad scans,
+cross-home dispatch, or global readiness are introduced.

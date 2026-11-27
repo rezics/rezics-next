@@ -115,6 +115,7 @@ import {
   RealmSchema as realm,
   RealmVotesSchema as votes,
 } from './schemas.ts';
+import { PublicationBookHomeSchema, readPublicationBookHome } from './publication-book-home.ts';
 import { PublicationPreparationResponseSchema } from './publication-preparation.ts';
 import { communityApplication } from './adapters/index.ts';
 import { languageRanges } from '../semantic/language.ts';
@@ -2275,6 +2276,28 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         } catch (error) {
           communityProblem(error);
         }
+      },
+    )
+    .get(
+      '/v1/books/:subjectId/realmPlacements/sameHome',
+      {
+        params: t.Object({ subjectId: t.String() }, closed),
+        response: { 200: PublicationBookHomeSchema, ...readFailures() },
+        detail: {
+          operationId: 'publication.book_same_home',
+          'x-exposure': 'public',
+          'x-action': 'realm:publish',
+          'x-resource-types': ['community.realm'],
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { subjectId }, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await admission.run('normal', job, () =>
+          readPublicationBookHome(realmDependencies(), subjectId, { actor, deadline: job.deadline }),
+        );
+        if (!result) throw new ProblemError('not_found');
+        return result;
       },
     )
     .get(

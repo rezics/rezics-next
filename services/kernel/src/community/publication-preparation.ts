@@ -226,6 +226,38 @@ function same(before: Observation, after: Observation) {
   );
 }
 
+export async function observePublicationPlacement(
+  deps: PublicationDependencies,
+  realmId: string,
+  subjectId: string,
+  context: PublicationReadContext,
+) {
+  if (context.actor.kind !== 'account' || routeOf(realmId) === null) return null;
+  const before = await observe(deps, realmId, subjectId, context, await realmChecks(deps, realmId, context));
+  if (!before?.row.publication_id) return null;
+  const checks = await realmChecks(deps, realmId, context, before.row.space_id);
+  const after = await observe(deps, realmId, subjectId, context, checks);
+  if (!after) return null;
+  if (!same(before, after)) throw new AccessUnavailableError('contention');
+  const verdict = after.row.verdict;
+  if (verdict !== 'adopt' && verdict !== 'withdraw' && verdict !== 'reject')
+    throw new TypeError('Invalid publication placement verdict');
+  const title = after.row.realm_title;
+  return {
+    item: {
+      realmId,
+      verdict,
+      title: title.length <= MAX_PRESENTATION_TEXT_LENGTH ? title : null,
+    },
+    component: after.component,
+    async current() {
+      const freshChecks = await realmChecks(deps, realmId, context, after.row.space_id);
+      const current = await observe(deps, realmId, subjectId, context, freshChecks);
+      return current !== null && same(after, current);
+    },
+  };
+}
+
 function destination(href: string, subjectId: string, head: string | null) {
   return {
     method: 'POST' as const,

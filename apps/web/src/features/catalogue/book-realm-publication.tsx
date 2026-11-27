@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { PublicationControls, usePublicationControls } from '../../community/publication-controls-view';
@@ -12,10 +12,10 @@ import {
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
+import { BookRealmSameHome, type BookRealmHomeTransport } from './book-realm-same-home';
 
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 const address = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
-const noSaved = () => {};
 const prepareNative: PublicationPrepare = (input) => readRealmPublicationPreparation({ data: input });
 
 type BookPublicationDestination = { kind: 'realm'; realm: string } | { kind: 'space'; address: string };
@@ -42,7 +42,7 @@ export function bookPublicationDestination(value: string, siteOrigin: string): B
 type BookRealmPublicationProps = {
   work: string;
   title: string;
-  transport?: { prepare: PublicationPrepare; send: PublicationSend } | undefined;
+  transport?: { prepare: PublicationPrepare; send: PublicationSend; inventory?: BookRealmHomeTransport } | undefined;
 };
 type ReviewedDestination = { realm: string; address: string };
 
@@ -70,6 +70,8 @@ function BookRealmPublicationVisit({
   const [intent, setIntent] = useState<ReviewedDestination | null>(null);
   const [recent, setRecent] = useState<ReviewedDestination[]>([]);
   const attempted = useRef<typeof intent>(null);
+  const [inventoryRevision, setInventoryRevision] = useState(0);
+  const publicationSaved = useCallback(() => setInventoryRevision((value) => value + 1), []);
   const [lookup, setLookup] = useState<{ address: string; reader: string; csrf: string } | null>(null);
   const [lookupFailure, setLookupFailure] = useState<'denied' | 'unavailable' | null>(null);
   const csrf = session.csrfToken;
@@ -87,7 +89,7 @@ function BookRealmPublicationVisit({
   const control = usePublicationControls(
     intent?.realm ?? '',
     send,
-    noSaved,
+    publicationSaved,
     [],
     signedIn && !!intent,
     session.subject ?? '',
@@ -233,6 +235,17 @@ function BookRealmPublicationVisit({
         <p role="status">
           {lookupFailure === 'denied' ? m.realm_publication_denied() : m.realm_publication_preparation_unavailable()}
         </p>
+      )}
+      {signedIn && session.subject && csrf && (
+        <BookRealmSameHome
+          work={work}
+          reader={session.subject}
+          credential={csrf}
+          revision={inventoryRevision}
+          locked={uncertain || !!lookup}
+          open={(realm) => reopen({ realm, address: realm })}
+          read={transport?.inventory}
+        />
       )}
       {intent && (
         <PublicationControls
