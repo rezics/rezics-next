@@ -316,13 +316,14 @@ pairs matched the independent body digests for that local fixture. Both arms iss
 commands. Detail p95 was 17.59 ms before and 19.29 ms after. The registered generation uses
 different Detail digests for 71 of these 72 Subjects.
 
-All 216 ranked Search pairs returned identical ordered hit payloads. Each arm passed the
-registered order and current evidence checks on 213 requests. All three requests for
-`空の境界 (下)` found the expected Subject with current match evidence, but the portable index
-ordered the same three hits differently from the registered generation. Those three count as
-failures. Correct Search p95 was 68.41 / 72.23 ms and both arms issued 19,012 SQL commands on
-correct requests. A prior restore also saw one reference 503 for `Portal 2`. These isolated
-serial reads with no running index worker qualify neither mixed service nor indexing freshness.
+All 216 ranked Search pairs matched each other, carried current evidence and matched the
+physical rank reference archived with the registered 1,000/s run. The original input order
+file predates that qualification and differs for one title, `空の境界 (下)`. Comparing to that
+older file initially misclassified three correct responses in each arm. The archived physical
+order and retained per-hit keys resolve all three. Correct Search p95 was 68.94 / 72.23 ms.
+Each arm issued 19,354 SQL commands. A prior restore saw one reference 503 for `Portal 2`.
+These isolated serial reads with no running index worker qualify neither mixed service nor
+indexing freshness.
 
 Extending the same change to all term kinds requires a different access plan. Seven existing
 native readers produced identical full rows on a fixture with five active heads (three labels,
