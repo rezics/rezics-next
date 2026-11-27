@@ -525,6 +525,21 @@ steps then renders a private/no-store preparing page retaining continuation. A 2
 cached authority, per-leaf verdicts or a client result vector. GET keeps its default profile. No schema, status/body
 or codec change is selected here.
 
+A configured route containing one admitted list can carry its current route and cursor into a scoped Subject
+link. The Subject shell offers that return only while the route is disclosed in the same Zone and locale. This
+locator is not proof that the same list window can be read again. The current POST path can accept a consumed
+predecessor against the successor's retained read state; terminal completion can remove that state altogether.
+A valid-shaped unusable cursor can therefore restart, and the UI must not count an address match as list
+restoration. GET Subject-list predecessor replay is a [separate contract](zone-membership.md#adopted-subject-get-continuation-and-preparation).
+
+To verify exact return, use one admitted `Members` slot with page size one and three distinct native Subjects.
+Read the second page, reopen its delivered locator after visiting a member, compare the exact member ID, and
+then use the successor to reach the third page. Repeat with a terminal second page and check current denial
+after source or Zone disclosure changes. A future retained replay may keep one previous transition's bounded
+locators inside the current preparation budget, but must recheck current authority and must not retain old
+response bodies or permission decisions. This is not independent pagination for sibling lists: the current
+configured page issues a single continuation for all unfinished slots.
+
 Current original AND terminal Access/eligibility, source consent, foreign targets and tuple fences remain required
 for everything disclosed, including exclusion/order/source metadata/cursors. Query-level privacy invalidation and
 acknowledgement is additionally required: local reductions invalidate public use in their authoritative transaction;
