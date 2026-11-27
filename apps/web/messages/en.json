@@ -9938,6 +9938,7 @@
   "realm_publication_removed": "Removed from this Realm shelf.",
   "realm_publication_retry": "Retry original change",
   "realm_publication_review": "Apply to current publication",
+  "realm_publication_reviewed_here": "Destinations reviewed during this visit",
   "realm_publication_review_reject": "Reject current publication",
   "realm_publication_review_withdraw": "Withdraw current publication",
   "realm_publication_saved": "Published here.",

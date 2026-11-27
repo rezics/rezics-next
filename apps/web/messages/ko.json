@@ -9938,6 +9938,7 @@
   "realm_publication_removed": "이 Realm 서가에서 제거했습니다.",
   "realm_publication_retry": "원래 변경 다시 시도",
   "realm_publication_review": "현재 게시에 적용",
+  "realm_publication_reviewed_here": "이번 방문에서 확인한 게시 대상",
   "realm_publication_review_reject": "현재 게시 거부",
   "realm_publication_review_withdraw": "현재 게시 철회",
   "realm_publication_saved": "여기에 게시했습니다.",

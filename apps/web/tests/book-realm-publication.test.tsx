@@ -75,12 +75,14 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
   let decision: string | null = null;
   let verdict: 'adopt' | 'withdraw' = 'adopt';
   let deny = false;
+  let unavailableWrite = false;
   const prepare: PublicationPrepare = async (input) => {
     reads.push(input);
     return deny ? { kind: 'denied' } : preparationFixture(viewer.subject, () => decision, verdict)(input);
   };
   const send = async (input: PublicationChange): Promise<PublicationOutcome> => {
     writes.push(input);
+    if (unavailableWrite) return { kind: 'unavailable' };
     verdict = input.action === 'withdraw' ? 'withdraw' : 'adopt';
     decision = input.action === 'withdraw' ? withdrawnHead : head;
     return { kind: 'saved', head: decision };
@@ -146,7 +148,9 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     await select(secondRealm);
     expect(reads.at(-1)).toEqual({ realmId: secondRealm, subjectId: work });
     expect(writes).toHaveLength(0);
-    await select(realm);
+    expect(container.querySelector('[role="group"]')?.textContent).toContain(m.realm_publication_reviewed_here());
+    expect(button(secondRealm)?.disabled).toBe(false);
+    await click(realm);
     expect(reads).toEqual([
       { realmId: realm, subjectId: work },
       { realmId: secondRealm, subjectId: work },
@@ -163,6 +167,7 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
       ifMatch: JSON.stringify(head),
     });
     await render('fresh');
+    expect(button(realm)).toBeUndefined();
     await select(realm);
     expect(container.textContent).toContain(m.realm_publication_current_withdrawn());
     expect(writes).toHaveLength(2);
@@ -173,12 +178,35 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
       action: 'publish',
       ifMatch: JSON.stringify(withdrawnHead),
     });
+    await select(secondRealm);
+    const beforeRecovery = reads.length;
+    unavailableWrite = true;
+    await click(m.realm_publication_review_withdraw());
+    expect(writes).toHaveLength(4);
+    const remembered = button(realm)!;
+    expect(remembered.disabled).toBe(true);
+    await act(async () => remembered.click());
+    expect(reads).toHaveLength(beforeRecovery);
+    expect(button(m.realm_publication_retry())).toBeDefined();
+    unavailableWrite = false;
+    await click(m.realm_publication_retry());
+    expect(writes).toHaveLength(5);
+    expect(writes[4]).toEqual(writes[3]);
+    expect(button(realm)?.disabled).toBe(false);
+    await act(async () => {
+      client.setQueryData(sessionQuery.queryKey, { ...viewer, subject: 'another-curator' });
+    });
+    expect(button(realm)).toBeUndefined();
+    expect(button(secondRealm)).toBeUndefined();
+    await act(async () => {
+      client.setQueryData(sessionQuery.queryKey, viewer);
+    });
     await render('no-authority');
     deny = true;
     await select(realm);
     expect(container.textContent).toContain(m.realm_publication_denied());
     expect(button(m.realm_publication_publish())).toBeUndefined();
-    expect(writes).toHaveLength(3);
+    expect(writes).toHaveLength(5);
   } finally {
     await act(async () => root.unmount());
     overwriteGetLocale(previousLocale);

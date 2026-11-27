@@ -39,20 +39,36 @@ export function bookPublicationDestination(value: string, siteOrigin: string): B
   }
 }
 
-export function BookRealmPublication({
-  work,
-  title,
-  transport,
-}: {
+type BookRealmPublicationProps = {
   work: string;
   title: string;
   transport?: { prepare: PublicationPrepare; send: PublicationSend } | undefined;
-}) {
-  const formId = useId();
+};
+type ReviewedDestination = { realm: string; address: string };
+
+export function BookRealmPublication(props: BookRealmPublicationProps) {
   const session = useSession();
+  // Entries belong to this mounted editor and signed-in reader, never local storage.
+  return (
+    <BookRealmPublicationVisit
+      key={JSON.stringify([props.work, session.state, session.subject])}
+      {...props}
+      session={session}
+    />
+  );
+}
+
+function BookRealmPublicationVisit({
+  work,
+  title,
+  transport,
+  session,
+}: BookRealmPublicationProps & { session: ReturnType<typeof useSession> }) {
+  const formId = useId();
   const [text, setText] = useState('');
   const [invalid, setInvalid] = useState(false);
-  const [intent, setIntent] = useState<{ realm: string } | null>(null);
+  const [intent, setIntent] = useState<ReviewedDestination | null>(null);
+  const [recent, setRecent] = useState<ReviewedDestination[]>([]);
   const attempted = useRef<typeof intent>(null);
   const [lookup, setLookup] = useState<{ address: string; reader: string; csrf: string } | null>(null);
   const [lookupFailure, setLookupFailure] = useState<'denied' | 'unavailable' | null>(null);
@@ -97,7 +113,8 @@ export function BookRealmPublication({
     void resolveBookPublicationSpace({ data: { address: lookup.address }, signal: abort.signal })
       .then((result) => {
         if (abort.signal.aborted) return;
-        if (result.kind === 'ready' && result.reader === lookup.reader) setIntent({ realm: result.realmId });
+        if (result.kind === 'ready' && result.reader === lookup.reader)
+          setIntent({ realm: result.realmId, address: `/spaces/${lookup.address}` });
         else setLookupFailure(result.kind === 'unavailable' ? 'unavailable' : 'denied');
       })
       .catch(() => {
@@ -109,6 +126,29 @@ export function BookRealmPublication({
     return () => abort.abort();
   }, [lookup, session.state, session.subject, session.csrfToken]);
 
+  const prepared = control.preparation;
+  const current = control.current;
+  useEffect(() => {
+    if (!intent || !prepared || prepared.realm.realmId !== intent.realm || !current()) return;
+    // Retain only the entered destination, not private names, commands, or a claim it remains accessible.
+    setRecent((previous) => {
+      const existing = previous.find((item) => item.realm === intent.realm);
+      if (!existing) return [...previous, intent].slice(-5);
+      // Keep the list order stable while using it with the keyboard.
+      if (existing.address === intent.address) return previous;
+      return previous.map((item) => (item.realm === intent.realm ? intent : item));
+    });
+  }, [current, intent, prepared]);
+
+  const reopen = (previous: ReviewedDestination) => {
+    if (!signedIn || uncertain || lookup) return;
+    setText(previous.realm);
+    setInvalid(false);
+    setLookupFailure(null);
+    // The previous address labels the exact reviewed Realm. Never retarget an old Space alias.
+    setIntent({ ...previous });
+  };
+
   const select = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!signedIn || !session.subject || !csrf || uncertain || lookup) return;
@@ -119,7 +159,7 @@ export function BookRealmPublication({
       return;
     }
     setInvalid(false);
-    if (destination.kind === 'realm') setIntent({ realm: destination.realm });
+    if (destination.kind === 'realm') setIntent({ realm: destination.realm, address: destination.realm });
     else {
       // Retire the previous review before starting the new lookup.
       setIntent(null);
@@ -166,6 +206,28 @@ export function BookRealmPublication({
           {m.realm_publication_read()}
         </Button>
       </form>
+      {recent.length > 0 && (
+        <div role="group" aria-labelledby={formId + '-recent'} className="min-w-0 space-y-1">
+          <p id={formId + '-recent'} className="text-sm text-muted-foreground">
+            {m.realm_publication_reviewed_here()}
+          </p>
+          <ul className="flex min-w-0 flex-wrap gap-2">
+            {recent.map((previous) => (
+              <li key={previous.realm} className="min-w-0 max-w-full">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                  disabled={!signedIn || uncertain || !!lookup}
+                  onClick={() => reopen(previous)}
+                >
+                  {previous.address}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {lookup && <p role="status">{m.realm_publication_reading()}</p>}
       {lookupFailure && (
         <p role="status">

@@ -9938,6 +9938,7 @@
   "realm_publication_removed": "已从此领域书架移除。",
   "realm_publication_retry": "重试原更改",
   "realm_publication_review": "应用到当前发布",
+  "realm_publication_reviewed_here": "本次访问已查看的目标",
   "realm_publication_review_reject": "拒绝当前发布",
   "realm_publication_review_withdraw": "撤回当前发布",
   "realm_publication_saved": "已发布到此处。",

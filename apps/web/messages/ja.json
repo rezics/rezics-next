@@ -9938,6 +9938,7 @@
   "realm_publication_removed": "この Realm の棚から削除しました。",
   "realm_publication_retry": "元の変更を再試行",
   "realm_publication_review": "現在の掲載に適用",
+  "realm_publication_reviewed_here": "今回確認した公開先",
   "realm_publication_review_reject": "現在の掲載を却下する",
   "realm_publication_review_withdraw": "現在の掲載を取り下げる",
   "realm_publication_saved": "ここに掲載しました。",
