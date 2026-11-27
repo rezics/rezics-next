@@ -66,7 +66,16 @@ activity and role-based crew lists, not write permission. The public wiki's rati
 actions, not content sections. Cockpit is not the public wiki's content menu.
 At 390 × 844 in BrowserOS, the Huiji visitor opened the mobile overlay, expanded World in place, and followed
 Characters to its actual category page. The overlay put site navigation before the platform shortcuts.
-This is stronger phone-viewport navigation evidence than the separate desktop-width FandomMobile inspection. For Rezics this supports separate reader, contributor and owner entry points on one shared
+This is stronger phone-viewport navigation evidence than the separate desktop-width FandomMobile inspection.
+
+The Cockpit at the same width used a different pattern: its site tools stayed in a horizontal bar, and the
+two tail entries moved into overflow. Its [maintenance area](https://club.huijiwiki.com/wiki/特殊:驾驶室#/site/toaru/specials)
+grouped orphan/dead-end/redirect repair, people and permissions, recent changes/files/watchlist, and site
+presentation or notices. The anonymous [rights matrix](https://club.huijiwiki.com/wiki/特殊:驾驶室#/site/toaru/rights)
+describes local group capabilities, not a visitor's effective access or feature activation. For Rezics,
+group maintenance by task and present an explanation when a capability is unavailable; use current owner
+authorization and feature gates for each action. Keep important actions reachable in mobile overflow
+without copying the observed wrapped KPI value and floating-control overlap. For Rezics this supports separate reader, contributor and owner entry points on one shared
 platform, with gated controls rather than repackaging all tools into the Zone reader header.
 
 ## What to deliver and how to measure it
