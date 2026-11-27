@@ -717,6 +717,33 @@ test('keyboard navigation mirrors RTL, ignores selection and editable controls, 
   const input = document.createElement('input');
   article.append(input);
   await key(input, 'ArrowLeft');
+
+  // A focused Reader settings disclosure must not change the chapter or swallow the key.
+  const summary = host.querySelector('summary')!;
+  expect(summary).not.toBeNull();
+  summary.focus();
+  const disclosureKey = new window.KeyboardEvent('keydown', {
+    key: 'ArrowLeft',
+    bubbles: true,
+    cancelable: true,
+  });
+  await act(async () => summary.dispatchEvent(disclosureKey));
+  expect(disclosureKey.defaultPrevented).toBe(false);
+  expect(document.activeElement).toBe(summary);
+  expect(source.read).toHaveBeenCalledTimes(1);
+
+  // An embedded ARIA tab list owns horizontal arrows, including events from its descendants.
+  const tablist = document.createElement('div');
+  tablist.setAttribute('role', 'tablist');
+  const tab = document.createElement('div');
+  tab.setAttribute('role', 'tab');
+  tab.tabIndex = 0;
+  tablist.append(tab);
+  article.append(tablist);
+  tab.focus();
+  await key(tab, 'ArrowLeft');
+  expect(source.read).toHaveBeenCalledTimes(1);
+
   await key(article, 'ArrowLeft', { ctrlKey: true });
   await key(article, 'ArrowLeft', { isComposing: true });
   await key(article, 'ArrowLeft', { repeat: true });
