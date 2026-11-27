@@ -197,6 +197,83 @@ test('relay ticks record the oldest pending envelope across partitions and a cau
   }
 }, 50_000);
 
+test('an admitted last home does not hide later discoveries while its turn is held', async () => {
+  const consumer = await consumerAtHead();
+  const [first, later] = (
+    await admin.query<{ partition_no: number }>('SELECT partition_no FROM core.partition ORDER BY partition_no LIMIT 2')
+  ).rows.map((row) => row.partition_no);
+  expect(first).toBeDefined();
+  expect(later).toBeDefined();
+  const firstStarted = Promise.withResolvers<void>();
+  const releaseFirst = Promise.withResolvers<void>();
+  const runs: number[] = [];
+  let checkouts = 0;
+  const checkout = () => checkouts++;
+  const checkpoint = async (home: number) =>
+    BigInt(
+      (
+        await admin.query<{ position: string }>(
+          `UPDATE core.consumer_checkpoint c SET epoch=p.epoch, position=p.position
+           FROM core.partition p
+           WHERE c.partition_no=p.partition_no AND c.consumer=$1 AND p.partition_no=$2
+           RETURNING c.position::text`,
+          [consumer, home],
+        )
+      ).rows[0]!.position,
+    );
+
+  await append(first!);
+  pool.on('acquire', checkout);
+  const relay = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        async run(home) {
+          runs.push(home);
+          if (home === first) {
+            firstStarted.resolve();
+            await releaseFirst.promise;
+          }
+          const position = await checkpoint(home);
+          return { status: 'read', envelopes: 1, position };
+        },
+      },
+    ],
+    { intervalMs: 20, concurrency: 1 },
+  );
+  try {
+    await until(() => runs.length > 0, 2_000, [], 'the first home did not start');
+    await firstStarted.promise;
+    const already = checkouts;
+    // The still-uncommitted first home appears in this scan too. It must not be
+    // requeued and suppress all subsequent scans while its sole grant is held.
+    await until(() => checkouts >= already + 2, 2_000, [], 'the admitted home suppressed later native scans');
+    await checkpoint(first!);
+    await append(later!);
+    const expected = (
+      await admin.query<{ oldest: Date }>(
+        'SELECT max(recorded_at) AS oldest FROM core.outbox WHERE partition_no=$1',
+        [later],
+      )
+    ).rows[0]!.oldest;
+    await until(
+      async () => (await readConsumerLag(admin, consumer))?.oldestPendingAt?.getTime() === expected.getTime(),
+      2_000,
+      [],
+      'the later home was not observed before the grant returned',
+    );
+    expect(runs).toEqual([first]);
+    releaseFirst.resolve();
+    await until(async () => (await readConsumerLag(admin, consumer))?.oldestPendingAt === null);
+    expect(runs).toEqual([first, later]);
+  } finally {
+    releaseFirst.resolve();
+    await relay.stop();
+    pool.off('acquire', checkout);
+  }
+}, 20_000);
+
 test('consumer readiness requires a row and fresh observation and pending time', () => {
   const now = new Date('2026-01-01T00:10:00.000Z');
   const maxLagMs = 5 * 60_000;

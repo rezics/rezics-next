@@ -4,6 +4,7 @@ import { createRelayDiscovery } from './relay-discovery.ts';
 import type { BatchResult } from './log.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
+type RelayScan = { homes: readonly RelayHome[]; next: number };
 export type Relay = {
   consumer: string;
   run(partition: number): Promise<BatchResult>;
@@ -55,8 +56,8 @@ export function startRelays(
   const inFlight = new Set<string>();
   // Each consumer retains its oldest-first scan. A slow consumer can drain that scan
   // while another discovers positions committed since its own last scan.
-  const pending = new Map<Relay, IterableIterator<RelayHome>>();
-  const priority = new Map<Relay, IterableIterator<RelayHome>>();
+  const pending = new Map<Relay, RelayScan>();
+  const priority = new Map<Relay, RelayScan>();
   let preferPriority = true;
   const stopPositions = new Map<string, string>();
   const waiters: (() => void)[] = [];
@@ -105,11 +106,11 @@ export function startRelays(
       const queue = urgent ? priority : pending;
       const [relay, partitions] = queue.entries().next().value!;
       queue.delete(relay);
-      const next = partitions.next();
-      if (next.done) continue;
-      // Give the next free slot to the next consumer with discovered work.
-      queue.set(relay, partitions);
-      const row = next.value;
+      const row = partitions.homes[partitions.next++];
+      if (!row) continue;
+      // An exhausted scan is not pending work, even when every grant is occupied.
+      // Rotate consumers only when this scan still has another home to offer.
+      if (partitions.next < partitions.homes.length) queue.set(relay, partitions);
       if (inFlight.has(key(relay, row.partition_no))) continue;
       // Priority work can bring a home forward by one batch. Oldest-first dispatch
       // keeps moving even when every scan finds more priority work waiting.
@@ -137,15 +138,17 @@ export function startRelays(
           // a turn ahead of homes whose previous batch has already started.
           const live = new Map(homes.map((home) => [home.partition_no, home]));
           const waiting: RelayHome[] = [];
-          for (const previous of priority.get(relay) ?? []) {
-            const home = live.get(previous.partition_no);
-            if (home) {
-              waiting.push(home);
-              live.delete(home.partition_no);
+          const previous = priority.get(relay);
+          if (previous)
+            for (let index = previous.next; index < previous.homes.length; index++) {
+              const home = live.get(previous.homes[index]!.partition_no);
+              if (home) {
+                waiting.push(home);
+                live.delete(home.partition_no);
+              }
             }
-          }
           waiting.push(...live.values());
-          if (waiting.length) priority.set(relay, waiting.values());
+          if (waiting.length) priority.set(relay, { homes: waiting, next: 0 });
           else priority.delete(relay);
           dispatch();
         }
@@ -155,9 +158,11 @@ export function startRelays(
       if (!available.length) return;
       const backlogs = await discover(available.map((relay) => relay.consumer));
       for (const relay of available) {
-        const partitions = backlogs.get(relay.consumer)!;
+        // A turn still running can remain visible in a native scan until its checkpoint
+        // commits. Do not turn it back into pending work and suppress later discovery.
+        const partitions = backlogs.get(relay.consumer)!.filter((row) => !inFlight.has(key(relay, row.partition_no)));
         if (!paused && !stopped && partitions.length) {
-          pending.set(relay, partitions.values());
+          pending.set(relay, { homes: partitions, next: 0 });
           dispatch();
         }
       }
