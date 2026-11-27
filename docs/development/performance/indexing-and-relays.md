@@ -51,6 +51,32 @@ A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 1
 but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for
 lower durable input rate and worse per-route service.
 
+## Cross-home batching must make progress under its own grant limit
+
+The event-log snapshot lease ends before [projectBatch](../../../services/kernel/src/events/log.ts) calls
+apply. The checkpoint obtains its own connection after apply succeeds. This is distinct from the Discovery
+writer's still-held physical-target session and the [scheduler's](../../../services/kernel/src/events/relays.ts)
+grant, which lasts until the awaited relay turn returns. Track each lifetime separately.
+
+A collector awaited inside every admitted turn cannot rely on a flush threshold above the number of grants
+that can reach it. In the deterministic witness, two grants admit homes A and B; they wait for three distinct
+homes to fill the collector, leaving no grant for C. This is a constraint on a proposed design, not evidence
+of a live deadlock. A timer or immediate partial flush restores progress, but each waiting home still spends
+its grant until it returns. Sending one bulk request in place of two does not by itself return either grant.
+
+Before a network or load probe, run the two-grant/three-home witness against the candidate. Require that C
+can reach dispatch even if A and B initially block, that oldest pending work has a bounded wait, and that
+bounded handoff does not create an unbounded queue or bypass same-home ordering. Include a mixed response
+(A succeeded, B failed) and a lost response after an external effect. Only allow independently verified durable
+obligations to advance their own checkpoints. Compare HTTP counts, summed per-home grant intervals, PostgreSQL
+checkout time, unique fully completed Books, and oldest wait together. Do not use just one producer's
+completion to score an end-to-end Book.
+
+The 350/s receipt reports in-window mean occupancies of 3.44 Subject plus 2.30 Discovery grants. These are
+the two measured publication lanes, not 5.74 grants of competing work to subtract from their budget. The
+90 ms target above is still the optimistic full-budget case. Any reserve for other consumers must come from
+separately attributed measurements, not counting these same grants twice.
+
 ## Large reverse dependencies
 
 [Discovery reverse credit lookup](../../../services/kernel/src/search/account-discovery.ts) paginates in 500s
