@@ -4,12 +4,17 @@ import { deriveAccess } from '../../src/access/derived-access.ts';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import headers from '../../src/semantic/list-presentation-subjects.sql';
+import identityConfirmation from '../../src/semantic/list-identity-confirmation.sql';
+import mappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
 import floors from '../../src/semantic/public-filter-identity-floors.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { relationSlotForApi } from '../../src/semantic/item.ts';
+import { latestAdoption } from '../../src/semantic/slots.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import selectJobById from '../../src/semantic/identity-epoch-store-select-job-by-id.sql';
 import { ensureAccountAgent, accountAgentId } from '../../src/semantic/index.ts';
-import { readListPresentationFacts } from '../../src/semantic/list-presentation.ts';
+import { prepareListPresentationFacts, readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
 const quantity = (amount: string) => ({ amount, unit: '1' });
@@ -48,6 +53,53 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     expect(values.get(sparse)).toEqual({ id: sparse, facts: {} });
     expect(values.get(unknown)).toBeNull();
     expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
+
+    const visit = await prepareListPresentationFacts(await f.deps(), [sparse]);
+    const lag = await f.db.admin.query(
+      "UPDATE core.consumer_checkpoint SET epoch = NULL, position = 0 WHERE consumer = 'semantic_links' AND partition_no = $1 AND position > 0",
+      [partitionOf(routeOf(sparse)!)],
+    );
+    expect(lag.rowCount).toBe(1);
+    await expect(visit.finish()).rejects.toMatchObject({ code: 'semantic_not_ready' });
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('the native list final snapshot rechecks overlapping original, terminal and related roles with their own disclosure', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const author = await f.create('schema:Person', {}, { en: 'Public author' });
+    const book = await f.create('schema:Book', { 'schema:author': author });
+    const unknown = newId(routeOf(book)!);
+    const ids = [author, book, unknown, author];
+    const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+    const visit = await prepareListPresentationFacts(deps, ids, { languages: ['en'] });
+    const trace = observeSql(f.pool);
+    try {
+      const result = await visit.finish();
+      const finalHeaders = trace.records.filter(({ statement }) => statement === headers.sql);
+      const finalMappings = trace.records.filter(({ statement }) => statement === mappingPage.sql);
+      expect(finalHeaders).toHaveLength(1);
+      expect(finalMappings).toHaveLength(1);
+      expect(trace.records.filter((row) => row.statement === identityConfirmation.sql)).toHaveLength(1);
+      const first = trace.records.indexOf(finalMappings[0]!);
+      const last = trace.records.indexOf(finalHeaders[0]!);
+      expect(last).toBeGreaterThan(first);
+      expect(trace.records.slice(first, last).some(({ statement }) => statement === 'COMMIT')).toBe(false);
+      expect(result?.get(author)).toEqual({ id: author, facts: {} });
+      expect(result?.get(book)?.facts['schema:author']).toEqual([
+        { kind: 'item', id: author, labels: { en: 'Public author' } },
+      ]);
+      expect(result?.get(unknown)).toBeNull();
+      await f.hide(author);
+      expect(await visit.finish()).toBeNull();
+      const redacted = await readListPresentationFacts({ ...(await f.deps()), coLocatedHomes: true }, ids);
+      expect(redacted.get(author)).toBeNull();
+      expect(redacted.get(book)?.facts['schema:author']).toBeUndefined();
+    } finally {
+      await trace.close();
+    }
   } finally {
     await f.close();
   }
@@ -67,10 +119,15 @@ test('native list header and Access observations stay page-bounded across 1, 8 a
         expect(page.get(id)).toEqual({ id, facts: {} });
         expect([...page.values()].filter((value) => value === null)).toHaveLength(width - 1);
         const records = trace.records.slice(start);
-        // Original and terminal, each collected initially and again before publication.
-        expect(records.filter((row) => row.statement === headers.sql)).toHaveLength(4);
-        expect(records.filter((row) => row.statement === floors.sql)).toHaveLength(4);
+        // Initially admit originals and collect terminal facts. Recheck both in a single final native page.
+        expect(records.filter((row) => row.statement === headers.sql)).toHaveLength(3);
+        expect(records.filter((row) => row.statement === floors.sql)).toHaveLength(3);
       }
+      const visit = await prepareListPresentationFacts({ ...(await f.deps()), coLocatedHomes: true }, [id]);
+      const first = await visit.finish();
+      expect(first?.get(id)).toEqual({ id, facts: {} });
+      first!.get(id)!.facts['test:caller'] = [];
+      expect((await visit.finish())?.get(id)).toEqual({ id, facts: {} });
       const baseline = trace.hold({ statement: floors.sql }, 'after');
       const read = readListPresentationFacts(await f.deps(), [id]);
       try {
@@ -88,6 +145,7 @@ test('native list header and Access observations stay page-bounded across 1, 8 a
         baseline.release();
       }
       await expect(read).rejects.toMatchObject({ code: 'semantic_not_ready' });
+      expect(await visit.finish()).toBeNull();
     } finally {
       await trace.close();
     }
@@ -180,12 +238,15 @@ test('native related-item and exact source-tuple fences are reread without leaki
     expect(
       (await readListPresentationFacts(await f.deps(), [imported.id])).get(imported.id)?.facts['schema:wordCount'],
     ).toHaveLength(1);
+    const visit = await prepareListPresentationFacts({ ...(await f.deps()), coLocatedHomes: true }, [imported.id]);
+    expect((await visit.finish())?.get(imported.id)?.facts['schema:wordCount']).toHaveLength(1);
     await f.checked('POST', '/v1/sourceFences:takedown', {
       source: imported.source.source,
       externalId: imported.source.external_id,
       fieldGroup: 'facts',
       reason: 'Exact tuple withheld',
     });
+    expect(await visit.finish()).toBeNull();
     const after = (await readListPresentationFacts(await f.deps(), [imported.id])).get(imported.id);
     expect(after).toEqual({ id: imported.id, facts: {} });
   } finally {
@@ -228,6 +289,8 @@ test('native stale identity proof never becomes positive reuse and a hidden orig
     expect(initial.get(original)?.id).toBe(original);
     expect(initial.get(terminal)?.id).toBe(terminal);
     const deps = await f.deps();
+    const visit = await prepareListPresentationFacts({ ...deps, coLocatedHomes: true }, [original, terminal]);
+    expect((await visit.finish())?.get(original)?.id).toBe(original);
     let preparations = 0;
     const access = deriveAccess(deps.access, {
       async prepare(actor, action, resource, context) {
@@ -251,6 +314,7 @@ test('native stale identity proof never becomes positive reuse and a hidden orig
     await expect(readListPresentationFacts(await f.deps(), [original])).rejects.toMatchObject({
       code: 'semantic_not_ready',
     });
+    expect(await visit.finish()).toBeNull();
     await f.hide(original);
     expect((await readListPresentationFacts(await f.deps(), [original])).get(original)).toBeNull();
     await expect(readListPresentationFacts(await f.deps(), [terminal])).rejects.toMatchObject({
@@ -359,6 +423,94 @@ test('a blocked native point read keeps deadline classification and releases its
       { kind: 'quantity', amount: 19, unit: '1' },
     ]);
     expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('unchanged released mappings avoid a second mapping page and a changed home with equal evidence still succeeds', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const id = await f.create('schema:Book');
+    const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+    const visit = await prepareListPresentationFacts(deps, [id]);
+    const trace = observeSql(f.pool);
+    try {
+      expect((await visit.finish())?.get(id)?.id).toBe(id);
+      expect(trace.records.filter((r) => r.statement === mappingPage.sql)).toHaveLength(0);
+      const home = partitionOf(routeOf(id)!);
+      await f.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [home]);
+      expect((await visit.finish())?.get(id)?.id).toBe(id);
+      expect(trace.records.filter((r) => r.statement === mappingPage.sql)).toHaveLength(1);
+      const updated = await f.db.admin.query(
+        'UPDATE semantic.identity_epoch_group SET published_epoch=published_epoch+1 WHERE partition_no=$1 AND terminal=$2',
+        [home, id],
+      );
+      expect(updated.rowCount).toBe(1);
+      expect(await visit.finish()).toBeNull();
+      expect(trace.records.filter((r) => r.statement === mappingPage.sql)).toHaveLength(2);
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('label-only writes retain current relation prefixes while an outstanding relation edit requires the worker', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const author = await f.create('schema:Person', {}, { en: 'Actual author' });
+    const populated = await f.create('schema:Book', { 'schema:author': author });
+    const empty = await f.create('schema:Book');
+    const ids = [populated, empty];
+    const homes = ids.map((id) => partitionOf(routeOf(id)!));
+    const checkpoint = async () =>
+      (
+        await f.db.admin.query(
+          "SELECT partition_no, epoch, position FROM core.consumer_checkpoint WHERE consumer='semantic_links' AND partition_no=ANY($1::integer[]) ORDER BY partition_no",
+          [homes],
+        )
+      ).rows;
+    const current = async () => readListPresentationFacts({ ...(await f.deps()), coLocatedHomes: true }, ids);
+    const before = await current();
+    const original = await checkpoint();
+    const expectedAuthor = [{ kind: 'item' as const, id: author, labels: { en: 'Actual author' } }];
+    expect(before.get(populated)?.facts['schema:author']).toEqual(expectedAuthor);
+    expect(before.get(empty)?.facts).toEqual({});
+    for (const id of ids) {
+      const response = await f.call(
+        'PATCH',
+        '/v1/subjects/' + id + '/terms',
+        { labels: { en: 'Updated ' + id } },
+        'editor',
+        { 'if-match': '"1"' },
+      );
+      expect(response.status).toBe(200);
+    }
+    expect(await current()).toEqual(before);
+    expect(await checkpoint()).toEqual(original);
+
+    const candidate = await f.propose(empty, 'schema:author', author);
+    await f.checked('POST', `/v1/subjects/${empty}/candidates/${candidate}:accept`, {
+      context: GLOBAL_CONTEXT,
+      expected_head: null,
+    });
+    const slot = relationSlotForApi(empty, 'schema:author', bundledRelease.properties['schema:author']?.relation, {
+      target: author,
+    });
+    const prior = await latestAdoption(f.pool, empty, 'schema:author', GLOBAL_CONTEXT, slot);
+    await f.checked('POST', '/v1/subjects/' + empty + ':adopt', {
+      context: GLOBAL_CONTEXT,
+      property: 'schema:author',
+      target: author,
+      expected_head: prior?.head ?? null,
+      mode: 'replace',
+      selection: [{ candidate, rank: 'normal' }],
+    });
+    await expect(current()).rejects.toMatchObject({ code: 'semantic_not_ready' });
+    await f.drain();
+    expect((await current()).get(empty)?.facts['schema:author']).toEqual(expectedAuthor);
   } finally {
     await f.close();
   }

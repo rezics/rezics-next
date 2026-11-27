@@ -279,6 +279,11 @@ export function createSemanticCopyWorkApplication(port: CopyWorkReaderPort) {
       port.readWorkReleaseCards(input),
     createFacetPopulationSource: (config: Parameters<CopyWorkReaderPort['createFacetPopulationSource']>[0]) =>
       port.createFacetPopulationSource(config),
+    prepareListPresentationFacts: (
+      deps: CopyWorkListPresentationDependencies,
+      originals: readonly string[],
+      options: CopyWorkListPresentationOptions = {},
+    ) => port.prepareListPresentationFacts(deps, originals, options, port.searchEvidence),
     readListPresentationFacts: (
       deps: CopyWorkListPresentationDependencies,
       originals: readonly string[],
@@ -310,6 +315,10 @@ export const readWorkReleaseCards = (...args: Parameters<SemanticCopyWorkApplica
 export const createFacetPopulationSource = (
   ...args: Parameters<SemanticCopyWorkApplication['createFacetPopulationSource']>
 ) => semanticCopyWorkApplication().createFacetPopulationSource(...args);
+
+export const prepareListPresentationFacts = (
+  ...args: Parameters<SemanticCopyWorkApplication['prepareListPresentationFacts']>
+) => semanticCopyWorkApplication().prepareListPresentationFacts(...args);
 
 export const readListPresentationFacts = (
   ...args: Parameters<SemanticCopyWorkApplication['readListPresentationFacts']>

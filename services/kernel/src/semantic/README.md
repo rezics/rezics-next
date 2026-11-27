@@ -1620,6 +1620,22 @@ fences retain the native security revision, including an absent fence observatio
 reusable authorization verdict, cached native time, whole-subject hydration or all-home sweep.
 Each observation binds its routed keys and active logical homes in one physical snapshot for up to 100
 keys. Native Subject Access evaluates the page against visible security revisions prepared independently.
+A physical-pool list reader observes the admitted original mappings inside the original authorization
+snapshot. A terminal already admitted on that same snapshot can supply its current selection and provenance there. The reader independently observes additional terminal IDs. When the combined original, terminal and related keys fit one page, the final snapshot confirms
+the original and item mappings, authorizes every requested identity, reads the terminal facts
+and fills the related labels. Each role compares exactly the fields it consumed initially, including
+absent and denied outcomes. Larger dependency sets retain the separate bounded collections.
+For a fully mapped page, the opening snapshot also records the active epochs and title-input revisions
+of its source, control and immediate-terminal homes. The closing snapshot confirms those stamps and
+the selected directory state and native registration transaction, including its PostgreSQL writer XID.
+A missing or changed stamp, directory or registration requires the full mapping evidence comparison.
+Identity support jobs always use the full comparison. The confirmation applies only to this visit's
+original mappings. Item mappings, permissions, subject headers and facts retain their closing reads.
+Relation checkpoints and provenance retain the home of each exact Subject. Account states and exact
+source fences share a physical snapshot when their combined dependencies fit one page. Larger sets
+retain bounded reads for each owner. Both observations remain part of the final currentness check.
+Each observation binds its routed keys and active logical homes in one physical snapshot for up to 100
+keys. Native Subject Access evaluates the page against visible security revisions prepared independently.
 Relation checkpoints and provenance retain the home of each exact Subject. Account states and source
 fences have independently bounded pages and remain part of the final currentness check.
 
@@ -2131,7 +2147,7 @@ append, with no additional SQL. The API round trips are covered by
 ### Batch label fill
 
 - Touches: `readLabels` takes at most 256 ids, groups them by partition, and issues one statement per partition. Each id is an exact `(route, subject_id)` pair: one `subject_pkey` probe and one `fact_label` probe. The label probe reads label rows only. Grow that partition and the total; the eight subjects stay fixed.
-- Bound: Rows O(i × labels), blocks O(i log N), one statement per nonempty partition. Independent of P. i is at most 256.
+- A list-presentation snapshot can read every pair in one statement when its current partition map confirms all involved homes are active on the same node. Other reads retain one statement per nonempty partition. For i requested IDs, rows are O(i × labels) and blocks are O(i log N).
 - Growth check: `test/semantic/growth-reads.test.ts`: `Batch label fill stays within its bound as its partition grows`.
 
 ### Partition keyset page
@@ -3034,9 +3050,10 @@ Only four statements per category reach related preparation: at most 12 mains pl
 terminal (at most 14,400 related headers) through full-key batches of 100 grouped by native home. Labels use the
 existing finite native label reader. Account and Source-fence points are deduplicated from these finite source and
 related observations; source fences retain their native 100-tuple chunks. Every checkout closes before foreign
-preparation or another home. Each list read repeats originals, terminal selection/provenance, related identity/labels,
-accounts, fences and release activation; Search invokes that entire reader twice, so its maximum observation fanout
-is four times these source/related bounds. Serialized delivery is separately bounded to three entries per category,
+preparation or another home. The staged list reader captures originals, terminal selection/provenance, related
+identity/labels, accounts, fences and release activation. Its finish operation recollects the entire basis and
+releases the page only on agreement. Search takes two observations of this finite set. Suggest takes a third
+observation at its final gate when it uses the staged display to assemble suggestions. Serialized delivery is separately bounded to three entries per category,
 four qualifier facts per statement, one 256-byte localized label, 16 KiB per hit and 256 KiB per page. There is no
 per-I/O pricing protocol or second writer. Native and mounted-route growth/acceptance remain deferred to integration.
 

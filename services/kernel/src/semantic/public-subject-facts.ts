@@ -1,3 +1,4 @@
+import type { Partition } from '../partition/partition.ts';
 /** Public visible-subject type and label reads for Access identity presentation. */
 import type { Pool, PoolClient } from 'pg';
 import { chooseLabel, languageRanges } from '@rezics/definitions';
@@ -117,16 +118,34 @@ export async function readSubjectPageStates(
 export async function readLabels(
   pool: Queryable,
   ids: readonly string[],
+  currentHomes?: ReadonlyMap<number, Partition>,
 ): Promise<Map<string, Record<string, string>>> {
   assertBatch(ids, 'A label fill accepts at most 256 ids');
   const labels = new Map<string, Record<string, string>>();
+  const groups = groupsOf(ids);
+  const homes = [...groups.keys()];
+  if (!homes.length) return labels;
+  // A caller with an active, same-snapshot partition map can seek each exact (route,id)
+  // on the same node. Other callers keep the individual logical-home bounds.
+  const destination = currentHomes?.get(homes[0]!)?.node;
+  const together =
+    currentHomes &&
+    destination &&
+    homes.every((home) => {
+      const owner = currentHomes.get(home);
+      return owner?.writeState === 'active' && owner.movedTo === null && owner.node === destination;
+    });
+  const batches = together
+    ? [{ ids: [...groups.values()].flat(), first: Math.min(...homes), last: Math.max(...homes) }]
+    : homes.map((home) => ({ ids: groups.get(home)!, first: home, last: home }));
   await Promise.all(
-    [...groupsOf(ids)].map(async ([partition, subjectIds]) => {
+    batches.map(async (batch) => {
       const rows = listed(
         (await readLabelsStatement.run(pool, {
-          partition_no: partition,
-          routes: subjectIds.map((id) => routeOf(id)!),
-          subject_ids: subjectIds,
+          first_home: batch.first,
+          last_home: batch.last,
+          routes: batch.ids.map((id) => routeOf(id)!),
+          subject_ids: batch.ids,
         })) as { id: string; labels: Record<string, string> }[] | { id: string; labels: Record<string, string> } | null,
       );
       for (const row of rows) labels.set(row.id, row.labels ?? {});

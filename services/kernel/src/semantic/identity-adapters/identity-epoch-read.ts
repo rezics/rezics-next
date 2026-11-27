@@ -35,6 +35,7 @@ import sources from '../identity-epoch-read-sources.sql';
 import pending from '../identity-epoch-read-pending.sql';
 import current from '../identity-terminal-closure-current.sql';
 import homeMappings from '../identity-epoch-home-mappings.sql';
+import pageMappings from '../identity-epoch-page-mappings.sql';
 import disclosure from '../identity-epoch-read-review-disclosure.sql';
 import { identitySourceSupportJob } from '../identity-source-support-scope.ts';
 
@@ -403,35 +404,101 @@ export function classifyIdentityRatingReviewEvidence(
 /** The caller owns a physical pool serving all source and control homes for this read. */
 export type IdentityMappingReadOptions = Readonly<{ coLocatedHomes?: boolean }>;
 
+function mappingRoutes(originals: readonly string[]) {
+  if (originals.length > 100) throw new RangeError('Identity page must contain at most 100 originals');
+  return originals.map((id) => {
+    const route = routeOf(id);
+    if (route === null) throw new TypeError('Identity original must be a native routed ID');
+    return route;
+  });
+}
+
+function physicalMappingPage(
+  originals: readonly string[],
+  sourceHomes: ReadonlySet<number>,
+  job: IdentityJobRef | undefined,
+  singleStatement: boolean,
+  capture?: (evidence: IdentityMappingEvidence) => void,
+) {
+  const keys = [...new Set(originals)];
+  const exactRoutes = keys.map((id) => routeOf(id)!);
+  return async (client: Pick<PoolClient, 'query'>) => {
+    const page =
+      singleStatement && !job
+        ? await readReleasedMappingPage(client, keys, exactRoutes, sourceHomes)
+        : await readIdentityMappingsInSnapshot(client, keys, job);
+    if (singleStatement && !job) capture?.(page.evidence);
+    const mapped = new Map(keys.map((key, i) => [key, page.mappings[i]!]));
+    return { basis: comparableIdentityEvidence(page.evidence), mappings: originals.map((id) => mapped.get(id)!) };
+  };
+}
+
+function physicalMappingReader(
+  capabilities: NativeIdentityCapabilities,
+  pool: Pool,
+  originals: readonly string[],
+  sourceHomes: ReadonlySet<number>,
+  deadline: number,
+  singleHome = false,
+) {
+  const physicalSnapshot = capabilities.read.withPhysicalReadSnapshot;
+  if (!physicalSnapshot || !sourceHomes.size || (!singleHome && sourceHomes.size === 1)) return;
+  const job = identitySourceSupportJob();
+  const statement = !job && capabilities.read.withReadStatement;
+  const read = physicalMappingPage(originals, sourceHomes, job, Boolean(statement));
+  return () => (statement || physicalSnapshot)(pool, read, deadline);
+}
+
+/** The list owner has one physical read-only snapshot for these original and control homes. */
+export async function observeListIdentityMappingsInSnapshot(
+  client: Pick<PoolClient, 'query'>,
+  originals: readonly string[],
+  capture?: (evidence: IdentityMappingEvidence) => void,
+) {
+  const routes = mappingRoutes(originals);
+  if (!routes.length) return { basis: null, mappings: [] as IdentityMapping[] };
+  return physicalMappingPage(
+    originals,
+    new Set(routes.map(partitionOf)),
+    identitySourceSupportJob(),
+    true,
+    capture,
+  )(client);
+}
+
+/** One observation for a caller that compares complete native evidence again before publication. */
+export async function observeIdentityMappingsForRecheck(pool: Pool, originals: readonly string[]) {
+  const capabilities = nativeIdentityCapabilities();
+  const routes = mappingRoutes(originals);
+  const observe = physicalMappingReader(
+    capabilities,
+    pool,
+    originals,
+    new Set(routes.map(partitionOf)),
+    capabilities.read.requestDeadline(),
+    true,
+  );
+  if (observe) return observe();
+  return { basis: null, mappings: await readIdentityMappingsWith(capabilities, pool, originals) };
+}
+
 async function readIdentityMappingsWith(
   capabilities: NativeIdentityCapabilities,
   pool: Pool,
   originals: readonly string[],
   options?: IdentityMappingReadOptions,
 ): Promise<IdentityMapping[]> {
-  if (originals.length > 100) throw new RangeError('Identity page must contain at most 100 originals');
-  if (!originals.length) return [];
-  const routes = originals.map((id) => {
-    const route = routeOf(id);
-    if (route === null) throw new TypeError('Identity original must be a native routed ID');
-    return route;
-  });
+  const routes = mappingRoutes(originals);
+  if (!routes.length) return [];
   const deadline = capabilities.read.requestDeadline();
   const sourceHomes = new Set(routes.map(partitionOf));
-  const physicalSnapshot = capabilities.read.withPhysicalReadSnapshot;
-  if (options?.coLocatedHomes && physicalSnapshot && sourceHomes.size > 1) {
-    const keys = [...new Set(originals)];
-    const job = identitySourceSupportJob();
-    const collectPage = () =>
-      physicalSnapshot(pool, (client) => readIdentityMappingsInSnapshot(client, keys, job), deadline);
-    // The second cut detects admission, movement or publication after the first. Within each
-    // cut the native reader uses exact source, owner and control arrays across co-located homes.
-    const first = await collectPage();
-    const last = await collectPage();
-    if (comparableIdentityEvidence(first.evidence) !== comparableIdentityEvidence(last.evidence))
-      return originals.map(() => ({ state: 'unavailable', reason: 'bootstrap' }));
-    const mapped = new Map(keys.map((key, i) => [key, last.mappings[i]!]));
-    return originals.map((id) => mapped.get(id)!);
+  const observe =
+    options?.coLocatedHomes && physicalMappingReader(capabilities, pool, originals, sourceHomes, deadline);
+  if (observe) {
+    const first = await observe();
+    const last = await observe();
+    if (first.basis !== last.basis) return originals.map(() => ({ state: 'unavailable', reason: 'bootstrap' }));
+    return last.mappings;
   }
   async function collect() {
     const sourceOwners: IdentityOwnerEvidence[] = [],
@@ -631,24 +698,64 @@ async function readIdentityMappingsInSnapshot(
         ])
       ).rows
     : [];
+  const evidence = mappingPageEvidence(sourceRows, sourceHomes, controlHomes, nativeOwners, groups, jobClaims);
+  return {
+    mappings: classifyIdentityMappings(requestsFor(originals, routes), evidence, job),
+    evidence,
+  };
+}
+
+/** Each invocation observes one independent, bounded PostgreSQL statement snapshot. */
+async function readReleasedMappingPage(
+  client: Pick<PoolClient, 'query'>,
+  keys: string[],
+  exactRoutes: number[],
+  sourceHomes: ReadonlySet<number>,
+) {
+  const {
+    rows: [row],
+  } = await client.query<{
+    sources: Record<string, unknown>[];
+    owners: IdentityOwnerEvidence[];
+    groups: Record<string, unknown>[];
+  }>({
+    name: 'semantic_identity_page_mappings_v3',
+    text: pageMappings.sql,
+    values: [keys, exactRoutes, [...sourceHomes]],
+  });
+  if (!row) throw new Error('Missing native identity page observation');
+  const sourceRows = row.sources.map(selectedSourceEvidence);
+  const controlHomes = new Set(
+    sourceRows.flatMap((value) =>
+      value.original && value.control_group && value.control_partition !== null ? [value.control_partition] : [],
+    ),
+  );
+  const evidence = mappingPageEvidence(sourceRows, sourceHomes, controlHomes, row.owners, row.groups);
+  return { evidence, mappings: classifyIdentityMappings(requestsFor(keys, exactRoutes), evidence) };
+}
+
+function mappingPageEvidence(
+  sourceRows: IdentitySourceEvidence[],
+  sourceHomes: ReadonlySet<number>,
+  controlHomes: ReadonlySet<number>,
+  nativeOwners: IdentityOwnerEvidence[],
+  groups: Record<string, unknown>[],
+  claimsFrom = groups,
+): IdentityMappingEvidence {
   const currentRows = groups.map(selectedControlEvidence);
   const claims = new Map<string, IdentityPendingEvidence>();
-  for (const row of jobClaims ?? groups) {
+  for (const row of claimsFrom) {
     const claim = selectedPendingEvidence(row);
     claims.set(`${claim.partition_no}/${claim.terminal}`, claim);
   }
   const pendingRows = [...claims.values()];
-  const evidence = sortedEvidence({
+  return sortedEvidence({
     sourceOwners: nativeOwners.filter((row) => sourceHomes.has(row.partition_no)),
     sourceRows,
     controlOwners: nativeOwners.filter((row) => controlHomes.has(row.partition_no)),
     pendingRows,
     currentRows,
   });
-  return {
-    mappings: classifyIdentityMappings(requestsFor(originals, routes), evidence, job),
-    evidence,
-  };
 }
 
 /** One keyed selection in the captured generation, independent of presentation visibility. */

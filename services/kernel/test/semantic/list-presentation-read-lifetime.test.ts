@@ -20,11 +20,7 @@ const source = readFileSync(new URL('../../src/semantic/list-presentation.ts', i
 const start = source.indexOf('type Dependencies =');
 const end = source.indexOf('\nexport { readListPresentationFacts }');
 assert.ok(start >= 0 && end > start);
-const body = stripTypeScriptTypes(
-  source
-    .slice(start, end)
-    .replace('export async function readNativeListPresentationFacts', 'async function readNativeListPresentationFacts'),
-);
+const body = stripTypeScriptTypes(source.slice(start, end).replaceAll('export async function ', 'async function '));
 type Reader = (
   deps: { pool: Pool; routeKey: Uint8Array; deadline: number },
   originals: readonly string[],
@@ -155,7 +151,7 @@ function fixture() {
     routeOf: (id: string) => (id === original ? 1 : null),
     partitionOf: (route: number) => route,
     subjectReadEligibility: () => undefined,
-    createReleasedRelationDirectionResolver: () => undefined,
+    createListWorkPlanner: () => () => assert.fail('An undisclosed original cannot supply a work plan'),
     withPublicStatementReader: (read: () => Promise<unknown>) => read(),
     listWorkTargets: () => [],
     fenceKey: () => assert.fail('An undisclosed original cannot supply a source fence'),

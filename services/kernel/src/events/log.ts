@@ -1,3 +1,4 @@
+import readProjectionSuffix from './read-projection-suffix.sql';
 import type { Pool, PoolClient } from 'pg';
 import { lookupEventType } from './catalogue.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
@@ -146,6 +147,44 @@ function parseRows(
     envelopes.push({ partition, epoch: envelopeEpoch, position: group.position, events });
   }
   return { envelopes, ...(reason === undefined ? {} : { reason }) };
+}
+
+export type ProjectionSuffix = { partition: number; epoch: number; after: bigint; through: bigint };
+
+/** Certify complete per-home suffixes on one snapshot within a single shared event budget. */
+export async function readUnaffectingProjectionSuffixes(
+  client: Pick<PoolClient, 'query'>,
+  suffixes: readonly ProjectionSuffix[],
+  noEffects: (envelopes: readonly Envelope[]) => boolean,
+): Promise<boolean> {
+  const homes = new Set<number>();
+  let total = 0n;
+  for (const { partition, after, through } of suffixes) {
+    if (homes.has(partition)) return false;
+    homes.add(partition);
+    if (after <= 0n || through <= after) return false;
+    total += through - after;
+    if (total > BigInt(BATCH_ENVELOPES)) return false;
+  }
+  if (!suffixes.length) return true;
+  const { rows } = await client.query<LogRow & { partition_no: number }>({
+    name: 'events_projection_suffixes_v1',
+    text: readProjectionSuffix.sql,
+    values: [
+      suffixes.map(({ partition }) => partition),
+      suffixes.map(({ epoch }) => epoch),
+      suffixes.map(({ after }) => String(after)),
+      suffixes.map(({ through }) => String(through)),
+      BATCH_ENVELOPES + 1,
+    ],
+  });
+  if (rows.length > BATCH_ENVELOPES || rows.some((row) => row.data === null)) return false;
+  const byHome = Map.groupBy(rows, (row) => row.partition_no);
+  return suffixes.every(({ partition, epoch, after, through }) => {
+    const { envelopes, reason } = parseRows(byHome.get(partition) ?? [], partition, { epoch, position: after });
+    // The SQL range is closed at its requested end. Prove one complete envelope per position.
+    return !reason && BigInt(envelopes.length) === through - after && noEffects(envelopes);
+  });
 }
 
 function validateOptions(options: { consumer: string; envelopes?: number }): number {

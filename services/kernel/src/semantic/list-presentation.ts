@@ -1,8 +1,6 @@
-import {
-  createReleasedRelationDirectionResolver,
-  type Release,
-  type ReleasedRelationDirectionResolver,
-} from '@rezics/definitions';
+import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
+import { linksUnaffected } from './link-projection-inputs.ts';
+import type { Release } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import { accessRoot } from '../access/derived-access.ts';
@@ -20,20 +18,33 @@ import type {
   CopyWorkListPresentationDependencies,
   CopyWorkListPresentationOptions,
   CopyWorkListPresentationResult,
+  CopyWorkListPresentationVisit,
   CopyWorkSearchEvidencePort,
 } from './copy-work-reader-port.ts';
 import {
-  listWorkPlan,
+  createListWorkPlanner,
   prepareListWorkContext,
   listWorkTargets,
   finishListWorkContext,
   type WorkTarget,
 } from './list-presentation-work-context.ts';
-import { activeRelease } from './definition-release-read.ts';
+import { activeRelease, verifiedBaseRelease } from './definition-release-read.ts';
 import { subjectReadEligibility, subjectRevisionEligibility } from './eligibility.ts';
 import { fenceKey, sourceTuple } from './fences.ts';
-import type { IdentityMapping } from './identity-epoch-contract.ts';
-import { readIdentityMappings } from './identity-adapters/identity-epoch-read.ts';
+import {
+  observeIdentityMappingsForRecheck,
+  observeListIdentityMappingsInSnapshot,
+  readIdentityMappings,
+} from './identity-adapters/identity-epoch-read.ts';
+import { identitySourceSupportJob } from './identity-source-support-scope.ts';
+import {
+  makeMappingGuard,
+  readGuardedListHomes,
+  readListHomesWithRevision,
+  type ListHome,
+  type HomeReader,
+  type MappingGuard,
+} from './list-presentation-identity.ts';
 import { isRelationProperty, type FactRow } from './item.ts';
 import { indexedStatement } from './search-source.ts';
 import { effectiveGlobalSlotFactsBatch } from './slots.ts';
@@ -105,17 +116,34 @@ const readOptions = {
   isUncertainSettledQueryError: () => true,
 };
 
+function withListPresentationRead<T>(deadline: number, read: () => Promise<T>): Promise<T> {
+  return withRequestDeadline(deadline, () =>
+    withPublicStatementReader(async () => {
+      requireAccessDeadline(deadline);
+      try {
+        const value = await read();
+        requireAccessDeadline(deadline);
+        return value;
+      } catch (error) {
+        throwAccessUnavailable(error);
+        throw error;
+      }
+    }),
+  );
+}
+
 /** Bind all covered logical homes on one physical snapshot, released before any foreign preparation. */
 async function snapshot<T>(
   deps: Dependencies,
   homes: number[],
-  work: (client: AccessClient, partitions: ReadonlyMap<number, Partition>) => Promise<T>,
+  work: (client: AccessClient, partitions: ReadonlyMap<number, ListHome>) => Promise<T>,
+  readHomes: HomeReader = readPartitions,
 ) {
   return withBoundedReadOnlyTransaction(
     deps.pool,
     deps.deadline,
     async (client) => {
-      const partitions = new Map((await readPartitions(client, homes)).map((row) => [row.partitionNo, row]));
+      const partitions = new Map((await readHomes(client, homes)).map((row) => [row.partitionNo, row]));
       if (homes.some((home) => partitions.get(home)?.writeState !== 'active')) unready();
       const value = await work(client, partitions);
       requireAccessDeadline(deps.deadline);
@@ -125,16 +153,51 @@ async function snapshot<T>(
   );
 }
 
+async function observeListRelease(deps: Dependencies) {
+  if (deps.coLocatedHomes) {
+    const pointer = await withBoundedReadConnection(
+      deps.pool,
+      deps.deadline,
+      async (client) =>
+        (
+          await client.query<{ digest: string | null; head: number | null }>({
+            name: 'semantic_list_active_home_release_v1',
+            text: `SELECT a.digest, a.head FROM core.partition p
+               LEFT JOIN LATERAL (SELECT digest, head FROM semantic.definition_activation
+                 WHERE route=0 ORDER BY head DESC LIMIT 1) a ON true
+               WHERE p.partition_no=0 AND p.write_state='active'`,
+          })
+        ).rows[0],
+      readOptions,
+    );
+    if (!pointer) unready();
+    if (pointer.digest === null || pointer.head === null) return null;
+    const release = verifiedBaseRelease(pointer.digest);
+    if (release) return { digest: pointer.digest, head: pointer.head, release };
+  }
+  // A cold release must prove its body and the active pointer together.
+  return snapshot(deps, [0], (client) => activeRelease(client));
+}
+
 async function observeSubjects(
   deps: Dependencies,
   ids: readonly string[],
   release: Release,
-  facts: boolean,
-  evidence: CopyWorkSearchEvidencePort,
-  labels = false,
-  workContext = false,
-  directionResolver?: ReleasedRelationDirectionResolver,
+  facts: boolean | ReadonlySet<string>,
+  options: {
+    labels?: boolean | ReadonlySet<string>;
+    workPlan?: ReturnType<typeof createListWorkPlanner> | undefined;
+    readHomes?: HomeReader;
+    beforeHeaders?: (client: AccessClient) => Promise<void>;
+    afterAdmission?: (
+      client: AccessClient,
+      admitted: string[],
+      partitions: ReadonlyMap<number, ListHome>,
+    ) => Promise<void>;
+  } = {},
 ) {
+  const { labels = false, workPlan } = options;
+  const needsFacts = (id: string) => (typeof facts === 'boolean' ? facts : facts.has(id));
   const results = new Map<string, SubjectObservation | null>();
   for (const list of pages(routedIds(ids))) {
     const routes = list.map((id) => routeOf(id)!);
@@ -176,217 +239,241 @@ async function observeSubjects(
           ),
         );
       }
-    const observed = await snapshot(deps, homes, async (client, partitions) => {
-      const rows = (await client.query<Header>(subjectsSQL.sql, [routes, list])).rows;
-      const revisions = new Map(
-        rows.filter((row) => row.visibility === 'visible').map((row) => [row.id, row.security]),
-      );
-      const allowed =
-        decisions && floors && revisions.size
-          ? await decisions.decide(client, {
-              action: 'subject:read',
-              resourceType: 'semantic.subject',
-              ids: [...revisions.keys()],
-              eligibility: subjectRevisionEligibility(floors, revisions),
-            })
-          : undefined;
-      const found = new Map(rows.map((row) => [row.id, row]));
-      const visible = new Map<string, SubjectObservation>();
-      for (const id of list) {
-        const row = found.get(id);
-        if (facts && !row) unready();
-        if (row?.visibility !== 'visible' || !(allowed ? allowed[id]?.allowed : await checks.get(id)!(client)))
-          continue;
-        if (row.revision === null || row.release === null) unready();
-        visible.set(id, { header: row, selected: [], basis: [], withheld: [] });
-      }
-      if (labels && visible.size) {
-        const values = await readLabels(client, [...visible.keys()]);
-        for (const [id, value] of visible) value.labels = values.get(id) ?? {};
-      }
-      if (!facts) return visible;
-      const requested = [...visible.values()].flatMap(({ header }) => {
-        if (header.redirect) return [];
-        const type = release.types[header.type];
-        if (!type) unready();
-        const plan = workContext ? listWorkPlan(release, header.type, evidence, directionResolver) : undefined;
-        return [
-          ...new Set([
-            ...(type.listPresentation?.keyFacts ?? []),
-            ...(plan ? [...plan.creators, ...plan.relations, ...plan.dates] : []),
-          ]),
-        ].map((property) => ({
-          route: routeOf(header.id)!,
-          id: header.id,
-          property,
-        }));
-      });
-      const relations = requested.filter(({ property }) => isRelationProperty(release, property));
-      const locators = relations.length
-        ? (
-            await client.query<{
-              id: string;
-              property: string;
-              slot: string;
-              candidate: string;
-              order_key: string;
-              source_revision: number;
-              source_security_revision: string;
-            }>(relationsSQL.sql, [json(relations), workContext ? 4 : 3])
-          ).rows
-        : [];
-      if (relations.length) {
-        const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
-        const checkpoints = await client.query<{ partition_no: number; epoch: number; position: string }>(
-          'SELECT partition_no, epoch, position::text FROM core.consumer_checkpoint WHERE partition_no=ANY($1::integer[]) AND consumer=$2',
-          [relationHomes, 'semantic_links'],
+    const observed = await snapshot(
+      deps,
+      homes,
+      async (client, partitions) => {
+        if (options.beforeHeaders) await options.beforeHeaders(client);
+        const { rows } = await client.query<Header>({
+          name: 'semantic_list_presentation_subjects_v1',
+          text: subjectsSQL.sql,
+          values: [routes, list],
+        });
+        const revisions = new Map(
+          rows.filter((row) => row.visibility === 'visible').map((row) => [row.id, row.security]),
         );
-        const byHome = new Map(checkpoints.rows.map((row) => [row.partition_no, row]));
-        // An empty projected range must also be covered by this specific home.
-        for (const { id, route } of relations) {
-          const home = partitionOf(route);
-          const epoch = partitions.get(home)!.epoch;
-          const checkpoint = byHome.get(home);
-          const header = visible.get(id)!.header;
-          if (
-            !checkpoint ||
-            checkpoint.epoch !== epoch ||
-            header.source_epoch === null ||
-            header.source_position === null ||
-            header.source_epoch !== epoch ||
-            BigInt(checkpoint.position) < BigInt(header.source_position)
-          )
-            unready();
+        const allowed =
+          decisions && floors && revisions.size
+            ? await decisions.decide(client, {
+                action: 'subject:read',
+                resourceType: 'semantic.subject',
+                ids: [...revisions.keys()],
+                eligibility: subjectRevisionEligibility(floors, revisions),
+              })
+            : undefined;
+        const found = new Map(rows.map((row) => [row.id, row]));
+        const visible = new Map<string, SubjectObservation>();
+        for (const id of list) {
+          const row = found.get(id);
+          if (!row && needsFacts(id)) unready();
+          if (row?.visibility !== 'visible' || !(allowed ? allowed[id]?.allowed : await checks.get(id)!(client)))
+            continue;
+          if (row.revision === null || row.release === null) unready();
+          visible.set(id, { header: row, selected: [], basis: [], withheld: [] });
         }
-        for (const locator of locators) {
-          const header = visible.get(locator.id)!.header;
-          // The projection writes deltas. Once the checkpoint covers the Subject revision,
-          // an unchanged link can retain its older revision. Read the current slot below.
-          if (
-            header.revision === null ||
-            locator.source_revision > header.revision ||
-            locator.source_security_revision !== header.security
-          )
-            unready();
+        if (options.afterAdmission) await options.afterAdmission(client, [...visible.keys()], partitions);
+        if (labels && visible.size) {
+          const forLabels = [...visible.keys()].filter((id) => labels === true || labels.has(id));
+          const values = await readLabels(client, forLabels, deps.coLocatedHomes ? partitions : undefined);
+          for (const id of forLabels) visible.get(id)!.labels = values.get(id) ?? {};
         }
-      }
-      // Four candidate locators per category prove at most three disclosed entries plus lookahead.
-      // Generic facts retain their independent three-per-property prefix.
-      const workCandidates = new Set<string>();
-      if (workContext)
-        for (const [id, observation] of visible) {
-          const plan = listWorkPlan(release, observation.header.type, evidence, directionResolver);
-          if (!plan) continue;
-          for (const group of ['creators', 'relations'] as const)
-            for (const row of locators.filter((row) => row.id === id && plan[group].includes(row.property)).slice(0, 4))
-              workCandidates.add(`${id}/${row.candidate}`);
-        }
-      const groups = requested.map((request) => {
-        const observation = visible.get(request.id)!;
-        const relation = isRelationProperty(release, request.property);
-        const allLocators = locators.filter((row) => row.id === request.id && row.property === request.property);
-        const generic = release.types[observation.header.type]!.listPresentation?.keyFacts.includes(request.property);
-        const chosenLocators = allLocators.filter(
-          (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
-        );
-        const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
-        return { request, observation, relation, allLocators, chosenLocators, slots };
-      });
-      const addresses = groups.flatMap(({ request, slots }) =>
-        slots.map((slot) => ({ subject: request.id, property: request.property, ...(slot === undefined ? {} : { slot }) })),
-      );
-      const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses) : [];
-      const selected: { id: string; property: string; fact: FactRow }[] = [];
-      let index = 0;
-      for (const { request, observation, relation, allLocators, chosenLocators, slots } of groups) {
-        observation.basis.push({ property: request.property, locators: relation ? allLocators : [] });
-        for (const slot of slots) {
-          const view = views[index++]!;
-          observation.basis.push(view);
-          if (workContext) {
-            const basis = view.basis;
-            const count = (Array.isArray(basis) ? basis : (basis?.selection ?? [])).filter(
-              (entry) => entry.rank !== 'deprecated',
-            ).length;
+        if (!facts) return visible;
+        const requested = [...visible.values()].flatMap(({ header }) => {
+          if (header.redirect || !needsFacts(header.id)) return [];
+          const type = release.types[header.type];
+          if (!type) unready();
+          const plan = workPlan?.(header.type);
+          return [
+            ...new Set([
+              ...(type.listPresentation?.keyFacts ?? []),
+              ...(plan ? [...plan.creators, ...plan.relations, ...plan.dates] : []),
+            ]),
+          ].map((property) => ({
+            route: routeOf(header.id)!,
+            id: header.id,
+            property,
+          }));
+        });
+        const relations = requested.filter(({ property }) => isRelationProperty(release, property));
+        const locators = relations.length
+          ? (
+              await client.query<{
+                id: string;
+                property: string;
+                slot: string;
+                candidate: string;
+                order_key: string;
+                source_revision: number;
+                source_security_revision: string;
+              }>(relationsSQL.sql, [json(relations), workPlan ? 4 : 3])
+            ).rows
+          : [];
+        if (relations.length) {
+          const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
+          const checkpoints = await client.query<{ partition_no: number; epoch: number; position: string }>(
+            'SELECT partition_no, epoch, position::text FROM core.consumer_checkpoint WHERE partition_no=ANY($1::integer[]) AND consumer=$2',
+            [relationHomes, 'semantic_links'],
+          );
+          const byHome = new Map(checkpoints.rows.map((row) => [row.partition_no, row]));
+          // An empty range needs the same proof as a populated one. Observe each authorized
+          // Subject's write position, and verify any uncovered suffix once per home on this snapshot.
+          const relationSubjects = new Set(relations.map(({ id }) => id));
+          const behind = new Map<number, ProjectionSuffix>();
+          for (const { header } of visible.values()) {
+            if (!relationSubjects.has(header.id)) continue;
+            const home = partitionOf(routeOf(header.id)!);
+            const epoch = partitions.get(home)!.epoch;
+            const checkpoint = byHome.get(home);
             if (
-              count >
-                view.facts.filter((fact) =>
-                  ['normal', 'preferred'].includes((fact.body as { rank?: string }).rank ?? ''),
-                ).length ||
-              (relation &&
-                chosenLocators
-                  .filter((row) => row.slot === slot)
-                  .some((row) => !view.facts.some((fact) => fact.statement_id === row.candidate)))
+              !checkpoint ||
+              checkpoint.epoch !== epoch ||
+              header.source_epoch !== epoch ||
+              header.source_position === null
             )
-              observation.withheld.push(request.property);
+              unready();
+            const after = BigInt(checkpoint.position);
+            const through = BigInt(header.source_position);
+            if (through > (behind.get(home)?.through ?? after))
+              behind.set(home, { partition: home, epoch, after, through });
           }
-          for (const fact of view.facts) {
-            if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
-            selected.push({ id: request.id, property: request.property, fact });
+          if (behind.size && !(await readUnaffectingProjectionSuffixes(client, [...behind.values()], linksUnaffected)))
+            unready();
+          for (const locator of locators) {
+            const header = visible.get(locator.id)!.header;
+            // The projection writes deltas. Once the checkpoint covers the Subject revision,
+            // an unchanged link can retain its older revision. Read the current slot below.
+            if (
+              header.revision === null ||
+              locator.source_revision > header.revision ||
+              locator.source_security_revision !== header.security
+            )
+              unready();
           }
         }
-      }
-      for (let offset = 0; offset < selected.length; offset += 256) {
-        const page = selected.slice(offset, offset + 256);
-        const origins = (
-          await client.query<Origin>(provenanceSQL.sql, [
-            json(
-              page.map(({ id, fact }) => ({
-                route: routeOf(id)!,
-                id,
-                candidate: fact.statement_id,
-                revision: fact.fact_revision,
-              })),
-            ),
-          ])
-        ).rows;
-        const byKey = new Map(origins.map((row) => [`${row.id}/${row.candidate}`, row]));
-        for (const entry of page) {
-          const origin = byKey.get(`${entry.id}/${entry.fact.statement_id}`);
-          if (!origin || origin.principal_kind === null) unready();
-          visible.get(entry.id)!.selected.push({ ...entry, origin });
+        // Four candidate locators per category prove at most three disclosed entries plus lookahead.
+        // Generic facts retain their independent three-per-property prefix.
+        const locatorsByProperty = Map.groupBy(locators, (row) => `${row.id}/${row.property}`);
+        const workCandidates = new Set<string>();
+        if (workPlan)
+          for (const [id, subjectLocators] of Map.groupBy(locators, (row) => row.id)) {
+            const plan = workPlan(visible.get(id)!.header.type);
+            if (!plan) continue;
+            for (const group of ['creators', 'relations'] as const)
+              for (const row of subjectLocators.filter((row) => plan[group].includes(row.property)).slice(0, 4))
+                workCandidates.add(`${id}/${row.candidate}`);
+          }
+        const groups = requested.map((request) => {
+          const observation = visible.get(request.id)!;
+          const relation = isRelationProperty(release, request.property);
+          const allLocators = locatorsByProperty.get(`${request.id}/${request.property}`) ?? [];
+          const generic = release.types[observation.header.type]!.listPresentation?.keyFacts.includes(request.property);
+          const chosenLocators = allLocators.filter(
+            (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
+          );
+          const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
+          return { request, observation, relation, allLocators, chosenLocators, slots };
+        });
+        const addresses = groups.flatMap(({ request, slots }) =>
+          slots.map((slot) => ({
+            subject: request.id,
+            property: request.property,
+            ...(slot === undefined ? {} : { slot }),
+          })),
+        );
+        const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses) : [];
+        const selected: { id: string; property: string; fact: FactRow }[] = [];
+        let index = 0;
+        for (const { request, observation, relation, allLocators, chosenLocators, slots } of groups) {
+          observation.basis.push({ property: request.property, locators: relation ? allLocators : [] });
+          for (const slot of slots) {
+            const view = views[index++]!;
+            observation.basis.push(view);
+            if (workPlan) {
+              const basis = view.basis;
+              const count = (Array.isArray(basis) ? basis : (basis?.selection ?? [])).filter(
+                (entry) => entry.rank !== 'deprecated',
+              ).length;
+              if (
+                count >
+                  view.facts.filter((fact) =>
+                    ['normal', 'preferred'].includes((fact.body as { rank?: string }).rank ?? ''),
+                  ).length ||
+                (relation &&
+                  chosenLocators
+                    .filter((row) => row.slot === slot)
+                    .some((row) => !view.facts.some((fact) => fact.statement_id === row.candidate)))
+              )
+                observation.withheld.push(request.property);
+            }
+            for (const fact of view.facts) {
+              if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
+              selected.push({ id: request.id, property: request.property, fact });
+            }
+          }
         }
-      }
-      return visible;
-    });
+        for (let offset = 0; offset < selected.length; offset += 256) {
+          const page = selected.slice(offset, offset + 256);
+          const origins = (
+            await client.query<Origin>(provenanceSQL.sql, [
+              json(
+                page.map(({ id, fact }) => ({
+                  route: routeOf(id)!,
+                  id,
+                  candidate: fact.statement_id,
+                  revision: fact.fact_revision,
+                })),
+              ),
+            ])
+          ).rows;
+          const byKey = new Map(origins.map((row) => [`${row.id}/${row.candidate}`, row]));
+          for (const entry of page) {
+            const origin = byKey.get(`${entry.id}/${entry.fact.statement_id}`);
+            if (!origin || origin.principal_kind === null) unready();
+            visible.get(entry.id)!.selected.push({ ...entry, origin });
+          }
+        }
+        return visible;
+      },
+      options.readHomes,
+    );
     for (const id of list) results.set(id, observed.get(id) ?? null);
   }
   return results;
 }
 
-async function accounts(deps: Dependencies, ids: readonly string[]) {
-  const results = new Map<string, Account>();
-  for (const group of pages(routedIds(ids))) {
-    const routes = group.map((id) => routeOf(id)!);
-    const rows = await snapshot(
-      deps,
-      routes.map(partitionOf),
-      async (client) =>
-        (
-          await client.query<Account>(
-            `SELECT a.account_id::text AS id, a.state, a.authn_fenced AS fenced, a.minimum_authn_epoch::text AS epoch
-       FROM unnest($1::integer[], $2::uuid[]) wanted(route,id)
-       JOIN LATERAL (SELECT account_id,state,authn_fenced,minimum_authn_epoch FROM access.account
-         WHERE route=wanted.route AND account_id=wanted.id LIMIT 1) a ON true ORDER BY a.account_id`,
-            [routes, group],
-          )
-        ).rows,
-    );
-    for (const row of rows) results.set(row.id, row);
-  }
-  return results;
-}
+async function readSelectionOwners(deps: Dependencies, ids: readonly string[], tuples: readonly SourceFenceTuple[]) {
+  const states = new Map<string, Account>();
+  const fences = new Map<string, SourceFence>();
+  const uniqueTuples = new Map(tuples.map((tuple) => [fenceKey(tuple), tuple]));
+  const accounts = routedIds(ids);
+  const sourceTuples = [...uniqueTuples.values()];
 
-async function tuples(deps: Dependencies, values: readonly SourceFenceTuple[]) {
-  const unique = new Map(values.map((value) => [fenceKey(value), value]));
-  const results = new Map<string, SourceFence>();
-  for (const page of pages([...unique.values()])) {
-    const homes = page.map((tuple) => partitionOf(tuple.route));
-    const rows = await snapshot(deps, homes, (client) => readFencesInSnapshot(client, page));
-    for (const row of rows) results.set(fenceKey(row), row);
+  async function observe(accountPage: string[], tuplePage: SourceFenceTuple[]) {
+    const routes = accountPage.map((id) => routeOf(id)!);
+    const homes = [...routes, ...tuplePage.map((tuple) => tuple.route)].map(partitionOf);
+    await snapshot(deps, homes, async (client) => {
+      if (accountPage.length) {
+        const result = await client.query<Account>(
+          `SELECT a.account_id::text AS id, a.state, a.authn_fenced AS fenced, a.minimum_authn_epoch::text AS epoch
+           FROM unnest($1::integer[], $2::uuid[]) wanted(route,id)
+           JOIN LATERAL (SELECT account_id,state,authn_fenced,minimum_authn_epoch FROM access.account
+             WHERE route=wanted.route AND account_id=wanted.id LIMIT 1) a ON true ORDER BY a.account_id`,
+          [routes, accountPage],
+        );
+        for (const row of result.rows) states.set(row.id, row);
+      }
+      for (const row of await readFencesInSnapshot(client, tuplePage)) fences.set(fenceKey(row), row);
+    });
   }
-  if (results.size !== new Set(values.map(fenceKey)).size) unready();
-  return results;
+
+  if (deps.coLocatedHomes && accounts.length && sourceTuples.length && accounts.length + sourceTuples.length <= 100) {
+    await observe(accounts, sourceTuples);
+  } else {
+    for (const page of pages(sourceTuples)) await observe([], page);
+    for (const page of pages(accounts)) await observe(page, []);
+  }
+  if (fences.size !== uniqueTuples.size) unready();
+  return { states, fences };
 }
 
 function tupleFor(deps: Dependencies, source: Source | null): SourceFenceTuple | null {
@@ -438,12 +525,12 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
 }
 
 /** One current original-keyed public batch. No Source snapshot, index document or permission verdict is authority. */
-export async function readNativeListPresentationFacts(
+export async function prepareNativeListPresentationFacts(
   deps: Dependencies,
   originals: readonly string[],
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
-): Promise<CopyWorkListPresentationResult> {
+): Promise<CopyWorkListPresentationVisit> {
   if (!Array.isArray(originals) || originals.length > 100 || originals.some((id) => typeof id !== 'string'))
     throw new RangeError('List presentation accepts at most 100 raw original IDs');
   if (!Number.isFinite(deps.deadline) || !(deps.routeKey instanceof Uint8Array) || deps.routeKey.length !== 32)
@@ -452,258 +539,328 @@ export async function readNativeListPresentationFacts(
   const input = [...new Set(originals)];
   const result: CopyWorkListPresentationResult = new Map(input.map((id) => [id, null]));
   requireAccessDeadline(deps.deadline);
-  if (!input.length) return result;
-  return withRequestDeadline(deps.deadline, () =>
-    withPublicStatementReader(async () => {
-      try {
-        const valid = input.filter((id) => routeOf(id) !== null);
-        if (!valid.length) return result;
-        const active = await snapshot(deps, [0], (client) => activeRelease(client));
-        if (!active) unready();
-        const directionResolver = createReleasedRelationDirectionResolver(active.release, active.digest);
-        const sources = await observeSubjects(deps, valid, active.release, false, evidence);
-        const admitted = valid.filter((id) => sources.get(id) !== null);
-        const mapSubjects = (ids: readonly string[]) =>
-          readIdentityMappings(deps.pool, ids, { coLocatedHomes: deps.coLocatedHomes === true });
-        const mapping = await mapSubjects(admitted);
-        if (mapping.some((value) => value.state === 'pending' || value.state === 'unavailable')) unready();
-        const terminals = [...new Set(mapping.flatMap((value) => (value.state === 'mapped' ? [value.terminal] : [])))];
-        const subjects = await observeSubjects(
-          deps,
-          terminals,
-          active.release,
-          true,
-          evidence,
-          false,
-          options.workContext === true,
-          directionResolver,
-        );
-        const allSelected = [...subjects.values()].flatMap((value) => value?.selected ?? []);
-        const sourceTuples = allSelected.flatMap(({ origin }) => {
-          const tuple = tupleFor(deps, origin.source);
-          return tuple ? [tuple] : [];
-        });
-        const fences = await tuples(deps, sourceTuples);
-        const accountIds = [
-          ...new Set([
-            ...[...sources.values(), ...subjects.values()].flatMap((value) =>
-              value?.header.account ? [value.header.account] : [],
-            ),
-            ...allSelected.flatMap(({ origin }) =>
-              [origin.author, origin.consent_account].filter((id): id is string => id !== null),
-            ),
-          ]),
-        ];
-        let authorStates = await accounts(deps, accountIds);
-        if (accountIds.some((id) => !authorStates.has(id))) unready();
-        const liveAccount = (id: string | null) => id === null || authorStates.get(id)?.state !== 'deleted';
-        const workDrafts = new Map<string, ReturnType<typeof prepareListWorkContext>>();
-        const projected = new Map(
-          [...subjects].flatMap(([id, subject]) => {
-            if (!subject) return [];
-            const allowed: FactRow[] = [];
-            const withheld = new Set(subject.withheld);
-            const statements = subject.selected.flatMap(({ fact, origin }) => {
-              if (
-                origin.retracted ||
-                (origin.consent_account && (!origin.disclosed || !liveAccount(origin.consent_account)))
-              ) {
-                withheld.add(fact.property!);
-                return [];
+  const workContextRequested = options.workContext === true;
+  const empty = {
+    async finish() {
+      requireAccessDeadline(deps.deadline);
+      return new Map(result);
+    },
+  };
+  if (!input.length) return empty;
+  return withListPresentationRead(deps.deadline, async () => {
+    const valid = input.filter((id) => routeOf(id) !== null);
+    if (!valid.length) return empty;
+    const active = await observeListRelease(deps);
+    if (!active) unready();
+    const workPlan = workContextRequested ? createListWorkPlanner(active.release, active.digest, evidence) : undefined;
+    const sharedHeaders = Boolean(deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access);
+    const nativeSnapshot = Boolean(deps.coLocatedHomes && sharedHeaders);
+    let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
+    let guard: MappingGuard | undefined;
+    const admittedTerminals = new Set<string>();
+    // An admitted original can also be a terminal on this same physical snapshot. The
+    // genuine released mapping determines which of these rows may supply terminal facts.
+    const sources = await observeSubjects(deps, valid, active.release, nativeSnapshot ? admittedTerminals : false, {
+      workPlan,
+      ...(nativeSnapshot
+        ? {
+            readHomes: readListHomesWithRevision,
+            afterAdmission: async (client, keys, partitions) => {
+              observedMapping = await observeListIdentityMappingsInSnapshot(client, keys, (evidence) => {
+                guard = makeMappingGuard(evidence, partitions);
+              });
+              if (observedMapping.mappings.some((value) => value.state !== 'mapped')) guard = undefined;
+              const visible = new Set(keys);
+              for (const value of observedMapping.mappings) {
+                if (value.state === 'pending' || value.state === 'unavailable') unready();
+                if (value.state === 'mapped' && visible.has(value.terminal)) admittedTerminals.add(value.terminal);
               }
-              const tuple = tupleFor(deps, origin.source);
-              if (tuple && fences.get(fenceKey(tuple))?.takenDown) {
-                withheld.add(fact.property!);
-                return [];
-              }
-              allowed.push(fact);
-              const value = representable(fact, active.release);
-              return value ? [value] : [];
-            });
-            if (options.workContext)
-              workDrafts.set(
-                id,
-                prepareListWorkContext(
-                  id,
-                  subject.header.type,
-                  active.release,
-                  allowed,
-                  withheld,
-                  evidence,
-                  languages,
-                  directionResolver,
-                ),
-              );
-            return [
-              [
-                id,
-                evidence.pendingFacts(
-                  { statements },
-                  active.release.types[subject.header.type]!.listPresentation?.keyFacts ?? [],
-                ),
-              ] as const,
-            ];
-          }),
-        );
-        // Generic facts retain their independent availability. Work-only pending identities are explicit below.
-        const genericItemIds = new Set(
-          [...projected.values()].flatMap((properties) =>
-            [...properties.values()].flatMap((values) =>
-              values.flatMap((value) => (value.kind === 'item' ? [value.id] : [])),
-            ),
-          ),
-        );
-        const itemIds = [...new Set([...[...workDrafts.values()].flatMap(listWorkTargets), ...genericItemIds])];
-        const itemMapping: IdentityMapping[] = [];
-        for (let offset = 0; offset < itemIds.length; offset += 100)
-          itemMapping.push(...(await mapSubjects(itemIds.slice(offset, offset + 100))));
-        if (
-          itemMapping.some(
-            (value, index) =>
-              genericItemIds.has(itemIds[index]!) && (value.state === 'pending' || value.state === 'unavailable'),
-          )
-        )
-          unready();
-        const relatedIds = [
-          ...new Set([
-            ...itemIds,
-            ...itemMapping.flatMap((value) => (value.state === 'mapped' ? [value.terminal] : [])),
-          ]),
-        ];
-        const related = await observeSubjects(deps, relatedIds, active.release, false, evidence, true);
-        const relatedAccounts = [
-          ...new Set([...related.values()].flatMap((value) => (value?.header.account ? [value.header.account] : []))),
-        ].filter((id) => !accountIds.includes(id));
-        accountIds.push(...relatedAccounts);
-        authorStates = new Map([...authorStates, ...(await accounts(deps, relatedAccounts))]);
-        if (accountIds.some((id) => !authorStates.has(id))) unready();
-
-        // Double collection of the complete finite dependency set proves a common current cut.
-        if (!equal(mapping, await mapSubjects(admitted))) unready();
-        if (!equal([...sources], [...(await observeSubjects(deps, valid, active.release, false, evidence))])) unready();
-        if (
-          !equal(
-            [...subjects],
-            [
-              ...(await observeSubjects(
-                deps,
-                terminals,
-                active.release,
-                true,
-                evidence,
-                false,
-                options.workContext === true,
-                directionResolver,
-              )),
-            ],
-          )
-        )
-          unready();
-        const finalItemMapping: IdentityMapping[] = [];
-        for (let offset = 0; offset < itemIds.length; offset += 100)
-          finalItemMapping.push(...(await mapSubjects(itemIds.slice(offset, offset + 100))));
-        if (
-          !equal(itemMapping, finalItemMapping) ||
-          !equal([...related], [...(await observeSubjects(deps, relatedIds, active.release, false, evidence, true))])
-        )
-          unready();
-        if (
-          !equal(entries(authorStates), entries(await accounts(deps, accountIds))) ||
-          !equal([...fences], [...(await tuples(deps, sourceTuples))])
-        )
-          unready();
-        const finalActive = await snapshot(deps, [0], (client) => activeRelease(client));
-        if (finalActive?.digest !== active.digest) unready();
-        const workTargets = new Map<string, WorkTarget | null>();
-        for (const [index, id] of itemIds.entries()) {
-          const identity = itemMapping[index];
-          if (identity?.state === 'pending' || identity?.state === 'unavailable') {
-            workTargets.set(id, { state: 'unavailable' });
-            continue;
+            },
           }
-          const original = related.get(id);
-          const terminal = identity?.state === 'mapped' ? related.get(identity.terminal) : null;
+        : {}),
+    });
+    const admitted = valid.filter((id) => sources.get(id) !== null);
+    const mapSubjects = async (ids: readonly string[]) =>
+      deps.coLocatedHomes
+        ? observeIdentityMappingsForRecheck(deps.pool, ids)
+        : { basis: null, mappings: await readIdentityMappings(deps.pool, ids) };
+    const originalMapping = observedMapping ?? (await mapSubjects(admitted));
+    const mapping = originalMapping.mappings;
+    if (mapping.some((value) => value.state === 'pending' || value.state === 'unavailable')) unready();
+    const terminals = [...new Set(mapping.flatMap((value) => (value.state === 'mapped' ? [value.terminal] : [])))];
+    const otherTerminals = await observeSubjects(
+      deps,
+      terminals.filter((id) => !admittedTerminals.has(id)),
+      active.release,
+      true,
+      { workPlan },
+    );
+    const subjects = new Map(
+      terminals.map((id) => [id, (admittedTerminals.has(id) ? sources : otherTerminals).get(id)!]),
+    );
+    const allSelected = [...subjects.values()].flatMap((value) => value?.selected ?? []);
+    const sourceTuples = allSelected.flatMap(({ origin }) => {
+      const tuple = tupleFor(deps, origin.source);
+      return tuple ? [tuple] : [];
+    });
+    const accountIds = [
+      ...new Set([
+        ...[...sources.values(), ...subjects.values()].flatMap((value) =>
+          value?.header.account ? [value.header.account] : [],
+        ),
+        ...allSelected.flatMap(({ origin }) =>
+          [origin.author, origin.consent_account].filter((id): id is string => id !== null),
+        ),
+      ]),
+    ];
+    const { states: authorStates, fences } = await readSelectionOwners(deps, accountIds, sourceTuples);
+    if (accountIds.some((id) => !authorStates.has(id))) unready();
+    const liveAccount = (id: string | null) => id === null || authorStates.get(id)?.state !== 'deleted';
+    const workDrafts = new Map<string, ReturnType<typeof prepareListWorkContext>>();
+    const projected = new Map(
+      [...subjects].flatMap(([id, subject]) => {
+        if (!subject) return [];
+        const allowed: FactRow[] = [];
+        const withheld = new Set(subject.withheld);
+        const statements = subject.selected.flatMap(({ fact, origin }) => {
           if (
-            !original ||
-            !terminal ||
-            !liveAccount(original.header.account) ||
-            !liveAccount(terminal.header.account)
+            origin.retracted ||
+            (origin.consent_account && (!origin.disclosed || !liveAccount(origin.consent_account)))
           ) {
-            workTargets.set(id, null);
-            continue;
+            withheld.add(fact.property!);
+            return [];
           }
+          const tuple = tupleFor(deps, origin.source);
+          if (tuple && fences.get(fenceKey(tuple))?.takenDown) {
+            withheld.add(fact.property!);
+            return [];
+          }
+          allowed.push(fact);
+          const value = representable(fact, active.release);
+          return value ? [value] : [];
+        });
+        if (workPlan)
+          workDrafts.set(
+            id,
+            prepareListWorkContext(
+              id,
+              subject.header.type,
+              active.release,
+              allowed,
+              withheld,
+              evidence,
+              languages,
+              workPlan,
+            ),
+          );
+        return [
+          [
+            id,
+            evidence.pendingFacts(
+              { statements },
+              active.release.types[subject.header.type]!.listPresentation?.keyFacts ?? [],
+            ),
+          ] as const,
+        ];
+      }),
+    );
+    // Generic facts retain their independent availability. Work-only pending identities are explicit below.
+    const genericItemIds = new Set(
+      [...projected.values()].flatMap((properties) =>
+        [...properties.values()].flatMap((values) =>
+          values.flatMap((value) => (value.kind === 'item' ? [value.id] : [])),
+        ),
+      ),
+    );
+    const itemIds = [...new Set([...[...workDrafts.values()].flatMap(listWorkTargets), ...genericItemIds])];
+    const collectItemMappings = async () => {
+      const observations: Awaited<ReturnType<typeof mapSubjects>>[] = [];
+      for (const group of pages(itemIds)) observations.push(await mapSubjects(group));
+      return observations;
+    };
+    const itemObservations = await collectItemMappings();
+    const itemMapping = itemObservations.flatMap((page) => page.mappings);
+    if (
+      itemMapping.some(
+        (value, index) =>
+          genericItemIds.has(itemIds[index]!) && (value.state === 'pending' || value.state === 'unavailable'),
+      )
+    )
+      unready();
+    const relatedIds = [
+      ...new Set([...itemIds, ...itemMapping.flatMap((value) => (value.state === 'mapped' ? [value.terminal] : []))]),
+    ];
+    const related = await observeSubjects(deps, relatedIds, active.release, false, { labels: true });
+    const relatedAccounts = [
+      ...new Set([...related.values()].flatMap((value) => (value?.header.account ? [value.header.account] : []))),
+    ].filter((id) => !accountIds.includes(id));
+    accountIds.push(...relatedAccounts);
+    const extra = await readSelectionOwners(deps, relatedAccounts, []);
+    for (const [id, state] of extra.states) authorStates.set(id, state);
+    if (relatedAccounts.some((id) => !authorStates.has(id))) unready();
+
+    const workTargets = new Map<string, WorkTarget | null>();
+    for (const [index, id] of itemIds.entries()) {
+      const identity = itemMapping[index];
+      if (identity?.state === 'pending' || identity?.state === 'unavailable') {
+        workTargets.set(id, { state: 'unavailable' });
+        continue;
+      }
+      const original = related.get(id);
+      const terminal = identity?.state === 'mapped' ? related.get(identity.terminal) : null;
+      if (!original || !terminal || !liveAccount(original.header.account) || !liveAccount(terminal.header.account)) {
+        workTargets.set(id, null);
+        continue;
+      }
+      if (
+        identity?.state !== 'mapped' ||
+        original.header.redirect !== (id === identity.terminal ? null : identity.terminal) ||
+        terminal.header.redirect
+      )
+        unready();
+      workTargets.set(id, { id: identity.terminal, type: terminal.header.type, labels: terminal.labels ?? {} });
+    }
+    for (const [index, original] of admitted.entries()) {
+      const identity = mapping[index]!;
+      if (identity.state !== 'mapped') continue;
+      const source = sources.get(original),
+        subject = subjects.get(identity.terminal);
+      if (!source || !subject || !liveAccount(source.header.account) || !liveAccount(subject.header.account)) continue;
+      if (
+        source.header.redirect !== (original === identity.terminal ? null : identity.terminal) ||
+        subject.header.redirect
+      )
+        unready();
+      const facts: Record<string, CopyWorkListFact[]> = {};
+      for (const [property, values] of projected.get(identity.terminal)!) {
+        const disclosed = values.flatMap((value): CopyWorkListFact[] => {
+          if (value.kind !== 'item') return [value];
+          const identity = itemMapping[itemIds.indexOf(value.id)];
+          const original = related.get(value.id);
+          const terminal = identity?.state === 'mapped' ? related.get(identity.terminal) : null;
+          if (!original || !terminal || !liveAccount(original.header.account) || !liveAccount(terminal.header.account))
+            return [];
           if (
-            identity?.state !== 'mapped' ||
-            original.header.redirect !== (id === identity.terminal ? null : identity.terminal) ||
+            original.header.redirect !==
+              (identity!.state === 'mapped' && identity!.terminal !== value.id ? identity!.terminal : null) ||
             terminal.header.redirect
           )
             unready();
-          workTargets.set(id, { id: identity.terminal, type: terminal.header.type, labels: terminal.labels ?? {} });
-        }
-        for (const [index, original] of admitted.entries()) {
-          const identity = mapping[index]!;
-          if (identity.state !== 'mapped') continue;
-          const source = sources.get(original),
-            subject = subjects.get(identity.terminal);
-          if (!source || !subject || !liveAccount(source.header.account) || !liveAccount(subject.header.account))
-            continue;
-          if (
-            source.header.redirect !== (original === identity.terminal ? null : identity.terminal) ||
-            subject.header.redirect
-          )
-            unready();
-          const facts: Record<string, CopyWorkListFact[]> = {};
-          for (const [property, values] of projected.get(identity.terminal)!) {
-            const disclosed = values.flatMap((value): CopyWorkListFact[] => {
-              if (value.kind !== 'item') return [value];
-              const identity = itemMapping[itemIds.indexOf(value.id)];
-              const original = related.get(value.id);
-              const terminal = identity?.state === 'mapped' ? related.get(identity.terminal) : null;
-              if (
-                !original ||
-                !terminal ||
-                !liveAccount(original.header.account) ||
-                !liveAccount(terminal.header.account)
-              )
-                return [];
-              if (
-                original.header.redirect !==
-                  (identity!.state === 'mapped' && identity!.terminal !== value.id ? identity!.terminal : null) ||
-                terminal.header.redirect
-              )
-                unready();
-              return [
-                {
-                  kind: 'item',
-                  id: identity!.state === 'mapped' ? identity!.terminal : value.id,
-                  labels: evidence.chooseTexts(
-                    Object.entries(terminal.labels ?? {}).map(([language, value]) => ({ language, value })),
-                    languages,
-                    undefined,
-                  ),
-                },
-              ];
-            });
-            if (disclosed.length) facts[property] = disclosed;
-          }
-          const workContext = finishListWorkContext(
-            identity.terminal,
-            workDrafts.get(identity.terminal),
-            workTargets,
-            active.release,
-            evidence,
-            languages,
-          );
-          result.set(original, { id: identity.terminal, facts, ...(workContext ? { workContext } : {}) });
-        }
-        requireAccessDeadline(deps.deadline);
-        return result;
-      } catch (error) {
-        throwAccessUnavailable(error);
-        throw error;
+          return [
+            {
+              kind: 'item',
+              id: identity!.state === 'mapped' ? identity!.terminal : value.id,
+              labels: evidence.chooseTexts(
+                Object.entries(terminal.labels ?? {}).map(([language, value]) => ({ language, value })),
+                languages,
+                undefined,
+              ),
+            },
+          ];
+        });
+        if (disclosed.length) facts[property] = disclosed;
       }
-    }),
-  );
+      const workContext = finishListWorkContext(
+        identity.terminal,
+        workDrafts.get(identity.terminal),
+        workTargets,
+        active.release,
+        evidence,
+        languages,
+      );
+      result.set(original, { id: identity.terminal, facts, ...(workContext ? { workContext } : {}) });
+    }
+    const finish = () =>
+      withListPresentationRead(deps.deadline, async () => {
+        // Each role is compared to its original observation across the complete two collections.
+        const allFinalIds = [...new Set([...valid, ...terminals, ...relatedIds])];
+        const onePage = nativeSnapshot && allFinalIds.length <= 100;
+        const closingGuard = guard && !identitySourceSupportJob() ? guard : undefined;
+        let unchanged = false;
+        const changedMapping = Symbol('changed list identity mapping');
+        if (!onePage && !equal(originalMapping, await mapSubjects(admitted))) return null;
+        // An original that is also a terminal has one native header and one subject:read
+        // decision on this snapshot. Recheck it with its facts, including visibility and
+        // security revision. Derived Access adapters retain their independent callbacks.
+        const finalOriginals = sharedHeaders ? undefined : await observeSubjects(deps, valid, active.release, false);
+        const finalSubjects = await observeSubjects(
+          deps,
+          onePage ? allFinalIds : sharedHeaders ? [...new Set([...valid, ...terminals])] : terminals,
+          active.release,
+          sharedHeaders ? new Set(terminals) : true,
+          {
+            workPlan,
+            ...(onePage
+              ? {
+                  ...(closingGuard
+                    ? {
+                        readHomes: async (client: AccessClient, homes: number[]) => {
+                          const checked = await readGuardedListHomes(client, homes, closingGuard);
+                          unchanged = checked.same;
+                          return checked.rows;
+                        },
+                      }
+                    : {}),
+                  labels: new Set(relatedIds),
+                  beforeHeaders: async (client) => {
+                    // Uncovered or changed source evidence and related item identities are read on this closing snapshot.
+                    if (
+                      !unchanged &&
+                      !equal(originalMapping, await observeListIdentityMappingsInSnapshot(client, admitted))
+                    )
+                      throw changedMapping;
+                    if (
+                      itemIds.length &&
+                      !equal(itemObservations[0], await observeListIdentityMappingsInSnapshot(client, itemIds))
+                    )
+                      throw changedMapping;
+                  },
+                }
+              : {}),
+          },
+        ).catch((error: unknown) => {
+          if (error === changedMapping) return null;
+          throw error;
+        });
+        if (!finalSubjects) return null;
+        for (const [id, subject] of subjects) {
+          const observed = finalSubjects.get(id);
+          if (!observed || observed.labels === undefined) {
+            if (!equal(subject, observed)) return null;
+          } else {
+            const { labels: _labels, ...facts } = observed;
+            if (!equal(subject, facts)) return null;
+          }
+        }
+        for (const [id, source] of sources)
+          if (!equal(source?.header ?? null, (finalOriginals ?? finalSubjects).get(id)?.header ?? null)) return null;
+        if (onePage) {
+          for (const [id, initial] of related) {
+            const current = finalSubjects.get(id);
+            if (!equal(initial?.header ?? null, current?.header ?? null) || !equal(initial?.labels, current?.labels))
+              return null;
+          }
+        } else if (
+          !equal(itemObservations, await collectItemMappings()) ||
+          !equal([...related], [...(await observeSubjects(deps, relatedIds, active.release, false, { labels: true }))])
+        )
+          return null;
+        const current = await readSelectionOwners(deps, accountIds, sourceTuples);
+        if (!equal(entries(authorStates), entries(current.states)) || !equal([...fences], [...current.fences]))
+          return null;
+        const finalActive = await observeListRelease(deps);
+        if (finalActive?.digest !== active.digest || finalActive.head !== active.head) return null;
+        return structuredClone(result);
+      });
+    return { finish };
+  });
+}
+
+export async function readNativeListPresentationFacts(
+  ...args: Parameters<typeof prepareNativeListPresentationFacts>
+): Promise<CopyWorkListPresentationResult> {
+  const visit = await prepareNativeListPresentationFacts(...args);
+  return (await visit.finish()) ?? unready();
 }
 
 export { readListPresentationFacts } from './copy-work-application.ts';

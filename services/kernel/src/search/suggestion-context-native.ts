@@ -1,9 +1,8 @@
 import type { Release } from '@rezics/definitions';
-import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import { activeRelease } from '../semantic/definitions.ts';
-import { readListPresentationFacts } from '../semantic/copy-work-application.ts';
+import { prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { workContextKind, validWorkContext, type WorkContext, type WorkContextStatement } from './work-context.ts';
 import type {
@@ -16,7 +15,6 @@ import type {
 type AvailableSuggestionContext = Extract<SuggestionWorkContext, { status: 'available' }>;
 
 type NativeWorkRow = { id: string; workContext?: WorkContext } | null;
-type NativeWorkProjection = ReadonlyMap<string, NativeWorkRow>;
 
 function unavailable(subjectId: string): SuggestionWorkContext {
   return { subjectId, status: 'unavailable' };
@@ -133,15 +131,6 @@ export function projectNativeSuggestionWorkContext(
   };
 }
 
-function sameProjection(ids: readonly string[], before: NativeWorkProjection, after: NativeWorkProjection): boolean {
-  return ids.every((id) => {
-    if (!before.has(id) || !after.has(id)) return false;
-    const first = before.get(id);
-    const current = after.get(id);
-    return !!first && !!current && first.id === current.id && isDeepStrictEqual(first.workContext, current.workContext);
-  });
-}
-
 /** Request-scoped adapter over the Semantic list projection; no per-hit reads or alternate authority. */
 export function createNativeSuggestionWorkContextReader(input: {
   pool: Pool;
@@ -162,7 +151,9 @@ export function createNativeSuggestionWorkContextReader(input: {
         },
       };
 
-    const initial = await readListPresentationFacts(dependencies, subjectIds, { languages, workContext: true });
+    const visit = await prepareListPresentationFacts(dependencies, subjectIds, { languages, workContext: true });
+    const initial = await visit.finish();
+    if (!initial) throw new ProblemError('search_restart_required');
     const releaseAfterRead = await readCurrentRelease();
     if (!releaseAfterRead || releaseAfterRead.digest !== initialRelease.digest)
       throw new ProblemError('search_restart_required');
@@ -177,13 +168,9 @@ export function createNativeSuggestionWorkContextReader(input: {
       async isCurrent() {
         const releaseBeforeCheck = await readCurrentRelease();
         if (!releaseBeforeCheck || releaseBeforeCheck.digest !== initialRelease.digest) return false;
-        const current = await readListPresentationFacts(dependencies, subjectIds, { languages, workContext: true });
+        const current = await visit.finish();
         const releaseAfterCheck = await readCurrentRelease();
-        return (
-          !!releaseAfterCheck &&
-          releaseAfterCheck.digest === initialRelease.digest &&
-          sameProjection(subjectIds, initial, current)
-        );
+        return !!releaseAfterCheck && releaseAfterCheck.digest === initialRelease.digest && current !== null;
       },
     };
   };

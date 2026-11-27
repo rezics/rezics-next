@@ -11,7 +11,7 @@ import { activeRelease } from '../semantic/definitions.ts';
 import { searchSourcePublicationApplication } from './source-publication-application.ts';
 import { createWorkClient } from '../work/client.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import { readListPresentationFacts } from '../semantic/copy-work-application.ts';
+import { prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
 import {
   prepareViewerFacts,
   readViewerFacts,
@@ -106,8 +106,7 @@ export type DefaultDiscoverySearch = Readonly<{
 type SemanticDiscoveryHit = Extract<DiscoveryUnionHit, { summary: { kind: 'subject' } }>;
 type EnrichedDiscoveryPage = Readonly<{
   page: DiscoveryPage;
-  semanticOriginals: readonly string[];
-  semanticPresentation: Awaited<ReturnType<typeof readListPresentationFacts>>;
+  spaces: Awaited<ReturnType<typeof observeSearchSpaceEntries>>;
   figureIds: readonly string[];
   figures: Awaited<ReturnType<typeof readPublicFigureViews>>;
   viewer: Readonly<{ actor: AccountActor; prepared: PreparedViewerFacts }> | null;
@@ -144,7 +143,7 @@ async function enrichDiscoveryPage(
   const languages = context.languages ?? ['en'];
   const subjects = page.hits.filter((hit): hit is SemanticDiscoveryHit => hit.summary.kind === 'subject');
   const originals = subjects.map(({ key }) => key.id);
-  const presentation = await readListPresentationFacts(
+  const visit = await prepareListPresentationFacts(
     {
       pool: config.pool,
       coLocatedHomes: true,
@@ -156,11 +155,6 @@ async function enrichDiscoveryPage(
     originals,
     { languages, workContext: true },
   );
-  const facts = subjects.map((hit) => {
-    const value = presentation.get(hit.key.id);
-    if (!value) throw new SearchUnavailableError('Current Search facts are incomplete');
-    return { rowKey: viewerRowKey(hit), subjectId: hit.key.id, facts: structuredClone(value.facts) };
-  });
   const figureIds = [...new Set(subjects.filter(({ summary }) => summary.value.creativeWork).map(({ key }) => key.id))];
   let prepared: PreparedViewerFacts | undefined;
   let viewerActor: AccountActor | undefined;
@@ -178,7 +172,7 @@ async function enrichDiscoveryPage(
       prepared = await prepareViewerFacts(
         { pool: config.pool, access: config.access },
         viewerActor,
-        facts.map(({ rowKey, subjectId }) => ({ rowKey, subjectId }) satisfies ViewerFactInput),
+        subjects.map((hit) => ({ rowKey: viewerRowKey(hit), subjectId: hit.key.id }) satisfies ViewerFactInput),
         STANDARD_QUESTION_ID,
         context.deadline,
       );
@@ -204,13 +198,30 @@ async function enrichDiscoveryPage(
     for (const id of figureIds)
       if (!snapshot.figures.has(id)) throw new SearchUnavailableError('Current public figure is incomplete');
   }
+  const spaces = await observeSearchSpaceEntries({
+    page,
+    actor: context.actor,
+    deadline: context.deadline,
+    read: (ids) =>
+      readSpaceDiscoveryEntryBatch(config, context.actor, ids, context.deadline, config.spaceEntryActions),
+    follow:
+      config.spaceEntryFollow ??
+      spaceEntryFollowing((actor, targets, deadline) => readFollowDiscovery(config, actor, targets, deadline)),
+  });
+  const presentation = await visit.finish();
+  if (!presentation) throw new ProblemError('search_restart_required');
+  const facts = subjects.map((hit) => {
+    const value = presentation.get(hit.key.id);
+    if (!value) throw new SearchUnavailableError('Current Search facts are incomplete');
+    return { rowKey: viewerRowKey(hit), subjectId: hit.key.id, facts: structuredClone(value.facts) };
+  });
   const contexts = boundWorkContexts(subjects.map((hit) => presentation.get(hit.key.id)?.workContext));
   const byContext = new Map(subjects.map((hit, index) => [hit.key.id, contexts[index]]));
   const bySubject = new Map(subjects.map((hit, index) => [hit.key.id, facts[index]!]));
   return {
     page: {
-      ...page,
-      hits: page.hits.map((hit) => {
+      ...spaces.page,
+      hits: spaces.page.hits.map((hit) => {
         if (hit.summary.kind !== 'subject') return hit;
         const current = bySubject.get(hit.key.id);
         const workContext = byContext.get(hit.key.id);
@@ -239,8 +250,7 @@ async function enrichDiscoveryPage(
             })()
           : viewerFacts,
     },
-    semanticOriginals: originals,
-    semanticPresentation: presentation,
+    spaces,
     figureIds,
     figures: snapshot.figures,
     viewer: prepared && viewerActor ? { actor: viewerActor, prepared } : null,
@@ -606,30 +616,6 @@ export function createDefaultDiscoverySearch(
             ...context,
             descriptions: request.descriptions === true,
           });
-          const spaces = await observeSearchSpaceEntries({
-            page: enriched.page,
-            actor: context.actor,
-            deadline: context.deadline,
-            read: (ids) =>
-              readSpaceDiscoveryEntryBatch(config, context.actor, ids, context.deadline, config.spaceEntryActions),
-            follow:
-              config.spaceEntryFollow ??
-              spaceEntryFollowing((actor, targets, deadline) => readFollowDiscovery(config, actor, targets, deadline)),
-          });
-          const finalPresentation = await readListPresentationFacts(
-            {
-              pool: config.pool,
-              coLocatedHomes: true,
-              access: config.access,
-              actor: context.actor,
-              routeKey: config.routeKey,
-              deadline: context.deadline,
-            },
-            enriched.semanticOriginals,
-            { languages, workContext: true },
-          );
-          if (!isDeepStrictEqual(enriched.semanticPresentation, finalPresentation))
-            throw new ProblemError('search_restart_required');
           const finalFigures = enriched.figureIds.length
             ? await readDiscoveryFigures(config, enriched.figureIds, context.deadline)
             : enriched.figures;
@@ -672,8 +658,8 @@ export function createDefaultDiscoverySearch(
               : follows;
           // Recheck public Account context after private preparation without changing eligibility/counts.
           await revalidateAccounts(enriched.page, context);
-          if (!(await spaces.finish())) throw new ProblemError('search_restart_required');
-          const reviewedPage = await reviews.finish({ ...spaces.page, collectionFollows, accountFollows });
+          if (!(await enriched.spaces.finish())) throw new ProblemError('search_restart_required');
+          const reviewedPage = await reviews.finish({ ...enriched.page, collectionFollows, accountFollows });
           const viewerCurrent =
             !enriched.viewer ||
             (await viewerFactsCurrent(

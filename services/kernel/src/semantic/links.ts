@@ -1,3 +1,4 @@
+import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
@@ -873,6 +874,7 @@ export function linkProjection(pool: Pool): Relay {
       projectBatch(pool, {
         consumer: LINKS_CONSUMER,
         partition,
+        noEffects: linksUnaffected,
         apply: (envelopes) => applyLinkBatch(pool, envelopes),
       }),
   };

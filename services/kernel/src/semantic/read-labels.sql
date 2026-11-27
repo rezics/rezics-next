@@ -1,5 +1,5 @@
 WITH input AS NOT MATERIALIZED (
-  SELECT :partition_no::integer AS partition_no
+  SELECT :first_home::integer AS first_home, :last_home::integer AS last_home
 )
 SELECT s.subject_id::text AS id,
        COALESCE(labels.body, '{}'::jsonb) AS labels
@@ -8,8 +8,8 @@ JOIN LATERAL (
   SELECT subject_id FROM semantic.subject
   CROSS JOIN input
   WHERE route = requested.route AND subject_id = requested.id AND visibility = 'visible'
-    AND route >= input.partition_no * 16
-    AND route < (input.partition_no + 1) * 16
+    AND route >= input.first_home * 16
+    AND route < (input.last_home + 1) * 16
   LIMIT 1
 ) AS s ON true
 LEFT JOIN LATERAL (
@@ -21,8 +21,8 @@ LEFT JOIN LATERAL (
       CROSS JOIN input
       WHERE route = requested.route AND subject_id = requested.id
         AND kind = 'label' AND operation = 'assert'
-        AND route >= input.partition_no * 16
-        AND route < (input.partition_no + 1) * 16
+        AND route >= input.first_home * 16
+        AND route < (input.last_home + 1) * 16
       OFFSET 0
     ) scanned
     ORDER BY language, log_seq DESC

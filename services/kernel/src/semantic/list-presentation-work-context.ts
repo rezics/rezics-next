@@ -49,6 +49,16 @@ export function listWorkPlan(
   };
 }
 
+/** Reuse release-derived property selections throughout the original and final reads of one visit. */
+export function createListWorkPlanner(release: Release, digest: string, evidence: CopyWorkSearchEvidencePort) {
+  const resolver = createReleasedRelationDirectionResolver(release, digest);
+  const plans = new Map<string, WorkPlan | undefined>();
+  return (type: string) => {
+    if (!plans.has(type)) plans.set(type, listWorkPlan(release, type, evidence, resolver));
+    return plans.get(type);
+  };
+}
+
 /** Released selected outgoing credit properties. Credit search uses this list, never a role roster. */
 export function workCreditProperties(
   release: Release,
@@ -197,9 +207,9 @@ export function prepareListWorkContext(
   withheld: ReadonlySet<string>,
   evidence: CopyWorkSearchEvidencePort,
   languages?: readonly string[],
-  directionResolver?: ReleasedRelationDirectionResolver,
+  planForType = (id: string) => listWorkPlan(release, id, evidence),
 ): WorkDraft | undefined {
-  const plan = listWorkPlan(release, type, evidence, directionResolver);
+  const plan = planForType(type);
   if (!plan) return undefined;
   const sections = Object.fromEntries(
     (['creators', 'relations', 'dates'] as const).map((group) => {

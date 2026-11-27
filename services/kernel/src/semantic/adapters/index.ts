@@ -31,7 +31,7 @@ export { createSubjectScopeEvidence, type NativeScopeReader } from './scope-evid
 
 import { createCopyWorkDisclosureNativeReader } from '../copy-work-disclosure.ts';
 import { createNativeFacetPopulationSource } from '../facet-population.ts';
-import { readNativeListPresentationFacts } from '../list-presentation.ts';
+import { prepareNativeListPresentationFacts, readNativeListPresentationFacts } from '../list-presentation.ts';
 import { readNativeWorkReleaseCards } from '../work-release-cards.ts';
 import type { CopyWorkReaderPort, CopyWorkSearchEvidencePort } from '../copy-work-reader-port.ts';
 
@@ -43,6 +43,7 @@ export function createNativeSemanticCopyWorkReaderPort(searchEvidence: CopyWorkS
     readWorkReleaseCards: readNativeWorkReleaseCards,
     createFacetPopulationSource: createNativeFacetPopulationSource,
     readListPresentationFacts: readNativeListPresentationFacts,
+    prepareListPresentationFacts: prepareNativeListPresentationFacts,
   });
 }
 export { nativeReleasedDefinitions, type NativeReleasedDefinitions } from './released-definitions.ts';

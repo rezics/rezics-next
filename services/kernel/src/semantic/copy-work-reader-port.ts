@@ -99,6 +99,8 @@ export type CopyWorkListPresentationResult = Map<
   { id: string; facts: Record<string, CopyWorkListFact[]>; workContext?: CopyWorkWorkContext } | null
 >;
 
+export type CopyWorkListPresentationVisit = Readonly<{ finish(): Promise<CopyWorkListPresentationResult | null> }>;
+
 /** Search-owned hit formatting and admission. Semantic consumes only this structural evidence port. */
 export type CopyWorkSearchEvidencePort = Readonly<{
   validateHitOptions(request: { descriptions?: unknown; languages?: unknown; properties?: unknown }): {
@@ -263,4 +265,5 @@ export type CopyWorkReaderPort = Readonly<{
   readWorkReleaseCards(input: WorkReleaseCardsInput): Promise<WorkReleaseCards>;
   createFacetPopulationSource: FacetPopulationSourceFactory;
   readListPresentationFacts: CopyWorkListReader;
+  prepareListPresentationFacts(...args: Parameters<CopyWorkListReader>): Promise<CopyWorkListPresentationVisit>;
 }>;

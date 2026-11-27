@@ -8,6 +8,55 @@ import selectedCandidates from '../../src/semantic/slots-read-global-candidates.
 import hiddenCandidates from '../../src/semantic/slots-read-hidden.sql';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
+import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { readPartitions } from '../../src/partition/partition.ts';
+import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
+import { readLabels } from '../../src/semantic/public-subject-facts.ts';
+import labelsRead from '../../src/semantic/read-labels.sql';
+
+test('current visible labels share one exact same-node batch across homes while hidden and missing keys stay absent', async () => {
+  const f = await createListPresentationFixture();
+  try {
+    const book = await f.create('schema:Book', {}, { en: 'Original', ja: '原文' });
+    const film = await f.create('schema:Movie', {}, { fr: 'Film' });
+    const blank = (await ensureAccountAgent(f.pool, { account: f.accounts.reader, kind: 'person', name: null })).subject
+      .id;
+    const hidden = await f.create('schema:Person', {}, { en: 'Withheld' });
+    await f.hide(hidden);
+    const missing = newId((routeOf(book)! + 16) % 65536);
+    const ids = [book, film, missing, blank, hidden, book];
+    const homes = [...new Set(ids.map((id) => partitionOf(routeOf(id)!)))];
+    const trace = observeSql(f.pool);
+    try {
+      const read = (together: boolean) =>
+        withBoundedReadOnlyTransaction(f.pool, Date.now() + 5000, async (client) => {
+          const current = new Map((await readPartitions(client, homes)).map((row) => [row.partitionNo, row]));
+          return readLabels(client, ids, together ? current : undefined);
+        });
+      const result = await read(true);
+      const labelReads = () =>
+        trace.records.filter(
+          ({ statement }) => statement === labelsRead.sql || statement === labelsRead['~standard'].query.text,
+        );
+      expect(labelReads()).toHaveLength(1);
+      expect(result).toEqual(
+        new Map([
+          [book, { en: 'Original', ja: '原文' }],
+          [film, { fr: 'Film' }],
+          [blank, {}],
+        ]),
+      );
+      expect(await read(false)).toEqual(result);
+      expect(labelReads()).toHaveLength(1 + homes.length);
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await f.close();
+  }
+}, 180000);
+
 test('native released book film and recipe list facts come from actual adopted values in one original-keyed batch', async () => {
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {
