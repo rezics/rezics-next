@@ -57,6 +57,14 @@ Verification reports reached assertions, unavailable evidence and the first acti
 revision. Route product, fixture and runner defects to their owners. Preserve usable source and evidence on either
 side of a failure. The resident resolves genuine cross-owner decisions.
 
+A workaround can restore service but does not close a repair. Confirm the cause against the failing path, fix it
+at the owning boundary, and preserve the smallest reusable regression check in that owner’s repository module.
+The check must distinguish the failing behavior from the corrected behavior; reuse a matching baseline receipt
+instead of rerunning it. For a delivery or test-runner failure, fix the owning tool or procedure and verify the
+next comparable run, following the [incident method](efficiency.md#incident-method). Put any durable explanation
+in the existing owner contract, not just a task transcript. If cause, preventive change, or proof is missing,
+keep that part open with its owner and next decisive check. This is an acceptance rule, not a new premerge gate.
+
 ## Source batches
 
 Size work around a complete source increment that can be integrated independently. Scope tests and acceptance to
