@@ -189,3 +189,44 @@ All four additional in-load visibility probe creates failed, leaving visibility 
 During the sampled 18.55 s, births and active-index settlements ran at 4.80 and 4.47 Books/s.
 Foreground checkout and hold averaged 0.095 and 18.808 ms. Worker checkout and hold averaged
 5.735 and 10.878 ms. Of the 503s, 15,554 reported overload. All three latency gates failed.
+
+### Integrated Kernel with ordinary Worker at 150 arrivals per second
+
+Registered machine A restored 7,271 Subjects and the same ready physical index. The Kernel,
+Auth, packages and workload sources matched all 11,147 tracked input files in `cf64fd0f3bf`.
+The previous commit's Kernel could not restart against the existing Global grant installation.
+It exited on a duplicate installation marker before serving traffic. The integrated restart
+reused all four original installations and their grant counts. The native issuer provided
+220 actors. One HTTP process served the committed entry point with 32 normal permits and a
+40-connection foreground pool. The Worker pool had ten connections. PostgreSQL used 128 MB
+shared buffers, synchronous commit, fsync and full-page writes. The earlier four-process
+frozen run is a separate topology.
+
+All 144 raw-title preflight reads passed the independent order and evidence checks. The
+anonymous Detail bodies matched their complete frozen reference. k6 offered the 75/15/10
+mix for 20 seconds. It sent 3,001 arrivals and dropped none. The seven responses within
+100 ms were all Detail responses.
+
+| Operation | Offered | Correct in window | Correct/s | Successful p95 (ms) | Late correct | HTTP 503 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Detail | 2,251 | 1,189 | 59.45 | 992 | 52 | 1,010 |
+| Search | 450 | 11 | 0.55 | 1,995 | 13 | 426 |
+| Create | 300 | 63 | 3.15 | 1,421 | 2 | 235 |
+
+There were 1,263 correct completions in the window, 67 correct after the window, 1,671
+unavailable responses and zero wrong results. All 65 acknowledged load Books had distinct
+durable Subject IDs. Of the 426 failed Searches, 298 reported overload and 128 reported
+index readiness. The HTTP process's admission counters over 20.104 seconds recorded an
+average of 30.02 occupied normal permits and 148.78 ms wait per admitted normal stage.
+Foreground pool checkout averaged 0.327 ms and connection hold averaged 27.825 ms.
+Worker checkout and hold averaged 0.527 and 5.646 ms. Nine in-window PostgreSQL samples
+observed no blocked locks. These stage counts include nested operations.
+
+During load a separate acknowledged Book took 20,931 ms to appear in a correct search.
+The probe made 31 searches, including 29 unavailable responses and one successful empty
+result. The active-generation checkpoint census at 19.5 seconds showed 64 births and
+63 settlements. After drain it reached 67 of 67 across the observed cohort including probes.
+Checkpoint settlement and public search visibility are separate measurements. Three new
+post-load Books took 970/944/1,020 ms from ack to a successful ordinary search, and
+942/900/959 ms to a successful Discovery search. These small probe counts establish
+individual observations only.
