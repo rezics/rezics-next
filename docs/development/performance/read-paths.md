@@ -71,6 +71,26 @@ reference and one on the candidate. Mean HTTP PostgreSQL checkout was 0.124/0.13
 17.67/19.79 ms of connection hold time. This single pair fails the mixed-service gate. The linear
 comparison bound still holds.
 
+**Preparing repeated SQL on a physical connection.** Four list, slot, rating and review reads used the
+same SQL and parameters with per-connection statement names. In 144 alternating original-title reads per
+arm, SQL text sent to PostgreSQL fell from 1,517,831 to 706,463 bytes and title p95 from 52.81 to 48.20 ms.
+The 12 catalogue pages per arm had p95 of 375 and 440 ms. All 156 paired responses matched.
+
+On the frozen 7,271-Subject fixture at 350 offered requests/s, both arms matched 144 ordered Search
+responses and 144 full Detail digests. k6 dispatched 7,001 requests per arm for the 7,000 planned slots.
+The results below exclude late successes from correct throughput. The latency columns cover successful
+responses. The baseline also returned one HTTP 409. Neither arm returned a wrong result or missed a dispatch.
+
+| Variant | Correct/s | Successful p95 in ms, Detail / Search / Create | HTTP 503 | Late successes | Books committed / settled per second in sampled window |
+| --- | ---: | --- | ---: | ---: | --- |
+| Reference | 168.00 | 538 / 1,041 / 1,506 | 3,579 | 61 | 11.39 / 6.91 |
+| Four named statements | 161.30 | 593 / 1,201 / 1,610 | 3,717 | 58 | 10.23 / 6.72 |
+
+Mean foreground checkout/hold was 0.119/18.324 ms on the reference and 0.164/19.495 ms on the candidate.
+Two reference Books became visible during load, with a maximum observation of 5,496 ms. On the candidate
+one became visible in 2,338 ms and three additional probe creations failed. These windows support retaining
+the reference. Reducing SQL text transmission left the number of required native observations intact.
+
 **False restarts on broad signals.** A committed Discovery path compares partition position before comparing the
 matched subjects. A write to any selected home can invalidate proof even when no relevant data changed. If
 independent unrelated writes arrive as Poisson processes with rates `λ_i`, a proof window of duration `Δ` sees
