@@ -58,8 +58,12 @@ const baseEditorLabels = {
   documentError: 'This document could not be saved.',
 };
 
+const inlineScriptControlLabels = { superscript: 'Superscript', subscript: 'Subscript' };
+type InlineScriptControlLabels = { readonly [K in keyof typeof inlineScriptControlLabels]: string };
+
 export const richTextEditorLabels = {
   ...baseEditorLabels,
+  ...inlineScriptControlLabels,
   ...tableControlLabels,
   ...productControlLabels,
   ...behaviorControlLabels,
@@ -68,12 +72,18 @@ export const richTextEditorLabels = {
 };
 export type EditorCommandLabel =
   | keyof typeof baseEditorLabels
+  | keyof InlineScriptControlLabels
   | keyof BehaviorControlLabels
   | keyof FormattingControlLabels
   | keyof EditorMediaLabels;
 // New control labels remain optional for existing callers that supply a complete original label map.
 export type RichTextEditorLabels = { readonly [K in keyof typeof baseEditorLabels]: string } & Partial<
-  TableControlLabels & ProductControlLabels & BehaviorControlLabels & FormattingControlLabels & EditorMediaLabels
+  TableControlLabels &
+    ProductControlLabels &
+    BehaviorControlLabels &
+    FormattingControlLabels &
+    EditorMediaLabels &
+    InlineScriptControlLabels
 >;
 
 export function editorCommandLabel(labels: RichTextEditorLabels, key: EditorCommandLabel): string {

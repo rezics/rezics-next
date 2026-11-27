@@ -114,6 +114,8 @@ export const markAttributes: Record<string, Record<string, TSchema>> = {
   italic: {},
   underline: {},
   strike: {},
+  superscript: {},
+  subscript: {},
   code: {},
   spoiler: {},
   link: {
@@ -372,6 +374,16 @@ function createSchema(profile: DocumentProfile): Schema {
     italic: basicMarks.em,
     underline: { parseDOM: [{ tag: 'u' }], toDOM: () => ['u', 0] },
     strike: { parseDOM: [{ tag: 's' }], toDOM: () => ['s', 0] },
+    superscript: {
+      excludes: 'superscript subscript',
+      parseDOM: [{ tag: 'sup:not([data-footnote-reference])' }],
+      toDOM: () => ['sup', 0],
+    },
+    subscript: {
+      excludes: 'superscript subscript',
+      parseDOM: [{ tag: 'sub' }],
+      toDOM: () => ['sub', 0],
+    },
     code: basicMarks.code,
     spoiler: {
       parseDOM: [{ tag: 'span[data-spoiler]' }],

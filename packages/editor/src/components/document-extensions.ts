@@ -343,6 +343,14 @@ const mark = (name: string, tag: string, parse: ParseRule[] = tags(tag)) =>
     renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
   });
 
+const scriptMark = (name: 'superscript' | 'subscript', tag: 'sup' | 'sub', selector: string) =>
+  Mark.create({
+    name,
+    excludes: 'superscript subscript',
+    parseHTML: () => tags(selector),
+    renderHTML: () => [tag, 0],
+  });
+
 const Link = Mark.create({
   name: 'link',
   inclusive: false,
@@ -723,6 +731,8 @@ export const documentExtensions: Extensions = [
     { tag: 'del' },
     { style: 'text-decoration-line', getAttrs: (value) => (value.includes('line-through') ? {} : false) },
   ]),
+  scriptMark('superscript', 'sup', 'sup:not([data-footnote-reference])'),
+  scriptMark('subscript', 'sub', 'sub'),
   mark('code', 'code'),
   Mark.create({
     name: 'spoiler',

@@ -14,7 +14,19 @@ import { TooltipProvider } from '@rezics/ui/shadcn/tooltip';
 import type { Editor } from '@tiptap/core';
 import { AllSelection, TextSelection } from '@tiptap/pm/state';
 import { BubbleMenu } from '@tiptap/react/menus';
-import { Bold, ChevronDown, Code, Ellipsis, EyeOff, Italic, Link, Strikethrough, Underline } from 'lucide-react';
+import {
+  Bold,
+  ChevronDown,
+  Code,
+  Ellipsis,
+  EyeOff,
+  Italic,
+  Link,
+  Strikethrough,
+  Subscript,
+  Superscript,
+  Underline,
+} from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useCommandState, type EditorCommand } from './editor-commands.ts';
 import { editorCommandLabel, type RichTextEditorLabels } from './editor-labels.ts';
@@ -31,6 +43,8 @@ const markIcons = {
   link: Link,
   underline: Underline,
   strike: Strikethrough,
+  superscript: Superscript,
+  subscript: Subscript,
   code: Code,
   spoiler: EyeOff,
 };

@@ -79,6 +79,8 @@ export const markCommands: readonly EditorCommand[] = [
   mark('italic', 'italic'),
   mark('underline', 'underline'),
   mark('strike', 'strike'),
+  mark('superscript', 'superscript'),
+  mark('subscript', 'subscript'),
   mark('spoiler', 'spoiler'),
   mark('code', 'inlineCode'),
   {

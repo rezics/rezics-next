@@ -80,6 +80,8 @@ export const MarkCommands: Story = {
     for (const [name, mark] of [
       ['Strikethrough', 'strike'],
       ['Inline code', 'code'],
+      ['Superscript', 'superscript'],
+      ['Subscript', 'subscript'],
     ]) {
       await userEvent.click(toolbar.getByRole('button', { name: 'More formatting' }));
       const item = await screen.findByRole('menuitemcheckbox', { name });
@@ -89,6 +91,8 @@ export const MarkCommands: Story = {
         expect(checked(marks.latest.current)?.content?.[0]?.marks?.some((value) => value.type === mark)).toBe(true),
       );
     }
+    expect(checked(marks.latest.current)?.content?.[0]?.marks?.some((mark) => mark.type === 'superscript')).toBe(false);
+    expect(canvas.getByRole('textbox', { name: 'Post' }).querySelector('sub')).toHaveTextContent('Selected words');
     await userEvent.click(toolbar.getByRole('button', { name: 'More formatting' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Clear formatting' }));
     await waitFor(() => expect(checked(marks.latest.current)?.content?.[0]?.marks ?? []).toEqual([]));

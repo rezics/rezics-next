@@ -119,6 +119,24 @@ It does not represent every complex HTML ruby pairing. `textEmphasis` uses the
 shape, fill and position vocabulary from
 [CSS Text Decoration](https://www.w3.org/TR/css-text-decor-3/).
 
+`superscript` and `subscript` are attribute-free marks in both profiles. A single
+marked run cannot carry both; either can coexist with emphasis and language.
+The rich editor exposes them in More formatting and the command palette.
+Reference DOM import and the rich reader use semantic `<sup>`/`<sub>`; the
+reserved `<sup data-footnote-reference>` spelling still belongs to footnotes.
+Plain-text projection preserves the original characters. CommonMark and
+source-mode notation for scripts or LaTeX is not adopted here.
+
+Full LaTeX is a separate candidate: retain the exact TeX source in versioned inline and
+display nodes, with an explicit edit command and inert text fallback. A reader may derive
+accessible MathML from a pinned renderer, but must construct allowed elements rather than
+inject author or renderer strings as HTML. Keep macro state local to each formula, disable
+trusted commands and external loads, and verify source, expansion, nesting and output
+budgets. [KaTeX's options](https://katex.org/docs/options) expose MathML output and controls
+for trust, layout size and expansion; those controls do not replace the document's budgets.
+Errors and unsupported formulae retain their original text. Do not reinterpret dollar signs
+in ordinary prose or code as formulas.
+
 `documentParagraphs` returns ordered `{id, text}` leaf units, including image
 alt text, media captions, component fallbacks and footnote definitions.
 `documentText` writes footnote references as `[^label]`. Ruby annotation text is
@@ -169,7 +187,8 @@ Renderers treat documents as untrusted data: use text/attribute APIs, admit safe
 link and media URL schemes, and never execute extension payloads. Content
 validation does not grant authority to a resource reference.
 
-The `mention`, `footnoteReference` and `footnoteDefinition` nodes are additive,
+The `mention`, `footnoteReference` and `footnoteDefinition` nodes and the
+two script marks are additive,
 so existing snapshots keep their meaning and validity under `rezics-document-v1`.
 Profile changes that alter meaning or reject an existing valid snapshot require
 a new document version. Additional advanced payloads use versioned component
