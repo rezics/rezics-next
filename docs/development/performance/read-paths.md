@@ -237,3 +237,23 @@ The registered mixed workload uses its own frozen catalogue and independent body
 On the frozen service source, the existing Context-default suite passed on both readers. Both
 also failed the same two of six decision cases and thirteen of seventeen attribution cases.
 Those failures remain open. The two Global adoption and rejection cases passed on both readers.
+
+On registered host A, a fresh restore of the same 7,271 Subjects and search index ran the
+ordinary Worker, four HTTP processes and 350 mixed arrivals/s for 20 seconds. The reference
+window was recorded earlier on the same configuration. Each arm matched all 144 ordered Search
+preflights and 144 Detail preflights. Every successful Detail also had its complete body
+checked during traffic. Correct throughput counts only responses completed inside the window.
+
+| Classifier | Correct/s, Detail / Search / Create | Successful p95 in ms, Detail / Search / Create | Correct in <100 ms, Detail / Search / Create | HTTP 503 / late successes | Unique durable load Books |
+| --- | --- | --- | --- | --- | ---: |
+| Statement history | 149.65 / 20.35 / 13.00 | 471 / 932 / 1,495 | 305/5,251 · 0/1,050 · 0/700 | 3,280 / 61 | 271 |
+| Native display inputs | 127.70 / 15.85 / 8.70 | 662 / 1,316 / 1,506 | 132/5,250 · 0/1,050 · 0/700 | 3,891 / 64 | 186 |
+
+Each arm scheduled 7,000 requests. k6 dispatched one extra Detail on the reference.
+Both runs had zero missed arrivals, unfinished requests and wrong completed results.
+Sampled active Book births/settlements were 13.24/8.04 and 8.83/5.96 per second.
+The reference observed two in-load visibility probes within 6,468 ms and one failed creation.
+The candidate observed one within 2,251 ms and three failed creations. Mean HTTP database
+checkout/hold was 0.102/16.079 ms and 0.150/20.188 ms. Mean Worker checkout/hold was
+7.526/10.953 ms and 9.441/11.704 ms. WAL was 4.30 and 3.29 MiB/s. The candidate missed
+the foreground and active-index throughput gates and remains on its experiment branch.
