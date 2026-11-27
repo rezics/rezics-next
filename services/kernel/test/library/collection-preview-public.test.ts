@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { readCurrentSubjectSummaries } from '../../src/semantic/current-subject-summaries.ts';
+import { profileEntryRouteKey } from './support/profile-entry-fixture.ts';
 import { observeRetentionQueries } from './entry-retention-worker-runtime.ts';
 import {
   createCollectionPreviewFixture,
@@ -152,10 +154,14 @@ test('a changed native source during summary projection returns typed unavailabl
   await f.populate(collection.id, [subject]);
   let reading = false;
   let changed = false;
+  const readingSubject = Promise.withResolvers<void>();
+  // The concurrent HTTP writer has its own request and pool checkout.
+  const write = readingSubject.promise.then(() => f.append(collection.id, subject));
   await observeRetentionQueries(f.pool, async ({ sql }) => {
     if (!reading || changed || !/\bsemantic\.subject\b/i.test(sql)) return;
     changed = true;
-    await f.append(collection.id, subject);
+    readingSubject.resolve();
+    await write;
   });
   reading = true;
   let response: Response;
@@ -167,4 +173,38 @@ test('a changed native source during summary projection returns typed unavailabl
   expect(changed).toBe(true);
   expect(response.status).toBe(503);
   expect((await response.json()).code).toBe('dependency_unavailable');
+}, 120_000);
+
+test('current display reads a sparse original-key page in bounded state batches and rechecks disclosure', async () => {
+  const visible = await f.createSubject('game', 'Sparse visible member');
+  const hidden = await f.createSubject('game', 'Sparse hidden member');
+  await f.hide(hidden);
+  const missing = Array.from({ length: 98 }, (_, n) => {
+    const route = (n * 16).toString(16).padStart(4, '0');
+    return `00000000-0000-7000-8000-${route}00000000`;
+  });
+  const ids = [visible, ...missing, hidden];
+  let observing = true;
+  let stateReads = 0;
+  await observeRetentionQueries(f.pool, ({ sql }) => {
+    if (observing && sql.includes('FROM semantic.revision') && sql.includes('AS "securityRevision"')) stateReads++;
+  });
+  const current = await readCurrentSubjectSummaries(
+    {
+      pool: f.pool,
+      access: f.access,
+      actor: { kind: 'anonymous' },
+      routeKey: profileEntryRouteKey(f.workerEnv),
+      deadline: Date.now() + 30_000,
+    },
+    ids,
+  );
+  await current.verify();
+  observing = false;
+  expect([...current.summaries.keys()]).toEqual(ids);
+  expect(current.summaries.get(visible)?.id).toBe(visible);
+  expect([...current.summaries.values()].filter(Boolean)).toHaveLength(1);
+  expect(stateReads).toBe(3);
+  await f.hide(visible);
+  await expect(current.verify()).rejects.toThrow();
 }, 120_000);

@@ -257,6 +257,10 @@ export type SubjectSummaryBatchAuthorizer = (
   ids: readonly string[],
 ) => Promise<ReadonlyMap<string, boolean>>;
 
+export function canBatchSummaryDecisions({ access, work }: Pick<SummaryReaderDependencies, 'access' | 'work'>) {
+  return Boolean(access.prepareReadDecisions && !work && accessRoot(access) === access);
+}
+
 export async function prepareSummaryDecisions(deps: {
   access: Access;
   actor: Actor;
@@ -566,7 +570,7 @@ async function readSummaryBatch(
               { route: routeOf(id)!, id, eligibility: relatedReadEligibility({ route: routeOf(id)!, id }, batch) },
               { pool: deps.pool, deadline, ...(deps.work ? { work: deps.work } : {}) },
             ),
-          deps.access.prepareReadDecisions && !deps.work && accessRoot(deps.access) === deps.access
+          canBatchSummaryDecisions(deps)
             ? () => prepareSummaryDecisions({ pool: deps.pool, access: deps.access, actor: deps.actor, deadline })
             : undefined,
         )

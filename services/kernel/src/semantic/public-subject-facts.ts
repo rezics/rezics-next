@@ -108,7 +108,8 @@ export async function readSubjectPageStates(
   assertBatch(ids, 'A page-state batch accepts at most 256 ids');
   return listed(
     await readSubjectStatesStatement.run(client, {
-      partition_no: home,
+      first_home: home,
+      last_home: home,
       routes: ids.map((id) => routeOf(id)!),
       subject_ids: [...ids],
     }),

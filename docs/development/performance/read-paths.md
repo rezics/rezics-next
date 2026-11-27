@@ -141,3 +141,28 @@ relevant hide, deletion, role change, redirect, expiry and a previously absent c
 Require an unchanged page for the irrelevant case and the existing correct refusal or recomputation for the
 relevant case. Count touched keys, commands, remote round trips and foreground permit-time on the exercised branch;
 report fallback cohorts separately.
+
+## Current Subject summaries on Collection previews
+
+The current-summary reader validates the requested home owners on each observation. For active homes
+on one physical node, one statement seeks the exact routed original IDs. Other readable topologies
+keep individual home bounds. Moved and missing homes fail the read. The initial projection and final
+verification each prepare fresh authorization. Root Access can decide visible IDs together. Derived
+Access and metered callers keep their individual permission adapters.
+
+Four fresh mounted Kernel processes read clones of the same database in reference, candidate,
+candidate, reference order. The public Collection contained 18 distinct native Subjects, including
+15 subsequently hidden through the mounted API. Each process served 12 anonymous
+`GET /v1/collections?view=FULL&preview=3` requests for the same curator. All 48 response bodies had
+the same SHA-256 digest and the same three ordered, currently visible members. The client used the
+Kernel's HTTP handler in-process and consumed the full body.
+
+| Reader | Calls | Median SQL commands | Median latency (ms) | p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Per-home and per-original | 24 | 228 | 68.03 | 132.83 |
+| Colocated homes and bounded Access decisions | 24 | 78 | 26.24 | 85.75 |
+
+The table includes the first request to each process. Excluding those first requests gave 22 reads
+per arm and p95 79.84 and 35.61 ms respectively. Native regressions also covered 100 sparse original
+IDs, a later visibility change and a collection mutation during projection. The mixed workload has
+no Collection list requests.

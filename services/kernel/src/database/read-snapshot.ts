@@ -21,21 +21,26 @@ export async function partitionReadClient<T extends Pick<PoolClient, 'query'>>(
   return (await partitionReadClientObservation(client, partition)).client;
 }
 
-/** Batch only authoritative partition metadata; every returned logical binding
- * refers to the same real client. Missing/moved homes cannot look like empty facts.
- */
-export async function partitionReadClients<T extends Pick<PoolClient, 'query'>>(
-  client: T,
+/** Validate the actual partition rows on the caller's snapshot, including omitted and moved homes. */
+export async function readSnapshotPartitions(
+  client: Pick<PoolClient, 'query'>,
   partitions: readonly number[],
-): Promise<Map<number, T>> {
-  const requested = [...new Set(partitions)];
-  const states = new Map((await readPartitions(client, requested)).map((state) => [state.partitionNo, state]));
-  const clients = new Map<number, T>();
+): Promise<ReadonlyMap<number, Partition>> {
+  const requested = new Set(partitions);
+  const states = new Map((await readPartitions(client, [...requested])).map((state) => [state.partitionNo, state]));
   for (const partition of requested) {
     const state = states.get(partition);
     if (!state) throw new CommandUnavailableError('deadline', partition);
     if (state.writeState === 'moved') throw new CommandUnavailableError('moved', partition, state.movedTo);
-    clients.set(partition, client);
   }
-  return clients;
+  return states;
+}
+
+/** Every requested logical binding refers to the same real client. */
+export async function partitionReadClients<T extends Pick<PoolClient, 'query'>>(
+  client: T,
+  partitions: readonly number[],
+): Promise<Map<number, T>> {
+  await readSnapshotPartitions(client, partitions);
+  return new Map(partitions.map((partition) => [partition, client]));
 }

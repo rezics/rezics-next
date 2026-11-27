@@ -1,13 +1,19 @@
 import type { PoolClient } from 'pg';
 import { deadlineClient } from '../access/authenticate.ts';
-import { partitionReadClient } from '../database/read-snapshot.ts';
+import { partitionReadClient, readSnapshotPartitions } from '../database/read-snapshot.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { activeRelease } from './definition-release-read.ts';
 import { relatedReadEligibility } from './eligibility.ts';
 import { withReadTransaction } from './read.ts';
-import { readSubjectSummaries, type SubjectSummary, type SummaryReaderDependencies } from './summaries.ts';
+import {
+  canBatchSummaryDecisions,
+  prepareSummaryDecisions,
+  readSubjectSummaries,
+  type SubjectSummary,
+  type SummaryReaderDependencies,
+} from './summaries.ts';
 import statesRead from './subject-summary-states.sql';
 
 type State = Awaited<ReturnType<typeof statesRead.run>>[number];
@@ -35,9 +41,25 @@ export async function readCurrentSubjectSummaries(
   };
   const read = async (client: Pick<PoolClient, 'query'>, keys: readonly string[]) => {
     const result = new Map<string, State>();
-    for (const [partition, batch] of groups(keys)) {
-      const rows = await statesRead.run(await partitionReadClient(client, partition), {
-        partition_no: partition,
+    const byHome = groups(keys);
+    const homes = [...byHome.keys()];
+    if (!homes.length) return result;
+    let batches = homes.map((home) => ({ first: home, last: home, ids: byHome.get(home)! }));
+    if (homes.length === 1) await partitionReadClient(client, homes[0]!);
+    else {
+      const owners = await readSnapshotPartitions(client, homes);
+      const node = owners.get(homes[0]!)!.node;
+      if (
+        [...owners.values()].every(
+          (owner) => owner.node === node && owner.writeState === 'active' && owner.movedTo === null,
+        )
+      )
+        batches = [{ first: Math.min(...homes), last: Math.max(...homes), ids: [...byHome.values()].flat() }];
+    }
+    for (const { first, last, ids: batch } of batches) {
+      const rows = await statesRead.run(client, {
+        first_home: first,
+        last_home: last,
         routes: batch.map((id) => routeOf(id)!),
         subject_ids: batch,
       });
@@ -68,6 +90,7 @@ export async function readCurrentSubjectSummaries(
     ]),
   ];
   const prepare = async () => {
+    if (keys.length > 1 && canBatchSummaryDecisions(deps)) return prepareSummaryDecisions(deps);
     const checks = new Map<string, Awaited<ReturnType<typeof accessCheck>>>();
     // Preparation holds no foreign read checkout. The real Actor is preserved by reference.
     for (const id of keys) {
@@ -87,24 +110,29 @@ export async function readCurrentSubjectSummaries(
         ),
       );
     }
-    return checks;
+    return async (client: Pick<PoolClient, 'query'>, visible: readonly string[]) => {
+      const allowed = new Map<string, boolean>();
+      for (const id of visible) allowed.set(id, await checks.get(id)!(client));
+      return allowed;
+    };
   };
   const checkCurrent = async () => {
-    const checks = await prepare();
+    const decide = await prepare();
     return withReadTransaction(
       deps.pool,
       async (connection) => {
         // A new wrapper also prevents reuse of eligibility's client-local snapshot cache.
         const client = deadlineClient({ query: connection.query.bind(connection) }, deps.deadline);
         const current = await read(client, keys);
-        const allowed = new Set<string>();
+        const visible: string[] = [];
         for (const id of keys) {
           const before = observed.get(id),
             now = current.get(id);
           if (JSON.stringify(before) !== JSON.stringify(now)) throw new ProblemError('dependency_unavailable');
-          if (now?.visibility === 'visible' && (await checks.get(id)!(client))) allowed.add(id);
+          if (now?.visibility === 'visible') visible.push(id);
         }
-        return allowed;
+        const allowed = await decide(client, visible);
+        return new Set(visible.filter((id) => allowed.get(id) === true));
       },
       deps.deadline,
     );
