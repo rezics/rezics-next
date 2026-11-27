@@ -610,3 +610,29 @@ expectations differed on both readers: invalid selection returned 404 instead of
 Community Context view returned 404 instead of 200. The 216 paired anonymous HTTP bodies and
 native slot suite exercise separate surfaces. Registered-machine Detail uses its own full-body
 reference.
+
+### Concurrent first pages of one published Discovery query
+
+Two requests for the same query used one mutable registration to hold their unfinished work.
+Pausing the first real HTTP request immediately before its OpenSearch PIT opened, serving a
+second identical request, and resuming the first produced an HTTP 503 on the original. The
+result was repeatable with a forwarding HTTP proxy on the 7,271-Subject restore. Both arms
+opened two physical PITs. Published Discovery first pages now use the existing recoverable
+per-request PIT claims. Adoption checks the exact original coverage, registration, physical
+target and incarnation. Each request retains its own observation and signed continuation.
+
+With the same inputs, both first pages and both continuations matched the independent order.
+A separate process-death check killed the service after a different original PIT was retained
+and before its Source adoption. A restarted process using a different target prefix left the
+original untouched. After expiry, the owning prefix removed the claim, aborted its source,
+closed its observation and released its PIT. The live sibling cursor continued at the correct
+position. The release-fixture suite also exposed a Bangumi bulk-import setup failure before
+it reached Search. The mounted HTTP regression runs directly on a populated native stack.
+See [the physical-overlap check](../../../scripts/performance/discovery-pit-overlap.ts).
+
+Each serial run issued the 72 original titles twice. The prior source passed 144/144 with
+11,946 PostgreSQL statements and 1,448 client-backend WAL syncs on the second pass. The two
+candidate runs passed 143/144 and 144/144. Their second passes issued 10,640/10,650 statements
+and 1,269/1,295 syncs. One page spent 1,855 ms at its seal and returned HTTP 503 at 2,018 ms.
+The two candidate second-pass successful p95s were 438 and 308 ms, compared with 367 ms on
+the prior source. All successful pages passed full rank and current expected-hit evidence.

@@ -230,3 +230,32 @@ Checkpoint settlement and public search visibility are separate measurements. Th
 post-load Books took 970/944/1,020 ms from ack to a successful ordinary search, and
 942/900/959 ms to a successful Discovery search. These small probe counts establish
 individual observations only.
+
+### Per-request ownership on the same 150/s workload
+
+The second run used the serving source in `29f78b7e59d` on registered A with the preceding
+snapshot, issuer, process count, PG and admission limits, ordinary Worker, and durability
+settings. All 11,147 transferred inputs matched the candidate revision. The complete Detail
+digests and both passes of all 72 original-title Search preflights passed before load.
+
+| Operation | Offered | Correct in window, before / after | Correct/s, before / after | Successful p95 in ms, before / after | HTTP 503, before / after |
+| --- | ---: | --- | --- | --- | --- |
+| Detail | 2,251 | 1,189 / 1,208 | 59.45 / 60.40 | 992 / 1,068 | 1,010 / 996 |
+| Search | 450 | 11 / 91 | 0.55 / 4.55 | 1,995 / 1,989 | 426 / 346 |
+| Create | 300 | 63 / 84 | 3.15 / 4.20 | 1,421 / 1,439 | 235 / 212 |
+
+The candidate dispatched all 3,001 arrivals. It completed 1,383 correctly in the 20-second
+window (69.15/s), with 64 late successes, 1,554 HTTP 503s and zero wrong results. PostgreSQL
+contained 88 distinct acknowledged load Books. Seventeen Detail arrivals met the 100 ms
+budget. No Search or Create did. Search readiness failures fell from 128 to 53 and overload
+responses from 298 to 293. These are single windows for each source.
+
+Using the nearest pool samples to the two window boundaries in both runs, mean normal
+admission wait was 153.0/146.6 ms. Foreground PostgreSQL checkout was 0.324/0.140 ms and hold
+was 28.03/28.32 ms. Worker checkout was 0.523/1.008 ms and hold was 5.61/5.50 ms. The normal
+stage occupied 31.32/31.25 of 32 permits on average. At 19.7 s the active generation reported
+85 settlements for 86 births in the candidate run and reached 90/90 after drain. Its in-load
+probe waited 20,883 ms for public visibility and received 17 unavailable responses before the
+first successful Search. Three post-load Books appeared in ordinary Search after 938, 1,029 and
+1,055 ms, and in Discovery after 904, 941 and 1,047 ms. The original 1,000/s acceptance and
+the individual 100 ms targets remain open.

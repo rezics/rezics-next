@@ -34,8 +34,13 @@ WITH input(bootstrap,registration,observation,now_ms,previous_work,adopted_work,
     AND o.state='open' AND o.expires_at>i.now_ms AND o.consumer_work IS NULL AND o.queried=i.queried AND o.covered=i.covered
     AND (EXISTS (SELECT FROM semantic.definition_release WHERE route=0 AND digest=i.digest)
       OR EXISTS (SELECT FROM semantic.release_composite WHERE digest=i.digest))
-    AND EXISTS (SELECT FROM semantic.public_filter_published_coverage(i.physical_target,i.incarnation,i.read_definition,b.coverage_publication,i.text_keys) population
-                WHERE population.generation>=b.coverage_generation)
+    AND CASE WHEN i.physical_target ~ 'discovery-g[1-9][0-9]*$' THEN EXISTS (
+      SELECT FROM semantic.public_filter_mixed_coverage(i.physical_target,i.incarnation,i.read_definition,b.coverage_publication,i.search_consumer) population
+      WHERE population.generation>=b.coverage_generation)
+    ELSE EXISTS (
+      SELECT FROM semantic.public_filter_published_coverage(i.physical_target,i.incarnation,i.read_definition,b.coverage_publication,i.text_keys) population
+      WHERE population.generation>=b.coverage_generation)
+    END
   FOR UPDATE OF c,b,o
 ), adopted AS (
   UPDATE semantic.public_filter_bootstrap b SET state='adopted',queried=r.observation FROM retained r

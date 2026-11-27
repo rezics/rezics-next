@@ -2872,13 +2872,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const servingSubject = !publication && !config.discoveryTarget && work.bootstrap.coveragePublication !== undefined;
     // A mixed page transfers the adopted PIT directly from its original registration.
     // Both the first delivery and recovery use the same guarded handoff.
-    const transferDiscoveryPit =
+    const servingDiscovery =
       page &&
       config.discoveryTarget &&
       !publication &&
       config.discoveryPreparation !== 'repair' &&
-      !work.independentPit &&
       q.snapshot.kind === 'pit';
+    const transferDiscoveryPit = servingDiscovery && !work.independentPit;
     if (!work.adopted && !publication) {
       // Native adopt joins the exact PIT and performs the Source CAS. The
       // Book capture has already recovered the cut before opening that PIT.
@@ -2890,11 +2890,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (recovered.status !== 'begun' && recovered.status !== 'adopted') return m.unavailable('source_pending');
       if (!isDeepStrictEqual(retainedBootstrap(recovered.bootstrap), work.bootstrap))
         return m.unavailable('observation_lost');
-      if (freshPit?.transfer && work.independentPit && page && servingSubject && recovered.status === 'begun') {
+      if (
+        freshPit?.transfer &&
+        work.independentPit &&
+        page &&
+        (servingSubject || (servingDiscovery && work.bootstrap.coveragePublication !== undefined)) &&
+        recovered.status === 'begun'
+      ) {
         const moved = m.take(await freshPit.transfer(q, encoded, boundedWork({ ...work, adopted: true })));
         if (!('transferred' in moved) || !moved.transferred) return m.unavailable('source_pending');
         m.cost.frontierWrites += 2;
-        page.bookCut = { definition: recovered.bootstrap.definition, covered: recovered.bootstrap.covered };
+        if (servingSubject)
+          page.bookCut = { definition: recovered.bootstrap.definition, covered: recovered.bootstrap.covered };
         markUnpublishedIndependentPit(q);
         return { status: 'captured', queried: q, repair: job, cost: m.cost };
       }
@@ -3349,10 +3356,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                     config.discoveryPreparation === 'enrollment'
                       ? ('reconcile' as const)
                       : page &&
-                          !config.discoveryTarget &&
                           snapshot === 'pit' &&
-                          !('representation' in canonical) &&
-                          (rankedBookCapture(canonical) || isNameOrderedTypeCapture(canonical))
+                          ('representation' in canonical
+                            ? config.discoveryTarget && config.discoveryPreparation !== 'repair'
+                            : !config.discoveryTarget &&
+                              (rankedBookCapture(canonical) || isNameOrderedTypeCapture(canonical)))
                         ? ('independent-pit' as const)
                         : (true as const),
                 }
@@ -3408,7 +3416,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       };
       if (work.independentPit) unpublished = { registration: registration.id, bootstrap: work.bootstrap.id };
       const fresh =
-        page && !publication && !config.discoveryTarget && native?.status === 'begun' ? native.freshPit : undefined;
+        page && !publication && native?.status === 'begun' && (!config.discoveryTarget || native.freshPit?.independent)
+          ? native.freshPit
+          : undefined;
       // The persisted new claim proves no PIT was dispatched. Only the original opener
       // may install its first work and acquire physical dispatch in one transition.
       const initializeAtOpen = fresh?.independent === true && !m.enrollmentOnly;

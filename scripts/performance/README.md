@@ -107,3 +107,14 @@ language preference. Set `PUBLIC_READ_RATE`, `PUBLIC_READ_SECONDS` and `PUBLIC_R
 Each journey must return its expected content. Every request class must stay under `PUBLIC_READ_P95_MS`
 (default 100 ms), with zero dropped iterations. The valid-journey latency measures complete, correct results and includes both calls
 for pagination, which has twice the single-request budget.
+
+## Overlapping published Search pages
+
+On an isolated, ready native Kernel database and index, run
+`bun scripts/performance/discovery-pit-overlap.ts REFERENCE.json` with the ordinary server
+environment. The command starts a loopback Kernel and a forwarding OpenSearch proxy. Supply
+the physical Discovery index, raw query and language order as `physicalTarget`, `text` and
+`languages`. Supply the page `limit`, the exact `total` (more than one page), and `keys` for
+the first two pages in independent rank order. Each key is an array containing owner, kind,
+numeric route and ID. The test holds the first physical PIT opening while an identical request
+completes, then follows both returned cursors and checks their orders.

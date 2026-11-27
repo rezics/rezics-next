@@ -1,4 +1,3 @@
-import { pageControls } from '../../src/search/book-page-controls.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { drainReleasedPublicationPit } from '../../src/search/publication-proof-copy.ts';
 import { pageControls } from '../../src/search/book-page-controls.ts';

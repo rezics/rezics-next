@@ -3403,10 +3403,17 @@ export function createNativePublicFilterSourceBinding(
           );
           if (covered.rowCount) throw new BindingError('owner_unavailable');
         }
-        const coverage = mixed
-          ? 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$10)'
-          : 'semantic.public_filter_published_coverage($1,$2,$3,NULL,$4::text[])';
         const bookList = !mixed && snapshot === 'pit' && 'bookTypeList' in capture && capture.bookTypeList === true;
+        const independent =
+          usePublishedCoverage === 'independent-pit' &&
+          snapshot === 'pit' &&
+          !bookList &&
+          (!mixed || registration.registeredDefinition !== undefined);
+        const coverage = mixed
+          ? independent
+            ? 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12)'
+            : 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$10)'
+          : 'semantic.public_filter_published_coverage($1,$2,$3,NULL,$4::text[])';
         const withdrawals = bookList
           ? `(SELECT proof.book_withdrawals FROM (
                 SELECT cut.book_withdrawals FROM semantic.public_filter_bootstrap cut
@@ -3419,7 +3426,6 @@ export function createNativePublicFilterSourceBinding(
                   OR s.security_revision::text IS DISTINCT FROM w->>'revision'
               ))`
           : 'NULL::jsonb';
-        const independent = usePublishedCoverage === 'independent-pit' && !mixed && !bookList && snapshot === 'pit';
         const newId = randomUUID();
         const attachedCut = async (id: string, row?: CutWitness) => {
           const locator = '0:' + id;
@@ -3429,7 +3435,13 @@ export function createNativePublicFilterSourceBinding(
           const bootstrap = cut.bootstrap;
           // A conflict can return an earlier begun cut with an uncertain PIT.
           // Only the UUID inserted by THIS invocation may take the fresh path.
-          if (mixed || snapshot !== 'pit' || id !== newId || cut.row.state !== 'begun' || cut.row.queried !== null)
+          if (
+            (mixed && !independent) ||
+            snapshot !== 'pit' ||
+            id !== newId ||
+            cut.row.state !== 'begun' ||
+            cut.row.queried !== null
+          )
             return { status: 'begun' as const, bootstrap, cost };
           freeze(bootstrap);
           const definitionPayload = registration.registeredDefinition;
@@ -3445,7 +3457,7 @@ export function createNativePublicFilterSourceBinding(
               // The new UUID belongs to this invocation. Validate the current population and the
               // stored bytes from both owners before handing this exact physical receipt to its page.
               const result = await store.query({
-                name: 'semantic_fresh_ranked_pit_handoff_v2',
+                name: 'semantic_fresh_serving_pit_handoff_v3',
                 text: handoffServingPit,
                 values: [
                   id,
@@ -3706,7 +3718,9 @@ export function createNativePublicFilterSourceBinding(
         } else {
           const statement = {
             name: independent
-              ? 'semantic_attach_request_pit_v2'
+              ? mixed
+                ? 'semantic_attach_mixed_request_pit_v1'
+                : 'semantic_attach_request_pit_v3'
               : mixed
                 ? 'semantic_attach_mixed_coverage_v1'
                 : bookList
@@ -3739,7 +3753,7 @@ export function createNativePublicFilterSourceBinding(
                      encode(sha256(convert_to(book_withdrawals::text,'UTF8')),'hex') AS withdrawal_digest
              ), claimed AS (
                INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
-               SELECT 0,$10,bootstrap,$11,regexp_replace($1,'subjects-g[1-9][0-9]*$',''),$11 FROM attached
+               SELECT 0,$10,bootstrap,$11,regexp_replace($1,'(subjects|discovery)-g[1-9][0-9]*$',''),$11 FROM attached
                RETURNING bootstrap
              ) SELECT b.* FROM attached b JOIN claimed USING(bootstrap)`
                : '::text'
@@ -3754,11 +3768,8 @@ export function createNativePublicFilterSourceBinding(
               encode(consumer),
               snapshot,
               resolved.definition.source.epoch,
-              ...(independent
-                ? [registration.registration.id, deadline]
-                : mixed
-                  ? [ports.search.encodeConsumer(consumer)]
-                  : []),
+              ...(independent ? [registration.registration.id, deadline] : []),
+              ...(mixed ? [ports.search.encodeConsumer(consumer)] : []),
             ],
           };
           if (independent) {
@@ -5968,8 +5979,7 @@ export function createNativePublicFilterSourceBinding(
     if ('bootstrap' in result && result.bootstrap.id !== input.bootstrap)
       return fail('observation_lost', retained.cost);
     // A previously sealed cut returned above. This turn completed an enrollment batch.
-    if (result.status === 'begun')
-      return { ...result, enrollmentAdvanced: true, cost: retained.cost };
+    if (result.status === 'begun') return { ...result, enrollmentAdvanced: true, cost: retained.cost };
     return { ...result, cost: retained.cost };
   });
   nativePublicationCompletions.set(bootstrapBinding, async (request, context, spent) => {

@@ -3149,7 +3149,7 @@ export async function drainExpiredServingPits(
          LEFT JOIN search.public_filter_observation o ON (o.partition_no,o.registration,o.observation)=
            (c.partition_no,c.registration,c.partition_no::text||':'||c.bootstrap::text)
          WHERE c.deadline<=$2 AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL AND b.publication_job IS NULL
-           AND regexp_replace(r.physical_target,'subjects-g[1-9][0-9]*$','')=c.target_prefix
+           AND regexp_replace(r.physical_target,'(subjects|discovery)-g[1-9][0-9]*$','')=c.target_prefix
            AND ((c.state IN ('new','opening') AND b.state IN ('begun','aborting') AND b.queried IS NULL AND o.observation IS NULL)
              OR (c.state IN ('retained','handed','closing') AND o.state='closed'
                AND (o.consumer_work IS NULL OR o.consumer_bootstrap=o.observation)
@@ -3259,7 +3259,7 @@ export async function retireServingPitClaim(
           (c.partition_no,c.registration,c.partition_no::text||':'||c.bootstrap::text)
        WHERE (c.partition_no,c.bootstrap)=($1,$2) AND c.target_prefix=$3 AND ($4::text IS NULL OR c.registration=$4)
          AND c.state<>'uncertain' AND (c.deadline<=$5 OR ($4::text IS NOT NULL AND NOT $6::boolean)) AND (NOT $6 OR c.retry_after<=$5)
-         AND regexp_replace(r.physical_target,'subjects-g[1-9][0-9]*$','')=c.target_prefix
+         AND regexp_replace(r.physical_target,'(subjects|discovery)-g[1-9][0-9]*$','')=c.target_prefix
          AND b.state IN ('begun','adopted','aborting') AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL
          AND b.publication_job IS NULL AND (b.queried IS NULL OR b.queried='0:'||b.bootstrap::text)
          AND (o.consumer_work IS NULL OR (c.state IN ('handed','closing') AND o.consumer_bootstrap='0:'||c.bootstrap::text))
@@ -3312,7 +3312,8 @@ export async function retireServingPitClaim(
     if (
       q.snapshot.kind !== 'pit' ||
       q.snapshot.observation !== '0:' + claim.bootstrap ||
-      !q.consumer.physicalTarget.startsWith(prefix + 'subjects-g')
+      !q.consumer.physicalTarget.startsWith(prefix) ||
+      !/^(subjects|discovery)-g[1-9][0-9]*$/.test(q.consumer.physicalTarget.slice(prefix.length))
     )
       throw new Failure('binding_mismatch');
     return { q, ids, registration: claim.registration as string };
