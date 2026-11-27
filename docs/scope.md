@@ -21,6 +21,20 @@ released portions of a mixed system retain their own scope. Opening a gate requi
    Target two hours from the start of this closeout. Data import, seeding, and browser review and its fixes belong
    to the preceding phases.
 
+## Zone and Realm directories
+
+The maintainer retired the combined Explore example from active product development. Keep the
+[historical prototype](research/zone-explore.md) and its review evidence, but do not expand,
+qualify or promote it. This does not retire the book catalogue, ordinary Zone pages and back
+navigation, Realm community pages, or the shared search entry point.
+
+Build two independent browse destinations with owner-provided data: a **Zone directory** for
+discoverable published Zones, and a **Realm directory** for discoverable Realm communities.
+Reuse each owner's native visibility and continuation, and use the common Web shell, components
+and localization. A directory entry confers no membership or source access. The Zone directory
+does not mount closed Zone sources. Do not combine the inventories, duplicate a search box,
+or use fictional review entries as live data. Scope and release admission remain separate.
+
 ## Public systems
 
 | System                                                                                    | Owner                                                                | First public scope                                                                                                                                                                                                                                                                                                                                                                                                                                        |
