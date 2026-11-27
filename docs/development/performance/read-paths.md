@@ -209,3 +209,31 @@ Ordinary gated requests check the opening at their request time in one standalon
 On one freshly migrated database, 28 alternating pairs of authorized HTTP requests to the installed management route returned byte-identical full pages containing 18 groups. The number of temporal opening statements fell from 18 to one. Median/p95 elapsed time was 20.06/30.20 ms before and 11.39/22.26 ms after. The control failed the one-statement regression and the candidate passed. Temporal boundaries, concurrent grant withdrawal, private-beta handling and signed keysets retain their owner checks.
 
 A separate paired run of the ordinary gate change compared 144 ranked responses to 72 unmodified catalogue titles and 12 catalogue lists of width 6, 20 or 50. All ordered result and continuation checks matched. SQL commands on the original titles fell from 12,761 to 12,473. Their sequential p95 was 51.32/51.64 ms. In the smaller width cohort p95 was 350.92/484.89 ms. These runs do not establish mixed-load throughput for the gate change.
+
+## Global statement display on Subject Detail
+
+A proposed statement can create a slot expansion marker before it contributes anything to
+Global display. The original Detail read treated any statement history as a reason to resolve
+the release's declared properties. On 72 unmodified titles, all 72 Subjects had statement
+history and imported term provenance. Of these, 63 had no compact assertion, Global adoption
+or current Global rejection. Nine had a Global adoption. Three had current Global links.
+
+Candidate `600acf3b433` seeks compact assertions, Global adoption, current Global rejection,
+private statement disclosure and the existing relation evidence on the original snapshot.
+A positive input hands the Subject to the ordinary resolver, which retains compact values,
+deprecated rejections, authorizations, source checks and Context selection. A mounted native
+regression first creates an unselected proposal, then rejects it and reads its deprecated
+value. It also reads a separate compact assertion. The candidate passed all 19 assertions.
+The original classifier failed the expansion-only check. The committed service and test
+also passed in a clean export of the candidate branch.
+
+Eight alternating passes over the same 72 originals compared public Detail bodies byte for
+byte to the independently captured local reference, using `zh-Hant,en`. All 576 pairs matched.
+The reference and candidate issued 14,281 and 13,273 SQL commands. Mean request time fell from
+7.13 to 6.24 ms, median from 6.16 to 5.04 ms, and p95 rose from 10.96 to 11.79 ms. Candidate
+latency was lower in 465 pairs. These numbers use sequential mounted HTTP and the local catalogue.
+The registered mixed workload uses its own frozen catalogue and independent body digests.
+
+On the frozen service source, the existing Context-default suite passed on both readers. Both
+also failed the same two of six decision cases and thirteen of seventeen attribution cases.
+Those failures remain open. The two Global adoption and rejection cases passed on both readers.
