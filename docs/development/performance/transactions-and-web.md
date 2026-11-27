@@ -41,6 +41,13 @@ updating the Subject and the candidate first waited inserting its revision. Both
 release and persisted the requested label. The isolated lock shortcut failed to remove the user-visible
 wait and was rejected.
 
+Another isolated candidate read current-transaction erasure provenance in the same native statement as the
+role list. Four blocks in reference/candidate/candidate/reference order created 48 Books. The recorded
+locator and source membership counts matched by role and store for each input, and all four sampled
+idempotent replays returned the original Subject. Median deferred-constraint time was 3.82/3.75 ms and
+p95 was 7.99/8.00 ms. Median self time of the targeted role function was 2.12 ms in each arm. The smaller
+statement count did not justify adopting the candidate or running a mixed-load qualification.
+
 ## A read path with synchronous write boundaries
 
 Retained Home Discovery uses opening and closing durable work. In 11 warm labelled traces the two synchronous
