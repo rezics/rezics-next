@@ -13,6 +13,15 @@ first public Zone resource, lifecycle and page-read contract under [scope](scope
 The eight `packages/definitions/presentation/*/zone.json` starters are inert input data. They instantiate
 nothing until a person submits a create command; subsequent definition releases never rewrite a Zone.
 
+The [Static Reading Room review](https://storybook.rezics.com/?path=/story/pages-community-zones-static-reading-room--directory)
+contains eight fictional source-free editions and a routed review directory. This is not a production Zone
+roster, does not open TypeList, and does not read a live catalogue. The exact published review revision
+`d738b1f355e` passed 17 source-free document checks (130 assertions) and visual review of the directory
+and eight landing pages at desktop and phone widths (18 initial views, no horizontal overflow).
+All eight directory links opened and returned; the Book guide round trip was also exercised. The published
+English directory was opened after deployment. The Storybook locale control did not change the nested
+route from English in this build; no translated or production Zone journey was qualified by this review.
+
 [Filtered lists](filtered-lists.md) owns complete indexed observations, current disclosure, direct/prepared plans,
 freshness, canonical identity and cost. [Zone membership](zone-membership.md) owns source composition obligations.
 The resource substrate, independent static configured-page reader, native-owner page composition and mounted
