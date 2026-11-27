@@ -374,6 +374,26 @@ request gives 422 `idempotency_conflict`. Revoked or suspended replay is denied 
 resource/page changes, owner grants, receipt, write basis and outbox in ONE command partition; no source
 owner's rows are mutated. Error paths leave no new revision, receipt or event.
 
+## Public directory
+
+`GET /v1/zones/directory?limit=&cursor=` supplies the public `/zones` Web index. It applies the
+anonymous `zone:read` decision, requires current public visibility and a readable name, and lists
+Zones whose current home document can be opened without a source read. Deleted, unlisted, private
+and withheld homes are excluded. The closed response is `{ zones: [{ id, labels, primaryLanguage? }], next }`.
+Label redaction and primary-language omission or withholding follow the native Zone shell. Web uses
+the existing Zone name selection and links directly to the native Zone home.
+
+The owner seeks a partial public index in ascending Zone ID order. A page examines at most the
+requested limit of candidates (default 12, maximum 24) plus one lookahead. It may return an empty
+batch with a continuation. The sealed cursor binds the operation, limit and ordering version.
+It advances past the last examined ID, including a candidate that no longer qualifies. Replays over
+unchanged data are stable. Continuations read current authority, so a withdrawal applies immediately
+and a newly discoverable ID behind the cursor appears on a new walk. Malformed or rebound tokens
+return `400 invalid_cursor`; incompatible ordering versions return `409 stale_cursor`.
+Directory reads are read-only and non-cacheable. The seek is logarithmic in indexed Zones, with
+bounded current head, owner Access and home-plan work per candidate. The directory never executes
+the planned reads or grants access to a Zone or its sources.
+
 ## Shared page response and no-leak reads
 
 ### Web configuration interface
