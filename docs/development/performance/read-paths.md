@@ -57,6 +57,20 @@ all 72 original title searches and six 6-, 20- and 50-result catalogue pages. Th
 51 checks. These timings came from alternating sequential requests with counters enabled. They do not establish
 mixed-load capacity.
 
+In a registered A comparison, each arm restored the same 7,271-Subject snapshot and ran the ordinary worker,
+four HTTP processes and the same 20-second open-loop mix at 350 arrivals/s. Only the candidate-position
+loop changed. Both arms matched all 144 ordered preflights and 144 complete Detail digests. Reference and
+candidate respectively delivered 176.55 and 159.80 correct in-window responses/s. Successful p95 for
+Detail/Search/Create was 527/1,121/1,441 ms and 580/1,153/1,606 ms. HTTP 503 counts rose from 3,409 to
+3,746. There were zero wrong and zero missed arrivals in both arms. Both had one HTTP 409. Late completions
+of 60 and 57 were excluded from correct throughput.
+
+Sampled Book arrival/settlement rates moved from 11.77/6.83 to 9.70/6.73 per second. Slower arrivals
+account for the smaller backlog increase. In-load visibility had only two successful observations on the
+reference and one on the candidate. Mean HTTP PostgreSQL checkout was 0.124/0.136 ms, compared with
+17.67/19.79 ms of connection hold time. This single pair fails the mixed-service gate. The linear
+comparison bound still holds.
+
 **False restarts on broad signals.** A committed Discovery path compares partition position before comparing the
 matched subjects. A write to any selected home can invalidate proof even when no relevant data changed. If
 independent unrelated writes arrive as Poisson processes with rates `λ_i`, a proof window of duration `Δ` sees

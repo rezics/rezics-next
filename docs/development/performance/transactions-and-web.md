@@ -64,6 +64,20 @@ independent 48-pair series had p95 values of 102.39/81.36 and 91.20/78.27 ms, re
 order. Completed execution and window SQL parameters totaled 1,403,840 and 973,504 bytes across the two
 arms. These are parameter sizes before database storage. This experiment did not measure WAL or browser load.
 
+A subsequent single-client run against the maintainer's original service returned correct responses for
+336/336 requests across 14 operations. Client p95 was 18.1 ms for Detail, 56.3 ms for the composed page,
+133.6 ms for 20-item Home, 34.4 ms for literal-title Search, 58.3 ms for Discovery and 47.0 ms for Suggest.
+The slowest Home server trace took 402.1 ms, including a 264.2 ms COMMIT.
+
+An independent checkout served 64 correct 20-item Home responses on the same durable database, with WAL
+I/O timing enabled only for the observed service connection. An observer took backend-specific WAL counter
+deltas around each native COMMIT, forcing statistics publication at the transaction boundaries. The 579
+COMMIT calls took 1,090.3 ms in aggregate. Their matched intervals recorded 129 WAL fsyncs taking 868.3 ms,
+and 7.2 ms of WAL writes. Of the 579 intervals, 451 recorded zero backend WAL fsyncs. The longest COMMIT
+in this series took 84.2 ms, with 24.3 ms of recorded WAL fsync. These measurements explain a recurring
+cost of the two durable boundaries. They do not apportion the original endpoint's 264.2 ms outlier or
+measure latency without instrumentation.
+
 ## Sequential Web requests
 
 The committed [Subject route](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) can sequence four
