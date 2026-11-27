@@ -13,7 +13,18 @@ first public Zone resource, lifecycle and page-read contract under [scope](scope
 The eight `packages/definitions/presentation/*/zone.json` starters are inert input data. They instantiate
 nothing until a person submits a create command; subsequent definition releases never rewrite a Zone.
 
-The [Static Reading Room review](https://storybook.rezics.com/?path=/story/pages-community-zones-static-reading-room--directory)
+The product value is scoped catalogue navigation: open a Zone, browse its admitted catalogue or collection
+context, open an eligible Subject, and return to the same context. An empty or unavailable scope must not
+silently fall back to Global. The Zone supplies the navigation and presentation; a Realm governs a community's
+publication and moderation. A Zone does not confer Realm or source access.
+
+Use the shared Rezics theme for Zone readers. Per-Zone themes, bespoke styling and theme-authoring work are
+deferred. Existing composition tokens are retained for shared layout and compatibility, not a separate
+Zone theme system or a first-public theme deliverable. Different Zones differ in their routes, scope and content,
+not in their design systems. Use the real scoped list → Subject → return path for product review when available
+under authorized source admission; do not substitute a static editorial layout for that acceptance.
+
+The historical [Static Reading Room review](https://storybook.rezics.com/?path=/story/pages-community-zones-static-reading-room--directory)
 contains eight fictional source-free editions and a routed review directory. This is not a production Zone
 roster, does not open TypeList, and does not read a live catalogue. The exact published review revision
 `d738b1f355e` passed 17 source-free document checks (130 assertions) and visual review of the directory

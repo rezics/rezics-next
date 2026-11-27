@@ -1,4 +1,3 @@
-import './zone-editorial.css';
 import type { CompositionDocument, View } from '@rezics/composition';
 import { ArrowLeft, PanelsTopLeft } from 'lucide-react';
 import { useLocation, useRouter, notFound } from '@tanstack/react-router';
