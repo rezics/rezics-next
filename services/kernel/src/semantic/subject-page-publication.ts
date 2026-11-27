@@ -5,7 +5,7 @@ import { noEffect, runCommand, type CommandEvent } from '../command/command.ts';
 import type { Access } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { SUBJECT_PAGE_REPAIR_QUEUED, SUBJECT_PAGE_WORK_COMMITTED } from './events.ts';
-import { readSubjectPageNativeWindow, readSubjectPageNativeComponent } from './subject-page-publication-reader.ts';
+import { readSubjectPageNativeWindow, createSubjectPageComponentReader } from './subject-page-publication-reader.ts';
 import candidateWindow from './subject-page-candidates.sql';
 import {
   claimSubjectPagePublicationWork,
@@ -123,6 +123,7 @@ export function createSubjectPagePublication({
               complete: !page.hasMore,
             });
           } else {
+            const readComponent = createSubjectPageComponentReader(tx, work.subject, routeKey);
             const cp = { ...work.checkpoint };
             const components: (ComponentTransition & EvidenceTime)[] = [];
             const replayedChangeIds: string[] = [];
@@ -140,7 +141,7 @@ export function createSubjectPagePublication({
                 remaining -= page.changes.length;
                 for (const change of page.changes) {
                   if (change.component) {
-                    const current = await readSubjectPageNativeComponent(tx, work.subject, change.component, routeKey);
+                    const current = await readComponent(change.component);
                     if (
                       change.time.effectiveAt &&
                       (!current.effectiveAt || Date.parse(change.time.effectiveAt) > Date.parse(current.effectiveAt))
@@ -170,9 +171,7 @@ export function createSubjectPagePublication({
               });
               processed += page.keys.length;
               remaining -= page.keys.length;
-              for (const key of page.keys)
-                if (key.component.key)
-                  components.push(await readSubjectPageNativeComponent(tx, work.subject, key.component, routeKey));
+              for (const key of page.keys) if (key.component.key) components.push(await readComponent(key.component));
               cp.sourceKey = page.keys.at(-1)?.sourceKey ?? cp.sourceKey;
               if (!page.hasMore) {
                 cp.phase = phase === 'descriptive' ? 'relations' : phase === 'relations' ? 'evidence' : 'replay';

@@ -79,71 +79,81 @@ export async function readSubjectPageNativeWindow(
     hasMore: found.length > input.limit,
   };
 }
-/** Current state comes from the native public slot resolver, never the source window. */
-export async function readSubjectPageNativeComponent(
-  tx: CommandTransaction,
-  subject: SubjectKey,
-  component: ComponentKey,
-  routeKey: Uint8Array,
-): Promise<ComponentTransition & EvidenceTime> {
-  const absent = { shown: false, digest: null };
-  const result: ComponentTransition & EvidenceTime = {
-    component,
-    before: absent,
-    after: absent,
-    dependencies: [],
-    effectiveAt: null,
-    evidence: 'missing',
-  };
-  const releaseRow = rows(await subjectRelease.run(tx, { route: subject.route, subject_id: subject.id }))[0];
-  const release = releaseRow?.current_release ? await readRelease(tx, releaseRow.current_release) : null;
-  if (!release) return result;
-  if (component.kind === 'label') {
-    const facts = rows(await label.run(tx, { route: subject.route, subject_id: subject.id, language: component.key }));
-    const current = (
-      await subjectPageFacts(
-        tx,
-        subject.id,
-        facts.map((fact) => ({ ...fact, kind: 'label' as const, operation: 'assert' as const })),
-        release,
-        routeKey,
-      )
-    ).get(`label:${component.key}`);
+/** Resolve the current public selection once for consecutive keys in the same slot and repair transaction. */
+export function createSubjectPageComponentReader(tx: CommandTransaction, subject: SubjectKey, routeKey: Uint8Array) {
+  let lastSlot: { property: string; id: string; components: Awaited<ReturnType<typeof subjectPageSlot>> } | undefined;
+  let release: Awaited<ReturnType<typeof readRelease>> | undefined;
+  return async (component: ComponentKey): Promise<ComponentTransition & EvidenceTime> => {
+    const absent = { shown: false, digest: null };
+    const result: ComponentTransition & EvidenceTime = {
+      component,
+      before: absent,
+      after: absent,
+      dependencies: [],
+      effectiveAt: null,
+      evidence: 'missing',
+    };
+    if (release === undefined) {
+      const releaseRow = rows(await subjectRelease.run(tx, { route: subject.route, subject_id: subject.id }))[0];
+      release = releaseRow?.current_release ? await readRelease(tx, releaseRow.current_release) : null;
+    }
+    if (!release) return result;
+    if (component.kind === 'label') {
+      const facts = rows(
+        await label.run(tx, { route: subject.route, subject_id: subject.id, language: component.key }),
+      );
+      const current = (
+        await subjectPageFacts(
+          tx,
+          subject.id,
+          facts.map((fact) => ({ ...fact, kind: 'label' as const, operation: 'assert' as const })),
+          release,
+          routeKey,
+        )
+      ).get(`label:${component.key}`);
+      if (current) {
+        result.after = current.state;
+        result.dependencies = current.dependencies;
+      }
+      return result;
+    }
+    if (!component.key) return result;
+    const located = rows(
+      await locate.run(tx, { route: subject.route, subject_id: subject.id, candidate_id: component.key }),
+    )[0];
+    if (!located) return result;
+    const property = located.property!;
+    const slot = located.slot_id!;
+    if (!lastSlot || lastSlot.property !== property || lastSlot.id !== slot) {
+      lastSlot = {
+        property,
+        id: slot,
+        components: await subjectPageSlot(tx, subject.id, property, slot, release, routeKey),
+      };
+    }
+    const current = lastSlot.components.get(`${component.kind}:${component.key}`);
     if (current) {
       result.after = current.state;
       result.dependencies = current.dependencies;
     }
+    for (const owner of result.dependencies) {
+      let time = await readSubjectPageOwnerTime(tx, owner);
+      if (owner.kind === 'source-fence') {
+        const [route, source, external_id, field_group] = JSON.parse(owner.key) as [
+          number,
+          string,
+          string,
+          ImportedFieldGroup,
+        ];
+        const fence = (await readFences(tx, [{ route, source, external_id, field_group }]))[0];
+        if (fence?.takenDown && fence.takenDownAt && fence.takedownId)
+          time = { effectiveAt: fence.takenDownAt, evidence: 'known' };
+      }
+      if (time.effectiveAt && (!result.effectiveAt || Date.parse(time.effectiveAt) > Date.parse(result.effectiveAt))) {
+        result.effectiveAt = time.effectiveAt;
+        result.evidence = 'known';
+      }
+    }
     return result;
-  }
-  if (!component.key) return result;
-  const located = rows(
-    await locate.run(tx, { route: subject.route, subject_id: subject.id, candidate_id: component.key }),
-  )[0];
-  if (!located) return result;
-  const current = (await subjectPageSlot(tx, subject.id, located.property!, located.slot_id!, release, routeKey)).get(
-    `${component.kind}:${component.key}`,
-  );
-  if (current) {
-    result.after = current.state;
-    result.dependencies = current.dependencies;
-  }
-  for (const owner of result.dependencies) {
-    let time = await readSubjectPageOwnerTime(tx, owner);
-    if (owner.kind === 'source-fence') {
-      const [route, source, external_id, field_group] = JSON.parse(owner.key) as [
-        number,
-        string,
-        string,
-        ImportedFieldGroup,
-      ];
-      const fence = (await readFences(tx, [{ route, source, external_id, field_group }]))[0];
-      if (fence?.takenDown && fence.takenDownAt && fence.takedownId)
-        time = { effectiveAt: fence.takenDownAt, evidence: 'known' };
-    }
-    if (time.effectiveAt && (!result.effectiveAt || Date.parse(time.effectiveAt) > Date.parse(result.effectiveAt))) {
-      result.effectiveAt = time.effectiveAt;
-      result.evidence = 'known';
-    }
-  }
-  return result;
+  };
 }

@@ -9,10 +9,10 @@ import { loadRelated } from './related-subject-read.ts';
 import { candidateSources, sourceTuple, fenceKey, fencedIds } from './fences.ts';
 import readTermSupport from './terms-read-support.sql';
 import type { Source } from '@rezics/definitions/bulk';
-import { readFences } from '../content/source-fences.ts';
+import { readFences, type SourceFenceTuple } from '../content/source-fences.ts';
 import type { ContentImportedFieldGroup as ImportedFieldGroup } from './contract/domain-ports.ts';
 import {
-  readSubjectPageSourceOwner,
+  readSubjectPageSourceOwners,
   retainSubjectPageSource,
   publicState,
   recordSubjectPageTransition,
@@ -22,7 +22,8 @@ import {
   type PublicState,
 } from './subject-page-publication-store.ts';
 
-export type PublicComponents = Map<string, { component: ComponentKey; state: PublicState; dependencies: OwnerKey[] }>;
+type PublicComponent = { component: ComponentKey; state: PublicState; dependencies: OwnerKey[] };
+export type PublicComponents = Map<string, PublicComponent>;
 const absent = { shown: false, digest: null };
 /** The bounded native selected view, always using the public disclosure audience. */
 export async function subjectPageSlot(
@@ -65,10 +66,12 @@ export async function subjectPageFacts(
   ];
   const owners = new Map<string, Awaited<ReturnType<typeof loadRelated>> extends Map<string, infer R> ? R : never>();
   for (let offset = 0; offset < targets.length; offset += 256)
-    for (const [id, state] of await loadRelated(tx, targets.slice(offset, offset + 256))) owners.set(id, state);
+    for (const [id, state] of await loadRelated(tx, targets.slice(offset, offset + 256)))
+      owners.set(id, state);
   const redirected = [...new Set([...owners.values()].flatMap((owner) => (owner.redirect ? [owner.redirect] : [])))];
   for (let offset = 0; offset < redirected.length; offset += 256)
-    for (const [id, state] of await loadRelated(tx, redirected.slice(offset, offset + 256))) owners.set(id, state);
+    for (const [id, state] of await loadRelated(tx, redirected.slice(offset, offset + 256)))
+      owners.set(id, state);
   const labelLanguages = facts.filter((fact) => fact.kind === 'label').map((fact) => fact.language!);
   const supportRows =
     routeKey && labelLanguages.length
@@ -89,6 +92,7 @@ export async function subjectPageFacts(
         })),
       )
     : new Set<string>();
+  const statements: { fact: FactRow; shown: boolean; entry: PublicComponent }[] = [];
   for (const fact of facts) {
     if (fact.operation !== 'assert') continue;
     if (fact.kind === 'label' && fact.language) {
@@ -125,41 +129,62 @@ export async function subjectPageFacts(
         dependencies.push({ kind: 'subject', route: routeOf(state.redirect)!, key: state.redirect });
       }
     }
-    let source = await readSubjectPageSourceOwner(tx, { route: routeOf(subject)!, id: subject }, fact.statement_id);
-    if (!source && routeKey) {
-      const imported = (
-        await candidateSources(tx, [{ route: routeOf(subject)!, subject_id: subject, candidate_id: fact.statement_id }])
-      ).get(`${subject}\n${fact.statement_id}`);
-      if (imported && 'source' in imported) {
-        await retainSubjectPageSource(tx, {
-          subject: { route: routeOf(subject)!, id: subject },
-          candidates: [fact.statement_id],
-          source: imported,
-          routeKey,
-        });
-        const tuple = sourceTuple(routeKey, imported);
-        source = { kind: 'source-fence', route: tuple.route, key: fenceKey(tuple) };
+    const component: ComponentKey = { kind, key: fact.statement_id };
+    const entry: PublicComponent = { component, state: absent, dependencies };
+    components.set(`${kind}:${fact.statement_id}`, entry);
+    statements.push({ fact, shown, entry });
+  }
+  if (!statements.length) return components;
+  const key = { route: routeOf(subject)!, id: subject };
+  const candidates = [...new Set(statements.map(({ entry }) => entry.component.key))];
+  const sources = await readSubjectPageSourceOwners(tx, key, candidates);
+  if (routeKey) {
+    const missing = candidates.filter((candidate) => !sources.has(candidate));
+    for (let offset = 0; offset < missing.length; offset += 256) {
+      const batch = missing.slice(offset, offset + 256);
+      const imported = await candidateSources(
+        tx,
+        batch.map((candidate_id) => ({
+          route: key.route,
+          subject_id: subject,
+          candidate_id,
+        })),
+      );
+      for (const candidate of batch) {
+        const source = imported.get(`${subject}\n${candidate}`);
+        if (!source || !('source' in source)) continue;
+        await retainSubjectPageSource(tx, { subject: key, candidates: [candidate], source, routeKey });
+        const tuple = sourceTuple(routeKey, source);
+        sources.set(candidate, { kind: 'source-fence', route: tuple.route, key: fenceKey(tuple) });
       }
     }
-    if (source) {
-      dependencies.push(source);
-      const [route, sourceName, externalId, fieldGroup] = JSON.parse(source.key) as [
-        number,
-        string,
-        string,
-        ImportedFieldGroup,
-      ];
-      const fences = await readFences(tx, [
-        { route, source: sourceName, external_id: externalId, field_group: fieldGroup },
-      ]);
-      if (fences.some((fence) => fence.takenDown)) shown = false;
-    }
-    const component: ComponentKey = { kind, key: fact.statement_id };
-    components.set(`${kind}:${fact.statement_id}`, {
-      component,
-      state: shown ? publicState({ property: fact.property, body: fact.body }) : absent,
-      dependencies,
-    });
+  }
+  const tuples = new Map<string, SourceFenceTuple>();
+  for (const owner of sources.values()) {
+    if (tuples.has(owner.key)) continue;
+    const [route, source, external_id, field_group] = JSON.parse(owner.key) as [
+      number,
+      string,
+      string,
+      ImportedFieldGroup,
+    ];
+    tuples.set(owner.key, { route, source, external_id, field_group });
+  }
+  const requested = [...tuples];
+  const hidden = new Set<string>();
+  for (let offset = 0; offset < requested.length; offset += 100) {
+    const batch = requested.slice(offset, offset + 100);
+    const fences = await readFences(
+      tx,
+      batch.map(([, tuple]) => tuple),
+    );
+    for (const [index, fence] of fences.entries()) if (fence.takenDown) hidden.add(batch[index]![0]);
+  }
+  for (const { fact, entry, shown } of statements) {
+    const owner = sources.get(entry.component.key);
+    if (owner) entry.dependencies.push(owner);
+    if (shown && (!owner || !hidden.has(owner.key)))
+      entry.state = publicState({ property: fact.property, body: fact.body });
   }
   return components;
 }

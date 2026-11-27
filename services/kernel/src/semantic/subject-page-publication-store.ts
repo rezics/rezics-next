@@ -790,18 +790,23 @@ export async function readSubjectPageReplayWindow(
     route: input.subject.route,
     subject_id: input.subject.id,
     after: input.after,
-    limit: input.limit + Number(input.sentinel),
+    limit: input.limit,
+    scan_limit: input.limit + Number(input.sentinel),
   });
   return {
-    changes: rows.slice(0, input.limit).map((row) => ({
-      position: row.position,
-      changeId: row.change_id,
-      component:
-        row.component_kind === null ? null : { kind: row.component_kind as ComponentKind, key: row.component_key! },
-      before: row.before_state as PublicState,
-      after: row.after_state as PublicState,
-      time: evidenceTime(row),
-    })),
+    changes: rows.slice(0, input.limit).map((row) => {
+      if (row.change_id === null || row.evidence === null)
+        throw new Error('Subject page replay lost a retained change');
+      return {
+        position: row.position,
+        changeId: row.change_id,
+        component:
+          row.component_kind === null ? null : { kind: row.component_kind as ComponentKind, key: row.component_key! },
+        before: row.before_state as PublicState,
+        after: row.after_state as PublicState,
+        time: evidenceTime({ effective_at: row.effective_at, evidence: row.evidence }),
+      };
+    }),
     hasMore: rows.length > input.limit,
   };
 }
@@ -1063,13 +1068,26 @@ export async function retainSubjectPageSource(
       owner_key: fenceKey(tuple),
     });
 }
+export async function readSubjectPageSourceOwners(
+  tx: CommandTransaction,
+  subject: SubjectKey,
+  candidates: string[],
+): Promise<Map<string, OwnerKey>> {
+  bounded(candidates.length, 512);
+  const rows = await readSource.run(tx, { route: subject.route, subject_id: subject.id, candidate_ids: candidates });
+  return new Map(
+    // The lateral probe returns candidate_id from the stored non-null primary key.
+    rows.map((row) => [row.candidate_id!, { kind: 'source-fence', route: row.owner_route, key: row.owner_key }]),
+  );
+}
+
 export async function readSubjectPageSourceOwner(
   tx: CommandTransaction,
   subject: SubjectKey,
   candidate: string,
 ): Promise<OwnerKey | null> {
-  const row = (await readSource.run(tx, { route: subject.route, subject_id: subject.id, candidate_id: candidate }))[0];
-  return row ? { kind: 'source-fence', route: row.owner_route, key: row.owner_key } : null;
+  const owners = await readSubjectPageSourceOwners(tx, subject, [candidate]);
+  return owners.values().next().value ?? null;
 }
 
 export type PublicationOrigin = { changeId: string; time: EvidenceTime };

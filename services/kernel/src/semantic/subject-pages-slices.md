@@ -222,6 +222,10 @@ reads only `subject_page_owner_dependency` at `owner.route` and returns
 `{ edges: { sourceKey: string[]; subject: SubjectKey;
 component: ComponentKey }[]; hasMore: boolean }`.
 Both use the remaining combined key budget and shared sentinel allowance.
+Within each Subject repair transaction the reader resolves the release once and reuses the current public selection
+for consecutive components in one slot. It reads retained source owners by candidate key and batches missing provenance
+and source-fence lookups. Each component still carries its own digest, dependencies and owner change time.
+Replay fetches payloads only for admitted positions. Its optional lookahead contains only a position.
 Claimed checkpoint/high-water state comes from the store claim port; replay
 and fanout windows cannot mutate it. All component installation, ledger,
 publication, lease and checkpoint writes remain exclusively in store ports.

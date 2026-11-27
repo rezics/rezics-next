@@ -5,6 +5,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import type { Access } from '../../src/request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { capture, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { createRealAccess } from './real-access.ts';
@@ -151,8 +152,12 @@ test('durable publication repair advances a fixed combined key budget and settle
   const cursors = new Set<string>();
   let nonidle = 0;
   let descriptiveKeys = 0;
+  let sourceOwnerReads = 0;
   async function step(limit = 32) {
     const result = await capture(db, () => runner.step({ limit }));
+    sourceOwnerReads += result.capture.statements.filter((sql) =>
+      sql.includes('FROM semantic.subject_page_source'),
+    ).length;
     const value = result.value;
     expect(value.processed).toBeGreaterThanOrEqual(0);
     expect(value.processed).toBeLessThanOrEqual(Math.min(limit, 32));
@@ -222,6 +227,9 @@ test('durable publication repair advances a fixed combined key budget and settle
   await db.admin.query(`INSERT INTO semantic.partition_subjects(partition_no,visible) VALUES (0,1)
     ON CONFLICT(partition_no) DO UPDATE SET visible=semantic.partition_subjects.visible+1`);
   await drain();
+  // A page may split a slot across transactions. Siblings in one slot share one provenance lookup.
+  expect(sourceOwnerReads).toBeGreaterThan(0);
+  expect(sourceOwnerReads).toBeLessThanOrEqual(4);
   expect(await store.readCurrent({ route: 0, id })).toEqual({ id, labels: [{ language: 'en', value: 'Bootstrap' }] });
   expect((await store.read({ route: 0, id }))?.evidence).toBe('missing');
   for (let repeat = 0; repeat < 3; repeat++) {
@@ -334,6 +342,15 @@ test('durable publication repair advances a fixed combined key budget and settle
     (await store.readCurrent(relationKey))?.lastModified,
     'repair retains original semantic owner-removal time',
   ).toBe(removedAt);
+  const links = linkProjection(db.pool);
+  for (const subject of [relationSubject.id, ...targets]) {
+    const partition = partitionOf(routeOf(subject)!);
+    for (let page = 0; ; page++) {
+      if (page >= 200) throw new Error('Semantic links did not reach the repair fixture');
+      const applied = await links.run(partition);
+      if (applied.status !== 'busy' && applied.envelopes === 0) break;
+    }
+  }
   for (const target of targets) {
     const current = await app.handle(new Request(`http://kernel.test/v1/subjects/${target}`));
     if (current.status === 200) await post(`/v1/subjects/${target}:hide`, { reason: 'Last witness removed' });
