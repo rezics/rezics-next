@@ -1383,16 +1383,9 @@ export function ViewerInboxPage({
             ) : null}
           </div>
         </>
-      ) : pageQuery.isPending && !readable ? (
-        <>
-          {acknowledgementRecovery}
-          <p role="status" className="mt-6 text-muted-foreground">
-            {m.inbox_loading()}
-          </p>
-        </>
       ) : (
         <>
-          {readable ? (
+          {readable || pageQuery.isPending ? (
             <section aria-label={m.inbox_triage_scope()} className="mt-4 min-w-0">
               <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-2">
@@ -1405,6 +1398,7 @@ export function ViewerInboxPage({
                       type="button"
                       variant="outline"
                       aria-pressed={selection === 'all'}
+                      aria-disabled={pageQuery.isFetching}
                       className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
                       onClick={() => chooseSelection('all')}
                     >
@@ -1414,6 +1408,7 @@ export function ViewerInboxPage({
                       type="button"
                       variant="outline"
                       aria-pressed={selection === 'unread'}
+                      aria-disabled={pageQuery.isFetching}
                       className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
                       onClick={() => chooseSelection('unread')}
                     >
@@ -1494,7 +1489,11 @@ export function ViewerInboxPage({
               </div>
             </section>
           ) : null}
-          {readable ? (
+          {pageQuery.isPending && !readable ? (
+            <p role="status" className="mt-6 text-muted-foreground">
+              {m.inbox_loading()}
+            </p>
+          ) : readable ? (
             readable.items.length === 0 && !readable.next ? (
               !failed && !pageQuery.isFetching ? (
                 <p role="status" className="mt-6 text-muted-foreground">

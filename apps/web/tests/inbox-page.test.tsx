@@ -328,6 +328,35 @@ test('All/Unread restarts without a cursor, sparse unread is not empty, and inva
   }
 });
 
+test('switching to Unread keeps keyboard focus while retiring the old page', async () => {
+  let resolveUnread!: (page: InboxPage) => void;
+  const unreadPage = new Promise<InboxPage>((resolve) => {
+    resolveUnread = resolve;
+  });
+  const view = await mount(async (query) =>
+    query.selection === 'unread' ? unreadPage : readyInboxPage([notice('old')], null, 'alice', 'all'),
+  );
+  try {
+    const unread = [...view.host.querySelectorAll('button')].find(
+      (button) => button.textContent === m.inbox_triage_filter_unread(),
+    )!;
+    expect(unread).toBeDefined();
+    expect(view.host.querySelector('[data-notice-id="old"]')).not.toBeNull();
+    unread.focus();
+    await view.click(m.inbox_triage_filter_unread());
+    expect(document.activeElement).toBe(unread);
+    expect(unread.getAttribute('aria-pressed')).toBe('true');
+    expect(view.host.textContent).toContain(m.inbox_loading());
+    expect(view.host.querySelector('[data-notice-id="old"]')).toBeNull();
+    await act(async () => resolveUnread(readyInboxPage([], null, 'alice', 'unread')));
+    await tick();
+    expect(document.activeElement).toBe(unread);
+    expect(view.host.textContent).not.toContain(m.inbox_loading());
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('bulk acknowledgement uses the owner-supplied through and retries that original command', async () => {
   seenCommands.length = 0;
   const { InboxSeenError } = reads;
