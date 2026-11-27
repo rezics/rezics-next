@@ -59,7 +59,8 @@ full Space payload only if it preserves Realm bans, lifecycle, authority and the
 successful same-release chapter with `d` parent nodes: opening and closing revision pairs, body, two neighbors and
 `d` serial parent requests. The idealized network depth is `4+max(d,1)`. A bounded owner-side breadcrumb read can
 make the network traversal one operation without making examined work constant. Preserve per-node visibility,
-order, fixed release, depth, cycles and the terminal currentness check.
+order, fixed release, depth, cycles and the terminal currentness check. See [the Reader ancestry candidate](reader-ancestry.md) for the
+owner seam and the remaining mounted proof.
 
 ## Industry designs and limits
 

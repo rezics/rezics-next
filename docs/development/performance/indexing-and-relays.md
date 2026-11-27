@@ -32,8 +32,9 @@ This does not rule out batching already-ready work with no dwell; it rejects del
 the original iterator can remain marked pending after yielding its last home until dispatch obtains a spare
 grant. The discovery pass skips pending consumers, so saturation can delay rescanning an already exhausted
 inventory. Detached `9ce07e31935` passed five native consumer-lag tests (25 assertions) on the registered host.
-It removes the exhausted marker and avoids re-enqueuing active homes. This was not integrated at audit time:
-other scheduler work owns the same file. Correcting discovery does not eliminate real service demand.
+The identical patch is now in local dev as `cf02d40e78d` (matched stable patch ID). An independent native
+control reproduced the failure on the reference and passed on both candidate and integrated code. It removes the
+exhausted marker and avoids re-enqueuing active homes. It does not eliminate real service demand.
 
 **A PostgreSQL session stays occupied during external visibility.**
 [Discovery writer](../../../services/kernel/src/search/account-discovery.ts) holds a connection and home/generation
