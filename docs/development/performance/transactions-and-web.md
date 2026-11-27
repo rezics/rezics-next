@@ -172,3 +172,33 @@ In a separate 24-navigation comparison, preloading the JavaScript hydration entr
 time as the stylesheet shortened median time from the first HTML byte to hydration by 139 ms on
 Home and 144 ms on Books. LCP from the first byte increased by 54 and 50 ms and complete SSR
 content appeared later on both pages. The JavaScript hint was rejected.
+
+
+## Reusing negotiated development assets
+
+The managed Vite transport negotiates browser-facing compression after the Worker emulator returns the
+document. Eligible anonymous documents and dynamic module responses stream at level 2. For an emitted
+JavaScript or CSS file, Vite's current memory-file identity, exact source and weak validator identify
+the compressible representation. Concurrent requests can share its encoded bytes. When a second Brotli
+response finishes, the server can prepare a smaller level-5 representation. No browser waits for the
+upgrade. A replacement memory file starts over with its own bytes and validator.
+
+Each arm used two fresh private Vite processes with the same working application, native Kernel and
+real catalogue. Each process served four Home and four Books visits in fresh Chromium contexts at
+40 ms RTT and 10 Mbit/s download. The reference reused level-2 variants throughout. All 32 navigations
+in the reference and final arms returned 200, hydrated, and showed the same ordered 20 Home entries or
+12 distinct Books. Document title, body color and heading font matched, with zero failed requests or
+browser errors. Books was the second route visited in each process.
+
+| Warmed-server medians, six visits per arm and route | Home, reference / change | Books, reference / change |
+| --- | ---: | ---: |
+| Total browser transfer (bytes) | 1,438,494 / 1,275,703 | 1,256,275 / 1,093,474 |
+| Complete list (ms) | 414 / 387 | 307 / 284 |
+| Largest contentful paint (ms) | 480 / 452 | 352 / 330 |
+| Hydration (ms) | 2,102 / 2,018 | 1,840 / 1,749 |
+
+The two first Home visits showed complete content at 10,025 and 10,152 ms on the reference, and 9,835
+and 9,922 ms with the change. The respective first Books visits showed content at 757/646 ms and
+548/703 ms. Encoding level 5 before the first response had delayed both first Books visits to 976/851 ms
+in an earlier two-process trial. The final form serves the original fast bytes on first use. These small
+samples measure bundled development transfer and rendering. The initial compiler delay remains open.
