@@ -10,7 +10,7 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../.
 import type { KeyRing } from '../../tokens/seal.ts';
 import { deadlineClient, within } from '../deadline.ts';
 import { CommandUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../unavailable.ts';
-import { GLOBAL_CONTEXT, readExposure } from './catalogue.ts';
+import { GLOBAL_CONTEXT, readExposureGroups } from './catalogue.ts';
 import { mountedExposureCatalogue } from './visibility.ts';
 
 export type ExposureManagementDependencies = {
@@ -160,11 +160,7 @@ export async function readExposureManagementPage(
       }
       const actionsBefore = await actionAdvice();
       const selected = catalogue.groups.slice(start, start + limit);
-      const exposureGroups: ExposureManagementPage['exposureGroups'] = [];
-      for (const group of selected) {
-        const state = await readExposure(dependencies.pool, group, time, deadline);
-        exposureGroups.push({ group, ...state });
-      }
+      const exposureGroups = await readExposureGroups(dependencies.pool, selected, time, deadline);
       const next =
         start + selected.length < catalogue.groups.length
           ? await encodeListCursor(dependencies.cursorKeys, binding, { epoch: 1, after: [selected.at(-1)!] }, at)

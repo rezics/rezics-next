@@ -201,3 +201,11 @@ Mean HTTP database checkout/hold was 0.139/19.862 and 0.118/18.876 ms. Mean Work
 8.544/11.860 and 9.386/12.088 ms. WAL was 3.61 and 3.69 MiB/s. The trial reduced foreground Search
 service time, while Detail and Create p95 and the sampled index backlog rose. The combined reader
 remains on its candidate branch.
+
+## Temporal exposure reads
+
+Ordinary gated requests check the opening at their request time in one standalone read. Metered requests and reads with a native time witness still acquire the partition evidence and opening in the same repeatable-read transaction. The exposure management API now seeks all selected groups in that snapshot. It checks the management grant and action advice both before and after the read.
+
+On one freshly migrated database, 28 alternating pairs of authorized HTTP requests to the installed management route returned byte-identical full pages containing 18 groups. The number of temporal opening statements fell from 18 to one. Median/p95 elapsed time was 20.06/30.20 ms before and 11.39/22.26 ms after. The control failed the one-statement regression and the candidate passed. Temporal boundaries, concurrent grant withdrawal, private-beta handling and signed keysets retain their owner checks.
+
+A separate paired run of the ordinary gate change compared 144 ranked responses to 72 unmodified catalogue titles and 12 catalogue lists of width 6, 20 or 50. All ordered result and continuation checks matched. SQL commands on the original titles fell from 12,761 to 12,473. Their sequential p95 was 51.32/51.64 ms. In the smaller width cohort p95 was 350.92/484.89 ms. These runs do not establish mixed-load throughput for the gate change.

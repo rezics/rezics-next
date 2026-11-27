@@ -1,3 +1,4 @@
+import { withQueryAccounting } from '../../../src/database/pool.ts';
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { AccountActor } from '../../../src/request/access.ts';
@@ -221,6 +222,23 @@ describe('Exact current direct Global exposure management authority reads bounde
     );
     expect((await discovery.json()).admitted).toContain(groups[0]);
     expect((await nativeRead(await identity(), {})).exposureGroups.length).toBe(Math.min(20, installed.length));
+  });
+
+  test('one temporal opening query covers a full authorized page of installed groups', async () => {
+    const actor = await identity();
+    const openingReads: string[] = [];
+    const page = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(text, _operands, dispatch) {
+          if (text.includes('FROM access.exposure_opening')) openingReads.push(text);
+          return dispatch();
+        },
+      },
+      () => nativeRead(actor, { limit: 100 }),
+    );
+    expect(page.exposureGroups.length).toBeGreaterThan(3);
+    expect(openingReads).toHaveLength(1);
   });
 
   test('returns independent current Global open and close advice and withdraws an action denied during observation', async () => {

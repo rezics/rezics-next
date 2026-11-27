@@ -16,6 +16,8 @@ import { remaining } from '../deadline.ts';
 import type { AccessClient, AccountActor, AccessContext, Resource } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import { exposureAuthorityActions, isExposureGroup } from '@rezics/access';
+import { withManagementReadSnapshot } from '../management-read-connection.ts';
+import openGroups from './open-groups.sql';
 import openingClose from './opening-close.sql';
 import openingOpen from './opening-open.sql';
 import openingRead from './opening-read.sql';
@@ -58,6 +60,41 @@ export async function readExplicitExposureGrant(
 
 export type ExposureState = { open: boolean; at: string };
 
+async function requireOpeningPartition(client: AccessClient, home: number) {
+  const partition = await readPartition(client, home);
+  if (!partition) throw new CommandUnavailableError('overloaded', home);
+  if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', home, partition.movedTo);
+}
+
+/**
+ * Read a bounded page of temporal openings with its Global partition witness.
+ * The caller owns the native time through the end of the snapshot.
+ */
+export async function readExposureGroups(
+  pool: Pool,
+  groups: readonly string[],
+  time: AuthoritativeTime,
+  deadline: number,
+) {
+  if (groups.length > 100 || groups.some((group) => !isExposureGroup(group)))
+    throw new TypeError('Invalid exposure group page');
+  const at = authoritativeTimeValue(time);
+  remaining(deadline);
+  if (!groups.length) return [];
+  const open = await withManagementReadSnapshot(pool, deadline, async (client) => {
+    await requireOpeningPartition(client, partitionOf(GLOBAL_CONTEXT.route));
+    const rows = await openGroups.run(client, { groups: [...groups], at });
+    const opened = new Set<string>();
+    for (const row of rows) {
+      if (typeof row.group !== 'string') throw new Error('Open group read failed');
+      opened.add(row.group);
+    }
+    return opened;
+  });
+  authoritativeTimeValue(time);
+  return groups.map((group) => ({ group, at, open: !requiresExplicitExposureGrant(group) && open.has(group) }));
+}
+
 /** The exposure read is a single temporal primary-key probe at the kernel's request T. */
 export async function readExposure(
   pool: Pool,
@@ -80,15 +117,11 @@ export async function readExposure(
       deadline,
       async (bounded) => {
         try {
-          // Keep explicit transaction accounting and post-COMMIT time validation.
-          phase = 'beginning';
-          await accessTransaction(
-            work,
-            bounded,
-            nativeTime || work ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN READ ONLY',
-          );
-          phase = 'open';
           if (nativeTime || work) {
+            // The partition witness and the opening must share one snapshot.
+            phase = 'beginning';
+            await accessTransaction(work, bounded, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+            phase = 'open';
             const input = { partition_no: partitionOf(GLOBAL_CONTEXT.route) };
             if (work) {
               // Only closed native state and a length are projected initially. The
@@ -111,19 +144,18 @@ export async function readExposure(
                 throw new CommandUnavailableError('moved', input.partition_no, target.movedTo);
               }
             } else {
-              const partition = await readPartition(bounded, input.partition_no);
-              if (!partition) throw new CommandUnavailableError('overloaded', input.partition_no);
-              if (partition.writeState === 'moved')
-                throw new CommandUnavailableError('moved', input.partition_no, partition.movedTo);
+              await requireOpeningPartition(bounded, input.partition_no);
             }
           }
           const input = { group, at: instant };
           const row = await accessNativeWork(work, 'opening', input, {}, () => openingRead.run(bounded, input));
           if (!row || typeof row.open !== 'boolean' || typeof row.at !== 'string')
             throw new Error('Exposure catalogue read failed');
-          phase = 'committing';
-          await accessTransaction(work, bounded, 'COMMIT');
-          phase = 'committed';
+          if (phase === 'open') {
+            phase = 'committing';
+            await accessTransaction(work, bounded, 'COMMIT');
+            phase = 'committed';
+          }
           const readAt = new Date(row.at);
           if (!Number.isFinite(readAt.getTime()) || (nativeTime && row.at !== instant))
             throw new Error('Exposure catalogue time was invalid');

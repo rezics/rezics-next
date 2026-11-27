@@ -58,3 +58,35 @@ test('the exposure catalogue enforces valid groups and temporal non-overlap and 
     ),
   ).rejects.toThrow();
 });
+
+test('an ordinary temporal opening read uses one standalone statement and sees later committed openings', async () => {
+  const reader = createPool(databaseUrl!, { max: 1 });
+  const statements: string[] = [];
+  reader.on('connect', (client) => {
+    client.query = new Proxy(client.query, {
+      apply(query, receiver, args) {
+        statements.push(typeof args[0] === 'string' ? args[0] : args[0].text);
+        return Reflect.apply(query, receiver, args);
+      },
+    });
+  });
+  const key = group + '_ordinary';
+  const deadline = Date.now() + 10_000;
+  try {
+    expect((await readExposure(reader, key, at, deadline)).open).toBe(false);
+    await pool.query(
+      `INSERT INTO access.exposure_opening ("group", valid, transaction_id)
+       VALUES ($1, tstzrange($2::timestamptz, NULL, '[)'), $3)`,
+      [key, at.toISOString(), Bun.randomUUIDv7()],
+    );
+    statements.length = 0;
+    expect(await readExposure(reader, key, at, deadline)).toEqual({ open: true, at: at.toISOString() });
+    expect(statements).toHaveLength(1);
+    expect(statements[0]).toContain('access.exposure_opening');
+    await pool.query('DELETE FROM access.exposure_opening WHERE "group" = $1', [key]);
+    expect((await readExposure(reader, key, at, deadline)).open).toBe(false);
+  } finally {
+    await reader.end();
+    await pool.query('DELETE FROM access.exposure_opening WHERE "group" = $1', [key]);
+  }
+});
