@@ -64,6 +64,15 @@ test('indexing visits the current term slots after multilingual Book edits', asy
         }
         await poolClient.query('ANALYZE semantic.fact');
         await poolClient.query('ANALYZE semantic.term_head');
+        const current = await poolClient.query(
+          'SELECT * FROM semantic.read_current_subject_terms($1, $2) ORDER BY slot_id, log_seq',
+          [route, id],
+        );
+        const reference = await poolClient.query(
+          'SELECT * FROM semantic.current_term_fact WHERE route = $1 AND subject_id = $2 ORDER BY slot_id, log_seq',
+          [route, id],
+        );
+        expect(current.rows).toEqual(reference.rows);
         const rows = await sourceFacts.run(poolClient, input);
         expect(rows.filter((row) => row.kind === 'alias').map((row) => row.body)).toEqual(aliases);
         expect(rows.find((row) => row.kind === 'label' && row.language === 'en')?.body).toBe(
