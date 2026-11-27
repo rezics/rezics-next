@@ -559,8 +559,18 @@ keys across pages. All nine pages of the common terms and the empty search used 
 service's retained path. Its three common-term first pages took 666, 193 and 143 ms; the first
 was also the first request to that process. Their six second/third pages took 84–163 ms.
 The integrated control with the attributed reader took 217–288 ms on those six continuations.
-These are individual observations. The six extra queries supplement the original corpus and
-have no independent completeness oracle of their own. Preserve both paths in future acceptance.
+These are individual observations.
+
+An independent comparison restored the identical physical index archive and opened one PIT on
+the active Discovery target. For each raw input it compiled the public text query with the
+ordinary kind filter, used DFS relevance and traversed the entire result in pages of 128.
+The sort was score descending, then ID, kind and identity ascending. Every query returned an
+exact total, complete shards and distinct owner/kind/route/ID keys. The physical totals were
+16 for `Fate`, 30 for `魔法`, 214 for `the`, zero for `の`, one for the raw hyphenated Japanese
+title and eight for `Fate/Zero`. Both services matched the physical keys, page lengths and
+continuation presence on all 12 observed pages each. This establishes the tested prefix and
+terminal cases on the frozen public fixture. Live revocation and later pages still have
+separate acceptance cases.
 
 ### Batched Global statement display on the integrated Detail route
 
