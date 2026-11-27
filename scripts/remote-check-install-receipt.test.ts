@@ -258,7 +258,7 @@ from pathlib import Path
 from types import SimpleNamespace
 source=json.loads(sys.stdin.read())
 module=ast.parse(source)
-names={'record_preparation_pressure_wait','preparation_io_gate','preparation_progress','preparation_phase_seconds'}
+names={'pressure_band','record_preparation_pressure_wait','preparation_io_gate','preparation_progress','preparation_phase_seconds'}
 functions=[node for node in module.body if isinstance(node,ast.FunctionDef) and node.name in names]
 assert len(functions)==len(names)
 clock=[0.0]
@@ -267,6 +267,7 @@ observations=iter([
     (True,False,{'ioFull':11,'memoryFull':0}),
     (True,False,{'ioFull':0,'memoryFull':2}),
     (True,False,{'ioFull':11,'memoryFull':2}),
+    (True,False,{'ioFull':2,'memoryFull':0}),
     (True,False,{'ioFull':0.1,'memoryFull':0}),
     (True,False,None),
     (False,False,{'ioFull':0.1,'memoryFull':0}),
@@ -283,7 +284,7 @@ ns['preparation_progress'](Path(sys.argv[1]),'artifact-restore')
 ns['preparation_io_gate']()
 phases=ns['preparation_phase_seconds']()
 assert ns['PREPARATION_IO_PHASE']=='artifact-restore'
-assert ns['PREPARATION_IO_NEXT']==2.75
+assert ns['PREPARATION_IO_NEXT']==3.25
 print(json.dumps(phases))
 `;
   const measured = spawnSync('python3', ['-c', program, root], {
@@ -298,11 +299,13 @@ print(json.dumps(phases))
     'host-pressure-wait-io': 0.5,
     'host-pressure-wait-memory': 0.5,
     'host-pressure-wait-io-memory': 0.5,
-    'host-pressure-wait-recovery-hold': 0.5,
+    'host-pressure-wait-recovery-band': 0.5,
+    'host-pressure-wait-healthy-dwell': 0.5,
     'host-pressure-wait-state-lock': 0.5,
   });
-  expect(Object.values(phases).reduce((sum: number, value) => sum + Number(value), 0)).toBe(2.5);
+  expect(Object.values(phases).reduce((sum: number, value) => sum + Number(value), 0)).toBe(3);
   expect(phases).not.toHaveProperty('host-pressure-wait');
+  expect(phases).not.toHaveProperty('host-pressure-wait-recovery-hold');
   expect(phases).not.toHaveProperty('cache-io-pressure-wait');
   const written = fixture({ installer_seconds: null, phase_seconds: phases });
   const receipt = JSON.parse(readFileSync(join(written, 'preparation-install.json'), 'utf8'));

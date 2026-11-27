@@ -3,13 +3,27 @@ export const checkHostPressureProgram = String.raw`
 import fcntl, json, os, time
 from pathlib import Path
 
+def pressure_band(memory_full, io_full):
+    memory = memory_full >= 1
+    io = io_full >= 10
+    if io and memory:
+        return 'io-memory'
+    if io:
+        return 'io'
+    if memory:
+        return 'memory'
+    if memory_full < 0.2 and io_full < 2:
+        return 'healthy-dwell'
+    return 'recovery-band'
+
 def pressure_transition(previous, memory_full, io_full, now, boot, ordinary=False):
     state = dict(previous) if previous.get('boot') == boot else {'boot': boot, 'paused': False}
-    if memory_full >= 1 or io_full >= 10:
+    band = pressure_band(memory_full, io_full)
+    if band in ('io', 'memory', 'io-memory'):
         state.update(paused=True)
         state.pop('healthySince', None)
     elif state.get('paused'):
-        if memory_full < 0.2 and io_full < 2:
+        if band == 'healthy-dwell':
             state.setdefault('healthySince', now)
             if now - state['healthySince'] >= 30:
                 state.update(paused=False)

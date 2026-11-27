@@ -2760,15 +2760,8 @@ PREPARATION_PRESSURE_SECONDS = {}
 
 
 def record_preparation_pressure_wait(evidence, elapsed):
-    # A partition of observed wait intervals, never overlapping PSI percentages or duplicate phase totals.
-    # Simultaneous triggering memory and I/O pressure has its own combined category. Below triggering
-    # thresholds, the existing paused state is a recovery hold (including its healthy hysteresis).
-    if evidence is None:
-        reason = 'state-lock'
-    else:
-        io = evidence['ioFull'] >= 10
-        memory = evidence['memoryFull'] >= 1
-        reason = 'io-memory' if io and memory else 'io' if io else 'memory' if memory else 'recovery-hold'
+    # Account each interval once, separating pressure in the recovery band from healthy dwell.
+    reason = 'state-lock' if evidence is None else pressure_band(evidence['memoryFull'], evidence['ioFull'])
     phase = 'host-pressure-wait-' + reason
     PREPARATION_PRESSURE_SECONDS[phase] = PREPARATION_PRESSURE_SECONDS.get(phase, 0) + elapsed
 

@@ -129,8 +129,11 @@ An already-warm eligible host can reuse immutable SQL analysis for the exact sch
 be the better choice when the warm host is busy. Do not bypass admission or reuse analyses across incompatible inputs.
 
 Separate pressure wait and installer time from in-command SQL analysis and test execution. A dependency cache hit
-can still wait under host pressure. Compare matching source and command classes before calling a scheduling or
-cache change a speedup.
+can still wait under host pressure. Below the admission trigger, preparation separately records pressure at or
+above a release threshold (`host-pressure-wait-recovery-band`) and samples below both release thresholds while
+completing the healthy dwell (`host-pressure-wait-healthy-dwell`). Sum the two to compare with historical
+`host-pressure-wait-recovery-hold` receipts. Compare matching source and command classes before calling a
+scheduling or cache change a speedup.
 
 ### Evidence and repair
 
