@@ -230,3 +230,27 @@ than 8,000 tuples at 4,096 homes. The repository's bound for that read is fewer 
 The detached groups needed 195 tuples (196 with two dirty homes), against 129 and 130 on the
 reference. Warm full-query execution with two dirty homes was about 0.98 ms against 0.82 ms.
 This rules out an unconditional native scan and quantifies the read cost of isolating writers.
+
+### Registered mixed load with a caught-up head fold
+
+Each 20-second window restored the 7,271-Subject fixture, used the ordinary Worker and four HTTP
+replicas, and offered 350 requests/s at 75:15:10. The original run's reference replica exited at
+startup with a terminated PostgreSQL connection. It produced no load sample. The reference below
+comes from a fresh registered A run with the same configuration. Both scored arms matched the
+frozen 144 original-title Search ranks and 144 complete Detail digests before load and checked
+complete public Detail bodies and Search order in the window.
+
+| Version | Correct/s, Detail / Search / Create | Successful p95, ms | Correct under 100 ms | HTTP 503 / 409 / late | Distinct load Books after drain |
+| --- | --- | --- | --- | --- | ---: |
+| Reference | 149.65 / 20.35 / 13.00 | 471 / 932 / 1,495 | 305 / 0 / 0 | 3,280 / 0 / 61 | 271 |
+| Fold only at caught-up checkpoint | 125.75 / 13.85 / 8.60 | 608 / 1,333 / 1,491 | 35 / 0 / 0 | 3,974 / 1 / 62 | 177 |
+
+All 7,001 issued requests settled in each run, including one extra boundary iteration. There were
+zero wrong results and zero dropped starts. Overall correct throughput fell from 183.0 to 148.2/s.
+Worker serialization failures containing the shared freshness trigger fell from 49 to 4. Mean HTTP
+checkout/hold rose from 0.102/16.079 to 0.132/21.642 ms, and Worker checkout/hold rose from
+7.526/10.953 to 11.596/13.998 ms. WAL fell from 4.30 to 3.31 MiB/s while fewer Books committed.
+Sampled active generation births/settlements fell from 13.24/8.04 to 8.90/5.84 per second.
+Two of three reference visibility probes became searchable (maximum 6,468 ms). One of three
+candidate probes became searchable in 3,828 ms. The other probes failed to create. The candidate
+failed the mixed-service gate and remains outside the serving code.
