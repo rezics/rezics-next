@@ -50,6 +50,13 @@ entity bytes on the verified frozen reference with `Accept-Language: zh-Hant,en`
 use the same header and compare every successful response with its reference. Changes to fields, list
 order or serialization count as wrong results. The report records the digest of the fixture.
 
+The capture tool checks the source title, kind and identity before it emits the complete reference fixture.
+
+```sh
+bun scripts/performance/public-detail-fixture.ts "$REFERENCE_KERNEL_URL" .temp/performance/public-subjects.json \
+  > .temp/performance/public-detail.json
+```
+
 To qualify ranking, set `MIXED_PUBLIC_RANK_FIXTURE` to a JSON object keyed by fixture Subject ID.
 Each value is the complete ordered public page of `[owner, kind, id]` triples for that title.
 Generate the reference independently on the same physical index generation and fixture. With this
