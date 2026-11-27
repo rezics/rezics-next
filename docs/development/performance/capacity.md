@@ -50,6 +50,37 @@ is the model for sampled cross-boundary tracing. [The Tail at Scale](https://res
 explains why growing fanout magnifies tail exposure. These practices support measurement and bounded admission;
 they do not justify hedging saturated work or serving unauthorized stale data.
 
+## Counterfactual: can a single route fix capacity?
+
+Apply the model to the historical low-load estimates above, keeping the other routes unchanged.
+This is a falsifiable planning constraint, not a measured limit on the current build.
+
+- **CPU:** even if Search cost nothing, Detail and Create alone require
+  `750 × 0.0143 + 100 × 0.0520 = 15.925` cores at the target mix, above the 12-core quota
+  before background work. A Search-only optimization cannot make that cost vector fit. Even with
+  zero Search and zero worker cost, the other two routes together would have to lose at least 24.6%
+  of their weighted CPU demand. If Create alone stayed at 52 ms of CPU, Detail could use at most
+  9.07 ms of CPU per correct response before allocating anything to Search or workers.
+- **Foreground permits:** at the sampled holds, unchanged Detail and Create occupy about
+  26.58 of 32 permits. That leaves at most 36.15 ms of mean hold per useful Search operation at
+  150/s, requiring an 82.6% reduction from 208.25 ms, with no reserve for variation, rejects
+  or retries. A smaller Search improvement can be useful, but does not close this gap by itself.
+- **Indexing:** when the same active generation receives one required birth per target Create,
+  100 creates/s requires at least 100 such settlements/s over the steady interval. Count distinct
+  generation births and settlements, not delivery attempts. Returning a durable receipt earlier
+  cannot certify this independent budget.
+
+Re-estimate the route cost vector on the same exact candidate and admitted hardware before committing
+to a broader trial. Attribute foreground CPU by route and charge ordinary workers separately; compare
+the measured combined budget with the component prediction. For Search, identify which Access and
+Semantic stages are on the dependency path versus parallel work, and preserve whole-query FINAL and
+the full response oracle. PostgreSQL's
+[`pg_stat_statements`](https://www.postgresql.org/docs/16/pgstatstatements.html) provides per-statement
+planning and elapsed execution statistics, not service CPU attribution or request critical-path time.
+A reduction in SQL elapsed time, or better rejection behavior per
+[Google SRE: Handling Overload](https://sre.google/sre-book/handling-overload/), cannot count as
+capacity acceptance without the fixed-arrival correct responses and stable, timely index visibility.
+
 ## First all-arrival 100 ms reference
 
 The registered A reference restored 7,271 Subjects, the same serving indices and the ordinary worker.
