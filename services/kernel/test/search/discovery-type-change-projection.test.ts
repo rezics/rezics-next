@@ -118,10 +118,22 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
     },
   };
   const bodies: string[] = [];
+  let partialLookup = false;
+  let completeLookupRequested = false;
   let failWrite = false;
   let loseResponse = false;
   const search: OpenSearch = {
     ...native,
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      if (partialLookup && args[0] === 'POST' && args[1].endsWith('/_search')) {
+        const response = await native.request<Record<string, unknown>>(...args);
+        completeLookupRequested =
+          args[3]?.query?.allow_partial_search_results === false &&
+          (args[2] as { track_total_hits?: boolean }).track_total_hits === false;
+        return { ...response, body: { ...response.body, timed_out: true } as T };
+      }
+      return native.request<T>(...args);
+    },
     async bulkRaw<T>(body: string, options?: Parameters<NonNullable<OpenSearch['bulkRaw']>>[1]) {
       bodies.push(body);
       if (failWrite) throw new Error('injected discovery write failure');
@@ -189,11 +201,16 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
        VALUES ($1,$2,$3,$4,'schema:Book'),($1,$2,$3,$4,'account') ON CONFLICT DO NOTHING`,
       [route, id, prefix, target.generation],
     );
-    failWrite = true;
     const end = await append([
       { type: 'com.rezics.subject.created.v1', subject: id, data: { id } },
       { type: 'com.rezics.access.account-updated.v1', subject: id, data: { accountId: id } },
     ]);
+    partialLookup = true;
+    await expect(relay.run(partition)).rejects.toThrow('timed out');
+    expect(await checkpoint()).toBe(String(baseline));
+    expect(completeLookupRequested).toBe(true);
+    partialLookup = false;
+    failWrite = true;
     await expect(relay.run(partition)).rejects.toThrow('injected discovery write failure');
     expect(await checkpoint()).toBe(String(baseline));
     expect(await hit(personId)).toMatchObject({ _id: personId });

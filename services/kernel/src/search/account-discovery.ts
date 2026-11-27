@@ -1051,20 +1051,27 @@ export function createDiscoveryProjection(options: {
     for (const chunk of 'creators' in query ? chunksOf(query.creators, 256) : [[]]) {
       let after: unknown[] | undefined;
       for (;;) {
-        const response = await search.request<unknown>('POST', `/${index}/_search`, {
-          size: 500,
-          _source: ['id', 'route', 'kind'],
-          query: {
-            bool: {
-              filter: [{ term: { document_format: DISCOVERY_DOCUMENT_FORMAT } }, creditDependentClause(query, chunk)],
+        const response = await search.request<unknown>(
+          'POST',
+          `/${index}/_search`,
+          {
+            size: 500,
+            track_total_hits: false,
+            _source: ['id', 'route', 'kind'],
+            query: {
+              bool: {
+                filter: [{ term: { document_format: DISCOVERY_DOCUMENT_FORMAT } }, creditDependentClause(query, chunk)],
+              },
             },
+            sort: [{ identity: 'asc' }],
+            ...(after === undefined ? {} : { search_after: after }),
           },
-          sort: [{ identity: 'asc' }],
-          ...(after === undefined ? {} : { search_after: after }),
-        });
+          { query: { allow_partial_search_results: false } },
+        );
         const body = response.body;
         if (response.status !== 200 || !record(body) || !record(body.hits) || !Array.isArray(body.hits.hits))
           throw new SearchUnavailableError('Credited-name dependents are unavailable');
+        assertCompleteSearch(body);
         const hits = body.hits.hits as {
           _source?: { id?: unknown; route?: unknown; kind?: unknown };
           sort?: unknown[];
