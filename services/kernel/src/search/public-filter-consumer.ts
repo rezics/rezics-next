@@ -2451,8 +2451,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (advanced.status !== 'begun' && advanced.status !== 'preparing') return m.unavailable('source_pending');
       if (!isDeepStrictEqual(retainedBootstrap(advanced.bootstrap), work.bootstrap))
         return m.unavailable('observation_lost');
-      if (advanced.status === 'preparing') {
-        m.enrollmentAdvanced = advanced.enrollmentAdvanced;
+      // Open the PIT in the next repair step after the last enrollment batch commits.
+      if (advanced.status === 'preparing' || (!page && !publication && advanced.enrollmentAdvanced)) {
+        m.enrollmentAdvanced = advanced.enrollmentAdvanced === true;
         return { status: 'preparing', repair: job, cost: m.cost };
       }
       recovery = { ...advanced, queried: null };

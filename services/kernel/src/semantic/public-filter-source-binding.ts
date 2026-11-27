@@ -3855,7 +3855,7 @@ export function createNativePublicFilterSourceBinding(
           const offer = {
             inputBudget: Math.min(preparationInputLimit, inputLimit) - cost.inputKeys,
             keyCount: compilerKeys.length,
-            homesLeft: 4096 - cut.row.account_after,
+            homesLeft: Math.min(4096 - cut.row.account_after, grouped?.groupSize ?? 1),
           };
           const withProbe = { ...offer, probeInputsPerHome: grouped?.probeInputsPerHome ?? 0 };
           let page = planPublicFilterEnrollment(registrationPage ? offer : withProbe);
@@ -5967,7 +5967,8 @@ export function createNativePublicFilterSourceBinding(
     addCost(retained.cost, result.cost);
     if ('bootstrap' in result && result.bootstrap.id !== input.bootstrap)
       return fail('observation_lost', retained.cost);
-    if (input.subjectEnrollment && result.status === 'begun')
+    // A previously sealed cut returned above. This turn completed an enrollment batch.
+    if (result.status === 'begun')
       return { ...result, enrollmentAdvanced: true, cost: retained.cost };
     return { ...result, cost: retained.cost };
   });

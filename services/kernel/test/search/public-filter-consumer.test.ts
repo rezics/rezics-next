@@ -1166,3 +1166,50 @@ test('native refresh controls cover explicit refresh and genuine bulk wait_for c
     await n.close();
   }
 }, 600_000);
+
+test('ordinary capture enrolls one bounded group per repair and opens the sealed cut on its next turn', async () => {
+  const n = await setup();
+  try {
+    const author = await n.f.create();
+    const plan = positive(author);
+    const opening = await n.operations.capture({ plan, snapshot: 'pit' }, context());
+    if (opening.status !== 'preparing') throw new Error('Expected a retained registration for the new query');
+    const { rows: [cut] } = await n.f.db.pool.query<{ id: string; position: number }>(
+      'SELECT bootstrap::text AS id, coverage_after AS position FROM semantic.public_filter_bootstrap WHERE read_definition=$1',
+      [opening.repair.consumer.readDefinition],
+    );
+    if (!cut) throw new Error('Missing original bootstrap');
+    let position = cut.position;
+    while (position < 4096) {
+      const step = await capturedStep(n.f.db, () => n.operations.repairStep(opening.repair, context()));
+      expect(step.status).toBe('progress');
+      const { rows: [after] } = await n.f.db.pool.query<{ account: number; coverage: number }>(
+        'SELECT account_after AS account, coverage_after AS coverage FROM semantic.public_filter_bootstrap WHERE bootstrap=$1',
+        [cut.id],
+      );
+      if (!after) throw new Error('Lost original bootstrap');
+      expect(after.account).toBe(after.coverage);
+      expect(after.coverage).toBeGreaterThan(position);
+      expect(after.coverage - position).toBeLessThanOrEqual(16);
+      position = after.coverage;
+    }
+    const { rows: [enrolled] } = await n.f.db.pool.query(
+      `SELECT count(*)::integer AS homes, count(DISTINCT partition_no)::integer AS distinct_homes,
+              bool_and(complete AND receipt IS NOT NULL) AS complete
+       FROM semantic.public_filter_home_enrollment WHERE bootstrap=$1`,
+      [cut.id],
+    );
+    expect(enrolled).toEqual({ homes: 4096, distinct_homes: 4096, complete: true });
+    const bootstrap = '0:' + cut.id;
+    expect((await n.binding.recover({ bootstrap }, context())).status).toBe('begun');
+    const continuation = await n.operations.repairStep(opening.repair, context());
+    expect(['progress', 'settled']).toContain(continuation.status);
+    const adopted = await n.binding.recover({ bootstrap }, context());
+    if (adopted.status !== 'adopted') throw new Error('Expected the original sealed bootstrap to adopt its PIT');
+    expect(adopted.bootstrap.id).toBe(bootstrap);
+    expect(adopted.queried.snapshot.kind).toBe('pit');
+    expect(adopted.queried.consumer).toEqual(opening.repair.consumer);
+  } finally {
+    await n.close();
+  }
+});
