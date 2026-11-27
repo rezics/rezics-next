@@ -152,3 +152,23 @@ produced a different digest and the next document linked the new CSS. The browse
 computed rule, hydrated the native list and focused the search field with its keyboard shortcut.
 A fresh compiler still incurred a roughly ten-second first Home content load. These medians describe
 warmed development services.
+
+## Revisiting the compiled document stylesheet
+
+Bundled development serves the exact SHA-256-named stylesheet with a private immutable browser
+cache lifetime. The middleware only adds the header to successful CSS responses for the
+currently emitted asset. Explicit cache policy and cookie-bearing responses keep their own
+headers. A changed stylesheet has a new URL.
+
+The same browser alternated Home and Books across four full document navigations per service.
+At 40 ms emulated RTT each reference repeat revalidated the stylesheet twice, on the preload
+and the import (42–43 ms per request). The changed service used the browser cache for all three
+repeat navigations with zero transfer bytes and zero fetch duration. Both first visits transferred
+63,449 bytes for the stylesheet. During a live CSS edit the open tab applied the new computed
+style, and the next three full navigations used the new hash and rendered the correct 20 Home
+entries or 12 distinct Books. These are resource timings.
+
+In a separate 24-navigation comparison, preloading the JavaScript hydration entry at the same
+time as the stylesheet shortened median time from the first HTML byte to hydration by 139 ms on
+Home and 144 ms on Books. LCP from the first byte increased by 54 and 50 ms and complete SSR
+content appeared later on both pages. The JavaScript hint was rejected.
