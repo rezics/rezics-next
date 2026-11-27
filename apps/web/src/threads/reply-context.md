@@ -22,7 +22,9 @@ values cannot revive that reader. A replacement scope starts closed and empty, a
 An in-flight read may finish remotely, but its retired result cannot restore context. Losing the final row subscriber
 clears that parent's ownership, so a late result cannot be lent to a newly subscribed row. Closing discards the
 rendered excerpt; a completion while closed is discarded too. Reopening starts one current point read rather
-than redisclosing a settled preview. A same-parent read still in flight is shared. Retry remains explicit.
+than redisclosing a settled preview. A same-parent read still in flight is shared. Retry remains explicit. When the
+focused Retry control is replaced by loading status, focus returns to that row's persistent disclosure in place;
+completion never claims focus.
 
 Effect cleanup disconnects the reader and clears its generation, previews and pending work. Strict Mode effect replay
 may reconnect the same still-current scope; old connection work stays invalid. Explicit disposal and scope retirement

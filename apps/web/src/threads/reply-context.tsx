@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { ReplyIcon } from 'lucide-react';
-import { useCallback, useId, useSyncExternalStore } from 'react';
+import { useCallback, useId, useRef, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthor, PageAuthors } from '../identity/read';
@@ -204,6 +204,7 @@ export function ReplyContext({
 
 function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyParentReader }) {
   const regionId = `reply-parent-${useId().replaceAll(':', '')}`;
+  const disclosure = useRef<HTMLButtonElement>(null);
   const subscribe = useCallback((listener: () => void) => reader.subscribe(parentId, listener), [reader, parentId]);
   const view = useSyncExternalStore(
     subscribe,
@@ -214,6 +215,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
   return (
     <>
       <Button
+        ref={disclosure}
         type="button"
         variant="ghost"
         size="sm"
@@ -240,7 +242,12 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
                 variant="outline"
                 size="sm"
                 className="h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
-                onClick={() => void reader.load(parentId)}
+                onClick={(event) => {
+                  // Loading replaces Retry. Move only its own focus to the persistent disclosure.
+                  const button = event.currentTarget;
+                  if (button.ownerDocument.activeElement === button) disclosure.current?.focus({ preventScroll: true });
+                  void reader.load(parentId);
+                }}
               >
                 {m.exact_revision_retry()}
               </Button>
