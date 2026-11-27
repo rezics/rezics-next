@@ -59,3 +59,48 @@ for a chapter, cycle, or depth violation. The Content depth limit is 16, lower t
   function still walks `d` exact point memberships and can hold one connection longer; measure checkout and
   transaction-occupancy cost, full HTTP p50/p95/p99 and correct outcomes from matching warm and cold fixtures
   before making any latency claim. No result exists for the unmounted call path.
+
+## Separate depth, catalogue size, and retained history
+
+A reduction in HTTP calls does not bound database work. In `8527d048290`, a successful `d`-Part path
+does exactly `d` temporal occurrence queries inside the point phase. Each uses the
+[single-ID query](../../../services/kernel/src/content/hosted-version-read-occurrence.sql) with an exact
+route/catalogue/generation/occurrence prefix and a sequence upper bound, ordered newest first with
+`LIMIT 1`. The [as-of index](../../../services/kernel/db/content/migrations/20261113091250_hosted_version_nodes.sql#L90)
+supports that seek. Interpret a tombstone **after** selecting the newest qualifying row, never by filtering
+deleted versions before the limit. This is a query-shape observation, not a measured bound on physical
+index work or on all ancestry SQL.
+
+Every Part currently also resolves its exact preorder membership and its sibling position. For each
+Part, rank walks can traverse the selected preorder tree and the relevant sibling tree, so catalogue
+width and versioned index-node work are separate from both logical Part depth and occurrence history.
+The breadcrumb does not consume sibling rank. A narrower selector may omit this rank, but must still
+prove live membership in the selected preorder root: a descendant can retain a temporal occurrence row
+after its enclosing subtree was removed. Do not substitute the existing
+[multi-ID occurrence query](../../../services/kernel/src/content/hosted-version-read-occurrences.sql)
+without a plan comparison: `DISTINCT ON` can return one row per ID while its input scans multiple retained
+versions. Likewise, one batch statement is not evidence of one index seek per ID.
+
+Run these controls against the same baseline and mounted candidate, on the approved test hosts:
+
+- **Depth:** open the same chapter/body in equivalent releases placed at the root and below 15 Parts
+  (chapter at the 16th level). Hold reader identity, body digest/language, and catalogue width constant.
+  Record internal Kernel call counts and SQL by family. In the browser, collect request timings
+  ([Resource Timing](https://www.w3.org/TR/resource-timing/)) and elapsed time from open to the first
+  visible, verified chapter body, not just the last network response. Report warm and cold separately.
+- **Retained edits:** at fixed depth, width and body digest, vary the number of retained revisions of
+  one ancestor only. Exercise both current and frozen release reads. Record statement counts by family
+  and the bottom scan nodes of representative
+  [`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` plans](https://www.postgresql.org/docs/18/using-explain.html):
+  rows per loop and loops, rows removed, index searches when reported, and buffer hits/reads. Capture
+  the occurrence and rank access separately. One emitted row is not proof of one visited row; reject a
+  history-proportional scan even if the HTTP or SQL count fell. Vary sibling width independently if
+  investigating the rank cost rather than mixing it into the history control.
+- **Exact revision and disclosure:** reuse the
+  [native depth/move/removal fixture](../../../services/kernel/test/content/hosted-version-depth-native.test.ts).
+  Read an exact old publication before and after current subtree removal while catalogue disclosure still
+  allows it; the old path should remain exact while the current path must not return removed titles or
+  degrade to a temporal-only match. Separately remove current catalogue disclosure: even the old exact
+  read must then deny without returning titles. Keep these correctness checks distinct from timing.
+
+The mounted comparison, physical plans, and first-readable timings have not yet been recorded.
