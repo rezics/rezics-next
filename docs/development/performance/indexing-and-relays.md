@@ -59,6 +59,31 @@ foreground increased 183.10 → 193.60/s, native sampled arrivals 12.32 → 14.2
 route's successful p95 and returned more 503s. This paired diagnostic did not qualify the candidate for dev.
 It shows why foreground completions and native effect capacity require separate acceptance.
 
+## Discovery classification of complete outbox envelopes
+
+The reference Discovery consumer sends writer notifications through the locked read and calls the projection
+with an empty key set. A candidate selected all applicable Subject, Account, Space, Collection and release
+events before that read. A disposable PostgreSQL comparison advanced the same 32 independent home cursors.
+In reference/candidate/candidate/reference order, the reference issued 32 additional transactions and 32 locked
+reads per run. Candidate WAL was 21,576–21,600 bytes versus 24,672 bytes and elapsed time was 77–79 ms versus
+99–100 ms. These are totals over 32 home obligations on the component fixture.
+
+The two registered arms restored the same 7,271-Subject fixture, used four HTTP processes, ordinary consumers
+and the same admission and connection budgets. Rankings for 72 original multilingual titles with both principals,
+144 complete Details and the native rank audit agreed. The 20-second windows included every planned arrival.
+
+| Offered/s | Version | In-window correct/s | Detail / Search / Create correct/s | Successful p95 by route, ms | 503 | Late | Backlog growth, Books/s |
+| ---: | --- | ---: | --- | --- | ---: | ---: | ---: |
+| 120 | Reference | 110.65 | 84.70 / 15.75 / 10.20 | 508 / 1,247 / 1,322 | 164 | 24 | 3.94 |
+| 120 | Candidate | 105.50 | 81.25 / 14.90 / 9.35 | 640 / 1,371 / 1,534 | 264 | 26 | 3.38 |
+| 350 | Reference | 165.90 | 139.15 / 15.70 / 11.05 | 570 / 1,028 / 1,410 | 3,621 | 61 | 4.57 |
+| 350 | Candidate | 173.75 | 144.80 / 17.95 / 11.00 | 526 / 932 / 1,334 | 3,462 | 63 | 3.69 |
+
+The candidate reduced observed backlog growth in both windows. Maximum in-load public visibility observations
+went from 8,004 to 5,361 ms at 120/s (two books per arm) and 9,670 to 6,177 ms at 350/s (two versus three
+books). The lower offered rate had more failures and higher latency on every route. The candidate was rejected
+for integration. This short comparison leaves site-wide capacity unqualified.
+
 ## Cross-home batching must make progress under its own grant limit
 
 The event-log snapshot lease ends before [projectBatch](../../../services/kernel/src/events/log.ts) calls
