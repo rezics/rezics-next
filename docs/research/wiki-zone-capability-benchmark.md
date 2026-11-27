@@ -39,7 +39,18 @@ Media and Community from the platform sidebar. Universe gives direct paths to ch
 places, timeline and story arcs. Media groups light novels, anime, manga, music and games; a real hover
 through Media → Anime revealed a third tier with five work/adaptation links. Explore exposes page discovery,
 discussion and community utilities. The Community tree can include recently updated pages rather than
-only fixed links. This is an observed example, not a reason to force those names or four levels on every Zone.
+only fixed links. The public [navigation configuration](https://toarumajutsunoindex.fandom.com/wiki/MediaWiki:Wiki-navigation)
+and its History confirm that Universe and Media have landing pages and that latest changes is a dynamic entry.
+The [live version page](https://toarumajutsunoindex.fandom.com/wiki/Special:Version) reported MediaWiki 1.43.10,
+FandomDesktop, VisualEditor, Parsoid and PortableInfobox during review. Use it over the archived app for
+deployment evidence. This is an observed example, not a reason to force those names or four levels on every Zone.
+
+The [FandomMobile skin](https://toarumajutsunoindex.fandom.com/wiki/Toaru_Majutsu_no_Index_Wiki?useskin=fandommobile)
+was opened in a desktop browser: the community drawer opened, exposing the separate featured tools and site
+menu, with controls to go up or close. Deep Media/Anime links existed in the document, but their final touch
+activation at a phone viewport was not verified. The [Touma article](https://toarumajutsunoindex.fandom.com/wiki/Kamijou_Touma)
+showed a tabbed infobox, table of contents, article subpages, categories, references, language links and
+separate source/history/talk actions. Its article Talk is distinct from the community-wide Discuss surface.
 
 The live Huiji Cockpit page exposed a separate visitor navigation surface for the same site: site home,
 changes, site information, useful links, donation ranking and fuel pool. Changes opened a change list;
