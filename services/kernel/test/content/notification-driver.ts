@@ -130,7 +130,14 @@ function documentOf(value: unknown): unknown {
 }
 
 export type ContentNotificationGrowthDriver = ContentNotificationDriver & { growthDatabase: GrowthDatabase };
-export type ContentNotificationInterleavingDriver = ContentNotificationDriver & {
+type CreateThread = ContentNotificationDriver['createThread'];
+
+export type ContentNotificationInterleavingDriver = Omit<ContentNotificationDriver, 'createThread'> & {
+  createThread(
+    input: Parameters<CreateThread>[0] & { title?: string },
+    options: Parameters<CreateThread>[1],
+  ): ReturnType<CreateThread>;
+  watchBoard(boardId: string, actor: Persona): Promise<ApiResult<unknown>>;
   inboxDuringActorHydration(
     accountId: string,
     actor: Persona,
@@ -303,7 +310,7 @@ async function buildContentNotificationDriver(growth: boolean): Promise<{
         '/v1/threads',
         options.actor,
         {
-          title: 'Notification test thread',
+          title: input.title ?? 'Notification test thread',
           body: documentOf(input.body),
           licence: 'MIT',
           subjectIds: [],
@@ -397,6 +404,15 @@ async function buildContentNotificationDriver(growth: boolean): Promise<{
           securityRevision: string(item.securityRevision, 'target.securityRevision'),
         };
       });
+    },
+    watchBoard(boardId, actor) {
+      return request(
+        'PUT',
+        `/v1/boards/${boardId}/watch`,
+        actor,
+        { watching: true, expectedRevision: 0 },
+        JSON.stringify(crypto.randomUUID()),
+      );
     },
     inbox: readInbox,
     readNotice,
