@@ -110,6 +110,39 @@ the two measured publication lanes, not 5.74 grants of competing work to subtrac
 90 ms target above is still the optimistic full-budget case. Any reserve for other consumers must come from
 separately attributed measurements, not counting these same grants twice.
 
+### Two ready Subject homes per grant
+
+A candidate selected up to two pending homes under one Subject grant. Each home enrolled its own writer,
+read its own Source and durably authorized its external version. If both reached the same physical bulk
+boundary, their actions shared a request. Each receipt and checkpoint still belonged to its original home.
+There was no dwell timer. Six real Books with existing writer gates took 672 and 679 ms in the reference
+runs and 329 and 333 ms when paired. Native bulk calls fell from six to three. The SQL count stayed at 300.
+The native checks covered mixed per-item outcomes, a lost response after a visible write, allocation rotation
+and recovery on a one-connection pool.
+
+Registered A run `mwz1r6yz-6f6c7d21` restored the same 7,271-Subject fixture for each arm. Four HTTP
+processes and the ordinary worker used the same capacity and durability settings. All 144 ranked title
+preflights, 144 complete Detail responses and the independent physical rank audit matched.
+
+| Offered/s | Version | Correct Detail / Search / Create per second | Successful p95 ms in route order | 503 / 409 / late | Unique commits | Active Books born / settled per second |
+| ---: | --- | --- | --- | --- | ---: | --- |
+| 120 | Reference | 86.00 / 16.30 / 10.80 | 486 / 1,055 / 1,435 | 130 / 1 / 8 | 217 | 10.95 / 8.28 |
+| 120 | Paired | 84.30 / 16.30 / 10.85 | 514 / 1,165 / 1,275 | 158 / 1 / 13 | 219 | 11.47 / 7.01 |
+| 350 | Reference | 157.60 / 20.65 / 14.10 | 472 / 842 / 1,390 | 3,092 / 0 / 61 | 291 | 14.30 / 8.61 |
+| 350 | Paired | 163.90 / 22.55 / 14.70 | 436 / 813 / 1,124 | 2,917 / 2 / 58 | 304 | 14.82 / 7.63 |
+
+All planned requests were dispatched and no wrong result passed. The recorded 120/s groups with a bulk
+included 124 one-writer and 25 two-writer operations. At 350/s there were 111 and 37 respectively. These
+removed 14.4% and 20.0% of the individual native requests within those groups. The counters omit singleton
+turns and groups without a bulk. Dropping the first second of buffered observations gave the same counts.
+
+At 350/s mean HTTP pool checkout / hold changed from 0.103 / 15.727 to 0.080 / 14.735 ms.
+Worker checkout / hold changed from 7.774 / 10.927 to 7.990 / 11.762 ms and window WAL from
+2.71 to 2.62 MiB/s. Public visibility was observed for two reference probes and one paired probe;
+one and three probe creations failed respectively. This sample cannot establish improved visibility.
+The paired scheduler was rejected. Its 350/s foreground gain accompanied lower native settlements
+and faster backlog growth at both offered rates.
+
 ## Large reverse dependencies
 
 [Discovery reverse credit lookup](../../../services/kernel/src/search/account-discovery.ts) paginates in 500s
