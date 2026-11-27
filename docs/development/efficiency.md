@@ -40,6 +40,23 @@ conflicting attribution as unknown. Inspect the hourly diagnostic ledger and pre
 established cadence. Use allowance, wait requests, replacement input, compactions and acceptance failures to
 identify avoidable costs.
 
+## Make each hour useful
+
+At the existing hourly checkpoint, record the strongest outcome per active lane: an accepted user
+journey, an integrated product change with focused evidence, or a decision that rules out a costly
+approach. Record the concrete evidence and what it changes. A dispatched task, rerun with unchanged
+inputs, or test that never reached its assertion is not an outcome. If there is none, record the
+first unreached step, time spent waiting there, its owner, and the next independently runnable action;
+do not start a second worker or physical check for the same outstanding action.
+
+For performance, use matched full-result evidence already in hand before spending another host slot.
+State the work to remove, the expected resource saving, and the cheapest correctness-preserving
+comparison that could reject the change. Move to mixed acceptance only when the comparison justifies
+it. Reuse archived results for unchanged controls; repeat a control when the input, environment or
+acceptance contract changes. A failed candidate should change the next decision rather than trigger
+an equivalent run. For release, count a preview and a native journey separately; a navigation-only
+or synthetic-data preview cannot close a populated product journey.
+
 ## Release and repair metrics
 
 For each [release batch](release.md#candidate-and-time-budget) track time from first in-scope source integration to
