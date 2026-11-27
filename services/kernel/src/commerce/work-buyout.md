@@ -19,3 +19,17 @@ purchase effect, entitlement storage, or Access decision uses this contract yet.
 - Existing fixed Edition and single Post benefit terms are not migrated or expanded. Normal
   publication lifecycle, withdrawal, privacy and lawful takedown still apply. Preserve the
   receipt and distinguish temporarily unavailable content from a revoked buyer entitlement.
+
+## Private evidence: future chapter and translation admission
+
+An isolated native candidate `6459c8526d854a39f01dd16dc6e844c71a3d983e` ran
+`test/commerce/work-buyout-protected-source-native.test.ts` on registered host B: one test, 35 assertions,
+native exit 0. The fixture seeds one Early Access Work grant, creates the original and translated private
+sources through Content's native boundary, checks both owner proofs before and after a later chapter,
+withdraws the translation separately, and denies the remaining buyer proof after refund.
+
+This positively tests a boundary, not the whole user journey: the fixture seeds the grant instead of paying through
+a Work order, and the proof does not serve protected chapter bytes to a reader. Finish the real private
+offer → deterministic settlement → durable Work grant and Content's final protected-body read before claiming
+a buyer can prepay for a serial and automatically read the new chapter. Keep provider ingress and public routes
+closed; one native test is not release admission.
