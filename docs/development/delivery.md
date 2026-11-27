@@ -5,6 +5,22 @@ schema](../../tools/goal/README.md#briefs-and-routing) and states the user outco
 acceptance owner. The resident owns scope and allocation. Execution units own implementation. Resume failed work
 from its existing source and evidence.
 
+## Visible dispatch and continuity
+
+Prefer a named, maintainer-visible native Codex task for each ongoing product lane when it is available. Reuse
+its existing thread on follow-up. Record the user journey, responsible owner, writable boundary, source revision
+or check receipt, and next observable acceptance in that task. A private consultation can support it, but does
+not replace the visible delivery owner or count as another active writer. Count active work from current task and
+check evidence, not from the number of agents previously launched. Use [routed profiles](efficiency.md#operating-discipline)
+for work class and reserve higher effort for a bounded reason.
+
+An attempt ending does not complete its lane. Before releasing a worker, identify the next runnable implementation
+or acceptance step and assign it to the same or a named successor owner. Reuse the source and evidence rather than
+commissioning the same diagnosis again. If an external dependency genuinely prevents progress, record its owner,
+the concrete release condition and how resumption will be triggered; continue independent ready work. A draft,
+mock-only preview, or passing isolated probe does not close an integrated user journey. Close a lane on verified
+acceptance or an explicit scope change from the maintainer, not merely because all current agent turns have ended.
+
 ## Release progress
 
 Report outstanding backend and frontend outcomes with their owners and smallest decisive checks. Distinguish a
@@ -61,12 +77,12 @@ identify the first blocker, not a line quota or an automatic stop. Repair the br
 independent work, or park the blocked part with its exact next action. Use existing observations and events;
 do not wake a manager or worker just to report the same state.
 
-A worker can ask for one narrowly scoped helper through the native Goal owner when an independent
-question or slice will remove a demonstrated bottleneck. Give the helper only the necessary files and a
-concrete deliverable. Use a read-only consultation for advice, or a native task with distinct write paths
-for source work. Select the actual helper profile explicitly when required; the existing consultation
-uses its configured profile. The original worker owns integration and keeps working on independent parts.
-Do not start an unmanaged agent, duplicate a writer or bypass capacity or allowance.
+An execution unit may use Codex's native subagents for genuinely independent implementation, review or verification.
+Give each a concrete deliverable and only the necessary files. Use read-only consultation for advice and distinct
+write paths or isolated patches for source work. Select the actual helper profile when required; the existing
+consultation uses its configured profile. The parent owns integration and acceptance, keeps writing independent work,
+and records the useful result in the visible task. Do not start an unmanaged agent, duplicate a writer or bypass
+capacity, allowance or check-host admission.
 
 ## Brief preflight
 

@@ -15,3 +15,4 @@ in the commit message.
 Start from the assignment and the relevant owner sections. Infer the underlying requirement and fix its owning
 module and affected uses within the assigned scope. Raise cross-owner findings with the responsible owner.
 Use the [development workflow](docs/development/README.md) when the task calls for a repository procedure.
+For ongoing work, use [visible dispatch and continuity](docs/development/delivery.md#visible-dispatch-and-continuity).
