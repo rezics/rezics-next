@@ -15,6 +15,8 @@ type ReadingProps = ComponentProps<typeof DocumentBody> & {
   /** A native document language/direction, independent of the interface locale. */
   documentLanguage?: string | null;
   documentDirection?: 'ltr' | 'rtl' | 'auto';
+  /** A host with its own pinned reading-position controls can keep document tools in flow. */
+  pinDocumentTools?: boolean;
   /** The supplied source/viewer/route visit; replacing it retires equal document bytes as well. */
   readerIdentity?: unknown;
   isReaderCurrent?: () => boolean;
@@ -62,6 +64,7 @@ function ReadingVisit({
   wideVisitKey,
   documentLanguage,
   documentDirection,
+  pinDocumentTools = true,
   locale = getLocale(),
   headingAttributes: callerAttributes,
   onDisclosureChange: callerDisclosure,
@@ -171,7 +174,7 @@ function ReadingVisit({
       <div
         ref={(element) => position.setControls(element)}
         data-slot="post-reading-controls"
-        className="sticky top-24 z-10 mb-3 w-fit max-w-full rounded-xl bg-background p-1"
+        className={`mb-3 w-fit max-w-full rounded-xl bg-background p-1${pinDocumentTools ? ' sticky top-24 z-10' : ''}`}
         lang={locale}
       >
         <div className="flex max-w-full flex-wrap items-center gap-1">

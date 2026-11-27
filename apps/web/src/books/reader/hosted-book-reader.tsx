@@ -216,6 +216,7 @@ function BookReaderView({
   const display = useBookDisplay();
   const pinNavigation = display.display.navigation === 'pinned';
   const page = state.page;
+  const pinCheckpoint = page?.kind === 'chapter' && pinNavigation && !!renderCheckpoint;
   const isPageCurrent = useCallback(
     () => reader.current() && reader.getSnapshot() === state && state.state === 'ready',
     [reader, state],
@@ -537,7 +538,7 @@ function BookReaderView({
         busy={state.state === 'loading'}
         locale={locale}
         readingMode={pinNavigation ? 'pinned' : 'flow'}
-        pinReadingPosition={page?.kind === 'chapter' && pinNavigation}
+        pinReadingPosition={pinCheckpoint}
       >
         {page?.kind === 'chapter' ? (
           <>
@@ -576,6 +577,7 @@ function BookReaderView({
                 {...page.body}
                 documentLanguage={page.language}
                 documentDirection={page.direction}
+                pinDocumentTools={!pinCheckpoint}
                 readerIdentity={state}
                 isReaderCurrent={isPageCurrent}
                 wideVisitKey={JSON.stringify(page.address)}

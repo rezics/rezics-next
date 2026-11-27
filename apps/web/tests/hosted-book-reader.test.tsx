@@ -2507,6 +2507,31 @@ test('Book reading display persists locally without replacing exact content or r
   expect(JSON.stringify(admitted.exactDocument)).toBe(original);
 });
 
+test('a pinned Book checkpoint is the only sticky panel above the chapter', async () => {
+  const book = createIllustrativeHostedBook();
+  const source = observed(book.source);
+  const render = await mount(source, await book.chapter());
+  const article = await waitForChapter('The keeper opened the eastern shutters.');
+  const documentTools = article.querySelector('[data-slot="post-reading-controls"]')!;
+  expect(documentTools.classList.contains('sticky')).toBe(true);
+
+  await render({ renderCheckpoint: () => <button type="button">Save reading position</button> });
+  const checkpointPanel = host.querySelector('[data-slot="reading-position"]')!;
+  expect(checkpointPanel.classList.contains('sticky')).toBe(true);
+  expect(documentTools.classList.contains('sticky')).toBe(false);
+
+  await click(button(m.book_reader_hide_controls()));
+  expect(checkpointPanel.classList.contains('sticky')).toBe(false);
+  expect(documentTools.classList.contains('sticky')).toBe(true);
+
+  await click(button(m.book_reader_show_controls()));
+  expect(checkpointPanel.classList.contains('sticky')).toBe(true);
+  expect(documentTools.classList.contains('sticky')).toBe(false);
+  expect(host.querySelector('article')).toBe(article);
+  expect(article.querySelector('[data-slot="post-reading-controls"]')).toBe(documentTools);
+  expect(source.read).toHaveBeenCalledTimes(1);
+});
+
 test('Book reading display keeps the previous pin default for old or invalid stored preferences', () => {
   expect(parseBookDisplay(JSON.stringify({ version: 1, size: 24, face: 'serif' }))).toMatchObject({
     size: 24,

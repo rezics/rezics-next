@@ -186,7 +186,8 @@ can be pinned or unpinned without changing the body, focus or saved position. Th
 display preference, defaults to pinned when absent, and stays unchanged when typography is reset. The primary
 chapter navigation and display controls use larger targets on narrow screens. Unpinned navigation shows full neighbour
 titles; pinned navigation keeps their full accessible names. The pinned checkpoint panel stays below the app header
-so Save is reachable mid-chapter; unpinning lets it scroll away. Saved-position review and Clear sit in a disclosure. Progress extensions follow the body and fail independently.
+so Save is reachable mid-chapter; unpinning lets it scroll away. When the checkpoint is pinned, the shared Outline
+and References tools remain in the chapter flow instead of pinning behind it. Saved-position review and Clear sit in a disclosure. Progress extensions follow the body and fail independently.
 
 Decision: this frontend source-only refactor window defers tests, typing, builds, browser, capture and native
 acceptance to the dev verifier, overriding generic worker verification instructions. Preserve existing regression
