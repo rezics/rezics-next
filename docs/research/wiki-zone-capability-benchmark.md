@@ -28,7 +28,11 @@ second-level lines. Media formats include novels, manga, anime, music, games and
 links lead to help, terminology, templates, plans, a sandbox and review-needed categories. This confirms
 the live site's authored navigation structure, not its private PHP or Cockpit source. For Rezics, the
 requirements are explicitly typed grouping, labels distinct from destinations, and reader/contributor paths
-within the same scope. Do not benchmark its indentation or inline HTML as architecture to copy.
+within the same scope. Do not benchmark its indentation or inline HTML as architecture to copy. The homepage links a real
+[news data table](https://toaru.huijiwiki.com/wiki/Data:News.tabx). Its visible instructions describe a dated
+record, an explicit latest flag and refreshing the homepage cache after contributing. This is evidence of a
+separate maintained data source and rendered view, not evidence of exactly how its PHP queries work.
+A Rezics analogue should reuse typed records and native invalidation, not require manual cache purges.
 
 BrowserOS also opened the live Fandom Toaru desktop page. Its community menu separates Explore, Universe,
 Media and Community from the platform sidebar. Universe gives direct paths to characters, terminology,
@@ -67,3 +71,10 @@ platform, with gated controls rather than repackaging all tools into the Zone re
    read, custom theme, per-Zone catalogue or independent set of permissions is needed for the menu.
 4. After the reader pass, have a permitted editor change navigation, preview as a reader and exercise a stale
    save and withdrawal. Distinguish tested behavior from protected design or Storybook-only fixtures.
+
+The first reader slice landed as `e320e858f01`: six targeted checks and 235 assertions passed on the
+equivalent frozen patch, including a 390 px Chromium test of SSR markup with JavaScript disabled
+(Enter/Space/Tab and exact active route). One unrelated existing fake route-loader case failed identically
+on the source baseline and was filtered from the scoped run. Exact originating-list return, an editable
+navigation tree independent of URL spelling, real browser styling/layout and native dynamic acceptance
+remain separate; this is not a deployed Storybook or a release gate pass.
