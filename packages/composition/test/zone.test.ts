@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test';
-import { MAX_ZONE_PAGES, MAX_ZONE_SCOPE, UI_LOCALES, platformRegistry, validateZoneStarter } from '../src/index.ts';
+import {
+  MAX_ZONE_PAGES,
+  MAX_ZONE_SCOPE,
+  UI_LOCALES,
+  platformRegistry,
+  validateZoneConfiguration,
+  validateZoneStarter,
+} from '../src/index.ts';
 
 const node = (type: string, id: string, props: Record<string, unknown> = {}) => ({ type, props: { id, ...props } });
 const page = (...content: ReturnType<typeof node>[]) => ({ root: { props: {} }, content });
@@ -13,6 +20,28 @@ const starter = (overrides: Record<string, unknown> = {}) => ({
 });
 const filters = new Set(['books/fiction', 'books/poetry']);
 const check = (value: unknown) => validateZoneStarter(platformRegistry, value, { filters });
+
+test('a saved Zone accepts released nested blocks but does not select the official code preview path', () => {
+  const section = (children: ReturnType<typeof node>[]) => node('Section', 'books', { title: { en: 'Books' }, children });
+  const text = node('Text', 'intro', { text: { en: 'New releases', ja: '新刊' } });
+  const configured = (block: ReturnType<typeof node>, extra: Record<string, unknown> = {}) => ({
+    ...starter({ pages: [{ route: '', document: page(block) }] }),
+    primaryLanguage: 'en',
+    ...extra,
+  });
+  const validate = (value: unknown) => validateZoneConfiguration(platformRegistry, value, { filters });
+
+  expect(validate(configured(section([text])))).toEqual([]);
+  expect(validate(configured(section([text]), { mode: 'official-preview' }))).toEqual([
+    { pointer: '/mode', code: 'invalid' },
+  ]);
+  expect(validate(configured(section([node('InternalBookRail', 'rail')])))).toEqual([
+    { pointer: '/pages/0/document/content/0/props/children/0/type', code: 'unknown_type' },
+  ]);
+  expect(
+    validate(configured(section([node('Text', 'intro', { text: 'New releases', importPath: './official-preview' })]))),
+  ).toEqual([{ pointer: '/pages/0/document/content/0/props/children/0/props/importPath', code: 'invalid' }]);
+});
 
 test('a zone starter is labels, at most sixteen pages and a saved-filter scope', () => {
   expect(UI_LOCALES).toEqual(['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']);
