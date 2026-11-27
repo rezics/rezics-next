@@ -254,3 +254,31 @@ Sampled active generation births/settlements fell from 13.24/8.04 to 8.90/5.84 p
 Two of three reference visibility probes became searchable (maximum 6,468 ms). One of three
 candidate probes became searchable in 3,828 ms. The other probes failed to create. The candidate
 failed the mixed-service gate and remains outside the serving code.
+
+### Separate native head and checkpoint writers under load
+
+The second candidate recorded head changes on the native partition and checkpoint changes on
+the native consumer row. Independent snapshot cuts bounded the changed-home read. On 4,096
+homes, the indexed reader visited 197 tuples when caught up and 198 for two dirty homes.
+Old and new readers agreed across rollback, out-of-order commits, replica arrival and a
+position above the JavaScript safe integer limit. A first registered attempt stopped before
+traffic because the offline SQL compiler lacked two query analyses. The scored retry included
+both analyses and used the same frozen reference as the preceding comparison.
+
+Each arm dispatched 7,001 requests at 350 scheduled arrivals/s. Both passed 144 ordered
+Search checks, 144 complete Detail checks, and the live payload checks. The reference served
+183.0 correct in-window requests/s and the separate writers served 149.2. The candidate
+served 125.60 Detail, 14.40 Search and 9.20 Create per second. Their successful p95s were
+645, 1,231 and 1,493 ms. The candidate recorded 3,954 HTTP 503s, 63 late successes, zero
+wrong results and zero missed starts. Only 49 Detail responses and no Search or Create
+responses finished correctly under 100 ms.
+
+The shared freshness function appeared in 49 Worker serialization failures on the reference
+and zero on the candidate. Worker serialization failures across all functions fell from
+202 to 110. Nevertheless, distinct durable load Books fell from 271 to 193. Active births
+and settlements fell from 13.24/8.04 to 9.32/6.87 Books/s. One of four candidate visibility
+probe Books was created and observed, in 2,772 ms. Reference probes created and observed
+two of three. Mean foreground checkout/hold rose from 0.102/16.079 to 0.155/21.012 ms,
+Worker checkout/hold from 7.526/10.953 to 8.019/11.785 ms. WAL fell from 4.30 to 3.43
+MiB/s with fewer commits. The shared-write conflict is real. Removing it did not increase
+useful mixed capacity in this comparison, and the separate-writer migration was withheld.
