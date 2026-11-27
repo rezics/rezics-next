@@ -1,5 +1,6 @@
+import './zone-editorial.css';
 import type { CompositionDocument, View } from '@rezics/composition';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, PanelsTopLeft } from 'lucide-react';
 import { useLocation, useRouter, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -84,6 +85,13 @@ export function ZoneShell({
             >
               {label.text}
             </a>
+          ) : label ? (
+            <span className="inline-flex min-h-11 min-w-0 items-center gap-2 py-2 text-sm font-semibold">
+              <PanelsTopLeft aria-hidden="true" className="size-4 shrink-0 text-brand" />
+              <span lang={label.lang} className="min-w-0 wrap-anywhere">
+                {label.text}
+              </span>
+            </span>
           ) : null}
           {zone.navigation.length > 0 && (
             <nav aria-label={m.zone_navigation()} className="flex min-w-0 flex-wrap gap-x-1">

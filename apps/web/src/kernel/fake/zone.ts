@@ -1,3 +1,4 @@
+import { readStaticEdition } from './zone-static-editions';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
 import {
@@ -257,6 +258,9 @@ async function response(request: Request, match: RegExpExecArray | null): Promis
     return request.headers.has('authorization') && target.route === ''
       ? { status: 200, ...configuredStaticPrivate }
       : problem(404, { 'cache-control': 'no-store' });
+  const edition = readStaticEdition(id, target.route);
+  if (edition !== undefined)
+    return edition ? { status: 200, ...edition } : problem(404, { 'cache-control': 'no-store' });
   if (id === staticZoneId) {
     const recording = target.route === '' ? staticHome : target.route === 'guide' ? staticGuide : undefined;
     return recording ? { status: 200, ...recording } : problem(404, { 'cache-control': 'no-store' });
@@ -347,6 +351,7 @@ async function subjectPageResponse(request: Request): Promise<KernelRecording | 
 async function subjectsResponse(request: Request, match: RegExpExecArray | null): Promise<KernelRecording | undefined> {
   const id = match?.[1] ? decodeURIComponent(match[1]) : undefined;
   if (!id) return undefined;
+  if (readStaticEdition(id, '') !== undefined) return sourceClosedProblem();
   if (id === hiddenZoneId) return problem(404, { 'cache-control': 'no-store' });
   if (id === unavailableZoneId) return problem(503, { 'cache-control': 'no-store', 'retry-after': '1' });
   if (id === staticOwnerZoneId && !request.headers.has('authorization'))
