@@ -384,8 +384,10 @@ source reads or source permissions are inferred from this metadata.
 
 The page edits one primary name with optional translations, up to 16 sorted relative routes including the required empty
 home route, and each document through the common registry-derived Puck composition editor. Page appearance
-uses the common root tokens. Navigation follows the sorted configured routes; there is no independent navigation
-layout or ordering store. The first route segment `subjects` remains reserved. Saved filters come from the actual
+uses the common root tokens. Navigation follows the sorted, currently disclosed configured routes. The reader
+groups descendants under their shallowest admitted configured parent into a second level, without inventing
+missing parents, and opens the active branch. This is not yet a separate editable navigation tree, taxonomy
+or ordering store. The first route segment `subjects` remains reserved. Saved filters come from the actual
 active definitions release and mounted Collection choices come from the current viewer's common Collection API,
 including pagination. Existing unavailable selections remain identifiable and removable. No filter expression,
 query, source member data, or executable page configuration is authored by this interface. Saving selects the
