@@ -243,10 +243,16 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             keys.push(...rows.map((row): DiscoveryKey => ({ owner: 'semantic', ...row })));
           }
           // A changed Subject can be a creator: every indexed work citing it re-projects, even in another partition.
-          const elsewhere = new Map<number, DiscoveryKey[]>();
-          const dependents: DiscoveryKey[] = [];
-          if (subjects.size > 0)
-            for (const key of await projection.creditDependents({ creators: [...subjects] })) dependents.push(key);
+          const byHome = new Map<number, DiscoveryKey[]>([[partition, keys]]);
+          function collect(dependents: readonly DiscoveryKey[]) {
+            for (const dependent of dependents) {
+              const home = partitionOf(dependent.route);
+              const group = byHome.get(home);
+              if (group) group.push(dependent);
+              else byHome.set(home, [dependent]);
+            }
+          }
+          if (subjects.size) collect(await projection.creditDependents({ creators: ids }));
           // An activated release can change every credited name's release stamp. Only its own partition's relay
           // sees the event, so each stale work is refreshed once for the whole family.
           for (const envelope of envelopes)
@@ -258,16 +264,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                 record(event.data) &&
                 typeof event.data.digest === 'string'
               )
-                for (const key of await projection.creditDependents({ staleRelease: event.data.digest }))
-                  dependents.push(key);
-          for (const dependent of dependents) {
-            const owner = partitionOf(dependent.route);
-            if (owner === partition) keys.push(dependent);
-            else elsewhere.set(owner, [...(elsewhere.get(owner) ?? []), dependent]);
-          }
-          await projection.project(partition, keys, envelopes.at(-1)?.position ?? 0n);
-          // Other partitions read their own current snapshots; this batch's obligation is not theirs.
-          for (const [other, otherKeys] of elsewhere) await projection.project(other, otherKeys, 0n);
+                collect(await projection.creditDependents({ staleRelease: event.data.digest }));
+          // Only the event's own home inherits its captured outbox position.
+          for (const [home, group] of byHome)
+            await projection.project(home, group, home === partition ? (envelopes.at(-1)?.position ?? 0n) : 0n);
           if (collections.size > 0 && projection.metadataProducers?.collection)
             await projection.projectOwner('collection', partition, [...collections]);
           if (spaces.size > 0 && projection.metadataProducers?.space)
