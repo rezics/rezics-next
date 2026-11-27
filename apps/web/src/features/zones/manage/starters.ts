@@ -7,14 +7,12 @@ import manga from '../../../../../../packages/definitions/presentation/manga/zon
 import recipe from '../../../../../../packages/definitions/presentation/recipe/zone.json';
 import series from '../../../../../../packages/definitions/presentation/series/zone.json';
 import visualNovel from '../../../../../../packages/definitions/presentation/visual-novel/zone.json';
-import { clubStarter } from './club-starter';
 
 // Build input only. No release observer, instance registry, generated translations or source rewrites.
 const definitions: Readonly<Record<string, ZoneStarter>> = {
   anime,
   book,
   character,
-  club: clubStarter,
   game,
   manga,
   recipe,

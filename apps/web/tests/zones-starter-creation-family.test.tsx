@@ -1,5 +1,5 @@
 // UNRUN: actual mounted creation family. DOM assertions are not browser geometry or native proof.
-// Cost: bounded starter inventory / at most eight authored names; zero reads, one POST per
+// Cost: supplied eight starters / at most eight authored names; zero reads, one POST per
 // deliberate submit/retry, no refill, per-row enrichment or whole-population traversal.
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
