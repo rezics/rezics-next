@@ -40,15 +40,12 @@ import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
+import { zoneRouteHref } from './destinations';
+import { ZoneRouteNavigation } from './navigation';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
 export { zonePageTitle, zoneRouteHeading } from './zone-title';
 export { readZoneSubjectRoute, zoneSubjectHead, type ZoneSubjectRouteData } from './zone-subject-route-data';
-
-function navigationHref(zone: ZonePublic, locale: string, route: string): string {
-  const suffix = route ? `/${route.split('/').map(encodeURIComponent).join('/')}` : '';
-  return `/${encodeURIComponent(locale)}/zones/${encodeURIComponent(zone.id)}${suffix}`;
-}
 
 export function ZoneShell({
   zone,
@@ -64,6 +61,7 @@ export function ZoneShell({
   children: ReactNode;
 }) {
   const label = zoneLabel(zone, locale);
+  const showHomeLink = route && zone.navigation.some((entry) => entry.route === '');
   return (
     <div data-zone-shell className="flex min-w-0 flex-col gap-6">
       {returnTo || (route && label) || zone.navigation.length > 0 ? (
@@ -76,9 +74,9 @@ export function ZoneShell({
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
               <span className="min-w-0 [overflow-wrap:anywhere]">{returnTo.label}</span>
             </a>
-          ) : route && label ? (
+          ) : showHomeLink && label ? (
             <a
-              href={navigationHref(zone, locale, '')}
+              href={zoneRouteHref(locale, zone.id)}
               lang={label.lang}
               className="inline-flex min-h-11 min-w-0 items-center py-2 text-base font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             >
@@ -92,20 +90,13 @@ export function ZoneShell({
               </span>
             </span>
           ) : null}
-          {zone.navigation.length > 0 && (
-            <nav aria-label={m.zone_navigation()} className="flex min-w-0 flex-wrap gap-x-1">
-              {zone.navigation.map(({ route: destination }) => (
-                <a
-                  key={destination}
-                  href={navigationHref(zone, locale, destination)}
-                  aria-current={destination === route ? 'page' : undefined}
-                  className="inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent px-2 py-1 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground"
-                >
-                  {zoneRouteHeading(destination, locale)}
-                </a>
-              ))}
-            </nav>
-          )}
+          <ZoneRouteNavigation
+            zone={zone}
+            locale={locale}
+            current={route}
+            name={m.zone_navigation()}
+            label={(segment) => zoneRouteHeading(segment, locale)}
+          />
         </header>
       ) : null}
       <div className="min-w-0">{children}</div>
@@ -788,7 +779,9 @@ function ZoneSubjectPage({
     <ZoneShell
       zone={zone}
       locale={locale}
-      returnTo={{ href: zoneReturnHref(locale, zone.id), label: m.zone_subject_return({ name: siteName }) }}
+      {...(zone.navigation.some((entry) => entry.route === '')
+        ? { returnTo: { href: zoneReturnHref(locale, zone.id), label: m.zone_subject_return({ name: siteName }) } }
+        : {})}
     >
       <ZonePageSurface zone={zone} document={outcome.page.document as CompositionDocument}>
         {(document) => {

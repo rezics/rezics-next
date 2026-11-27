@@ -78,6 +78,23 @@ test('static Zone documents render through the common renderer with localized, k
   }
 });
 
+test('the admitted Zone shell does not restore a withheld home or missing navigation ancestor', () => {
+  const { zone } = staticZoneHomeFake;
+  const base = '/en/zones/' + zone.id;
+  const html = renderToStaticMarkup(
+    createElement(ZoneShell, {
+      zone: { ...zone, navigation: [{ route: 'guide/visible' }] },
+      locale: 'en',
+      route: 'guide/visible',
+      children: createElement('p', null, 'Still visible'),
+    }),
+  );
+  expect(html).toContain('href="' + base + '/guide/visible" aria-current="page"');
+  expect(html).not.toContain('href="' + base + '"');
+  expect(html).not.toContain('href="' + base + '/guide"');
+  expect(html).toContain('Still visible');
+});
+
 test('private, unknown and source targets stay concealed at the fake route-loader boundary', async () => {
   const { client } = fakeClient();
   for (const id of [staticZoneOwnerFake.zone.id, '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5eff']) {
