@@ -159,7 +159,8 @@ Keep this diagnostic separate from the above 166-birth cohort. In that other coh
 90 ms needs roughly 8.5× less grant time per birth, or 674 ms saved. Even a hypothetical zero cost for
 the full 96.2 ms Discovery visibility wait would leave about 578 ms per birth still to remove from the
 original demand. Measure each birth-bearing lane's command, SQL/lock time, physical index submission,
-visibility and settlement separately before nominating a larger candidate.
+visibility and settlement separately before nominating a larger candidate. See the [Subject phase
+discriminator](subject-relay-phase.md) for native evidence and its limits.
 
 ## Large reverse dependencies
 
