@@ -74,7 +74,7 @@ import { ReleaseSearchCursorInvalid } from './release-search-cursor.ts';
 import { OpenSearchError, type OpenSearch } from './opensearch.ts';
 import { publicHitFigures } from './public-figures.ts';
 import { installTemplates, searchSubjectHits, suggestSubjects, type SearchPlan } from './query.ts';
-import { observeSearchIdentityEpoch, resolveCanonicalKeyset } from './canonical-keyset.ts';
+import { observeSearchIdentityEpoch, pairedCanonicalKeyset, resolveCanonicalKeyset } from './canonical-keyset.ts';
 import { decodeRatingCursor, encodeRatingCursor, type RatingPhase } from './rating-cursor.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
 import { subjectConsumer } from './consumer-name.ts';
@@ -1387,7 +1387,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         );
         return new Map([...checked].filter(([, { id }]) => allowed.get(id) === true));
       }
-      const checkCandidates = async (hits: readonly NativeSearchHit[]) => {
+      const checkCandidates = async (
+        hits: readonly NativeSearchHit[],
+        readCanonical = resolveCanonicalKeyset<IndexedSubject>,
+      ) => {
         if (bookPage && admitted && 'type' in admitted && !hitOptions.descriptions && !hitOptions.properties) {
           const batch = composedBookCandidates({
             owner: bookPage,
@@ -1456,7 +1459,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           )
             disclosed.push(subject);
         }
-        const canonical = await sourceRequest(() => resolveCanonicalKeyset(pool, disclosed));
+        const canonical = await sourceRequest(() => readCanonical(pool, disclosed));
         if (canonical.status === 'preparing') throw indexNotReady();
         const checked = new Map<(typeof hits)[number], IndexedSubject>();
         for (const hit of hits) {
@@ -1731,7 +1734,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             retainedRead.continuation.queried.consumer.meaningDigest !== native?.digest)
         )
           throw request.cursor ? new ProblemError('search_restart_required') : indexNotReady();
-        const rankCandidates = rankPage ? await checkCandidates(rankPage.hits) : undefined;
+        // A composed page can delegate either phase to its shared reader.
+        const rankIdentity = rankPage && !bookPage ? pairedCanonicalKeyset<IndexedSubject>() : undefined;
+        const rankCandidates = rankPage ? await checkCandidates(rankPage.hits, rankIdentity?.open) : undefined;
         if (rankPage && rankCandidates?.size !== rankPage.hits.length)
           throw new ProblemError('search_restart_required');
         const useful =
@@ -1886,7 +1891,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           if (finalValues.some((value) => value !== true)) throw new ProblemError('search_restart_required');
         }
         if (rankPage && rankCandidates) {
-          const current = await checkCandidates(rankPage.hits);
+          const current = await checkCandidates(rankPage.hits, rankIdentity?.confirm);
           if (
             current.size !== rankCandidates.size ||
             rankPage.hits.some((hit) => !isDeepStrictEqual(current.get(hit), rankCandidates.get(hit))) ||

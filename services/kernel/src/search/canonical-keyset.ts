@@ -1,4 +1,6 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
+import { observeIdentityMappingsForRecheck } from '../semantic/identity-adapters/identity-epoch-read.ts';
 import { readIdentityBasis, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
 import {
   admitCanonicalKeyset,
@@ -78,4 +80,33 @@ export async function resolveCanonicalKeyset<T extends { id: string }>(
       subjects.map((subject) => subject.id),
     ),
   );
+}
+
+/** Ranked windows recheck the same candidates after hydration. Bind
+ * both native observations to the complete mapping evidence and its ordered inputs. */
+export function pairedCanonicalKeyset<T extends { id: string }>() {
+  type Evidence = { originals: string[]; observation: Awaited<ReturnType<typeof observeIdentityMappingsForRecheck>> };
+  let opening: Evidence[] | undefined;
+  async function observe(pool: Pool, subjects: readonly T[]) {
+    const pages: Evidence[] = [];
+    const mappings: SearchIdentityMapping[] = [];
+    for (let offset = 0; offset < subjects.length; offset += MAPPING_PAGE) {
+      const originals = subjects.slice(offset, offset + MAPPING_PAGE).map(({ id }) => id);
+      const observation = await observeIdentityMappingsForRecheck(pool, originals);
+      pages.push({ originals, observation });
+      mappings.push(...observation.mappings.map(searchIdentityMapping));
+    }
+    return { pages, admission: admitCanonicalKeyset(subjects, mappings) };
+  }
+  return {
+    async open(pool: Pool, subjects: readonly T[]) {
+      const result = await observe(pool, subjects);
+      opening = result.pages;
+      return result.admission;
+    },
+    async confirm(pool: Pool, subjects: readonly T[]): Promise<CanonicalKeysetAdmission<T>> {
+      const result = await observe(pool, subjects);
+      return isDeepStrictEqual(opening, result.pages) ? result.admission : { status: 'preparing' };
+    },
+  };
 }
