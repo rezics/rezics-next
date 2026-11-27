@@ -143,6 +143,7 @@ function SearchRoute() {
     return (
       <SearchInputRecovery
         key={intake.fingerprint}
+        syntax={search.syntax === 'advanced' ? 'advanced' : undefined}
         issues={intake.issues}
         locale={locale}
         onApply={(issue, value) => {

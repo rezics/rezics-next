@@ -211,20 +211,20 @@ test('mixed confidential cursors retain the actual observation and bind request,
 });
 
 test('rejected text has a bounded operation diagnostic and deliberate repair preserves the full request', () => {
-  const original = { ...request, text: '😀 心 "こころ', languages: ['zh-Hant', 'ja'] };
+  const original = { ...request, text: '😀'.repeat(129), languages: ['zh-Hant', 'ja'] };
   try {
     admitDiscoveryRequest(original, registry, bundledRelease);
     throw new Error('Expected rejected text');
   } catch (error) {
     expect(error).toMatchObject({
       code: 'unsupported_query',
-      errors: [{ pointer: '/text', code: 'unsupported' }],
-      extensions: { textDiagnostic: { reason: 'unclosed_phrase', start: 5, end: 6, byteOffset: 9 } },
+      errors: [{ pointer: '/text', code: 'out_of_range' }],
+      extensions: { textDiagnostic: { reason: 'byte_limit', start: 256, end: 258, byteOffset: 512 } },
     });
-    expect(JSON.stringify(error)).not.toContain('こころ');
+    expect(JSON.stringify(error)).not.toContain('😀');
     expect(JSON.stringify(error)).not.toContain('schema:Person');
   }
-  const repaired = admitDiscoveryRequest({ ...original, text: `${original.text}"` }, registry, bundledRelease);
+  const repaired = admitDiscoveryRequest({ ...original, text: '😀 心 こころ' }, registry, bundledRelease);
   expect(repaired.text).toMatchObject({ kind: 'and' });
   expect(repaired.filter).toEqual(request.filter);
   expect(repaired.languages).toEqual(['zh-Hant', 'ja']);

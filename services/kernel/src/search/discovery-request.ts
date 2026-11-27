@@ -16,7 +16,7 @@ import { CREDIT_SEARCH_LIMITS } from './credit-search.ts';
 import type { CreditQualifierOperand } from './credit-search-query.ts';
 import { admitProperties, validateHitOptions, validateSearchLimit } from './hits.ts';
 import { taggedWorkRemainingHasConcept } from './tagged-work-plan.ts';
-import { parseText, positiveText, textSyntaxProblem, TextSyntaxError } from './text.ts';
+import { bindTextOperand, admitText, positiveText } from './text.ts';
 
 export type MixedDiscoveryRequest = DiscoveryRequest & {
   kindPage?: { limit: number; cursor?: string };
@@ -170,8 +170,7 @@ export function admitDiscoveryRequest(
   let filter: DiscoveryFilterDocument | undefined;
   try {
     if (request.text !== undefined) {
-      if (typeof request.text !== 'string') invalid('/text');
-      text = parseText(request.text);
+      text = admitText(request.text);
     }
     if (request.filter !== undefined)
       filter = admitDiscoveryFilter(
@@ -181,7 +180,6 @@ export function admitDiscoveryRequest(
         { inverse: true },
       );
   } catch (error) {
-    if (error instanceof TextSyntaxError) throw new ProblemError('unsupported_query', textSyntaxProblem(error));
     if (error instanceof FilterError)
       throw new ProblemError(error.problem, {
         errors: error.errors.map(({ pointer, code }) => ({ pointer: `/filter${pointer}`, code })),
@@ -232,7 +230,7 @@ export function admitDiscoveryRequest(
   // identity belongs in the authenticated payload so changes restart instead of becoming a static MAC error.
   const bindingRequest = {
     representation: 'discovery-v1',
-    text: request.text ?? null,
+    text: request.text === undefined ? null : bindTextOperand(request.text),
     filter: filter ?? null,
     sort,
     limit,
@@ -269,7 +267,7 @@ export function admitDiscoveryRequest(
 /** Classify the opt-in grammar at the existing gate; the legacy parser must never see kind.in. */
 export function requiresAdvancedDiscoverySearch(request: MixedDiscoveryRequest): boolean {
   try {
-    const text = request.text === undefined ? undefined : parseText(request.text);
+    const text = request.text === undefined ? undefined : admitText(request.text);
     const filter = request.filter === undefined ? undefined : parseDiscoveryFilter(request.filter);
     const basicText = (node: NonNullable<typeof text>): boolean =>
       node.kind === 'term' ||
@@ -287,7 +285,6 @@ export function requiresAdvancedDiscoverySearch(request: MixedDiscoveryRequest):
       request.sort === 'collections'
     );
   } catch (error) {
-    if (error instanceof TextSyntaxError) throw new ProblemError('unsupported_query', textSyntaxProblem(error));
     if (error instanceof FilterError)
       throw new ProblemError(error.problem, {
         errors: error.errors.map(({ pointer, code }) => ({ pointer: `/filter${pointer}`, code })),

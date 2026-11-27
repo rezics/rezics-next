@@ -1,7 +1,7 @@
 import { allCurrentMatch, anyCurrentMatch, notCurrentMatch } from '../current-filter-plan.ts';
 import { publicNames } from '../document-names.ts';
 import type { IndexedSubject, RelationFacetMatch } from '../source.ts';
-import type { TextNode } from '../text.ts';
+import { conjunctiveSeparators, type TextNode } from '../text.ts';
 import { CJK_ANALYZER, NAME_PREFIX_ANALYZER, type EngineToken } from './admission.ts';
 
 export type CurrentTextAnalyzer = typeof CJK_ANALYZER | typeof NAME_PREFIX_ANALYZER;
@@ -159,17 +159,32 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
       });
       leafMatches.set(key, matched ? true : absence);
     }
-    const evaluate = (node: TextNode): RelationFacetMatch => {
+    const evaluate = (node: TextNode, negated = false): RelationFacetMatch => {
       switch (node.kind) {
         case 'term':
         case 'phrase':
           return leafMatches.get(JSON.stringify([node.kind, node.value])) ?? false;
         case 'not':
-          return notCurrentMatch(evaluate(node.child));
-        case 'and':
-          return allCurrentMatch(node.children.map(evaluate));
+          return notCurrentMatch(evaluate(node.child, !negated));
+        case 'and': {
+          const separators = conjunctiveSeparators(node.children, negated);
+          if (
+            separators?.requireSymbol &&
+            !node.children.some(
+              (child) => child.kind === 'term' && separators.neutral.has(child) && byText.get(child.value)!.length > 0,
+            )
+          )
+            return false;
+          return allCurrentMatch(
+            node.children.map((child) =>
+              separators?.neutral.has(child) && child.kind === 'term' && byText.get(child.value)?.length === 0
+                ? true
+                : evaluate(child, negated),
+            ),
+          );
+        }
         case 'or':
-          return anyCurrentMatch(node.children.map(evaluate));
+          return anyCurrentMatch(node.children.map((child) => evaluate(child, negated)));
       }
     };
     return evaluate(query);

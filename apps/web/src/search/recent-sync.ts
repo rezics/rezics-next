@@ -66,6 +66,7 @@ export function nativeRecentEntry(entry: RecentEntry): RecentNativeEntry | undef
     return {
       kind: 'query',
       text: entry.query,
+      ...(entry.syntax ? { syntax: entry.syntax } : {}),
       ...(entry.languages !== undefined ? { languages: [...entry.languages] } : {}),
       ...(scope ? { scope } : {}),
     };
@@ -89,9 +90,11 @@ export function localRecentEntry(item: RecentNativeItem): RecentEntry {
       }
     : undefined;
   const query = item.entry.kind === 'query' ? item.entry.text : '';
+  const syntax = item.entry.kind === 'query' ? item.entry.syntax : undefined;
   const languages = item.entry.kind === 'query' ? item.entry.languages : undefined;
   return {
-    id: recentId(query, scope, languages),
+    id: recentId(query, scope, languages, syntax),
+    ...(syntax ? { syntax } : {}),
     query,
     ...(languages !== undefined ? { languages: [...languages] } : {}),
     ...(scope ? { scope } : {}),
@@ -241,7 +244,7 @@ export function createRecentSearchSyncAdapter(options: RecentSearchSyncOptions):
       if (local) {
         converted.query = local.query;
         if (converted.scope && local.scope) converted.scope.id = local.scope.id;
-        converted.id = recentId(converted.query, converted.scope, converted.languages);
+        converted.id = recentId(converted.query, converted.scope, converted.languages, converted.syntax);
       }
       if (seen.has(converted.id)) return [];
       seen.add(converted.id);

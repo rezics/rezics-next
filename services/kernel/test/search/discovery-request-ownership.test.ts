@@ -1,5 +1,8 @@
+import { composeSemanticAdapters } from '../../src/composition/semantic.ts';
+import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
+import { parseText } from '@rezics/search-text';
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { DiscoveryFilterDocument, FilterDocument } from '@rezics/filter';
@@ -8,6 +11,7 @@ import type { Access } from '../../src/request/access.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { createDefaultDiscoverySearch } from '../../src/search/default-discovery.ts';
 import { createDiscoveryProducerEntry } from '../../src/composition/discovery.ts';
+import { discoveryKindDirectory } from '../../src/search/discovery-registry.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { compileDiscoveryCapture, currentDiscoveryFilter } from '../../src/search/discovery-filter.ts';
 import { admitDiscoveryRequest, type MixedDiscoveryRequest } from '../../src/search/discovery-request.ts';
@@ -244,6 +248,7 @@ function fixture() {
     projectionGeneration: '1',
     meaningDigest: 'meaning',
     readDefinition: 'definition',
+    catalogue: null,
   };
   const queried: PublicFilterQueriedObservation = {
     consumer,
@@ -321,7 +326,7 @@ function fixture() {
       },
     }),
     actor: { kind: 'anonymous' },
-    deadline: now + 30_000,
+    deadline: Date.now() + 30_000,
   };
   return {
     search,
@@ -366,7 +371,10 @@ test('a discovery invocation owns its request before release resolution', async 
 
   const next = liveRequest();
   mutate(next);
-  await f.search('anonymous', next, f.context);
+  await expect(f.search('anonymous', next, f.context)).rejects.toMatchObject({
+    code: 'invalid_request',
+    errors: [{ pointer: '/kindPage/cursor', code: 'invalid_format' }],
+  });
   expect(f.seen[1]).toMatchObject({
     text: 'mutated',
     filter: { kind: { in: ['schema:Person', 'schema:Book'] } },
@@ -391,16 +399,19 @@ test('capture-time mutation cannot change continuation selection or authenticate
 
   const original = liveRequest();
   const admitted = admitDiscoveryRequest(original, f.current, bundledRelease);
+  const directory = f.current as DiscoveryRegistry &
+    Partial<import('../../src/search/discovery.ts').DiscoveryOwnerRegistry>;
   const registryDigest = createHash('sha256')
     .update(
-      canonicalize(
-        f.current.entries.map((entry) => ({
-          owner: entry.owner,
-          kind: entry.kind,
-          domains: entry.domains,
-          metadata: entry.metadata,
+      canonicalize({
+        directory: discoveryKindDirectory(directory).map(({ kind, metadata }) => ({
+          kind,
+          domains: directory.domains?.(kind) ??
+            directory.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
+          metadata,
         })),
-      )!,
+        omitted: directory.omittedKinds ?? [],
+      })!,
     )
     .digest('hex');
   const consumer = {
@@ -410,10 +421,15 @@ test('capture-time mutation cannot change continuation selection or authenticate
     projectionGeneration: '1',
     meaningDigest: 'meaning',
     readDefinition: 'definition',
+    catalogue: null,
   };
   const cursor = await encodeDiscoveryCursor(
     keys,
-    { operation: 'subjects.search.discovery-v1', principal: 'anonymous', request: admitted.bindingRequest },
+    {
+      operation: 'subjects.search.discovery-v1',
+      principal: 'anonymous',
+      request: { ...admitted.bindingRequest, spaceObservation: null },
+    },
     {
       release: bundledDigest,
       registry: registryDigest,
@@ -452,7 +468,7 @@ test('malformed discovery requests stay on the existing invalid and unsupported 
   };
   await reject({ representation: 'discovery-v1', languages: 'en' as never }, 'invalid_request', '/languages');
   await reject({ representation: 'discovery-v1', kindPage: {} as never }, 'invalid_request', '/kindPage/limit');
-  await reject({ representation: 'discovery-v1', text: '-kokoro' }, 'unsupported_query', '/text');
+  await reject({ representation: 'discovery-v1', text: parseText('-kokoro') }, 'unsupported_query', '/text');
   await reject(
     { representation: 'discovery-v1', filter: { kind: { in: ['absent'] } } },
     'unsupported_query',
@@ -497,6 +513,8 @@ test('default discovery owns hydration languages and waits for registered metada
   );
   const pool = { connect: unused, query: unused, options: { connectionString: '' } } as unknown as Pool;
   const access = { authorize: unused, authenticate: unused } as unknown as Access;
+  composeSemanticAdapters();
+  composeSearchNativePorts();
   const producers = createDiscoveryProducerEntry({
     clock: () => new Date(),
     pool,
@@ -526,7 +544,7 @@ test('default discovery owns hydration languages and waits for registered metada
     const pending = discovery.open('anonymous', request, {
       access,
       actor: { kind: 'anonymous' },
-      deadline: now + 30_000,
+      deadline: Date.now() + 30_000,
     });
     await Promise.resolve();
     mutate(request);
@@ -539,7 +557,7 @@ test('default discovery owns hydration languages and waits for registered metada
       discovery.open('anonymous', liveRequest(), {
         access,
         actor: { kind: 'anonymous' },
-        deadline: now + 30_000,
+        deadline: Date.now() + 30_000,
       }),
     ).rejects.toMatchObject({ code: 'index_not_ready' });
     expect(serving.at(-1)).toBe('capability_changed');

@@ -5,7 +5,7 @@ import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
 import { LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
 import { routeOf } from '../route/route.ts';
 import { validateHitOptions, validateSearchLimit, type HitOptions } from './hits.ts';
-import { parseText, textSyntaxProblem, TextSyntaxError, type TextNode } from './text.ts';
+import { bindTextOperand, admitText, type TextNode } from './text.ts';
 import type { AdmittedSearchRequest, SearchFilterDocument, SearchRequest } from './service-contract.ts';
 
 export function invalid(pointer: string, code: FieldErrorCode): never {
@@ -72,16 +72,7 @@ export function containsRealmPredicate(value: unknown): boolean {
 
 /** Parse and admit the caller's Search JSON once, before it reaches execution or cursor planning. */
 export function admitSearchRequest(request: SearchRequest): AdmittedSearchRequest {
-  let text: ReturnType<typeof parseText> | undefined;
-  try {
-    if (request.text !== undefined) {
-      if (typeof request.text !== 'string') invalid('/text', 'invalid_type');
-      text = parseText(request.text);
-    }
-  } catch (error) {
-    if (error instanceof TextSyntaxError) throw new ProblemError('unsupported_query', textSyntaxProblem(error));
-    throw error;
-  }
+  const text = request.text === undefined ? undefined : admitText(request.text);
 
   let filter: SearchFilterDocument | undefined;
   try {
@@ -136,7 +127,7 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
     hitOptions,
     // Keep the validated JSON, rather than the compiler's internal representation, in the binding.
     bindingRequest: {
-      ...(text ? { text: request.text } : {}),
+      ...(request.text === undefined ? {} : { text: bindTextOperand(request.text) }),
       ...(filter ? { filter } : {}),
       sort,
       ...(spoilerThreshold !== undefined ? { spoilerThreshold } : {}),

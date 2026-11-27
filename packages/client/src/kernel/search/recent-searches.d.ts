@@ -7,6 +7,7 @@ import type { createApp } from '../http/app.ts';
 export declare const recentEntrySchema: import("typebox").TUnion<[import("typebox").TObject<{
     kind: import("typebox").TLiteral<"query">;
     text: import("typebox").TString;
+    syntax: import("typebox").TOptional<import("typebox").TLiteral<"advanced">>;
     languages: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
     scope: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
         kind: import("typebox").TLiteral<"realm">;
@@ -47,6 +48,7 @@ declare function item(): import("typebox").TObject<{
     entry: import("typebox").TUnion<[import("typebox").TObject<{
         kind: import("typebox").TLiteral<"query">;
         text: import("typebox").TString;
+        syntax: import("typebox").TOptional<import("typebox").TLiteral<"advanced">>;
         languages: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
         scope: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
             kind: import("typebox").TLiteral<"realm">;
@@ -118,6 +120,7 @@ export declare function listRecentSearches(d: RecentDependencies, inputActor: Ac
         entry: {
             kind: "query";
             text: string;
+            syntax?: "advanced";
             languages?: string[];
             scope?: {
                 kind: "realm";
@@ -243,6 +246,7 @@ export declare function recentSearchRoutes(app: ReturnType<typeof createApp>, co
                             entry: {
                                 kind: "query";
                                 text: string;
+                                syntax?: "advanced";
                                 languages?: string[];
                                 scope?: {
                                     kind: "realm";
@@ -402,6 +406,7 @@ export declare function recentSearchRoutes(app: ReturnType<typeof createApp>, co
                     entry: {
                         kind: "query";
                         text: string;
+                        syntax?: "advanced";
                         languages?: string[];
                         scope?: {
                             kind: "realm";

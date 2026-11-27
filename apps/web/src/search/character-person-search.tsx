@@ -151,6 +151,10 @@ function CharacterPersonForm({
       <label className="grid gap-1 text-sm">
         <span className="font-medium">{m.character_person_name({}, options)}</span>
         <Input name="name" defaultValue={form.name} />
+        <label className="inline-flex items-center gap-2">
+          <input type="checkbox" name="syntax" value="advanced" defaultChecked={form.syntax === 'advanced'} />
+          {m.search_text_operators({}, options)}
+        </label>
       </label>
       <CharacterPersonSelectionFields
         key={JSON.stringify([selection, mode, languages, reader.identity, usableMetadata?.release])}
@@ -354,6 +358,7 @@ export function CharacterPersonSearchPage({
         <form action={searchPath(locale)} method="get" className="rounded-lg border p-4">
           <input type="hidden" name="mode" value="works" />
           <input type="hidden" name="name" value={parsed.search.name} />
+          {parsed.search.syntax && <input type="hidden" name="syntax" value={parsed.search.syntax} />}
           {parsed.search.role && <input type="hidden" name="role" value={parsed.search.role} />}
           {parsed.search.languages.map((language) => (
             <input key={language} type="hidden" name="language" value={language} />

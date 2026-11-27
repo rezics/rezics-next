@@ -17,7 +17,7 @@ export type CanonicalKeysetAdmission<T extends { id: string }> =
 
 /** Admitted operands Search, facets and typeahead bind into one confidential request. */
 export type ExecutedSearchOperands = Readonly<{
-  text?: string;
+  text?: import('@rezics/search-text').SearchText;
   filter?: unknown;
   sort?: string;
   population?: Readonly<{ realm: string }>;

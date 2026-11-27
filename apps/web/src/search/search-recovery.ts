@@ -161,7 +161,7 @@ export async function readSearchOutcome(
         recovery.problem.errors?.some(({ pointer }) => pointer === '/text') &&
         typeof submittedText === 'string' &&
         diagnostic &&
-        JSON.stringify(diagnoseText(submittedText)) === JSON.stringify(diagnostic)
+        JSON.stringify(diagnoseText(submittedText, 'literal')) === JSON.stringify(diagnostic)
       ) {
         recovery.textError = { query: submittedText, diagnostic };
       }

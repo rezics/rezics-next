@@ -37,6 +37,7 @@ const recentEntry = v.variant('kind', [
   v.strictObject({
     kind: v.literal('query'),
     text: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
+    syntax: v.exactOptional(v.literal('advanced')),
     languages: v.exactOptional(v.pipe(v.array(language), v.maxLength(8))),
     scope: v.exactOptional(recentScope),
   }),

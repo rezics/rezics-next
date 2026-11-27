@@ -6,6 +6,7 @@ import {
   type FilterDocument,
   type FilterRange,
 } from '@rezics/filter';
+import { diagnoseText } from '../../../../../packages/search-text/src/index.ts';
 import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import { canonicalRealmRatingPopulationId, RATING_POPULATION_FIELD } from '../rating-population';
 import { parseSearchResourceScope, removeSearchResourceScope, type SearchResourceScope } from '../advanced-scope';
@@ -55,6 +56,7 @@ function textValue(value: unknown): string {
 function knownSearchKey(key: string): boolean {
   return (
     key === 'q' ||
+    key === 'syntax' ||
     key === 'type' ||
     key === 'cursor' ||
     key === 'kinds' ||
@@ -311,6 +313,14 @@ export function searchUrlIntake(
       isWithinGlobalSearchQueryLimit,
       'invalid-query',
     ) ?? '';
+  const syntax = scalarValue(
+    issues,
+    'syntax',
+    authoredValue(search, 'syntax', rawParams, false),
+    (value) => value === 'advanced',
+    'invalid-shape',
+  );
+  if (q && diagnoseText(q, syntax === 'advanced' ? 'advanced' : 'literal')) addIssue(issues, 'q', q, 'invalid-query');
   const type = scalarValue(
     issues,
     'type',
@@ -391,6 +401,7 @@ export function searchUrlIntake(
   const rangesReady = ranges;
   const request: SearchLoaderDeps = {
     query: q,
+    ...(syntax === 'advanced' ? { syntax } : {}),
     type,
     facets,
     ranges: rangesReady,

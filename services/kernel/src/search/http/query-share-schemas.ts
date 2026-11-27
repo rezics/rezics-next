@@ -16,6 +16,7 @@ export const QueryShareSchema = t.Object(
       t.Object(
         {
           text: t.String({ maxLength: 512 }),
+          syntax: t.Optional(t.Literal('advanced')),
           filter: t.Union([t.String({ maxLength: 16384 }), t.Null()]),
           languages: t.Array(t.String({ maxLength: 35 }), { maxItems: 8 }),
           sort: t.Union([t.String(), t.Null()]),

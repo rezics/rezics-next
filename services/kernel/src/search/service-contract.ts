@@ -31,7 +31,7 @@ import type { FacetRequest } from './facets.ts';
 import type { ReleaseSearchChildrenResult, ReleaseSearchGroupsResult } from './release-search-source.ts';
 
 export type SearchRequest = {
-  text?: string;
+  text?: import('@rezics/search-text').SearchText;
   /** `credited_creator` matches `text` against names of Persons credited on works. */
   textField?: 'credited_creator';
   /** Same-credit released qualifiers; admitted only with `textField: 'credited_creator'`. */

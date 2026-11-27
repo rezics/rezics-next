@@ -1,3 +1,4 @@
+import { SearchTextMeaning } from './search-text-meaning';
 import { QueryTextRecovery } from './query-text-recovery';
 
 export {
@@ -1321,6 +1322,7 @@ export function SearchPage({
               const response = await readRefinement({
                 data: {
                   query,
+                  ...(committedState.syntax ? { syntax: committedState.syntax } : {}),
                   locale,
                   ...(requiresCurrentReader && session ? { reader: session } : {}),
                   conditions: {
@@ -1528,6 +1530,7 @@ export function SearchPage({
       <QueryTextRecovery
         key={JSON.stringify([stateKey, locale, session])}
         value={query}
+        syntax={committedState.syntax}
         diagnostic={textError.diagnostic}
         locale={locale}
         retryAt={data?.recovery && 'retryAt' in data.recovery ? data.recovery.retryAt : undefined}
@@ -1551,6 +1554,7 @@ export function SearchPage({
   return (
     <section className="mx-auto max-w-7xl space-y-6">
       {heading ?? <PageHeading>{m.search_heading({}, options)}</PageHeading>}
+      {committedState.syntax && <SearchTextMeaning query={committedState.query} locale={locale} />}
       {hasFilterPanel ? (
         <>
           {filterEntrance}
@@ -1572,6 +1576,7 @@ export function SearchPage({
                       signal,
                       data: {
                         query: committedState.query,
+                        ...(committedState.syntax ? { syntax: committedState.syntax } : {}),
                         locale,
                         facetValues: committedState.facets,
                         type: committedState.type,

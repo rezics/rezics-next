@@ -119,7 +119,8 @@ export function RecentPanel({
                           event.preventDefault();
                           return;
                         }
-                        if (scoped && destination) history?.remember(entry.query, entry.scope, entry.languages);
+                        if (scoped && destination)
+                          history?.remember(entry.query, entry.scope, entry.languages, entry.syntax);
                         else if (!scoped) onSelect?.(entry);
                       }}
                     >

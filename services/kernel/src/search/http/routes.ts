@@ -1,3 +1,4 @@
+import type { TextNode } from '@rezics/search-text';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { executeCatalogueSearch } from './catalogue-search.ts';
 import { hasPublicBookSearchShape } from '../request.ts';
@@ -50,6 +51,23 @@ export type SearchService = Omit<SearchServiceImplementation, 'releaseGroups'> &
 };
 
 const object = { additionalProperties: false } as const;
+// Validate recursive operands and the aggregate work limits in shared Search admission.
+const searchTextSchema = t.Union([
+  t.String(),
+  t.Unsafe<TextNode>({
+    type: 'object',
+    additionalProperties: true,
+    required: ['kind'],
+    properties: {
+      kind: { enum: ['term', 'phrase', 'and', 'or', 'not'] },
+      value: { type: 'string', maxLength: 512 },
+      child: { type: 'object', additionalProperties: true },
+      children: { type: 'array', minItems: 2, maxItems: 64, items: { type: 'object', additionalProperties: true } },
+    },
+    description:
+      'A structured text expression. Leaves have a value, negation has a child, and conjunctions and disjunctions have children.',
+  }),
+]);
 function unauthorized() {
   return memoizedValue(unauthorized, () => problemSchema('authentication_required', 'invalid_credentials'));
 }
@@ -209,7 +227,7 @@ export function searchRoutes<App>(
                 object,
               ),
             ),
-            text: t.Optional(t.String()),
+            text: t.Optional(searchTextSchema),
             textField: t.Optional(t.Literal('credited_creator')),
             creditQualifiers: t.Optional(
               t.Array(
@@ -340,7 +358,8 @@ export function searchRoutes<App>(
             page.next !== null ||
             body.cursor !== undefined ||
             body.kindCursor !== undefined ||
-            !body.text?.trim()
+            typeof body.text !== 'string' ||
+            !body.text.trim()
           )
             return undefined;
           const actions: EmptyRecoveryAction[] = [
@@ -557,7 +576,7 @@ export function searchRoutes<App>(
       {
         body: t.Object(
           {
-            text: t.Optional(t.String()),
+            text: t.Optional(searchTextSchema),
             textField: t.Optional(t.Literal('credited_creator')),
             creditQualifiers: t.Optional(
               t.Array(

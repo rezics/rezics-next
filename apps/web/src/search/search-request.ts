@@ -1,3 +1,4 @@
+import { parseText } from '../../../../packages/search-text/src/index.ts';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { problemCode } from './refinement/request';
 import { searchFilterWithScope } from './advanced-scope';
@@ -50,7 +51,7 @@ export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: 
     languages: params.languages ?? languages,
     descriptions: true,
     limit: 20,
-    ...(params.query ? { text: params.query } : {}),
+    ...(params.query ? { text: params.syntax ? parseText(params.query) : params.query } : {}),
     ...(params.cursor ? { cursor: params.cursor } : {}),
   };
 }
@@ -86,7 +87,7 @@ export function discoveryRequest(params: SearchLoaderDeps, languages: string[]):
     limit: 10,
     descriptions: true,
     languages: params.languages ?? languages,
-    ...(params.query ? { text: params.query } : {}),
+    ...(params.query ? { text: params.syntax ? parseText(params.query) : params.query } : {}),
     ...(params.cursor ? { cursor: params.cursor } : {}),
     ...(params.sort ? { sort: params.sort } : {}),
     ...(clauses.length ? { filter: { and: clauses } } : {}),

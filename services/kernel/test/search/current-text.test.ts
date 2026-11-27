@@ -1,3 +1,4 @@
+import { createCurrentTextMatcher } from '../../src/search/disclosure/current-text.ts';
 import { expect, test } from 'bun:test';
 import { createCurrentTextDisclosure, CURRENT_TEXT_LIMITS } from '../../src/search/current-text-adapter.ts';
 import { CJK_ANALYZER, ENGINE_ANALYSIS_LIMITS, NAME_PREFIX_ANALYZER } from '../../src/search/engine-analysis.ts';
@@ -201,4 +202,32 @@ test('coverage preserves witnesses and decisive Boolean operands without certify
   const descriptionsOnly = { ...complete, descriptions: capped.aliases };
   expect(await matcher.matchesText(descriptionsOnly, parseText('absent'))).toBe('not_proven');
   expect(await matcher.matchesPrefix(descriptionsOnly, 'absent')).toBe(false);
+});
+
+test('current disclosure admits only real analyzer witnesses when an unquoted separator is empty', async () => {
+  const matcher = createCurrentTextMatcher(async (_analyzer, texts) =>
+    texts.map((text) =>
+      [...text.matchAll(/[\p{L}\p{N}]+|♡|😊/gu)].map((match, position) => ({
+        token: match[0],
+        position,
+        startOffset: match.index,
+        endOffset: match.index + match[0].length,
+      })),
+    ),
+  );
+  const current = releasedMultilingualSubject({
+    labels: [{ language: 'und', value: '川 ♡' }],
+    aliases: [],
+    descriptions: [],
+    statements: [],
+  });
+  for (const [query, want] of [
+    ['川 ～', true],
+    ['♡ ～', true],
+    ['♡ ～ 😊', false],
+    ['川 -♡', false],
+    ['～ 。', false],
+    ['川 "～"', false],
+  ] as const)
+    expect(await matcher.matchesText(current, parseText(query)), query).toBe(want);
 });

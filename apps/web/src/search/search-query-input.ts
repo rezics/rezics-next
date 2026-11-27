@@ -21,6 +21,7 @@ export function validateSearchInput(input: unknown): SearchRequestParams {
   if (input.facetValues !== undefined && !isRecord(input.facetValues)) throw new Error('Invalid facets');
   const urlInput: Record<string, unknown> = {
     q: input.query,
+    syntax: input.syntax,
     type: input.type,
     cursor: input.cursor,
     sort: input.sort,
@@ -70,6 +71,7 @@ export function validateSearchInput(input: unknown): SearchRequestParams {
   const facetValues = intake.request.facets;
   return {
     query: parsed.q,
+    ...(intake.request.syntax ? { syntax: intake.request.syntax } : {}),
     locale: input.locale,
     type: parsed.type,
     cursor: parsed.cursor,

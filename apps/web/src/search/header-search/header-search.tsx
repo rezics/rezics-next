@@ -45,6 +45,7 @@ import type { SearchRealmDiscoveryLoader } from '../realm-discovery-section';
 import { applyRecentSearch, type RecentEntry, type RecentHistory } from '../recent-history';
 import { nextSuggestion, startTypeahead, validSuggestionText } from '../typeahead';
 import type { SearchScope } from './types';
+import { SearchTextMeaning } from '../search-text-meaning';
 import { canEnterHeaderSearch } from './keyboard';
 import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
@@ -181,6 +182,7 @@ type ViewProps = Pick<
   onRetry?(activation?: { keyboard: boolean }): void;
   onRecent?(entry: RecentEntry): void;
   onQuery?(query: string): void;
+  onSyntaxChange?(value: boolean): void;
   queryLimitError?: boolean;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   recent?: React.ReactNode;
@@ -213,6 +215,7 @@ export function HeaderSearchView({
   loadRealmDiscovery,
   onRecent,
   onQuery,
+  onSyntaxChange,
   queryLimitError = false,
   keyboardShortcut = false,
 }: ViewProps) {
@@ -255,6 +258,7 @@ export function HeaderSearchView({
   // Plain GET forms replace an action's query string; retain its declared context as hidden controls.
   const target = action ? new URL(action, 'https://rezics.invalid') : undefined;
   const retained = headerSearchFields(fields, scope, action);
+  const advanced = retained.some(([key, value]) => key === 'syntax' && value === 'advanced');
   return (
     <div
       data-header-search
@@ -348,13 +352,15 @@ export function HeaderSearchView({
               ref={inputRef}
               name={action ? 'q' : undefined}
               type="text"
-              role="combobox"
+              role={advanced ? 'searchbox' : 'combobox'}
               aria-label={m.search_label({}, messageOptions)}
-              aria-autocomplete="list"
-              aria-haspopup="listbox"
-              aria-expanded={expanded}
-              aria-controls={expanded ? `${id}-suggestions` : undefined}
-              aria-activedescendant={expanded && subjects[activeIndex] ? `${id}-option-${activeIndex}` : undefined}
+              aria-autocomplete={advanced ? 'none' : 'list'}
+              aria-haspopup={advanced ? undefined : 'listbox'}
+              aria-expanded={advanced ? undefined : expanded}
+              aria-controls={expanded && !advanced ? `${id}-suggestions` : undefined}
+              aria-activedescendant={
+                expanded && !advanced && subjects[activeIndex] ? `${id}-option-${activeIndex}` : undefined
+              }
               aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
               aria-invalid={showQueryLimitError || undefined}
               aria-describedby={
@@ -383,6 +389,23 @@ export function HeaderSearchView({
               </Kbd>
             )}
           </div>
+          {expanded && action?.split('?')[0] === headerSearchAction(locale) && (
+            <div className="space-y-1 px-3 pb-2 text-sm">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={advanced}
+                  onChange={(event) => onSyntaxChange?.(event.currentTarget.checked)}
+                />
+                {m.search_text_operators({}, messageOptions)}
+              </label>
+              {!advanced && /[()|"\\-]/u.test(query) && (
+                <p className="text-muted-foreground">{m.search_text_literal_help({}, messageOptions)}</p>
+              )}
+              {advanced && <p className="text-muted-foreground">{m.search_text_grammar({}, messageOptions)}</p>}
+              {advanced && <SearchTextMeaning query={query} locale={locale} />}
+            </div>
+          )}
           {expanded && (
             <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-2">
               <Button
@@ -415,7 +438,7 @@ export function HeaderSearchView({
             {m.search_query_limit_error({}, messageOptions)}
           </p>
         )}
-        {expanded && (
+        {expanded && !advanced && (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {!query.trim() && (
               <RecentPanel
@@ -629,9 +652,15 @@ function HeaderSearchController({
   currentSession.current = sessionKey;
   const sessionMatches = sessionKey !== null && sessionKey === observedSession;
   const loader = requestScope ? loadScopedSuggestions : loadSuggestions;
-  const suggestionFieldsKey = JSON.stringify(
-    headerSearchFields(fields, requestScope, headerSearchAction(locale, requestScope)),
-  );
+  const routeSyntax = fields?.some(([key, value]) => key === 'syntax' && value === 'advanced') ?? false;
+  const [syntaxEdit, setSyntaxEdit] = useState<{ route: boolean; value: boolean }>();
+  const action = headerSearchAction(locale, requestScope);
+  const advanced =
+    action?.split('?')[0] === headerSearchAction(locale) &&
+    (syntaxEdit?.route === routeSyntax ? syntaxEdit.value : routeSyntax);
+  const searchFields = (fields ?? []).filter(([key]) => key !== 'syntax');
+  if (advanced) searchFields.push(['syntax', 'advanced']);
+  const suggestionFieldsKey = JSON.stringify(headerSearchFields(searchFields, requestScope, action));
   const suggestionFields = useMemo(() => JSON.parse(suggestionFieldsKey) as [string, string][], [suggestionFieldsKey]);
   const owner: HeaderSuggestionOwner = {
     sessionKey,
@@ -653,6 +682,7 @@ function HeaderSearchController({
     (!readSession || headerSearchSessionKey(readSession()) === sessionKey);
   // Mask during render as well as clearing stored state before input can select an old option.
   const canSelectSuggestion = () =>
+    !advanced &&
     sessionIsCurrent() &&
     sameHeaderSuggestionOwner(renderedOwner.current, owner) &&
     sameHeaderSuggestionOwner(resultOwner.current, owner) &&
@@ -729,7 +759,7 @@ function HeaderSearchController({
   }, [initialQuery]);
   useEffect(() => {
     if (!sessionIsCurrent()) return;
-    if (!requestState.expanded || !requestState.query.trim() || composing) return;
+    if (advanced || !requestState.expanded || !requestState.query.trim() || composing) return;
     if (!validSuggestionText(requestState.query)) {
       suggestionsOwner.current = owner;
       resultOwner.current = null;
@@ -930,7 +960,7 @@ function HeaderSearchController({
     const selected = context.flatMap(([key, value]) => (key === 'language' ? [value] : []));
     return selected.length ? selected : undefined;
   };
-  const submitQuery = (query: string, scope: SearchScope | undefined, resumed?: RecentEntry) => {
+  const submitQuery = (query: string, scope: SearchScope | undefined, resumed?: RecentEntry, shorthand = false) => {
     const action = headerSearchAction(locale, scope);
     if (!action || (!query.trim() && !scope)) return;
     if (!scope && !isWithinGlobalSearchQueryLimit(query)) {
@@ -938,7 +968,8 @@ function HeaderSearchController({
       return;
     }
     setQueryLimitError(false);
-    history?.remember(query, scope, resumed ? resumed.languages : searchLanguages(scope));
+    const syntax = resumed?.syntax ?? (shorthand ? 'advanced' : undefined);
+    history?.remember(query, scope, resumed ? resumed.languages : searchLanguages(scope), syntax);
     const url = new URL(action, window.location.origin);
     url.searchParams.delete('q');
     url.searchParams.delete('cursor');
@@ -946,7 +977,9 @@ function HeaderSearchController({
     const context = headerSearchFields(resumed ? undefined : fields, scope, action);
     if (context.some(([key]) => key === 'filter')) url.searchParams.delete('filter');
     for (const [key, value] of context) url.searchParams.append(key, value);
-    if (resumed) applyRecentSearch(url.searchParams, query, resumed.languages);
+    url.searchParams.delete('syntax');
+    if (shorthand) url.searchParams.set('syntax', 'advanced');
+    if (resumed) applyRecentSearch(url.searchParams, query, resumed.languages, resumed.syntax);
     else if (query.trim()) url.searchParams.set('q', query);
     visit(`${url.pathname}${url.search}`);
   };
@@ -957,7 +990,8 @@ function HeaderSearchController({
       const action = headerSearchAction(locale);
       if (!action) return;
       const url = new URL(action, window.location.origin);
-      for (const [key, value] of headerSearchFields(fields, undefined, action)) url.searchParams.append(key, value);
+      for (const [key, value] of headerSearchFields(searchFields, undefined, action))
+        url.searchParams.append(key, value);
       if (requestState.query.trim()) url.searchParams.set('q', requestState.query);
       visit(`${url.pathname}${url.search}`);
       return;
@@ -972,7 +1006,7 @@ function HeaderSearchController({
       history={history}
       discovery={discovery}
       loadRealmDiscovery={loadRealmDiscovery}
-      onQuery={(query) => submitQuery(query, undefined)}
+      onQuery={(query) => submitQuery(query, undefined, undefined, true)}
       onRecent={(entry) => {
         dispatch({ type: 'sync-scope', scope: entry.scope });
         dispatch({ type: 'query', query: entry.query });
@@ -982,6 +1016,7 @@ function HeaderSearchController({
       state={visibleState}
       canSelectSuggestion={canSelectSuggestion}
       locale={locale}
+      onSyntaxChange={(value) => setSyntaxEdit({ route: routeSyntax, value })}
       queryLimitError={queryLimitError}
       fields={suggestionFields}
       region={requestState.scope ? null : region}
@@ -995,7 +1030,12 @@ function HeaderSearchController({
       onSuggestion={(href) => {
         if (!canSelectSuggestion()) return;
         if (requestState.scope || isWithinGlobalSearchQueryLimit(requestState.query))
-          history?.remember(requestState.query, requestState.scope, searchLanguages(requestState.scope));
+          history?.remember(
+            requestState.query,
+            requestState.scope,
+            searchLanguages(requestState.scope),
+            advanced ? 'advanced' : undefined,
+          );
         visit(href);
       }}
       onActive={(index) => {
@@ -1059,7 +1099,12 @@ function HeaderSearchController({
             event.preventDefault();
             const hit = subjects[visibleState.activeIndex]!;
             if (requestState.scope || isWithinGlobalSearchQueryLimit(requestState.query))
-              history?.remember(requestState.query, requestState.scope, searchLanguages(requestState.scope));
+              history?.remember(
+                requestState.query,
+                requestState.scope,
+                searchLanguages(requestState.scope),
+                advanced ? 'advanced' : undefined,
+              );
             visit(subjectHref({ id: hit.id, label: localizedLabel(hit.labels, locale).text }, locale).href);
           }
         },
@@ -1077,7 +1122,12 @@ function HeaderSearchController({
             return;
           }
           setQueryLimitError(false);
-          history?.remember(requestState.query, requestState.scope, searchLanguages(requestState.scope));
+          history?.remember(
+            requestState.query,
+            requestState.scope,
+            searchLanguages(requestState.scope),
+            advanced ? 'advanced' : undefined,
+          );
           if (!onNavigate) return;
           event.preventDefault();
           const url = new URL(action, window.location.origin);

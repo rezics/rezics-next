@@ -14,6 +14,7 @@ import { parseQueryShare, shareUnavailable } from './query-share';
 const searchSchema = v.pipe(
   v.object({
     mode: v.picklist(['characters', 'people', 'works']),
+    syntax: v.exactOptional(v.literal('advanced')),
     name: v.pipe(v.string(), v.maxLength(512)),
     works: v.pipe(v.array(v.string()), v.maxLength(FILTER_LIMITS.in)),
     kinds: v.pipe(v.array(v.string()), v.maxLength(FILTER_LIMITS.in)),

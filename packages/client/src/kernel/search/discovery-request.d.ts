@@ -38,7 +38,18 @@ export declare function admitDiscoveryRequest(request: MixedDiscoveryRequest, re
     }>[];
     bindingRequest: {
         representation: string;
-        text: string | null;
+        text: string | {
+            kind: 'term' | 'phrase';
+            value: string;
+        } | {
+            kind: 'not';
+            child: import("@rezics/search-text").TextNode;
+        } | {
+            kind: 'and' | 'or';
+            children: import("@rezics/search-text").TextNode[];
+        } | {
+            literal: string;
+        } | null;
         filter: DiscoveryFilterDocument | null;
         sort: "id" | "name" | "rating" | "relevance";
         limit: number;

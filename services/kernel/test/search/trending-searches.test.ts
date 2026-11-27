@@ -1,3 +1,4 @@
+import { parseText } from '@rezics/search-text';
 import { afterAll, expect, test } from 'bun:test';
 import { createPool } from '../../src/database/pool';
 import {
@@ -21,16 +22,17 @@ const reduce = (row: TrendingCandidate, allowed = accounts, current = labels) =>
 
 test('closed private/advanced queries and arbitrary syntax cannot become literal contributions', () => {
   for (const body of [
-    { text: '-Prince' },
-    { text: 'Prince | Fox' },
+    { text: parseText('-Prince') },
+    { text: parseText('Prince | Fox') },
     { text: 'Prince Fox' },
     { text: 'Prince', filter: {} },
     { text: 'Prince', sort: 'rating' as const },
     { text: 'Prince', cursor: 'private' },
   ])
     expect(trendingLiteral(body)).toBeNull();
-  expect(trendingLiteral({ text: '"The Little Prince"' })).toBe(term.display);
+  expect(trendingLiteral({ text: parseText('"The Little Prince"') })).toBe(term.display);
   expect(literalQuery('a "quote" \\ path')).toBe('"a \\"quote\\" \\\\ path"');
+  expect(trendingLiteral({ text: '-Prince' })).toBe('-Prince');
   expect(literalQuery('x'.repeat(257))).toBeNull();
 });
 test('only ten distinct current Account contributors and the actual current public label qualify', () => {
@@ -72,9 +74,9 @@ test('native projection deduplicates daily contributions and withdrawal blocks l
     expect(reduce(stored).trendingSearches).toHaveLength(1);
     await store.withdraw('account', accounts[0]!);
     expect((await store.contribute(term, accounts[0]!)).value).toBe(false);
-    expect(reduce((await store.candidates('en', now)).find((row) => row.key === term.key)!).trendingSearches).toEqual(
-      [],
-    );
+    const remaining = (await store.candidates('en', now)).filter((row) => row.key === term.key);
+    expect(remaining).toEqual([]);
+    expect(reduceTrendingCandidates(remaining, now, labels, new Set(accounts), 10).trendingSearches).toEqual([]);
     await store.withdraw('source', source);
     expect((await store.contribute(term, accounts[1]!)).value).toBe(false);
     expect((await store.candidates('en', now)).some((row) => row.key === term.key)).toBe(false);
@@ -118,12 +120,12 @@ test('bounded candidates repair withdrawn and expired contributor ranks', async 
       ],
     );
     await pool.query(
-      `WITH fixture AS (
-        SELECT repeat(md5($1::uuid::text||'-stale-'||n::text),2) key,$2::uuid account,$5::date day,$6::timestamptz at FROM generate_series(1,10) AS sequence(n)
+      `WITH fixture(term_key,account_id,contribution_day,contributed_at) AS (
+        SELECT repeat(md5($1::uuid::text||'-stale-'||n::text),2),$2::uuid,$5::date,$6::timestamptz FROM generate_series(1,10) AS sequence(n)
         UNION ALL SELECT $3,account_id,$5,$6 FROM unnest($4::uuid[]) AS accounts(account_id)
         UNION ALL SELECT $7,$8,$5,$6 UNION ALL SELECT $7,$9,$10,$11
       ) INSERT INTO search.trending_member(route,term_key,account_id,day,contributed_at)
-      SELECT 0,key,account,day,at FROM fixture`,
+      SELECT 0,term_key,account_id,contribution_day,contributed_at FROM fixture`,
       [
         source,
         withdrawn,

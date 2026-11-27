@@ -1,7 +1,7 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
+import { GLOBAL_CONTEXT, readExposure } from '../../src/access/gates/catalogue.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
@@ -15,6 +15,18 @@ import { createFakeSource } from './support/fake-source.ts';
 const pool = createPool(process.env.DATABASE_URL!);
 const native = createOpenSearch(process.env.OPENSEARCH_URL!);
 const prefixes: string[] = [];
+const opening = crypto.randomUUID();
+beforeAll(async () => {
+  for (const group of ['search', 'search_advanced']) {
+    if ((await readExposure(pool, group, new Date(), Date.now() + 10_000)).open) continue;
+    await pool.query(
+      `INSERT INTO access.exposure_opening ("group", valid, transaction_id)
+       VALUES ($1, tstzrange(now(), NULL, '[)'), $2)`,
+      [group, opening],
+    );
+  }
+});
+
 export const context = (priorEpoch: number | null): PublicRatingEpoch => ({
   questionId: STANDARD_QUESTION_ID,
   populationId: GLOBAL_CONTEXT.id,
@@ -203,6 +215,7 @@ afterAll(async () => {
     for (const name of [SEARCH_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE])
       await native.request('DELETE', `/_scripts/${prefix}${name}`).catch(() => undefined);
   }
+  await pool.query('DELETE FROM access.exposure_opening WHERE transaction_id = $1', [opening]);
   await pool.end();
 });
 
@@ -212,7 +225,7 @@ test('strict controller and service admission precedes rating metadata IO', asyn
     expect((await d.http({ sort: 'rating', [key]: 'override' })).status).toBe(400);
   for (const request of [{ sort: 'other' }, { sort: 'rating', limit: 101 }, { sort: 'rating', languages: ['bad!'] }])
     expect((await d.http(request)).status).toBe(400);
-  expect((await d.http({ sort: 'rating', text: '"' })).status).toBe(422);
+  expect((await d.http({ sort: 'rating', text: 'x'.repeat(513) })).status).toBe(422);
   expect(d.counts().epochCalls).toBe(0);
   await d.search({ sort: 'name' });
   expect(d.counts().epochCalls).toBe(0);

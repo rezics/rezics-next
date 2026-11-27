@@ -1,5 +1,6 @@
 import { parseDiscoveryFilter, parseFilter } from '@rezics/filter';
-import { parseText } from './text.ts';
+import { formatText } from '@rezics/search-text';
+import { admitText } from './text.ts';
 
 export const QUERY_SHARE_LIMITS = Object.freeze({ documentBytes: 16384, urlBytes: 8192, labels: 128, labelBytes: 256 });
 export type QueryShare = {
@@ -8,6 +9,7 @@ export type QueryShare = {
   reason: 'ready' | 'private_context' | 'unsupported' | 'oversized' | 'unavailable';
   document: {
     text: string;
+    syntax?: 'advanced';
     filter: string | null;
     languages: string[];
     sort: string | null;
@@ -29,7 +31,7 @@ export function unavailableQueryShare(
 /** Called only after ordinary native execution admits this exact request. No principal or continuation is copied. */
 export function prepareQueryShare(
   request: {
-    text?: string;
+    text?: import('@rezics/search-text').SearchText;
     filter?: unknown;
     languages?: string[];
     sort?: string;
@@ -55,7 +57,7 @@ export function prepareQueryShare(
   if (bytes(raw) > QUERY_SHARE_LIMITS.documentBytes) return unavailableQueryShare('oversized');
   let filter;
   try {
-    if (request.text !== undefined && request.text !== '') parseText(request.text);
+    if (request.text !== undefined && request.text !== '') admitText(request.text);
     filter = request.filter === undefined ? undefined : parseDiscoveryFilter(request.filter);
   } catch {
     return unavailableQueryShare('unsupported');
@@ -85,7 +87,8 @@ export function prepareQueryShare(
   // The receiver adds an outer conjunction. Remove only redundant single-child roots for stable replay.
   while (filter && 'and' in filter && filter.and.length === 1) filter = filter.and[0];
   const document: NonNullable<QueryShare['document']> = {
-    text: request.text ?? '',
+    text: typeof request.text === 'object' ? formatText(request.text) : (request.text ?? ''),
+    ...(typeof request.text === 'object' ? { syntax: 'advanced' as const } : {}),
     filter: filter === undefined ? null : JSON.stringify(filter),
     languages: request.languages ?? ['en'],
     sort: request.sort ?? null,
@@ -95,7 +98,9 @@ export function prepareQueryShare(
       ? {}
       : { spoilerThreshold: request.spoilerThreshold }),
   };
+  if (bytes(document.text) > 512) return unavailableQueryShare('oversized');
   const params = new URLSearchParams();
+  if (typeof request.text === 'object') params.set('syntax', 'advanced');
   if (request.textField === 'credited_creator') {
     const qualifiers = request.creditQualifiers ?? [];
     if (

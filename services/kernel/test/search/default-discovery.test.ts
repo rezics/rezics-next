@@ -1,3 +1,4 @@
+import { parseText } from '@rezics/search-text';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
@@ -167,7 +168,7 @@ test('ordinary configured server returns current mixed discovery through its def
     const origin = server.url;
     const request = {
       representation: 'discovery-v1',
-      text: `${marker} | ${profile.handle}`,
+      text: parseText(`${marker} | ${profile.handle}`),
       filter: { kind: { in: ['schema:Person', 'account'] } },
       languages: ['fr', 'en'],
       sort: 'id',
@@ -492,7 +493,7 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
     try {
       const request = {
         representation: 'discovery-v1',
-        text: `${marker} | ${profile.handle}`,
+        text: parseText(`${marker} | ${profile.handle}`),
         filter: { kind: { in: ['schema:Person', 'account'] } },
         languages: ['fr', 'en'],
         sort: 'id',

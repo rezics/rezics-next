@@ -16,7 +16,14 @@ export {
 function isAdmittedRecentQuery(query: string): boolean {
   return isWithinGlobalSearchQueryLimit(query) || query.length <= RECENT_NATIVE_QUERY_TEXT_LIMIT;
 }
-export type RecentEntry = { id: string; query: string; languages?: string[]; scope?: SearchScope; visitedAt: number };
+export type RecentEntry = {
+  id: string;
+  query: string;
+  syntax?: 'advanced';
+  languages?: string[];
+  scope?: SearchScope;
+  visitedAt: number;
+};
 export type RecentStorage = Pick<Storage, 'getItem' | 'setItem'>;
 /** Own-account transport; local history remains the sole producer and store. */
 export type RecentSyncAdapter = { sync(entries: readonly RecentEntry[], signal: AbortSignal): Promise<void> };
@@ -30,7 +37,7 @@ export type RecentHistory = {
   failure?: 'unavailable' | 'conflict';
   clear?(): void;
   retry?(): void;
-  remember(query: string, scope?: SearchScope, languages?: readonly string[]): void;
+  remember(query: string, scope?: SearchScope, languages?: readonly string[], syntax?: 'advanced'): void;
   remove(id: string): void;
 };
 export const recentHistoryKey = (bucket: string) => `rezics.search-history.v1:${encodeURIComponent(bucket)}`;
@@ -51,7 +58,14 @@ function cleanLanguages(value: unknown): string[] | undefined {
   return [...new Set(value)];
 }
 /** Search repeats language in preference order; missing values leave the locale fallback in force. */
-export function applyRecentSearch(params: URLSearchParams, query: string, languages?: readonly string[]): void {
+export function applyRecentSearch(
+  params: URLSearchParams,
+  query: string,
+  languages?: readonly string[],
+  syntax?: 'advanced',
+): void {
+  params.delete('syntax');
+  if (syntax) params.set('syntax', syntax);
   params.delete('q');
   params.delete('cursor');
   params.delete('language');
@@ -116,10 +130,12 @@ export function readRecentHistory(storage: RecentStorage, bucket: string): Recen
       if (item.scope !== undefined && !scope) return [];
       if (!isAdmittedRecentQuery(item.query)) return [];
       const query = item.query;
+      if (item.syntax !== undefined && item.syntax !== 'advanced') return [];
       if (!query.trim() && !scope) return [];
       return [
         {
-          id: recentId(query, scope, languages),
+          id: recentId(query, scope, languages, item.syntax),
+          ...(item.syntax ? { syntax: item.syntax } : {}),
           query,
           ...(languages !== undefined ? { languages } : {}),
           ...(scope ? { scope } : {}),
@@ -131,9 +147,11 @@ export function readRecentHistory(storage: RecentStorage, bucket: string): Recen
     return [];
   }
 }
-export function recentId(query: string, scope?: SearchScope, languages?: readonly string[]) {
+export function recentId(query: string, scope?: SearchScope, languages?: readonly string[], syntax?: 'advanced') {
   const identity = [scope?.kind ?? null, scope?.id ?? null, query];
-  return JSON.stringify(languages === undefined ? identity : [...identity, [...languages]]);
+  const parts: unknown[] = languages === undefined ? identity : [...identity, [...languages]];
+  if (syntax) parts.push({ syntax });
+  return JSON.stringify(parts);
 }
 export function rememberRecent(
   entries: readonly RecentEntry[],
@@ -141,6 +159,7 @@ export function rememberRecent(
   scope?: SearchScope,
   now = Date.now(),
   languages?: readonly string[],
+  syntax?: 'advanced',
 ): RecentEntry[] {
   if (!isAdmittedRecentQuery(query)) return [...entries];
   if (!query.trim() && !scope) return [...entries];
@@ -148,11 +167,12 @@ export function rememberRecent(
   if (scope !== undefined && !safeScope) return [...entries];
   const safeLanguages = query.trim() && languages !== undefined ? cleanLanguages(languages) : undefined;
   if (query.trim() && languages !== undefined && safeLanguages === undefined) return [...entries];
-  const id = recentId(query, safeScope, safeLanguages);
+  const id = recentId(query, safeScope, safeLanguages, syntax);
   return [
     {
       id,
       query,
+      ...(syntax ? { syntax } : {}),
       ...(safeLanguages !== undefined ? { languages: safeLanguages } : {}),
       ...(safeScope ? { scope: safeScope } : {}),
       visitedAt: now,

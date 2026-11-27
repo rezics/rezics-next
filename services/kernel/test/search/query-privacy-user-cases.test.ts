@@ -329,7 +329,7 @@ test('withholding a real harem candidate while Search is paused blocks positive 
         { filter: notHarem, sort: 'id' },
         { filter: notHarem, sort: 'name', properties: ['schema:keywords'] },
         { filter: notHarem, sort: 'rating' },
-        { filter: bookType, text: JSON.stringify('B-long — controlled discovery test case'), sort: 'name' },
+        { filter: bookType, text: parseText(JSON.stringify('B-long — controlled discovery test case')), sort: 'name' },
       ] satisfies SearchRequest[])
         preparing(await fixture.request(persona, 'POST', '/v1/subjects:search', request));
       preparing(
@@ -1196,7 +1196,7 @@ for (const job of originalJobs) {
     for (const persona of ['anonymous', 'editor', 'alice'] as const)
       await exactNativeSearch(
         persona,
-        { filter: input.filter, text: labels.join(' | '), sort: 'id' },
+        { filter: input.filter, text: parseText(labels.join(' | ')), sort: 'id' },
         input.selected.map(({ id }) => id).sort(),
       );
   }, 180_000);

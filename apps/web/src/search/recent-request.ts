@@ -48,7 +48,8 @@ export function admitRecentEntry(value: unknown): RecentNativeEntry {
   if (!entry) fail();
   if (entry.kind === 'query') {
     if (
-      !closed(entry, ['kind', 'text', 'languages', 'scope']) ||
+      !closed(entry, ['kind', 'text', 'syntax', 'languages', 'scope']) ||
+      (entry.syntax !== undefined && entry.syntax !== 'advanced') ||
       !text(entry.text, RECENT_NATIVE_QUERY_TEXT_LIMIT) ||
       entry.text.includes('\0') ||
       !entry.text.trim()
@@ -65,6 +66,7 @@ export function admitRecentEntry(value: unknown): RecentNativeEntry {
     return {
       kind: 'query',
       text: entry.text,
+      ...(entry.syntax === 'advanced' ? { syntax: entry.syntax } : {}),
       ...(entry.languages !== undefined ? { languages: entry.languages as string[] } : {}),
       ...(entry.scope !== undefined ? { scope: admitScope(entry.scope) } : {}),
     };

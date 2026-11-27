@@ -490,7 +490,7 @@ function executeDiscoverySearch(
           sort: admitted.sort,
           size: Math.min(200, 2 * admitted.limit + 1),
           pageSize: admitted.limit,
-          ...(request.text === undefined || admitted.textField !== undefined ? {} : { boost: request.text }),
+          ...(typeof request.text !== 'string' || admitted.textField !== undefined ? {} : { boost: request.text }),
           ...(admitted.textField === undefined
             ? {}
             : { textField: admitted.textField, creditQualifiers: admitted.creditQualifiers ?? [] }),
@@ -775,7 +775,9 @@ function executeDiscoverySearch(
                 sort: countSort,
                 size: countSize,
                 pageSize: admitted.limit,
-                ...(request.text === undefined || admitted.textField !== undefined ? {} : { boost: request.text }),
+                ...(typeof request.text !== 'string' || admitted.textField !== undefined
+                  ? {}
+                  : { boost: request.text }),
                 ...(admitted.textField === undefined
                   ? {}
                   : { textField: admitted.textField, creditQualifiers: admitted.creditQualifiers ?? [] }),

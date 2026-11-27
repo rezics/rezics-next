@@ -106,7 +106,7 @@ export function emptyRecoveryActionLinks(
 }
 
 export function emptyRecoveryAlternativeHref(locale: string, state: SearchLoaderDeps, query: string): string {
-  return discoverySearchHref(locale, { ...state, query, cursor: undefined });
+  return discoverySearchHref(locale, { ...state, syntax: undefined, query, cursor: undefined });
 }
 
 export function EmptySearchRecovery({
@@ -187,6 +187,7 @@ export function EmptySearchRecovery({
         </EmptyHeader>
         {actions.some((action) => action.key === 'edit-query') ? (
           <QueryTextRecovery
+            syntax={state.syntax}
             key={currentVisit.revision}
             value={state.query}
             locale={locale}
@@ -195,7 +196,7 @@ export function EmptySearchRecovery({
             compact
             label={m.search_empty_edit_phrase({}, options)}
             applyLabel={m.search_empty_search({}, options)}
-            onApply={(query) => onNavigate?.(emptyRecoveryAlternativeHref(locale, state, query))}
+            onApply={(query) => onNavigate?.(discoverySearchHref(locale, { ...state, query, cursor: undefined }))}
           />
         ) : null}
         {actions.some((action) => action.key !== 'edit-query') ? (

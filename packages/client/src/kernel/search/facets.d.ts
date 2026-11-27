@@ -5,7 +5,7 @@ export type FacetRequest = FacetDiscoveryRequest;
 export type ScopedFacetRequest = Readonly<{
     scope: FacetDiscoveryScope;
     conditions?: unknown;
-    text?: string;
+    text?: import('@rezics/search-text').SearchText;
     filter?: unknown;
     kinds?: string[];
     languages?: string[];

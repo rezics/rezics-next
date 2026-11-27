@@ -1,5 +1,5 @@
 import type { IndexedSubject, RelationFacetMatch } from '../source.ts';
-import type { TextNode } from '../text.ts';
+import { type TextNode } from '../text.ts';
 import { CJK_ANALYZER, NAME_PREFIX_ANALYZER, type EngineToken } from './admission.ts';
 export type CurrentTextAnalyzer = typeof CJK_ANALYZER | typeof NAME_PREFIX_ANALYZER;
 export type CurrentTextAnalysis = (analyzer: CurrentTextAnalyzer, texts: readonly string[]) => Promise<readonly (readonly EngineToken[])[]>;

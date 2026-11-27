@@ -34,6 +34,7 @@ export function queryTextDiagnosis(diagnostic: TextDiagnostic, options: Options)
 /** This editor owns only text. Its parent reapplies the complete retained request explicitly. */
 export function QueryTextRecovery({
   value,
+  syntax,
   diagnostic,
   locale = 'en',
   retryAt,
@@ -45,6 +46,7 @@ export function QueryTextRecovery({
   onApply,
 }: {
   value: string;
+  syntax?: 'advanced' | undefined;
   diagnostic?: TextDiagnostic | undefined;
   locale?: string | undefined;
   retryAt?: number | undefined;
@@ -88,7 +90,7 @@ export function QueryTextRecovery({
           event.preventDefault();
           if (waiting) return;
           if (frame.current !== undefined) cancelAnimationFrame(frame.current);
-          const next = draft === '' ? undefined : diagnoseText(draft);
+          const next = draft === '' ? undefined : diagnoseText(draft, syntax ?? 'literal');
           if (!next) {
             setFailure(undefined);
             onApply(draft);
@@ -159,7 +161,7 @@ export function QueryTextRecovery({
           id={`${id}-help`}
           className={compact ? 'w-full text-sm text-muted-foreground' : 'text-sm text-muted-foreground'}
         >
-          {m.search_text_grammar({}, options)}
+          {syntax ? m.search_text_grammar({}, options) : m.search_text_literal_help({}, options)}
         </p>
         <Button type="submit" disabled={waiting}>
           {applyLabel ?? m.search_input_recovery_apply({}, options)}

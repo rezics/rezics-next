@@ -151,3 +151,22 @@ test('Unicode diagnostics use UTF-16 selection boundaries, code points and UTF-8
   expect(failure('(こころ').diagnostic.reason).toBe('unclosed_group');
   expect(parseText('😀 心 "こころ"')).toEqual(and(term('😀'), term('心'), phrase('こころ')));
 });
+
+test('in a grounded conjunction only a bare positive symbol can be neutral under the installed analyzer', () => {
+  const compiled = (raw: string) => compileText(parseText(raw), { field: 'search_text', prefix: 't' });
+  const text = compiled('猫 ～ Party!');
+  expect(text.leaves.map((leaf) => leaf.value)).toEqual(['猫', '～', 'Party!']);
+  expect(JSON.stringify(text.query)).toContain('"zero_terms_query":"all"');
+  expect(compiled('～ —').query).toMatchObject({
+    bool: {
+      minimum_should_match: 1,
+      should: [
+        { match: { search_text: { query: '～', boost: 0 } } },
+        { match: { search_text: { query: '—', boost: 0 } } },
+      ],
+    },
+  });
+  for (const raw of ['～', '猫 | ～', '猫 "～"', '猫 -～', '猫 -(fish ～)', '猫 -シルメリア-']) {
+    expect(JSON.stringify(compiled(raw).query), raw).not.toContain('"zero_terms_query":"all"');
+  }
+});

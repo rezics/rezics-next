@@ -19,7 +19,7 @@ export type ReleaseGroupingRequest = Readonly<{
     releaseDigest: string;
     /** Already admitted through buildReleaseSearchFilter and the active released catalogue. */
     filter: FilterDocument;
-    text?: string;
+    text?: import('@rezics/search-text').SearchText;
     sort: 'name' | 'relevance';
     languages: readonly string[];
     spoilerThreshold: 0 | 1 | 2;

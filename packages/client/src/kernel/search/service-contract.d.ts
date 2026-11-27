@@ -30,7 +30,7 @@ import type { FacetDiscovery200Response } from './facet-discovery-contract.ts';
 import type { FacetRequest } from './facets.ts';
 import type { ReleaseSearchChildrenResult, ReleaseSearchGroupsResult } from './release-search-source.ts';
 export type SearchRequest = {
-    text?: string;
+    text?: import('@rezics/search-text').SearchText;
     /** `credited_creator` matches `text` against names of Persons credited on works. */
     textField?: 'credited_creator';
     /** Same-credit released qualifiers; admitted only with `textField: 'credited_creator'`. */
@@ -100,6 +100,10 @@ export type PublicSearchReadContext = Readonly<{
         wait: AdmissionYield;
         run<T>(work: (wait: AdmissionYield) => Promise<T>): Promise<T>;
     };
+    bookViewer?: Readonly<{
+        actor: AccountActor;
+        readAllowed(ids: readonly string[], deadline: number): Promise<ReadonlyMap<string, boolean>>;
+    }>;
     deadline: number;
     /** The verified request context used only by the service-bound native Scope. */
     scope?: LeafOptions;

@@ -1,3 +1,4 @@
+import { isWithinGlobalSearchQueryLimit } from './query-text-limit';
 import { RECENT_HISTORY_LIMIT, RECENT_NATIVE_REVISION_MAX, RECENT_QUEUE_LIMIT } from './recent-contract';
 import type { QueuedRecentCommand, RecentJournal, RecentNativeEntry } from './recent-contract';
 export type { QueuedRecentCommand, RecentJournal };
@@ -12,17 +13,17 @@ function keysAre(value: Record<string, unknown>, required: string[], optional: s
   const allowed = new Set([...required, ...optional]);
   return required.every((key) => owns(value, key)) && Object.keys(value).every((key) => allowed.has(key));
 }
-function localId(value: unknown): value is string {
+function localId(value: unknown, localOnly = false): value is string {
   if (typeof value !== 'string' || value.length > 4096) return false;
   try {
     const identity: unknown = JSON.parse(value);
-    if (
-      !Array.isArray(identity) ||
-      (identity.length !== 3 && identity.length !== 4) ||
-      JSON.stringify(identity) !== value
-    )
+    if (!Array.isArray(identity) || identity.length < 3 || identity.length > 5 || JSON.stringify(identity) !== value)
       return false;
-    const [kind, id, query, languages] = identity;
+    const [kind, id, query, ...options] = identity;
+    const last = options.at(-1);
+    if (record(last) && keysAre(last, ['syntax']) && last.syntax === 'advanced') options.pop();
+    if (options.length > 1) return false;
+    const [languages] = options;
     if (
       !(kind === null && id === null) &&
       !(typeof kind === 'string' && localKinds.has(kind) && typeof id === 'string' && id.length <= 256)
@@ -30,9 +31,9 @@ function localId(value: unknown): value is string {
       return false;
     return (
       typeof query === 'string' &&
-      query.length <= 256 &&
+      (query.length <= 256 || (localOnly && isWithinGlobalSearchQueryLimit(query))) &&
       (kind !== null || query.trim().length > 0) &&
-      (identity.length === 3 ||
+      (options.length === 0 ||
         (Array.isArray(languages) &&
           languages.length <= 8 &&
           languages.every((language) => typeof language === 'string' && language.length > 0 && language.length <= 35)))
@@ -55,7 +56,8 @@ function nativeEntry(value: unknown): value is RecentNativeEntry {
   if (!record(value)) return false;
   if (value.kind === 'query')
     return (
-      keysAre(value, ['kind', 'text'], ['languages', 'scope']) &&
+      keysAre(value, ['kind', 'text'], ['languages', 'scope', 'syntax']) &&
+      (!owns(value, 'syntax') || value.syntax === 'advanced') &&
       typeof value.text === 'string' &&
       value.text.length >= 1 &&
       value.text.length <= 256 &&
@@ -93,7 +95,7 @@ export function admitRecentJournal(value: unknown): RecentJournal | undefined {
   )
     return;
   for (const [id, visitedAt] of Object.entries(observed))
-    if (!localId(id) || typeof visitedAt !== 'number' || !Number.isFinite(visitedAt)) return;
+    if (!localId(id, true) || typeof visitedAt !== 'number' || !Number.isFinite(visitedAt)) return;
   for (const [id, raw] of Object.entries(rows)) {
     if (!localId(id) || !record(raw) || !keysAre(raw, ['id', 'visitedAt'], ['entry'])) return;
     if (

@@ -208,8 +208,8 @@ export function useRecentHistory(bucket: string | null, supplied?: RecentSyncAda
     persistence: !bucket ? 'unavailable' : persistent ? 'local' : 'memory',
     sync: adapter && outcome.owner === owner ? outcome.sync : 'local-only',
     ...(outcome.owner === owner && outcome.failure ? { failure: outcome.failure } : {}),
-    remember: (query, scope, languages) =>
-      update((entries) => rememberRecent(entries, query, scope, host.now(), languages)),
+    remember: (query, scope, languages, syntax) =>
+      update((entries) => rememberRecent(entries, query, scope, host.now(), languages, syntax)),
     remove: (id) => update(id),
     clear: () => update('clear'),
     retry: () => {

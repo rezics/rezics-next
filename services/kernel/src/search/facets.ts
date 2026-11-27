@@ -6,6 +6,7 @@ import {
   type FilterDocument,
   type FilterRelease,
 } from '@rezics/filter';
+import { admitText } from './text.ts';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
 import { LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
 import type { FacetDiscoveryRequest, FacetDiscoveryScope } from './facet-discovery-contract.ts';
@@ -19,7 +20,7 @@ export type FacetRequest = FacetDiscoveryRequest;
 export type ScopedFacetRequest = Readonly<{
   scope: FacetDiscoveryScope;
   conditions?: unknown;
-  text?: string;
+  text?: import('@rezics/search-text').SearchText;
   filter?: unknown;
   kinds?: string[];
   languages?: string[];
@@ -76,8 +77,7 @@ function closed(input: unknown, fields: string[], pointer: string): Record<strin
 export function validateFacets(request: FacetRequest): Facet[] {
   const body = closed(request, ['text', 'textField', 'creditQualifiers', 'filter', 'kinds', 'facets'], '');
   if (body.textField !== undefined && body.textField !== 'credited_creator') invalid('/textField', 'invalid_format');
-  if (body.textField !== undefined && (typeof body.text !== 'string' || body.text.length === 0))
-    invalid('/text', 'required');
+  if (body.textField !== undefined && (body.text === undefined || body.text === '')) invalid('/text', 'required');
   if (body.creditQualifiers !== undefined && body.textField === undefined)
     invalid('/creditQualifiers', 'invalid_format');
   if (body.creditQualifiers !== undefined) {
@@ -151,7 +151,7 @@ export function validateScopedFacetRequest(request: unknown): ScopedFacetRequest
   } catch {
     invalid('/scope/id', 'invalid_format');
   }
-  if (body.text !== undefined && typeof body.text !== 'string') invalid('/text', 'invalid_type');
+  if (body.text !== undefined) admitText(body.text);
   if (
     body.languages !== undefined &&
     (!Array.isArray(body.languages) || body.languages.some((v) => typeof v !== 'string'))
@@ -159,7 +159,7 @@ export function validateScopedFacetRequest(request: unknown): ScopedFacetRequest
     invalid('/languages', 'invalid_type');
   const kinds = body.kinds === undefined ? undefined : validateFacetKinds(body.kinds, '/kinds');
   const facets = validateFacets({
-    ...(body.text === undefined ? {} : { text: body.text as string }),
+    ...(body.text === undefined ? {} : { text: body.text as NonNullable<FacetRequest['text']> }),
     ...(body.filter === undefined ? {} : { filter: body.filter }),
     ...(kinds === undefined ? {} : { kinds }),
     facets: body.facets as FacetRequest['facets'],
@@ -167,7 +167,7 @@ export function validateScopedFacetRequest(request: unknown): ScopedFacetRequest
   return {
     scope: { kind: scope.kind, id: scope.id.toLowerCase() },
     ...(body.conditions === undefined ? {} : { conditions: body.conditions }),
-    ...(body.text === undefined ? {} : { text: body.text as string }),
+    ...(body.text === undefined ? {} : { text: body.text as NonNullable<FacetRequest['text']> }),
     ...(body.filter === undefined ? {} : { filter: body.filter }),
     ...(kinds === undefined ? {} : { kinds }),
     ...(body.languages === undefined ? {} : { languages: body.languages as string[] }),
@@ -215,7 +215,7 @@ export function admitFacetCreditQualifiers(request: FacetRequest, release: Filte
     return undefined;
   }
   if (request.textField !== 'credited_creator') invalid('/textField', 'invalid_format');
-  if (typeof request.text !== 'string' || request.text.length === 0) invalid('/text', 'required');
+  if (request.text === undefined || request.text === '') invalid('/text', 'required');
   return request.creditQualifiers === undefined ? [] : admitReleasedCreditQualifiers(request.creditQualifiers, release);
 }
 

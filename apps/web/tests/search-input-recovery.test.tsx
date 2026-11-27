@@ -176,7 +176,8 @@ test('the text editor retains Unicode input, selects only after failed Apply, an
   const { discoveryRequest } = await import('../src/search/search-request');
   const query = '😀 心 "こころ';
   const state = searchLoaderDeps({
-    q: query,
+    q: '心',
+    syntax: 'advanced',
     kinds: ['schema:Book'],
     language: ['zh-Hant', 'ja'],
     condition: '{"type":{"in":["schema:Book"]}}',
@@ -196,6 +197,7 @@ test('the text editor retains Unicode input, selects only after failed Apply, an
         key: `${value}:${locale}`,
         value,
         locale,
+        syntax: 'advanced',
         diagnostic: diagnoseText(value),
         onApply: (next) => applied.push(discoverySearchHref(locale, { ...state, query: next, cursor: undefined })),
       }),
@@ -216,7 +218,7 @@ test('the text editor retains Unicode input, selects only after failed Apply, an
   await act(async () => {
     await window.happyDOM.waitUntilComplete();
   });
-  expect(window.document.activeElement).toBe(input);
+  expect(window.document.activeElement === input).toBe(true);
   expect([input.selectionStart, input.selectionEnd]).toEqual([5, 6]);
   expect(applied).toEqual([]);
   const fixed = `${query}"`;
@@ -233,6 +235,7 @@ test('the text editor retains Unicode input, selects only after failed Apply, an
   const params = new URL(applied[0]!, window.location.origin).searchParams;
   expect(params.getAll('language')).toEqual(['zh-Hant', 'ja']);
   expect(params.get('q')).toBe(fixed);
+  expect(params.get('syntax')).toBe('advanced');
   expect(params.get('cursor')).toBeNull();
   expect(params.get('ratingPopulation')).toBe(state.ratingPopulation!);
   expect(discoveryRequest({ ...repaired, languages: params.getAll('language') }, ['en'])).toEqual({

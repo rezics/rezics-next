@@ -16,6 +16,7 @@ import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import type { SearchLoaderDeps } from '../search-params';
 
 const input = v.strictObject({
+  syntax: v.exactOptional(v.literal('advanced')),
   query: v.pipe(
     v.string(),
     v.check((text) => new TextEncoder().encode(text).length <= 512),
@@ -94,6 +95,7 @@ export const readRefinement = createServerFn({ method: 'POST' })
     compileRefinement(release, data.conditions);
     const state: SearchLoaderDeps = {
       query: data.query,
+      ...(data.syntax ? { syntax: data.syntax } : {}),
       type: data.conditions.type,
       facets: data.conditions.facetValues,
       cursor: undefined,

@@ -25,6 +25,7 @@ type LegacyProps = {
 };
 
 type IntakeProps = {
+  syntax?: 'advanced' | undefined;
   issues: SearchInputIssue[];
   onApply: (issue: SearchInputIssue, value: string) => void;
   onRemove: (issue: SearchInputIssue) => void;
@@ -108,6 +109,7 @@ export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudge
             },
           ]
         : [];
+  const syntax = 'syntax' in props ? props.syntax : undefined;
   const [drafts, setDrafts] = useState(() =>
     Object.fromEntries(issues.map((issue, index) => [issueId(issue, index), issue.value])),
   );
@@ -173,7 +175,8 @@ export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudge
                         <QueryTextRecovery
                           key={id}
                           value={drafts[id] ?? issue.value}
-                          diagnostic={diagnoseText(drafts[id] ?? issue.value)}
+                          syntax={syntax}
+                          diagnostic={diagnoseText(drafts[id] ?? issue.value, syntax ?? 'literal')}
                           locale={locale}
                           onApply={(value) => apply(issue, value)}
                         />

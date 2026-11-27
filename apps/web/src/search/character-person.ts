@@ -1,3 +1,4 @@
+import { diagnoseText, parseText } from '../../../../packages/search-text/src/index.ts';
 import { FILTER_LIMITS } from '@rezics/filter';
 import type { DiscoveryCreditMatch, DiscoveryHit, DiscoveryRequest, DiscoveryState } from './discovery';
 
@@ -6,6 +7,7 @@ export type CharacterPersonSort = 'name' | 'relevance';
 export type CharacterPersonSearch = {
   mode: CharacterPersonMode;
   name: string;
+  syntax?: 'advanced';
   works: string[];
   role?: string;
   languages: string[];
@@ -17,6 +19,7 @@ export type CharacterPersonSearch = {
 export type CharacterPersonForm = {
   mode: string;
   name: string;
+  syntax?: 'advanced';
   works: string;
   role: string;
   languages: string;
@@ -51,6 +54,7 @@ export function parseCharacterPersonSearch(raw: Record<string, unknown>, locale:
   // Works mode has no work operand: valid work values are kept out of the search and the form.
   const worksMode = rawMode === 'works';
   const rawName = stringValue(raw.name) ?? '';
+  const syntax = raw.syntax === 'advanced' ? ('advanced' as const) : undefined;
   const rawRole = stringValue(raw.role) ?? '';
   const rawKinds = values(raw.kinds ?? raw.kind).map((item) => (typeof item === 'string' ? item : item));
   const rawThreshold = raw.threshold === undefined ? '0' : String(raw.threshold);
@@ -71,6 +75,7 @@ export function parseCharacterPersonSearch(raw: Record<string, unknown>, locale:
   const form: CharacterPersonForm = {
     mode: rawMode,
     name: rawName,
+    ...(syntax ? { syntax } : {}),
     works: worksMode ? '' : rawWorks.map(String).join('\n'),
     role: rawRole,
     languages: rawLanguages.length ? rawLanguages.map(String).join(', ') : localeLanguages(locale).join(', '),
@@ -84,6 +89,8 @@ export function parseCharacterPersonSearch(raw: Record<string, unknown>, locale:
     !['characters', 'people', 'works'].includes(rawMode) ||
     (raw.name !== undefined && typeof raw.name !== 'string') ||
     new TextEncoder().encode(rawName).length > 512 ||
+    (raw.syntax !== undefined && !syntax) ||
+    (syntax && rawName !== '' && !!diagnoseText(rawName)) ||
     (worksMode && rawName.trim() === '') ||
     rawWorks.length > FILTER_LIMITS.in ||
     rawWorks.some((item) => typeof item !== 'string' || !uuid.test(item)) ||
@@ -119,6 +126,7 @@ export function parseCharacterPersonSearch(raw: Record<string, unknown>, locale:
     search: {
       mode,
       name: rawName,
+      ...(syntax ? { syntax } : {}),
       works,
       ...(uuid.test(rawRole) ? { role: rawRole.toLowerCase() } : {}),
       languages,
@@ -136,6 +144,7 @@ export function parseCharacterPersonSearch(raw: Record<string, unknown>, locale:
 export function characterPersonSearchFromFields(search: {
   mode: CharacterPersonMode;
   name: string;
+  syntax?: 'advanced';
   works: string[];
   kinds: string[];
   role?: string | undefined;
@@ -147,6 +156,7 @@ export function characterPersonSearchFromFields(search: {
   return {
     mode: search.mode,
     name: search.name,
+    ...(search.syntax ? { syntax: search.syntax } : {}),
     works: search.works,
     kinds: search.kinds,
     languages: search.languages,
@@ -170,7 +180,7 @@ export function characterPersonRequest(search: CharacterPersonSearch): Discovery
       kindPage: { limit: 8 },
       // Credited-name matching has no type or work condition; the role qualifies the matched credit statement.
       textField: 'credited_creator',
-      text: search.name,
+      text: search.syntax ? parseText(search.name) : search.name,
       // Kind counts occupy AND leaf 0 so remaining-predicate proof keeps the nested same-credit text.
       ...(search.kinds.length ? { filter: { and: [{ kind: { in: search.kinds } }] }, kindCountLeaf: 0 } : {}),
       ...(search.role ? { creditQualifiers: [{ property: creditRoleProperty, value: search.role }] } : {}),
@@ -197,7 +207,7 @@ export function characterPersonRequest(search: CharacterPersonSearch): Discovery
     sort: search.sort,
     kindPage: { limit: 8 },
     filter: { and: conditions },
-    ...(search.name.trim() ? { text: search.name } : {}),
+    ...(search.name.trim() ? { text: search.syntax ? parseText(search.name) : search.name } : {}),
     ...(search.cursor ? { cursor: search.cursor } : {}),
   };
 }
@@ -236,6 +246,7 @@ export function characterPersonVisibleState(
 export function characterPersonHref(locale: string, search: CharacterPersonSearch, cursor?: string): string {
   const params = new URLSearchParams();
   params.set('mode', search.mode);
+  if (search.syntax) params.set('syntax', search.syntax);
   if (search.name) params.set('name', search.name);
   for (const work of search.works) params.append('work', work);
   if (search.role) params.set('role', search.role);

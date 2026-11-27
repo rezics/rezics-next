@@ -1,3 +1,4 @@
+import { parseText } from '@rezics/search-text';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
@@ -43,7 +44,7 @@ function hits(response: HttpResponse) {
 
 const request = () => ({
   representation: 'discovery-v1',
-  text: `${personTerm} | ${characterTerm} | BASTARD | ${handle}`,
+  text: parseText(`${personTerm} | ${characterTerm} | BASTARD | ${handle}`),
   filter: { kind: { in: ['schema:Person', 'schema:Character', 'schema:Book', 'account'] } },
   sort: 'id',
   limit: 2,

@@ -16,6 +16,7 @@ export type RecentNativeEntry =
   | {
       kind: 'query';
       text: string;
+      syntax?: 'advanced';
       languages?: string[];
       scope?: RecentNativeScope;
     }

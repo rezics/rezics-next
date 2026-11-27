@@ -33,6 +33,7 @@ export const recentEntrySchema = t.Union([
     {
       kind: t.Literal('query'),
       text: t.String({ minLength: 1, maxLength: 256 }),
+      syntax: t.Optional(t.Literal('advanced')),
       languages: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 35 }), { maxItems: 8 })),
       scope: t.Optional(recentScopeSchema),
     },
@@ -99,6 +100,7 @@ function admitted(entry: RecentEntry): RecentEntry {
     return {
       kind: 'query',
       text,
+      ...(entry.syntax ? { syntax: entry.syntax } : {}),
       ...(entry.languages ? { languages: [...new Set(entry.languages)] } : {}),
       ...(entry.scope ? { scope: entry.scope } : {}),
     };

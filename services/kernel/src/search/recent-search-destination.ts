@@ -14,6 +14,7 @@ export function recentSearchDestination(entry: RecentEntry): string | undefined 
     : undefined;
   const params = [
     `q=${encodeURIComponent(entry.text)}`,
+    ...(entry.syntax ? ['syntax=advanced'] : []),
     ...(entry.languages ?? []).map((tag) => `language=${encodeURIComponent(tag)}`),
     ...(filter ? [`filter=${encodeURIComponent(JSON.stringify(filter))}`] : []),
   ];

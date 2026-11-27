@@ -73,6 +73,7 @@ export function searchQueryOptions(locale: string, params: SearchLoaderDeps, rea
           signal,
           data: {
             query: params.query,
+            ...(params.syntax ? { syntax: params.syntax } : {}),
             kinds: params.kinds,
             languages: params.languages,
             filter: params.filter,

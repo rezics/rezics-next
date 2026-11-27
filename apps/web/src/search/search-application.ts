@@ -75,6 +75,7 @@ export function yearProperties(release: Release, type?: string): string[] {
 export function requestParams(data: SearchRequestParams): SearchLoaderDeps {
   return {
     query: data.query,
+    ...(data.syntax ? { syntax: data.syntax } : {}),
     type: data.type,
     facets: data.facetValues,
     ...(data.ranges ? { ranges: data.ranges } : {}),
@@ -315,6 +316,7 @@ async function readSearch(
               release: release.digest!,
               source: data.resourceScope ? `${data.resourceScope.kind}:${data.resourceScope.id}` : 'public-global',
               text: data.query,
+              ...(data.syntax ? { syntax: data.syntax } : {}),
               ...(body?.filter ? { filter: body.filter } : {}),
               ...(data.resourceScope ? { scope: data.resourceScope } : {}),
               ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),

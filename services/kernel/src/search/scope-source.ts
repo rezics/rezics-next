@@ -1,3 +1,4 @@
+import { bindTextOperand } from './text.ts';
 import {
   admitFilter,
   FilterError,
@@ -495,7 +496,7 @@ export function createSearchScopeSource({
   function realmSearchBasis(
     prepared: PreparedRealmScope,
     request: {
-      text?: string;
+      text?: import('@rezics/search-text').SearchText;
       textQuery?: Record<string, unknown>;
       textBoost?: string;
       generation: number;
@@ -503,7 +504,7 @@ export function createSearchScopeSource({
     },
   ): ScopeBasis {
     const text = digest({
-      value: request.text ?? null,
+      value: request.text === undefined ? null : bindTextOperand(request.text),
       query: request.textQuery ?? null,
       boost: request.textBoost ?? null,
     });
@@ -520,7 +521,7 @@ export function createSearchScopeSource({
     prepared: PreparedRealmScope,
     request: {
       basis: ScopeBasis;
-      text?: string;
+      text?: import('@rezics/search-text').SearchText;
       textQuery?: Record<string, unknown>;
       textBoost?: string;
       generation: number;

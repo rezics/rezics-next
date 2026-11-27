@@ -1,3 +1,4 @@
+import { parseText } from '@rezics/search-text';
 import { searchOperationProblem } from '../../src/search/http/operation-problems.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { FilterRelease } from '@rezics/filter';
@@ -228,12 +229,14 @@ test('an expired token or one from another generation needs a restart', async ()
 });
 
 test('text, filter, sort and paging errors are typed problems with pointers', async () => {
-  const { service } = await deployment([kokoro]);
+  const fixture = await epochFixture(databaseUrl, { pool });
+  const mapped = await createMappedExecutedRequestSubject(fixture, 1, 'Kokoro').finally(() => fixture.close());
+  const { service } = await deployment([mapped]);
   const book = { type: { in: ['schema:Book'] } };
   const cases: [Parameters<typeof service.search>[1], string, { pointer: string; code: string }[]][] = [
-    [{ text: '"unclosed' }, 'unsupported_query', [{ pointer: '/text', code: 'unsupported' }]],
+    [{ text: { kind: 'and', children: [] } }, 'invalid_request', [{ pointer: '/text', code: 'invalid_format' }]],
     [{ text: 'a'.repeat(513) }, 'unsupported_query', [{ pointer: '/text', code: 'out_of_range' }]],
-    [{ text: '-kokoro' }, 'unsupported_query', [{ pointer: '/text', code: 'unsupported' }]],
+    [{ text: parseText('-kokoro') }, 'unsupported_query', [{ pointer: '/text', code: 'unsupported' }]],
     [{ filter: { not: book } }, 'unsupported_query', [{ pointer: '/filter', code: 'unsupported' }]],
     [
       { filter: { colour: { in: ['red'] } } },
@@ -251,9 +254,11 @@ test('text, filter, sort and paging errors are typed problems with pointers', as
     [{ cursor: 'not-a-token' }, 'invalid_request', [{ pointer: '/cursor', code: 'invalid_format' }]],
   ];
   for (const [request, code, errors] of cases) await problem(service.search('anonymous', request), code, errors);
-  expect((await service.search('anonymous', { text: '-kokoro', filter: book })).subjects).toEqual([]);
-  expect(ids(await service.search('anonymous', { text: 'kokoro -connect', filter: book }))).toEqual([kokoro.id]);
-  expect(ids(await service.search('anonymous', {}))).toEqual([kokoro.id]);
+  expect((await service.search('anonymous', { text: parseText('-kokoro'), filter: book })).subjects).toEqual([]);
+  expect(ids(await service.search('anonymous', { text: parseText('kokoro -connect'), filter: book }))).toEqual([
+    mapped.id,
+  ]);
+  expect(ids(await service.search('anonymous', {}))).toEqual([mapped.id]);
 });
 
 test('saved filters use expanded positivity and keep the parsed filter in the cursor binding', async () => {

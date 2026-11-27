@@ -198,8 +198,8 @@ test('native current text keeps cap-plus-one uncertainty through disclosure, Sea
   }
   for (const body of [
     { text: 'zebralate' },
-    { text: '"zebralate quartzsignal"' },
-    { text: 'capanchor -neverpresent' },
+    { text: parseText('"zebralate quartzsignal"') },
+    { text: parseText('capanchor -neverpresent') },
     { text: 'zebralate', sort: 'id', limit: 1, cursor: first.body.next },
   ])
     await analyzedRefusal(index, () => fixture.request('anonymous', 'POST', '/v1/subjects:search', body));

@@ -1,12 +1,8 @@
 # Rejected text query repair
 
-Search owns the text grammar in `packages/search-text/src/index.ts`. Kernel admission and the Search editor consume
-that pure public entry; native query compilation stays in `text.ts`. Moving the parser does not change terms,
-phrases, Boolean precedence, supported escapes, positive-query admission, analyzers or matching.
+The Search API accepts a string of literal words or a structured expression in `text`. The same shape applies to ordinary Search, Discovery and facet requests. Shorthand belongs to the Web editor. Its explicit operator mode translates phrases, exclusions, conjunctions, alternatives and groups into the structured operand. Results and facets use the same expression. A plain string retains all punctuation, including leading minus signs. Suggest continues to take literal prefix text.
 
-Decision: use the existing operation problem extension for a closed `textDiagnostic`, retaining `/text` field errors;
-leave the shared HTTP field-error contract unchanged. The standalone core has two production consumers, Kernel
-Search and Web Search, and no effectful dependencies.
+The shared operand model and bounds are defined in [search-text](../../../../packages/search-text/README.md). Native admission validates even directly submitted trees, then applies the existing positive-query, scope and advanced-search gates. A shared advanced query carries the mode and a reversible spelling of its tree. Cursors with ambiguous strings from the previous syntax have a distinct binding. A link containing only `q` opens as plain text. Add `syntax=advanced` to an old Web link that was intended to use operators.
 
 `POST /v1/subjects:search` declares optional `textDiagnostic` on `422 unsupported_query` using
 `http/text-diagnostic.ts`. The additive producer input is that mounted response schema, including its closed reason
@@ -17,7 +13,7 @@ A diagnostic carries no query, filter, labels, exception message or stack. `star
 end-exclusive UTF-16 offsets; `unit` is always `utf16`. `codePointStart` and `codePointEnd` are separate zero-based
 Unicode code-point offsets. `byteOffset` is the UTF-8 byte count before `start`. Offsets stop at the existing
 512-byte parser budget, with at most one offending code point or a two-code-point unsupported escape in the range.
-An end-of-input operand error has an empty range. An unclosed phrase/group selects its opening delimiter. The
+An end-of-input operand error has an empty range. In advanced mode an unclosed phrase or group selects its opening delimiter in the Web editor. The
 byte/depth/leaf/phrase-token reasons preserve the existing limits: 512 UTF-8 bytes, four group levels, 64 leaves,
 and 32 phrase tokens. Phrase tokens count each CJK code point and each other letter/number run.
 

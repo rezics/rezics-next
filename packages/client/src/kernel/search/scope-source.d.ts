@@ -143,7 +143,7 @@ export declare function createSearchScopeSource({ pool, client, prefix, source: 
         }>>;
         revalidate(scope: PreparedRealmScope, allowance: WorkAllowance): Promise<WorkReceipt>;
         searchBasis: (prepared: PreparedRealmScope, request: {
-            text?: string;
+            text?: import('@rezics/search-text').SearchText;
             textQuery?: Record<string, unknown>;
             textBoost?: string;
             generation: number;
@@ -151,7 +151,7 @@ export declare function createSearchScopeSource({ pool, client, prefix, source: 
         }) => ScopeBasis;
         searchPage: (prepared: PreparedRealmScope, request: {
             basis: ScopeBasis;
-            text?: string;
+            text?: import('@rezics/search-text').SearchText;
             textQuery?: Record<string, unknown>;
             textBoost?: string;
             generation: number;

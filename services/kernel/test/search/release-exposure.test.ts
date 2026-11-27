@@ -1,3 +1,4 @@
+import { parseText } from '@rezics/search-text';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
@@ -84,7 +85,7 @@ test('real platform admission keeps basic and advanced closed before engine or S
   // while the separate released-data journey proves successful search results.
   for (const body of [
     { text: 'Example Volume' },
-    { text: '"Example Volume" | Other' },
+    { text: parseText('"Example Volume" | Other') },
     { filter: { or: [{ type: { in: ['schema:Book'] } }, { and: [{ type: { in: ['schema:Person'] } }] }] } },
   ]) {
     const answer = await request(body);
@@ -95,7 +96,7 @@ test('real platform admission keeps basic and advanced closed before engine or S
   expect(admitted.engine + admitted.source).toBeGreaterThan(initial.engine + initial.source);
   for (const persona of ['anonymous', 'editor'] as const) {
     for (const body of [
-      { text: 'Example -Volume' },
+      { text: parseText('Example -Volume') },
       { text: 'Example', filter: { not: { type: { in: ['schema:Recipe'] } } } },
       { text: 'Example', sort: 'rating' },
       { text: 'Example', sort: 'collections' },

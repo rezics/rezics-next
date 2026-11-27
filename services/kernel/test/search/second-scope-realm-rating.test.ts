@@ -512,7 +512,7 @@ test('service forwards text and filters to the native order; only Global figures
   const request = {
     sort: 'rating' as const,
     population: { realm: populationId },
-    text: '"Deep field" | bonus',
+    text: parseText('"Deep field" | bonus'),
     filter: { type: { in: ['schema:Book'] } },
     limit: 10,
   };

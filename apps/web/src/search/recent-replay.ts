@@ -16,6 +16,7 @@ export function recentReplayDestination(entry: RecentEntry): string | undefined 
     : undefined;
   const fields = [
     `q=${encodeURIComponent(entry.text)}`,
+    ...(entry.syntax ? ['syntax=advanced'] : []),
     ...(entry.languages ?? []).map((tag) => `language=${encodeURIComponent(tag)}`),
     ...(filter ? [`filter=${encodeURIComponent(JSON.stringify(filter))}`] : []),
   ];
@@ -63,8 +64,10 @@ export function admitsRecentDestination(entry: RecentEntry, href: string): boole
   const keys = [...url.searchParams.keys()];
   const languages = url.searchParams.getAll('language');
   return (
-    keys.length === 1 + (entry.languages?.length ?? 0) + (entry.scope ? 1 : 0) &&
-    keys.every((key) => key === 'q' || key === 'language' || (key === 'filter' && entry.scope)) &&
+    keys.length === 1 + (entry.languages?.length ?? 0) + (entry.scope ? 1 : 0) + (entry.syntax ? 1 : 0) &&
+    keys.every((key) => key === 'q' || key === 'syntax' || key === 'language' || (key === 'filter' && entry.scope)) &&
+    url.searchParams.getAll('syntax').length === (entry.syntax ? 1 : 0) &&
+    url.searchParams.get('syntax') === (entry.syntax ?? null) &&
     url.searchParams.getAll('q').length === 1 &&
     url.searchParams.get('q') === entry.text &&
     languages.length === (entry.languages?.length ?? 0) &&
@@ -91,6 +94,8 @@ export function recentHistoryReference(entry: HistoryEntry): RecentEntry | undef
     ? {
         kind: 'query',
         text: entry.query,
+        ...(entry.syntax ? { syntax: entry.syntax } : {}),
+        ...(entry.syntax ? { syntax: entry.syntax } : {}),
         ...(entry.languages !== undefined ? { languages: entry.languages } : {}),
         ...(scope ? { scope } : {}),
       }

@@ -1,3 +1,4 @@
+import type { TextNode } from '@rezics/search-text';
 import type { KeyRing } from '../../tokens/seal.ts';
 export { FactSchema } from './catalogue.ts';
 import type { DiscoverySearch } from '../discovery-service.ts';
@@ -169,7 +170,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             subject?: string;
                             order: "popular" | "recent";
                         };
-                        text?: string;
+                        text?: string | TextNode;
                         textField?: "credited_creator";
                         creditQualifiers?: {
                             property: string;
@@ -2024,6 +2025,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             reason: "oversized" | "private_context" | "ready" | "unavailable" | "unsupported";
                             document: {
                                 text: string;
+                                syntax?: "advanced";
                                 filter: string | null;
                                 languages: string[];
                                 sort: string | null;
@@ -2127,7 +2129,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
             $facets: {
                 post: {
                     body: {
-                        text?: string;
+                        text?: string | TextNode;
                         textField?: "credited_creator";
                         creditQualifiers?: {
                             property: string;

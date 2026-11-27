@@ -13,6 +13,7 @@ export type SearchFacetValueLabel = { text: string; lang?: string };
 /** Validated input accepted by the Search application after the server adapter parses its request. */
 export type SearchRequestParams = {
   query: string;
+  syntax?: 'advanced';
   locale: string;
   cursor?: string | undefined;
   sort?: 'rating' | undefined;

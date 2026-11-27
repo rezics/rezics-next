@@ -484861,6 +484861,10 @@
                                       }
                                     ]
                                   },
+                                  "syntax": {
+                                    "const": "advanced",
+                                    "type": "string"
+                                  },
                                   "text": {
                                     "maxLength": 256,
                                     "minLength": 1,
@@ -485845,6 +485849,10 @@
                                 "type": "object"
                               }
                             ]
+                          },
+                          "syntax": {
+                            "const": "advanced",
+                            "type": "string"
                           },
                           "text": {
                             "maxLength": 256,
@@ -568639,7 +568647,47 @@
                     "type": "object"
                   },
                   "text": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "additionalProperties": true,
+                        "description": "A structured text expression. Leaves have a value, negation has a child, and conjunctions and disjunctions have children.",
+                        "properties": {
+                          "child": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "children": {
+                            "items": {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            "maxItems": 64,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "kind": {
+                            "enum": [
+                              "term",
+                              "phrase",
+                              "and",
+                              "or",
+                              "not"
+                            ]
+                          },
+                          "value": {
+                            "maxLength": 512,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      }
+                    ]
                   },
                   "textField": {
                     "const": "credited_creator",
@@ -570481,7 +570529,47 @@
                     "type": "integer"
                   },
                   "text": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "additionalProperties": true,
+                        "description": "A structured text expression. Leaves have a value, negation has a child, and conjunctions and disjunctions have children.",
+                        "properties": {
+                          "child": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "children": {
+                            "items": {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            "maxItems": 64,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "kind": {
+                            "enum": [
+                              "term",
+                              "phrase",
+                              "and",
+                              "or",
+                              "not"
+                            ]
+                          },
+                          "value": {
+                            "maxLength": 512,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      }
+                    ]
                   },
                   "textField": {
                     "const": "credited_creator",
@@ -580887,6 +580975,10 @@
                               "maximum": 2,
                               "minimum": 0,
                               "type": "integer"
+                            },
+                            "syntax": {
+                              "const": "advanced",
+                              "type": "string"
                             },
                             "text": {
                               "maxLength": 512,

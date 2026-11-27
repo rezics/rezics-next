@@ -21,7 +21,7 @@ export type FacetScopeCursorBinding = Readonly<{
 }>;
 
 export type FacetDiscoveryRequest = {
-  text?: string;
+  text?: import('@rezics/search-text').SearchText;
   textField?: 'credited_creator';
   creditQualifiers?: { property: string; value: string }[];
   filter?: unknown;

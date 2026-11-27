@@ -5,7 +5,7 @@ import { searchRetryAt } from '../search-recovery-retry';
 
 export type RequestedFacet = { property: string; size?: number; cursor?: string };
 export type FacetRequest = {
-  text?: string;
+  text?: import('../../../../../packages/search-text/src/index.ts').SearchText;
   filter?: FilterDocument;
   kinds?: string[];
   conditions?: unknown;
@@ -118,6 +118,7 @@ export function refinementKey(context: {
   release: string;
   source: string;
   text: string;
+  syntax?: 'advanced';
   filter?: FilterDocument;
   scope?: SearchResourceScope;
   ratingPopulation?: string;

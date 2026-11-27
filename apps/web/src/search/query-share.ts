@@ -6,6 +6,7 @@ export const queryShareSchema = v.object({
   document: v.nullable(
     v.object({
       text: v.pipe(v.string(), v.maxLength(512)),
+      syntax: v.exactOptional(v.literal('advanced')),
       filter: v.nullable(v.string()),
       languages: v.pipe(v.array(v.pipe(v.string(), v.maxLength(35))), v.maxLength(8)),
       sort: v.nullable(v.string()),

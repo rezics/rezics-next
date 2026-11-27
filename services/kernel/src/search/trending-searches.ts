@@ -10,7 +10,8 @@ import {
 } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
-import { parseText } from './text.ts';
+import { formatText, readTextExpression } from '@rezics/search-text';
+import { admitText } from './text.ts';
 import type { SearchRequest } from './service-contract.ts';
 import type { PublicFilterSource } from '../semantic/index.ts';
 import type { PublicFilterConsumerOperations } from './public-filter-consumer-contract.ts';
@@ -43,7 +44,7 @@ export function trendingLiteral(body: SearchRequest): string | null {
   )
     return null;
   try {
-    const node = parseText(body.text);
+    const node = admitText(body.text);
     return node.kind === 'term' || node.kind === 'phrase' ? node.value : null;
   } catch {
     return null;
@@ -51,13 +52,8 @@ export function trendingLiteral(body: SearchRequest): string | null {
 }
 export function literalQuery(display: string): string | null {
   if (!display || Buffer.byteLength(display) > TRENDING.bytes) return null;
-  const query = `"${display.replace(/[\\"]/g, '\\$&')}"`;
-  try {
-    const parsed = parseText(query);
-    return parsed.kind === 'phrase' && parsed.value === display ? query : null;
-  } catch {
-    return null;
-  }
+  const phrase = readTextExpression({ kind: 'phrase', value: display });
+  return phrase ? formatText(phrase) : null;
 }
 export function publicTerm(source: string, language: string, display: string): TrendingTerm | null {
   if (!literalQuery(display)) return null;

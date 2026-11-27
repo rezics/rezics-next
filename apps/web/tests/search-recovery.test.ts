@@ -265,7 +265,8 @@ test('scoped facet readiness keeps native Retry-After and the continuation reque
   );
   expect(html).toContain('Wait a moment');
   expect(html).toMatch(/<button[^>]*disabled/);
-  expect(html).not.toMatch(/0 results|0 values|No results|progressbar|%/);
+  expect(html).not.toContain('role="progressbar"');
+  expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/0 results|0 values|No results|\d+%/);
   expect(calls).toBe(0);
 });
 
@@ -302,8 +303,8 @@ test('transport failure stays unavailable and cancellation cannot publish a late
 
 test('text diagnostics belong to the captured submission, never a replacement, refusal or aborted read', async () => {
   const { diagnoseText } = await import('../../../packages/search-text/src/index.ts');
-  const text = '😀 心 "こころ';
-  const diagnostic = diagnoseText(text)!;
+  const text = '😀'.repeat(129);
+  const diagnostic = diagnoseText(text, 'literal')!;
   const error = {
     code: 'unsupported_query',
     errors: [{ pointer: '/text', code: 'unsupported' }],

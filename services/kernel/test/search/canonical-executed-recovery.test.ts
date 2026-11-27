@@ -287,11 +287,11 @@ test('invalid HTTP operands keep pointers, rating order travels with population,
   const books: IndexedSubject[] = [];
   for (const n of [1, 2]) books.push(await createdSubject(n, `Soseki ${n}`));
   const { kernel } = await deployment(books);
-  const invalid = await posted(kernel, '/v1/subjects:search', { text: '"unclosed' });
+  const invalid = await posted(kernel, '/v1/subjects:search', { text: 'x'.repeat(513) });
   expect(searchHttpFamilyFromStatus(invalid.status, invalid.body.code as string)).toBe('invalid');
   expect(invalid.body).toMatchObject({
     code: 'unsupported_query',
-    errors: [{ pointer: '/text', code: 'unsupported' }],
+    errors: [{ pointer: '/text', code: 'out_of_range' }],
   });
   const cursorInvalid = await posted(kernel, '/v1/subjects:search', { cursor: 'not-a-token' });
   expect(

@@ -24,6 +24,7 @@ export type InvalidSearchInput = { key: string; value: string };
 
 export type SearchLoaderDeps = {
   query: string;
+  syntax?: 'advanced' | undefined;
   type: string | undefined;
   facets: SearchFacetValues;
   ranges?: Record<string, FilterRange>;
@@ -69,6 +70,7 @@ export function searchFormFields(search: Record<string, unknown>): [string, stri
     }
   };
 
+  if (search.syntax === 'advanced') append('syntax', search.syntax);
   if (typeof search.type === 'string' && search.type) append('type', search.type);
   if (search.sort === 'rating') append('sort', 'rating');
   if (typeof search[RATING_POPULATION_FIELD] === 'string' && search[RATING_POPULATION_FIELD] !== '')
@@ -139,6 +141,7 @@ export function discoverySearchHref(
   const params = new URLSearchParams(
     searchFormFields({
       q: state.query,
+      syntax: state.syntax,
       type: state.type,
       sort: state.sort,
       [RATING_POPULATION_FIELD]: state.ratingPopulation,

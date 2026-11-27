@@ -1,3 +1,4 @@
+import { SearchTextMeaning } from './search-text-meaning';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { addressLease, browserObservation, type AddressLease } from '../session';
@@ -129,6 +130,7 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
     setCopy('idle');
     if (restore && trigger.current?.isConnected) trigger.current.focus();
   };
+  const readerReady = reader.current();
   return (
     <div className="min-w-0 space-y-3">
       <Button
@@ -136,7 +138,8 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
         type="button"
         variant="outline"
         aria-expanded={open}
-        aria-disabled={pending || copy === 'pending'}
+        disabled={!readerReady}
+        aria-disabled={!readerReady || pending || copy === 'pending'}
         onClick={openVisit}
       >
         {m.search_share_action({}, options)}
@@ -163,6 +166,7 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
               {share.document && (
                 <>
                   <p className="whitespace-pre-wrap break-words">{share.document.text}</p>
+                  {share.document.syntax && <SearchTextMeaning query={share.document.text} locale={locale} />}
                   <p>{share.document.languages.join(' → ')}</p>
                   {share.document.sort && <p>{share.document.sort}</p>}
                   <ul>
