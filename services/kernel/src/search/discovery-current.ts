@@ -467,18 +467,11 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     const keys = semantic.map(({ key }) => key);
     const terms = await readSubjectTerms(source, keys, filter, context, input.admitHomeRead);
     await readCandidateHomes(
-      keys,
+      semantic.map((candidate) => ({ id: candidate.key.id, candidate })),
       async (partition, group) => {
         const ids = [...new Set(group.map(({ id }) => id))];
         const { position, rows } = await readSubjectHome(source, partition, ids, terms);
-        if (
-          semantic.some(
-            (candidate) =>
-              partitionOf(candidate.key.route) === partition &&
-              'sourcePosition' in candidate &&
-              BigInt(candidate.sourcePosition) > position,
-          )
-        )
+        if (group.some(({ candidate }) => 'sourcePosition' in candidate && BigInt(candidate.sourcePosition) > position))
           unavailable();
         snapshots.set(partition, { partition, position, subjects: [...rows.values()] });
       },

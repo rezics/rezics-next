@@ -324,6 +324,14 @@ test('a simple Discovery window reads terms and fresh anchors once across Subjec
   expect([...(await run()).keys()]).toEqual(candidates);
   expect(stages).toEqual(['terms', 'anchors']);
   const partition = subjectPartition(rows[1]!.id);
+  // Positions belong to their own home, including multiple nominations of the same Subject.
+  candidates[1]!.sourcePosition = '4';
+  terms.set(partition, { ...terms.get(partition)!, position: 4n });
+  anchors.set(partition, { ...anchors.get(partition)!, position: 4n });
+  expect([...(await run()).keys()]).toEqual(candidates);
+  candidates.push({ ...candidates[1]!, sourcePosition: '5' });
+  await expect(run()).rejects.toBeInstanceOf(SearchUnavailableError);
+  candidates.pop();
   anchors.set(partition, { ...anchors.get(partition)!, subjects: [] });
   await expect(run()).rejects.toMatchObject({ code: 'search_restart_required' });
 });
