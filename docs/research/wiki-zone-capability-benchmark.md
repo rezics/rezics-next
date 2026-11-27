@@ -1,6 +1,6 @@
 # Wiki portal capability benchmark
 
-[Zone contract](../zones.md) · [Current release scope](../scope.md) · [Knowledge workspaces](../knowledge-workspaces.md)
+[Zone contract](../zones.md) · [Current release scope](../scope.md) · [Knowledge workspaces](../knowledge-workspaces.md) · [Index views](zone-index-views.md)
 
 The product target is the useful reader, contributor and maintainer capabilities of mature wiki portals,
 not separate themes, copied wiki software, or identical release timing. Different Zones organize the shared
