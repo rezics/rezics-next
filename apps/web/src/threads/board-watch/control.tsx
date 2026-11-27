@@ -153,12 +153,27 @@ export function BoardWatchControl(props: BoardWatchControlProps) {
     props.session.subject.length === 0 ||
     typeof props.session.csrfToken !== 'string' ||
     props.session.csrfToken.length === 0
-  )
+  ) {
+    const unavailable = props.session.state === 'unavailable' || props.session.state === 'signed-in';
     return (
-      <p role="status" aria-live="polite" className="text-sm text-muted-foreground" data-slot="board-watch-unready">
-        {props.session.state === 'unavailable' ? m.board_watch_unavailable() : m.board_watch_checking()}
-      </p>
+      <div className="min-w-0 space-y-2" data-slot="board-watch-unready">
+        <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+          {unavailable ? m.board_watch_unavailable() : m.board_watch_checking()}
+        </p>
+        {unavailable ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-8"
+            onClick={() => window.location.reload()}
+          >
+            {m.shell_client_reload()}
+          </Button>
+        ) : null}
+      </div>
     );
+  }
   return (
     <SignedInBoardWatchControl
       boardId={props.boardId}

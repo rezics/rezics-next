@@ -3,7 +3,9 @@
 The Board header reads the private no-store `GET /v1/boards/{id}/watch/page` companion for the current signed-in
 account. The public Board transfer, cache key, sorting, cursor and discussion return stay unchanged. A signed-out
 reader gets the existing sign-in prompt with the current Board URL as its return target. Missing session identity,
-denied advice and unavailable reads keep the feed readable and remove watch commands.
+denied advice and unavailable reads keep the feed readable and remove watch commands. A settled unavailable
+session or signed-in session missing credentials offers an explicit reload of the current document, preserving the
+Board URL, cursor and fragment. Pending session discovery shows its own status and makes no Watch request.
 
 Commands use the existing `PUT /v1/boards/{id}/watch` CAS with the companion's exact watch revision. Each command
 freezes the Board, account, requested boolean, expected revision, CSRF token and idempotency key for its lifetime.

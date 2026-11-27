@@ -297,3 +297,41 @@ test('retiring a Board page visit rejects its late watch receipt and keeps the r
     errors.mockRestore();
   }
 });
+
+test('an unavailable watch session can reload the exact current Board without reading or writing Watch', async () => {
+  let reads = 0;
+  let writes = 0;
+  const native: BoardWatchNative = {
+    async read() {
+      reads++;
+      return { kind: 'unknown' };
+    },
+    async set() {
+      writes++;
+      return { kind: 'unknown' };
+    },
+  };
+  const original = browser.location.href;
+  browser.history.replaceState(null, '', '/en/boards/board-a?sort=new&cursor=return-here#discussions');
+  const current = browser.location.href;
+  const reload = spyOn(browser.location, 'reload').mockImplementation(() => {});
+  try {
+    render({ ...baseline, session: { state: 'unknown' }, native });
+    expect(host.textContent).toContain(m.board_watch_checking());
+    expect(button(m.shell_client_reload())).toBeUndefined();
+    for (const session of [{ state: 'unavailable' }, { state: 'signed-in', subject: 'reader-a', csrfToken: null }]) {
+      render({ ...baseline, session, native });
+      expect(host.textContent).toContain(m.board_watch_unavailable());
+      expect(host.textContent).not.toContain(m.board_watch_checking());
+      expect(button(m.board_watch_start())).toBeUndefined();
+      expect(button(m.board_watch_stop())).toBeUndefined();
+      await click(m.shell_client_reload());
+      expect(browser.location.href).toBe(current);
+    }
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect({ reads, writes }).toEqual({ reads: 0, writes: 0 });
+  } finally {
+    reload.mockRestore();
+    browser.history.replaceState(null, '', original);
+  }
+});
