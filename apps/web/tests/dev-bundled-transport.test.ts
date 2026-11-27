@@ -48,7 +48,9 @@ test('managed browser transport negotiates eligible documents without changing t
 });
 
 test('bundled files reuse negotiated bytes until Vite replaces the output', async () => {
-  const moduleText = Array.from({ length: 1500 }, (_, index) => `export const book${index} = ${index % 31};`).join('\n');
+  const moduleText = Array.from({ length: 1500 }, (_, index) => `export const book${index} = ${index % 31};`).join(
+    '\n',
+  );
   const encoded = (source: string, quality: number) =>
     brotliCompressSync(source, { params: { [constants.BROTLI_PARAM_QUALITY]: quality } });
   let file = { source: moduleText, etag: 'W/"1"' };
