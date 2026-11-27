@@ -43,17 +43,9 @@ LEFT JOIN LATERAL (
       FROM jsonb_each_text(COALESCE(requested.labels, '{}'::jsonb)) AS wanted(language, value)
       LEFT JOIN LATERAL (
         SELECT body, slot_id, log_seq, recorded_transaction_id
-        FROM (
-          SELECT body, slot_id, log_seq, recorded_transaction_id
-          FROM semantic.current_term_fact
-          WHERE route = requested.route AND subject_id = requested.id
-            AND kind = 'label' AND operation = 'assert' AND language = wanted.language
-            AND route >= input.partition_no * 16
-            AND route < (input.partition_no + 1) * 16
-          OFFSET 0
-        ) AS current_terms
-        ORDER BY log_seq DESC
-        LIMIT 1
+        FROM semantic.current_label_fact
+        WHERE route = requested.route AND subject_id = requested.id AND language = wanted.language
+          AND route >= input.partition_no * 16 AND route < (input.partition_no + 1) * 16
       ) AS selected ON true
       LEFT JOIN LATERAL (
         SELECT revision, source FROM semantic.revision

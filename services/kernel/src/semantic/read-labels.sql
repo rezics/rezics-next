@@ -13,18 +13,10 @@ JOIN LATERAL (
   LIMIT 1
 ) AS s ON true
 LEFT JOIN LATERAL (
-  SELECT COALESCE(jsonb_object_agg(language, body), '{}'::jsonb) AS body
-  FROM (
-    SELECT DISTINCT ON (language) language, body
-    FROM (
-      SELECT language, body, log_seq FROM semantic.current_term_fact
-      CROSS JOIN input
-      WHERE route = requested.route AND subject_id = requested.id
-        AND kind = 'label' AND operation = 'assert'
-        AND route >= input.first_home * 16
-        AND route < (input.last_home + 1) * 16
-      OFFSET 0
-    ) scanned
-    ORDER BY language, log_seq DESC
-  ) label_rows
+  SELECT jsonb_object_agg(language, body) AS body
+  FROM semantic.current_label_fact
+  CROSS JOIN input
+  WHERE route = requested.route AND subject_id = requested.id
+    AND route >= input.first_home * 16
+    AND route < (input.last_home + 1) * 16
 ) AS labels ON true;

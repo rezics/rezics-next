@@ -80,15 +80,12 @@ LEFT JOIN LATERAL (
   ORDER BY language LIMIT 1
 ) AS fallback ON true
 LEFT JOIN LATERAL (
-  SELECT jsonb_object_agg(language, body) AS body FROM (
-    SELECT DISTINCT ON (language) language, body, operation
-    FROM semantic.current_term_fact
-    WHERE route = requested.route AND subject_id = requested.id AND kind = 'label'
-      AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
-      AND (NOT :bounded_labels::boolean OR language = ANY(:label_languages::text[])
-           OR language = original.language OR language = fallback.language)
-    ORDER BY language, log_seq DESC
-  ) AS latest WHERE operation = 'assert'
+  SELECT jsonb_object_agg(label.language, label.body) AS body
+  FROM semantic.current_label_fact AS label
+  WHERE label.route = requested.route AND label.subject_id = requested.id
+    AND label.route >= requested.partition_no * 16 AND label.route < (requested.partition_no + 1) * 16
+    AND (NOT :bounded_labels::boolean OR label.language = ANY(:label_languages::text[])
+         OR label.language = original.language OR label.language = fallback.language)
 ) AS labels ON true
 LEFT JOIN LATERAL (
   SELECT jsonb_agg(jsonb_build_object('property', slots.property, 'statement', live.body, 'id', live.id)

@@ -7266,6 +7266,46 @@ CREATE TABLE semantic.term_head (
 
 
 --
+-- Name: current_label_fact; Type: VIEW; Schema: semantic; Owner: -
+--
+
+CREATE VIEW semantic.current_label_fact AS
+ SELECT head.route,
+    head.subject_id,
+    head.language,
+    head.slot_id,
+    fact.log_seq,
+    fact.kind,
+    fact.operation,
+    fact.property,
+    fact.statement_id,
+    fact.body,
+    head.support_transaction_id AS recorded_transaction_id
+   FROM (semantic.term_head head
+     CROSS JOIN LATERAL ( SELECT f.log_seq,
+            f.kind,
+            f.operation,
+            f.property,
+            f.statement_id,
+            f.body
+           FROM ( SELECT fact_1.log_seq,
+                    fact_1.kind,
+                    fact_1.operation,
+                    fact_1.language,
+                    fact_1.property,
+                    fact_1.statement_id,
+                    fact_1.body
+                   FROM semantic.fact fact_1
+                  WHERE ((fact_1.route = head.route) AND (fact_1.subject_id = head.subject_id) AND (fact_1.slot_id = head.slot_id) AND (fact_1.log_seq >= head.first_seq))
+                  ORDER BY fact_1.log_seq DESC
+                 OFFSET 0) f
+          WHERE ((f.kind = 'label'::text) AND (f.language = head.language) AND (f.operation = 'assert'::text))
+          ORDER BY f.log_seq DESC
+         LIMIT 1) fact)
+  WHERE ((head.kind = 'label'::text) AND head.active);
+
+
+--
 -- Name: current_term_fact; Type: VIEW; Schema: semantic; Owner: -
 --
 

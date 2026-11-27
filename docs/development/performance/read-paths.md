@@ -274,3 +274,37 @@ The candidate observed one within 2,251 ms and three failed creations. Mean HTTP
 checkout/hold was 0.102/16.079 ms and 0.150/20.188 ms. Mean Worker checkout/hold was
 7.526/10.953 ms and 9.441/11.704 ms. WAL was 4.30 and 3.29 MiB/s. The candidate missed
 the foreground and active-index throughput gates and remains on its experiment branch.
+
+## Reading current titles after repeated corrections
+
+An ordinary term correction moves the active language head to a new fact slot. The old summary
+could start at the subject/language index and test each retained assertion against the active
+head. Current label readers now start at the active heads and access each backing slot by its
+routed subject, slot ID and first sequence. Views of current labels return the head's support
+transaction with the selected fact. This read adds no stored copy or work to the write path.
+
+The [native regression](../../../services/kernel/test/semantic/current-label-history.test.ts)
+creates a three-language Book and commits 127 English corrections using the terms API. On
+a clean local dev source export with PostgreSQL 19 and 48 unrelated Books, the old summary
+visited 3, 18 and 130 fact rows at revisions 1, 16 and 128, even when selecting only Japanese.
+The new summary visited 3 for all languages and 1 for Japanese at every revision. Both returned
+the same expected titles. The first head-based implementation still visited 18 rows at revision
+16 on this small catalogue. Applying the label predicates after the slot range fixed that case.
+
+A second isolated run populated 7,270 unrelated subject/head/fact rows for planner statistics.
+It compared alternating executions of the complete native summary statement at each revision.
+Whole-plan shared buffer hits for all languages were 19/86/538 on the old reader and 19/21/21
+on the new reader. At revision 128 its two timed executions took 0.375–0.385 ms and
+0.171–0.174 ms respectively. Deleting the English label left French and Japanese present.
+The native language and term-correction suites also exercise language fallback and support.
+
+The native title-input suite ran against both dev source variants, each with its own PostgreSQL
+and OpenSearch. Four tests passed on each. The identity merge returned 503 and the lifecycle
+proposal returned 500 on both versions, leaving these two outcomes unqualified.
+
+In a separate short-history HTTP comparison, 432 pairs across 72 catalogue Books matched the
+complete independently captured Detail bodies. An earlier inline head-based summary used
+10,715 PostgreSQL commands in each arm and moved p95 from 12.91 to 13.51 ms. That sample
+preceded the final slot-range change. The verified improvement is the cost of reading current
+labels as edit history grows. Mixed service capacity and shallow-history HTTP latency require
+their own measurements.

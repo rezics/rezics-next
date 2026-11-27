@@ -16,19 +16,11 @@ SELECT page.route,
        COALESCE(labels.body, '{}'::jsonb) AS body
 FROM page
 LEFT JOIN LATERAL (
-  SELECT COALESCE(jsonb_object_agg(language, body), '{}'::jsonb) AS body
-  FROM (
-    SELECT DISTINCT ON (language) language, body
-    FROM (
-      SELECT language, body, log_seq FROM semantic.current_term_fact
-      CROSS JOIN input
-      WHERE route = page.route AND subject_id = page.subject_id
-        AND kind = 'label' AND operation = 'assert'
-        AND route >= input.partition_no * 16
-        AND route < (input.partition_no + 1) * 16
-      OFFSET 0
-    ) scanned
-    ORDER BY language, log_seq DESC
-  ) label_rows
+  SELECT jsonb_object_agg(language, body) AS body
+  FROM semantic.current_label_fact
+  CROSS JOIN input
+  WHERE route = page.route AND subject_id = page.subject_id
+    AND route >= input.partition_no * 16
+    AND route < (input.partition_no + 1) * 16
 ) AS labels ON true
 ORDER BY page.route, page.subject_id;
