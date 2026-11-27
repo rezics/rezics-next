@@ -22,7 +22,9 @@ Use the shared Rezics theme for Zone readers. Per-Zone themes, bespoke styling a
 deferred. Existing composition tokens are retained for shared layout and compatibility, not a separate
 Zone theme system or a first-public theme deliverable. Different Zones differ in their routes, scope and content,
 not in their design systems. Use the real scoped list → Subject → return path for product review when available
-under authorized source admission; do not substitute a static editorial layout for that acceptance.
+under authorized source admission; do not substitute a static editorial layout for that acceptance. The
+[wiki portal benchmark](research/wiki-zone-capability-benchmark.md) records navigation, contributor and
+maintainer coverage without expanding the current exposure.
 
 The historical [Static Reading Room review](https://storybook.rezics.com/?path=/story/pages-community-zones-static-reading-room--directory)
 contains eight fictional source-free editions and a routed review directory. This is not a production Zone
