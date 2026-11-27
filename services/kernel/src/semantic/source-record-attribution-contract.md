@@ -231,7 +231,7 @@ request-local and never a stored reusable permission. Pool max 1 must complete, 
 ### Read displayed attribution
 
 - Touches: final returned terms, current selected support and their exact original/terminal Access, audience, target and tuple fence
-  proof points, then distinct metadata tuples grouped by home. Count cross-source proof points too.
+  proof points, then bounded groups of 100 distinct metadata tuples. The full hydration reads each tuple's current home and keyed record in one repeatable-read snapshot across all chunks. Count cross-source proof points too.
 - Bound: let P be the pinned subject type's native property set, N its nonrelation slots, and E_p the selected
   proof points actually contributing to each displayed fact. Subject relation previews are 12 entries per
   property (13 is lookahead); scalar slot selection is at most 32. Thus displayed fact capacity is

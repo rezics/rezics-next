@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { newId } from '../../src/route/route.ts';
+import { newId, partitionOf } from '../../src/route/route.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import readGlobalContext from '../../src/semantic/context-read-global.sql';
@@ -123,3 +124,57 @@ test('native tuple hydration and Global anchors use bounded physical points at e
     }
   }
 }, 120_000);
+
+test('selected source metadata checks every addressed home on the same statement snapshot', async () => {
+  const first = source();
+  const home = (origin: typeof first) => partitionOf(tupleRoute(routeKey, origin.source, origin.external_id));
+  let next = source();
+  while (home(first) === home(next)) next = source();
+  const origins = [first, next];
+  const records = await Promise.all(origins.map((origin) => f.filled(origin)));
+  const observer = observeSql(f.pool);
+  try {
+    expect(await readSourceRecords(f.pool, routeKey, [next, first, next, source()])).toEqual([
+      records[1]!,
+      records[0]!,
+    ]);
+    const reads = observer.records.filter(({ statement }) => statement.includes('FROM semantic.source_record'));
+    expect(reads).toHaveLength(1);
+
+    // A later transport chunk must see the same source record and owner as the first chunk.
+    const pause = observer.hold({ statement: reads[0]!.statement }, 'after');
+    const missing = Array.from({ length: 99 }, () => source());
+    const pending = readSourceRecords(f.pool, routeKey, [first, ...missing, next, first]);
+    try {
+      await pause.entered;
+      await db.admin.query("UPDATE core.partition SET write_state='moved',moved_to='next' WHERE partition_no=$1", [
+        home(next),
+      ]);
+    } finally {
+      pause.release();
+    }
+    try {
+      expect(await pending).toEqual(records);
+      expect(observer.records.filter(({ statement }) => statement === reads[0]!.statement)).toHaveLength(3);
+    } finally {
+      await db.admin.query("UPDATE core.partition SET write_state='active',moved_to=NULL WHERE partition_no=$1", [
+        home(next),
+      ]);
+    }
+  } finally {
+    await observer.close();
+  }
+  await db.admin.query("UPDATE core.partition SET write_state='moved',moved_to='next' WHERE partition_no=$1", [
+    home(next),
+  ]);
+  try {
+    await expect(readSourceRecords(f.pool, routeKey, origins)).rejects.toMatchObject({
+      reason: 'moved',
+      movedTo: 'next',
+    });
+  } finally {
+    await db.admin.query("UPDATE core.partition SET write_state='active',moved_to=NULL WHERE partition_no=$1", [
+      home(next),
+    ]);
+  }
+});

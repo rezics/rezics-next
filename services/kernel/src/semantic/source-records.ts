@@ -6,7 +6,6 @@ import { noEffect, runCommand, type CommandAuthorization } from '../command/comm
 import { isSpdxLicense } from '../content/document.ts';
 import { importedTupleRouteOf } from './adapters/imported-route.ts';
 import { CommandUnavailableError } from '../command/command.ts';
-import { readPartition } from '../partition/partition.ts';
 import type { AccountActor } from '../request/access.ts';
 import { partitionOf } from '../route/route.ts';
 import { withReadTransaction } from './read.ts';
@@ -105,20 +104,33 @@ export const SOURCE_RECORD_METADATA_CHANGED = 'com.rezics.source-record.metadata
 
 type SourceTuple = { route: number; source: string; external_id: string };
 
-/** Disclosed reads batch their already-selected tuples by owner partition. */
+/** Read each selected record and its current physical home in one statement snapshot. */
 async function metadataPoints(client: Pick<PoolClient, 'query'>, tuples: readonly SourceTuple[]) {
-  return client.query<{ source: string; external_id: string; record: SourceRecord; metadata_revision: number }>(
-    `SELECT stored.source,stored.external_id,stored.record,stored.metadata_revision
-     FROM jsonb_to_recordset($1::jsonb) AS wanted(route integer,source text,external_id text)
-     CROSS JOIN LATERAL (
-       SELECT source,external_id,record,metadata_revision FROM semantic.source_record
-       WHERE route=wanted.route AND source=wanted.source AND external_id=wanted.external_id
-         AND (route::text || ':' || source || ':' || external_id) =
-             (wanted.route::text || ':' || wanted.source || ':' || wanted.external_id)
-       LIMIT 1
-     ) stored`,
-    [JSON.stringify(tuples)],
-  );
+  return client.query<{
+    home: number;
+    write_state: 'active' | 'fenced' | 'moved' | null;
+    moved_to: string | null;
+    source: string;
+    external_id: string;
+    record: SourceRecord | null;
+  }>({
+    name: 'semantic_source_record_owned_points_v1',
+    text: `WITH owned AS MATERIALIZED (
+             SELECT wanted.*,p.write_state,p.moved_to
+             FROM jsonb_to_recordset($1::jsonb) wanted(route integer,source text,external_id text)
+             LEFT JOIN LATERAL (
+               SELECT write_state,moved_to FROM core.partition WHERE partition_no=(wanted.route >> 4) LIMIT 1
+             ) p ON true
+           ), records AS MATERIALIZED (
+             SELECT route,source,external_id,record FROM semantic.source_record
+             WHERE (route::text || ':' || source || ':' || external_id) = ANY(ARRAY(
+               SELECT route::text || ':' || source || ':' || external_id FROM owned WHERE write_state <> 'moved'
+             ))
+           )
+           SELECT o.route >> 4 AS home,o.write_state,o.moved_to,o.source,o.external_id,r.record
+           FROM owned o LEFT JOIN records r USING(route,source,external_id)`,
+    values: [JSON.stringify(tuples)],
+  });
 }
 
 /** Independent tuple-home command. Authorization is prepared afresh by runCommand before every receipt read. */
@@ -209,23 +221,19 @@ export async function readSourceRecords(
         external_id: source.external_id,
       });
   }
-  const homes = new Map<number, SourceTuple[]>();
-  for (const tuple of tuples.values()) {
-    const home = partitionOf(tuple.route);
-    const group = homes.get(home) ?? [];
-    group.push(tuple);
-    homes.set(home, group);
-  }
+  if (!tuples.size) return [];
+  const selected = [...tuples.values()];
   const hydrated = new Map<string, SourceRecord>();
-  for (const [home, group] of homes) {
-    await withReadTransaction(pool, async (client) => {
-      const state = await readPartition(client, home);
-      if (!state) throw new CommandUnavailableError('deadline', home);
-      if (state.writeState === 'moved') throw new CommandUnavailableError('moved', home, state.movedTo);
-      const result = await metadataPoints(client, group);
-      for (const row of result.rows) hydrated.set(JSON.stringify([row.source, row.external_id]), row.record);
-    });
-  }
+  await withReadTransaction(pool, async (client) => {
+    for (let offset = 0; offset < selected.length; offset += 100) {
+      const result = await metadataPoints(client, selected.slice(offset, offset + 100));
+      for (const row of result.rows) {
+        if (row.write_state === null) throw new CommandUnavailableError('deadline', row.home);
+        if (row.write_state === 'moved') throw new CommandUnavailableError('moved', row.home, row.moved_to);
+        if (row.record) hydrated.set(JSON.stringify([row.source, row.external_id]), row.record);
+      }
+    }
+  });
   const seen = new Set<string>();
   const records: SourceRecord[] = [];
   for (const key of tuples.keys()) {
