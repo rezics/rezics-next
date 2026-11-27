@@ -151,6 +151,16 @@ Birth-free turns can still perform legitimate work. Eliminating *all* such turns
 of Subject grant time and 17.2% of Discovery grant time in the 350/s sample. Reordering those turns cannot
 close the publication capacity gap on its own.
 
+Combined, the observed birth-bearing turns retained 99.59 out of 114.71 grant-seconds (86.8%).
+Even an infeasible policy that removes every other turn without altering arrivals, useful completions,
+grant occupancy or correctness has an optimistic same-cohort multiplier of only
+`114.71 / 99.59 ≈ 1.152`. This is not an improvement forecast; the removed turns can be necessary.
+Keep this diagnostic separate from the above 166-birth cohort. In that other cohort, reducing 764 to
+90 ms needs roughly 8.5× less grant time per birth, or 674 ms saved. Even a hypothetical zero cost for
+the full 96.2 ms Discovery visibility wait would leave about 578 ms per birth still to remove from the
+original demand. Measure each birth-bearing lane's command, SQL/lock time, physical index submission,
+visibility and settlement separately before nominating a larger candidate.
+
 ## Large reverse dependencies
 
 [Discovery reverse credit lookup](../../../services/kernel/src/search/account-discovery.ts) paginates in 500s
