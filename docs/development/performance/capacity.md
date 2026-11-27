@@ -49,3 +49,25 @@ resource proxy and why work classes and bounded rejection matter. [Dapper](https
 is the model for sampled cross-boundary tracing. [The Tail at Scale](https://research.google/pubs/the-tail-at-scale/)
 explains why growing fanout magnifies tail exposure. These practices support measurement and bounded admission;
 they do not justify hedging saturated work or serving unauthorized stale data.
+
+## First all-arrival 100 ms reference
+
+The registered A reference restored 7,271 Subjects, the same serving indices and the ordinary worker.
+Four HTTP processes received the 75:15:10 open-loop mix at 350/s for 20 seconds. The 72 original
+titles yielded 144 ordered preflight responses, and 144 Detail digests matched the preceding
+registered reference. k6 dispatched all 7,001 issued iterations, including one boundary iteration
+beyond the planned 7,000. The under-100 ms count requires a semantically correct response before
+the end of the load window.
+
+| Operation | Offered | Correct in window | Correct in window under 100 ms | p95 of successful responses (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Subject detail | 5,251 | 2,518 | 62 | 671 |
+| Original-title Search | 1,050 | 256 | 0 | 1,271 |
+| Book creation | 700 | 154 | 0 | 1,751 |
+
+The window delivered 146.40 correct responses/s. It also produced 4,009 HTTP 503s and 64 late
+successes. Wrong results, unissued slots and unfinished requests each counted zero. The in-load
+index probe saw one new Book after 2,089 ms. Its other three creations failed. The physical workload
+recorded 167 unique commits. Over the sampled interval, births and active-index settlements ran
+at 7.94 and 5.59 Books/s. Foreground DB checkout and hold averaged 0.170 and 22.529 ms.
+Worker checkout and hold averaged 10.933 and 13.320 ms. All three route budget gates failed.
