@@ -71,3 +71,46 @@ index probe saw one new Book after 2,089 ms. Its other three creations failed. T
 recorded 167 unique commits. Over the sampled interval, births and active-index settlements ran
 at 7.94 and 5.59 Books/s. Foreground DB checkout and hold averaged 0.170 and 22.529 ms.
 Worker checkout and hold averaged 10.933 and 13.320 ms. All three route budget gates failed.
+
+## Fixed database budget and strict 1,000/s reference
+
+On registered host A the restored 7,271-Subject fixture, four HTTP processes, ordinary indexing
+worker and 8 GiB run limit were held fixed. The same 72 raw titles passed the anonymous and
+signed-in ranked preflight. All 144 Detail digests matched between restores. PostgreSQL kept
+synchronous commit, fsync, full-page writes and 100 maximum connections. The 350/s comparison
+ran 512 MiB shared buffers first and 128 MiB second. In a previous pair the larger setting had
+improved all three successful route tails. That gain did not repeat in the reversed order.
+
+| Shared buffers | Correct/s | Successful p95 in ms, Detail / Search / Create | 503 | Client backend relation reads / writes per second | Active index births / settlements per second |
+| --- | ---: | --- | ---: | --- | --- |
+| 128 MiB | 165.25 | 558 / 1,323 / 1,519 | 3,645 | 1,795 / 485 | 10.60 / 7.23 |
+| 512 MiB | 159.40 | 591 / 1,283 / 1,643 | 3,757 | 940 / 0 | 9.74 / 6.46 |
+
+The relation counters include pages supplied by the operating-system cache. Fewer shared-buffer
+misses and fewer client-backend writes did not establish a service-wide capacity improvement.
+
+A separate restore used the 128 MiB reference for a 20-second open-loop run at 1,000/s with
+the 75:15:10 mix. It passed the same 144 ranked preflights and 144 Detail comparisons. k6 sent
+20,001 iterations for 20,000 planned slots. Of those, 3,905 completed correctly inside the
+window, 16,031 received HTTP 503 and 65 correct responses finished late. Wrong results,
+unissued slots and unfinished requests each counted zero. Only 20 correct responses met
+the 100 ms budget across the entire offered population.
+
+| Route | Offered | Correct in window | Correct in window under 100 ms | Successful p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Detail | 15,001 | 3,633 | 20 | 534 |
+| Original-title Search | 3,000 | 188 | 0 | 1,277 |
+| Book creation | 2,000 | 84 | 0 | 1,447 |
+
+PostgreSQL contained 87 distinct new Books from the load after drain. All four additional in-load
+visibility probe creations failed, so there is no commit-to-search latency estimate for that
+window. Sampled births and settlements were 4.26 and 4.04 Books/s. Mean foreground data checkout
+and hold times were 0.126 and 21.754 ms. Worker checkout and hold averaged 4.393 and 10.215 ms.
+
+For native requests starting inside the window, the 32 normal execution permits were held for
+442.37 aggregate seconds by successful Details, 144.74 by successful Searches and 52.52 by
+successful Book creations, counting work through drain. Failed Books held another 4.61 aggregate
+seconds. Failed Details and Searches in this sample acquired zero normal permits. These server
+figures include probe traffic and use a different cohort from k6. They identify the admission
+boundary and which work occupied it. They do not assign permit time to one SQL query. This run
+used the frozen service reference. It does not measure subsequent local dev changes.
