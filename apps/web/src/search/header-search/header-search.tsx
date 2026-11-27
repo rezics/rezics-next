@@ -107,19 +107,14 @@ export function headerSearchFields(
     return filter ? [...other, ['filter', filter]] : other;
   }
 
-  const resource = nextScope;
-  if (!resource) {
-    const currentKeys = new Set(carried.map(([key]) => key));
-    return [
-      ...other,
-      ...currentFilters,
-      ...actionFields.filter(([key]) => (key === 'filter' ? currentFilters.length === 0 : !currentKeys.has(key))),
-    ];
-  }
-  if (currentFilters.length > 1) return [...other, ...currentFilters, ...actionFilters];
+  const occupiedKeys = new Set(carried.map(([key]) => key));
+  const defaultFields = actionFields.filter(([key]) => key !== 'filter' && !occupiedKeys.has(key));
+  if (!nextScope || currentFilters.length > 1)
+    return [...other, ...currentFilters, ...defaultFields, ...(currentFilters.length ? [] : actionFilters)];
+
   const filter = currentFilters[0]?.[1] ?? actionFilters[0]?.[1];
-  const scopedFilter = resource ? searchFilterWithScope(filter, resource) : filter;
-  return [...other, ...(scopedFilter ? [['filter', scopedFilter] as [string, string]] : [])];
+  const scopedFilter = searchFilterWithScope(filter, nextScope);
+  return [...other, ...defaultFields, ...(scopedFilter ? [['filter', scopedFilter] as [string, string]] : [])];
 }
 
 function sameHeaderSuggestionOwner(a: HeaderSuggestionOwner | null, b: HeaderSuggestionOwner): boolean {
