@@ -73,3 +73,8 @@ export function validateKernelMigrationVersions(kernelDirectory: string, now: Da
   const migrationFiles = Array.from(new Bun.Glob('db/**/migrations/*.sql').scanSync({ cwd: kernelDirectory }));
   validateMigrationVersions(migrationFiles, now, kernelDirectory);
 }
+
+if (import.meta.main) {
+  validateKernelMigrationVersions(kernelDirectory, new Date());
+  console.log('Kernel migration filenames and up markers passed');
+}

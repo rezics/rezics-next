@@ -106,6 +106,32 @@ Use browser runs for behavior the browser owns, such as a real login return, hyd
 Stop after the required observation. Prefer existing checks. For focus and identity assertions, report a role,
 name or selector on failure. Dumping live DOM objects can dominate check time.
 
+### Fast preflight for focused Kernel checks
+
+Check prerequisites on the exact candidate before reserving a performance host. Run the Kernel migration guard
+from the candidate root when changing migrations, especially before a generic prepared check with a shell command.
+It opens no database and shares the validator used by Kernel check and recognized worker-check commands.
+
+```sh
+bun services/kernel/scripts/migration-versions.ts
+```
+
+For changes to route action or security declarations, use the no-database composition pattern in
+[`community-bootstrap.test.ts`](../../services/kernel/test/composition/community-bootstrap.test.ts).
+Use `createKernelActionCatalogue` to catch declaration conflicts without compiling HTTP; only a mounted request
+and native fixtures prove response behavior or authorization.
+
+On the same frozen candidate, pass multiple compatible test files to the owning command inside the admitted run,
+for example `bun scripts/check.ts --tests-only test/community/publication.test.ts test/community/ban-protected-http.test.ts`
+from `services/kernel`. The files share migration and SQL analysis setup, not mutable test databases. Group only
+cases that fit the existing admission budget and do not wait to fill a group. Keep independent source work running.
+An already-warm eligible host can reuse immutable SQL analysis for the exact schema and toolchain; a cold host may
+be the better choice when the warm host is busy. Do not bypass admission or reuse analyses across incompatible inputs.
+
+Separate pressure wait and installer time from in-command SQL analysis and test execution. A dependency cache hit
+can still wait under host pressure. Compare matching source and command classes before calling a scheduling or
+cache change a speedup.
+
 ### Evidence and repair
 
 Reuse a result if the relevant source and dependencies, check command, toolchain, generated inputs, fixtures,
