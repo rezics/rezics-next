@@ -104,13 +104,15 @@ export function zoneMemberHref(visit: ZoneVisit, subject: { id: string }): strin
   return zoneSubjectHref(visit.locale, visit.zoneId, subject.id);
 }
 
-function decodePath(value: string): string | undefined {
+function decodeSegment(value: string): string | undefined {
   try {
     const decoded = decodeURIComponent(value);
     if (
       decoded.includes('\\') ||
+      decoded.includes('/') ||
       /[\u0000-\u001f\u007f]/u.test(decoded) ||
-      decoded.split('/').some((segment) => segment === '.' || segment === '..')
+      decoded === '.' ||
+      decoded === '..'
     )
       return;
     return decoded;
@@ -131,11 +133,12 @@ export function zoneVisitReturn(value: unknown, locale?: string): string | undef
     return;
   try {
     const url = new URL(value, origin);
-    if (url.origin !== origin || url.hash) return;
+    // URL would otherwise normalize a dot segment before we can reject the supplied route.
+    if (url.origin !== origin || url.hash || url.pathname !== value.split(/[?#]/, 1)[0]) return;
     const parts = url.pathname.split('/');
     if (parts.length < 4 || parts[0] !== '' || parts[2] !== 'zones') return;
-    const language = decodePath(parts[1] ?? '');
-    const zoneId = decodePath(parts[3] ?? '');
+    const language = decodeSegment(parts[1] ?? '');
+    const zoneId = decodeSegment(parts[3] ?? '');
     if (
       !language ||
       !UI_LOCALES.includes(language as (typeof UI_LOCALES)[number]) ||
@@ -154,17 +157,16 @@ export function zoneVisitReturn(value: unknown, locale?: string): string | undef
     }
     if (parts[4] === 'subjects') {
       if (cursor !== null || parts.length < 6 || parts.length > 7) return;
-      const subjectId = decodePath(parts[5] ?? '');
+      const subjectId = decodeSegment(parts[5] ?? '');
       if (!subjectId || !uuid.test(subjectId)) return;
       if (parts.length === 6) return zoneSubjectHref(language, zoneId, subjectId);
-      const view = decodePath(parts[6] ?? '');
+      const view = decodeSegment(parts[6] ?? '');
       if (!view || !isView(view) || view === 'overview') return;
       return zoneSubjectHref(language, zoneId, subjectId, view);
     }
-    const route = parts
-      .slice(4)
-      .map((segment) => decodePath(segment))
-      .join('/');
+    const segments = parts.slice(4).map(decodeSegment);
+    if (segments.some((segment) => !segment)) return;
+    const route = segments.join('/');
     if (zoneConfiguredRoute(route) !== route) return;
     return zoneRouteHref(language, zoneId, route, cursor ?? undefined);
   } catch {
