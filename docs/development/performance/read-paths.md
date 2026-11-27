@@ -499,3 +499,42 @@ remain durable. The native storage regression checks the persisted owner after s
 wrong bootstrap and wrong target attempts, then races two transfers and retries after the winner.
 One transfer succeeds and the winner's work remains on that exact observation. No freshness or
 mixed-load claim follows from this single-client comparison.
+
+### Producer readiness and generation witness validation
+
+A Review producer's native readiness probe reads the first actual Review page and verifies its
+source cut. Both admission and later generation witness comparisons used to run that probe. The
+producer expressly declares that it returns status only; neither its ready nor its preparing
+result can contribute a generation witness. Discovery still classifies its readiness to admit the
+owner. At the separate generation check it now reads Space, every bound kind, and every producer
+which can supply a witness. A missing, changed or newly appearing witness still fails that check.
+Per-page native owner fences, permissions and the whole-query FINAL are independent of this change.
+
+On the same fixture and reader as the atomic-handoff control, changing only capability selection
+preserved 144/144 correct raw title searches. Review cut reads fell from six to two per request.
+The two passes issued 12,618 and 12,090 PostgreSQL commands, compared with 13,914 and 13,388
+for the control. Median per-title wall time saved was 39.08 and 23.75 ms. The forward-pass p95
+fell from 611 to 426 ms; the reverse-pass p95 rose from 432 to 567 ms. That second pass had a
+1,493 ms request with 1,441 ms in PostgreSQL commands. The structural reduction is reproducible;
+this isolated trial does not establish a consistent tail-latency improvement. All 13 generation
+capability tests passed with the native composition and pool fixtures; the control failed the new
+status-only/undeclared capability case.
+
+A second pair of restores ran the complete reader/writer at `4ae709395b1` with identical
+PostgreSQL WAL timing enabled. The candidate also included the atomic PIT transfer and the
+capability selection. All 144 responses per arm passed. The warm reverse pass moved from
+13,387 to 11,946 SQL commands, median 293.33 to 247.19 ms, p95 368.20 to 367.27 ms. Forward
+p95 moved from 554.44 to 677.62 ms. These two changes remove about 20 commands per Search but
+do not reach the HTTP budget.
+
+During the warm 72-request window PostgreSQL client backends performed **1,645 vs 1,448 WAL
+fsyncs**, taking **12,443.14 vs 11,670.16 ms** cumulatively. This is 22.85 vs 20.11 syncs and
+172.82 vs 162.09 ms of backend WAL sync time per offered Search. WAL writers are excluded from
+these counts. Counters are cluster-wide within one private instance; interval boundaries can
+include delayed publication of per-backend statistics. Fsync time sums across backend processes,
+so it is a resource demand and cannot be subtracted directly from an individual HTTP latency.
+In the forward pass client backends performed 1,725 vs 1,649 syncs. The cost persists on the
+second pass with no foreground mutations, rebuild or ordinary indexing worker. Store the
+publication and recovery state at its real ownership boundary and test how many durability
+barriers a fully current search still requires. Row count and connection-pool size alone do
+not explain this case. [PostgreSQL WAL I/O counters](https://www.postgresql.org/docs/19/wal-configuration.html)

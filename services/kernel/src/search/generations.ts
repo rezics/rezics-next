@@ -741,7 +741,16 @@ export async function assertDiscoveryCapabilityBinding(
   target: DiscoveryTarget & Partial<Pick<DiscoveryGeneration, 'capability'>>,
   producers: DiscoveryMetadataProducers,
 ): Promise<void> {
-  const witnesses = await discoveryCapabilityWitnesses(searchTurnMetadataProducers(producers));
+  // Native status-only producers fence their own rows. Only a witness-producing
+  // adapter can change this binding; always recheck Space and every bound kind.
+  const bound = target.capability?.witnesses ?? {};
+  const witnessed = Object.fromEntries(
+    Object.entries(producers).filter(
+      ([kind, producer]) =>
+        kind === 'space' || producer?.pageCapabilityWitness !== 'none' || Object.hasOwn(bound, kind),
+    ),
+  );
+  const witnesses = await discoveryCapabilityWitnesses(searchTurnMetadataProducers(witnessed));
   const currentKinds = Object.keys(witnesses);
   const boundKinds = Object.keys(target.capability?.witnesses ?? {});
   if (currentKinds.length === 0 && boundKinds.length === 0 && !producers.space) return;
@@ -969,22 +978,13 @@ function discoveryPageCapabilityCheck(
   target: DiscoveryGeneration,
   metadataProducers: DiscoveryMetadataProducers,
 ) {
-  // Status-only producers are admitted by the turn and fence their own native pages.
-  // Keep the installed Space observation and recheck every durable bound witness.
-  const bound = target.capability?.witnesses ?? {};
-  const producers = Object.fromEntries(
-    Object.entries(metadataProducers).filter(
-      ([kind, producer]) =>
-        kind === 'space' || producer?.pageCapabilityWitness !== 'none' || Object.hasOwn(bound, kind),
-    ),
-  );
   let scheduled: Promise<void> | undefined;
   return () => {
     // Share only checks queued before the native observation starts. A page that reaches
     // its next check during that observation must still obtain a fresh one.
     return (scheduled ??= Promise.resolve().then(() => {
       scheduled = undefined;
-      return assertDiscoveryCapabilityBinding(pool, target, producers);
+      return assertDiscoveryCapabilityBinding(pool, target, metadataProducers);
     }));
   };
 }

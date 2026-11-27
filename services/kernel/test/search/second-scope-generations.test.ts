@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
+import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
 import { ReviewDiscoverySourceError } from '../../src/content/review-discovery.ts';
 import { discoveryFailureObservation } from '../../src/search/discovery-finalization-trace.ts';
 import {
@@ -29,6 +30,10 @@ import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
 import { CollectionDiscoveryReadinessError } from '../../src/search/collection-discovery.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import type { DiscoveryProducerEntry } from '../../src/search/index.ts';
+
+beforeAll(() => {
+  composeSearchNativePorts();
+});
 
 test('a generation with missing public metadata producers is rejected before allocation', async () => {
   let connections = 0;
@@ -200,13 +205,17 @@ test('the installed Space capability survives JSON and cannot bind another physi
           sql.includes('FROM search.discovery_generation')
             ? { capability: binding }
             : {
-                pending_install: '0',
-                install_cut: 'installed',
-                tuple_generation: 'native',
-                tuple_cut: 'cut',
-                required: '1',
-                witnessed: '1',
-                pending: '0',
+                snapshot: '1:1:',
+                storage: 'native-table-identity',
+                coverage: {
+                  pending_install: '0',
+                  install_cut: 'installed',
+                  tuple_generation: 'native',
+                  tuple_cut: 'cut',
+                  required: '1',
+                  witnessed: '1',
+                  pending: '0',
+                },
                 producer_generation: producerGeneration,
                 producer_cut: 'same-position',
                 producer_complete: producerComplete,
@@ -256,6 +265,27 @@ test('the installed Space capability survives JSON and cannot bind another physi
   await expect(assertDiscoveryCapabilityBinding(pool, retained, {})).rejects.toMatchObject(omitted);
 });
 
+test('a native status-only producer supplies admission, while only bound or witness-producing capabilities are reobserved', async () => {
+  let reads = 0;
+  const review = {
+    kind: 'review',
+    owner: 'content',
+    pageCapabilityWitness: 'none',
+    async readiness() {
+      reads++;
+      return 'preparing';
+    },
+  } as DiscoveryMetadataProducer;
+  const target = { prefix: 'search', generation: 1, uuid: 'physical', incarnation: 'allocation' };
+  const classification = await classifyDiscoveryMetadataProducers({ review });
+  expect(classification.omittedKinds).toEqual(expect.arrayContaining([{ kind: 'review', state: 'preparing' }]));
+  await assertDiscoveryCapabilityBinding({} as Pool, target, { review });
+  expect(reads).toBe(1);
+  const { pageCapabilityWitness, ...unclassified } = review;
+  await assertDiscoveryCapabilityBinding({} as Pool, target, { review: unclassified });
+  expect(reads).toBe(2);
+});
+
 test('an allocated review owner omitted later retires the generation instead of looping as unsupported', async () => {
   const account = { owner: 'accounts', kind: 'account' };
   const target = {
@@ -274,8 +304,10 @@ test('an allocated review owner omitted later retires the generation instead of 
   };
   const statements: string[] = [];
   const pool = {
+    options: { max: 10 },
     connect: async () => ({
-      async query(sql: string) {
+      async query(statement: string | { text: string }) {
+        const sql = typeof statement === 'string' ? statement : statement.text;
         statements.push(sql);
         if (sql === DISCOVERY_LIVE_GENERATIONS_SQL) return { rows: [target] };
         if (sql.includes('SELECT partition_no AS partition,owner'))
@@ -302,7 +334,12 @@ test('an allocated review owner omitted later retires the generation instead of 
   } as unknown as Pool;
   await advanceDiscovery({
     pool,
-    search: {} as unknown as OpenSearch,
+    search: {
+      request: async () => ({
+        status: 200,
+        body: { 'searchdiscovery-g1': { settings: { index: { uuid: target.uuid } }, mappings: { _meta: { incarnation: target.incarnation } } } },
+      }),
+    } as unknown as OpenSearch,
     prefix: target.prefix,
     listing: {} as never,
     registry: { entries: [account], get: () => account } as unknown as DiscoveryRegistry,
