@@ -1,4 +1,4 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, type QueryClient, type QueryFilters } from '@tanstack/react-query';
 import { productionInboxShellPort } from './adapters/shell';
 import { preferenceRetryDeadline } from '../settings/ports/ambient';
 import type { InboxClock } from './ports/ambient';
@@ -167,12 +167,18 @@ async function followInboxAcknowledgementRead(
   client: QueryClient,
   viewer: InboxViewer,
   csrfToken: string,
-  refresh: () => Promise<unknown>,
+  filters: QueryFilters,
   now: InboxClock,
 ): Promise<InboxObservationRecovery | null> {
   try {
-    await forInboxCredential(client, viewer, csrfToken, refresh);
-    return null;
+    return await forInboxCredential(client, viewer, csrfToken, async () => {
+      await client.invalidateQueries(filters, { throwOnError: true });
+      // A native unavailable/closed result is query data, not a rejected request.
+      for (const [, result] of client.getQueriesData<InboxPage | UnreadCount>({ ...filters, type: 'active' })) {
+        if (result?.signedIn && result.state !== 'ready') return inboxObservationRecovery(result.failure, {}, now());
+      }
+      return null;
+    });
   } catch (error) {
     if (inboxCredentialRetired(client, viewer, csrfToken))
       throw error instanceof DOMException && error.name === 'AbortError'
@@ -198,14 +204,14 @@ async function acknowledgeInboxViewer(
         client,
         viewer,
         csrfToken,
-        () => client.invalidateQueries({ queryKey: unreadCountQueryFor(viewer, now).queryKey, exact: true }),
+        { queryKey: unreadCountQueryFor(viewer, now).queryKey, exact: true },
         now,
       ),
       followInboxAcknowledgementRead(
         client,
         viewer,
         csrfToken,
-        () => client.invalidateQueries({ queryKey: inboxViewerQueryKey(viewer) }),
+        { queryKey: inboxViewerQueryKey(viewer) },
         now,
       ),
     ]);

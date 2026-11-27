@@ -768,7 +768,7 @@ test('a validated receipt followed by failed page and count observations offers 
   });
   const view = await mount(async () => {
     pages += 1;
-    if (pages > 1)
+    if (pages === 2)
       return {
         signedIn: true,
         state: 'unavailable',
@@ -784,7 +784,12 @@ test('a validated receipt followed by failed page and count observations offers 
     expect(view.host.textContent).toContain(m.inbox_acknowledged_observation_unavailable());
     expect(view.host.textContent).toContain(m.inbox_acknowledged_observation_stale());
     expect(view.host.textContent).not.toContain(m.inbox_notice_seen_retry());
-    expect(view.host.textContent).toContain(m.inbox_retry());
+    expect(view.host.textContent).not.toContain(m.inbox_unavailable());
+    await view.click(m.inbox_retry());
+    await tick();
+    expect(pages).toBe(3);
+    expect(noticeAttempts).toHaveLength(1);
+    expect(view.host.textContent).not.toContain(m.inbox_acknowledged_observation_unavailable());
   } finally {
     await view.unmount();
   }

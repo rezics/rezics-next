@@ -1174,9 +1174,12 @@ export function ViewerInboxPage({
     });
   };
   const failed = pageQuery.isError || operationState !== null;
+  const recoveringPageObservation =
+    observationRecoveryView?.page === true && (!operationState || transientInboxPageFailure(operationState));
+  const showPageFailure = failed && !recoveringPageObservation;
   const noticeAttemptRowVisible =
     noticeAttemptView !== null && visibleItems.some((item) => item.id === noticeAttemptView.noticeId);
-  const failure = failed ? (
+  const failure = showPageFailure ? (
     <section
       id={`${boundaryId}-failure`}
       role="status"
@@ -1262,7 +1265,7 @@ export function ViewerInboxPage({
           <p>{m.inbox_acknowledged_observation_unavailable()}</p>
           <p>{m.inbox_acknowledged_observation_stale()}</p>
           {observationWaiting ? <p>{m.settings_retry_wait()}</p> : null}
-          {!failed ? (
+          {(!failed || recoveringPageObservation) && !pageSignedOut ? (
             <Button
               variant="outline"
               className="h-auto min-h-7 max-w-full whitespace-normal"
@@ -1543,7 +1546,7 @@ export function ViewerInboxPage({
           {acknowledgementRecovery}
           {(pageQuery.isFetching && readable && !continuing) ||
           failure ||
-          (failed ? !seenNeedsAccess : readable?.next) ? (
+          (failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (
             <div data-inbox-continuation className="mt-5 space-y-3 border-t border-border pt-4">
               {pageQuery.isFetching && readable && !continuing ? (
                 <p role="status" className="text-muted-foreground">
@@ -1551,7 +1554,7 @@ export function ViewerInboxPage({
                 </p>
               ) : null}
               {failure}
-              {(failed ? !seenNeedsAccess : readable?.next) ? (
+              {(failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (
                 <Button
                   type="button"
                   variant="outline"
