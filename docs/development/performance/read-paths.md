@@ -375,3 +375,24 @@ in the tested clean source compared a 917-byte observation with an uninitialized
 baseline on both arms. Initializing that fixture value in an isolated rerun exposed a second
 shared failure on its required nonrelation selection index. That selection path remains
 unqualified by this suite.
+
+Two Kernel processes then called the installed `subjectSource.read` in alternating order on the
+same migrated database. At each of the two widths and three revisions, all 20 pairs returned the
+same hash of the entire index-source snapshot (120 pairs). At revision 128 both processes issued
+ten PostgreSQL commands per read. For five heads, median/p95 fell from 2.53/2.94 to 2.31/2.64 ms.
+For 165 heads, median/p95 fell from 9.90/12.27 to 4.36/6.18 ms. At revision 1 with 165 heads,
+median fell from 7.60 to 4.32 ms while p95 rose from 10.99 to 13.65 ms. This comparison measures
+the complete source call through result assembly. External indexing, checkpointing and service
+admission are outside that call.
+
+The four final SQL queries and migration also ran against private restores of the original
+7,271-Subject portable PostgreSQL and search fixtures. Across three passes of the same 72 raw
+titles, the candidate passed 216/216 ranked searches (correct complete order, current expected
+hit and continuation presence), 216/216 independent local Detail digests and 216/216 index
+source comparisons. The reference returned one `index_not_ready` 503 for
+`My Little Pony Friendship is Magic Season 4`; all 215 successful Search pairs matched. Correct
+p95 in ms was 10.67/10.59 for Detail, 64.42/68.01 for Search and 9.74/10.07 for the full
+index source. Both arms issued 5,356 commands for Detail and 2,154 for the index source.
+Search issued 19,278/19,354 commands including the refusal. This serial short-history sample
+shows no general reduction in HTTP or PostgreSQL round trips. The ordinary Worker and concurrent
+writes were absent. The registered mixed capacity result is documented in [Capacity](capacity.md).
