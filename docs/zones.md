@@ -19,6 +19,10 @@ same Zone ID; do not reserve a route name or introduce another resource or creat
 navigation and layout use the existing reader. Live metrics follow [entity analysis](entity-analysis.md)
 and the relevant source owners; neither a Zone link nor selecting a default document mounts a source.
 
+The [Explore example](research/zone-explore.md) is an authored Zone directory that links into the
+existing work catalogues and Realm discovery. It uses ordinary configured documents, deliberately
+starts with no mounted reads, and does not add a platform route or starter option.
+
 The product value is scoped catalogue navigation: open a Zone, browse its admitted catalogue or collection
 context, open an eligible Subject, and return to the same context. An empty or unavailable scope must not
 silently fall back to Global. The Zone supplies the navigation and presentation; a Realm governs a community's

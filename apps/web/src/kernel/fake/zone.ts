@@ -1,3 +1,4 @@
+import { exploreZonePreviewId, readExploreZonePreview } from './zone-explore';
 import { readStaticEdition } from './zone-static-editions';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
@@ -211,6 +212,7 @@ async function response(request: Request, match: RegExpExecArray | null): Promis
   const target = isRecord(body) ? body.target : undefined;
   if (!isRecord(target)) return { status: 400, code: 'invalid_request' };
   if (typeof target.subject === 'string') {
+    if (id === exploreZonePreviewId) return problem(404, { 'cache-control': 'no-store' });
     if (target.view !== undefined && target.view !== 'overview' && target.view !== 'details')
       return problem(404, { 'cache-control': 'no-store' });
     const requestedLanguages = isRecord(body) ? body.languages : undefined;
@@ -258,6 +260,10 @@ async function response(request: Request, match: RegExpExecArray | null): Promis
     return request.headers.has('authorization') && target.route === ''
       ? { status: 200, ...configuredStaticPrivate }
       : problem(404, { 'cache-control': 'no-store' });
+  if (id === exploreZonePreviewId) {
+    const preview = readExploreZonePreview(target.route);
+    return preview ? { status: 200, ...preview } : problem(404, { 'cache-control': 'no-store' });
+  }
   const edition = readStaticEdition(id, target.route);
   if (edition !== undefined)
     return edition ? { status: 200, ...edition } : problem(404, { 'cache-control': 'no-store' });

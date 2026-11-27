@@ -1,0 +1,35 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+import { getLocale } from '../paraglide/runtime.js';
+import { exploreZonePreviewPath } from '../kernel/fake/zone-explore';
+import { PageStory, pageReady } from './page';
+
+const meta = {
+  title: 'Community/Zones/Explore',
+  id: 'pages-community-zones-explore',
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Home: Story = {
+  render: () => <PageStory visitor="Signed Out" path={exploreZonePreviewPath} />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const view = within(canvasElement);
+    const home = '/' + getLocale() + exploreZonePreviewPath;
+    const follow = async (path: string) => {
+      const link = (await view.findAllByRole('link')).find((item) => item.getAttribute('href') === path);
+      if (!link) throw new Error('Missing Explore route ' + path);
+      await userEvent.click(link);
+    };
+    await expect(await view.findByRole('searchbox')).toBeVisible();
+    await follow(home + '/communities');
+    await expect(await view.findByRole('link', { name: /Realm/ })).toHaveAttribute(
+      'href',
+      '/' + getLocale() + '/realms',
+    );
+    await follow(home);
+    await expect(await view.findByRole('searchbox')).toBeVisible();
+  },
+};
