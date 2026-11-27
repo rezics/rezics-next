@@ -589,6 +589,34 @@ test('retired journey confirms Clear, treats readback 404 as cleared and preserv
   }
 });
 
+test('confirmed rating clear recovers focus without moving a user who has already focused elsewhere', async () => {
+  for (const moveOutside of [false, true]) {
+    const reply = deferred<OwnVoteCommandResult>();
+    const view = await setup(pageOf(row()), () => reply.promise);
+    try {
+      await click(view, button(view, m.library_my_ratings_inspect()));
+      await click(view, button(view, m.library_my_ratings_clear()));
+      const confirm = [...view.window.document.body.querySelectorAll('button')].find(
+        (candidate) => candidate.textContent === m.library_my_ratings_confirm_clear(),
+      )!;
+      confirm.focus();
+      await click(view, confirm);
+      expect(view.calls).toHaveLength(1);
+      // Pressing the confirmation closes the dialog; focus either returned to the selected row or left the removed dialog on body.
+      if (moveOutside) view.outside.focus();
+      await act(async () => reply.resolve({ kind: 'acknowledged', readback: { kind: 'cleared' } }));
+      expect(view.host.querySelector('[data-own-vote-target]')).toBeNull();
+      const status = [...view.host.querySelectorAll('[role="status"]')].find(
+        (node) => node.textContent === m.library_my_ratings_cleared(),
+      );
+      expect(status).toBeDefined();
+      expect(view.window.document.activeElement === (moveOutside ? view.outside : status)).toBe(true);
+    } finally {
+      await view.close();
+    }
+  }
+});
+
 const button = (view: Awaited<ReturnType<typeof setup>>, label: string) =>
   [...view.host.querySelectorAll('button')].find((item) => item.textContent === label)!;
 const pageOf = (entry: OwnVoteEntry): OwnVotesPage => ({ viewer: { accountId: viewer }, votes: [entry], next: null });

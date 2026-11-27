@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PageHeading } from '../../shell/page-heading';
@@ -254,6 +254,8 @@ export function OwnVotesWorkspace({
   const attempt = useRef(0);
   const selection = useRef<{ entry: OwnVoteEntry; active: boolean } | null>(null);
   const workspace = useRef<HTMLElement>(null);
+  const clearStatus = useRef<HTMLParagraphElement>(null);
+  const focusBeforeClear = useRef<Element | null>(null);
   const selectionDeparture = useRef<OwnVotesDepartureControl | null>(null);
   const departure = confirmMovement ?? selectionDeparture;
   const movementOwner = useMemo(() => ({}), [state, page, returnIndex, cursor, locale]);
@@ -285,6 +287,14 @@ export function OwnVotesWorkspace({
     if (selectedPair && selection.current?.active)
       workspace.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button')?.focus();
   }, [selectedPair]);
+  useLayoutEffect(() => {
+    const status = clearStatus.current;
+    const before = focusBeforeClear.current;
+    focusBeforeClear.current = null;
+    if (!status || !before || !isCurrent()) return;
+    const current = status.ownerDocument.activeElement;
+    if (current === before || current === status.ownerDocument.body) status.focus({ preventScroll: true });
+  }, [feedback, isCurrent]);
   const visibleState = retired ? 'preparing' : state;
   const visiblePage = retired ? null : page;
   // A new action observation requires a new explicit selection. Local readback retains the actions object.
@@ -373,7 +383,13 @@ export function OwnVotesWorkspace({
     onDeparturePair?.(pending.entry);
   }
 
-  function replaceFromReadback(readback: OwnVoteReadback, active: OwnVoteIntent) {
+  function selectedFocus(trigger?: HTMLElement) {
+    const focused = workspace.current?.ownerDocument.activeElement;
+    const row = workspace.current?.querySelector('[data-selected="true"]');
+    return focused && (focused === trigger || row?.contains(focused)) ? focused : null;
+  }
+
+  function replaceFromReadback(readback: OwnVoteReadback, active: OwnVoteIntent, beforeClear?: Element | null) {
     if (readback.kind === 'current') {
       onUpdatePage((current) => {
         const entry = current.votes.find((row) => votePairKey(row) === active.pair);
@@ -383,6 +399,11 @@ export function OwnVotesWorkspace({
       return;
     }
     if (readback.kind === 'cleared') {
+      const document = workspace.current?.ownerDocument;
+      const focused = document?.activeElement;
+      // The row and its dialog trigger are about to disappear. Leave a different live focus alone.
+      if (selectedFocus() || (beforeClear && (focused === beforeClear || focused === document?.body)))
+        focusBeforeClear.current = focused ?? null;
       onUpdatePage((current) => removeOwnVote(current, active));
       setSelectedPair(null);
       setEditing(false);
@@ -390,7 +411,7 @@ export function OwnVotesWorkspace({
     }
   }
 
-  async function send(active: OwnVoteIntent) {
+  async function send(active: OwnVoteIntent, beforeClear?: Element | null) {
     if (
       !selectedCurrent() ||
       !activeEntry ||
@@ -423,7 +444,7 @@ export function OwnVotesWorkspace({
           return;
         }
         if (readback.kind === 'cleared' && active.method === 'DELETE') {
-          replaceFromReadback(readback, active);
+          replaceFromReadback(readback, active, beforeClear);
           setFeedback({ kind: 'cleared' });
           clearIntent();
           return;
@@ -448,14 +469,14 @@ export function OwnVotesWorkspace({
     }
   }
 
-  function startIntent(method: 'PUT' | 'DELETE', units?: number) {
+  function startIntent(method: 'PUT' | 'DELETE', units?: number, clearTrigger?: HTMLElement) {
     if (!activeEntry || !selectedCurrent() || locked || !originPageContains(activeEntry)) return;
     try {
       const next = createOwnVoteIntent(page!.viewer.accountId, activeEntry, method, units);
       intentRef.current = next;
       setIntent(next);
       setAwaitingCommand(true);
-      void send(next);
+      void send(next, method === 'DELETE' ? selectedFocus(clearTrigger) : undefined);
     } catch {
       setFeedback({ kind: 'rejected' });
     }
@@ -478,6 +499,7 @@ export function OwnVotesWorkspace({
     const currentAttempt = ++attempt.current;
     const ownsResult = () => selectedCurrent() && attempt.current === currentAttempt && intentRef.current === active;
     const wasUncertain = awaitingCommand;
+    const beforeClear = active.method === 'DELETE' ? selectedFocus() : undefined;
     setBusy(true);
     setFeedback({ kind: 'reviewing' });
     try {
@@ -495,7 +517,7 @@ export function OwnVotesWorkspace({
         return;
       }
       if (!wasUncertain && (result.kind === 'cleared' || result.kind === 'missing') && active.method === 'DELETE') {
-        replaceFromReadback({ kind: 'cleared' }, active);
+        replaceFromReadback({ kind: 'cleared' }, active, beforeClear);
         setFeedback({ kind: 'review-cleared' });
         clearIntent();
         return;
@@ -613,10 +635,11 @@ export function OwnVotesWorkspace({
                       setDraft('');
                       setFeedback(null);
                     }}
-                    onClear={() => startIntent('DELETE')}
+                    onClear={(trigger) => startIntent('DELETE', undefined, trigger)}
                     onRetry={() => {
                       const active = intentRef.current;
-                      if (active && awaitingCommand) void send(active);
+                      if (active && awaitingCommand)
+                        void send(active, active.method === 'DELETE' ? selectedFocus() : undefined);
                     }}
                     onReview={() => void reviewOriginal()}
                   />
@@ -625,7 +648,9 @@ export function OwnVotesWorkspace({
             />
           )}
           {feedback?.kind === 'cleared' || feedback?.kind === 'review-cleared' ? (
-            <p role="status">{m.library_my_ratings_cleared()}</p>
+            <p ref={clearStatus} role="status" tabIndex={-1}>
+              {m.library_my_ratings_cleared()}
+            </p>
           ) : null}
           {feedback?.kind === 'rejected' ? (
             <Button variant="outline" onClick={() => void onRefresh()}>

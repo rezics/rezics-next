@@ -61,7 +61,7 @@ export function OwnVoteEditor({
   onDraft: (value: string) => void;
   onSave: () => void;
   onCancel: () => void;
-  onClear: () => void;
+  onClear: (trigger: HTMLElement) => void;
   onRetry: () => void;
   onReview: () => void;
 }) {
@@ -212,7 +212,7 @@ export function OwnVoteEditor({
               onClick={(event) => {
                 event.preventDefault();
                 setConfirmingClear(false);
-                onClear();
+                onClear(event.currentTarget);
               }}
             >
               {m.library_my_ratings_confirm_clear()}
