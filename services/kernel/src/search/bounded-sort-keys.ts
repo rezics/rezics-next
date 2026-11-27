@@ -1,3 +1,4 @@
+import { readPhysicalMatchAtomFormat } from './match-atoms.ts';
 import { MAX_NAME_SORT_CHARACTERS } from './document.ts';
 import { analyzeInstalledMany, ENGINE_ANALYSIS_LIMITS, NAME_KEY_NORMALIZER } from './engine-analysis.ts';
 import type { OpenSearch } from './opensearch.ts';
@@ -63,6 +64,18 @@ function normalizedKey(
 export async function prepareBoundedSortKeys<
   Action extends { op: 'index'; document: { name_sort?: string | null } } | { op: 'delete' },
 >(search: OpenSearch, index: string, actions: readonly Action[]): Promise<Action[]> {
+  // Historical target mappings are immutable. Only writes with an ambiguous native text value
+  // need to inspect this capability. The same preparation runs for replay and reconciliation.
+  if (actions.some((action) => action.op === 'index' && 'match_atoms' in action.document)) {
+    const format = await readPhysicalMatchAtomFormat(search, index);
+    if (format === 'legacy') {
+      actions = actions.map((action) => {
+        if (action.op !== 'index' || !('match_atoms' in action.document)) return action;
+        const { match_atoms: _atoms, ...document } = action.document;
+        return { ...action, document };
+      });
+    }
+  }
   // Set preserves first-seen order while keeping duplicate names out of native analysis.
   const distinctNames = new Set<string>();
   for (const action of actions) {

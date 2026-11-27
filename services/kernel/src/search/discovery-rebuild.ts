@@ -1,3 +1,5 @@
+import { readPhysicalMatchAtomFormat } from './match-atoms.ts';
+import { discoveryIndexName } from './indices.ts';
 import type { Pool } from 'pg';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { OpenSearch } from './opensearch.ts';
@@ -104,7 +106,14 @@ type DiscoveryRebuildRuntime = DiscoveryRebuild & {
 };
 
 export async function rebuildDiscovery(options: DiscoveryRebuildRuntime) {
-  return finishDiscoveryRebuild(options, await requestDiscoveryRebuild(options));
+  // A pending allocation can predate this writer. Finish its existing publication
+  // before requesting one successor with the new shape; historical PITs stay bound.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await finishDiscoveryRebuild(options, await requestDiscoveryRebuild(options));
+    const index = discoveryIndexName(options.prefix, result.generation);
+    if ((await readPhysicalMatchAtomFormat(options.search, index)) === 'attributed') return result;
+  }
+  throw new Error('Discovery rebuild could not publish the current Subject text evidence mapping');
 }
 
 /** Observe or recover this exact allocated generation, including after the observer itself restarts. */

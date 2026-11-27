@@ -58,14 +58,13 @@ import { MAX_SUBJECT_GENERATIONS } from './generation-limit.ts';
 import {
   createSubjectIndex,
   observedWrite,
-  readSubjectCalendarMappingFormat,
   readSubjectCalendarMappingFormatForIndex,
-  readSubjectCreditMappingFormat,
   readSubjectCreditMappingFormatForIndex,
   readSubjectIndexUuid,
+  readSubjectMapping,
   discoveryPhysicalTargetMatches,
   markSubjectCalendarReady,
-  readSubjectSortFormat,
+  subjectRebuildFormatCurrent,
   SUBJECT_SORT_FORMAT,
   subjectAlias,
   subjectGenerations,
@@ -531,21 +530,13 @@ export async function rebuildSubjects(options: {
       generation = highest > (previous ?? 0) ? highest : highest + 1;
       // Advanced checkpoints cannot replay documents through a different physical writer codec.
       const resumable =
-        highest > (previous ?? 0) &&
-        (await readSubjectSortFormat(search, options.prefix, highest)) === SUBJECT_SORT_FORMAT &&
-        (await readSubjectCalendarMappingFormat(search, options.prefix, highest)) === 1 &&
-        (await readSubjectCreditMappingFormat(search, options.prefix, highest)) === 1;
+        highest > (previous ?? 0) && (await subjectRebuildFormatCurrent(search, options.prefix, highest));
       generation = resumable ? highest : highest + 1;
       if (generation > highest && state.generations.length >= MAX_SUBJECT_GENERATIONS)
         throw new RebuildError('limit', generation);
       await createSubjectIndex(search, options.prefix, generation);
-      const format = await readSubjectSortFormat(search, options.prefix, generation);
-      if (format !== SUBJECT_SORT_FORMAT)
-        throw new SearchUnavailableError('Search rebuild requires a new bounded-format generation');
-      if ((await readSubjectCalendarMappingFormat(search, options.prefix, generation)) !== 1)
-        throw new SearchUnavailableError('Search rebuild requires the requested calendar projection');
-      if ((await readSubjectCreditMappingFormat(search, options.prefix, generation)) !== 1)
-        throw new SearchUnavailableError('Search rebuild requires the credited-name projection');
+      if (!(await subjectRebuildFormatCurrent(search, options.prefix, generation)))
+        throw new SearchUnavailableError('Search rebuild requires the current Subject writer mapping');
       check();
       await options.runner.refresh({ deadline, signal: lifetime.signal });
       check();
@@ -642,33 +633,21 @@ export async function rebuildSubjects(options: {
       check();
       const activatedAt = new Date().toISOString();
       const calendarIncarnation = await markSubjectCalendarReady(search, options.prefix, generation);
+      const { metadata, sortFormat: format, matchAtoms } = await readSubjectMapping(search, options.prefix, generation);
+      if (format !== SUBJECT_SORT_FORMAT || !matchAtoms)
+        throw new SearchUnavailableError('Search rebuild requires the current Subject writer mapping');
+      const activationMetadata = { ...metadata, activated_at: activatedAt };
       await observedWrite(
-        () =>
-          search.request('PUT', `/${index}/_mapping`, {
-            _meta: {
-              name_sort_format: format,
-              activated_at: activatedAt,
-              calendar_range_format: 1,
-              calendar_range_ready: 1,
-              calendar_range_incarnation: calendarIncarnation,
-            },
-          }),
+        () => search.request('PUT', `/${index}/_mapping`, { _meta: activationMetadata }),
         async () => {
-          const response = await search.request<unknown>('GET', `/${index}/_mapping`);
-          if (!record(response) || response.status !== 200 || !record(response.body)) return false;
-          const names = Object.keys(response.body);
-          if (names.length !== 1 || names[0] !== index) return false;
-          const entry = response.body[index];
-          if (!record(entry) || !record(entry.mappings) || !record(entry.mappings.properties)) return false;
-          const meta = entry.mappings._meta;
-          if (!record(meta) || meta.name_sort_format !== format || meta.activated_at !== activatedAt) return false;
-          if (
-            meta.calendar_range_format !== 1 ||
-            meta.calendar_range_ready !== 1 ||
-            meta.calendar_range_incarnation !== calendarIncarnation
-          )
-            return false;
-          return (await readSubjectIndexUuid(search, options.prefix, generation)) === calendarIncarnation;
+          const observed = await readSubjectMapping(search, options.prefix, generation);
+          return (
+            observed.matchAtoms &&
+            isDeepStrictEqual(observed.metadata, activationMetadata) &&
+            observed.metadata.calendar_range_ready === 1 &&
+            observed.metadata.calendar_range_incarnation === calendarIncarnation &&
+            (await readSubjectIndexUuid(search, options.prefix, generation)) === calendarIncarnation
+          );
         },
         'Search generation activation mapping could not be established',
       );

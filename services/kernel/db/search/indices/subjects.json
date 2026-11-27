@@ -50,6 +50,7 @@
   },
   "mappings": {
     "_meta": {
+      "match_atom_format": 1,
       "name_sort_format": 1
     },
     "dynamic": "strict",
@@ -94,6 +95,23 @@
             "type": "search_as_you_type",
             "analyzer": "name_prefix",
             "max_shingle_size": 3
+          }
+        }
+      },
+      "match_atoms": {
+        "type": "nested",
+        "dynamic": "strict",
+        "properties": {
+          "field": {
+            "type": "keyword"
+          },
+          "language": {
+            "type": "keyword"
+          },
+          "value": {
+            "type": "text",
+            "analyzer": "cjk_bigram_v2",
+            "index_options": "offsets"
           }
         }
       },

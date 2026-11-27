@@ -430,3 +430,40 @@ issued 216 registration work-save updates and 72 registration work-clear updates
 Session-and-input tracing found no identical command and parameters reissued within the same
 observed repeatable-read transaction on the initial capture. Equal parameters in separate
 transactions establish neither the same snapshot nor permission to reuse prior disclosure.
+
+### Multilingual evidence on physical Subject documents
+
+The active Discovery index in this snapshot declares `match_atom_format: 1`. On each of the five
+pages that returned HTTP 503, at least one actual Subject document contained the corresponding
+nested field. The strict decoder at `fdd3e7ace8b` rejected that field. Admitting its exact bounded
+type restored all 72 HTTP responses. One still lacked current evidence. Two languages shared the
+same flat title on that Subject, so the flat highlight could not identify the matching language.
+
+The ranked query now also requests a bounded, zero-score nested match for positive leaves.
+The projector binds the highlighted nested value to the same physical parent and named query leaf,
+then requires its field, language and value in the current authorized Subject. Existing flat
+values still use the original projection. Subject and Discovery generation builders preserve
+duplicate identities in the typed field on capable physical targets. Replay to an older target
+uses that target's original field set. Mapping validation rejects a partial capability declaration.
+
+The integrated reader ran against two fresh private engines from the same PostgreSQL/OpenSearch
+fixture. The first run contained only the corrected document decoder (71/72). The second added
+the attributed query and projector, then served the original 72 requests in forward and reverse
+order (144/144 correct). Both complete ranks and expected current hit evidence were required.
+There was one client and no ordinary indexing worker. Median/p95 in the two passes were
+336.89/475.18 ms and 288.71/373.86 ms. These measurements do not qualify mixed-load throughput
+or publication freshness.
+
+Even the reverse pass issued 13,388 PostgreSQL commands and 504 top-level updates of registration
+and observation work/state. The four observed UPDATE shapes together generated 1,025,622 bytes
+of WAL in that pass; the forward pass issued 13,914 commands and those updates generated
+1,256,322 bytes. Each pass included 216 work saves and 72 work clears on registration alone.
+The counts exclude nested statements and the byte figures refer only to the four UPDATE shapes.
+
+The combined reader/writer source passed eight evidence cases, five registry cases, two native
+physical-write cases and all eight generation cases. The native writer round-tripped the same
+ambiguous Subject through attributed and historical physical mappings. The generation suite
+covered publication, failed reconciliation, recovery and malformed mapping evidence. Two fixture
+corrections await the startup allocation before querying it and include the physical writer
+aliases in the native resolve receipt. The registry test now checks the shared analyzer and the
+separate index sort settings; its previous whole-settings equality failed on the reference too.

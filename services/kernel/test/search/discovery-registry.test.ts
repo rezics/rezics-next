@@ -191,6 +191,7 @@ test('Account handled and handleless projections exclude every private/profile f
     });
     expect(action.version).toBe(position);
     expect(parseDiscoveryHitIdentity(registry, { _id: action.id, _source: action.document })).toEqual(accountKey);
+    expect(() => validateDiscoveryDocument(registry, { ...action.document, match_atoms: [] })).toThrow();
     expect(() =>
       parseDiscoveryHitIdentity(registry, {
         _id: discoveryDocumentId(registry, personKey),
@@ -335,6 +336,11 @@ test('canonical Discovery preserves Subject projection and owner identity on the
   expect(legacy.id).toBe(nativeId);
   expect(mixed.id).toBe(discoveryDocumentId(registry, personKey));
   expect(parseDiscoveryHitIdentity(registry, { _id: mixed.id, _source: mixed.document })).toEqual(personKey);
+  const atom = { field: 'title', language: 'en', value: 'Harbor' };
+  expect(validateDiscoveryDocument(registry, { ...mixed.document, match_atoms: [atom] })).toHaveProperty('match_atoms', [atom]);
+  for (const match_atoms of [[{ ...atom, private: true }], [{ ...atom, field: 'internal' }], Array(129).fill(atom)]) {
+    expect(() => validateDiscoveryDocument(registry, { ...mixed.document, match_atoms })).toThrow();
+  }
   for (const hidden of [
     { ...subject, visibility: 'hidden' as const },
     { ...subject, redirect: nativeId },
@@ -351,7 +357,10 @@ test('canonical Discovery preserves Subject projection and owner identity on the
     ).toEqual([{ op: 'delete', id: mixed.id, version: position }]);
   }
   const mapping = discoveryIndexDefinition();
-  expect(mapping.settings).toEqual(subjectsMapping.settings);
+  // Both indices share analysis and indexing cadence. Their sort layouts serve different orders.
+  const { analysis, number_of_shards, number_of_replicas, refresh_interval } = subjectsMapping.settings;
+  expect(mapping.settings).toEqual({ analysis, number_of_shards, number_of_replicas, refresh_interval });
+  expect(subjectsMapping.settings['index.sort.field']).toEqual(['name_sort', 'id']);
   expect(mapping.mappings.dynamic).toBe('strict');
   expect(mapping.mappings._meta.discovery_document_format).toBe(1);
   const { copy_to: _copy, ...nameMapping } = subjectsMapping.mappings.properties.names;

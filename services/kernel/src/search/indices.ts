@@ -1,3 +1,4 @@
+import { matchAtomIndexFormat } from './match-atoms.ts';
 import discovery from '../../db/search/indices/discovery.json';
 import subjects from '../../db/search/indices/subjects.json';
 import { isDeepStrictEqual } from 'node:util';
@@ -240,11 +241,12 @@ type SubjectMappingObservation = {
   sortFormat: number | null;
   calendarFormat: 1;
   creditFormat: 1;
+  matchAtoms: boolean;
   activatedAt: string | null;
   ratingCompatible: boolean;
 };
 
-async function readSubjectMapping(
+export async function readSubjectMapping(
   search: OpenSearch,
   prefix: string,
   generation: number,
@@ -273,6 +275,8 @@ async function readSubjectMapping(
     metadata = mappings._meta;
   }
 
+  const matchAtoms = matchAtomIndexFormat(mappings);
+  if (matchAtoms === 'invalid') throw new SearchUnavailableError('Subject matched text mapping is inconsistent');
   if (!hasCalendarIndexFormat(mappings) || !hasCreditIndexFormat(mappings))
     throw new SearchUnavailableError('Subject generation requires the canonical calendar and credited-name mapping');
 
@@ -298,10 +302,21 @@ async function readSubjectMapping(
     sortFormat,
     calendarFormat: 1,
     creditFormat: 1,
+    matchAtoms: matchAtoms === 'attributed',
     activatedAt,
     ratingCompatible:
       compatible(properties.rating_score, 'double') && compatible(properties.rating_prior_epoch, 'long'),
   };
+}
+
+/** An interrupted rebuild can reuse its checkpoints only for this physical writer format. */
+export async function subjectRebuildFormatCurrent(
+  search: OpenSearch,
+  prefix: string,
+  generation: number,
+): Promise<boolean> {
+  const mapping = await readSubjectMapping(search, prefix, generation);
+  return mapping.sortFormat === SUBJECT_SORT_FORMAT && mapping.matchAtoms;
 }
 
 /** Admit the canonical calendar mapping, independently of population readiness. */

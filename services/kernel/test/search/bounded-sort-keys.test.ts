@@ -1,3 +1,4 @@
+import { prepareBoundedSortKeys } from '../../src/search/bounded-sort-keys.ts';
 import { expect, test } from 'bun:test';
 import { bulkLines, documentActions, type IndexAction } from '../../src/search/document.ts';
 import { ENGINE_ANALYSIS_LIMITS } from '../../src/search/engine-analysis.ts';
@@ -350,3 +351,39 @@ test('native normalization bounds complete name sort values on writes while pres
     for (const name of created.reverse()) await search.request('DELETE', `/${name}`);
   }
 }, 120_000);
+
+test('each physical writer retains only ambiguous native identities supported by its own mapping', async () => {
+  const current = subject(1, 'Harbor');
+  current.aliases = [
+    { language: 'fr', value: 'Harbor' },
+    { language: 'en', value: 'Bay' },
+  ];
+  const actions = documentActions({ partition: 11, position: 1n, subjects: [current] }, [current.id]);
+  const target = 'atom-writer-' + crypto.randomUUID();
+  const historical = structuredClone(subjectIndexDefinition()) as {
+    mappings: { _meta: Record<string, unknown>; properties: Record<string, unknown> };
+  };
+  delete historical.mappings._meta.match_atom_format;
+  delete historical.mappings.properties.match_atoms;
+  const expected = [
+    { field: 'title', language: 'en', value: 'Harbor' },
+    { field: 'alias', language: 'fr', value: 'Harbor' },
+  ];
+  try {
+    for (const [name, mapping, attributed] of [
+      [target + '-current', subjectIndexDefinition(), true],
+      [target + '-historical', historical, false],
+    ] as const) {
+      await search.request('PUT', '/' + name, mapping);
+      const [action] = await prepareBoundedSortKeys(search, name, actions);
+      if (action?.op !== 'index') throw new Error('Expected the Subject index action');
+      expect(action.document.names).toEqual(['Harbor', 'Bay']);
+      expect(action.document.match_atoms).toEqual(attributed ? expected : undefined);
+      await search.request('PUT', '/' + name + '/_doc/' + current.id, action.document);
+      const result = await search.request<{ _source: { match_atoms?: unknown } }>('GET', '/' + name + '/_doc/' + current.id);
+      expect(result.body._source.match_atoms).toEqual(attributed ? expected : undefined);
+    }
+  } finally {
+    await search.request('DELETE', '/' + target + '-current,' + target + '-historical');
+  }
+});

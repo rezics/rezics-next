@@ -20,8 +20,7 @@ import type { RatingPhase } from './rating-cursor.ts';
 import { searchRatingSubjectHits, searchRatingSubjects } from './rating-query.ts';
 import type { PublicRatingEpoch } from './rating-source.ts';
 import {
-  MATCH_EVIDENCE_LIMITS,
-  readEngineMatchEvidence,
+  readSubjectMatchEvidencePage,
   type EngineMatchEvidence,
   type MatchEvidenceQuery,
 } from './match-evidence.ts';
@@ -124,6 +123,7 @@ type StoredHit = {
   _index: string;
   _source: { partition: number; security_revision: number };
   matched_queries?: string[];
+  inner_hits?: unknown;
   highlight?: unknown;
   sort: SortValue[];
 };
@@ -248,27 +248,14 @@ function executeSubjects(
       else admitHitPayload(body, plan, prefix);
       const overflow = hasOverflow ? requireSearchOverflow(body) : false;
       const engineEvidence = plan.matchEvidence
-        ? body.hits.hits.map((hit) =>
-            readEngineMatchEvidence(hit.matched_queries ?? [], hit.highlight, plan.matchEvidence!),
-          )
+        ? readSubjectMatchEvidencePage(body.hits.hits, plan.matchEvidence)
         : undefined;
-      const evidenceBytes = engineEvidence?.reduce(
-        (total, evidence) => total + Buffer.byteLength(JSON.stringify(evidence), 'utf8'),
-        0,
-      );
-      const evidencePageOver = evidenceBytes !== undefined && evidenceBytes > MATCH_EVIDENCE_LIMITS.enginePageBytes;
       return {
         ...(plan.generation === undefined ? {} : { generation: plan.generation }),
         hits: body.hits.hits.map((hit, index) => ({
           ...subjectHit(hit),
           matched: [...(hit.matched_queries ?? [])],
-          ...(plan.matchEvidence === undefined
-            ? {}
-            : {
-                engineEvidence: evidencePageOver
-                  ? { matched: [...(hit.matched_queries ?? [])], malformed: true }
-                  : engineEvidence![index],
-              }),
+          ...(engineEvidence ? { engineEvidence: engineEvidence[index]! } : {}),
           sort: [...hit.sort],
         })),
         ...(counted

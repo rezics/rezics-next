@@ -101,6 +101,8 @@ export function readDiscoveryCandidates(
           record(hit) ? (hit.matched_queries ?? []) : [],
           record(hit) ? hit.highlight : undefined,
           plan.matchEvidence!,
+          record(hit) ? hit.inner_hits : undefined,
+          record(hit) ? { _id: hit._id, _index: hit._index } : undefined,
         ),
       )
     : undefined;

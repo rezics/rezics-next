@@ -48,6 +48,7 @@
   "mappings": {
     "_meta": {
       "discovery_document_format": 1,
+      "match_atom_format": 1,
       "name_sort_format": 1,
       "document_identity": "discovery-v1:percent-encoded-kind:uuid",
       "comparator": "mixed-public-v1",
@@ -99,6 +100,23 @@
             "type": "search_as_you_type",
             "analyzer": "name_prefix",
             "max_shingle_size": 3
+          }
+        }
+      },
+      "match_atoms": {
+        "type": "nested",
+        "dynamic": "strict",
+        "properties": {
+          "field": {
+            "type": "keyword"
+          },
+          "language": {
+            "type": "keyword"
+          },
+          "value": {
+            "type": "text",
+            "analyzer": "cjk_bigram_v2",
+            "index_options": "offsets"
           }
         }
       },

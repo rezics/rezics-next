@@ -6,6 +6,7 @@ import {
   createSubjectIndex,
   MAX_SUBJECT_GENERATIONS,
   readSubjectSortFormat,
+  subjectRebuildFormatCurrent,
   subjectAlias,
   subjectIndexDefinition,
   subjectGenerations,
@@ -13,6 +14,7 @@ import {
 } from '../../src/search/indices.ts';
 import { createOpenSearch, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
 import { startSearchIndexing } from '../../src/search/runner.ts';
+import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-participant-physical.ts';
 import { subjectPartition, type IndexedSubject, type SubjectSource } from '../../src/search/source.ts';
 import { createFakeSource } from './support/fake-source.ts';
 import { captureMetadata, mappingControls, resolveControls } from './support/native-metadata.ts';
@@ -117,6 +119,8 @@ async function deployment(subjects: readonly IndexedSubject[]) {
     intervalMs: 20,
     discoverMs: 50,
   });
+  // Startup schedules inventory discovery independently. Wait for the native allocation before reading it.
+  await runner.refresh();
   for (const subject of subjects) {
     fake.put(subject);
     await append(subject.id);
@@ -133,6 +137,7 @@ test('a rebuild replays the log into a new generation, reconciles every partitio
       previous: 1,
     });
     expect(await subjectGenerations(search, prefix)).toEqual({ generations: [1, 2], active: 2 });
+    expect(await subjectRebuildFormatCurrent(search, prefix, 2)).toBe(true);
     expect(await count(subjectIndexName(prefix, 2))).toBe(3);
     const later = book(301, 2);
     fake.put(later);
@@ -330,6 +335,8 @@ test('malformed native resolve receipts reject reads and rebuild admission witho
   await search.request('POST', '/_aliases', {
     actions: [{ add: { index: subjectIndexName(prefix, 1), alias: subjectAlias(prefix) } }],
   });
+  const firstWriter = await readSearchWriterPhysicalTarget(search, subjectIndexName(prefix, 1));
+  const secondWriter = await readSearchWriterPhysicalTarget(search, subjectIndexName(prefix, 2));
   const fake = createFakeSource();
   let sourceWork = 0,
     refreshes = 0;
@@ -368,10 +375,18 @@ test('malformed native resolve receipts reject reads and rebuild admission witho
         status: 200,
         body: {
           indices: [
-            { name: subjectIndexName(prefix, 1), attributes: ['open'], aliases: [subjectAlias(prefix)] },
-            { name: subjectIndexName(prefix, 2), attributes: ['open'] },
+            {
+              name: subjectIndexName(prefix, 1),
+              attributes: ['open'],
+              aliases: [subjectAlias(prefix), firstWriter.writeAlias],
+            },
+            { name: subjectIndexName(prefix, 2), attributes: ['open'], aliases: [secondWriter.writeAlias] },
           ],
-          aliases: [{ name: subjectAlias(prefix), indices: [subjectIndexName(prefix, 1)] }],
+          aliases: [
+            { name: subjectAlias(prefix), indices: [subjectIndexName(prefix, 1)] },
+            { name: firstWriter.writeAlias, indices: [subjectIndexName(prefix, 1)] },
+            { name: secondWriter.writeAlias, indices: [subjectIndexName(prefix, 2)] },
+          ],
           data_streams: [],
         },
       });
@@ -435,13 +450,22 @@ test('native mapping receipts bind exactly one generation and malformed receipts
   }
   // Genuine legacy/unsupported formats are unavailable to query callers but
   // remain a successful null format observation, rather than corrupt metadata.
-  for (const meta of [{}, { name_sort_format: 0 }, { name_sort_format: 2 }]) {
-    await search.request('PUT', `/${index}/_mapping`, { _meta: meta });
-    expect(await readSubjectSortFormat(search, prefix, 2)).toBeNull();
-  }
-  const legacy = structuredClone(subjectIndexDefinition()) as { mappings: { _meta?: unknown } };
-  delete legacy.mappings._meta;
+  const legacy = structuredClone(subjectIndexDefinition()) as {
+    mappings: { _meta: Record<string, unknown>; properties: { match_atoms?: unknown } };
+  };
+  delete legacy.mappings._meta.match_atom_format;
+  delete legacy.mappings._meta.name_sort_format;
+  delete legacy.mappings.properties.match_atoms;
   await search.request('PUT', `/${subjectIndexName(prefix, 3)}`, legacy);
   expect(await readSubjectSortFormat(search, prefix, 3)).toBeNull();
+  expect(await subjectRebuildFormatCurrent(search, prefix, 3)).toBe(false);
+  for (const meta of [{}, { name_sort_format: 0 }, { name_sort_format: 2 }]) {
+    await search.request('PUT', `/${subjectIndexName(prefix, 3)}/_mapping`, {
+      _meta: { ...legacy.mappings._meta, ...meta },
+    });
+    expect(await readSubjectSortFormat(search, prefix, 3)).toBeNull();
+  }
+  await search.request('PUT', `/${subjectIndexName(prefix, 3)}/_mapping`, { _meta: {} });
+  await expect(readSubjectSortFormat(search, prefix, 3)).rejects.toBeInstanceOf(SearchUnavailableError);
   await expect(readSubjectSortFormat(search, prefix, 77)).rejects.toBeInstanceOf(SearchUnavailableError);
 }, 120_000);

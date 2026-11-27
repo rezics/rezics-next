@@ -12,6 +12,14 @@ Its constructor always includes precise calendar intervals and credited-name fie
 must be fully populated and reconciled before publication. There is no older writer or decoder selection.
 The separate Subject-only index retains raw Subject UUIDs as its domain identity, not as a Discovery format.
 
+Both physical families can declare `match_atom_format: 1` and the nested `match_atoms` field. A Semantic Subject
+writer keeps exact field, language and value for duplicate native text within one flat names or descriptions field.
+The owner bounds this optional projection at 32 KiB of current input, 128 atoms and 1,024 UTF-8 bytes per value.
+Older mappings keep their existing documents and signed PITs. The normal generation rebuild publishes the
+additional evidence from an authoritative Source snapshot. Only documents carrying the nested native evidence
+can distinguish those duplicate values at query time. Account, Collection, Review and Space documents retain
+their own field allowlists.
+
 Subject, Account and the second-scope kinds retain distinct exact field allowlists. Every owner shares the
 identity, exact source-position and common public text fields. Subject dates retain their known components
 and derived interval bounds; complete creator projections publish exact credited-name witnesses, while an

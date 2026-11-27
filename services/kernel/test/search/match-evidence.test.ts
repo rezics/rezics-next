@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import subjects from '../../db/search/indices/subjects.json';
+import discovery from '../../db/search/indices/discovery.json';
+import { matchAtomIndexFormat } from '../../src/search/match-atoms.ts';
 import type { IndexedSubject } from '../../src/search/source.ts';
 import {
   compileMatchEvidence,
@@ -21,6 +24,22 @@ const subject = (patch: Partial<IndexedSubject> = {}): IndexedSubject => ({
   ...patch,
 });
 
+test('only complete native mappings certify attributed match evidence on either physical family', () => {
+  expect(matchAtomIndexFormat({ properties: { names: { type: 'text' } } })).toBe('legacy');
+  for (const { mappings } of [subjects, discovery]) {
+    const nested = mappings.properties.match_atoms;
+    expect(matchAtomIndexFormat(mappings)).toBe('attributed');
+    expect(matchAtomIndexFormat({ properties: { match_atoms: nested } })).toBe('invalid');
+    expect(matchAtomIndexFormat({ _meta: mappings._meta, properties: {} })).toBe('invalid');
+    for (const patch of [{ index: false }, { index_options: 'positions' }, { analyzer: 'standard' }]) {
+      const properties = { ...nested.properties, value: { ...nested.properties.value, ...patch } };
+      expect(
+        matchAtomIndexFormat({ _meta: mappings._meta, properties: { match_atoms: { ...nested, properties } } }),
+      ).toBe('invalid');
+    }
+  }
+});
+
 test('evidence adds zero-score field probes without changing positive phrase and Boolean query semantics', () => {
   const compiled = compileText(parseText('harbor -rubble | "blue hour"'), { field: 'search_text', prefix: 't' });
   const evidence = compileMatchEvidence(compiled);
@@ -29,11 +48,15 @@ test('evidence adds zero-score field probes without changing positive phrase and
     should: { match?: Record<string, unknown>; match_phrase?: Record<string, unknown> }[];
   };
   expect(query.must).toEqual([compiled.query]);
-  expect(query.should).toHaveLength(4);
+  expect(query.should.filter((clause) => clause.match || clause.match_phrase)).toHaveLength(4);
+  expect(query.should.at(-1)).toMatchObject({
+    nested: { path: 'match_atoms', ignore_unmapped: true, score_mode: 'none' },
+  });
   expect(JSON.stringify(query.should)).not.toContain('rubble');
   expect(query.should.every((probe) => JSON.stringify(probe).includes('"boost":0'))).toBe(true);
   expect(JSON.stringify(evidence.highlight)).toContain('"minimum_should_match":1');
   expect(JSON.stringify(evidence.highlight)).toContain('"force_source":true');
+  expect(evidence.highlight.encoder).toBe('html');
 });
 
 test('projects only uniquely mapped current engine excerpts with their actual language and revision', () => {
@@ -160,4 +183,45 @@ test('escaped source markup and repeated engine excerpts preserve one verified t
       plan,
     ),
   ).toEqual({ state: 'unavailable' });
+});
+
+test('the same named nested leaf and current public atom establish field and language for duplicate text', () => {
+  const plan = compileMatchEvidence(compileText(parseText('harbor | sunset'), { field: 'search_text', prefix: 't' }));
+  const current = subject({
+    labels: [{ language: 'ja', value: 'Harbor' }],
+    aliases: [{ language: 'fr', value: 'Harbor' }],
+  });
+  const atom = { field: 'alias', language: 'fr', value: 'Harbor' };
+  const parent = { _id: current.id, _index: 'subjects-g1' };
+  const raw = {
+    ...parent,
+    _nested: { field: 'match_atoms', offset: 1 },
+    _source: atom,
+    matched_queries: ['a_t0'],
+    highlight: { 'match_atoms.value': ['<em>Harbor</em>'] },
+  };
+  const read = (hit: unknown, names = ['e_n_t0']) =>
+    readEngineMatchEvidence(
+      names,
+      { names: ['<em>Harbor</em>'] },
+      plan,
+      {
+        matched_subject_atoms: { hits: { hits: [hit] } },
+      },
+      parent,
+    );
+  expect(projectMatchEvidence(current, read(raw), plan)).toMatchObject({
+    state: 'current',
+    reasons: [{ field: 'alias', language: 'fr', text: 'Harbor' }],
+  });
+  expect(projectMatchEvidence(current, read({ ...raw, matched_queries: ['a_t1'] }), plan)).toEqual({
+    state: 'unavailable',
+  });
+  expect(projectMatchEvidence(current, read({ ...raw, _id: 'different' }), plan)).toEqual({ state: 'unavailable' });
+  expect(projectMatchEvidence(subject({ ...current, aliases: [] }), read(raw), plan)).toEqual({ state: 'unavailable' });
+  expect(projectMatchEvidence(current, read({ ...raw, _source: { ...atom, language: 'und' } }), plan)).toEqual({
+    state: 'unavailable',
+  });
+  const old = readEngineMatchEvidence(['e_n_t0'], { names: ['<em>Harbor</em>'] }, plan);
+  expect(projectMatchEvidence(current, old, plan)).toEqual({ state: 'unavailable' });
 });

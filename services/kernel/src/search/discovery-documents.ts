@@ -1,3 +1,4 @@
+import { MATCH_ATOM_LIMITS, matchAtomIndexFormat, matchAtom } from './match-atoms.ts';
 import { calendarInterval, isCalendarDate } from '@rezics/filter';
 import { HANDLE_LOOKUP_PATTERN } from '../access/handle-policy.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -31,6 +32,7 @@ export function hasDiscoveryDocumentFormat(mappings: unknown): boolean {
     record(mappings._meta) &&
     mappings._meta.comparator === 'mixed-public-v1' &&
     mappings._meta.discovery_document_format === DISCOVERY_DOCUMENT_FORMAT &&
+    matchAtomIndexFormat(mappings) !== 'invalid' &&
     hasCalendarIndexFormat(mappings) &&
     hasCreditIndexFormat(mappings)
   );
@@ -50,6 +52,7 @@ const SUBJECT_FIELDS = [
   ...COMMON_FIELDS,
   'type',
   'security_revision',
+  'match_atoms',
   'names',
   'descriptions',
   'name_sort',
@@ -470,6 +473,13 @@ export function validateDiscoveryDocument(registry: DiscoveryRegistry, value: un
 /** Strict mixed _source validation, including fields which a shared mapping alone cannot prohibit per owner. */
 /** A cut is complete or it publishes no names; each published name is an exact witness document. */
 function validateCreditedNameFields(value: Record<string, unknown>): void {
+  if (
+    value.match_atoms !== undefined &&
+    (!Array.isArray(value.match_atoms) ||
+      value.match_atoms.length > MATCH_ATOM_LIMITS.count ||
+      !value.match_atoms.every(matchAtom))
+  )
+    throw new TypeError('Invalid Subject matched atoms');
   if (typeof value.credit_search_complete !== 'boolean' || !Array.isArray(value.credited_names))
     throw new TypeError('Invalid credited-name fields');
   if (!value.credit_search_complete && value.credited_names.length !== 0)

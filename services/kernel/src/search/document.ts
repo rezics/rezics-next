@@ -1,9 +1,9 @@
+import { subjectMatchText, type MatchAtom } from './match-atoms.ts';
 import { calendarInterval, isCalendarDate } from '@rezics/filter';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { normalizePublicRatingFigure } from './rating-source.ts';
 import { subjectPartition, type IndexedStatement, type IndexedSubject, type SubjectSnapshot } from './source.ts';
 import { DOCUMENT_TEXT_COST, DOCUMENT_TEXT_RECIPE } from './document-text.ts';
-import { publicNames } from './document-names.ts';
 import { creditSearchFields, type CreditedNameDocument, type CreditSearchFields } from './credit-search-document.ts';
 
 export const MISSING_NAME = '\u{10FFFF}';
@@ -29,6 +29,7 @@ export type SubjectDocument = {
   type: string;
   security_revision: number;
   names: string[];
+  match_atoms?: MatchAtom[];
   descriptions: string[];
   /** Native write preparation supplies null for normalized keys exceeding MAX_NAME_SORT_CHARACTERS. */
   name_sort: string | null;
@@ -184,14 +185,12 @@ function subjectDocument(partition: number, subject: IndexedSubject, credit: Cre
           subjectId: subject.id,
         });
   const labels = [...subject.labels].sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : 0));
-  const names = uniqueValues(Array.from(publicNames(subject), ({ value }) => value));
   return {
     id: subject.id,
     partition,
     type: subject.type,
     security_revision: subject.securityRevision,
-    names,
-    descriptions: uniqueValues(subject.descriptions.map((item) => item.value)),
+    ...subjectMatchText(subject),
     name_sort: labels[0]?.value ?? MISSING_NAME,
     statements: uniqueValues(subject.statements.map((item) => `${item.property}=${item.value}`)),
     facts: subjectFacts(subject.statements),

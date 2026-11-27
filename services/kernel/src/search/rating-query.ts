@@ -239,7 +239,10 @@ function validateHits(
       throw unavailable('OpenSearch rating matched queries are malformed');
 
     const engineEvidence = plan.matchEvidence
-      ? readEngineMatchEvidence(matchedQueries ?? [], candidate.highlight, plan.matchEvidence)
+      ? readEngineMatchEvidence(matchedQueries ?? [], candidate.highlight, plan.matchEvidence, candidate.inner_hits, {
+          _id: id,
+          _index: actualIndex,
+        })
       : undefined;
     hits.push({
       id,
