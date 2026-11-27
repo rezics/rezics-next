@@ -156,7 +156,13 @@ export function HostedBookCheckpointControls({
           </Button>
         ) : null}
         {retry ? (
-          <Button variant="outline" className={control} disabled={busy} onClick={activate(retry)}>
+          <Button
+            variant="outline"
+            className={control}
+            disabled={busy}
+            data-slot="checkpoint-read-retry"
+            onClick={activate(retry)}
+          >
             {m.book_reader_checkpoint_retry_read({}, options)}
           </Button>
         ) : null}

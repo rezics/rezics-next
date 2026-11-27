@@ -101,6 +101,16 @@ export function createCheckpointPosition(
       const cancel = () => {
         moved = true;
       };
+      const pointer = (event: Event) => {
+        const target = event.target;
+        if (target instanceof Element) {
+          const retry = target.closest('[data-slot="reading-position"] [data-slot="checkpoint-read-retry"]');
+          // A tap on this reader's explicit read Retry is not an attempt to move the viewport.
+          const workspace = body.closest('[data-slot="hosted-book-reader"]');
+          if (workspace && retry?.closest('[data-slot="hosted-book-reader"]') === workspace) return;
+        }
+        cancel();
+      };
       const scroll = () => {
         if (changedViewport(viewport)) cancel();
       };
@@ -108,8 +118,8 @@ export function createCheckpointPosition(
         if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) cancel();
       };
       viewport.addEventListener('wheel', cancel, { passive: true });
-      viewport.addEventListener('touchstart', cancel, { passive: true });
-      viewport.addEventListener('pointerdown', cancel, { passive: true });
+      viewport.addEventListener('touchstart', pointer, { passive: true });
+      viewport.addEventListener('pointerdown', pointer, { passive: true });
       viewport.addEventListener('keydown', key);
       viewport.addEventListener('scroll', scroll, true);
       return () => {
@@ -117,8 +127,8 @@ export function createCheckpointPosition(
         viewport.cancelAnimationFrame(arm);
         if (frame !== null) viewport.cancelAnimationFrame(frame);
         viewport.removeEventListener('wheel', cancel);
-        viewport.removeEventListener('touchstart', cancel);
-        viewport.removeEventListener('pointerdown', cancel);
+        viewport.removeEventListener('touchstart', pointer);
+        viewport.removeEventListener('pointerdown', pointer);
         viewport.removeEventListener('keydown', key);
         viewport.removeEventListener('scroll', scroll, true);
       };

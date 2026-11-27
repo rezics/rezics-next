@@ -1,8 +1,9 @@
-import { afterAll, afterEach, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import * as start from '../.storybook/react-start';
+import { createCheckpointPosition } from '../src/books/reader/checkpoint-position';
 import type { HostedBookCheckpointProps } from '../src/books/reader/checkpoint';
 import type { CheckpointView, CheckpointWrite } from '../src/books/reader/checkpoint-api';
 import type { CheckpointDispatch, CheckpointTransport } from '../src/books/reader/checkpoint-intent';
@@ -330,6 +331,58 @@ test('failed checkpoint read retries only its original reading operands, preserv
   expect(document.activeElement).toBe(host.querySelector('[role="status"]'));
   expect(host.textContent).toContain(m.book_reader_checkpoint_none());
 });
+
+for (const moved of [false, true]) {
+  test(`touch Retry restores the matching block only if the reader has not moved: moved=${moved}`, async () => {
+    const read = mock(async () => observation());
+    const write = mock(async () => ({ state: 'uncertain' as const }));
+    await mount({ read, write });
+
+    const workspace = document.createElement('section');
+    workspace.dataset.slot = 'hosted-book-reader';
+    const frame = document.createElement('div');
+    frame.dataset.slot = 'reading-position';
+    frame.dataset.pinned = 'false';
+    frame.append(host);
+    const article = document.createElement('article');
+    const block = document.createElement('p');
+    block.dataset.blockId = 'before';
+    block.getBoundingClientRect = () => new window.DOMRect(0, 500, 300, 24) as DOMRect;
+    article.append(block);
+    workspace.append(frame, article);
+    document.body.append(workspace);
+    const position = createCheckpointPosition(page, { current: article }, () => true);
+    const stop = position.connect();
+    const scroll = spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const nextFrame = () =>
+      act(async () => {
+        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      });
+    try {
+      let attempts = 0;
+      const retrying = mock(async (): Promise<CheckpointObservation> =>
+        attempts++ === 0 ? { state: 'unavailable' } : observation(),
+      );
+      await render({ transport: { read: retrying, write }, position });
+      await nextFrame();
+      expect(retrying).toHaveBeenCalledTimes(1);
+      const retry = button(m.book_reader_checkpoint_retry_read());
+      if (moved) article.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true }));
+      await act(async () => {
+        retry.dispatchEvent(new window.Event('touchstart', { bubbles: true }));
+        retry.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true }));
+        retry.dispatchEvent(new window.MouseEvent('click', { detail: 1, bubbles: true }));
+      });
+      await nextFrame();
+      expect(retrying).toHaveBeenCalledTimes(2);
+      expect(write).not.toHaveBeenCalled();
+      expect(scroll.mock.calls).toEqual(moved ? [] : [[{ top: 484, behavior: 'instant' }]]);
+    } finally {
+      stop();
+      scroll.mockRestore();
+    }
+  });
+}
 
 for (const replacement of ['viewer', 'locale', 'page', 'subject', 'credential', 'position'] as const) {
   test(`${replacement} replacement discards the uncertain visit and fences its late acknowledgement`, async () => {
