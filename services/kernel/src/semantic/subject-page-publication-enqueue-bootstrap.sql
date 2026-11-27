@@ -10,7 +10,14 @@ WITH subjects AS MATERIALIZED (
   SELECT subjects.route, subjects.subject_id, point.generation + 1 AS generation,
          point.change_position AS high_water
   FROM subjects
-  JOIN semantic.subject_page_publication point USING (route, subject_id)
+  -- Each bootstrap page already has at most 32 distinct native keys.
+  -- Seek their existing points on this snapshot before including the new points below.
+  CROSS JOIN LATERAL (
+    SELECT generation, change_position
+    FROM semantic.subject_page_publication
+    WHERE route=subjects.route AND subject_id=subjects.subject_id
+    LIMIT 1
+  ) point
   UNION ALL
   -- Newly inserted points are visible through RETURNING, not the statement snapshot.
   SELECT route, subject_id, generation + 1, change_position FROM points
