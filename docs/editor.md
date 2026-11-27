@@ -6,6 +6,8 @@ It uses Tiptap 3 with the versioned [Document profiles](../packages/document/REA
 Reactjs Tiptap Editor control adaptation remains the implementation source where applicable. Docmost and Outline
 inform complete document workflows; AFFiNE and SiYuan inform user preferences. Source reuse follows the exact-file
 licence and notice requirements in [agent conduct](development/agent-conduct.md#external-source).
+The [source mode and desktop host](editor-source-and-desktop.md) records the lossless Markdown boundary and
+local-file acceptance.
 
 ## Package and authority
 
