@@ -125,3 +125,30 @@ Return reusable public type-frame data with the admitted read, or start it early
 are already known public inputs. Verify redirects, shell, visible page, authorization and revocations on the
 real navigation. [Meta Relay's render-as-you-fetch guidance](https://relay.dev/docs/next/guided-tour/rendering/queries/)
 moves independent queries off the render waterfall; it does not make dependent authority reads safe to guess.
+
+## First document paint in bundled Web development
+
+The development document stylesheet is emitted under a digest of the compiled CSS. The route stylesheet
+and the hot-update module both reference that asset. A successful HTML navigation can advertise the
+current emitted asset with an HTTP `Link` preload. This lets the browser discover it while fetching
+the route stylesheet. The server checks Vite's current memory files before emitting the hint.
+
+An alternating browser comparison used two loopback proxies to the same warmed Web and Kernel.
+The only response difference was the document preload header. Each arm used seven fresh Chromium
+contexts per route at 10 Mbit/s down, 2 Mbit/s up and 40 ms latency. All 28 documents returned 200,
+reached hydration and had the same 20 Home entries or 12 unique Book destinations as their paired
+controls. Computed body color and heading font matched. No page errors or failed requests occurred.
+
+| Median (ms) | Home, control / preload | Books, control / preload |
+| --- | --- | --- |
+| First document byte to compiled CSS request | 66 / 21 | 64 / 19 |
+| First document byte to first contentful paint | 239 / 214 | 214 / 189 |
+| Navigation to complete native item list | 442 / 429 | 319 / 297 |
+| Navigation to largest contentful paint | 508 / 500 | 364 / 344 |
+| Navigation to hydration | 2,147 / 2,133 | 1,838 / 1,819 |
+
+A separate private Vite server exercised the actual middleware and the same real pages. A CSS edit
+produced a different digest and the next document linked the new CSS. The browser observed the new
+computed rule, hydrated the native list and focused the search field with its keyboard shortcut.
+A fresh compiler still incurred a roughly ten-second first Home content load. These medians describe
+warmed development services.

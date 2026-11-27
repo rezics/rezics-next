@@ -11,6 +11,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { createWorkerPersistence } from '../../scripts/worker-persistence.ts';
+import { devDocumentStylesheet } from './scripts/dev-document-stylesheet.ts';
 import { bundledWebStartupPlugin, catalogueWebOutputEnv, releaseWebOutput } from './scripts/bundled-web-startup.ts';
 import { ensureMessagesReady } from './scripts/messages-ready.ts';
 import { messageImports } from './scripts/message-imports.ts';
@@ -594,6 +595,7 @@ export default defineConfig((context) => {
         },
       },
       // Finite checks and catalogue walks prepare messages before starting the Worker.
+      devDocumentStylesheet(appRoot),
       ...(testRuntime || compactMessages ? [] : [paraglideVitePlugin(paraglide)]),
       compactMessages ? catalogueParaglideImports(appRoot) : messageImports(appRoot),
       generatedMessageSourceMaps(appRoot, compactMessages ? catalogueParaglideRuntime : undefined),
