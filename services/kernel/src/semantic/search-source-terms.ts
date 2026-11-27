@@ -49,7 +49,7 @@ export async function readCatalogueTextCandidate(pool: Pool, id: string): Promis
       client,
       readTerms,
       { partition_no: partition, subject_id: id, route },
-      { name: 'semantic_catalogue_terms_one_v1' },
+      { name: 'semantic_catalogue_terms_one_v2' },
     ),
   );
   if (!row || row.home === 'moved') return null;

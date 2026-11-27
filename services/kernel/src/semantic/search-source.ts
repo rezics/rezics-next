@@ -266,7 +266,7 @@ export function subjectSource(
           const present = rows.map(({ id, route }) => ({ id, route }));
           const factRows = (await readFacts.run(
             present.length === 1
-              ? preparedStatementClient(client, readFacts['~standard'].query.text, 'semantic_search_one_terms_v1')
+              ? preparedStatementClient(client, readFacts['~standard'].query.text, 'semantic_search_one_terms_v2')
               : client,
             {
               partition_no: partition,
