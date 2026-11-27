@@ -84,6 +84,7 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     state: 'ready',
     items: admittedRealms,
   };
+  let inventoryGate: Promise<void> | undefined;
   let decision: string | null = null;
   let verdict: 'adopt' | 'withdraw' = 'adopt';
   let deny = false;
@@ -104,6 +105,7 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     send,
     async inventory(subject: string): Promise<BookRealmHomeRead> {
       inventoryReads.push(subject);
+      if (inventoryGate) await inventoryGate;
       return { kind: 'read', reader: viewer.subject, value: inventoryValue };
     },
   };
@@ -199,8 +201,21 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     });
     expect(inventoryReads).toEqual([]);
     expect(container.textContent).toContain(m.realm_publication_same_home_notice());
+    const inventoryPending = Promise.withResolvers<void>();
+    inventoryGate = inventoryPending.promise;
+    const inventoryButton = button(m.realm_publication_same_home_read())!;
+    inventoryButton.focus();
     await click(m.realm_publication_same_home_read());
+    expect(inventoryButton.disabled).toBe(false);
+    expect(inventoryButton.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(inventoryButton);
+    expect(container.textContent).toContain(m.realm_publication_reading());
+    await act(async () => inventoryButton.click());
     expect(inventoryReads).toEqual([work]);
+    inventoryGate = undefined;
+    await act(async () => inventoryPending.resolve());
+    expect(inventoryButton.getAttribute('aria-disabled')).not.toBe('true');
+    expect(document.activeElement).toBe(inventoryButton);
     expect(button('Realm A')?.disabled).toBe(false);
     await click('Realm B');
     expect(reads.at(-1)).toEqual({ realmId: secondRealm, subjectId: work });
@@ -211,6 +226,7 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     const remembered = button(realm)!;
     expect(remembered.disabled).toBe(true);
     expect(button('Realm A')?.disabled).toBe(true);
+    expect(inventoryButton.disabled).toBe(true);
     await act(async () => remembered.click());
     expect(reads).toHaveLength(beforeRecovery);
     expect(button(m.realm_publication_retry())).toBeDefined();

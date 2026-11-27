@@ -76,6 +76,7 @@ export function BookRealmSameHome({
         variant="outline"
         className="min-h-11"
         disabled={locked || result === 'reading'}
+        focusableWhenDisabled={!locked}
         onClick={() => void refresh()}
       >
         {m.realm_publication_same_home_read()}
