@@ -48,6 +48,20 @@ idempotent replays returned the original Subject. Median deferred-constraint tim
 p95 was 7.99/8.00 ms. Median self time of the targeted role function was 2.12 ms in each arm. The smaller
 statement count did not justify adopting the candidate or running a mixed-load qualification.
 
+The deferred source-set member trigger can visit several fact leaves that carry the same inherited
+account and role. A second candidate joined the same leaves to their existing locators and registered
+each distinct account/role pair once for the new member. In 48 durable Book creates with zero, eight
+or 32 aliases, both versions made zero inherited-role registrations inside this trigger. The new
+member did not yet have previously registered fact locators to inherit. This removes that mechanism
+from the ordinary Create capacity investigation.
+
+On 48 HTTP term edits to previously committed Books, the 32-alias case reduced total locator
+function calls from 100 to 38 per edit. Median time inside the member trigger fell from 11.23 to
+3.64 ms. Both versions preserved the extra role attached to a single old alias, source and locator
+group counts, relative source/delivery positions, and idempotent replay. Across the eight edits per
+arm at this width, whole-request median fell from 54.37 to 45.32 ms and p95 rose from 59.64 to
+77.76 ms. These isolated PostgreSQL 19 samples do not justify a serving change.
+
 ## A read path with synchronous write boundaries
 
 Retained Home Discovery uses opening and closing durable work. In 11 warm labelled traces the two synchronous
