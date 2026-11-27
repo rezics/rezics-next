@@ -195,3 +195,38 @@ and erasure custody; do not drop locks before proving equivalent fencing. Inject
 after one external effect before checkpoint, generation rotation and concurrent hide/erasure. Require exact
 replay and no early acknowledgment or stale public disclosure. Then compare grant-time, PostgreSQL session-time,
 effect rate and visibility. Promote only on that proof and a matched mixed workload.
+
+## Concurrent publication and freshness checkpoints
+
+Of 127 Worker serialization failures in the registered full-Detail 1,000/s run, 89 reported
+`search.maintain_freshness_home` during the outbox write. The other 38 reported the public
+filter repair writer. PostgreSQL retries and refused HTTP requests count different events.
+
+A native interleaving held a serializable publishing transaction's snapshot open, committed a
+checkpoint on another connection, then advanced the source head on the first connection. The
+reference received SQLSTATE 40001 for a generic checkpoint, a lagging Search checkpoint and
+a caught-up Search checkpoint. Removing the shared ceiling and folding only a caught-up point
+allowed the first two transactions to commit. The caught-up checkpoint still wrote the
+foreground publisher's point. A separate prototype kept native head and checkpoint changes
+on their respective rows. A Search consumer maintained its own checkpoint group and could
+compact a separate head snapshot. All three publishing transactions committed in that prototype.
+
+The isolated PostgreSQL 19 tests checked full and incremental behind counts and first pending
+timestamps against the native outbox for two Search consumers, a missing generation and a generic
+reader where applicable. Cases included an open older transaction, a later same-transaction
+publication, checkpoint rewind and retirement, rollback and checkpoint-before-head replica order.
+The ordinary cascading truncate still triggered the operational History guard.
+
+| Native write fixture | Reference WAL bytes | Caught-up fold | Native progress with detached groups |
+| --- | ---: | ---: | ---: |
+| Two consumers tracking eight homes over 16 rounds | 453,104 | 416,472 | 286,232 |
+| Two consumers advancing on two of the 16 rounds | 158,248 | 170,600 | 140,968 |
+| Two consumers tracking 64 distinct homes | 328,912–328,936 | 307,808 | 216,512 |
+
+WAL covers committed source, envelope and checkpoint work in dedicated databases, including
+the freshness writes. It excludes the HTTP and search engine paths. Dropping group summaries
+entirely reduced write volume further, but an uncached caught-up observation then visited more
+than 8,000 tuples at 4,096 homes. The repository's bound for that read is fewer than 512.
+The detached groups needed 195 tuples (196 with two dirty homes), against 129 and 130 on the
+reference. Warm full-query execution with two dirty homes was about 0.98 ms against 0.82 ms.
+This rules out an unconditional native scan and quantifies the read cost of isolating writers.
