@@ -114,3 +114,24 @@ seconds. Failed Details and Searches in this sample acquired zero normal permits
 figures include probe traffic and use a different cohort from k6. They identify the admission
 boundary and which work occupied it. They do not assign permit time to one SQL query. This run
 used the frozen service reference. It does not measure subsequent local dev changes.
+
+## Ordinary exposure reads under the same mixed load
+
+The registered repeat restored the same 7,271 Subjects and engine snapshot with the same worker and
+connection budgets. It applied the two service files from `afef4ff09b5` to the frozen reference.
+Both runs passed 144 original-title ranked preflights and 144 complete Detail digest checks. During
+these two windows k6 checked the complete Search order and current expected-hit evidence, Detail's
+Subject ID, and Book creation. Full Detail bodies were checked before load. The later workload in
+`40a6cc3261e` also checks the full anonymous Detail body on each request during scored acceptance.
+
+| Frozen service | Correct in window/s | Successful p95 in ms, Detail / Search / Create | Correct in window under 100 ms, Detail / Search / Create | 503 / 409 / late successes | Distinct durable load Books |
+| --- | ---: | --- | --- | --- | ---: |
+| Reference | 195.25 | 534 / 1,277 / 1,447 | 20/15,001 · 0/3,000 · 0/2,000 | 16,031 / 0 / 65 | 87 |
+| Ordinary exposure change | 188.95 | 599 / 1,421 / 1,365 | 35/15,001 · 0/3,000 · 0/2,000 | 16,157 / 1 / 64 | 96 |
+
+All 20,001 arrivals were dispatched and settled in each run, including drain. On the changed
+service one of four in-load visibility probes committed and became searchable after 2,340 ms.
+The other three failed to create. The reference had four failed probe creates. Sampled active
+generation backlog increased by 0.22/0.27 Books/s. Mean foreground PostgreSQL checkout/hold was
+0.126/21.754 ms and 0.116/22.158 ms, respectively. This pair shows no improvement in aggregate
+mixed service. The separately measured management-page improvement remains scoped to that route.
