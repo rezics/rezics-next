@@ -1,0 +1,86 @@
+# Indexing, relays and fanout
+
+[Runtime performance index](README.md) · [Search capability acceptance](../../goals/search.capabilities.md)
+
+## Ordinary publication: the resource budget cannot meet the target at observed cost
+
+In the registered diagnostic at 350 offered requests/s, 166 durable Book births were correlated with both index
+applications through drain. Subject held about 467 ms of grant time per birth; Discovery held about 297 ms.
+At the measured cost, nine grants exclusively for these two lanes imply `9 / 0.764 ≈ 11.8 births/s`. The target
+100 Books/s would require at most `9 / 100 = 90 ms` per birth combined, before reserving room for other work or
+variation. This is a conditional resource bound for this cohort, not a global capacity ceiling.
+
+| Stage                                          | Subject mean | Discovery mean |
+| ---------------------------------------------- | -----------: | -------------: |
+| Commit acknowledgment to first eligible scan   |     2,219 ms |       2,259 ms |
+| Eligible scan to grant                         |     1,980 ms |       1,995 ms |
+| Grant to native outbox intake and verification |        19 ms |          19 ms |
+| Index application through completion           |       428 ms |         257 ms |
+
+The scan/grant sample had 162 exact observations per generation; four births per generation were picked up
+beyond a captured head. Through-drain Discovery visibility p95 was 7.047 s. Do not add rows from different
+cohorts, tail statistics, or composite phase measurements as if they were an exact decomposition.
+
+The 166 births were spread over 163 homes. Replaying their actual timestamps shows no additional within-home
+combinations with up to 1 s of intentional dwell. A 3 s window saves two same-home starts and introduces about
+2,974 ms of mean hold. Another sample at 120/s had 158 births in 156 homes and no same-home merges even at 5 s.
+This does not rule out batching already-ready work with no dwell; it rejects delaying these cohorts to force it.
+
+## Two independent costs
+
+**Discovery can miss work that is ready.** In [relay scheduling](../../../services/kernel/src/events/relays.ts),
+the original iterator can remain marked pending after yielding its last home until dispatch obtains a spare
+grant. The discovery pass skips pending consumers, so saturation can delay rescanning an already exhausted
+inventory. Detached `9ce07e31935` passed five native consumer-lag tests (25 assertions) on the registered host.
+It removes the exhausted marker and avoids re-enqueuing active homes. This was not integrated at audit time:
+other scheduler work owns the same file. Correcting discovery does not eliminate real service demand.
+
+**A PostgreSQL session stays occupied during external visibility.**
+[Discovery writer](../../../services/kernel/src/search/account-discovery.ts) holds a connection and home/generation
+locks across target verification and an OpenSearch `refresh=wait_for` bulk operation. The
+[relay](../../../services/kernel/src/events/log.ts) advances its native position after the effect. For 165 distinct
+physical bulk-to-visible intervals covering the 166 traced births, this part alone consumed 96.2 ms of occupied
+session per birth. At unchanged wait cost, 100 births/s would occupy about 9.62 connections just waiting for that
+external stage. This time is included in grant occupancy where the two lifetimes overlap; do not add it twice.
+Even removing all of that observed Discovery wait only moves the optimistic grant model to about 13.5 births/s.
+The opportunity is to remove or overlap substantial other repeated work and separate resource ownership, not
+merely change refresh settings. An inspected working candidate set-batches intent/settlement SQL but retains
+the external wait boundary; it is not a dev result.
+
+A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 119.50 correct/s and lower backlog)
+but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for
+lower durable input rate and worse per-route service.
+
+## Large reverse dependencies
+
+[Discovery reverse credit lookup](../../../services/kernel/src/search/account-discovery.ts) paginates in 500s
+and gathers `D` dependent works in a map before [the indexer](../../../services/kernel/src/search/indexer.ts)
+updates `H` target homes in sequence for the original event. For one creator chunk, memory grows as `O(D)`,
+the scan needs roughly `floor(D/500)+1` page reads when pagination reaches an empty final page, and the native
+critical path includes the sum of affected-home latencies. This is not the ordinary Book bottleneck.
+`077e6cf15b2` already removed quadratic list copying during home grouping; `4623c145028` rejects incomplete
+reverse search results before acknowledging an event. Those fixes do not remove the remaining linear and
+serial costs.
+
+For large fanout, consider a durable paginated obligation journal with bounded, independent home drain and a
+completion barrier for externally claimed currentness. Separate normal online work and rebuild/replay budgets
+without losing a path for catch-up. Prove no skipped dependency, bounded memory/fanout, duplicate page/replay
+handling and correct handling of a changing source version.
+
+## External precedents and smallest proof
+
+- [OpenSearch Bulk API](https://docs.opensearch.org/latest/api-reference/document-apis/bulk/) batches transport
+  but reports each result individually. Bulk success does not allow advancing every home after a partial failure.
+- [Kafka design: delivery and external output](https://kafka.apache.org/22/design/design/) separates consumed
+  position from side effects; an external store needs its own protocol for replay and completion.
+- [Google Percolator](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/)
+  uses small independent incremental mutations to reduce index age, a useful model for partition ownership rather
+  than waiting globally for a big batch. [Amazon's backlog guidance](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/)
+  motivates separate service classes, queue age and backpressure.
+
+Start with two already-ready homes under equal caps. Co-issue only compatible physical work or park external
+waiting behind a durable fenced obligation. Keep target generation, exact receipts, per-home source version
+and erasure custody; do not drop locks before proving equivalent fencing. Inject one failed bulk item, a crash
+after one external effect before checkpoint, generation rotation and concurrent hide/erasure. Require exact
+replay and no early acknowledgment or stale public disclosure. Then compare grant-time, PostgreSQL session-time,
+effect rate and visibility. Promote only on that proof and a matched mixed workload.

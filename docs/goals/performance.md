@@ -43,6 +43,8 @@ Performance owns `services/kernel/test/support/growth*`, growth suites under mod
 and cross-owner receiving. Kernel Library domain composition (contract, core, application, native/foreign adapters
 and `composition/library.ts`) is the Collection Source/member/publication and Entry/progress admission unit; layer
 ownership and counters live in [Library](../../services/kernel/src/library/README.md#module-layers-and-measured-boundary).
+The [runtime performance investigation](../development/performance/README.md) records current cross-module
+mechanisms, measured and rejected candidates, external precedents and the next falsifiable checks.
 [Kernel performance](../../services/kernel/performance-contract.md) owns shared harness
 and native evidence rules; [Library performance](../../services/kernel/src/library/performance-contract.md) owns
 Collection derivations and custody. [Work](../../services/kernel/src/work/README.md#selected-execution-producer)

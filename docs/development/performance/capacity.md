@@ -1,0 +1,51 @@
+# Capacity and measurement
+
+[Runtime performance index](README.md) · [Acceptance workload](../../goals/performance.md#acceptance)
+
+## Model
+
+For each resource, compute demand separately: `required occupancy = sum(arrival rate × mean resource seconds per useful operation)`.
+Compare CPU-seconds with reserved cores, foreground permit-seconds with admission slots, database session-seconds
+with the usable pool, and index grant-seconds with the worker budget. Never add these demands to each other.
+For a complete resource budget include the cost of rejected, retried and background work. A near-zero database
+checkout wait does not rule out exhaustion of the upstream request permits, and an occupied database connection
+does not necessarily consume CPU. Latency critical path is the longest dependency path, not the sum of parallel
+spans. Rate stability additionally requires the index service rate to cover durable arrival rate: over a comparable
+interval, backlog growth is arrivals minus completions. Report oldest age and visibility, not just queue length.
+
+| Historical observation                                                                                                           | Conditional implication, not a current ceiling                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registered low-load foreground CPU cost: 14.3 / 138.5 / 52.0 ms per correct Detail / Search / Create.                            | Target 750 / 150 / 100 per second: `10.73 + 20.78 + 5.20 ≈ 36.7` cores before background, on a 12-CPU test budget. Search is 15% of target requests but about 57% of extrapolated foreground CPU. |
+| Separate low-loss foreground permit samples: 20.57 / 208.25 / 111.49 ms per useful operation.                                    | Same target implies about 57.8 occupied permits against 32. Different resource and cohort than the CPU estimate.                                                                                  |
+| In one high Search-only baseline: 31.84/32 mean occupied request permits, 0.063 ms PostgreSQL checkout, 352 ms mean permit hold. | Removing checkout wait alone cannot materially fix that run. Reduce work under the permit before raising it.                                                                                      |
+| Registered 350/s staged-list mixed pair: 168.10 → 226.90 correct/s; active-index backlog growth 3.87 → 8.91 Books/s.             | Faster foreground admits more durable work. A bigger backlog can coexist with faster requests. This pair does not pass capacity/freshness acceptance.                                             |
+
+Two checks kept the roadmap from chasing false wins. On a separate 350/s matched pair, an experimental
+versioned Global selector improved foreground from 173.15 to 211.30 correct/s, while index backlog growth
+increased from 5.14 to 8.93 Books/s. A trial of two named prepared statements against the staged-list source
+instead moved 226.90 to 222.05 correct/s and missed the joint route gate. Neither is a whole-system fix;
+keep the control and judge the same foreground and index outcomes together.
+
+Use these for prioritization, not as a hardware sizing promise or a comparison across different load windows.
+Repeat the component cost calculation on current integrated source. Include error-path counts; do not use the
+latency distribution of only successful requests to hide timeouts and rejections.
+
+## Acceptance recipe
+
+- Freeze source revision, schema, serving index generation, fixture IDs and permissions, worker configuration,
+  offered traffic and physical caps. Describe differences and exclude readiness/setup failures from A/B scoring.
+- Foreground: capture ordered full results, facets/count confidence, continuations, denials, retries, scheduled and
+  actual requests, route p95/p99, CPU/permit/transaction time and all wrong, late or failed results.
+- Background: capture durable create rate, apply/checkpoint rate, backlog slope and age, and write-to-public
+  visibility. Do not conflate source commit, indexing acknowledgment and searchable visibility.
+- Use a short paired run, reverse order if cache or thermal effects could dominate, then the existing fixed-arrival
+  mixed acceptance. For targeted growth proofs vary relevant input size and unrelated data independently.
+- Traces should correlate the same request or event through asynchronous boundaries. Split queue wait, grant hold,
+  SQL execution, lock wait, COMMIT, bulk dispatch and verified visibility. Use interval union for overlapping spans.
+  Keep a control that must fail when the claimed fix is removed.
+
+[Google SRE: Handling Overload](https://sre.google/sre-book/handling-overload/) explains why raw QPS is a poor
+resource proxy and why work classes and bounded rejection matter. [Dapper](https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/)
+is the model for sampled cross-boundary tracing. [The Tail at Scale](https://research.google/pubs/the-tail-at-scale/)
+explains why growing fanout magnifies tail exposure. These practices support measurement and bounded admission;
+they do not justify hedging saturated work or serving unauthorized stale data.

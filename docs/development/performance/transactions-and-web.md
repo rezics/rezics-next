@@ -1,0 +1,60 @@
+# Transactions and Web critical paths
+
+[Runtime performance index](README.md) · [Capacity and measurement](capacity.md)
+
+## Create: long, shared exclusive sections
+
+- **Source-proved:** [identity birth gate](../../../services/kernel/src/command/gate.ts) locks the identity namespace
+  stripe `home % 64`. The waiting path can acquire a session lock, prepare fresh authority while holding it,
+  and transfer it into a transaction lock. Different homes can share a stripe, and the transaction holds the lock
+  through completion. At a stripe the offered lock occupancy is approximately `arrival rate × mean hold time`;
+  also inspect skew, tail hold times and complete retries. 64 stripes do not imply 64 independent hot objects.
+- **Measured:** All 12 sampled HTTP-to-HTTP heavyweight blocker pairs in one mixed sample mapped to the identity
+  birth gate. That sample did not establish a false collision for every pair or the share of all wait time.
+  A separate registered 100/s Create window recorded 1,562 serialization failures across attempts including retries
+  and 1,902 durable commits. Attempts and unique grants or commits are different units.
+- **Measured separately:** In 12 sequential Book creates, deferred-constraint checking wrote 15 erasure sources,
+  15 erasure locators and one provenance row per command; its median WAL insertion delta was 23,508 bytes and
+  measured phase time 3.40 ms on a tmpfs-backed fixture. This quantifies work under the lock, not disk commit time
+  or proof that those records are redundant.
+- **Already fixed in part:** `00af5958bac` coalesces same-writer title-home invalidations. In paired 12-create
+  components, relevant WAL records fell 21 → 3 and record bytes 1,323 → 222 at the median. This is not a mixed
+  throughput or commit-latency measurement.
+
+First compare independent creations in the same home, different homes sharing a stripe, and different stripes.
+Capture key identity, acquisition-to-commit time, retry causes, WAL, and correct durable outcomes. Narrow the lock
+scope or protected work only after proving global namespace identity uniqueness, deduplication, late authority,
+erasure and uncertain-commit replay. Keep transactional provenance and outbox atomic with native state. Do not
+lower isolation, remove constraints, or weaken durable commit based on a throughput sample.
+
+[PostgreSQL explicit locking](https://www.postgresql.org/docs/18/explicit-locking.html) documents advisory
+lock scope. Its [serialization retry guidance](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html)
+requires retrying the whole decision-producing transaction, not merely rerunning one SQL statement.
+
+## A read path with synchronous write boundaries
+
+Retained Home Discovery uses opening and closing durable work. In 11 warm labelled traces the two synchronous
+write COMMIT phases each had a median of 7.04 ms; checks before commit were around 0.10/0.09 ms. In a separate
+44-trace cohort, the 762 ms slowest example spent 685.8 ms at its first write COMMIT. This is a tail exemplar.
+Neither sample proves underlying disk latency, average site latency or the share caused by that particular commit
+in other routes. It does show why optimizing permission CPU alone can miss this path's bottleneck.
+
+Compare an immutable read lease or one durable boundary only if it proves the same membership, cursor, stale
+rejection, expiry and crash/replay. Measure durable boundaries, phase histogram, and full externally visible
+results. [Spanner's read-only snapshot design](https://research.google/pubs/spanner-googles-globally-distributed-database-2/)
+illustrates the benefit of separating reads from write coordination, not a recommendation to clone Spanner or
+disable WAL.
+
+## Sequential Web requests
+
+The committed [Subject route](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) can sequence four
+client to BFF calls on a cold subview: reader identity, canonical view, admitted page, then type frame. A warm
+frame, a branch that omits a step, or server rendering can change the number. Another working candidate already
+avoids the first call for unscoped public views; do not count that as a new result. The Community view has a
+separate page-to-frame dependency. A low SQL duration cannot remove these network boundaries.
+
+Measure cold and warm navigation at fixed RTT, identify when content is actionable, and count serial requests.
+Return reusable public type-frame data with the admitted read, or start it early only when the type and version
+are already known public inputs. Verify redirects, shell, visible page, authorization and revocations on the
+real navigation. [Meta Relay's render-as-you-fetch guidance](https://relay.dev/docs/next/guided-tour/rendering/queries/)
+moves independent queries off the render waterfall; it does not make dependent authority reads safe to guess.

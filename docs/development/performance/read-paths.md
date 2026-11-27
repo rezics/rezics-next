@@ -1,0 +1,77 @@
+# Search, authorization and read paths
+
+[Runtime performance index](README.md) · [Search capability acceptance](../../goals/search.capabilities.md)
+
+## Access cost: evidence against a blanket redesign
+
+| Evidence                                                                                                                                                                                                                                           | What it establishes                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 12 successful low-load title traces: median 88.5 PostgreSQL commands, 14 named clock/formula permission calls, 2.78 ms summed in those named spans, 63.68 ms full HTTP. Small 1- or 3-hit cases had 14 named calls; 11 hits had 16.                | These named calls did not dominate this traced cohort or scale one-for-one with hits. This excludes other policy-dependent work and does not attribute loaded latency. |
+| Independent 72-request low-load medians: anonymous Detail 23 SQL, 3 named permission calls, 0.62 ms summed named spans, 8.40 ms HTTP; Discovery 87 SQL, 14 named permission calls, 2.59 ms, 43.63 ms HTTP.                                         | Point and list paths have different costs. Do not divide medians to claim a causal percentage.                                                                         |
+| A request-local policy graph candidate preserved 672 decisions. Four isolated arms for 80 rounds took 948/661/585/902 ms (control/candidate/candidate/control); registered 350/s mixed 222.40 → 193.55 correct/s; 150/s Search-only 83.60 → 76.35. | The candidate was rejected. Faster evaluation does not establish lower end-to-end cost.                                                                                |
+| Anonymous Home exact batching: 2,952 → 144 policy evaluations over 36 reads with equal payloads, no repeatable HTTP improvement.                                                                                                                   | Policy call count alone is not an acceptance metric.                                                                                                                   |
+| Committed staged list presentation `c9355017c89`: 72 identical full ranked results and continuation presence, SQL 12,151 → 6,537; p95 91.01 → 57.95 ms in the paired sequential test.                                                              | Reusing exact shared presentation evidence is useful. The mixed/freshness outcome still needs its own gate.                                                            |
+
+## Source-level mechanisms
+
+**Repeated presentation and proof.** [Discovery currentness](../../../services/kernel/src/search/discovery-current.ts)
+already batches summaries. The staged list change shares preparation and closing evidence; it does not remove all
+repeated reads. A guarded intrinsic path in the inspected working candidate reads the terms and complete summaries
+again at closing. This candidate is not a committed baseline. Use terms, presentation, policy dependencies, identity
+mappings and authoritative revisions from an opening read, then close against compact exact evidence where the
+owner can prove completeness. Fall back to the full owner read otherwise.
+
+A separate committed cross-home metadata read (`5d6ed07532d`) reduced 505 SQL statements to five for an
+equal ordered 101-home response in one owned snapshot. On 72 ordinary Details, commands fell only 1,872 →
+1,800 and p95 did not improve (18.08 → 20.26 ms). Batch the proven hot shape; do not extrapolate its large
+cross-home win to point reads.
+
+**False restarts on broad signals.** A committed Discovery path compares partition position before comparing the
+matched subjects. A write to any selected home can invalidate proof even when no relevant data changed. If
+independent unrelated writes arrive as Poisson processes with rates `λ_i`, a proof window of duration `Δ` sees
+no such write with probability `exp(-Δ × sum(λ_i))`. This is an explanatory model, not a measured restart rate.
+`373cd93ad8a` already closes one Detail case using a bounded link-neutral suffix; relevant pending changes still
+refuse the read. Prefer exact owner revisions, including negative dependencies, or a bounded verified event slice.
+Checking returned IDs alone gives no proof of new eligible candidates, ordering, NOT, facets, or lookahead.
+
+**Relationship fanout.** [Character/person projection](../../../services/kernel/src/search/character-person.ts)
+reads implicated source homes in sequence and revisits them after matching. Invoking it per accepted person can
+produce up to `2 × K × H` awaited home reads for `K` results with `H` homes each in one 256-key group, before other
+relation checks. The shape is reachable; this is not a measured cause of simple-title latency. Group unique
+`(home, key, authority snapshot)` dependencies across the page while retaining edge provenance and per-result
+qualifiers. For homogeneous acceptance fraction `p`, returning `K` visible matches needs about `K/p` raw
+candidates on average; safe predicate pushdown can reduce that input cost. Never expose withheld hits through
+counts or pagination.
+
+**Realm and Reader.** [Space read](../../../services/kernel/src/community/space-read.ts) reads and authorizes
+a Space before and after a separately authorized Realm check. A closing owner-version check can avoid the second
+full Space payload only if it preserves Realm bans, lifecycle, authority and the deadline.
+[Reader native mapper](../../../apps/web/src/books/reader/native-mapper.ts) takes `7+d` catalogue calls on a
+successful same-release chapter with `d` parent nodes: opening and closing revision pairs, body, two neighbors and
+`d` serial parent requests. The idealized network depth is `4+max(d,1)`. A bounded owner-side breadcrumb read can
+make the network traversal one operation without making examined work constant. Preserve per-node visibility,
+order, fixed release, depth, cycles and the terminal currentness check.
+
+## Industry designs and limits
+
+- [Google Zanzibar §§2–3](https://www.usenix.org/system/files/atc19-pang.pdf): batch relation reads, deduplicate
+  simultaneous work, reuse intermediate results, and use specialized set indexes for deep/wide groups. A token
+  sets a causal freshness lower bound. It does not by itself guarantee a newer revocation made by another actor
+  is visible to someone presenting an older token.
+- [Meta Unicorn §8](https://www.vldb.org/pvldb/vol6/p1150-curtiss.pdf): return lineage identifying the edges
+  that support a match; a privacy authority verifies a sufficient visible path. End-node authorization does not
+  prove the edges. This suggests carrying exact Realm/credit/spoiler dependencies, not trusting the search
+  index as final authority or inheriting Unicorn's semantics for counts and pagination.
+- [AWS Cedar level validation](https://docs.cedarpolicy.com/policies/level-validation.html): bound dereference
+  levels to select sufficient policy inputs, with freshness and physical input retrieval remaining caller concerns.
+- [Meta FlightTracker](https://www.usenix.org/conference/osdi20/presentation/shi): session tickets can preserve
+  read-your-writes through caches and cross-shard projections. They do not replace authoritative Access checks.
+
+## First proof
+
+Use a frozen candidate with two principals and shared cross-home dependencies. Compare ordered full payloads,
+withheld lookahead, counts/facets and cursor presence, not just IDs. Race unrelated same-home writes against a
+relevant hide, deletion, role change, redirect, expiry and a previously absent candidate becoming eligible.
+Require an unchanged page for the irrelevant case and the existing correct refusal or recomputation for the
+relevant case. Count touched keys, commands, remote round trips and foreground permit-time on the exercised branch;
+report fallback cohorts separately.
