@@ -166,3 +166,38 @@ The table includes the first request to each process. Excluding those first requ
 per arm and p95 79.84 and 35.61 ms respectively. Native regressions also covered 100 sparse original
 IDs, a later visibility change and a collection mutation during projection. The mixed workload has
 no Collection list requests.
+
+## Ranked candidate homes and lexical evidence in the same statement
+
+Candidate `75cc1c01b4f` on `codex/search-candidate-source-roundtrips` reads the original home,
+Subject, term heads, active release digest and presence of selected statements together. The query uses
+the requested routed keys and returns a home witness for absent Subjects. Positive selected statements
+still require their native source, release, lifecycle and disclosure checks. The separate closing
+observation is retained. A concurrent native home move was admitted during the opening read. The
+snapshot returned its original state and the next read refused the moved home. The terms-only regression
+passed on the candidate and failed on the reference when it counted more than one data statement.
+
+Both readers returned identical results for 144 ordinary title searches (the 72 inputs repeated) and
+12 catalogue pages with 6, 20 and 50 requested results. Total title SQL commands fell from 14,417
+to 12,761 and title p95 from 61.56 to 55.15 ms. The small 12-page sample included a first request to
+each process and its p95 rose from 399.41 to 874.42 ms. A separate 54-pair catalogue sample with
+fresh processes matched every response and had p95 of 157.21 and 127.68 ms respectively.
+
+A 20-second open-loop comparison restored the same 7,271-Subject native and search snapshots on
+registered host A for each arm, with four HTTP processes, the ordinary Worker, synchronous durability
+and 350 scheduled arrivals/s. Each arm sent 7,001 requests, matched 144 ordered signed/anonymous
+preflights and 144 complete Detail digests, and returned zero wrong results. Success p95 excludes
+errors. The in-budget counts include every offered slot in their denominators.
+
+| Source | Correct/s, Detail / Search / Create | Successful p95 in ms, Detail / Search / Create | Correct in <100 ms, Detail / Search / Create | 503 / 409 / late success | Durable unique creates |
+| --- | --- | --- | --- | --- | ---: |
+| Separate reads | 134.95 / 14.65 / 9.85 | 540 / 1,264 / 1,508 | 67/5,251 · 0/1,050 · 0/700 | 3,748 / 2 / 62 | 208 |
+| Combined read | 135.45 / 16.45 / 9.90 | 576 / 1,178 / 1,576 | 103/5,251 · 0/1,050 · 0/700 | 3,701 / 0 / 64 | 206 |
+
+Sampled Book births/settlements per second were 10.12/6.73 and 10.38/6.61. The active index backlog
+grew by 3.39 and 3.78 Books/s. The reference observed two in-load visibility probes (maximum 5,393 ms)
+and one failed probe creation. The candidate observed one (6,819 ms) and two failed probe creations.
+Mean HTTP database checkout/hold was 0.139/19.862 and 0.118/18.876 ms. Mean Worker checkout/hold was
+8.544/11.860 and 9.386/12.088 ms. WAL was 3.61 and 3.69 MiB/s. The trial reduced foreground Search
+service time, while Detail and Create p95 and the sampled index backlog rose. The combined reader
+remains on its candidate branch.

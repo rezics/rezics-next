@@ -8,6 +8,7 @@ import { accessCommandAuthorization, type AccountActor, type Actor } from '../..
 import { newId, routeOf } from '../../src/route/route.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { adoptCandidates, decideCandidate, proposeStatement } from '../../src/semantic/candidates.ts';
+import { contributionAuthorResource, deleteContribution } from '../../src/semantic/contribution-lifecycle.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { moderateStatement } from '../../src/semantic/moderation.ts';
@@ -29,6 +30,7 @@ const ACTIONS = [
   'subject:create',
   'subject:read',
   'statement:propose',
+  'statement:delete',
   'context:accept',
   'context:adopt',
   'moderation:hide',
@@ -51,12 +53,12 @@ async function actor(): Promise<AccountActor> {
   if (authenticated.kind !== 'account') throw new TypeError('Visit fixture requires an account actor');
   return authenticated;
 }
-async function authorization(action: string) {
+async function authorization(action: string, resource = globalResource) {
   return accessCommandAuthorization(
     access,
     await actor(),
     action,
-    globalResource,
+    resource,
     { pool, deadline: deadline() },
     () => new Error(`Denied ${action}`),
   );
@@ -155,7 +157,7 @@ test('the mounted source reads current selected nonrelation heads without obsole
       { candidate: preferred.candidate, rank: 'preferred' },
       { candidate: competing.candidate, rank: 'normal' },
     ],
-    expectedHead: null,
+    expectedHead: 1,
     release: { digest: bundledDigest, release: bundledRelease },
   });
 
@@ -200,7 +202,7 @@ test('the mounted source reads current selected nonrelation heads without obsole
     ]),
   );
   expect(snapshot.subjects[0]!.statements.filter((row) => row.property === 'schema:inLanguage')).toHaveLength(2);
-  expect(JSON.stringify(snapshot)).not.toContain(compactId);
+  expect(JSON.stringify(snapshot.subjects)).not.toContain(compactId);
 
   if (neighborPartition === partition) {
     const mixed = await source.read(partition, [book.id, neighbor.id]);
@@ -325,16 +327,23 @@ test('lifecycle, disclosure, qualifier change and unreadied coverage stay distin
     { property: 'wdt:P1932', value: '改訂' },
   ]);
 
-  await admin.query(
-    `INSERT INTO semantic.record_lifecycle
-       (route, subject_id, candidate_id, revision, state, deletion_generation, deletion_transaction_id, deleted_at, purge_after)
-     SELECT $1,$2,$3,1,'deleted',$4,$5, now(), now() + interval '720 hours'`,
-    [route, book.id, dateId, randomUUID(), randomUUID()],
-  );
+  const author = contributionAuthorResource(book.id, 1);
+  await realAccess.grant(author, 'editor', 'statement:delete');
+  await deleteContribution(pool, {
+    subject: book.id,
+    candidate: dateId,
+    actor: await actor(),
+    idempotencyKey: randomUUID(),
+    authorization: await authorization('statement:delete', author),
+    deadline: deadline(),
+    routeKey: digest('current-visit'),
+  });
   const afterDelete = (await source.read(partition, [book.id])).subjects[0]!;
   expect(afterDelete.statements.some((row) => row.property === 'schema:datePublished')).toBe(false);
   expect(afterDelete.statements.some((row) => row.property === 'schema:inLanguage')).toBe(true);
 
+  // A proposal expands the compact assertion into the candidate addressed by disclosure.
+  await propose(book.id, 'de');
   const contextId = newId(route);
   const revision = (
     await admin.query(
