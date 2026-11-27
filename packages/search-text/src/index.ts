@@ -109,6 +109,21 @@ class Parser {
     return this.take();
   }
 
+  literal(): TextNode {
+    const children: TextNode[] = [];
+    this.skipWhitespace();
+    while (this.peek()) {
+      const start = this.offset;
+      if (children.length === TEXT_LIMITS.leaves) this.fail('leaf_limit', start);
+      let value = '';
+      while (this.peek() && !whitespace.test(this.peek())) value += this.take();
+      children.push({ kind: 'term', value });
+      this.skipWhitespace();
+    }
+    if (!children.length) this.fail('expected_operand');
+    return combine('and', children);
+  }
+
   parse(): TextNode {
     const node = this.disjunction(0);
     if (this.peek()) this.fail('unexpected_close');
@@ -195,6 +210,104 @@ export function parseText(input: string): TextNode {
   return new Parser(input).parse();
 }
 
+/** Ordinary API strings are words. All punctuation is data. */
+export function literalText(input: string): TextNode {
+  return new Parser(input).literal();
+}
+
+export type SearchText = string | TextNode;
+
+const precedence = { term: 4, phrase: 4, not: 3, and: 2, or: 1 } as const;
+
+/** Reopen the same expression in the shorthand editor, including literal operator characters. */
+export function formatText(node: TextNode, parent?: TextNode['kind']): string {
+  let value: string;
+  switch (node.kind) {
+    case 'term':
+      value = node.value.replace(/[\\"|()]/g, '\\$&').replace(/^-/, '\\-');
+      break;
+    case 'phrase':
+      value = '"' + node.value.replace(/[\\"]/g, '\\$&') + '"';
+      break;
+    case 'not':
+      value = '-' + formatText(node.child, 'not');
+      break;
+    case 'and':
+    case 'or':
+      value = node.children.map((child) => formatText(child, node.kind)).join(node.kind === 'and' ? ' ' : '|');
+      break;
+  }
+  return parent && (precedence[node.kind] < precedence[parent] || (parent === 'not' && node.kind === 'not'))
+    ? '(' + value + ')'
+    : value;
+}
+
+/** Validate and own structured operands directly, within the same work bounds as interactive input. */
+export function readTextExpression(input: unknown): TextNode | undefined {
+  let leaves = 0;
+  let nodes = 0;
+  let bytes = 0;
+  const encoder = new TextEncoder();
+  function visit(value: unknown, parent?: TextNode['kind'], depth = 0): TextNode | undefined {
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      ++nodes > 3 * TEXT_LIMITS.leaves ||
+      Array.isArray(value) ||
+      Object.keys(value).length !== 2 ||
+      !('kind' in value)
+    )
+      return;
+    const kind = value.kind;
+    if (kind !== 'term' && kind !== 'phrase' && kind !== 'not' && kind !== 'and' && kind !== 'or') return;
+    if (parent && (precedence[kind] < precedence[parent] || (kind === 'not' && parent === 'not'))) depth++;
+    if (depth > TEXT_LIMITS.depth) return;
+    if (kind === 'term' || kind === 'phrase') {
+      if (
+        !('value' in value) ||
+        typeof value.value !== 'string' ||
+        !value.value ||
+        value.value.length > TEXT_LIMITS.bytes ||
+        ++leaves > TEXT_LIMITS.leaves ||
+        (bytes += encoder.encode(value.value).length) > TEXT_LIMITS.bytes
+      )
+        return;
+      if (kind === 'term' && whitespace.test(value.value)) return;
+      if (kind === 'phrase') {
+        let tokens = 0;
+        let previousRun = false;
+        for (const character of value.value) {
+          const single = cjk.test(character);
+          const run = !single && letterOrDigit.test(character);
+          if ((single || (run && !previousRun)) && ++tokens > TEXT_LIMITS.phraseTokens) return;
+          previousRun = run;
+        }
+      }
+      return { kind, value: value.value };
+    }
+    if (kind === 'not') {
+      if (!('child' in value)) return;
+      const child = visit(value.child, kind, depth);
+      return child && { kind, child };
+    }
+    if (
+      !('children' in value) ||
+      !Array.isArray(value.children) ||
+      value.children.length < 2 ||
+      value.children.length > TEXT_LIMITS.leaves
+    )
+      return;
+    const children: TextNode[] = [];
+    for (const item of value.children) {
+      const child = visit(item, kind, depth);
+      if (!child) return;
+      children.push(child);
+    }
+    return combine(kind, children);
+  }
+  return visit(input);
+}
+
 export function positiveText(node: TextNode): boolean {
   switch (node.kind) {
     case 'term':
@@ -210,9 +323,10 @@ export function positiveText(node: TextNode): boolean {
 }
 
 /** The same parser supplies local deliberate-submit feedback and native admission. */
-export function diagnoseText(input: string): TextDiagnostic | undefined {
+export function diagnoseText(input: string, mode: 'advanced' | 'literal' = 'advanced'): TextDiagnostic | undefined {
   try {
-    parseText(input);
+    if (mode === 'advanced') parseText(input);
+    else literalText(input);
   } catch (error) {
     if (error instanceof TextSyntaxError) return error.diagnostic;
     throw error;

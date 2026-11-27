@@ -1,8 +1,8 @@
 # @rezics/search-text
 
-Pure parser for one Search text query. It builds a `term`, `phrase`, `not`, `and` and `or` tree and reports a closed syntax diagnostic. It has no effectful dependencies. A result of these functions does not authorize an API call or complete a business operation.
+Pure helpers for literal text, structured search operands and the Web shorthand editor. It builds a `term`, `phrase`, `not`, `and` and `or` tree and reports a closed syntax diagnostic. It has no effectful dependencies. A result of these functions does not authorize an API call or complete a business operation.
 
-Search owns this grammar and its product policy, including native compilation, wire admission and editor repair. See [Rejected text query repair](../../services/kernel/src/search/text-query-repair.md) in the [Search](../../services/kernel/src/search/README.md) module.
+Search owns the operand model and its limits. Web owns shorthand entry and Kernel validates the resulting operands. See [Rejected text query repair](../../services/kernel/src/search/text-query-repair.md) in the [Search](../../services/kernel/src/search/README.md) module.
 
 ## Public entry
 
@@ -32,7 +32,15 @@ A phrase token is one Han, Hiragana, Katakana or Hangul code point, or one conti
 
 `TEXT_DIAGNOSTIC_REASONS` is the closed list `expected_operand`, `unexpected_close`, `unclosed_group`, `unclosed_phrase`, `unsupported_escape`, `empty_phrase`, `negated_operand`, `byte_limit`, `depth_limit`, `leaf_limit`, `phrase_token_limit`. `TextDiagnosticReason` is that union.
 
-## Parse
+## Search input
+
+A string in a Search or facet request contains literal words separated by Unicode whitespace. Quotes, backslashes, parentheses, pipes and hyphens are normal text. The installed analyzer determines which tokens match each word. Literal text retains the 512-byte and 64-word budgets. The API also admits a structured `TextNode` in the same `text` field. Structured operands undergo shape, nesting, leaf, phrase-token and aggregate text-byte validation before native compilation and authorization.
+
+Web enables shorthand through the explicit search-operators control. A Web URL with `syntax=advanced` carries the editor input in `q`. The Web search application converts it into the same tree sent to results and facets. The editor shows the effective Boolean conditions and diagnoses malformed shorthand before sending a query. An ordinary title can be pasted without escaping punctuation.
+
+`literalText` reads ordinary words, `readTextExpression` validates and owns a structured operand, and `formatText` produces shorthand for an admitted expression. Only the editor calls `parseText` on user-supplied shorthand.
+
+## Shorthand parser
 
 ```ts
 parseText(input: string): TextNode
@@ -56,7 +64,7 @@ Same-kind `and` and `or` nodes are flattened, and a one-child combination is ret
 ## Diagnostics
 
 ```ts
-diagnoseText(input: string): TextDiagnostic | undefined
+diagnoseText(input: string, mode?: 'advanced' | 'literal'): TextDiagnostic | undefined
 readTextDiagnostic(value: unknown): TextDiagnostic | undefined
 textSyntaxProblem(error: TextSyntaxError): {
   errors: [{ pointer: '/text'; code: 'unsupported' | 'out_of_range' }];
@@ -64,7 +72,7 @@ textSyntaxProblem(error: TextSyntaxError): {
 }
 ```
 
-`diagnoseText` returns `undefined` when `parseText` succeeds. It returns the diagnostic of a `TextSyntaxError` and rethrows any other error.
+`diagnoseText` returns `undefined` when the selected input mode succeeds. The default mode is advanced. It returns the diagnostic of a `TextSyntaxError` and rethrows any other error.
 
 `TextDiagnostic` carries `reason`, `unit: 'utf16'`, `start`, `end`, `codePointStart`, `codePointEnd` and `byteOffset`. `start` and `end` are zero-based UTF-16 boundaries for a textarea selection, with `start` inclusive and `end` exclusive. The code-point fields are that same span in Unicode code points. `byteOffset` is the UTF-8 length before `start`. Each scale stays in its own fields.
 
