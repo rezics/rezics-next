@@ -26,7 +26,12 @@ direct links for editing standards and reading order. World includes entity cate
 Series includes franchise and adaptation links; some apparent third-level entries are actually indented
 second-level lines. Media formats include novels, manga, anime, music, games and audio. Maintenance
 links lead to help, terminology, templates, plans, a sandbox and review-needed categories. This confirms
-the live site's authored navigation structure, not its private PHP or Cockpit source. For Rezics, the
+the live site's authored navigation structure, not its private PHP or Cockpit source. The anonymous
+[Action API](https://toaru.huijiwiki.com/api.php?action=query&prop=revisions&titles=MediaWiki%3ASubnav&rvprop=ids%7Ctimestamp%7Ccontent&rvslots=main&formatversion=2&format=json)
+returned revision 135389, with six first-level entries, 44 second-level entries and no authored third
+level. Separate siteinfo reported MediaWiki 1.38.4 and the site prefix. The 44 links illustrate why a
+future navigational tree is not identical to the current 16 configured-document routes: several leaves
+resolve to existing categories, series, media or reference pages, not newly authored Zone pages. For Rezics, the
 requirements are explicitly typed grouping, labels distinct from destinations, and reader/contributor paths
 within the same scope. Do not benchmark its indentation or inline HTML as architecture to copy. The homepage links a real
 [news data table](https://toaru.huijiwiki.com/wiki/Data:News.tabx). Its visible instructions describe a dated
