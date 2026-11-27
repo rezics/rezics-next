@@ -202,6 +202,23 @@ Mean HTTP database checkout/hold was 0.139/19.862 and 0.118/18.876 ms. Mean Work
 service time, while Detail and Create p95 and the sampled index backlog rose. The combined reader
 remains on its candidate branch.
 
+### Reusing lexical evidence for the closing anchor
+
+An isolated HTTP comparison removed the intermediate Subject anchor query on the branch whose
+closing lexical observation already reads every nominated Subject and home. It retained the separate
+summary authorization, release observation and whole-query closing check. Two alternating passes
+used all 72 unchanged titles and six catalogue pages of widths 6, 20 and 50. All 156 pairs agreed on
+ordered hit payloads and continuation presence. The title checks also required the expected Subject
+and match evidence. These checks cover stable inputs, without concurrent revocation or mixed writes.
+
+| Input per arm | Subject anchor/term statements, reference / candidate | All PostgreSQL commands | HTTP p95 in ms |
+| --- | ---: | ---: | ---: |
+| 144 original titles | 432 / 288 | 12,905 / 12,473 | 50.55 / 54.84 |
+| 12 catalogue pages | 24 / 24 | 1,127 / 1,128 | 344.91 / 591.34 |
+
+The combined p95 moved from 104.57 to 86.03 ms even though both individual cohorts had higher
+p95. The per-route results stopped promotion before a mixed-capacity run.
+
 ## Temporal exposure reads
 
 Ordinary gated requests check the opening at their request time in one standalone read. Metered requests and reads with a native time witness still acquire the partition evidence and opening in the same repeatable-read transaction. The exposure management API now seeks all selected groups in that snapshot. It checks the management grant and action advice both before and after the read.
