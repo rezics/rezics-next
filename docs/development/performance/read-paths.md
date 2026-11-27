@@ -26,6 +26,15 @@ equal ordered 101-home response in one owned snapshot. On 72 ordinary Details, c
 1,800 and p95 did not improve (18.08 → 20.26 ms). Batch the proven hot shape; do not extrapolate its large
 cross-home win to point reads.
 
+**Related-item projection.** `8c8813e6349` replaces repeated linear searches for an already checked related
+target with lookups in the request-local map. A persisted 1/4/8/16-work growth fixture counted 1/10/36/136
+visited keys before and 1/4/8/16 lookups after; returned facts and labels matched (123 assertions), and
+three native suites passed 20 tests / 543 assertions. This changes the lookup term from quadratic on that
+shape to linear in the number of facts and mapped inputs; it does not eliminate other projection costs.
+The ordinary 72-title HTTP corpus did not exercise these generic related-item lookups, so it cannot measure
+the change's throughput impact. A separate summary-proof candidate cut native summary statements 144 → 72
+for the same title corpus but moved full HTTP p95 from 65.17 to 67.39 ms; it was not promoted.
+
 **False restarts on broad signals.** A committed Discovery path compares partition position before comparing the
 matched subjects. A write to any selected home can invalidate proof even when no relevant data changed. If
 independent unrelated writes arrive as Poisson processes with rates `λ_i`, a proof window of duration `Δ` sees

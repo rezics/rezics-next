@@ -51,6 +51,13 @@ A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 1
 but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for
 lower durable input rate and worse per-route service.
 
+A separate candidate combined four native source reads within one index home. Both registered arms matched
+144 ranked preflights, 144 full detail responses and dedicated source snapshots. At 350 offered/s correct
+foreground increased 183.10 → 193.60/s, native sampled arrivals 12.32 → 14.21 Books/s, but settlements only
+7.58 → 7.87/s; active backlog growth rose 4.74 → 6.34 Books/s. At 120/s the candidate increased every
+route's successful p95 and returned more 503s. This paired diagnostic did not qualify the candidate for dev.
+It shows why foreground completions and native effect capacity require separate acceptance.
+
 ## Cross-home batching must make progress under its own grant limit
 
 The event-log snapshot lease ends before [projectBatch](../../../services/kernel/src/events/log.ts) calls

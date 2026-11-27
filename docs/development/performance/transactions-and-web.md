@@ -45,6 +45,14 @@ results. [Spanner's read-only snapshot design](https://research.google/pubs/span
 illustrates the benefit of separating reads from write coordination, not a recommendation to clone Spanner or
 disable WAL.
 
+A later sequential managed sample agreed on 336 checks covering 14 operations over 24 catalogue records.
+Client p95 was 207.4 ms for the 20-item Home feed and 13.8 ms for Detail. One 205.8 ms server feed trace
+included 151.7 ms of non-overlapping PostgreSQL spans and 12.5 ms of OpenSearch spans. The slowest traced
+feed request took 581.0 ms, including a 470.1 ms PostgreSQL COMMIT. The latter identifies the waiting
+boundary, not the portion attributable to storage, WAL or upstream database work. A candidate that removed
+inapplicable data-modifying CTEs from each privacy stage matched 48 alternating real feed pairs, including
+continuations, but moved successful p95 96.07 → 147.64 ms. It was not promoted.
+
 ## Sequential Web requests
 
 The committed [Subject route](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) can sequence four
