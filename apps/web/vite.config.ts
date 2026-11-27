@@ -572,6 +572,18 @@ export default defineConfig((context) => {
           ]
         : []),
       {
+        name: 'bundled-client-whitespace',
+        apply: 'serve',
+        applyToEnvironment: ({ name, config }) => name === 'client' && config.experimental.bundledDev === true,
+        outputOptions(output) {
+          // Keep identifiers and expressions available to React Refresh and the generated source maps.
+          return {
+            ...output,
+            minify: { compress: false, mangle: false, codegen: { removeWhitespace: true, legalComments: 'inline' } },
+          };
+        },
+      } satisfies Plugin,
+      {
         name: 'generate-localization',
         async config(_config, { command }) {
           // A normal serve is compiled by Paraglide's Vite plugin below. Keep the standalone runner for test seams.

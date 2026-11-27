@@ -103,6 +103,17 @@ errors. On the first and last Home visits, all 20 real rows appeared at 1,094 an
 the browser probe. On the two intervening catalogue visits, all 12 books appeared at 231 and 257 ms.
 These individual samples include server warmth and do not establish a browser percentile.
 
+The bundled development client now removes formatting whitespace from emitted modules. The browser
+still uses the original React Refresh identifiers and source maps. A full navigation on each isolated
+server warmed Home and Books. The next five fresh browser contexts per route saw 20 feed entries
+or 12 distinct books. At an emulated 10 Mbit/s down, 2 Mbit/s up and 40 ms latency, median JavaScript
+transfer fell from 1,507,088 to 1,255,152 bytes on Home and from 1,310,277 to 1,080,872 bytes on Books.
+Median hydration moved from 2,351 to 2,132 ms and from 2,031 to 1,836 ms respectively. Median complete
+content appeared at 429/419 ms on Home and 323/313 ms on Books (reference/candidate). Both servers
+applied and reverted a live route edit while retaining route and component identity and working navigation.
+The source map resolved a generated navigation function to its original TypeScript declaration. These
+are development-server measurements over five warmed-server visits per arm and route.
+
 The committed [Subject route](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) can sequence four
 client to BFF calls on a cold subview: reader identity, canonical view, admitted page, then type frame. A warm
 frame, a branch that omits a step, or server rendering can change the number. Another working candidate already
