@@ -31,6 +31,16 @@ lower isolation, remove constraints, or weaken durable commit based on a through
 lock scope. Its [serialization retry guidance](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html)
 requires retrying the whole decision-producing transaction, not merely rerunning one SQL statement.
 
+A native row-trigger trace on 12 independently created Books found an INSERT followed by a Subject UPDATE
+changing only `canonical_name` on all 12. A candidate narrowed the Kind Type Subject trigger to the columns
+used by its anchor. In a 48-create reference/candidate/candidate/reference run, the stored fence version for
+one/two-label Books changed from 3/4 to 2/2. Successful creation p95 was 61.0/70.2 ms. Holding the actual
+anchor row lock blocked a direct canonical-name update only on the reference, while a security revision
+update still waited on both. A normal HTTP terms edit still waited on both arms: the reference first waited
+updating the Subject and the candidate first waited inserting its revision. Both edits returned 200 after
+release and persisted the requested label. The isolated lock shortcut failed to remove the user-visible
+wait and was rejected.
+
 ## A read path with synchronous write boundaries
 
 Retained Home Discovery uses opening and closing durable work. In 11 warm labelled traces the two synchronous
@@ -79,6 +89,12 @@ cost of the two durable boundaries. They do not apportion the original endpoint'
 measure latency without instrumentation.
 
 ## Sequential Web requests
+
+Four fresh browser contexts on the maintainer's local Web service returned 200 with zero browser or request
+errors. On the first and last Home visits, all 20 real rows appeared at 1,094 and 383 ms, LCP was 1,212 and
+460 ms, and hydration finished at 1,642 and 877 ms. Both visits loaded 28 script/link resources counted by
+the browser probe. On the two intervening catalogue visits, all 12 books appeared at 231 and 257 ms.
+These individual samples include server warmth and do not establish a browser percentile.
 
 The committed [Subject route](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) can sequence four
 client to BFF calls on a cold subview: reader identity, canonical view, admitted page, then type frame. A warm
