@@ -308,3 +308,26 @@ complete independently captured Detail bodies. An earlier inline head-based summ
 preceded the final slot-range change. The verified improvement is the cost of reading current
 labels as edit history grows. Mixed service capacity and shallow-history HTTP latency require
 their own measurements.
+
+The final eight SQL readers and migration were also exercised on private restores of the
+portable PostgreSQL and OpenSearch fixture (7,271 Subjects, original local index generation).
+Two isolated Kernels alternated three serial passes of the 72 original inputs. All 216 Detail
+pairs matched the independent body digests for that local fixture. Both arms issued 5,356 SQL
+commands. Detail p95 was 17.59 ms before and 19.29 ms after. The registered generation uses
+different Detail digests for 71 of these 72 Subjects.
+
+All 216 ranked Search pairs returned identical ordered hit payloads. Each arm passed the
+registered order and current evidence checks on 213 requests. All three requests for
+`空の境界 (下)` found the expected Subject with current match evidence, but the portable index
+ordered the same three hits differently from the registered generation. Those three count as
+failures. Correct Search p95 was 68.41 / 72.23 ms and both arms issued 19,012 SQL commands on
+correct requests. A prior restore also saw one reference 503 for `Portal 2`. These isolated
+serial reads with no running index worker qualify neither mixed service nor indexing freshness.
+
+Extending the same change to all term kinds requires a different access plan. Seven existing
+native readers produced identical full rows on a fixture with five active heads (three labels,
+a description and 16 aliases) and 127 committed label replacements. A generic lateral slot
+range reduced some buffer counts but could still choose a route-only bitmap scan and filter the
+whole Subject's history once per head. At the last revision the original candidate-term query
+visited 147 fact rows and probed five heads per fact. One proposed range visited 740 fact rows
+across the five heads. The generic view was kept on its original definition.
