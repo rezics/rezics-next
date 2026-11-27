@@ -71,6 +71,21 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
     }
     reads[key] = result;
   }
+  // Count authored nodes rather than unique reads: two sibling nodes can share one native read.
+  const listNodes = Object.values(plan.nodes).filter((key) => {
+    const descriptor = plan.reads[key];
+    return descriptor?.kind === 'search' || descriptor?.kind === 'members';
+  });
+  const route = visit.target.kind === 'route' ? visit.target.route : undefined;
+  const singleListSource =
+    route !== undefined &&
+    (route !== '' || visit.cursor !== undefined) &&
+    listNodes.length === 1 &&
+    reads[listNodes[0]!]?.status === 200 &&
+    page.zone.id === visit.zoneId &&
+    page.zone.navigation.some((entry) => entry.route === route)
+      ? zoneVisitHref(visit)
+      : undefined;
   const routeVisit =
     visit.target.kind === 'route' ? visit : { ...visit, target: { kind: 'route' as const, route: '' } };
   return {
@@ -80,7 +95,10 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
       void node;
       return zoneListHref(routeVisit, cursor);
     },
-    memberHref: (subject) => zoneMemberHref(visit, subject),
+    memberHref: (subject) => {
+      const href = zoneMemberHref(visit, subject);
+      return singleListSource ? href + '?' + new URLSearchParams({ via: singleListSource }) : href;
+    },
     canonicalHref: (subject) =>
       `/${encodeURIComponent(visit.locale)}/subjects/${encodeURIComponent(subject.id)}/${slug(subject.label)}`,
     reads,

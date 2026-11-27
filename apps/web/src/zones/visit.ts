@@ -203,6 +203,22 @@ export function parseZoneVisit(href: string, locale?: string): ZoneVisit | undef
   };
 }
 
+/** A backlink is a locator, not evidence of list membership or authority to read the route. */
+export function disclosedZoneListReturn(
+  search: string,
+  locale: string,
+  zoneId: string,
+  navigation: readonly { route: string }[],
+): { href: string; route: string } | undefined {
+  if (!search || search.length > returnAddressCap) return;
+  const origins = new URLSearchParams(search).getAll('via');
+  if (origins.length !== 1) return;
+  const visit = parseZoneVisit(origins[0]!, locale);
+  if (visit?.target.kind !== 'route' || visit.zoneId !== zoneId) return;
+  const route = visit.target.route;
+  return navigation.some((entry) => entry.route === route) ? { href: zoneVisitHref(visit), route } : undefined;
+}
+
 /** A later Zone revision or different target cannot reuse another visit's continuation. */
 export function zoneVisitIdentity(visit: ZoneVisit, revision?: string): string {
   return JSON.stringify([visit.locale, visit.zoneId, visit.target, revision ?? null]);

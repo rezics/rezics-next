@@ -32,7 +32,14 @@ import { RouteState } from '../shell/route-state';
 import { continueZonePageRequest, zoneReturnHref, type ZonePageInput, type ZonePageRouteOutcome } from './zone-read';
 import { zoneAppearanceAttributes, zonePageDocument, type ZonePublic } from './appearance';
 import { advanceZoneCallback, type ZoneCallbackIdentity } from './callback';
-import { zoneVisitFromRequest, zoneVisitHref, zoneVisitReturn, zoneVisitWithoutCursor, type ZoneVisit } from './visit';
+import {
+  disclosedZoneListReturn,
+  zoneVisitFromRequest,
+  zoneVisitHref,
+  zoneVisitReturn,
+  zoneVisitWithoutCursor,
+  type ZoneVisit,
+} from './visit';
 import type { ReceivedZonePage } from './receive';
 import { projectZoneSlots } from './slots';
 import { kernelClient } from '../kernel/client';
@@ -678,7 +685,8 @@ function ZoneSubjectPage({
     session: browserSession,
     enabled: Boolean(subjectId && view === 'overview'),
   });
-  const publicHref = useLocation().publicHref.split(/[?#]/, 1)[0] ?? '';
+  const location = useLocation();
+  const publicHref = location.publicHref.split(/[?#]/, 1)[0] ?? '';
   const returnTo = zoneVisitReturn(publicHref, locale) ?? publicHref;
   const subjectLink: PageLink = (props) => {
     const href = props.href.startsWith(`/${locale}/subjects/`)
@@ -784,13 +792,16 @@ function ZoneSubjectPage({
   };
 
   const siteName = zoneLabel(zone, locale)?.text ?? m.zone_home();
+  const listReturn = disclosedZoneListReturn(location.searchStr, locale, zone.id, zone.navigation);
+  const backHref =
+    listReturn?.href ??
+    (zone.navigation.some((entry) => entry.route === '') ? zoneReturnHref(locale, zone.id) : undefined);
+  const backName = listReturn?.route ? zoneRouteHeading(listReturn.route, locale) : siteName;
   return (
     <ZoneShell
       zone={zone}
       locale={locale}
-      {...(zone.navigation.some((entry) => entry.route === '')
-        ? { returnTo: { href: zoneReturnHref(locale, zone.id), label: m.zone_subject_return({ name: siteName }) } }
-        : {})}
+      {...(backHref ? { returnTo: { href: backHref, label: m.zone_subject_return({ name: backName }) } } : {})}
     >
       <ZonePageSurface zone={zone} document={outcome.page.document as CompositionDocument}>
         {(document) => {
