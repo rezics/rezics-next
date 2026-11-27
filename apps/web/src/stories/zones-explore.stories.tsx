@@ -30,7 +30,13 @@ export const Home: Story = {
     };
     expect(canvasElement.querySelector('[data-zone-page] form')).toBeNull();
     await expect(await zoneContent().findByRole('link', { name: /Realm/ })).toBeVisible();
-    await follow(home + '/communities');
+    const communitySection = canvasElement.querySelector<HTMLElement>('[aria-labelledby="section-communities"]');
+    if (!communitySection) throw new Error('Missing community section');
+    const more = (await within(communitySection).findAllByRole('link')).find(
+      (item) => item.getAttribute('href') === home + '/communities',
+    );
+    if (!more) throw new Error('Missing the configured community continuation');
+    await userEvent.click(more);
     await expect(await zoneContent().findByRole('link', { name: /Realm/ })).toHaveAttribute(
       'href',
       '/' + getLocale() + '/realms',

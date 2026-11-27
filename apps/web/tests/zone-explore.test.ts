@@ -21,6 +21,7 @@ const { ZoneShell, ZonePageSurface } = await import('../src/zones/zone-shell');
 const { RoutePage } = await import('../src/features/pages/route');
 const { zoneEditorFixture } = await import('../src/features/zones/editor/fixture');
 const { ZoneEditorSession } = await import('../src/features/zones/editor/model');
+const { editorConfig } = await import('../src/features/pages/editor-config');
 
 const messages = {
   unknown: 'Unknown',
@@ -51,6 +52,27 @@ test('Explore is ordinary valid Zone configuration, with explicit existing desti
   expect(destinations).toEqual(
     new Set(['/books', '/catalogue/manga', '/catalogue/game', '/catalogue/screen', '/catalogue/people', '/realms']),
   );
+});
+
+test('the standard editor includes Section with an optional local route and native localized title', () => {
+  const config = editorConfig(platformRegistry, { locale: 'zh-Hant' });
+  const section = config.components.Section!;
+  expect(section.fields?.title).toBeDefined();
+  expect(section.fields?.moreRoute).toBeDefined();
+  expect(section.defaultProps).not.toHaveProperty('moreRoute');
+  const front = exploreZoneConfiguration().pages[0]!.document.content.filter((node) => node.type === 'Section');
+  expect(front.map((node) => node.props.moreRoute)).toEqual(['works', 'communities']);
+  for (const node of front)
+    expect(Object.keys(node.props.title as object).sort()).toEqual([
+      'de',
+      'en',
+      'es',
+      'fr',
+      'ja',
+      'ko',
+      'zh-Hans',
+      'zh-Hant',
+    ]);
 });
 
 test('the owner can save and preview this authored configuration without a new Zone type or publication', async () => {
@@ -93,7 +115,10 @@ test('configured Explore works at phone and desktop widths, preserving the route
         const route = path === home ? '' : path.slice(home.length + 1);
         const result = await readZonePageForRoute(kernel, { id: exploreZonePreviewId, locale, target: { route } });
         if (result.kind !== 'page') return intercept.fulfill({ status: 404 });
-        const { zone, document } = result.page;
+        const { document } = result.page;
+        const zone = new URL(intercept.request().url()).searchParams.has('withheld')
+          ? { ...result.page.zone, navigation: result.page.zone.navigation.filter((entry) => entry.route !== 'works') }
+          : result.page.zone;
         const html = renderToStaticMarkup(
           createElement(ZoneShell, {
             zone,
@@ -123,13 +148,26 @@ test('configured Explore works at phone and desktop widths, preserving the route
       const opening = page.getByRole('heading', { level: 1, name: locale === 'en' ? 'Explore' : '探索' });
       expect(await opening.isVisible()).toBe(true);
       expect(await page.locator('[data-zone-page] form').count()).toBe(0);
-      await nav.locator('a[href="' + home + '/works"]').click();
+      const sections = page.locator('[data-slot="page-section"]');
+      await sections
+        .nth(0)
+        .locator('a[href="' + home + '/works"]')
+        .click();
       expect(await page.locator('a[href="/' + locale + '/catalogue/people"]').isVisible()).toBe(true);
       await nav.locator('a[href="' + home + '/communities"]').click();
       expect(await page.locator('a[href="/' + locale + '/realms"]').isVisible()).toBe(true);
       await nav.locator('a[href="' + home + '"]').click();
       expect(await opening.isVisible()).toBe(true);
       expect(await page.locator('[data-zone-page] form').count()).toBe(0);
+      await page.goto('https://explore.example.test' + home + '?withheld=1');
+      expect(await sections.nth(0).getByRole('heading', { level: 2 }).isVisible()).toBe(true);
+      expect(await page.locator('a[href="' + home + '/works"]').count()).toBe(0);
+      expect(
+        await sections
+          .nth(1)
+          .locator('a[href="' + home + '/communities"]')
+          .count(),
+      ).toBe(1);
       await page.close();
     }
   } finally {

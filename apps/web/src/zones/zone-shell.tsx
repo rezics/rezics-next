@@ -42,6 +42,7 @@ import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
 import { ZoneRouteNavigation } from './navigation';
+import { PageSectionLinkContext } from '../features/pages/layout';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
 export { zonePageTitle, zoneRouteHeading } from './zone-title';
@@ -99,7 +100,15 @@ export function ZoneShell({
           />
         </header>
       ) : null}
-      <div className="min-w-0">{children}</div>
+      <PageSectionLinkContext.Provider
+        value={(target) =>
+          target !== route && zone.navigation.some((entry) => entry.route === target)
+            ? zoneRouteHref(locale, zone.id, target)
+            : undefined
+        }
+      >
+        <div className="min-w-0">{children}</div>
+      </PageSectionLinkContext.Provider>
     </div>
   );
 }

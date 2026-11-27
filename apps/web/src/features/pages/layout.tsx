@@ -4,6 +4,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
 import { createContext, isValidElement, useContext, type ReactNode } from 'react';
 import { pageText, usePageLocale, usePageMessages } from './data';
+import { m } from '../../paraglide/messages.js';
 import { puckSlotHasContent, SlotContent } from './render';
 
 /** `{ type, slots }` for every platform component, shared by layout and data renderers. */
@@ -131,6 +132,35 @@ function choice<const Values extends readonly string[]>(
 function Stack(props: Record<string, unknown>) {
   const gap = choice(['sm', 'md', 'lg'], props.gap, 'md');
   return <div className={stackGap[gap]}>{content(props.children)}</div>;
+}
+
+/** The page host resolves local destinations; authored labels and route selectors carry no authority. */
+export const PageSectionLinkContext = createContext<((route: string) => string | undefined) | null>(null);
+
+function Section(props: Record<string, unknown>) {
+  const locale = usePageLocale();
+  const resolve = useContext(PageSectionLinkContext);
+  const title = pageText(props.title, locale);
+  const href = typeof props.moreRoute === 'string' && props.moreRoute ? resolve?.(props.moreRoute) : undefined;
+  const id = `section-${String(props.id)}`;
+  return (
+    <section aria-labelledby={id} data-slot="page-section" className={stackGap.sm}>
+      <h2 id={id} lang={title.lang} className={`min-w-0 wrap-anywhere font-semibold ${headingClass[2]}`}>
+        {title.text}
+      </h2>
+      {content(props.children)}
+      {href ? (
+        <a
+          href={href}
+          id={id + '-more'}
+          aria-labelledby={id + '-more ' + id}
+          className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'min-h-11 self-start px-0')}
+        >
+          {m.library_more({}, { locale: locale as never })}
+        </a>
+      ) : null}
+    </section>
+  );
 }
 
 function Columns(props: Record<string, unknown>) {
@@ -286,7 +316,7 @@ function Slot(props: Record<string, unknown>) {
   }
 }
 
-export const layoutComponents = { Stack, Columns, Heading, Text, SearchBox, LinkGrid, Slot };
+export const layoutComponents = { Stack, Section, Columns, Heading, Text, SearchBox, LinkGrid, Slot };
 
 /** One wrapper. Appearance tokens are emitted only when they belong to `APPEARANCE`. */
 export function PageRoot(props: Record<string, unknown>) {

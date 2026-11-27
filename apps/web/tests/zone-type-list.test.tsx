@@ -12,15 +12,27 @@ const node = 'books';
 const zone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11';
 const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e06';
 
-function renderList(body: unknown, destinations: { cursor?: string; list?: string } = {}) {
+function renderList(
+  body: unknown,
+  destinations: { cursor?: string; list?: string } = {},
+  title: string | Record<string, string> = 'Books',
+  locale = 'en',
+) {
   const value = {
-    locale: 'en',
+    locale,
     subject: null,
     unlabelled: 'Unlabelled subject',
     reader: { suitability: 'blur' },
     labels: { cover: 'Cover' },
     sections: new Map([
-      [node, { ok: true, read: { kind: 'search', body: { filter: {}, sort: 'name', limit: 24 } }, body }],
+      [
+        node,
+        {
+          ok: true,
+          read: { kind: 'search', body: { filter: { type: { in: ['schema:Book'] } }, sort: 'name', limit: 24 } },
+          body,
+        },
+      ],
     ]),
   };
   return renderToString(
@@ -29,8 +41,8 @@ function renderList(body: unknown, destinations: { cursor?: string; list?: strin
       { value: value as never },
       createElement(
         ZoneDestinationsContext.Provider,
-        { value: { zoneId: zone, locale: 'en', route: '', ...destinations } },
-        createElement(ZoneTypeList, { id: node, title: 'Books', types: ['schema:Book'] }),
+        { value: { zoneId: zone, locale, route: '', ...destinations } },
+        createElement(ZoneTypeList, { id: node, title, types: ['schema:Book'], sort: 'name', limit: 24 }),
       ),
     ),
   );
@@ -63,4 +75,20 @@ test('a TypeList full page is selected by list identity and a sibling cursor doe
   const other = renderList(body, { list: 'recipes', cursor: 'opaque-native-cursor' });
   expect(other).toContain(m.home_see_all({}, { locale: 'en' }));
   expect(other).not.toContain('<h1');
+});
+
+test('a translated book section retains its list identity and only offers continuation with a native token', () => {
+  const row = { id, type: 'schema:Book', labels: { en: 'Native book' }, summary: null };
+  const translated = renderList(
+    { subjects: [row], next: 'opaque-native-cursor' },
+    {},
+    { en: 'Mysteries', 'zh-Hant': '推理小說' },
+    'zh-Hant',
+  );
+  expect(translated).toContain(m.library_more({}, { locale: 'zh-Hant' }));
+  expect(translated).toContain('推理小說');
+  expect(translated).toContain(`/zh-Hant/zones/${zone}?list=books&amp;cursor=opaque-native-cursor`);
+  const exhausted = renderList({ subjects: [row], next: null });
+  expect(exhausted).not.toContain('data-slot="see-all"');
+  expect(exhausted).not.toContain('data-slot="next-page"');
 });

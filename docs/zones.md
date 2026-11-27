@@ -21,7 +21,8 @@ and the relevant source owners; neither a Zone link nor selecting a default docu
 
 The [Explore example](research/zone-explore.md) is an authored Zone directory that links into the
 existing work catalogues and Realm discovery. It uses ordinary configured documents, deliberately
-starts with no mounted reads, and does not add a platform route or starter option.
+starts with no mounted reads, and does not add a platform route or starter option. The [composed sections
+contract](zone-sections.md) describes localized titles, continuations, the public palette and private extensions.
 
 The product value is scoped catalogue navigation: open a Zone, browse its admitted catalogue or collection
 context, open an eligible Subject, and return to the same context. An empty or unavailable scope must not

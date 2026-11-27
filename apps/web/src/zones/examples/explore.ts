@@ -15,8 +15,22 @@ const names = {
   ko: '둘러보기',
 } satisfies Record<ZoneLanguage, string>;
 
-const works = copy('Find your next work', '找下一部作品', '找下一部作品');
-const communities = copy('Find a community', '找個同好社群', '找个同好社群');
+const works = {
+  ...copy('Find your next work', '找下一部作品', '找下一部作品'),
+  de: 'Dein nächstes Werk finden',
+  es: 'Encuentra tu próxima obra',
+  fr: 'Trouvez votre prochaine œuvre',
+  ja: '次の作品を探す',
+  ko: '다음 작품 찾기',
+};
+const communities = {
+  ...copy('Find a community', '找個同好社群', '找个同好社群'),
+  de: 'Eine Community finden',
+  es: 'Encuentra una comunidad',
+  fr: 'Trouvez une communauté',
+  ja: 'コミュニティを探す',
+  ko: '커뮤니티 찾기',
+};
 const reading = copy('Books & web fiction', '書籍與網路小說', '书籍与网络小说');
 const comics = copy('Manga & comics', '漫畫', '漫画');
 const games = copy('Games', '遊戲', '游戏');
@@ -35,6 +49,10 @@ const links = (id: string, links: Link[]): CompositionNode => ({ type: 'LinkGrid
 const stack = (id: string, children: CompositionNode[]): CompositionNode => ({
   type: 'Stack',
   props: { id, gap: 'sm', children },
+});
+const section = (id: string, title: Copy, moreRoute: string, children: CompositionNode[]): CompositionNode => ({
+  type: 'Section',
+  props: { id, title, moreRoute, children },
 });
 const document = (content: CompositionNode[]): CompositionDocument => ({
   root: { props: { appearance: { density: 'compact' } } },
@@ -64,12 +82,8 @@ export function exploreZoneConfiguration(): ZoneConfiguration {
               copy('Browse works and communities by interest.', '按興趣逛作品、找同好。', '按兴趣逛作品、找同好。'),
             ),
           ]),
-          stack('works', [
-            heading('works-title', works, 2),
-            links('work-paths', [readingLink, comicsLink, gamesLink, screenLink]),
-          ]),
-          stack('communities', [
-            heading('communities-title', communities, 2),
+          section('works', works, 'works', [links('work-paths', [readingLink, comicsLink, gamesLink, screenLink])]),
+          section('communities', communities, 'communities', [
             text(
               'community-intro',
               copy(

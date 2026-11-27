@@ -393,6 +393,14 @@ export const platformRegistry = defineRegistry({
       slots: ['children'],
     },
     {
+      type: 'Section',
+      props: Type.Object(
+        { title: localizedText({ maxLength: 120 }), moreRoute: Type.Optional(plainText({ maxLength: 255 })) },
+        closed,
+      ),
+      slots: ['children'],
+    },
+    {
       type: 'Columns',
       props: Type.Object({ split: enumeration(['even', 'start', 'end']) }, closed),
       slots: ['start', 'end'],
