@@ -25,7 +25,9 @@ const accounts = new SharedArray('actors', () => {
 });
 const rawCorpus = __ENV.MIXED_PUBLIC_READ_FIXTURE;
 const rankFixture = __ENV.MIXED_PUBLIC_RANK_FIXTURE;
+const detailFixture = __ENV.MIXED_PUBLIC_DETAIL_FIXTURE;
 if (rankFixture && !rawCorpus) throw new Error('MIXED_PUBLIC_RANK_FIXTURE requires the original public catalogue');
+if (detailFixture && !rawCorpus) throw new Error('MIXED_PUBLIC_DETAIL_FIXTURE requires the original public catalogue');
 const subjects = new SharedArray('subjects', () => {
   const rows = JSON.parse(open(rawCorpus || __ENV.MIXED_FIXTURE)).subjects ?? [];
   if (rawCorpus && (!Array.isArray(rows) || !rows.length || rows.some((x) => !x.kind)))
@@ -34,9 +36,10 @@ const subjects = new SharedArray('subjects', () => {
     throw new Error('Duplicate fixture subject');
   if (!Array.isArray(rows) || rows.some((x) => !x.id || !x.text))
     throw new Error('Each fixture subject requires its id and searchable text');
-  if (rankFixture) {
-    const ranks = JSON.parse(open(rankFixture));
-    return rows.map((row) => {
+  const ranks = rankFixture ? JSON.parse(open(rankFixture)) : null;
+  const details = detailFixture ? JSON.parse(open(detailFixture)) : null;
+  return rows.map((row) => {
+    if (rankFixture) {
       const order = ranks[row.id];
       if (
         !Array.isArray(order) ||
@@ -46,10 +49,16 @@ const subjects = new SharedArray('subjects', () => {
         new Set(order.map((key) => JSON.stringify(key))).size !== order.length
       )
         throw new Error(`Invalid expected public Search order for ${row.id}`);
-      return { ...row, expectedOrder: order };
-    });
-  }
-  return rows;
+    }
+    const detailSha256 = details?.[row.id];
+    if (detailFixture && (typeof detailSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(detailSha256)))
+      throw new Error(`Missing full public Detail digest for ${row.id}`);
+    return {
+      ...row,
+      ...(rankFixture && { expectedOrder: ranks[row.id] }),
+      ...(detailFixture && { detailSha256 }),
+    };
+  });
 });
 const rate = positiveInteger('MIXED_RATE', 1000);
 const seconds = positiveInteger('MIXED_SECONDS', 60);
@@ -73,6 +82,8 @@ const profiles = {
 const profile = __ENV.MIXED_PROFILE ?? 'extended';
 if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
 if (profile === 'capacity' && !rawCorpus) throw new Error('Capacity acceptance requires MIXED_PUBLIC_READ_FIXTURE');
+if (profile === 'capacity' && target && (!rankFixture || !detailFixture))
+  throw new Error('Scored capacity acceptance requires frozen Search orders and full public Detail digests');
 const mix = profiles[profile].split(' ');
 const mixCounts = {};
 const slots = mix.map((name) => {
@@ -179,6 +190,7 @@ export const options = {
 
 function requestArgs(name, path, method, account, body, key, limit = timeout) {
   const headers = {};
+  if (name === 'subject.read' && detailFixture) headers['Accept-Language'] = 'zh-Hant,en';
   if (account) headers.Authorization = `Bearer ${account.bearer}`;
   if (body) headers['Content-Type'] = 'application/json';
   if (key) headers['Idempotency-Key'] = JSON.stringify(key);
@@ -363,7 +375,10 @@ export function mixed({ run, seed, receipts }) {
   let response, ok;
   if (name === 'subject') {
     response = request('subject.read', `/v1/subjects/${subject.id}`, 'GET');
-    ok = response.status === 200 && value(response)?.subject?.id === subject.id;
+    ok =
+      response.status === 200 &&
+      value(response)?.subject?.id === subject.id &&
+      (!detailFixture || sha256(response.body, 'hex') === subject.detailSha256);
   } else if (name === 'inbox') {
     response = request('notifications.count', `/v1/accounts/${account.id}/notifications/count`, 'GET', account);
     const count = value(response);
@@ -495,6 +510,14 @@ export function handleSummary({ metrics }) {
       : { fixtureBooks: subjects.length || 1 }),
     fixtureSubjects: subjects.length || 1,
     searchMode: rawCorpus ? 'original-title-discovery' : 'book',
+    detailBodyChecked: Boolean(detailFixture),
+    ...(detailFixture && {
+      detailAcceptLanguage: 'zh-Hant,en',
+      detailReferenceSha256: sha256(
+        JSON.stringify(Array.from(subjects, ({ id, detailSha256 }) => [id, detailSha256])),
+        'hex',
+      ),
+    }),
     searchOrderChecked: Boolean(rankFixture),
     ...(rankFixture && {
       searchOrderSha256: sha256(

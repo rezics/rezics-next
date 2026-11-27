@@ -10,6 +10,7 @@ Store the private fixture JSON with mode 0600. Its shape is `{"accounts":[{"id":
 KERNEL_URL=http://127.0.0.1:4100 MIXED_FIXTURE="$PWD/.temp/performance/fixture.json" \
   MIXED_PROFILE=capacity MIXED_PUBLIC_READ_FIXTURE="$PWD/.temp/performance/public-subjects.json" \
   MIXED_PUBLIC_RANK_FIXTURE="$PWD/.temp/performance/public-rank.json" \
+  MIXED_PUBLIC_DETAIL_FIXTURE="$PWD/.temp/performance/public-detail.json" \
   MIXED_RATE=1050 MIXED_MIN_RPS=1000 MIXED_P95_MS=100 MIXED_SECONDS=60 MIXED_VUS=150 \
   MIXED_REPORT="$PWD/.temp/performance/mixed-api.json" \
   k6 run --quiet --no-usage-report scripts/performance/mixed-api.js
@@ -41,6 +42,13 @@ digest, and each localized reason's field, text and UTF-16 highlight bounds. The
 digest of the ordered titles, kinds and IDs. A setup
 visibility failure fails its threshold. When an independent catalogue fixture is available the measured
 traffic still runs, so Search unavailability is counted alongside successes and drops.
+
+Scored capacity runs (`MIXED_MIN_RPS`) require independent references for both Detail and Search.
+For `MIXED_PUBLIC_DETAIL_FIXTURE`, supply a JSON object mapping every catalogue Subject ID to the
+lowercase SHA-256 of the complete successful anonymous Detail response body. Capture the decoded HTTP
+entity bytes on the verified frozen reference with `Accept-Language: zh-Hant,en`. The measured requests
+use the same header and compare every successful response with its reference. Changes to fields, list
+order or serialization count as wrong results. The report records the digest of the fixture.
 
 To qualify ranking, set `MIXED_PUBLIC_RANK_FIXTURE` to a JSON object keyed by fixture Subject ID.
 Each value is the complete ordered public page of `[owner, kind, id]` triples for that title.
