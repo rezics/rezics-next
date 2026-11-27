@@ -135,3 +135,26 @@ The other three failed to create. The reference had four failed probe creates. S
 generation backlog increased by 0.22/0.27 Books/s. Mean foreground PostgreSQL checkout/hold was
 0.126/21.754 ms and 0.116/22.158 ms, respectively. This pair shows no improvement in aggregate
 mixed service. The separately measured management-page improvement remains scoped to that route.
+
+## Full Detail validation during concurrent traffic
+
+The registered A run restored the same snapshot and service with the ordinary exposure change.
+The issuer sent the same 72 original titles and used the independent complete anonymous Detail
+digests for the `zh-Hant,en` language preference on every successful Detail response. It also
+checked Search ranking during load. All 144 preflight ranks and 144 preflight Detail digests
+matched the frozen reference. The previous in-load Detail check used the ID and omitted the
+language header, so the two windows cannot isolate a service improvement.
+
+| Route | Offered | Correct within the 20 s window | Correct within the window under 100 ms | Successful p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Detail | 15,000 | 4,043 | 123 | 479 |
+| Original-title Search | 3,000 | 238 | 0 | 1,209 |
+| Book creation | 2,000 | 95 | 0 | 1,227 |
+
+Of 20,000 planned arrivals, 4,376 completed correctly in the window (218.80/s). There were
+15,558 HTTP 503s, one HTTP 409, 64 late successes and one undispatched slot. Zero completed
+responses failed the content checks. PostgreSQL contained 97 distinct load Books after drain.
+All four additional in-load visibility probe creates failed, leaving visibility latency unmeasured.
+During the sampled 18.55 s, births and active-index settlements ran at 4.80 and 4.47 Books/s.
+Foreground checkout and hold averaged 0.095 and 18.808 ms. Worker checkout and hold averaged
+5.735 and 10.878 ms. Of the 503s, 15,554 reported overload. All three latency gates failed.
