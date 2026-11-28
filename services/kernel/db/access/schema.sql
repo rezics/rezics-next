@@ -1325,6 +1325,24 @@ END; $$;
 
 
 --
+-- Name: discovery_population_current(pg_snapshot); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.discovery_population_current(original pg_snapshot) RETURNS boolean
+    LANGUAGE sql STABLE STRICT
+    AS $$
+  SELECT NOT EXISTS (SELECT FROM access.discovery_missing_home)
+    AND NOT EXISTS (SELECT FROM access.account_discovery_population WHERE revision <= 0 OR claim_revision <= 0)
+    AND NOT EXISTS (
+    SELECT FROM access.account_discovery_population WHERE last_discovery_transaction >= pg_snapshot_xmax(original)
+  ) AND NOT EXISTS (
+    SELECT FROM pg_snapshot_xip(original) pending(id)
+    JOIN access.account_discovery_population census ON census.last_discovery_transaction = pending.id
+  )
+$$;
+
+
+--
 -- Name: enroll_auth_erasure_live(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -2488,6 +2506,43 @@ $$;
 
 
 --
+-- Name: stamp_discovery_population(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.stamp_discovery_population() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  NEW.last_discovery_transaction := pg_current_xact_id();
+  RETURN NEW;
+END
+$$;
+
+
+--
+-- Name: track_discovery_home(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.track_discovery_home() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='TRUNCATE' THEN
+    INSERT INTO access.discovery_missing_home SELECT generate_series(0,4095) ON CONFLICT DO NOTHING;
+  ELSE
+    IF TG_OP IN ('DELETE','UPDATE') THEN
+      INSERT INTO access.discovery_missing_home VALUES (OLD.partition_no) ON CONFLICT DO NOTHING;
+    END IF;
+    IF TG_OP IN ('INSERT','UPDATE') THEN
+      DELETE FROM access.discovery_missing_home WHERE partition_no=NEW.partition_no;
+    END IF;
+  END IF;
+  RETURN NULL;
+END
+$$;
+
+
+--
 -- Name: try_deliver_resource_role_provenance(integer, bigint); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -2745,6 +2800,7 @@ CREATE TABLE access.account_discovery_population (
     population bigint NOT NULL,
     revision bigint NOT NULL,
     claim_revision bigint NOT NULL,
+    last_discovery_transaction xid8,
     CONSTRAINT account_discovery_population_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT account_discovery_population_population_check CHECK ((population >= 0))
 );
@@ -3331,6 +3387,16 @@ CREATE TABLE access.current_resource_role_key (
     subject_id uuid NOT NULL,
     subject_role text NOT NULL,
     interval_key bigint NOT NULL
+);
+
+
+--
+-- Name: discovery_missing_home; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.discovery_missing_home (
+    partition_no integer NOT NULL,
+    CONSTRAINT discovery_missing_home_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
 );
 
 
@@ -4693,6 +4759,14 @@ ALTER TABLE ONLY access.current_resource_role_key
 
 
 --
+-- Name: discovery_missing_home discovery_missing_home_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.discovery_missing_home
+    ADD CONSTRAINT discovery_missing_home_pkey PRIMARY KEY (partition_no);
+
+
+--
 -- Name: erasure_acknowledgement erasure_acknowledgement_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -5214,6 +5288,20 @@ CREATE INDEX account_discovery_claim_intent_account ON access.account_discovery_
 --
 
 CREATE INDEX account_discovery_intent_account ON access.account_discovery_intent USING btree (account_id, route);
+
+
+--
+-- Name: account_discovery_population_invalid; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX account_discovery_population_invalid ON access.account_discovery_population USING btree (partition_no) WHERE ((revision <= 0) OR (claim_revision <= 0));
+
+
+--
+-- Name: account_discovery_population_transaction; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX account_discovery_population_transaction ON access.account_discovery_population USING btree (last_discovery_transaction) WHERE (last_discovery_transaction IS NOT NULL);
 
 
 --
@@ -6413,6 +6501,20 @@ CREATE TRIGGER current_resource_role_writer AFTER INSERT OR DELETE OR UPDATE ON 
 
 
 --
+-- Name: account_discovery_population discovery_home_membership; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER discovery_home_membership AFTER INSERT OR DELETE OR UPDATE OF partition_no ON access.account_discovery_population FOR EACH ROW EXECUTE FUNCTION access.track_discovery_home();
+
+
+--
+-- Name: account_discovery_population discovery_home_truncated; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER discovery_home_truncated AFTER TRUNCATE ON access.account_discovery_population FOR EACH STATEMENT EXECUTE FUNCTION access.track_discovery_home();
+
+
+--
 -- Name: erasure_acknowledgement erasure_acknowledgement_guard; Type: TRIGGER; Schema: access; Owner: -
 --
 
@@ -6816,6 +6918,13 @@ CREATE TRIGGER search_agent_erasure AFTER INSERT ON access.erasure FOR EACH ROW 
 --
 
 CREATE CONSTRAINT TRIGGER semantic_resource_role_erasure AFTER INSERT OR UPDATE ON access.resource_role_grant DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_resource_role_erasure();
+
+
+--
+-- Name: account_discovery_population stamp_discovery_population; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER stamp_discovery_population BEFORE INSERT OR UPDATE OF partition_no, revision, claim_revision, population ON access.account_discovery_population FOR EACH ROW EXECUTE FUNCTION access.stamp_discovery_population();
 
 
 --

@@ -448,6 +448,24 @@ export function createDefaultDiscoverySearch(
           },
         };
       });
+      const readCurrentAsOf = async (physical: { physicalTarget: string; incarnation: string }) => {
+          if (
+            physical.physicalTarget !== discoveryIndexName(config.prefix, generation) ||
+            physical.incarnation !== activeGeneration.uuid
+          )
+            throw new ProblemError('search_restart_required');
+          await confirmCapability();
+          let reader = freshness.get(generation);
+          if (!reader) reader = createFreshness(config.pool, discoveryConsumer(config.prefix, generation));
+          // Keep the live and retained generations coalesced while requests overlap an alias change.
+          freshness.delete(generation);
+          freshness.set(generation, reader);
+          if (freshness.size > 4) {
+            const oldest = freshness.keys().next();
+            if (!oldest.done) freshness.delete(oldest.value);
+          }
+          return searchObservation(await reader.current());
+        };
       const read = await createRetainedDiscoverySearch({
         disclosure: disclosureApplication,
         consumer,
@@ -476,24 +494,21 @@ export function createDefaultDiscoverySearch(
             Date.now() + 24 * 60 * 60 * 1000,
           );
         },
-        async asOf(queried) {
-          if (
-            queried.consumer.physicalTarget !== discoveryIndexName(config.prefix, generation) ||
-            queried.consumer.incarnation !== activeGeneration.uuid
-          )
-            throw new ProblemError('search_restart_required');
-          await confirmCapability();
-          let reader = freshness.get(generation);
-          if (!reader) reader = createFreshness(config.pool, discoveryConsumer(config.prefix, generation));
-          // Keep the live and retained generations coalesced while requests overlap an alias change.
-          freshness.delete(generation);
-          freshness.set(generation, reader);
-          if (freshness.size > 4) {
-            const oldest = freshness.keys().next();
-            if (!oldest.done) freshness.delete(oldest.value);
-          }
-          return searchObservation(await reader.current());
-        },
+        asOf: (queried) => readCurrentAsOf(queried.consumer),
+        terminalAsOf: readCurrentAsOf,
+        ...(runtime.readTerminalDiscovery && !enrollmentOnly
+          ? {
+              readTerminal: (plan, pinnedBootstrap) =>
+                runtime.readTerminalDiscovery!(
+                  plan,
+                  registry,
+                  activeGeneration,
+                  { digest: current.digest, release: current.release },
+                  { deadline },
+                  pinnedBootstrap,
+                ),
+            }
+          : {}),
       })(principal, request, {
         ...context,
         deadline,

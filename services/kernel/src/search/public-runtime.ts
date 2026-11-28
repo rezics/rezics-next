@@ -1,3 +1,4 @@
+import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
 import { bookRelevanceBound } from './book-relevance-bound.ts';
 import { bookPageRelease } from './book-page-publication.ts';
@@ -8,7 +9,7 @@ import type { SearchHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
 import { collectRetainedUsefulPage, type RetainedUsefulPage } from './useful-page.ts';
 import type { Pool } from 'pg';
-import type { DiscoveryRegistry } from './discovery.ts';
+import type { DiscoveryRegistry, DiscoveryConsumerCaptureInput, DiscoveryEngineHit } from './discovery.ts';
 import type { DiscoveryProducerEntry } from './discovery-api.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
 import { readDiscoveryScope, resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
@@ -40,7 +41,7 @@ import type {
   PublicSuggestionCaptureInput,
 } from './public-filter-consumer-contract.ts';
 import { subjectGenerations, subjectIndexName } from './indices.ts';
-import type { OpenSearch, SearchRequestOptions } from './opensearch.ts';
+import { OpenSearchError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 import type { CreditSearchSource } from './credit-search.ts';
 import type { FacetDiscoveryProvider } from './facet-discovery-native.ts';
 import { createFacetNativeOperations } from './facet-discovery-operations.ts';
@@ -117,6 +118,24 @@ export type DefaultPublicFilterRuntime = Readonly<{
     job: PublicFilterConsumerJob,
     context: PublicFilterConsumerContext,
   ): Promise<Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>> | { status: 'retired' }>;
+  readTerminalDiscovery?(
+    plan: DiscoveryConsumerCaptureInput,
+    registry: DiscoveryRegistry,
+    scope: DiscoveryTarget,
+    meaning: import('../semantic/public-filter-source-contract.ts').PublicFilterProjectionMeaning,
+    context: PublicFilterConsumerContext,
+    pinnedBootstrap?: string,
+  ): Promise<
+    | {
+        hits: readonly DiscoveryEngineHit[];
+        directory: string;
+        physicalTarget: string;
+        incarnation: string;
+        generation: number;
+        finish(): Promise<boolean>;
+      }
+    | undefined
+  >;
   releaseExhausted(
     operations: PublicFilterConsumerOperations,
     queried: PublicFilterQueriedObservation,
@@ -693,6 +712,49 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           throw new ProblemError('search_restart_required');
         // Native query resolves incarnation, Source registration and the exact retained execution.
         return requestHandle(await subjectOperations(queried.consumer.physicalTarget, release, context));
+      });
+    },
+    readTerminalDiscovery(input, registry, scope, meaning, context, pinnedBootstrap) {
+      return track(async () => {
+        if (!binding.beginTerminalDiscovery || scope.prefix !== config.prefix || !input.text) return;
+        const plan = structuredClone(input);
+        const search = requestSearch(context);
+        const target = discoveryIndexName(config.prefix, scope.generation);
+        const window = await prepareTerminalDiscoveryWindow(search, scope, plan, registry, context.deadline).catch(
+          (error: unknown) => {
+            if (error instanceof OpenSearchError && [400, 403, 404].includes(error.status)) return undefined;
+            throw error;
+          },
+        );
+        if (!window) return;
+        if (scope.uuid !== window.incarnation) notReady();
+        const population = await binding.beginTerminalDiscovery(
+          {
+            source,
+            meaning,
+            capture: plan,
+            target,
+            incarnation: scope.uuid,
+            allocation: scope.incarnation,
+            ...(pinnedBootstrap ? { pinnedBootstrap } : {}),
+          },
+          context,
+        );
+        if (!population) return;
+        const measured = await window.execute(population.start);
+        if (!measured) return;
+        const finish = await population.observe(measured.receipt);
+        if (!finish) notReady();
+        return {
+          hits: measured.hits,
+          directory: population.directory,
+          physicalTarget: target,
+          incarnation: scope.uuid,
+          generation: scope.generation,
+          async finish() {
+            return (await discoveryAliasMatches(search, scope)) && finish();
+          },
+        };
       });
     },
     releaseExhausted(operations, queried, context, dispose) {

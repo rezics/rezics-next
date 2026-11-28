@@ -136,6 +136,13 @@ export type PublicFilterSearchBindingPort = Readonly<{
     meaning: PublicFilterProjectionMeaning,
     input: SourceBindingCaptureInput,
   ): readonly PublicFilterDependencyKey[];
+  readTerminalDiscoveryWindow?(
+    receipt: object,
+    start: object,
+    target: string,
+    incarnation: string,
+    capture: Extract<SourceBindingCaptureInput, { representation: string }>,
+  ): readonly { id: string; partition: number; securityRevision: string }[] | undefined;
   catalogue(consumer: PublicFilterConsumer, mixed: boolean): unknown;
   encodeConsumer(consumer: PublicFilterConsumer): string;
   encodeState(value: unknown): string;

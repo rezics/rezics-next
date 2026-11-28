@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
 import type { FilterRelease } from '@rezics/filter';
@@ -145,6 +146,21 @@ type DiscoveryConfiguration = {
     release: FilterRelease;
     digest: string;
   }>;
+  readTerminal?(
+    plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
+    pinnedBootstrap?: string,
+  ): Promise<
+    | {
+        hits: readonly DiscoveryEngineHit[];
+        directory: string;
+        generation: number;
+        physicalTarget: string;
+        incarnation: string;
+        finish(): Promise<boolean>;
+      }
+    | undefined
+  >;
+  terminalAsOf?(physical: { physicalTarget: string; incarnation: string }): ReturnType<DiscoveryConfiguration['asOf']>;
   now(): number;
   asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
   prepareConceptFilter?(
@@ -421,6 +437,7 @@ function executeDiscoverySearch(
       let repair: PublicFilterConsumerJob | undefined;
       let kindAfter = '';
       let kindPhysical: string | undefined;
+      let terminalDirectory: { generation: number; scope: string } | undefined;
       if (request.kindPage?.cursor) {
         const token = await decodeSearchCursor(
           config.keys,
@@ -430,12 +447,19 @@ function executeDiscoverySearch(
         );
         if (!token.ok)
           throw token.reason === 'expired' ? new ProblemError('search_restart_required') : invalid('/kindPage/cursor');
-        if (token.after.length !== 4 || typeof token.after[2] !== 'string' || typeof token.after[3] !== 'string')
-          throw invalid('/kindPage/cursor');
+        if (typeof token.after[2] !== 'string' || typeof token.after[3] !== 'string') throw invalid('/kindPage/cursor');
+        if (
+          token.after.length === 5 &&
+          token.after[3] === 'terminal-mixed-v1' &&
+          typeof token.after[4] === 'string' &&
+          /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.[A-Za-z0-9_-]{43}$/.test(token.after[4])
+        ) {
+          terminalDirectory = { generation: token.generation, scope: token.after[4] };
+        } else if (token.after.length === 4) kindPhysical = token.after[3];
+        else throw invalid('/kindPage/cursor');
         if (token.after[0] !== digest || token.after[1] !== registryDigest)
           throw new ProblemError('search_restart_required');
         kindAfter = token.after[2];
-        kindPhysical = token.after[3];
       }
       if (request.cursor) {
         const token = await decodeDiscoveryCursor(config.keys, binding, request.cursor, now);
@@ -498,7 +522,25 @@ function executeDiscoverySearch(
         registry,
         release,
       );
-      if (!observationOpened) {
+      const terminal =
+        !observationOpened &&
+        kindPhysical === undefined &&
+        !spacePopulation &&
+        !admitted.collectionDirectory &&
+        admitted.kindCountLeaf === undefined &&
+        !!admitted.text &&
+        !admitted.textField &&
+        config.terminalAsOf
+          ? await config.readTerminal?.(nativePlan, terminalDirectory?.scope.slice(0, 36))
+          : undefined;
+      if (
+        terminalDirectory &&
+        (!terminal ||
+          terminal.directory !== terminalDirectory.scope ||
+          terminal.generation !== terminalDirectory.generation)
+      )
+        throw new ProblemError('search_restart_required');
+      if (!observationOpened && !terminal) {
         const captured = await coverage.capture(nativePlan, 'pit');
         if (captured.status === 'preparing') {
           await prepare(captured.repair);
@@ -509,10 +551,8 @@ function executeDiscoverySearch(
         observationOpened = true;
         repair = captured.repair;
       }
-      if (kindPhysical !== undefined && kindPhysical !== canonicalize(queried.consumer))
-        throw new ProblemError('search_restart_required');
       if (admitted.text !== undefined && admitted.textField === undefined && config.currentTextMatches) {
-        const physicalTarget = queried.consumer.physicalTarget;
+        const { physicalTarget } = terminal ?? queried.consumer;
         const currentTextMatches = (subject: IndexedSubject, query: TextNode) =>
           config.currentTextMatches!(physicalTarget, subject, query);
         const text = {
@@ -528,6 +568,30 @@ function executeDiscoverySearch(
         JSON.stringify([key.owner, key.kind, key.route, key.id]);
       const seen = new Set<string>();
       const witnesses = new Map<string, number>();
+      let finalCurrent: (() => Promise<boolean>) | undefined;
+      const currentRows = (candidates: readonly DiscoveryEngineHit[]) =>
+        currentDiscoveryCandidates(
+          registry,
+          candidates,
+          admitted.filter,
+          release,
+          { ...currentContext, ...(matchEvidencePlan ? { matchEvidencePlan } : {}) },
+          config.disclosure,
+        );
+      const selectRows = async (candidates: readonly DiscoveryEngineHit[], observedExhausted: boolean) => {
+        const current = await currentRows(candidates);
+        const selected = selectCurrentPredicatePage(candidates, current, {
+          limit: admitted.limit - hits.length,
+          exhausted: observedExhausted,
+          seen,
+        });
+        hits.push(...selected.hits);
+        const selectedHits = new Set(selected.hits);
+        for (const [raw, hit] of current) if (selectedHits.has(hit)) selectedRaw.set(selectedIdentity(hit.key), raw);
+        for (const [kind, count] of kindWitnessCounts(selected.witnesses))
+          witnesses.set(kind, (witnesses.get(kind) ?? 0) + count);
+        return { selected, current };
+      };
       let last: Extract<DiscoveryConsumerQuery, { status: 'queried' }> | undefined;
       let consumed = 0;
       let examined = 0;
@@ -614,8 +678,14 @@ function executeDiscoverySearch(
           directoryNextAfter = paged.nextAfter;
           exhausted = paged.exhausted;
         }
-        let preparedTraversal = queried.snapshot.kind === 'prepared';
-        scan: for (;;) {
+        if (terminal) {
+          const { selected, current } = await selectRows(terminal.hits, true);
+          if (selected.consumed !== terminal.hits.length || !selected.exhausted) throw ready();
+          exhausted = true;
+          finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
+        }
+        let preparedTraversal = !terminal && queried.snapshot.kind === 'prepared';
+        scan: while (!terminal) {
           const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
             const batch = await coverage.queryDiscovery(queried, refill);
@@ -667,28 +737,7 @@ function executeDiscoverySearch(
                   inSpace.has(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`),
                 )
               : result.hits;
-            const current = await currentDiscoveryCandidates(
-              registry,
-              selectedCandidates,
-              admitted.filter,
-              release,
-              {
-                ...currentContext,
-                ...(matchEvidencePlan ? { matchEvidencePlan } : {}),
-              },
-              config.disclosure,
-            );
-            const selected = selectCurrentPredicatePage(selectedCandidates, current, {
-              limit: admitted.limit - hits.length,
-              exhausted: window.exhausted,
-              seen,
-            });
-            hits.push(...selected.hits);
-            const selectedHits = new Set(selected.hits);
-            for (const [raw, hit] of current)
-              if (selectedHits.has(hit)) selectedRaw.set(selectedIdentity(hit.key), raw);
-            for (const [kind, count] of kindWitnessCounts(selected.witnesses))
-              witnesses.set(kind, (witnesses.get(kind) ?? 0) + count);
+            const { selected } = await selectRows(selectedCandidates, window.exhausted);
             consumed =
               selected.consumed === 0 || selected.consumed === result.hits.length
                 ? window.examined
@@ -743,7 +792,7 @@ function executeDiscoverySearch(
           }
           break scan;
         }
-        if (!last || (!exhausted && hits.length < admitted.limit)) {
+        if (!terminal && (!last || (!exhausted && hits.length < admitted.limit))) {
           // Advance actual finite preparation, never publish an empty cursor chain.
           if (repair) {
             await prepare(repair);
@@ -883,7 +932,14 @@ function executeDiscoverySearch(
           }
         }
         const execution = last;
-        const page = await disclosure.finishDiscoveryDisclosure(coverage, async () => {
+        const closed = terminal
+          ? {
+              async finish() {
+                if (!finalCurrent || !(await finalCurrent()) || !(await terminal.finish())) throw ready();
+              },
+            }
+          : coverage;
+        const page = await disclosure.finishDiscoveryDisclosure(closed, async () => {
           await spacePopulation?.finish();
           const entries = kindDirectory;
           if (kindAfter && !entries.some((entry) => entry.kind === kindAfter)) throw invalid('/kindPage/cursor');
@@ -897,7 +953,7 @@ function executeDiscoverySearch(
             aggregateProof,
             witnesses: kindWitnesses,
           });
-          const observed = await config.asOf(queried);
+          const observed = terminal ? await config.terminalAsOf!(terminal) : await config.asOf(queried);
           const projected: DiscoveryPage = {
             hits: boundMatchEvidencePage(
               hits.map((hit) => ({
@@ -933,7 +989,7 @@ function executeDiscoverySearch(
                       registry: registryDigest,
                       queried,
                       after: [],
-                      retained: { execution: execution.execution, consumed },
+                      retained: { execution: execution!.execution, consumed },
                       ...(repair ? { repair } : {}),
                     },
                 now,
@@ -945,8 +1001,13 @@ function executeDiscoverySearch(
                   config.keys,
                   { ...binding, operation: `${binding.operation}.kinds` },
                   {
-                    generation: 1,
-                    after: [digest, registryDigest, selected.at(-1)!.kind, canonicalize(queried.consumer)!],
+                    generation: terminal?.generation ?? 1,
+                    after: [
+                      digest,
+                      registryDigest,
+                      selected.at(-1)!.kind,
+                      ...(terminal ? ['terminal-mixed-v1', terminal.directory] : [canonicalize(queried.consumer)!]),
+                    ],
                   },
                   now,
                 );

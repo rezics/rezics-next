@@ -636,3 +636,39 @@ candidate runs passed 143/144 and 144/144. Their second passes issued 10,640/10,
 and 1,269/1,295 syncs. One page spent 1,855 ms at its seal and returned HTTP 503 at 2,018 ms.
 The two candidate second-pass successful p95s were 438 and 308 ms, compared with 367 ms on
 the prior source. All successful pages passed full rank and current expected-hit evidence.
+
+## Published population reads and retained continuations
+
+An exhausted mixed Discovery result can finish without writing a page observation. The Search
+owner checks the published alias, physical UUID, allocation, analyzer and live primary. A mandatory
+operand nominates a bounded physical search. That search runs the original predicate and ranking,
+including tie-breaks and match evidence, and checks every examined row and shard. A full page with
+more candidates, an ineligible projection, a different owner or an unsupported physical shape
+uses the retained path. Each call reopens the native population and source certificate. A locator
+from an earlier call identifies a possible parent and grants no disclosure authority.
+
+The native window and receipt bind all examined candidates to this request. The service observes
+their identity and security revisions and reruns the full current candidate selection at FINAL.
+Both observations include the current release, permission, summary and predicate. The Account
+census checks both later XID allocations and lower XIDs that were active at START. Missing homes,
+invalid revisions, takedowns and incomplete population evidence prevent publication. Freshness
+on an anonymous read follows the ordinary index observation. A write with an idle indexer does
+not constitute a successful visibility probe.
+
+The durable path can use a sealed original whose physical target, consumer, release, source,
+kind domain, covered keys and enrolled dependencies cover the child's request. It calls the
+existing exact-parent settlement verification, including the publication root, epoch and native
+acknowledgement, before accepting that parent. In an archive with newer functions, four broad
+queries had appeared ready even though the stock database function returned 503. Restoring the
+stock function, applying the new migration and running the previous service with no exhausted-page
+reader recovered all 12 sampled HTTP pages. The comparison includes empty exhaustion, continuation
+presence and each exposed key in the independently qualified PIT order.
+
+On 7,271 Subjects, the final candidate served all 72 unedited titles on both passes. Warm p50/p95
+were 76.54/106.16 ms, versus 220.80/307.71 ms in the retained reference repeat. The first pass p95
+was 122.34 ms. The warm passes issued 10,503/10,650 PostgreSQL commands (candidate/reference).
+The client-backend WAL sync delta was zero versus 1,295. These runs used one client. All 12
+broader-shape pages also passed on the final service. A paused real ranked response followed by
+a committed Account insertion or a Subject takedown returned 503 with no hits. An overlapping
+retained pair and both continuations returned their independent orders. The native engine test
+also examines a discarded foreign-owner candidate and a changed physical mapping.

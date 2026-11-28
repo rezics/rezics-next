@@ -1,3 +1,4 @@
+import { beginTerminalDiscoveryPopulation } from './public-filter-terminal-discovery.ts';
 import { readFileSync } from 'node:fs';
 import { bookBindingStep, bookCostShare } from '../request/book-binding-steps.ts';
 import { MAX_PAGE_READS } from '@rezics/composition';
@@ -352,6 +353,25 @@ export type PublicFilterSourceBinding = Readonly<{
     request: NativeSourceRepairRead,
     context: PublicFilterConsumerContext,
   ): Promise<NativeSourceRepairVerification>;
+  beginTerminalDiscovery?(
+    request: Readonly<{
+      source: PublicFilterSource;
+      meaning: PublicFilterProjectionMeaning;
+      capture: DiscoveryConsumerCaptureInput;
+      target: string;
+      incarnation: string;
+      allocation: string;
+      pinnedBootstrap?: string;
+    }>,
+    context: PublicFilterConsumerContext,
+  ): Promise<
+    | Readonly<{
+        start: object;
+        directory: string;
+        observe(receipt: object): Promise<(() => Promise<boolean>) | undefined>;
+      }>
+    | undefined
+  >;
   /** Read an already retained definition through the current Source owner. */
   readDefinition?(
     request: Readonly<{ source: PublicFilterSource; id: string }>,
@@ -3142,7 +3162,88 @@ export function createNativePublicFilterSourceBinding(
     const origin = ports.sourceOrigin(source);
     return origin?.pool === pool && origin.access === access && hash(origin.routeKey) === routeDigest;
   }
+  async function beginTerminal(
+    request: Parameters<NonNullable<PublicFilterSourceBinding['beginTerminalDiscovery']>>[0],
+    context: PublicFilterConsumerContext,
+  ) {
+    const identities = request.source.readPublicFilterSubjectIdentities;
+    if (!identities || !ownsSource(request.source) || !hasPublicFilterMeaningShape(request.meaning)) return;
+    const { source, target, incarnation } = request;
+    const { digest, release } = request.meaning;
+    if (!release || typeof digest !== 'string' || !hasVerifiedReleaseDigest(release, digest)) return;
+    const meaning = { digest, release };
+    const capture = request.capture;
+    const slots = capture.pageSize ?? 0;
+    const { deadline } = context;
+    const dependencies = ports.search.deriveDependencyKeys(meaning, capture);
+    // Own-row identity is complete for intrinsic fields, type and intrinsic orders. Other
+    // predicates retain their original projected property/foreign-dependency custody.
+    if (dependencies.some((key) => key.kind !== 'field' && key.kind !== 'type' && key.kind !== 'order')) return;
+    const scope = { target, incarnation, digest: meaning.digest, routeDigest, dependencies, deadline };
+    const population = await withRequestDeadline(deadline, () =>
+      beginTerminalDiscoveryPopulation(pool, {
+        ...scope,
+        allocation: request.allocation,
+        capture,
+        ...(request.pinnedBootstrap ? { pinnedBootstrap: request.pinnedBootstrap } : {}),
+        required: [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort(),
+      }),
+    );
+    if (!population) return;
+    const start = Object.freeze({});
+    let observed = false;
+    return {
+      start,
+      directory: population.directory,
+      async observe(receipt: object) {
+        if (observed || Date.now() >= deadline) return;
+        observed = true;
+        const observedRows = ports.search.readTerminalDiscoveryWindow?.(receipt, start, target, incarnation, capture);
+        if (!observedRows || observedRows.length > Math.min(600, 4 * slots + 4)) return;
+        const rows = observedRows;
+        const ids = [...new Set(rows.map(({ id }) => id))];
+        const readIdentities = identities.bind(source);
+        async function ownRows() {
+          if (!rows.length) return [];
+          const current = await readIdentities({
+            subjects: ids,
+            meaning,
+            inputLimit: Math.min(600, 6 * slots + 3),
+            context: { deadline },
+          });
+          if (current.status !== 'observed' || current.rows.length !== ids.length) return;
+          const byId = new Map(current.rows.map((row) => [row.subject, row]));
+          const terminals: string[] = [];
+          for (const row of rows) {
+            const own = byId.get(row.id);
+            if (
+              !own ||
+              own.partition !== row.partition ||
+              own.securityRevision !== String(row.securityRevision) ||
+              own.currentRelease !== meaning.digest
+            )
+              return;
+            terminals.push(own.terminal);
+          }
+          return terminals;
+        }
+        const terminals = await ownRows();
+        if (!terminals) return;
+        let finished = false;
+        return async () => {
+          if (finished || Date.now() >= deadline) return false;
+          finished = true;
+          if (!isDeepStrictEqual(terminals, await ownRows())) return false;
+          return population.validate([...new Set([...ids, ...terminals])]);
+        };
+      },
+    };
+  }
   const binding: PublicFilterSourceBinding = {
+    async beginTerminalDiscovery(request, context) {
+      const result = await beginTerminal({ ...request, capture: structuredClone(request.capture) }, context);
+      if (result?.directory) return { ...result, directory: result.directory };
+    },
     async readDefinition(request, context) {
       if (!ownsSource(request.source)) return fail('source_missing');
       const id = request.id;

@@ -143,17 +143,30 @@ export async function discoveryIndexUuid(search: OpenSearch, index: string, work
   return native.uuid;
 }
 
-export type DiscoveryPhysicalIdentity = Readonly<{ uuid: string; incarnation: string | null }>;
+export type DiscoveryPhysicalIdentity = Readonly<{
+  uuid: string;
+  incarnation: string | null;
+  searchTextMapping?: unknown;
+}>;
 
 /** Read both native identity components from one physical index observation. */
 export async function readDiscoveryPhysicalIdentity(
   search: OpenSearch,
   index: string,
+  alias?: string,
+  lexical?: { work: SearchRequestWork },
 ): Promise<DiscoveryPhysicalIdentity | null> {
   let response: { status: number; body: unknown };
   try {
-    response = await search.request<unknown>('GET', `/${index}`, undefined, {
-      query: { filter_path: '*.settings.index.uuid,*.mappings._meta.incarnation,error,status' },
+    // The alias, its sole physical target and both identity witnesses are observed together.
+    const identity = '*.settings.index.uuid,*.mappings._meta.incarnation,error,status';
+    const fields = lexical
+      ? identity +
+        ',*.mappings.properties.search_text.type,*.mappings.properties.search_text.analyzer,*.mappings.properties.search_text.search_analyzer,*.mappings.properties.search_text.search_quote_analyzer'
+      : identity;
+    response = await search.request<unknown>('GET', `/${alias ?? index}`, undefined, {
+      query: { filter_path: alias ? `*.aliases.${alias},${fields}` : fields },
+      ...(lexical && { work: lexical.work }),
     });
   } catch (error) {
     if (error instanceof OpenSearchError && error.status === 404) return null;
@@ -162,13 +175,22 @@ export async function readDiscoveryPhysicalIdentity(
   if (response.status === 404) return null;
   const { body } = response;
   const entry = record(body) ? body[index] : undefined;
-  if (response.status !== 200 || !record(body) || Object.keys(body).length !== 1 || !record(entry))
+  if (response.status !== 200 || !record(body))
+    throw new SearchUnavailableError('Discovery physical identity is unavailable');
+  if (
+    alias &&
+    (Object.keys(body).length !== 1 || !record(entry) || !record(entry.aliases) || !Object.hasOwn(entry.aliases, alias))
+  )
+    return null;
+  if (Object.keys(body).length !== 1 || !record(entry))
     throw new SearchUnavailableError('Discovery physical identity is unavailable');
   const settings = record(entry.settings) ? entry.settings.index : undefined;
   const mapping = record(entry.mappings) ? entry.mappings._meta : undefined;
   if (!record(settings) || typeof settings.uuid !== 'string' || !settings.uuid)
     throw new SearchUnavailableError('Discovery physical identity is malformed');
+  const properties = record(entry.mappings) ? entry.mappings.properties : undefined;
   return {
+    ...(lexical && { searchTextMapping: record(properties) ? properties.search_text : undefined }),
     uuid: settings.uuid,
     incarnation: record(mapping) && typeof mapping.incarnation === 'string' ? mapping.incarnation : null,
   };

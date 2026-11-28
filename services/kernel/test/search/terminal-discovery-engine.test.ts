@@ -1,0 +1,165 @@
+import { expect, test } from 'bun:test';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import { discoveryDocumentActions } from '../../src/search/discovery-documents.ts';
+import {
+  createDiscoveryIndex,
+  discoveryAlias,
+  discoveryIndexName,
+  readDiscoveryPhysicalIdentity,
+} from '../../src/search/indices.ts';
+import { createOpenSearch } from '../../src/search/opensearch.ts';
+import {
+  prepareTerminalDiscoveryWindow,
+  readTerminalDiscoveryRows,
+} from '../../src/search/terminal-discovery-window.ts';
+import { newId, partitionOf } from '../../src/route/route.ts';
+import { compileDiscoveryCapture } from '../../src/search/discovery-filter.ts';
+import { compileText, parseText } from '../../src/search/text.ts';
+import { compileMatchEvidence } from '../../src/search/match-evidence.ts';
+import { queryDiscoveryCandidates } from '../../src/search/discovery-query.ts';
+import { releasedMultilingualSubject } from './support/released-names.ts';
+
+test('mixed postings bind every examined row to START and yield to retained custody when an excluded owner is examined', async () => {
+  const search = createOpenSearch(process.env.OPENSEARCH_URL!);
+  const prefix = 'terminal-mixed-' + crypto.randomUUID().slice(0, 8) + '-';
+  const target = discoveryIndexName(prefix, 1);
+  const unneeded = async (): Promise<never> => {
+    throw new Error('Engine proof must not consult disclosure');
+  };
+  const registry = createDiscoveryRegistry({
+    release: bundledRelease,
+    semantic: {
+      source: { read: unneeded, count: unneeded },
+      hydrate: unneeded,
+      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
+    },
+    accounts: {
+      source: { read: unneeded, count: unneeded, page: unneeded },
+      hydrate: unneeded,
+      labels: { en: 'Accounts' },
+      icon: 'account',
+    },
+  });
+  const route = 1234,
+    partition = partitionOf(route),
+    deadline = Date.now() + 30_000;
+  const query = 'Lucent 北海';
+  const plan = compileDiscoveryCapture(
+    {
+      representation: 'discovery-v1',
+      comparator: 'mixed-public-v1',
+      text: parseText(query),
+      filterDocument: { kind: { in: ['schema:Book'] } },
+      sort: 'relevance',
+      boost: query,
+      size: 7,
+      pageSize: 3,
+    },
+    registry,
+    bundledRelease,
+  );
+  try {
+    const incarnation = crypto.randomUUID();
+    await createDiscoveryIndex(search, prefix, 1, incarnation);
+    const identity = await readDiscoveryPhysicalIdentity(search, target);
+    const scope = { prefix, generation: 1, uuid: identity!.uuid, incarnation };
+    await search.request('POST', '/_aliases', { actions: [{ add: { index: target, alias: discoveryAlias(prefix) } }] });
+    const book = newId(route),
+      other = newId(route);
+    for (const [id, kind] of [
+      [book, 'schema:Book'],
+      [other, 'schema:Movie'],
+    ] as const) {
+      const subject = releasedMultilingualSubject({
+        id,
+        type: kind,
+        labels: [{ language: 'en', value: query }],
+        aliases: [],
+        descriptions: [],
+      });
+      const [action] = discoveryDocumentActions(
+        registry,
+        { owner: 'semantic', snapshot: { partition, position: 7n, subjects: [subject] } },
+        [{ owner: 'semantic', kind, route, id }],
+      );
+      if (action?.op !== 'index') throw new Error('Missing native Subject projection');
+      await search.request('PUT', '/' + target + '/_doc/' + encodeURIComponent(action.id), action.document, {
+        query: { refresh: true },
+      });
+    }
+    await search.request('POST', '/' + target + '/_flush');
+    expect(
+      await prepareTerminalDiscoveryWindow(
+        search,
+        { ...scope, incarnation: crypto.randomUUID() },
+        plan,
+        registry,
+        deadline,
+      ),
+    ).toBeUndefined();
+    const window = await prepareTerminalDiscoveryWindow(search, scope, plan, registry, deadline);
+    const start = {},
+      result = await window?.execute(start);
+    if (!result || !window) throw new Error('Missing real complete mixed window');
+    expect(result.hits.map((h) => h.key.id)).toEqual([book]);
+    const evidence = compileMatchEvidence(compileText(plan.text!, { field: 'search_text', prefix: 't' }));
+    const pit = await search.request<{ pit_id: string }>('POST', '/' + target + '/_search/point_in_time', undefined, {
+      query: { keep_alive: '30s', allow_partial_pit_creation: false },
+    });
+    try {
+      const { candidates } = await queryDiscoveryCandidates(search, registry, target, pit.body.pit_id, {
+        size: 4,
+        sort: 'relevance',
+        query: evidence.query,
+        filter: plan.filter!,
+        boost: query,
+        matchEvidence: evidence,
+      });
+      expect(
+        result.hits.map((hit) => [hit.key, hit.sort, hit.engineEvidence?.highlight, hit.engineEvidence?.atoms]),
+      ).toEqual(candidates.map((hit) => [hit.key, hit.sort, hit.engineEvidence?.highlight, hit.engineEvidence?.atoms]));
+      expect(result.hits.map((hit) => [...(hit.matched ?? [])].sort())).toEqual(
+        candidates.map((hit) => [...(hit.matched ?? [])].sort()),
+      );
+    } finally {
+      await search.request('DELETE', '/_search/point_in_time', { pit_id: [pit.body.pit_id] });
+    }
+    const own = readTerminalDiscoveryRows(result.receipt, start, target, window.incarnation, plan);
+    expect(own?.map((h) => h.id).sort()).toEqual([book, other].sort());
+    expect(own?.every((h) => h.partition === partition)).toBe(true);
+    expect(readTerminalDiscoveryRows(result.receipt, {}, target, window.incarnation, plan)).toBeUndefined();
+    expect(
+      readTerminalDiscoveryRows(result.receipt, start, target, window.incarnation, { ...plan, pageSize: 2 }),
+    ).toBeUndefined();
+    const id = newId(route);
+    const [account] = discoveryDocumentActions(
+      registry,
+      {
+        owner: 'accounts',
+        snapshot: {
+          partition,
+          position: 8n,
+          accounts: [{ id, accountKind: 'actor', displayName: query, handle: null, revision: 1n }],
+        },
+      },
+      [{ owner: 'accounts', kind: 'account', id, route }],
+    );
+    if (account?.op !== 'index') throw new Error('Missing native Account projection');
+    await search.request('PUT', '/' + target + '/_doc/' + encodeURIComponent(account.id), account.document, {
+      query: { refresh: true },
+    });
+    const mixed = await prepareTerminalDiscoveryWindow(search, scope, plan, registry, deadline);
+    expect(mixed).toBeDefined();
+    expect(await mixed!.execute({})).toBeUndefined();
+
+    await search.request('PUT', '/' + target + '/_mapping', {
+      properties: {
+        search_text: { type: 'text', index_options: 'offsets', analyzer: 'cjk_bigram_v2', search_analyzer: 'standard' },
+      },
+    });
+    expect(await prepareTerminalDiscoveryWindow(search, scope, plan, registry, deadline)).toBeUndefined();
+  } finally {
+    await search.request('DELETE', '/' + target);
+  }
+}, 45000);

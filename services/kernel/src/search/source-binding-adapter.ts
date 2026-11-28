@@ -1,3 +1,4 @@
+import { readTerminalDiscoveryRows } from './terminal-discovery-window.ts';
 import { treeByteLength } from './public-filter-codec.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { admitFilter, walkFilter } from '@rezics/filter';
@@ -137,6 +138,7 @@ export function createSearchSourceBindingAdapter(
   return Object.freeze({
     deriveDependencyKeys: (meaning: PublicFilterProjectionMeaning, input: SourceBindingCaptureInput) =>
       captureKeys(meaning, input, verifiedDigest),
+    readTerminalDiscoveryWindow: readTerminalDiscoveryRows,
     catalogue: publicFilterCatalogue,
     encodeConsumer: encodePublicFilterNativeState,
     encodeState: encodePublicFilterNativeState,

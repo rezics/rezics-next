@@ -288,10 +288,22 @@ test('missing, moved, fenced, partial and uninstalled claim homes refuse instead
       partition,
     ]);
     await expect(read([other, partition], receiver)).rejects.toMatchObject(unavailable);
+    const complete = async () =>
+      (
+        await receiver.query<{ current: boolean }>(
+          'SELECT access.discovery_population_current(pg_current_snapshot()) AS current',
+        )
+      ).rows[0]!.current;
+    expect(await complete()).toBe(false);
+    await receiver.query('UPDATE access.account_discovery_population SET claim_revision=1 WHERE partition_no=$1', [
+      partition,
+    ]);
+    expect(await complete()).toBe(true);
     const removed = await receiver.query('DELETE FROM access.account_discovery_population WHERE partition_no=$1', [
       partition,
     ]);
     expect(removed.rowCount).toBe(1);
+    expect(await complete()).toBe(false);
     await expect(read([other, partition], receiver)).rejects.toMatchObject(unavailable);
   } finally {
     try {
@@ -303,3 +315,49 @@ test('missing, moved, fenced, partial and uninstalled claim homes refuse instead
     }
   }
 }, 60_000);
+
+test('a terminal Discovery read sees every committed Account census change after its own snapshot', async () => {
+  const route = 61760;
+  const writer = await pool.connect();
+  const account = newId(route);
+  const snapshot = async () =>
+    (await pool.query<{ value: string }>('SELECT pg_current_snapshot()::text AS value')).rows[0]!.value;
+  const current = async (cut: string) =>
+    (
+      await pool.query<{ value: boolean }>('SELECT access.discovery_population_current($1::pg_snapshot) AS value', [
+        cut,
+      ])
+    ).rows[0]!.value;
+  try {
+    await writer.query('BEGIN');
+    await writer.query('SELECT pg_current_xact_id()');
+    const original = await snapshot();
+    await writer.query(
+      "INSERT INTO access.account(route,account_id,kind,state,display_name,transaction_id) VALUES($1,$2,'actor','active','Discovery census',$2)",
+      [route, account],
+    );
+    expect(await current(original)).toBe(true);
+    await writer.query('COMMIT');
+    expect(await current(original)).toBe(false);
+    const fresh = await snapshot();
+    expect(await current(fresh)).toBe(true);
+    await writer.query('BEGIN');
+    await writer.query('UPDATE access.account SET authn_fenced=true WHERE route=$1 AND account_id=$2', [
+      route,
+      account,
+    ]);
+    await writer.query('ROLLBACK');
+    expect(await current(fresh)).toBe(true);
+    await pool.query('UPDATE access.account SET authn_fenced=true WHERE route=$1 AND account_id=$2', [route, account]);
+    expect(await current(fresh)).toBe(false);
+    const fenced = await snapshot();
+    await pool.query('UPDATE access.account SET authn_fenced=false WHERE route=$1 AND account_id=$2', [route, account]);
+    expect(await current(fenced)).toBe(false);
+    expect(await current(fresh)).toBe(false);
+    expect(await current(await snapshot())).toBe(true);
+  } finally {
+    await writer.query('ROLLBACK');
+    writer.release();
+    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route, account]);
+  }
+});

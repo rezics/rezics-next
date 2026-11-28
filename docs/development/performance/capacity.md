@@ -259,3 +259,26 @@ probe waited 20,883 ms for public visibility and received 17 unavailable respons
 first successful Search. Three post-load Books appeared in ordinary Search after 938, 1,029 and
 1,055 ms, and in Discovery after 904, 941 and 1,047 ms. The original 1,000/s acceptance and
 the individual 100 ms targets remain open.
+
+## Published population read under the registered mixed workload
+
+On the same registered A snapshot and 20-second, 150-arrival/s workload as the per-request
+PIT ownership control, the first read candidate (1ac54a05b99) served 75.75 correct requests/s
+in-window versus 69.15. Both scheduled and dispatched 3,001 arrivals, returned zero wrong
+representations, and completed 64 correct responses after the window. The 503 count fell from
+1,554 to 1,422. The independent under-load Book became visible after 20,555 ms and 20 readiness
+or overload responses, versus 20,883 ms in the control. The three post-load mixed Discovery
+probes measured 759/757/794 ms. PostgreSQL durability, the 32 normal permits and the Worker
+remained enabled in both arms.
+
+| Operation | Control correct/s | Candidate correct/s | Control success p95 ms | Candidate success p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Detail | 60.40 | 63.80 | 1,067.9 | 995.1 |
+| Search | 4.55 | 7.75 | 1,988.7 | 1,919.1 |
+| Create | 4.20 | 4.20 | 1,439.3 | 1,626.5 |
+
+The Search readiness 503 count fell from 53 to 13. The candidate still returned 269 Search
+overload responses and committed 91 unique Books, versus 88 in the control. This comparison
+predates the additional stock-schema retained-parent compatibility and missing-census checks.
+The registered fixture includes older installed database state, so its readiness does not
+substitute for the stock-function and freshly migrated database proofs in read-paths.md.
