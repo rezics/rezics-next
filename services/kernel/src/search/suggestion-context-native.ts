@@ -151,7 +151,10 @@ export function createNativeSuggestionWorkContextReader(input: {
         },
       };
 
-    const visit = await prepareListPresentationFacts(dependencies, subjectIds, { languages, workContext: true });
+    const visit = await prepareListPresentationFacts(dependencies, subjectIds, {
+      ...(languages.length ? { languages } : {}),
+      workContext: true,
+    });
     const initial = await visit.finish();
     if (!initial) throw new ProblemError('search_restart_required');
     const releaseAfterRead = await readCurrentRelease();
