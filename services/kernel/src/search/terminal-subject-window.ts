@@ -1,3 +1,4 @@
+import { terminalSubjectCandidateLimit } from '../semantic/index.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
 import type { OpenSearch } from './opensearch.ts';
@@ -74,7 +75,8 @@ export async function prepareTerminalSubjectWindow(
     capture.overflowProperties?.length
   )
     return;
-  const posting = await prepareTerminalPostings(search, target, capture.text, slots, deadline);
+  const domain = terminalSubjectCandidateLimit(slots);
+  const posting = await prepareTerminalPostings(search, target, capture.text, domain, deadline);
   if (!posting) return;
 
   const text = compileText(capture.text, { field: 'search_text', prefix: 't' });
@@ -82,7 +84,7 @@ export async function prepareTerminalSubjectWindow(
   const filter =
     capture.filter ??
     (capture.filterDocument && compileFilter(capture.filterDocument, { prefix: 'f', relationOverflow: true }).query);
-  const size = slots + 1;
+  const size = domain + 1;
   const ranked = {
     bool: {
       must: evidence.query,
@@ -120,7 +122,7 @@ export async function prepareTerminalSubjectWindow(
       if (response.status !== 200 || response.body?._shards?.total !== 1 || response.body._shards.skipped !== 0)
         throw new SearchUnavailableError();
       assertCompleteSearch(response.body);
-      if (measurePublicFilterIteratorSteps(response.body) > 128 * size * (text.leaves.length + 1))
+      if (measurePublicFilterIteratorSteps(response.body) > 128 * (slots + 1) * (text.leaves.length + 1))
         throw new SearchUnavailableError('Terminal posting work exceeded its request allowance');
       admitHitPayload(
         response.body,
@@ -130,8 +132,9 @@ export async function prepareTerminalSubjectWindow(
       const raw = response.body.hits.hits;
       if (raw.some((hit) => hit._index !== target || hit._score !== hit.sort[0]) || !(await posting.close()))
         throw new SearchUnavailableError('Terminal reader changed');
-      if (raw.length > slots) return;
+      if (raw.length > domain) return;
       const selected = raw.flatMap(terminalMatchedHit);
+      if (selected.length > slots) return;
       const matches = readSubjectMatchEvidencePage(selected, evidence);
       const hits: SearchHit[] = selected.map((hit, i) => ({
         id: hit._id,

@@ -127,7 +127,7 @@ import type {
   SourceBindingFailureReason,
 } from './source-binding-port.ts';
 import { sourceBindingApplication } from './source-binding-application.ts';
-import { hasPublicFilterMeaningShape } from './public-filter-source-contract.ts';
+import { hasPublicFilterMeaningShape, terminalSubjectCandidateLimit } from './public-filter-source-contract.ts';
 /** Internal native receipt, resolved from the original independently verified
  * home/window chain. Never accepted by a public callable or a caller ACK setter.
  */
@@ -3220,7 +3220,8 @@ export function createNativePublicFilterSourceBinding(
           'allocation' in request
             ? ports.search.readTerminalDiscoveryWindow?.(receipt, start, target, incarnation, request.capture)
             : ports.search.readTerminalSubjectWindow?.(receipt, start, target, incarnation, request.capture);
-        if (!observedRows || observedRows.length > Math.min(600, 4 * slots + 4)) return;
+        const limit = 'allocation' in request ? Math.min(600, 4 * slots + 4) : terminalSubjectCandidateLimit(slots);
+        if (!observedRows || observedRows.length > limit) return;
         const rows = observedRows;
         const ids = [...new Set(rows.map(({ id }) => id))];
         const readIdentities = identities.bind(source);

@@ -773,3 +773,49 @@ fallback. All 72 pages matched the independent ranking with current match
 evidence. This fresh pass used 8,405 PostgreSQL commands with p50 55.85 ms and
 p95 471.20 ms. It was a correctness repeat on a fresh restore. The four paired
 rows above provide the timing comparison.
+
+### Distinguishing examined candidates from matching Subjects
+
+A complete mandatory posting can contain more rows than the public page once
+the remaining terms and filters have been evaluated. Search used the public
+page size as its limit on both populations. Four original inputs on the portable
+fixture consequently needed retained preparation even though all of their
+matching Subjects fit on one page.
+
+The physical reader now takes at most the Source candidate allowance plus one
+lookahead. It discards the shortcut when that window overflows or more than a
+public page satisfies the full query. It binds the original and canonical identity
+of every examined row, including rows rejected by the query. Its iterator limit
+still uses the public page size. The native engine regression includes multiple
+nonmatching candidates, a growing posting, a second matching Subject, an
+oversized posting and an ineligible query shape.
+
+Two serial pairs on the same 7,271-Subject restore compared this change with
+the preceding ordinary Subject reader. Each version started a fresh HTTP process
+per pass. Every page matched the independent physical ordering and the other
+arm's complete hit projections, including match evidence, kind counts, freshness
+state and cursor presence. A continuation's encrypted bytes and request time
+are request-specific. All four formerly retained queries completed through the
+publication on both candidate passes.
+
+| Input order | Previous p50 / p95 ms | Candidate p50 / p95 ms | Previous / candidate within 100 ms | Previous / candidate SQL commands |
+| --- | ---: | ---: | ---: | ---: |
+| Reverse | 50.81 / 402.30 | 54.18 / 98.39 | 68 / 69 of 72 | 8,353 / 7,828 |
+| Forward | 46.67 / 463.68 | 47.40 / 89.65 | 66 / 70 of 72 | 8,353 / 7,828 |
+
+An independent delivery restore passed all 72 ranked pages with current evidence.
+Its p50 was 54.42 ms and its p95 was 100.09 ms. A committed withdrawal between
+ranking and disclosure again produced 503 before a response could disclose
+the withdrawn Subject. An instrumented eight-hit request still opened and
+committed 100 repeatable-read transactions. This is an ordinary Search endpoint
+comparison with one client.
+
+On registered A, four signed original-title Subject searches on each arm returned
+503. A single acknowledged Book and its idempotent replay had the same ID.
+The physical document was present and the Subject consumer's backlog was zero
+during the continuing refusals. Every captured refusal came from the first-page
+retained capture returning preparation. A separate four-request observation
+found the active published job and Source, but the database returned zero rows
+for the sealed parent coverage lookup, even though its adopted bootstrap recorded
+4,096 enrolled homes and 4,096 account homes. An available physical index alone
+does not qualify the public search result.

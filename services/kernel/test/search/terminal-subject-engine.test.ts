@@ -12,11 +12,11 @@ test('a single ranked reader survives concurrent refresh, binds every examined r
   const route = 321;
   const first = newId(route),
     second = newId(route);
-  const put = (id: string, names: string[]) =>
+  const put = (id: string, names: string[], type = 'schema:Book') =>
     native.request(
       'PUT',
       `/${target}/_doc/${id}`,
-      { id, partition: partitionOf(route), security_revision: 1, names, name_sort: names[0], type: 'schema:Book' },
+      { id, partition: partitionOf(route), security_revision: 1, names, name_sort: names[0], type },
       { query: { refresh: true } },
     );
   try {
@@ -99,12 +99,43 @@ test('a single ranked reader survives concurrent refresh, binds every examined r
     await put(newId(route), ['Growing']);
     expect(await expanding!.execute({})).toBeUndefined();
     const broad = parseText('北海');
+    const broadPage = await prepareTerminalSubjectWindow(
+      native,
+      prefix,
+      target,
+      { ...plan, text: broad, pageSize: 1 },
+      Date.now() + 5000,
+    );
+    expect(await broadPage?.execute({})).toBeUndefined();
+    const rejected = newId(route);
+    await put(second, ['北海'], 'schema:Movie');
+    await put(rejected, ['北海'], 'schema:Movie');
+    const narrowed = {
+      ...plan,
+      text: broad,
+      pageSize: 1,
+      boost: '北海',
+      query: compileText(broad, { field: 'search_text', prefix: 't' }).query,
+      filterDocument: { type: { in: ['schema:Book'] } },
+    };
+    const examined = await prepareTerminalSubjectWindow(native, prefix, target, narrowed, Date.now() + 5000);
+    const startNarrowed = {};
+    const closed = await examined?.execute(startNarrowed);
+    if (!closed || !examined) throw new Error('The finite filtered window did not close');
+    expect(closed.hits.map((hit) => hit.id)).toEqual([first]);
+    expect(
+      readTerminalSubjectWindow(closed.receipt, startNarrowed, target, examined.incarnation, narrowed)
+        ?.map((hit) => hit.id)
+        .sort(),
+    ).toEqual([first, second, rejected].sort());
+    const oversized = parseText('Unbounded');
+    for (let i = 0; i < 10; i++) await put(newId(route), ['Unbounded']);
     expect(
       await prepareTerminalSubjectWindow(
         native,
         prefix,
         target,
-        { ...plan, text: broad, pageSize: 1 },
+        { ...plan, text: oversized, pageSize: 1 },
         Date.now() + 5000,
       ),
     ).toBeUndefined();
