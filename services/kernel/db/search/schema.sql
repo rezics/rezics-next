@@ -829,8 +829,13 @@ BEGIN
       OR (OLD.state='open' AND NEW.state IN ('open','sealed','failed'))
       OR (OLD.state='sealed' AND NEW.state IN ('finished','failed')))
     OR ((OLD.state<>'open' OR NEW.state<>'open') AND
-      (NEW.rounds,NEW.charged,NEW.tail,NEW.tail_consumed,NEW.pending)
-        IS DISTINCT FROM (OLD.rounds,OLD.charged,OLD.tail,OLD.tail_consumed,OLD.pending))
+      ((NEW.rounds,NEW.charged,NEW.tail,NEW.pending)
+        IS DISTINCT FROM (OLD.rounds,OLD.charged,OLD.tail,OLD.pending)
+       OR (NEW.tail_consumed IS DISTINCT FROM OLD.tail_consumed AND NOT (
+         OLD.state='open' AND NEW.state='sealed' AND OLD.tail_consumed IS NULL AND NEW.tail_consumed IS NOT NULL
+         AND EXISTS (SELECT FROM search.public_filter_execution e
+           WHERE (e.partition_no,e.observation,e.id)=(OLD.partition_no,OLD.observation,OLD.tail)
+             AND e.page_id=OLD.id AND e.page_status='complete' AND NEW.tail_consumed<=e.page_raw)))))
     OR (OLD.state='open' AND NEW.state='open' AND NOT (
       (OLD.pending IS NULL AND NEW.pending IS NOT NULL AND NEW.rounds=OLD.rounds+1 AND NEW.tail IS NOT DISTINCT FROM OLD.tail
         AND NEW.charged>OLD.charged AND NEW.tail_consumed IS NOT DISTINCT FROM OLD.tail_consumed)

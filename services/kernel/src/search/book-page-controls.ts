@@ -203,10 +203,15 @@ export const pageControls = {
     FROM locked i WHERE (p.partition_no,p.id)=(i.home,i.page) RETURNING p.id`,
   ),
   seal: control(
-    { home: 'integer', page: 'uuid', tail: 'text', deadline: 'bigint', work: 'text' },
-    `UPDATE search.public_filter_coverage_page p SET state='sealed',revision=p.revision+1,work=i.work FROM input i
+    { home: 'integer', page: 'uuid', tail: 'text', deadline: 'bigint', work: 'text', consumed: 'integer' },
+    `UPDATE search.public_filter_coverage_page p
+    SET state='sealed',tail_consumed=coalesce(i.consumed,p.tail_consumed),revision=p.revision+1,work=i.work FROM input i
     WHERE (p.partition_no,p.id)=(i.home,i.page) AND p.state='open' AND p.pending IS NULL AND p.tail=i.tail
-      AND p.tail_consumed IS NOT NULL AND p.deadline=i.deadline RETURNING p.id`,
+      AND p.deadline=i.deadline AND CASE WHEN i.consumed IS NULL THEN p.tail_consumed IS NOT NULL
+        ELSE p.tail_consumed IS NULL AND EXISTS (
+          SELECT FROM search.public_filter_execution e WHERE (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.tail)
+            AND e.page_id=p.id AND e.page_status='complete' AND i.consumed BETWEEN 0 AND e.page_raw) END
+    RETURNING p.id`,
   ),
 };
 
@@ -215,7 +220,7 @@ export type ControlPhase = keyof typeof pageControls;
 export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
-    { name: `search_page_${phase}_1_v1`, text: statement(1) },
+    { name: `search_page_${phase}_1_${phase === 'seal' ? 'v2' : 'v1'}`, text: statement(1) },
   ]),
 ) as Record<ControlPhase, Readonly<{ name: string; text: string }>>;
 

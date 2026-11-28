@@ -1413,3 +1413,90 @@ test('a mixed search handoff leaves one recoverable owner across a CAS miss, rac
     await registry.closeObservation(queried, search, context());
   }
 });
+
+test('the last page revision seals exactly the completed tail and its original raw prefix once', async () => {
+  const { queried } = await setup();
+  const acquired = await registry.acquire(queried, context());
+  if (acquired.status !== 'acquired') throw new Error('Expected a native page lease');
+  const client = await pool.connect();
+  const page = crypto.randomUUID();
+  const tail = crypto.randomUUID();
+  const observation = queried.snapshot.observation;
+  const deadline = context().deadline;
+  const seal = (execution: string, consumed: number | null) =>
+    client.query(pageControls.seal(1), [7, page, execution, deadline, '{}', consumed]);
+  try {
+    await client.query('BEGIN');
+    await client.query(pageControls.plan(1), [
+      7,
+      observation,
+      page,
+      acquired.use.token,
+      Date.now(),
+      deadline,
+      null,
+      0,
+      null,
+      20,
+      '{}',
+    ]);
+    await client.query(
+      "UPDATE search.public_filter_coverage_page SET state='open',revision=revision+1 WHERE partition_no=7 AND id=$1",
+      [page],
+    );
+    await client.query(
+      `UPDATE search.public_filter_coverage_page SET pending=$2,rounds=1,charged=2,revision=revision+1
+       WHERE partition_no=7 AND id=$1`,
+      [page, tail],
+    );
+    await client.query(
+      `INSERT INTO search.public_filter_execution(partition_no,observation,id,execution,page_id,page_ordinal,
+        page_consumed,page_size,page_status,page_engine_started) VALUES(7,$1,$2,'{}',$3,1,0,2,'dispatched',false)`,
+      [observation, tail, page],
+    );
+    expect((await seal(tail, 0)).rowCount).toBe(0);
+    const window = { raw: ['first', 'second'] };
+    expect(
+      (
+        await client.query(pageControls.complete(1), [
+          7,
+          page,
+          tail,
+          '{}',
+          JSON.stringify(window),
+          0,
+          '{}',
+          window.raw.length,
+        ])
+      ).rowCount,
+    ).toBe(1);
+    expect((await seal(tail, null)).rowCount).toBe(0);
+    expect((await seal(crypto.randomUUID(), 1)).rowCount).toBe(0);
+    expect((await seal(tail, -1)).rowCount).toBe(0);
+    expect((await seal(tail, 3)).rowCount).toBe(0);
+    await client.query('SAVEPOINT invalid_prefix');
+    await expect(
+      client.query(
+        `UPDATE search.public_filter_coverage_page SET state='sealed',tail_consumed=3,revision=revision+1
+         WHERE partition_no=7 AND id=$1`,
+        [page],
+      ),
+    ).rejects.toThrow('Invalid native page transition');
+    await client.query('ROLLBACK TO SAVEPOINT invalid_prefix');
+    expect((await seal(tail, 1)).rowCount).toBe(1);
+    expect((await seal(tail, 1)).rowCount).toBe(0);
+    expect(
+      (
+        await client.query(
+          'SELECT state,tail_consumed FROM search.public_filter_coverage_page WHERE partition_no=7 AND id=$1',
+          [page],
+        )
+      ).rows,
+    ).toEqual([{ state: 'sealed', tail_consumed: 1 }]);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+    await registry.release(acquired.use, context());
+    await registry.closeObservation(queried, search, context());
+  }
+});

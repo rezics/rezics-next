@@ -1397,6 +1397,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     tail: string | null;
     rounds: number;
     charged: number;
+    finalPrefix?: { execution: string; consumed: number };
     ownerFinals: (() => Promise<void>)[];
     failed: boolean;
     finished: boolean;
@@ -4748,6 +4749,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       mixed: boolean,
     ) {
       return run(async () => {
+        if (page.finalPrefix) throw new ConsumerFailure('observation_lost');
         const result = await queryPlan(q, context, refill, mixed, page);
         if (result.status !== 'queried') page.failed = true;
         return result;
@@ -4768,17 +4770,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         query(q, refill, false) as Promise<PublicFilterConsumerQuery>,
       queryDiscovery: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
         query(q, refill, true) as Promise<DiscoveryConsumerQuery>,
-      consume: (execution: string, consumed: number) =>
+      consume: (execution: string, consumed: number, finalWindow = false) =>
         run(async () => {
           if (
             !page.id ||
             !page.queried ||
             page.tail !== execution ||
+            page.finalPrefix ||
             !Number.isSafeInteger(consumed) ||
             consumed < 0 ||
             consumed > 200
           )
             throw new ConsumerFailure('observation_lost');
+          if (finalWindow && !page.bookPopulation) {
+            page.finalPrefix = { execution, consumed };
+            return;
+          }
           await pageControl(
             page,
             'consume',
@@ -4807,13 +4814,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             'seal',
             page.queried.snapshot.observation,
             page.id,
-            { points: 1, keys: 2, writes: 1 },
+            page.finalPrefix ? { points: 3, keys: 6, writes: 1 } : { points: 1, keys: 2, writes: 1 },
             () => [
               locatorHome(page.queried!.snapshot.observation),
               page.id,
-              page.tail,
+              page.finalPrefix?.execution ?? page.tail,
               context.deadline,
               encodeState(page.m.cost),
+              page.finalPrefix?.consumed ?? null,
             ],
           );
           const final = await observe(page.queried, page.start, page.tail, page.m, context, page);

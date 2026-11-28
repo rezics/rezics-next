@@ -43,8 +43,8 @@ export type PublicFilterCoveragePage = Readonly<{
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,
   ): Promise<DiscoveryConsumerQuery>;
-  /** Persist the actual raw prefix consumed by owner hydration before refill or sealing. */
-  consume(execution: string, consumed: number): Promise<void>;
+  /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
+  consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
   /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */
   finish(): Promise<void>;
   /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */

@@ -95,6 +95,12 @@ PIT, the physical opener retains the exact claim, observation and locator togeth
 Page reservation records the charged attempt and child even when the observation's work comparison fails.
 Only a successful comparison permits the separate engine dispatch.
 
+Discovery persists each consumed prefix before dispatching a refill. For the last window a single
+revision can seal the original completed child and record its consumed prefix. The page must be
+open with the same tail and deadline, a missing prior prefix and no pending child. The transition
+guard independently checks the child's retained raw count. Population FINAL observes the sealed
+page after the response and cursor have been constructed.
+
 Retirement and physical replacement never inherit retained coverage. No transaction spans engine I/O.
 Factory disposal drains local calls; committed state survives recovery and supplied resources remain open.
 

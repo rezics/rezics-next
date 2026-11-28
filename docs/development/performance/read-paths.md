@@ -1039,3 +1039,31 @@ databases. Both cases passed before and after the changes.
 The identity change removed about 6.4% of mounted statements in each order. The range change
 affected the work inside each property query. One order still exceeded the 100 ms page target.
 These serial results leave mixed-load capacity unqualified.
+
+### Sealing a completed Discovery window
+
+On the published Home route, the last raw window previously paid one synchronous transaction
+to record its consumed prefix and another to seal that same page. Both actions can join one
+guarded update after all dependent reads. Refills keep their durable prefix before subsequent
+engine work. The whole-page final observation follows the seal.
+
+Both arms used the same restored PostgreSQL and OpenSearch data, with synchronous commits.
+The full PostgreSQL schema dump after migration differed from the qualified original only in
+the page transition guard. The 16 requests per arm in each order alternated first and second
+Home pages. Each returned all 20 ready cards, the same full card bodies as the paired arm, and
+a usable continuation. Adjacent pages had disjoint identities. A separate request consumed
+20 of 41 raw candidates. PostgreSQL rejected a foreign tail, a prefix of 42 and a replay, and
+accepted the original tail exactly once. A native migration test also checked an unfinished
+child, an unset prefix and a negative prefix.
+
+| First arm | SQL, separate / combined | Serving-backend WAL syncs | WAL records | WAL bytes | HTTP p95 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Separate | 1,656 / 1,640 | 216 / 200 | 2,404 / 2,343 | 1,180,370 / 1,177,550 | 620.47 / 489.36 |
+| Combined | 1,656 / 1,640 | 216 / 200 | 2,454 / 2,380 | 1,169,042 / 1,157,393 | 263.06 / 207.54 |
+
+One command and one WAL sync per page were removed in both orders. Backend WAL sync time was
+2,125 / 2,270 ms in the first order and 1,706 / 1,371 ms in reverse. These single-client
+windows had variable storage latency. In an earlier run, the fourth window stopped after a
+control first page supplied no continuation. Its dependent request was unsent. The complete
+comparison counted missing continuations and unsent requests explicitly. Home still exceeds
+100 ms in both completed orders.

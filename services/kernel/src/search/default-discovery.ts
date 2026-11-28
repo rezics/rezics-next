@@ -424,7 +424,7 @@ export function createDefaultDiscoverySearch(
             observe('query', 'reason' in result ? result.reason : result.status);
             return result;
           },
-          consume: async (execution, consumed) => (await open()).consume(execution, consumed),
+          consume: async (execution, consumed, finalWindow) => (await open()).consume(execution, consumed, finalWindow),
           async finish() {
             if (!page) throw new Error('Native page was not opened');
             const native = await page;

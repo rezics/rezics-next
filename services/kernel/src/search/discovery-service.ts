@@ -636,7 +636,7 @@ function executeDiscoverySearch(
               identitySeen.add(candidate.key.id);
               identities.push(candidate.key.id);
             }
-            await coverage.consume(batch.execution, window.examined);
+            await coverage.consume(batch.execution, window.examined, window.exhausted);
             consumed = window.examined;
             exhausted = window.exhausted;
             if (exhausted) break;
@@ -742,8 +742,8 @@ function executeDiscoverySearch(
               selected.consumed === 0 || selected.consumed === result.hits.length
                 ? window.examined
                 : window.positions[selected.consumed - 1]! + 1;
-            await coverage.consume(batch.execution, consumed);
             exhausted = consumed === window.examined && window.exhausted;
+            await coverage.consume(batch.execution, consumed, exhausted || hits.length === admitted.limit);
             if (exhausted || hits.length === admitted.limit) break;
             const remaining = scanBound - examined;
             const size = taggedWorkEngineWindow({
@@ -907,7 +907,7 @@ function executeDiscoverySearch(
             });
             for (const [kind, evidence] of kindCounts) if ('value' in evidence) kindWitnesses.set(kind, evidence.value);
             kindExhausted = window.exhausted;
-            await countCoverage.consume(countBatch.execution, window.examined);
+            await countCoverage.consume(countBatch.execution, window.examined, true);
             await countCoverage.finish();
             aggregateProof = window.exhausted;
           } catch (error) {
