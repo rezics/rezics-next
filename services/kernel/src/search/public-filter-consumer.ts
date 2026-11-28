@@ -56,6 +56,7 @@ import { INDEX_UUID_QUERY, SearchUnavailableError, type OpenSearch } from './ope
 import { admitSearchPayload, requireSearchOverflow } from './query-payload.ts';
 import { SCOPE_HIT_TEMPLATE } from './query-templates.ts';
 import { type SearchPlan, type SearchResult } from './query.ts';
+import { compileMatchEvidence, readSubjectMatchEvidencePage } from './match-evidence.ts';
 import { admitHitPayload } from './query-payload.ts';
 import { validateScopeOrderedHit } from './scope-ordered.ts';
 import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts';
@@ -360,7 +361,7 @@ export const measurePublicFilterIteratorSteps = iteratorSteps;
 
 type OrdinaryPlan = SearchPlan & { sort: 'relevance' | 'name' | 'id' | 'collections' };
 type OrdinaryCapture = OrdinaryPlan &
-  Pick<Partial<PublicFilterConsumerCaptureInput>, 'bookTypeList' | 'filterDocument'>;
+  Pick<Partial<PublicFilterConsumerCaptureInput>, 'bookTypeList' | 'filterDocument' | 'text'>;
 
 function isNameOrderedTypeCapture(
   plan: Pick<SearchPlan, 'sort' | 'query' | 'boost' | 'overflowProperties'> &
@@ -434,13 +435,19 @@ export async function queryPublicFilterConsumerPit(
   const book = plan.bookTypeList === true;
   const boundedPage = book || isNameOrderedTypeCapture(plan);
   const profile = !boundedPage || !servingPage;
+  const filter =
+    plan.filter ??
+    (plan.filterDocument && compileFilter(plan.filterDocument, { prefix: 'f', relationOverflow: true }).query);
+  const evidencePlan = plan.text
+    ? compileMatchEvidence(compileText(plan.text, { field: 'search_text', prefix: 't' }))
+    : undefined;
   const query =
-    boundedPage && plan.filterDocument
-      ? (plan.filter ?? compileFilter(plan.filterDocument, { prefix: 'f', relationOverflow: true }).query)
+    boundedPage && !evidencePlan && !plan.query && !plan.boost && filter
+      ? filter
       : {
           bool: {
-            must: plan.query ?? { match_all: {} },
-            ...(plan.filter === undefined ? {} : { filter: plan.filter }),
+            must: evidencePlan?.query ?? plan.query ?? { match_all: {} },
+            ...(filter === undefined ? {} : { filter }),
             ...(plan.boost === undefined
               ? {}
               : {
@@ -456,6 +463,7 @@ export async function queryPublicFilterConsumerPit(
     '/_search',
     {
       query,
+      ...(evidencePlan && { highlight: evidencePlan.highlight }),
       pit: { id: queried.snapshot.pit },
       size: plan.size,
       sort,
@@ -484,14 +492,16 @@ export async function queryPublicFilterConsumerPit(
   if (record(body) && typeof body.pit_id === 'string' && retainPit) await retainPit(body.pit_id);
   if (status !== 200) throw new SearchUnavailableError('Native consumer PIT query did not complete');
   admitPitPayload(body, plan, queried.consumer.physicalTarget);
+  const evidence = evidencePlan ? readSubjectMatchEvidencePage(body.hits.hits, evidencePlan) : undefined;
   const result: SearchResult = {
     ...(plan.generation === undefined ? {} : { generation: plan.generation }),
-    hits: body.hits.hits.map((hit) => ({
+    hits: body.hits.hits.map((hit, index) => ({
       id: hit._id,
       index: hit._index,
       partition: hit._source.partition,
       securityRevision: hit._source.security_revision,
       matched: hit.matched_queries ?? [],
+      ...(evidence && { engineEvidence: evidence[index]! }),
       sort: hit.sort,
     })),
     total: {

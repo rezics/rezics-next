@@ -1,3 +1,4 @@
+import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
 import { bookRelevanceBound } from './book-relevance-bound.ts';
@@ -40,7 +41,7 @@ import type {
   PublicFilterQueriedObservation,
   PublicSuggestionCaptureInput,
 } from './public-filter-consumer-contract.ts';
-import { subjectGenerations, subjectIndexName } from './indices.ts';
+import { subjectGenerations, subjectIndexName, readSubjectIndexUuid } from './indices.ts';
 import { OpenSearchError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 import type { CreditSearchSource } from './credit-search.ts';
 import type { FacetDiscoveryProvider } from './facet-discovery-native.ts';
@@ -97,6 +98,10 @@ export type DefaultPublicFilterRuntime = Readonly<{
     generation: number,
     context: PublicFilterConsumerContext,
   ): ReturnType<SearchGenerationPublication['prepare']>;
+  readTerminalSubject?(
+    plan: PublicFilterConsumerCaptureInput,
+    context: PublicFilterConsumerContext,
+  ): Promise<Readonly<{ hits: readonly SearchHit[]; finish(): Promise<boolean> }> | undefined>;
   bindRequest(
     request: Readonly<{ plan: PublicFilterConsumerCaptureInput; snapshot: 'pit' | 'prepared' | 'bounded-relevance' }>,
     context: PublicFilterConsumerContext,
@@ -672,6 +677,44 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         } finally {
           await native.close();
         }
+      });
+    },
+    readTerminalSubject(input, context) {
+      return track(async () => {
+        if (!binding.beginTerminalSubject) return;
+        const plan = structuredClone(input);
+        const { release, active, target } = await subjectPublication(context);
+        if (plan.generation !== active) throw new ProblemError('search_restart_required');
+        const search = requestSearch(context);
+        const window = await prepareTerminalSubjectWindow(search, config.prefix, target, plan, context.deadline).catch(
+          (error: unknown) => {
+            if (error instanceof OpenSearchError && [400, 403, 404].includes(error.status)) return undefined;
+            throw error;
+          },
+        );
+        if (!window) return;
+        const start = await binding.beginTerminalSubject(
+          {
+            source,
+            meaning: { digest: release.digest, release: release.release },
+            target,
+            incarnation: window.incarnation,
+            capture: plan,
+          },
+          context,
+        );
+        if (!start) return;
+        const measured = await window.execute(start.start);
+        if (!measured) return;
+        const { hits, receipt } = measured;
+        const finish = await start.observe(receipt);
+        if (!finish) notReady();
+        return {
+          hits,
+          async finish() {
+            return (await readSubjectIndexUuid(search, config.prefix, active)) === window.incarnation && finish();
+          },
+        };
       });
     },
     bindRequest(request, context, acceptedRelease, bookPage) {

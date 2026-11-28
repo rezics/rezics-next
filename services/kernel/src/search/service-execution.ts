@@ -1671,7 +1671,19 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             : undefined;
         if (rankedCursor && rank?.state !== 'ready') throw new ProblemError('search_restart_required');
         const rankPage = rank?.state === 'ready' ? rank : undefined;
-        if (runtime && !rankPage) {
+        const terminal =
+          !rankPage &&
+          !request.cursor &&
+          !readContext?.savedCollection &&
+          !preparedScope &&
+          !rating &&
+          text &&
+          sort === 'relevance' &&
+          runtime?.readTerminalSubject
+            ? await indexRequest(() => runtime.readTerminalSubject!(capturePlan, context))
+            : undefined;
+        const terminalCandidates = terminal ? await checkCandidates(terminal.hits) : undefined;
+        if (runtime && !rankPage && !terminal) {
           if (retained) {
             if (indexedTypeList && retained.queried.snapshot.kind === 'pit' && !(await hasNameOrder()))
               throw new ProblemError('search_restart_required');
@@ -1740,39 +1752,47 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (rankPage && rankCandidates?.size !== rankPage.hits.length)
           throw new ProblemError('search_restart_required');
         const useful =
-          rankPage && rankCandidates
+          terminal && terminalCandidates
             ? {
-                status: rankPage.exhausted ? ('exhausted' as const) : ('filled' as const),
-                values: rankPage.hits.map((hit) => rankCandidates.get(hit)!),
-                frontier: { after: rankPage.hits.at(-1)?.sort, ratingPhase: undefined },
+                status: 'exhausted' as const,
+                values: terminal.hits.flatMap((hit) =>
+                  terminalCandidates.has(hit) ? [terminalCandidates.get(hit)!] : [],
+                ),
+                frontier: { after: undefined, ratingPhase: undefined },
               }
-            : (retainedRead?.page ??
-              (await collectUsefulPage({
-                limit,
-                frontier: {
-                  ...(cursor?.after === undefined ? {} : { after: cursor.after }),
-                  ...(ratingPhase === undefined ? {} : { ratingPhase }),
-                },
-                read: async ({ after, ratingPhase: phase, size }) => {
-                  const page = await indexRequest(() =>
-                    searchSubjectHits(client, prefix, {
-                      ...plan,
-                      ...(matchEvidencePlan
-                        ? { query: matchEvidencePlan.query, matchEvidence: matchEvidencePlan }
-                        : {}),
-                      generation,
-                      size,
-                      ...(after === undefined ? {} : { after }),
-                      ...(rating ? { rating, ...(phase ? { ratingPhase: phase } : {}) } : {}),
-                    }),
-                  );
-                  overflow ||= page.overflow === true;
-                  return page;
-                },
-                check: checkCandidates,
-                canonicalId: (subject) =>
-                  canonicalIds && canonicalIds.status === 'ready' ? canonicalIds.canonicalId(subject) : subject.id,
-              })));
+            : rankPage && rankCandidates
+              ? {
+                  status: rankPage.exhausted ? ('exhausted' as const) : ('filled' as const),
+                  values: rankPage.hits.map((hit) => rankCandidates.get(hit)!),
+                  frontier: { after: rankPage.hits.at(-1)?.sort, ratingPhase: undefined },
+                }
+              : (retainedRead?.page ??
+                (await collectUsefulPage({
+                  limit,
+                  frontier: {
+                    ...(cursor?.after === undefined ? {} : { after: cursor.after }),
+                    ...(ratingPhase === undefined ? {} : { ratingPhase }),
+                  },
+                  read: async ({ after, ratingPhase: phase, size }) => {
+                    const page = await indexRequest(() =>
+                      searchSubjectHits(client, prefix, {
+                        ...plan,
+                        ...(matchEvidencePlan
+                          ? { query: matchEvidencePlan.query, matchEvidence: matchEvidencePlan }
+                          : {}),
+                        generation,
+                        size,
+                        ...(after === undefined ? {} : { after }),
+                        ...(rating ? { rating, ...(phase ? { ratingPhase: phase } : {}) } : {}),
+                      }),
+                    );
+                    overflow ||= page.overflow === true;
+                    return page;
+                  },
+                  check: checkCandidates,
+                  canonicalId: (subject) =>
+                    canonicalIds && canonicalIds.status === 'ready' ? canonicalIds.canonicalId(subject) : subject.id,
+                })));
         // Never publish a partial page or a raw-candidate continuation on work-bound exhaustion.
         // Native preparation must own the retained input; a request cannot fabricate a job.
         if (useful.status === 'preparing') throw indexNotReady();
@@ -1815,7 +1835,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           hitOptions.languages ?? [],
           publicCatalogueKindCounts(kindTypes, {
             continuation:
-              request.cursor !== undefined || request.kindCursor !== undefined || Boolean(retainedRead || rankPage),
+              request.cursor !== undefined ||
+              request.kindCursor !== undefined ||
+              Boolean(retainedRead || rankPage || terminal),
             exhausted,
           }),
         );
@@ -1910,6 +1932,14 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           );
           if (shown.some(({ id }) => allowed.get(id) !== true)) throw new ProblemError('search_restart_required');
         }
+        if (terminal && terminalCandidates) {
+          const current = await checkCandidates(terminal.hits);
+          if (
+            current.size !== terminalCandidates.size ||
+            terminal.hits.some((hit) => !isDeepStrictEqual(current.get(hit), terminalCandidates.get(hit)))
+          )
+            throw new ProblemError('search_restart_required');
+        }
         const assertAlias = async () => {
           if ((await indexRequest(freshAliasGeneration)) !== generation)
             throw new ProblemError('search_restart_required');
@@ -1924,6 +1954,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         await ((bookPage &&
           composedBookCurrent('releaseCurrent', bookPage, JSON.stringify(releaseBinding), assertCurrentRelease)) ??
           assertCurrentRelease());
+        if (terminal && !(await sourceRequest(terminal.finish))) throw indexNotReady();
         published = true;
         return response;
       } finally {

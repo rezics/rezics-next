@@ -1,3 +1,4 @@
+import { beginTerminalSubjectPopulation } from './public-filter-terminal-population.ts';
 import { beginTerminalDiscoveryPopulation } from './public-filter-terminal-discovery.ts';
 import { readFileSync } from 'node:fs';
 import { bookBindingStep, bookCostShare } from '../request/book-binding-steps.ts';
@@ -371,6 +372,18 @@ export type PublicFilterSourceBinding = Readonly<{
         observe(receipt: object): Promise<(() => Promise<boolean>) | undefined>;
       }>
     | undefined
+  >;
+  beginTerminalSubject?(
+    request: Readonly<{
+      source: PublicFilterSource;
+      meaning: PublicFilterProjectionMeaning;
+      capture: PublicFilterConsumerCaptureInput;
+      target: string;
+      incarnation: string;
+    }>,
+    context: PublicFilterConsumerContext,
+  ): Promise<
+    Readonly<{ start: object; observe(receipt: object): Promise<(() => Promise<boolean>) | undefined> }> | undefined
   >;
   /** Read an already retained definition through the current Source owner. */
   readDefinition?(
@@ -3163,7 +3176,9 @@ export function createNativePublicFilterSourceBinding(
     return origin?.pool === pool && origin.access === access && hash(origin.routeKey) === routeDigest;
   }
   async function beginTerminal(
-    request: Parameters<NonNullable<PublicFilterSourceBinding['beginTerminalDiscovery']>>[0],
+    request:
+      | Parameters<NonNullable<PublicFilterSourceBinding['beginTerminalSubject']>>[0]
+      | Parameters<NonNullable<PublicFilterSourceBinding['beginTerminalDiscovery']>>[0],
     context: PublicFilterConsumerContext,
   ) {
     const identities = request.source.readPublicFilterSubjectIdentities;
@@ -3180,15 +3195,18 @@ export function createNativePublicFilterSourceBinding(
     // predicates retain their original projected property/foreign-dependency custody.
     if (dependencies.some((key) => key.kind !== 'field' && key.kind !== 'type' && key.kind !== 'order')) return;
     const scope = { target, incarnation, digest: meaning.digest, routeDigest, dependencies, deadline };
-    const population = await withRequestDeadline(deadline, () =>
-      beginTerminalDiscoveryPopulation(pool, {
-        ...scope,
-        allocation: request.allocation,
-        capture,
-        ...(request.pinnedBootstrap ? { pinnedBootstrap: request.pinnedBootstrap } : {}),
-        required: [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort(),
-      }),
-    );
+    const population = await withRequestDeadline(deadline, async () => {
+      if ('allocation' in request)
+        return beginTerminalDiscoveryPopulation(pool, {
+          ...scope,
+          allocation: request.allocation,
+          capture: request.capture,
+          ...(request.pinnedBootstrap ? { pinnedBootstrap: request.pinnedBootstrap } : {}),
+          required: [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort(),
+        });
+      const validate = await beginTerminalSubjectPopulation(pool, scope);
+      if (validate) return { validate, directory: undefined };
+    });
     if (!population) return;
     const start = Object.freeze({});
     let observed = false;
@@ -3198,7 +3216,10 @@ export function createNativePublicFilterSourceBinding(
       async observe(receipt: object) {
         if (observed || Date.now() >= deadline) return;
         observed = true;
-        const observedRows = ports.search.readTerminalDiscoveryWindow?.(receipt, start, target, incarnation, capture);
+        const observedRows =
+          'allocation' in request
+            ? ports.search.readTerminalDiscoveryWindow?.(receipt, start, target, incarnation, request.capture)
+            : ports.search.readTerminalSubjectWindow?.(receipt, start, target, incarnation, request.capture);
         if (!observedRows || observedRows.length > Math.min(600, 4 * slots + 4)) return;
         const rows = observedRows;
         const ids = [...new Set(rows.map(({ id }) => id))];
@@ -3240,6 +3261,9 @@ export function createNativePublicFilterSourceBinding(
     };
   }
   const binding: PublicFilterSourceBinding = {
+    beginTerminalSubject(request, context) {
+      return beginTerminal({ ...request, capture: structuredClone(request.capture) }, context);
+    },
     async beginTerminalDiscovery(request, context) {
       const result = await beginTerminal({ ...request, capture: structuredClone(request.capture) }, context);
       if (result?.directory) return { ...result, directory: result.directory };

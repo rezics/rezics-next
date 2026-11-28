@@ -727,3 +727,49 @@ p95 was 96.54/76.24 ms for original/candidate, and reverse p95 was 72.26/72.21 m
 for candidate/original. Both warm reverse passes issued 10,503 PostgreSQL
 commands. The last pair showed no endpoint p95 improvement, so this experiment
 did not advance to a database migration or another mixed load.
+
+### Ordinary ranked Subject search
+
+A first-page Subject search used to create retained query state even when the
+ranked physical reader had exhausted its candidates. The Search service can now use
+the active Subject publication and one bounded native ranking for this case.
+The mandatory text operand bounds the examined domain. The same reader evaluates
+the ranked query with its actual filter, boost, named clauses and highlights.
+An eligible lookahead or an unbounded operand goes through the existing retained
+path. That path now requests and decodes named match evidence for text searches.
+
+The publication observation checks the physical incarnation, the sealed 4,096-home
+coverage, current release, route meaning, privacy frontier and pending source work.
+The request binds every examined physical row, including a candidate rejected by
+the full query. Before returning, it checks disclosure, row identities and security
+revisions again, then verifies the current physical incarnation and the complete
+publication again. The kind directory retains its own count confidence.
+
+On the schema-qualified portable snapshot with 7,271 Subjects, the native
+Subject relay first consumed two outstanding events. Both were older than the
+five-minute freshness limit. Before this catch-up, ordinary requests returned
+503 even for unchanged original titles. The following comparisons used the same
+caught-up database and index, one caller and a fresh HTTP process per pass.
+Every request used its original title, an actual type filter and a limit of ten.
+
+| Version and input order | Correctly ordered pages | Pages with current evidence on every hit | PostgreSQL commands | p50 ms | p95 ms | Within 100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Candidate, reverse | 72/72 | 72/72 | 8,353 | 43.24 | 352.69 | 68/72 |
+| Original, reverse | 72/72 | 0/72 | 15,056 | 318.02 | 788.30 | 0/72 |
+| Original, forward | 72/72 | 0/72 | 15,056 | 327.40 | 611.70 | 0/72 |
+| Candidate, forward | 72/72 | 72/72 | 8,353 | 45.94 | 416.49 | 65/72 |
+
+Both orders matched an independent ranking on the physical Subject PIT. All
+public Subject fields outside match evidence, kind values and counts, freshness
+state, response fields and continuation presence agreed. Encrypted continuation
+bytes and each request's observation timestamp vary. Four inputs needed retained
+execution. In a separate native test, a committed visibility withdrawal after the
+ranked response and before its publication produced 503 on the outstanding request
+and its immediate successor. A stable copied index and an active Search worker
+are separate conditions when interpreting this comparison.
+
+A separate restore validated the delivery source, including the filter-document
+fallback. All 72 pages matched the independent ranking with current match
+evidence. This fresh pass used 8,405 PostgreSQL commands with p50 55.85 ms and
+p95 471.20 ms. It was a correctness repeat on a fresh restore. The four paired
+rows above provide the timing comparison.

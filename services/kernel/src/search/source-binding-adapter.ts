@@ -1,3 +1,4 @@
+import { readTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { readTerminalDiscoveryRows } from './terminal-discovery-window.ts';
 import { treeByteLength } from './public-filter-codec.ts';
 import { isDeepStrictEqual } from 'node:util';
@@ -138,6 +139,7 @@ export function createSearchSourceBindingAdapter(
   return Object.freeze({
     deriveDependencyKeys: (meaning: PublicFilterProjectionMeaning, input: SourceBindingCaptureInput) =>
       captureKeys(meaning, input, verifiedDigest),
+    readTerminalSubjectWindow,
     readTerminalDiscoveryWindow: readTerminalDiscoveryRows,
     catalogue: publicFilterCatalogue,
     encodeConsumer: encodePublicFilterNativeState,
