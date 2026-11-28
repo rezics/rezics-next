@@ -1126,3 +1126,25 @@ closing transactions. Dropping the completed FINAL reply withheld all cards and 
 both versions. The grouped transaction rolled back the seal, left the original paid page open
 with zero reader leases, and the next request served a complete page. Native custody can retire
 an abandoned open page through its existing recovery path.
+
+### Current disclosure for candidates of different catalogue kinds
+
+A Search page can nominate several catalogue kinds backed by the same Subject source. After
+specializing the filter for each kind, the checker groups the candidates whose remaining
+predicate is true and whose text uses the ordinary catalogue fields. Each original nomination
+carries its own kind and security revision through the shared check. Publication uses the
+accepted nominations in their original order. Statement predicates and credited-creator text
+retain their separate proof bounds. Source reobservation and whole-query FINAL still run.
+
+On the published 7,271-Subject restore, 7 of 72 original titles returned two or three catalogue
+kinds. One signed reader alternated the old and revised Kernel on each title. All 72 pairs
+matched their independent reference order, signed viewer facts and complete response after
+normalizing observation time and opaque continuations. The 72-title pass used 12,683/12,563
+PostgreSQL commands and 3,863/3,823 borrows, respectively. Interpolated p95 was 114.0/111.0 ms.
+A second pass with all seven mixed-kind titles and five one-kind controls used 2,222/2,102
+commands and 682/642 borrows. Its p95 was 106.9/107.9 ms. Both runs had one caller and the
+indexing worker stopped. This bounds the savings for the original catalogue mix.
+
+A regression with a Book and a Movie included earlier-revision and other-kind nominations for
+the same Book ID. The old reader admitted an extra nomination. The revised reader returned the
+two current nominations in input order and observed the release before and after disclosure.

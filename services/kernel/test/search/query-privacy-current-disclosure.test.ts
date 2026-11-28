@@ -393,3 +393,26 @@ test('primary membership reobserves the live Subject owner after hydration inste
   ).rejects.toMatchObject({ code: 'search_restart_required' });
   expect(reads).toBe(2);
 });
+
+
+test('each catalogue nomination retains its own kind and revision in one current Subject check', async () => {
+  const bookHit = hit(1);
+  const filmHit: DiscoveryEngineHit = {
+    ...hit(2),
+    key: { ...hit(2).key, owner: 'semantic', kind: 'schema:Movie' },
+  };
+  const film = book(2, { type: filmHit.key.kind });
+  const previous = hit(1, '0');
+  const otherKind: DiscoveryEngineHit = { ...filmHit, key: { ...filmHit.key, id: bookHit.key.id } };
+  const candidates = [filmHit, previous, otherKind, bookHit];
+  let releaseReads = 0;
+  const passed = await disclose([book(1), film], candidates, {
+    ...context,
+    async observeRelationRelease() {
+      releaseReads++;
+      return { digest: 'a'.repeat(64), head: 1, release: bundledRelease };
+    },
+  });
+  expect([...passed.keys()]).toEqual([filmHit, bookHit]);
+  expect(releaseReads).toBe(2);
+});

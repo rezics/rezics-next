@@ -490,14 +490,24 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         },
       }),
     });
-    const selectedSemantic: Candidate[] = [];
-    const checkedSubjects = new Map<string, IndexedSubject>();
+    const admitted: Candidate[] = [];
+    const checks: { currentFilter: Exclude<ReturnType<typeof currentDiscoveryFilter>, false>; group: Candidate[] }[] =
+      [];
     for (const entry of registry.entries) {
       if (entry.owner !== 'semantic') continue;
       const group = semantic.filter(({ key }) => key.kind === entry.kind);
       if (!group.length) continue;
       const currentFilter = filter ? currentDiscoveryFilter(filter, registry, entry.kind, release) : true;
       if (currentFilter === false) continue;
+      // Once specialization has proved a kind's predicate, the shared Subject owner checks
+      // exactly the same remaining visibility, revision and lexical conditions for every kind.
+      // Keep native statement/credit work within its original per-kind proof and resource bounds.
+      if (currentFilter === true && context.textField !== 'credited_creator') admitted.push(...group);
+      else checks.push({ currentFilter, group });
+    }
+    if (admitted.length) checks.push({ currentFilter: true, group: admitted });
+    const checkedSubjects = new Map<Candidate, IndexedSubject>();
+    for (const { currentFilter, group } of checks) {
       const hits = group.map((candidate) => {
         const revision =
           'document' in candidate && candidate.document.owner === 'semantic'
@@ -507,6 +517,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
               : NaN;
         if (!Number.isSafeInteger(revision) || revision < 0) unavailable();
         return {
+          candidate,
           id: candidate.key.id,
           partition: partitionOf(candidate.key.route),
           securityRevision: revision,
@@ -534,11 +545,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       // A changed credit cut retires this window; unavailable proof removes its candidate, never a positive match.
       if (creditChanged) throw new SearchOperationError('search_restart_required');
       if (checked.relationRejected || checked.textRejected) throw new SearchOperationError('index_not_ready');
-      for (const { subject } of checked.passed)
-        if (subject.type === entry.kind) checkedSubjects.set(subject.id, subject);
-      const accepted = new Set(checkedSubjects.keys());
-      selectedSemantic.push(...group.filter(({ key }) => accepted.has(key.id)));
+      for (const { hit, subject } of checked.passed)
+        if (subject.type === hit.candidate.key.kind) checkedSubjects.set(hit.candidate, subject);
     }
+    const selectedSemantic = semantic.filter((candidate) => checkedSubjects.has(candidate));
     const semanticEntry = registry.entries.find((entry) => entry.owner === 'semantic');
     if (selectedSemantic.length && semanticEntry) {
       // All catalogue registrations share one native hydrator, independent of selected kind count.
@@ -552,7 +562,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       );
       for (const candidate of selectedSemantic) {
         const summary = summaries.get(candidate.key.id);
-        const subject = checkedSubjects.get(candidate.key.id);
+        const subject = checkedSubjects.get(candidate);
         if (!summary || !subject) continue;
         const labels = Object.fromEntries(
           Object.entries(
