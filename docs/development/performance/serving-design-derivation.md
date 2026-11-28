@@ -415,6 +415,34 @@ low volume, skew, and recovery. In a sustained overload, finite queues convert e
 to typed failures or deferred work, so correctness can hold while capacity fails.
 [Le Boudec and Thiran, Network Calculus](https://leboudec.github.io/netcal/)
 
+## Physical search snapshots have their own capacity
+
+Per-request claims repair overlap without making an abandoned cursor free. The temporary or
+retained Point in Time (PIT) can continue to hold shard contexts after the HTTP permit returns.
+On each node `j`, charge actual physical snapshot lifetime once, even if multiple logical claims
+reuse that snapshot. Charge partial openings and unresolved closes until the engine releases
+their contexts. At steady load, the background occupancy plus the physical-open rate times
+mean shard-context-seconds per open must fit below the actual configured node limit with reserve.
+For bursts, also verify the peak on the most loaded node, not the sum of cluster capacity.
+The [OpenSearch PIT setting](https://docs.opensearch.org/latest/search-plugins/point-in-time/)
+defaults to 300 per node; [Nodes Stats](https://docs.opensearch.org/latest/api-reference/nodes-apis/nodes-stats/)
+counts shard contexts, not logical cursor IDs. Capture the actual settings and shard placement
+before using the bound.
+
+Illustratively, 150 offered Search requests/s and 300 otherwise unused contexts allow at most
+2 shard-context-seconds per offered request on that node. If one new on-node context per retained
+request stayed open for 60 seconds, with all other work free, fewer than 3.34% of arrivals could
+do so. Multiple shards, longer lifetimes or other consumers reduce that fraction. Sharing changes
+the physical-open rate and correlated expiry; count actual opens, not logical shares.
+
+In the next already-approved same-topology mixed run, sample per-node `point_in_time_current` and
+the cap before load, during load, and through close/expiry drain, and correlate it with physical
+opens, borrows, transfers, closes and unresolved outcomes. Include the existing terminal, abandoned
+valid continuation and lost-response variants. A live valid cursor is not a leak, and an HTTP
+deadline is not proof of closure. Preserve ranked continuation and ownership while measuring; do
+not raise the engine limit, shorten cursor semantics, or attribute observed overload to PITs without
+a matching occupancy and failure receipt.
+
 ## Smallest native decision evidence
 
 Use existing native entry points and paired original inputs. Each result must identify the
