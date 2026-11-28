@@ -399,6 +399,7 @@ export function searchRoutes<App>(
                     (resource) => authorize(resource, permit),
                     body.languages ?? [],
                     active,
+                    { deadline: job.deadline, ...(scope ? { authority: { access: scope.access, actor } } : {}) },
                   );
                   completed = {
                     asOf: current.as_of,
@@ -745,7 +746,10 @@ export function searchRoutes<App>(
               ...(scopeAccess ? { scope: { access: scopeAccess, actor, deadline: job.deadline, routeKey } } : {}),
               ...(suggestionWorkContext ? { suggestionWorkContext } : {}),
               async complete(page) {
-                completed = await fill(page, (resource) => authorize(resource, permit), query.languages);
+                completed = await fill(page, (resource) => authorize(resource, permit), query.languages, undefined, {
+                  deadline: job.deadline,
+                  ...(scopeAccess ? { authority: { access: scopeAccess, actor } } : {}),
+                });
               },
             }),
           );

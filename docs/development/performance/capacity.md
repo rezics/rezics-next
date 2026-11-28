@@ -675,3 +675,24 @@ new concurrent throughput, route p95 or Book visibility measurement.
 A caught-up consumer reports database observation time. On the published 7,271-Subject generation 3, the empty Japanese Book query and its bounded prefix read reached the same committed progress at different times. The original timestamp comparison withheld the recovery result twice. The compound reader compares the actual publication and complete logical progress alongside each native freshness observation. Two reads of the same empty query then returned HTTP 200 with ready recovery and no near-title alternatives, in 210 and 156 ms. A French input whose filtered prefix could not certify its window continued to return preparing. The original indexed Japanese title returned its expected ID. These are individual requests on one isolated caller.
 
 A moderator hid an unrelated visible Book after the empty page's observation and before Suggest's observation. The parent still returned its empty page. Its recovery returned preparing and disclosed no alternatives. The native reader recorded one lagging home and issued no frontier digest. After the ordinary Subject consumer caught up, it issued a different digest. In the absence of writes the two independent caught-up observations returned equal digests with distinct timestamps. A test also checks a changed second prefix, a different source, and a timestamp copied from a different observation. This change qualifies the recovery state. Route capacity and the 100 ms latency target require their own measured windows.
+
+#### Permission preparation on suggestion pages
+
+Standalone Suggest and empty Search recovery now pass the authenticated actor, Access
+provider and request deadline to the catalogue summary reader. The reader checks the
+selected IDs together on its summary snapshot. Providers supporting individual checks
+continue to use those checks. The complete prefix and disclosure still close after hydration.
+
+On one isolated published generation, three ten-result requests (Book, TV series and a
+Japanese Book prefix) ran in alternating order across two Kernels. All 12 anonymous pairs
+returned identical ordered subject objects, including summaries and contextual fields.
+SQL commands fell from 2,062 to 1,738, saving 27 for every page. Across the nine warm
+requests per arm mean HTTP time was 101.0 and 97.0 ms. Medians across all 12 requests
+were 100.4 and 104.6 ms. A separate test used the same signed identity on both Kernels
+for the three requests. All three matched and saved 46 commands each. An invalid bearer
+returned 401 on both. Hiding a displayed Book before FINAL made the pending and subsequent
+requests return 503. These bounded comparisons measure summary work on Suggest.
+
+An empty Japanese query returned ready recovery on both arms and the French query returned
+preparing on both. Separately, the ordinary empty query `海（雫）` offered two current
+alternatives including `月の影 影の海（下）`.
