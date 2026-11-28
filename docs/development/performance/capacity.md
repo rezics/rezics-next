@@ -455,3 +455,31 @@ The mixed numbers above measure those restored systems with the ordinary Subject
 publication unavailable. A capacity result with both search families serving
 requires a valid current publication plus public original-title and new-Book
 observations on both families.
+
+### Workflow ownership after restoring an older executable
+
+On the registered 7,271-Subject database the ordinary worker copied 8,626
+physical documents into Subject G2. Both generations reached the same summed
+checkpoint position across 4,096 homes. G1 continued serving. G2 had a durable
+population locator at revision 1 and its original unversioned
+`search.publicPreparation` delivery remained enqueued. The process startup log
+identified a different application version as latest. An unversioned DBOS
+delivery can only be claimed by an executor running that application's latest
+version. [DBOS client reference](https://docs.dbos.dev/typescript/reference/client)
+
+The control preserved its PostgreSQL and OpenSearch volumes together. A separate
+restore verified the same runtime schema and retained workflow. Selecting the
+running version for this isolated application with `setLatestApplicationVersion`
+let the worker claim the original input and create the G2 publication job. A
+40.67-second worker-only interval advanced the Subject scan from home 677 to
+876 and its durable job revision from 555 to 715. It issued 160 updates to the
+publication frontier. The whole database recorded 6,930 commits and 1,105
+DBOS operation-output inserts in the interval, including other worker activity.
+The restore establishes how new durable work resumed. Capacity scoring still
+requires a serving alias and both public Book observations.
+
+For a restored workload, compare the running worker's actual application version
+with `getLatestApplicationVersion` before waiting for new unversioned work.
+For a deliberate rollback on a dedicated fixture, select its running version
+through the SDK and observe the original input advance. Pinned historical
+deliveries keep their own version. [DBOS workflow upgrade and rollback](https://docs.dbos.dev/typescript/tutorials/upgrading-workflows)
