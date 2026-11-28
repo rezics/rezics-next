@@ -1,3 +1,6 @@
+import { preparedStatementClient } from '../database/native-source-query.ts';
+import globalInboundLinksByProperty from './global-inbound-links-by-property.sql';
+import globalOutboundLinksByProperty from './global-outbound-links-by-property.sql';
 import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
@@ -34,7 +37,7 @@ import { runCommand } from '../command/command.ts';
 import { partitionReadClients, withConnection } from '../database/pool.ts';
 import { projectBatch, type Envelope } from '../events/log.ts';
 import type { Relay } from '../events/relays.ts';
-import { readPartition } from '../partition/partition.ts';
+import { readAuthorizedSubjectIdentity } from './eligibility.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorKey } from '../tokens/cursor.ts';
@@ -1177,15 +1180,10 @@ export async function listSubjectLinks(
     }>(
       pool,
       async (client) => {
-        const partition = await readPartition(client, partitionOf(route));
-        const state = (await readVisibility.run(client, { route, subject_id: options.subject })) as {
-          visibility: string;
-        } | null;
-        if (!partition || state?.visibility !== 'visible' || !(await authorize(client)))
-          throw new SubjectNotFoundError();
-        const redirect = await redirectOf(client, options.subject);
-        if (redirect) throw new SubjectRedirectError(options.subject, redirect);
-        if (cursor && cursor.epoch !== partition.epoch) throw new PageCursorError('stale');
+        const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
+        if (!identity) throw new SubjectNotFoundError();
+        if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
+        if (cursor && cursor.epoch !== identity.epoch) throw new PageCursorError('stale');
         const afterSource = typeof cursor?.after[1] === 'string' ? cursor.after[1] : NIL_UUID;
         const afterStatement = typeof cursor?.after[2] === 'string' ? cursor.after[2] : NIL_UUID;
         let scanCapped = false;
@@ -1201,6 +1199,22 @@ export async function listSubjectLinks(
             after_statement: afterStatement,
             page_limit: options.limit + 1,
           })) as typeof rows;
+        } else if (context === GLOBAL_CONTEXT && !options.qualifier) {
+          const reader = preparedStatementClient(
+            client,
+            globalInboundLinksByProperty['~standard'].query.text,
+            'semantic_global_inbound_page_v1',
+          );
+          rows = await globalInboundLinksByProperty.run(reader, {
+            route,
+            subject_id: options.subject,
+            property: options.property,
+            filter_value: options.filter ?? NIL_UUID,
+            after_order: typeof cursor?.after[0] === 'string' ? cursor.after[0] : '',
+            after_source: afterSource,
+            after_statement: afterStatement,
+            page_limit: (options.type ? 4 * options.limit : options.limit) + 1,
+          });
         } else {
           const projected = (await listInboundLinksByProperty.run(client, {
             context_id: context,
@@ -1339,14 +1353,14 @@ export async function listSubjectLinks(
             next:
               hasCurrentOverflow && last
                 ? encodeCursor(ring, binding, {
-                    epoch: partition.epoch,
+                    epoch: identity.epoch,
                     after: [last.order_key!, last.subject, last.statement],
                   })
                 : scanCapped && scanAfter
-                  ? encodeCursor(ring, binding, { epoch: partition.epoch, after: scanAfter })
+                  ? encodeCursor(ring, binding, { epoch: identity.epoch, after: scanAfter })
                   : rows.length > examined && last
                     ? encodeCursor(ring, binding, {
-                        epoch: partition.epoch,
+                        epoch: identity.epoch,
                         after: [
                           options.property === null ? last.property : 'order_key' in last ? String(last.order_key) : '',
                           last.subject,
@@ -1354,7 +1368,7 @@ export async function listSubjectLinks(
                         ],
                       })
                     : null,
-            component: { partition: partition.partitionNo, epoch: partition.epoch, position: partition.position },
+            component: { partition: identity.partitionNo, epoch: identity.epoch, position: BigInt(identity.position) },
           },
           scannedMembers,
         };
@@ -1608,17 +1622,12 @@ export async function listSubjectRelations(
   const page = await withReadTransaction<SubjectRelationsPage>(
     pool,
     async (client) => {
-      const partition = await readPartition(client, partitionOf(route));
-      const state = (await readVisibility.run(client, { route, subject_id: options.subject })) as {
-        visibility: string;
-      } | null;
-      if (!partition || state?.visibility !== 'visible' || !(await authorize(client))) throw new SubjectNotFoundError();
-      const redirect = await redirectOf(client, options.subject);
-      if (redirect) throw new SubjectRedirectError(options.subject, redirect);
-      if (cursor && cursor.epoch !== partition.epoch) throw new PageCursorError('stale');
+      const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
+      if (!identity) throw new SubjectNotFoundError();
+      if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
+      if (cursor && cursor.epoch !== identity.epoch) throw new PageCursorError('stale');
       const scanLimit = options.type ? 4 * options.limit : options.limit;
-      let rows = (await listOutboundLinksByProperty.run(client, {
-        context_id: context,
+      const parameters = {
         route,
         subject_id: options.subject,
         property: options.property,
@@ -1627,7 +1636,19 @@ export async function listSubjectRelations(
         after_target: typeof cursor?.after[1] === 'string' ? cursor.after[1] : NIL_UUID,
         after_statement: typeof cursor?.after[2] === 'string' ? cursor.after[2] : NIL_UUID,
         page_limit: scanLimit + 1,
-      })) as {
+      };
+      let rows = (
+        context === GLOBAL_CONTEXT
+          ? await globalOutboundLinksByProperty.run(
+              preparedStatementClient(
+                client,
+                globalOutboundLinksByProperty['~standard'].query.text,
+                'semantic_global_outbound_page_v1',
+              ),
+              parameters,
+            )
+          : await listOutboundLinksByProperty.run(client, { ...parameters, context_id: context })
+      ) as {
         statement: string;
         slot: string;
         target: string | null;
@@ -1694,9 +1715,7 @@ export async function listSubjectRelations(
           requireRelation: true,
         })),
       );
-      const holder = (await readVisibility.run(client, { route, subject_id: options.subject })) as {
-        type?: string;
-      } | null;
+      const holder = current.size ? await readVisibility.run(client, { route, subject_id: options.subject }) : null;
       const relations: SubjectRelation[] = [];
       const releases = new Map<string, Release>();
       for (const row of selected) {
@@ -1739,11 +1758,11 @@ export async function listSubjectRelations(
         next:
           rows.length > examined && last
             ? encodeCursor(ring, binding, {
-                epoch: partition.epoch,
+                epoch: identity.epoch,
                 after: [last.order_key, last.target ?? NIL_UUID, last.statement],
               })
             : null,
-        component: { partition: partition.partitionNo, epoch: partition.epoch, position: partition.position },
+        component: { partition: identity.partitionNo, epoch: identity.epoch, position: BigInt(identity.position) },
       };
     },
     deadline,

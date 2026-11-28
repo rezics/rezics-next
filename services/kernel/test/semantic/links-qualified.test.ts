@@ -8,6 +8,8 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { createRealAccess } from './real-access.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { disclosedRelationStatement, linkProjection } from '../../src/semantic/links.ts';
+import { decodeSession } from '../../src/tokens/session.ts';
+import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -79,16 +81,27 @@ const statement = (property: string, content: unknown) => ({
 });
 async function created(body: unknown, target = kernel): Promise<Record<string, any>> {
   const answer = await call('POST', '/v1/subjects', { as: 'editor', key: key(), body, kernel: target });
-  expect(answer.response.status).toBe(201);
+  expect(answer.response.status, JSON.stringify(answer.body)).toBe(201);
   return answer.body.subject;
+}
+
+async function waitForWrittenLinks(subject: string) {
+  const written = decodeSession(tokens, `account:${accounts.editor}`, sessions.editor!);
+  expect(written?.length).toBeGreaterThan(0);
+  expect(await linksCaughtUp(pool, written!, subject, Date.now() + 10_000)).toBe(true);
 }
 
 test('native links and relations preserve each credit qualifier and stored release without pairing roles across statements', async () => {
   const person = await created({ type: 'schema:Person', labels: { en: 'Qualified performer' } });
-  const role = await created({ type: 'skos:Concept', labels: { en: 'Narration' } });
+  const scheme = await created({ type: 'skos:ConceptScheme', labels: { en: 'Credit roles' } });
+  const role = await created({
+    type: 'skos:Concept',
+    labels: { en: 'Narration' },
+    statements: { 'skos:inScheme': [statement('skos:inScheme', scheme.id)] },
+  });
   const character = await created({ type: 'wd:Q95074', labels: { en: 'The traveller' } });
   const source = await created({
-    type: 'schema:Book',
+    type: 'wd:Q689445',
     labels: { en: 'Qualified story' },
     statements: {
       'schema:author': [
@@ -113,6 +126,7 @@ test('native links and relations preserve each credit qualifier and stored relea
       ],
     },
   });
+  await waitForWrittenLinks(person.id);
   const incoming = await call('GET', `/v1/subjects/${person.id}/links?property=schema:author`, { as: 'editor' });
   expect(incoming.response.status).toBe(200);
   expect(incoming.body.links).toHaveLength(2);
@@ -148,6 +162,7 @@ test('anonymous unqualified release navigation retains the original membership a
     labels: { en: 'Actual software release' },
     statements: { 'schema:exampleOfWork': [statement('schema:exampleOfWork', work.id)] },
   });
+  await waitForWrittenLinks(work.id);
   const incoming = await call('GET', `/v1/subjects/${work.id}/links?property=schema:exampleOfWork&limit=20`);
   expect(incoming.response.status).toBe(200);
   const [row] = incoming.body.links;

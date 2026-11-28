@@ -993,3 +993,49 @@ The second pass exceeded the individual arm's p95 by 4.74 ms. Both passes exceed
 target. In the batched arm, the summed driver times per first and second page averaged 144.8 and
 143.6 ms. Independent whole-query START and FINAL, durable page transitions and PIT succession
 account for most of that time. This comparison covers anonymous Home and the restored publication.
+
+### WAL on the serving connections
+
+With the background worker stopped, one client visited eight original title searches, eight Home
+pages and eight full Subject details on PostgreSQL 19. The driver identified the physical backend
+for each command. Samples cover the same PID and backend start time at both boundaries and flush
+backend statistics outside the measured windows. Each route used one backend. Home alternated
+the first and second 20-card pages. All eight had full, ready cards and a continuation. Every
+original title contained its expected Subject.
+
+| Mounted route | HTTP time summed (ms) | Retained page plans | WAL records | WAL bytes | Full-page images | WAL syncs | WAL sync time (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Discovery title | 757.86 | 0 | 19 | 59,979 | 16 | 0 | 0 |
+| Home | 3,019.87 | 8 | 1,190 | 574,321 | 124 | 108 | 2,013.46 |
+| Full Subject detail | 83.58 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+The records and bytes come from `pg_stat_get_backend_wal`. The WAL row of
+`pg_stat_get_backend_io` supplies the separate sync counts and time. These route-level deltas
+include all work on the observed backend during each window. They quantify the retained Home
+path's durable cost without assigning individual records to particular SQL statements.
+
+## Mounted relation pages on the published catalogue
+
+Incoming and outgoing link reads use the authorized Subject identity from their repeatable-read
+transaction for the home, epoch, position, visibility and redirect. A Global property page has one
+ordered layer. Its index range uses the existing filter value, tuple boundary, order and scan
+limit. Scoped overlays and qualified incoming ranges keep their existing resolution. Each result
+still resolves its current statement, related summaries and disclosure.
+
+Two HTTP processes served the same 72 real Subjects from one 7,271-Subject published fixture,
+alternating English and Traditional Chinese. Each process received one request at a time.
+In each arm and order all 72 complete page bodies matched their paired response, including every
+mounted leaf. Two native cases also compared signed qualified credits, roles, character statements
+and anonymous reverse membership against their stored Subject statements on freshly migrated
+databases. Both cases passed before and after the changes.
+
+| Change and first arm | Total SQL, before / after | Page p95 (ms), before / after | Mean application CPU (ms), before / after |
+| --- | ---: | ---: | ---: |
+| Authorized identity, before first | 27,729 / 25,961 | 131.39 / 129.80 | 114.07 / 108.62 |
+| Authorized identity, after first | 27,684 / 25,919 | 98.71 / 95.67 | 67.28 / 68.98 |
+| Global range over authorized identity, before first | 25,963 / 25,961 | 155.26 / 133.20 | 113.75 / 110.24 |
+| Global range over authorized identity, after first | 25,920 / 25,919 | 96.23 / 88.36 | 69.17 / 71.70 |
+
+The identity change removed about 6.4% of mounted statements in each order. The range change
+affected the work inside each property query. One order still exceeded the 100 ms page target.
+These serial results leave mixed-load capacity unqualified.
