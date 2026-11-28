@@ -385,6 +385,8 @@ Label redaction and primary-language omission or withholding follow the native Z
 the existing Zone name selection and links directly to the native Zone home.
 
 Owners can save optional `configuration.introductions` in the native create and configure commands.
+In Web, open My Zones, choose Edit, and use Directory introduction and its translation fields.
+Saving uses the usual configuration revision. Clearing a field removes that translation.
 It is a sparse map of UI locale keys to nonblank plain text, capped at 280 Unicode code points per
 locale. The directory projects only disclosed values. A takedown of the map or one translation
 removes the covered text. Older configurations remain readable without this field.

@@ -13280,6 +13280,8 @@
   "zone_editor_heading": "配置 Zone",
   "zone_editor_labels": "Zone 名称",
   "zone_editor_leave": "离开此页并舍弃未保存的编辑？",
+  "zone_editor_introductions": "目录介绍",
+  "zone_editor_introductions_help": "选填公开纯文本，每种语言最多 {limit} 个字符。清空字段即可移除该翻译。",
   "zone_editor_live_note": "保存会替换当前版本。公开和不公开列出的 Zone 会立即更新。持有不公开列出链接的任何人都可以不登录打开。",
   "zone_editor_loading": "正在加载 Zone…",
   "zone_editor_more": "加载更多收藏集",

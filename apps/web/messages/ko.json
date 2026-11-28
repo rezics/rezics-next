@@ -13280,6 +13280,8 @@
   "zone_editor_heading": "Zone 설정",
   "zone_editor_labels": "Zone 이름",
   "zone_editor_leave": "이 페이지를 나가고 저장하지 않은 편집을 버릴까요?",
+  "zone_editor_introductions": "디렉터리 소개",
+  "zone_editor_introductions_help": "공개되는 일반 텍스트입니다(선택). 언어당 {limit}자까지 입력할 수 있습니다. 필드를 비우면 해당 번역이 삭제됩니다.",
   "zone_editor_live_note": "저장하면 현재 버전이 바뀝니다. 공개 Zone과 일부 공개 Zone은 바로 갱신됩니다. 일부 공개 링크가 있으면 로그인 없이 열 수 있습니다.",
   "zone_editor_loading": "Zone 불러오는 중…",
   "zone_editor_more": "컬렉션 더 불러오기",

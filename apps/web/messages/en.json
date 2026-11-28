@@ -13280,6 +13280,8 @@
   "zone_editor_heading": "Configure Zone",
   "zone_editor_labels": "Zone names",
   "zone_editor_leave": "Leave this page and discard unsaved edits?",
+  "zone_editor_introductions": "Directory introduction",
+  "zone_editor_introductions_help": "Optional public plain text. Enter up to {limit} characters per language. Clear a field to remove that translation.",
   "zone_editor_live_note": "Saving replaces the current version. Public and unlisted Zones update immediately. Anyone with an unlisted link may open it without signing in.",
   "zone_editor_loading": "Loading Zone…",
   "zone_editor_more": "Load more Collections",

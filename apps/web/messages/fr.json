@@ -13280,6 +13280,8 @@
   "zone_editor_heading": "Configurer la Zone",
   "zone_editor_labels": "Noms de la Zone",
   "zone_editor_leave": "Quitter cette page et abandonner les modifications non enregistrées ?",
+  "zone_editor_introductions": "Présentation dans le répertoire",
+  "zone_editor_introductions_help": "Texte public facultatif, limité à {limit} caractères par langue. Videz le champ pour supprimer la traduction.",
   "zone_editor_live_note": "L’enregistrement remplace la version actuelle. Les Zones publiques et non répertoriées sont mises à jour immédiatement. Toute personne disposant d’un lien non répertorié peut l’ouvrir sans se connecter.",
   "zone_editor_loading": "Chargement de la Zone…",
   "zone_editor_more": "Charger d’autres Collections",

@@ -13280,6 +13280,8 @@
   "zone_editor_heading": "Zone の設定",
   "zone_editor_labels": "ゾーン名",
   "zone_editor_leave": "このページを離れ、未保存の編集を破棄しますか？",
+  "zone_editor_introductions": "ディレクトリの紹介文",
+  "zone_editor_introductions_help": "公開するプレーンテキストです（任意）。各言語で {limit} 文字まで入力できます。翻訳を削除するには欄を空にしてください。",
   "zone_editor_live_note": "保存すると、現在の版が置き換わります。公開と限定公開のZoneはすぐに更新されます。限定公開リンクを持つ人は、サインインしなくても開けます。",
   "zone_editor_loading": "Zone を読み込み中…",
   "zone_editor_more": "さらにコレクションを読み込む",

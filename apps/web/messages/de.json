@@ -13280,6 +13280,8 @@
   "zone_editor_heading": "Zone konfigurieren",
   "zone_editor_labels": "Zone-Namen",
   "zone_editor_leave": "Seite verlassen und ungespeicherte Änderungen verwerfen?",
+  "zone_editor_introductions": "Einführung im Verzeichnis",
+  "zone_editor_introductions_help": "Optionaler öffentlicher Klartext mit bis zu {limit} Zeichen pro Sprache. Leere das Feld, um die Übersetzung zu entfernen.",
   "zone_editor_live_note": "Speichern ersetzt die aktuelle Version. Öffentliche und nicht gelistete Zones werden sofort aktualisiert. Wer einen nicht gelisteten Link hat, kann die Zone ohne Anmeldung öffnen.",
   "zone_editor_loading": "Zone wird geladen…",
   "zone_editor_more": "Weitere Collections laden",

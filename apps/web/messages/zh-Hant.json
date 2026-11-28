@@ -13280,6 +13280,8 @@
   "zone_editor_heading": "設定 Zone",
   "zone_editor_labels": "Zone 名稱",
   "zone_editor_leave": "要離開此頁並捨棄未儲存的編輯嗎？",
+  "zone_editor_introductions": "目錄介紹",
+  "zone_editor_introductions_help": "選填公開純文字，每種語言最多 {limit} 個字元。清空欄位即可移除該翻譯。",
   "zone_editor_live_note": "儲存會取代目前的版本。公開與不公開列出的 Zone 會立即更新。任何擁有不公開列出連結的人，都可以不登入就開啟。",
   "zone_editor_loading": "正在載入 Zone…",
   "zone_editor_more": "載入更多 Collection",

@@ -1,5 +1,5 @@
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { type CompositionDocument } from '@rezics/composition';
+import { UI_LOCALES, zonePrimaryLanguage, type CompositionDocument } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -14,6 +14,7 @@ import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
 import { readerHref, type Visibility, type ZoneEditorSession } from './model';
 
 import { ZoneNameFields } from './name-fields';
+import { ZoneIntroductionFields } from './introduction-fields';
 import {
   EditorFailure,
   FieldGuidanceList,
@@ -385,20 +386,32 @@ export function ZoneConfigurationEditor({
             </Alert>
           ) : null}
           <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.85fr)] xl:items-start">
-            <ZoneNameFields
-              locale={locale}
-              labels={draft.configuration.labels}
-              primaryLanguage={draft.configuration.primaryLanguage}
-              disabled={editDisabled}
-              descriptions={descriptions}
-              errors={issues.flatMap(({ issue }) => {
-                const target = fieldGuidance(issue, draft, locale).target;
-                return target?.language ? [`/configuration/labels/${target.language}`] : [];
-              })}
-              onChange={(names) => {
-                if (canEdit()) session.edit({ ...draft, configuration: { ...draft.configuration, ...names } });
-              }}
-            />
+            <div className="flex min-w-0 flex-col gap-5 xl:col-start-1 xl:row-start-1">
+              <ZoneNameFields
+                locale={locale}
+                labels={draft.configuration.labels}
+                primaryLanguage={draft.configuration.primaryLanguage}
+                disabled={editDisabled}
+                descriptions={descriptions}
+                errors={issues.flatMap(({ issue }) => {
+                  const target = fieldGuidance(issue, draft, locale).target;
+                  return target?.language ? [`/configuration/labels/${target.language}`] : [];
+                })}
+                onChange={(names) => {
+                  if (canEdit()) session.edit({ ...draft, configuration: { ...draft.configuration, ...names } });
+                }}
+              />
+              <ZoneIntroductionFields
+                locale={UI_LOCALES.find((language) => language === locale) ?? 'en'}
+                primaryLanguage={zonePrimaryLanguage(draft.configuration) ?? 'en'}
+                introductions={draft.configuration.introductions}
+                disabled={editDisabled}
+                descriptions={descriptions}
+                onChange={(language, value) => {
+                  if (canEdit()) session.editIntroduction(language, value);
+                }}
+              />
+            </div>
             <section
               tabIndex={-1}
               data-correction-section=""

@@ -13280,6 +13280,8 @@
   "zone_editor_heading": "Configurar Zone",
   "zone_editor_labels": "Nombres de la Zona",
   "zone_editor_leave": "¿Salir de esta página y descartar los cambios sin guardar?",
+  "zone_editor_introductions": "Presentación en el directorio",
+  "zone_editor_introductions_help": "Texto público opcional de hasta {limit} caracteres por idioma. Vacía el campo para eliminar la traducción.",
   "zone_editor_live_note": "Guardar reemplaza la versión actual. Las Zones públicas y no listadas se actualizan de inmediato. Cualquiera con un enlace no listado puede abrirlo sin iniciar sesión.",
   "zone_editor_loading": "Cargando Zone…",
   "zone_editor_more": "Cargar más Collections",
