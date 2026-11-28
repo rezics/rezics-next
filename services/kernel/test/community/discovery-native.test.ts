@@ -7,7 +7,6 @@ import { productionActions } from '../support/production-actions.ts';
 import { listRealmDiscovery, type DiscoveryPage } from '../../src/community/discovery.ts';
 import { projectRealmDiscovery } from '../../src/community/discovery-projection.ts';
 import { expireRealmDiscovery } from '../../src/community/discovery-expiry.ts';
-import { decodeListCursor } from '../../src/tokens/list-cursor.ts';
 
 let system: ContentSystem;
 let current: Date;
@@ -54,10 +53,10 @@ async function call(
         'Idempotency-Key': JSON.stringify(crypto.randomUUID()),
         ...(etag ? { 'If-Match': JSON.stringify(etag) } : {}),
       },
-      body: JSON.stringify(body),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
   );
-  expect(response.status).toBe(method === 'POST' ? 201 : 200);
+  expect(response.status).toBe(method === 'POST' && !path.endsWith('/removal') ? 201 : 200);
   return response.json();
 }
 async function realmInSpace(visibility: 'public' | 'protected', title = 'Discovery Realm') {
@@ -199,49 +198,55 @@ test('native public Popular and Trending Realm discovery ranks real bounded wind
   expect(publicNow.realm.contextId).toBe(GLOBAL_CONTEXT);
 }, 120_000);
 
-test('native All includes a quiet Realm and continues through a concealed identity', async () => {
+async function allDirectoryPages() {
+  const pages: { ids: string[]; hasNext: boolean }[] = [];
+  let cursor: string | undefined;
+  let firstCursor: string | undefined;
+  // Includes up to three ranking-test fixtures, two public witnesses, and the terminal read.
+  for (let step = 0; step < 6; step++) {
+    const response = await readDirectory('all', 1, cursor);
+    expect(response.status).toBe(200);
+    const { realms, next } = (await response.json()) as DiscoveryPage;
+    pages.push({ ids: realms.map(({ realmId }) => realmId), hasNext: next !== null });
+    if (next === null) return { pages, firstCursor };
+    firstCursor ??= next;
+    cursor = next;
+  }
+  throw new Error('Expected the fixture directory to terminate within six pages');
+}
+
+test('native All keeps public pages stable after protected and removed Realms are added', async () => {
   const { realm: quiet } = await realmInSpace('public', 'Quiet Realm without a board');
-  const { realm: concealed } = await realmInSpace('protected', 'Concealed Realm');
+  const { realm: other } = await realmInSpace('public', 'Second public Realm');
   const direct = await system.kernel.handle(new Request(`https://content.test/v1/realms/${quiet.realmId}`));
   expect(direct.status).toBe(200);
   const ranked = await readDirectory('popular', 20);
   expect(ranked.status).toBe(200);
   expect(((await ranked.json()) as DiscoveryPage).realms.some(({ realmId }) => realmId === quiet.realmId)).toBe(false);
 
-  const binding = { route: 'GET /v1/realms/discovery', viewer: null, query: { sort: 'all', limit: 1 } };
-  let cursor: string | undefined;
-  let quietSeen = false;
-  let concealedCursor: string | undefined;
-  let terminal = false;
-  // At most three Realms from the ranking case and the two independent inventory witnesses.
-  for (let step = 0; step < 6; step++) {
-    const response = await readDirectory('all', 1, cursor);
-    expect(response.status).toBe(200);
-    const page = (await response.json()) as DiscoveryPage;
-    expect(page.realms.some(({ realmId }) => realmId === concealed.realmId)).toBe(false);
-    if (page.next === null) {
-      expect(page.realms).toEqual([]);
-      terminal = true;
-      break;
-    }
-    const decoded = await decodeListCursor(system.tokenKeys, binding, page.next, clock());
-    if (!decoded.ok) throw new Error('Expected a valid directory continuation');
-    if (decoded.after[1] === quiet.realmId) {
-      expect(page.realms.map(({ realmId }) => realmId)).toEqual([quiet.realmId]);
-      quietSeen = true;
-    }
-    if (decoded.after[1] === concealed.realmId) {
-      expect(page.realms).toEqual([]);
-      expect(Buffer.from(page.next, 'base64url').includes(concealed.realmId)).toBe(false);
-      concealedCursor = page.next;
-    }
-    cursor = page.next;
-  }
-  expect(terminal).toBe(true);
-  expect(quietSeen).toBe(true);
-  expect(concealedCursor).toBeDefined();
-  expect((await readDirectory('popular', 1, concealedCursor)).status).toBe(400);
-  expect((await readDirectory('all', 2, concealedCursor)).status).toBe(400);
+  const baseline = await allDirectoryPages();
+  expect(baseline.pages.flatMap(({ ids }) => ids)).toEqual(expect.arrayContaining([quiet.realmId, other.realmId]));
+  expect(baseline.pages.at(-1)).toEqual({ ids: [], hasNext: false });
+
+  await realmInSpace('protected', 'Concealed Realm');
+  expect((await allDirectoryPages()).pages).toEqual(baseline.pages);
+
+  const { realm: removed } = await realmInSpace('public', 'Removed Realm');
+  const path = `/v1/realms/${removed.realmId}`;
+  const { container } = await call(`${path}/lifecycle`, undefined, system.actors.author, 'GET');
+  const result = await call(
+    `${path}/removal`,
+    { expectedVersion: container.version, reason: 'Remove the directory witness' },
+    system.actors.author,
+    'POST',
+    container.headRevisionId,
+  );
+  expect(result.container.state).toBe('removed');
+  expect((await allDirectoryPages()).pages).toEqual(baseline.pages);
+
+  expect(baseline.firstCursor).toBeDefined();
+  expect((await readDirectory('popular', 1, baseline.firstCursor)).status).toBe(400);
+  expect((await readDirectory('all', 2, baseline.firstCursor)).status).toBe(400);
   await time(clock().getTime() + 16 * 60_000);
-  expect((await readDirectory('all', 1, concealedCursor)).status).toBe(409);
+  expect((await readDirectory('all', 1, baseline.firstCursor)).status).toBe(409);
 }, 120_000);

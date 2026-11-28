@@ -53,14 +53,16 @@ Decision: pin Community construction with declaration inventory (work, events, a
 
 The Realm directory uses `GET /v1/realms/discovery?sort=all` to browse active, explicitly public
 Realms with an independently anonymous-readable active host Space and a current matching Realm slot.
-Zero-activity and newly created Realms qualify under the same disclosure rules. The directory reads one
-primary-key range in `(route, realm_id)` order and examines at most `min(limit,20)` candidates.
+Zero-activity and newly created Realms qualify under the same disclosure rules. The directory seeks
+`realm_directory_public_page` in `(route, realm_id)` order and examines at most `min(limit,20)` candidates.
+The partial index includes active, explicitly public Realm rows. Protected and removed Realms do not
+consume the page budget or advance the continuation.
 The authenticated, encrypted continuation binds the normalized limit, last examined identity and its
 partition epoch. Suppressed Realm identities are confidential even when they advance the cursor.
-An expired continuation or changed partition epoch requires a first-page restart. Sparse and empty
-pages can continue. The existing batched anonymous Realm and Space checks and exact
-head, lifecycle and selected-avatar revalidation own card disclosure. The directory shares the raw
-identity seek with the sitemap and uses no sitemap projection, activity rank or background backfill.
+An expired continuation or changed partition epoch requires a first-page restart. A candidate that
+loses current admission can leave a sparse or empty page with a continuation. The existing batched
+anonymous Realm and Space checks and exact head, lifecycle and selected-avatar revalidation own
+card disclosure.
 
 Popular ranks originally qualified public discussion starts in the previous 30 complete UTC days. Trending ranks
 the previous complete UTC day; it measures recent volume. Both order count descending, then Realm ID ascending,

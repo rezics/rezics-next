@@ -12,7 +12,7 @@ import {
 } from './discovery.ts';
 import { prepareDiscoveryAccess, readDiscoveryAvatars, readPublicRealmCards } from './discovery-projection-read.ts';
 import { discoverySnapshot } from './discovery-projection-store.ts';
-import seekRealmIdentities from './sitemap-realms-page.sql';
+import seekPublicRealms from './realm-directory-public-page.sql';
 
 const ZERO_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -23,7 +23,7 @@ async function activeEpoch(client: Parameters<typeof readPartition>[0], partitio
   return anchor.epoch;
 }
 
-/** One native primary-key range and two current authorization passes on at most twenty source identities. */
+/** Seek active public Realm keys, then apply current anonymous admission before disclosure. */
 export async function listRealmDirectory(
   deps: DiscoveryDependencies,
   deadline: number,
@@ -55,7 +55,7 @@ export async function listRealmDirectory(
     async (client) => {
       const previousEpoch = previousPartition === undefined ? undefined : await activeEpoch(client, previousPartition);
       if (previousEpoch !== after?.epoch) throw new ProblemError('stale_cursor');
-      const rows = await seekRealmIdentities.run(client, {
+      const rows = await seekPublicRealms.run(client, {
         route: after?.route ?? -1,
         id: after?.id ?? ZERO_ID,
         limit: candidates,
