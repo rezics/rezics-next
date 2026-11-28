@@ -1067,3 +1067,24 @@ windows had variable storage latency. In an earlier run, the fourth window stopp
 control first page supplied no continuation. Its dependent request was unsent. The complete
 comparison counted missing continuations and unsent requests explicitly. Home still exceeds
 100 ms in both completed orders.
+
+### Anonymous read time on mounted Subject pages
+
+The final domain verifier and Access formula use one instant for each read attempt. A configured
+kernel clock already supplies that instant. The formula still reads current policy and checks
+the evidence deadline on the PostgreSQL clock. A domain can deny from its own evidence before
+the formula executes. That path still observes the original resource client. The first candidate
+misclassified a disconnected client on that path as a denial and was rejected.
+
+On the restored 7,271-Subject fixture, each order exercised 72 mounted page requests in two
+languages at one client. Every full response matched, including the Subject document and
+the status and body of its 12 leaves. Process CPU includes the in-process HTTP caller.
+
+| First arm | SQL, original / revised | Mean process CPU (ms) | HTTP p95 (ms) |
+| --- | ---: | ---: | ---: |
+| Original | 25,961 / 24,057 | 110.95 / 107.29 | 132.45 / 119.11 |
+| Revised | 25,920 / 24,015 | 66.55 / 65.01 | 95.10 / 89.54 |
+
+Each arm also exercised a current eligibility boundary at two configured instants and a
+disconnected native client on an early denial. Both existing permission and kernel-clock
+suites passed in both arms. The original-first p95 still exceeded 100 ms.

@@ -543,15 +543,17 @@ async function checkPreparedPermission(
         resource.eligibility !== resource.anonymousEligibility)
     )
       return { allowed: false, explicit: false };
-    // Obtain one authoritative T on this attempt's own resource client. Domain
-    // verification and the permission formula must evaluate exactly this instant.
-    // A complete unmetered self read has no domain callback to share this T.
-    // Its final native ACL probe can bind the configured clock directly.
+    // Sample one T for the domain verifier and final ACL. With a configured
+    // kernel clock the ordinary anonymous read already has its authoritative T.
+    // PostgreSQL still checks the evidence deadline against its own clock.
     const emptySelfRead = facts.emptySelfRead && !compiledPermissionChecks.getStore();
-    const selfTime = !time && emptySelfRead ? clock?.().toISOString() : undefined;
+    const useKernelClock =
+      emptySelfRead ||
+      (facts.anonymous && action.endsWith(':read') && !facts.work && !compiledPermissionChecks.getStore());
+    const kernelTime = !time && useKernelClock ? clock?.().toISOString() : undefined;
     const at = time
       ? authoritativeTimeValue(time)
-      : (selfTime ?? (await readPermissionTime(client, clock, facts.work))?.at);
+      : (kernelTime ?? (await readPermissionTime(client, clock, facts.work))?.at);
     requireAccessDeadline(facts.deadline);
     if (!at || (facts.buyerEvidence && !validBuyerEvidence(facts.buyerEvidence, time)))
       return { allowed: false, explicit: false };
@@ -560,8 +562,12 @@ async function checkPreparedPermission(
     const floor = facts.admitsAnonymous && domainEligible;
     // Scope caps only the independent authenticated grant branch. Other token
     // scopes neither supply the requested scope nor poison a verified public floor.
-    if (!floor && (facts.anonymous || !facts.scope) && action !== 'collection:read')
+    if (!floor && (facts.anonymous || !facts.scope) && action !== 'collection:read') {
+      // A domain may deny from its own evidence without reading the resource client.
+      // A normal allowed read observes that client in the final formula.
+      if (facts.anonymous && kernelTime !== undefined) await readPermissionTime(client, () => new Date(kernelTime));
       return { allowed: false, explicit: false };
+    }
     requireAccessDeadline(facts.deadline);
     if (facts.binding !== bind(actor, action, resource, page)) return { allowed: false, explicit: false };
     const stillValid = () => {

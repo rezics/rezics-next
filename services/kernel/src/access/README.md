@@ -1682,11 +1682,11 @@ A Realm owner or member is a `GrantSubject` `{ kind: 'realm', id, role }` with r
 
 The kernel clock is domain time for domain rules and lifetimes the kernel issues itself. Bearer credentials are issued outside the kernel and their time claims use actual wall time, as do request and evidence budgets. An approval-restored identity keeps its kernel-time expiry, checked on the kernel clock at every use. When a bearer caps a kernel lifetime, Access carries the remaining wall duration into kernel time, sampling the target clock before the source clock.
 
-Permission preparation and the final formula evaluate grant, assignment and membership validity at one instant T. Inside a command attempt, T is that attempt's authoritative time, minted from the kernel clock given to the executor. Outside a command, one time statement binds the clock configured on Access, with the same validation and ISO instant as command time. When Access has no clock, the bound parameter is empty and PostgreSQL `clock_timestamp()` supplies T.
+Permission preparation and the final formula evaluate grant, assignment and membership validity at their authoritative instant T. Inside a command attempt, T is that attempt's time, minted from the kernel clock given to the executor. Outside a command, preparation binds the configured Access clock in its native time observation. An unmetered anonymous read with a configured clock can bind its final instant directly to both the domain verifier and ACL query. Compiled work plans retain their declared time observation. Without a configured clock PostgreSQL supplies T through `clock_timestamp()`. An early public-floor denial still observes the resource client so an unavailable dependency retains its error classification.
 
 The evidence deadline guards elapsed time on the database clock only. That time statement also returns PostgreSQL `clock_timestamp()` as `databaseAt`, and the deadline given to the formula is `databaseAt` plus the remaining request budget. The formula keeps `observed_at < deadline` and does not compare T with that deadline. In-process wall-clock deadline checks stay. The observed-at guard stays on PostgreSQL `clock_timestamp()`.
 
-That read is still one statement per non-command check and returns one more column. Its bound is unchanged; `test/access/growth-permission.test.ts` covers the formula's cost.
+Permission preparation keeps its database-time observation. The final anonymous read with a configured clock uses the current ACL formula to check the database deadline. The formula's cost is covered by `test/access/growth-permission.test.ts`.
 
 ### Resource pages
 
