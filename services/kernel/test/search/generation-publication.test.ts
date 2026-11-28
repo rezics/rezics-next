@@ -297,6 +297,45 @@ test('native keyed visibility rejects omissions, engine extras and stale externa
   expect(await matchSparseSubjectKeys(search, index, new Set([id]), () => {})).toBe(false);
 });
 
+test('wide Subject PIT rows reach current home verification within the native response bound', async () => {
+  const home = 64;
+  const reads: number[] = [];
+  const f = await fixture({
+    async read({ partition }) {
+      reads.push(partition);
+      return { status: 'identity_pending', partition, epoch: 1, position: 0n, after: null, cost: zero };
+    },
+  });
+  try {
+    const prepared = await f.operations.prepare(f.registered.consumer, context());
+    if (prepared.status !== 'preparing') throw new Error(prepared.reason);
+    const index = subjectIndexName(f.prefix, 2);
+    const descriptions = Array.from({ length: 100 }, () => 'description '.repeat(84));
+    const ids = Array.from({ length: 48 }, () => newId(home * 16));
+    const contents = await search.bulk<{ errors: boolean }>(
+      ids.flatMap((id) => [{ index: { _index: index, _id: id } }, { id, partition: home, descriptions }]),
+      { query: { refresh: 'true' } },
+    );
+    expect(contents.errors).toBe(false);
+    await pool.query('UPDATE core.partition SET position=position+1 WHERE partition_no=$1', [home]);
+    await pool.query(
+      `INSERT INTO search.generation_publication_home(partition_no,job,pass,epoch,position)
+       SELECT partition_no,$2,1,epoch,position-1 FROM core.partition WHERE partition_no=$1`,
+      [home, prepared.job.job],
+    );
+    await pool.query("UPDATE search.generation_publication SET phase='engine' WHERE partition_no=0 AND job=$1", [
+      prepared.job.job,
+    ]);
+    const step = () => f.operations.step(prepared.job, context());
+    expect(await step()).toMatchObject({ status: 'progress' });
+    expect(await step()).toMatchObject({ status: 'unready', reason: 'source_pending' });
+    expect(reads).toEqual([home]);
+    expect((await subjectGenerations(search, f.prefix)).active).toBe(1);
+  } finally {
+    await f.operations.close();
+  }
+}, 30_000);
+
 test('a lost native alias response is settled by exact alias readback without repeating the write', async () => {
   const prefix = `publication-${crypto.randomUUID().slice(0, 8)}-`,
     index = subjectIndexName(prefix, 1),

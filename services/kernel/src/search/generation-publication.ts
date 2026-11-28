@@ -2474,7 +2474,18 @@ export function createSearchGenerationPublication(
             aggs: {
               keys: {
                 composite: { size, sources, ...(job.engine_after ? { after: job.engine_after } : {}) },
-                ...(withHits && { aggs: { row: { top_hits: { size: 1, version: true } } } }),
+                ...(withHits && {
+                  aggs: {
+                    row: {
+                      // Subject reconciliation reopens the keyed writer actions. Discovery validates the complete hit here.
+                      top_hits: {
+                        size: 1,
+                        version: true,
+                        ...(job.family === 'subjects' && { _source: ['id', 'partition'] }),
+                      },
+                    },
+                  },
+                }),
               },
             },
           });

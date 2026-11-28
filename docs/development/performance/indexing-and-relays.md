@@ -282,3 +282,22 @@ two of three. Mean foreground checkout/hold rose from 0.102/16.079 to 0.155/21.0
 Worker checkout/hold from 7.526/10.953 to 8.019/11.785 ms. WAL fell from 4.30 to 3.43
 MiB/s with fewer commits. The shared-write conflict is real. Removing it did not increase
 useful mixed capacity in this comparison, and the separate-writer migration was withheld.
+
+## Subject generation enumeration
+
+During the physical index pass, the Subject publisher uses each composite bucket's ID, physical
+target, document ID and stored partition to identify the original home. It then verifies the
+current writer's actions against the target. Only the two source fields used to locate a Subject
+are requested in this scan. The Discovery publisher needs the full document for its own validator.
+
+A single client compared full and projected rows on the same frozen OpenSearch PIT, alternating
+the first arm on successive pages. All 7,271 Subject locators, versions, bucket multiplicities and
+147 page boundaries agreed, including the final empty page. Uncompressed response bytes fell
+from 5,936,916 to 2,604,927. Aggregate request and decode time was 1,031 and 1,024 ms respectively,
+with page p95 of 14.29 and 15.57 ms. These times cover enumeration alone.
+
+On a separate deliberately wide 50-row page the original 5,017,950-byte response exceeded the
+standard 4 MiB transport limit. The projected 16,700-byte response returned all 50 locators.
+A native publication test with 48 wide Subject rows also reached the current home check and
+withheld publication when that source was unavailable. The previous implementation stopped at
+the transport limit before reaching the source.
