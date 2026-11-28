@@ -672,3 +672,37 @@ broader-shape pages also passed on the final service. A paused real ranked respo
 a committed Account insertion or a Subject takedown returned 503 with no hits. An overlapping
 retained pair and both continuations returned their independent orders. The native engine test
 also examines a discarded foreign-owner candidate and a changed physical mapping.
+
+### Relation directions for the observed Definitions release
+
+On the prepared 7,271-Subject physical restore, sampling 72 warm original-title
+searches attributed 640 ms beneath the release digest calculation during list
+presentation. Each visit rebuilt the relation direction resolver, which hashes the
+entire release and indexes its types and properties. Credit search already retained
+this index for immutable release bodies. List presentation can use the same index
+after observing the active release. A different explicit digest still verifies its
+own pin, and a caller-supplied mutable release still gets a fresh resolver.
+Each visit computes its own work plan and retains its independent closing observation.
+
+Two Kernel processes alternated requests, one client at a time, against the same
+PostgreSQL and OpenSearch instances. All 144 request pairs matched the independent
+ordered corpus, current match evidence, complete hit payloads and continuation
+presence. Forward/reverse order and which process went first were balanced.
+
+| Pass | Median ms, original / shared | p95 ms, original / shared | Mean process CPU ms, original / shared | PostgreSQL commands per arm |
+| --- | ---: | ---: | ---: | ---: |
+| Forward | 76.77 / 65.92 | 100.03 / 87.97 | 41.24 / 30.69 | 10,506 |
+| Reverse | 68.24 / 58.59 | 88.96 / 73.26 | 32.99 / 26.25 | 10,503 |
+| Both | 71.33 / 62.28 | 94.22 / 84.66 | 37.11 / 28.47 | 21,009 |
+
+The process CPU counter includes the local HTTP issuer and instrumentation. The
+mean saving was 8.64 ms per request in this paired workload. The experiment
+measures foreground assembly. Mixed capacity, SQL demand and index settlement
+remain independent measurements.
+
+A fresh PostgreSQL regression exercised verified reuse, an incorrect explicit digest and
+a subsequent edit to a mutable draft (eight assertions). A separate run compared both
+readers on six shapes and matched all twelve expected pages per reader, including order,
+current evidence and continuation presence. An earlier attempt stopped at a page-status
+or length assertion before recording the failing page. That attempt is inconclusive for
+cold readiness.

@@ -338,3 +338,16 @@ The [capacity fixture check](../../../scripts/performance/README.md) compares a 
 reference against the restored database and checks the source migration set. On an
 isolated PostgreSQL instance it accepted a data-only change and rejected a changed
 index predicate, an extra migration and a missing migration.
+
+### Isolated reads with the prepared source schema
+
+The 7,271-Subject physical restore was reconciled against the native DDL of the
+measured Kernel. Its 852 migration versions and the schema digest matched an
+independently migrated database with the production identity guard installed.
+The search engine retained its original physical index. No application data was
+reimported. Two passes of the 72 original titles returned 144 correct results
+against the complete independent order and current match evidence. Forward and
+reverse median/p95 were 83.67/111.78 and 72.60/90.78 ms. PostgreSQL command
+counts were 10,506 and 10,503, with zero client-backend WAL fsyncs on both passes.
+Six additional shapes matched all twelve expected first and continuation pages,
+including empty and exhausted results. These are sequential reader observations.

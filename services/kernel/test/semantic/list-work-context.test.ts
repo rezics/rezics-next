@@ -1,4 +1,8 @@
 import { expect, test } from 'bun:test';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { activeRelease, bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { workDirections } from '../../src/semantic/list-presentation-work-context.ts';
+import { identityEpochDatabase } from './support/identity-epoch.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { readListPresentationFacts } from '../../src/semantic/list-presentation.ts';
 import type { CurrentWorkContext, WorkContextSection } from '../../src/search/work-context.ts';
@@ -14,6 +18,31 @@ function entries(section: WorkContextSection) {
   if (section.state !== 'current') throw new Error('Expected current qualified entries');
   return section.items;
 }
+
+test('work relation indexes follow the exact verified release pin and leave mutable drafts independent', async () => {
+  const db = await identityEpochDatabase();
+  try {
+    await bootstrapRelease(db.pool, bundledRelease);
+    const active = await activeRelease(db.pool);
+    if (!active) throw new Error('Expected installed definitions');
+    const { release, digest } = active;
+    const resolver = workDirections(release, digest);
+    expect(resolver.resolve('schema:Book', 'schema:author', 'forward').state).toBe('admitted');
+    expect(workDirections(release, digest)).toBe(resolver);
+    const stale = workDirections(release, 'sha256:' + '0'.repeat(64));
+    expect(stale.resolve('schema:Book', 'schema:author', 'forward')).toMatchObject({ reason: 'stale-release' });
+    expect(workDirections(release, digest)).toBe(resolver);
+
+    const draft = structuredClone(release);
+    expect(workDirections(draft, digest)).not.toBe(workDirections(draft, digest));
+    delete draft.properties['schema:author'];
+    expect(workDirections(draft, digest).resolve('schema:Book', 'schema:author', 'forward')).toMatchObject({
+      reason: 'stale-release',
+    });
+  } finally {
+    await db.close();
+  }
+}, 90000);
 
 test('native same-title works retain exact credits, directed releases, partial dates and honest reductions', async () => {
   const f = await createListPresentationFixture({ poolMax: 1 });

@@ -1,10 +1,10 @@
-import { createReleasedRelationDirectionResolver, releaseDigest, type Release } from '@rezics/definitions';
+import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CreditSearchQualifier } from '../search/credit-search.ts';
 import { hasVerifiedReleaseDigest, readBaseReleases, readRelease } from './definition-release-read.ts';
 import { withoutFencedEntries } from './fences.ts';
-import { workCreditProperties } from './list-presentation-work-context.ts';
+import { workCreditProperties, workDirections } from './list-presentation-work-context.ts';
 import { semanticCopyWorkApplication } from './copy-work-application.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
 import {
@@ -157,15 +157,9 @@ export async function creditPlan(pool: Pool, work: WorkHeader): Promise<CreditPl
   return { properties, releases };
 }
 
-const verifiedDirections = new WeakMap<Release, ReturnType<typeof createReleasedRelationDirectionResolver>>();
-
 export function creditSearchProperties(release: Release, type: string, digest?: string | null): readonly string[] {
-  let directions = verifiedDirections.get(release);
-  if (!directions) {
-    const verified = digest != null && hasVerifiedReleaseDigest(release, digest);
-    directions = createReleasedRelationDirectionResolver(release, verified ? digest : releaseDigest(release));
-    if (verified) verifiedDirections.set(release, directions);
-  }
+  const verified = digest != null && hasVerifiedReleaseDigest(release, digest);
+  const directions = workDirections(release, verified ? digest : undefined);
   return workCreditProperties(release, type, semanticCopyWorkApplication().searchEvidence, directions);
 }
 

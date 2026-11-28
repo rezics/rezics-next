@@ -4,6 +4,7 @@ import {
   type Release,
   type ReleasedRelationDirectionResolver,
 } from '@rezics/definitions';
+import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
 import { readNativeCalendarDate } from '@rezics/filter';
 import type {
   CopyWorkSearchEvidencePort,
@@ -19,6 +20,18 @@ export type WorkGroup = 'creators' | 'relations' | 'dates';
 type CurrentWorkContext = Extract<CopyWorkWorkContext, { state: 'current' }>;
 export type WorkPlan = { kind: CopyWorkWorkKind; creators: string[]; relations: string[]; dates: string[] };
 const association = new Set(['order', 'derivation', 'world', 'membership', 'association']);
+const verifiedDirections = new WeakMap<Release, ReleasedRelationDirectionResolver>();
+
+/** Only the Definitions reader's verified immutable bodies can share this property index. */
+export function workDirections(release: Release, digest?: string): ReleasedRelationDirectionResolver {
+  const cached = verifiedDirections.get(release);
+  if (cached && (digest === undefined || cached.release === digest)) return cached;
+  const pin = digest ?? releaseDigest(release);
+  const directions = createReleasedRelationDirectionResolver(release, pin);
+  if (hasVerifiedReleaseDigest(release, pin)) verifiedDirections.set(release, directions);
+  return directions;
+}
+
 /** Semantic identities are the released terms, never a label/name heuristic or an inverse inference. */
 export function listWorkPlan(
   release: Release,
@@ -28,9 +41,9 @@ export function listWorkPlan(
 ): WorkPlan | undefined {
   const type = release.types[typeId];
   if (!type) return undefined;
-  const resolve = directionResolver ?? createReleasedRelationDirectionResolver(release, releaseDigest(release));
   const identities = [typeId, ...type.bases];
   if (!identities.includes('schema:CreativeWork')) return undefined;
+  const resolve = directionResolver ?? workDirections(release);
   const kind = evidence.workContext.kind(identities);
   const properties = type.properties;
   return {
@@ -51,7 +64,7 @@ export function listWorkPlan(
 
 /** Reuse release-derived property selections throughout the original and final reads of one visit. */
 export function createListWorkPlanner(release: Release, digest: string, evidence: CopyWorkSearchEvidencePort) {
-  const resolver = createReleasedRelationDirectionResolver(release, digest);
+  const resolver = workDirections(release, digest);
   const plans = new Map<string, WorkPlan | undefined>();
   return (type: string) => {
     if (!plans.has(type)) plans.set(type, listWorkPlan(release, type, evidence, resolver));
