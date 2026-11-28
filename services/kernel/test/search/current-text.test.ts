@@ -1,9 +1,9 @@
-import { createCurrentTextMatcher } from '../../src/search/disclosure/current-text.ts';
 import { expect, test } from 'bun:test';
 import { createCurrentTextDisclosure, CURRENT_TEXT_LIMITS } from '../../src/search/current-text-adapter.ts';
 import { CJK_ANALYZER, ENGINE_ANALYSIS_LIMITS, NAME_PREFIX_ANALYZER } from '../../src/search/engine-analysis.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
 import { parseText } from '../../src/search/text.ts';
+import { createCurrentTextMatcher } from '../../src/search/disclosure/current-text.ts';
 import { RELEASED_NAME_ID, releasedMultilingualSubject } from './support/released-names.ts';
 
 function client(
@@ -204,6 +204,40 @@ test('coverage preserves witnesses and decisive Boolean operands without certify
   expect(await matcher.matchesPrefix(descriptionsOnly, 'absent')).toBe(false);
 });
 
+test('bounded completed analyzer results preserve concurrent readers and reanalyze evicted values', async () => {
+  let complete!: () => void;
+  const started = new Promise<void>((resolve) => {
+    complete = resolve;
+  });
+  let firstReads = 0;
+  const matcher = createCurrentTextMatcher(async (_analyzer, texts) => {
+    if (texts.includes('firstvalue')) firstReads++;
+    await started;
+    return texts.map((text) => [{ token: text, position: 0, startOffset: 0, endOffset: text.length }]);
+  });
+  const value = (words: string[]) =>
+    releasedMultilingualSubject({
+      labels: words.map((text) => ({ language: 'und', value: text })),
+      aliases: [],
+      descriptions: [],
+      statements: [],
+    });
+  const first = value(['firstvalue']);
+  const repeated = [
+    matcher.matchesText(first, parseText('firstvalue')),
+    matcher.matchesText(first, parseText('firstvalue')),
+  ];
+  complete();
+  expect(await Promise.all(repeated)).toEqual([true, true]);
+  expect(firstReads).toBe(1);
+  for (let offset = 0; offset < CURRENT_TEXT_LIMITS.retainedValues; offset += 256) {
+    const words = Array.from({ length: 256 }, (_, index) => `word${offset + index}`);
+    expect(await matcher.matchesText(value(words), parseText(words[0]!))).toBe(true);
+  }
+  expect(await matcher.matchesText(first, parseText('firstvalue'))).toBe(true);
+  expect(firstReads).toBe(2);
+});
+
 test('current disclosure admits only real analyzer witnesses when an unquoted separator is empty', async () => {
   const matcher = createCurrentTextMatcher(async (_analyzer, texts) =>
     texts.map((text) =>
@@ -230,4 +264,38 @@ test('current disclosure admits only real analyzer witnesses when an unquoted se
     ['川 "～"', false],
   ] as const)
     expect(await matcher.matchesText(current, parseText(query)), query).toBe(want);
+});
+
+test('large distinct current values evict by token and input size before the entry limit', async () => {
+  const size = 12_000;
+  // 384 values exceed the 4 MiB allowance while staying below the 4,096-entry cap.
+  const count = 384;
+  const value = (i: number) => String(i).padEnd(size, 'x');
+  const oldest = value(0);
+  const newest = value(count - 1);
+  let oldestReads = 0;
+  let newestReads = 0;
+  const matcher = createCurrentTextMatcher(async (_analyzer, texts) => {
+    if (texts.includes(oldest)) oldestReads++;
+    if (texts.includes(newest)) newestReads++;
+    return texts.map((text) => [{ token: text, position: 0, startOffset: 0, endOffset: text.length }]);
+  });
+  const query = parseText('needle');
+  async function read(text: string) {
+    const subject = releasedMultilingualSubject({
+      labels: [
+        { language: 'en', value: 'needle' },
+        { language: 'ja', value: text },
+      ],
+      aliases: [],
+      descriptions: [],
+      statements: [],
+    });
+    expect(await matcher.matchesText(subject, query)).toBe(true);
+  }
+  for (let i = 0; i < count; i++) await read(value(i));
+  await read(newest);
+  await read(oldest);
+  expect(newestReads).toBe(1);
+  expect(oldestReads).toBe(2);
 });

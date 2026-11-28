@@ -873,3 +873,31 @@ a new head for the same digest immediately before the final population read.
 The in-flight route returned 503 and withheld all hits. The candidate remained
 outside the serving implementation because the latency and CPU comparisons
 gave no consistent improvement.
+
+### Retention of analyzed text on a serving generation
+
+The Discovery service keeps a current-text matcher for each of its four most
+recently used physical targets. A matcher used to retain every distinct analyzer
+input and its tokens for its entire lifetime. New catalogue text and new query
+operands therefore grew its memory use even with one client.
+
+Each matcher now keeps at most 4,096 completed analyses and a 4 MiB allowance
+for their keys and tokens. The allowance accounts for UTF-8 bytes and a fixed
+per-token charge. Heap usage also includes runtime overhead and in-flight
+requests. Concurrent matching requests can share an ongoing analysis. Eviction
+drops the completed entry and the next request for that text uses the installed
+analyzer again. Authorization, current text reads and final disclosure still
+run for each request.
+
+A single-client retention test used one matcher, a deterministic analyzer and
+32,768 distinct values. Between 4,096 and 32,768 values, live objects after
+forced garbage collection increased by about 172,000 on the previous matcher
+and fewer than 150 with bounded retention. The first value required a new
+analysis only on the bounded matcher. Both reused the most recent value.
+
+On the 7,271-Subject native restore, 144 original-title pairs matched their
+complete hit payloads, independent physical order, current expected-hit
+evidence and continuation presence. Forward p95 was 107.15/84.44 ms for the
+previous/bounded matcher. Reverse p95 was 80.00/80.38 ms. Both issued 10,506
+PostgreSQL commands in each pass. These runs establish a memory bound and
+response compatibility. They do not establish an increase in mixed throughput.

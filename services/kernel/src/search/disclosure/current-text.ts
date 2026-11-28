@@ -15,6 +15,8 @@ export const CURRENT_TEXT_LIMITS = Object.freeze({
   batchBytes: 4 * 1024,
   batchesPerSubject: 9,
   concurrency: 16,
+  retainedValues: 4096,
+  retainedBytes: 4 * 1024 * 1024,
 });
 
 /** Only admitted whole values reach analysis; an omitted value leaves relevant coverage incomplete. */
@@ -68,7 +70,10 @@ function analysisBatches(texts: readonly string[]): string[][] {
 
 /** Analyze current native text with the same analyzer installed on the queried Search generation. */
 export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
-  const cache = new Map<string, Promise<readonly EngineToken[]>>();
+  type Tokens = readonly EngineToken[];
+  const cache = new Map<string, { tokens: Tokens; bytes: number }>();
+  const inflight = new Map<string, Promise<Tokens>>();
+  let retainedBytes = 0;
   const waiting: (() => void)[] = [];
   let active = 0;
 
@@ -84,22 +89,55 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
     }
   }
 
-  async function analyze(analyzer: Analyzer, texts: readonly string[]): Promise<readonly (readonly EngineToken[])[]> {
-    const unique = [...new Set(texts)];
-    const missing = unique.filter((text) => !cache.has(JSON.stringify([analyzer, text])));
+  async function analyze(analyzer: Analyzer, texts: readonly string[]): Promise<readonly Tokens[]> {
+    const reads = new Map<string, Tokens | Promise<Tokens>>();
+    const missing: string[] = [];
+    for (const text of new Set(texts)) {
+      const key = JSON.stringify([analyzer, text]);
+      const entry = cache.get(key);
+      if (entry) {
+        cache.delete(key);
+        cache.set(key, entry);
+        reads.set(text, entry.tokens);
+      } else {
+        const pending = inflight.get(key);
+        if (pending) reads.set(text, pending);
+        else missing.push(text);
+      }
+    }
     for (const batch of analysisBatches(missing)) {
       const pending = schedule(() => analyzeCurrent(analyzer, batch));
       for (let i = 0; i < batch.length; i++) {
         const text = batch[i]!;
         const key = JSON.stringify([analyzer, text]);
-        const result = pending.then((values) => values[i]!);
-        cache.set(key, result);
-        void result.catch(() => {
-          if (cache.get(key) === result) cache.delete(key);
-        });
+        const result = pending
+          .then((values) => {
+            const tokens = values[i]!;
+            const bytes = tokens.reduce(
+              (total, token) => total + Buffer.byteLength(token.token) + 32,
+              Buffer.byteLength(key),
+            );
+            if (bytes <= CURRENT_TEXT_LIMITS.retainedBytes) {
+              cache.set(key, { tokens, bytes });
+              retainedBytes += bytes;
+              while (
+                cache.size > CURRENT_TEXT_LIMITS.retainedValues ||
+                retainedBytes > CURRENT_TEXT_LIMITS.retainedBytes
+              ) {
+                const oldest = cache.entries().next().value!;
+                cache.delete(oldest[0]);
+                retainedBytes -= oldest[1].bytes;
+              }
+            }
+            return tokens;
+          })
+          .finally(() => inflight.delete(key));
+        inflight.set(key, result);
+        reads.set(text, result);
       }
     }
-    return Promise.all(texts.map((text) => cache.get(JSON.stringify([analyzer, text]))!));
+    // Each caller holds its own result across concurrent admissions and retention eviction.
+    return Promise.all(texts.map((text) => reads.get(text)!));
   }
 
   function queryLeaves(query: TextNode): Map<string, { kind: 'term' | 'phrase'; value: string }> {
