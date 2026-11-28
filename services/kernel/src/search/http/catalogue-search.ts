@@ -1,3 +1,4 @@
+import { carryRecoveryCut } from '../recovery-cut.ts';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import type { Admission, JobContext } from '../../http/request.ts';
@@ -47,6 +48,7 @@ export async function executeCatalogueSearch(input: {
           body.languages ?? [],
           active,
         );
+        if (context.emptyRecovery && !page.subjects.length && page.next === null) carryRecoveryCut(page, completed);
       },
     }),
   );

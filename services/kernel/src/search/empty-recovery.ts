@@ -1,3 +1,4 @@
+import { sameRecoveryCut, type RecoveryCut } from './recovery-cut.ts';
 export type EmptyRecoveryAction =
   | { kind: 'edit-query' }
   | { kind: 'remove-type' }
@@ -142,8 +143,12 @@ function boundedEnvelope(
 export async function readEmptyRecovery(input: {
   query: string;
   asOf: string;
+  cut?: RecoveryCut | undefined;
   actions: readonly EmptyRecoveryAction[];
-  read(prefix: string, limit: number): Promise<{ asOf: string; candidates: readonly EmptyRecoveryCandidate[] }>;
+  read(
+    prefix: string,
+    limit: number,
+  ): Promise<{ asOf: string; cut?: RecoveryCut | undefined; candidates: readonly EmptyRecoveryCandidate[] }>;
   failureStatus?: (error: unknown) => 'preparing' | 'unavailable';
 }): Promise<EmptyRecoveryEnvelope> {
   const prefixes = emptyRecoveryPrefixes(input.query).slice(0, EMPTY_RECOVERY_LIMITS.reads);
@@ -158,7 +163,12 @@ export async function readEmptyRecovery(input: {
       if (read.status !== 'fulfilled') throw new Error('Empty recovery read did not settle');
       return read.value;
     });
-    if (pages.some((page) => page.asOf !== input.asOf)) return boundedEnvelope('unavailable', [], input.actions);
+    if (
+      pages.some((page) =>
+        input.cut ? !sameRecoveryCut(input.cut, input.asOf, page.cut, page.asOf) : page.asOf !== input.asOf,
+      )
+    )
+      return boundedEnvelope('unavailable', [], input.actions);
     const threshold = tolerance(input.query);
     const candidates = new Map<string, { candidate: EmptyRecoveryCandidate; distance: number; order: number }>();
     let order = 0;

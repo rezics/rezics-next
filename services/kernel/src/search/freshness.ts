@@ -55,7 +55,7 @@ type ObservationState = { dense: boolean; clients: WeakMap<PoolClient, Observati
 // At sparse cuts the one-shot aggregate avoids transporting individual points.
 const DENSE_BACKLOG = 128;
 
-function freshnessAt(at: Date, behind: number, oldest: Date | null): Freshness {
+export function freshnessAt(at: Date, behind: number, oldest: Date | null): Freshness {
   if (!behind) return { asOf: at, behind, catchingUp: false };
   if (!oldest) throw new Error('Freshness query found partitions behind without an envelope');
   return { asOf: oldest, behind, catchingUp: at.getTime() - oldest.getTime() > 60_000 };

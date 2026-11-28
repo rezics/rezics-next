@@ -52,3 +52,37 @@ test('recovery refuses mismatched freshness and preserves explicit action advice
   expect(preparing.status).toBe('preparing');
   expect(preparing.actions).toEqual(actions);
 });
+
+test('recovery compares every caught-up native frontier and preserves both actual observation times', async () => {
+  const owner = {};
+  const parent = { owner, asOf: '2026-11-28T10:00:00.000Z', digest: 'original' };
+  const child = { ...parent, asOf: '2026-11-28T10:00:00.125Z' };
+  const actions = [{ kind: 'edit-query' } as const];
+  async function read(second: typeof child | undefined, asOf = child.asOf) {
+    return readEmptyRecovery({
+      query: 'prejudise',
+      asOf: parent.asOf,
+      cut: parent,
+      actions,
+      async read(prefix) {
+        return {
+          asOf: prefix === 'pre' ? child.asOf : asOf,
+          cut: prefix === 'pre' ? child : second,
+          candidates: [{ id: 'one', label: 'Pride and Prejudice' }],
+        };
+      },
+    });
+  }
+  expect(await read(child)).toEqual({
+    status: 'ready',
+    alternatives: [{ query: 'Pride and Prejudice', label: 'Pride and Prejudice' }],
+    actions,
+  });
+  for (const result of [
+    await read({ ...child, digest: 'new-frontier' }),
+    await read({ ...child, owner: {} }),
+    await read(undefined, parent.asOf),
+    await read(child, parent.asOf),
+  ])
+    expect(result).toEqual({ status: 'unavailable', alternatives: [], actions });
+});

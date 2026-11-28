@@ -1,3 +1,4 @@
+import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import type { TextNode } from '@rezics/search-text';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { executeCatalogueSearch } from './catalogue-search.ts';
@@ -349,7 +350,7 @@ export function searchRoutes<App>(
         }
         async function recoveryForPage(
           permit: AdmissionYield,
-          page: { count: number; next: string | null; as_of: string },
+          page: { count: number; next: string | null; as_of: string; cut?: RecoveryCut | undefined },
           scope: NonNullable<Parameters<SearchService['search']>[4]>['scope'],
           active?: Awaited<ReturnType<typeof activeRelease>>,
         ): Promise<Static<typeof EmptyRecoverySchema> | undefined> {
@@ -369,6 +370,7 @@ export function searchRoutes<App>(
           return readEmptyRecovery({
             query: body.text,
             asOf: page.as_of,
+            cut: page.cut,
             actions,
             failureStatus: (error) =>
               error instanceof ProblemError && (error.code === 'index_not_ready' || error.code === 'semantic_not_ready')
@@ -379,7 +381,15 @@ export function searchRoutes<App>(
               if (body.population !== undefined || !search)
                 throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
               let completed: { asOf: string; candidates: EmptyRecoveryCandidate[] } | undefined;
+              let cut: RecoveryCut | undefined;
               await search.suggest(prefix, limit, body.languages, {
+                ...(page.cut
+                  ? {
+                      recoveryCut: (current: RecoveryCut | undefined) => {
+                        cut = current;
+                      },
+                    }
+                  : {}),
                 deadline: job.deadline,
                 ...(body.filter === undefined ? {} : { filter: body.filter }),
                 ...(scope ? { scope } : {}),
@@ -400,7 +410,7 @@ export function searchRoutes<App>(
                 },
               });
               if (!completed) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-              return completed;
+              return { ...completed, cut };
             },
           });
         }
@@ -486,6 +496,7 @@ export function searchRoutes<App>(
               authorize: (resource) => authorize(resource, permit),
               catalogue: catalogueResponses,
               context: {
+                emptyRecovery: true,
                 deadline: job.deadline,
                 ...(scopeOptions ? { scope: scopeOptions } : {}),
                 ...(publicBook && scopeAccess?.prepareReadDecisions
@@ -498,7 +509,12 @@ export function searchRoutes<App>(
             });
             const emptyRecovery = await recoveryForPage(
               permit,
-              { count: completed.subjects.length, next: completed.next, as_of: completed.as_of },
+              {
+                count: completed.subjects.length,
+                next: completed.next,
+                as_of: completed.as_of,
+                cut: recoveryCut(completed),
+              },
               scopeOptions,
               active,
             );

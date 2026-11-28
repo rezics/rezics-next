@@ -669,3 +669,9 @@ native population statement, an authorized moderator hid the displayed Book
 and advanced its durable source position. The in-flight and subsequent reads
 both returned 503 without disclosing the old page. This control supplies no
 new concurrent throughput, route p95 or Book visibility measurement.
+
+#### Empty ordinary Search and its recovery reads
+
+A caught-up consumer reports database observation time. On the published 7,271-Subject generation 3, the empty Japanese Book query and its bounded prefix read reached the same committed progress at different times. The original timestamp comparison withheld the recovery result twice. The compound reader compares the actual publication and complete logical progress alongside each native freshness observation. Two reads of the same empty query then returned HTTP 200 with ready recovery and no near-title alternatives, in 210 and 156 ms. A French input whose filtered prefix could not certify its window continued to return preparing. The original indexed Japanese title returned its expected ID. These are individual requests on one isolated caller.
+
+A moderator hid an unrelated visible Book after the empty page's observation and before Suggest's observation. The parent still returned its empty page. Its recovery returned preparing and disclosed no alternatives. The native reader recorded one lagging home and issued no frontier digest. After the ordinary Subject consumer caught up, it issued a different digest. In the absence of writes the two independent caught-up observations returned equal digests with distinct timestamps. A test also checks a changed second prefix, a different source, and a timestamp copied from a different observation. This change qualifies the recovery state. Route capacity and the 100 ms latency target require their own measured windows.

@@ -1,3 +1,4 @@
+import { carryRecoveryCut } from './recovery-cut.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { withBookBindingSteps, type BindingOffer, type BindingStep } from '../request/book-binding-steps.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -130,6 +131,7 @@ export function createBookRelevanceReads() {
             try {
               if (Date.now() >= reader.deadline) throw new ProblemError('deadline_exceeded');
               const own = structuredClone(page);
+              if (!own.subjects.length && own.next === null) carryRecoveryCut(page, own);
               if (own.kinds?.next && reader !== first) own.kinds.next = await kindCursor(reader);
               await reader.complete(own);
               completed.set(reader, { status: 'fulfilled', value: own });

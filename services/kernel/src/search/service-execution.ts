@@ -1,3 +1,5 @@
+import { carryRecoveryCut, recoveryCut, type RecoveryCut } from './recovery-cut.ts';
+import { readRecoveryFreshness } from './recovery-freshness.ts';
 import { createBookCaptureReads, createBookRelevanceReads, type CompleteBookReads } from './book-relevance-reads.ts';
 import {
   admitFilter,
@@ -529,14 +531,23 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     return generation;
   }
 
-  async function observation(generation: number, deadline: number) {
+  async function observation(generation: number, deadline: number, forRecovery = false) {
     const reader = retainCurrent(freshness, generation, () =>
       createFreshness(pool, subjectConsumer(prefix, generation)),
     );
     try {
-      const observed = await reader.current({ deadline });
+      const compound = forRecovery
+        ? await readRecoveryFreshness(
+            pool,
+            subjectConsumer(prefix, generation),
+            subjectIndexName(prefix, generation),
+            deadline,
+          ).catch(() => undefined)
+        : undefined;
+      const observed = compound ?? (await reader.current({ deadline }));
       if (publicFilters && observed.behind > 0 && Date.now() - observed.asOf.getTime() > 300_000) throw indexNotReady();
-      return searchObservation(observed);
+      const result = searchObservation(observed);
+      return compound ? carryRecoveryCut(compound, result) : result;
     } catch {
       throw indexNotReady();
     }
@@ -907,6 +918,13 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         readContext?.bookPage && !text && sort === 'name' && hasPublicBookSearchShape(request)
           ? readContext.bookPage
           : undefined;
+      const recoverEmpty =
+        Boolean(publicFilters) &&
+        readContext?.emptyRecovery === true &&
+        Boolean(text) &&
+        !request.cursor &&
+        !request.kindCursor &&
+        !request.population;
       const freshRankedCatalogue =
         Boolean(text) &&
         sort === 'relevance' &&
@@ -1574,7 +1592,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           }),
         );
         const publicResults = await sourceRequest(() => publicHitFigures(pool, results));
-        const observed = await observation(generation!, deadline);
+        const observed = await observation(generation!, deadline, recoverEmpty && exhausted && !publicResults.length);
         const metadata = kinds?.page(
           kindAfter,
           hitOptions.languages ?? [],
@@ -1616,6 +1634,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               ),
           ...observed,
         }).page;
+        if (recoverEmpty && !response.subjects.length && response.next === null) carryRecoveryCut(observed, response);
         await requestStep(async () => readContext?.complete(response));
         const finalValues = await evaluateScope(shown.map((subject) => subject.id));
         if (finalValues.some((value) => value !== true)) throw new ProblemError('search_restart_required');
@@ -1819,7 +1838,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         // Exactly one freshness observation; verify dynamic context after all response work, even for empty pages.
         const observed = await (bookPage
           ? (bookPage.observation ??= observation(generation, deadline))
-          : observation(generation, deadline));
+          : observation(generation, deadline, recoverEmpty && exhausted && !publicResults.length));
         if (rating) {
           const currentRating = await ratingEpoch();
           if (
@@ -1890,6 +1909,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                     ),
           ...observed,
         }).page;
+        if (recoverEmpty && !response.subjects.length && response.next === null) carryRecoveryCut(observed, response);
         // This operation's final observation must follow all query and source work;
         // another request's in-flight alias read cannot bracket this response.
         await requestStep(async () =>
@@ -2148,6 +2168,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         deadline: number;
         filter?: unknown;
         scope?: LeafOptions;
+        recoveryCut?: (cut: RecoveryCut | undefined) => void;
         suggestionWorkContext?: SuggestionWorkContextReader;
         complete(page: { subjects: Result[]; as_of: string }): Promise<void>;
       },
@@ -2210,6 +2231,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           }),
         );
       const generation = await discoveryGeneration();
+      const suggestionAsOf = async () => {
+        if (!read?.recoveryCut) return asOf(generation, contextDeadline);
+        const observed = await observation(generation, contextDeadline, true);
+        read.recoveryCut(recoveryCut(observed));
+        return observed.as_of;
+      };
       currentTextDisclosure = disclosure.currentText(subjectIndexName(prefix, generation));
       const parsed = read?.filter === undefined ? undefined : requestPlanner.admit({ filter: read.filter }).filter;
       const current = parsed ? await readActiveRelease() : undefined;
@@ -2288,7 +2315,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           ...(scopeWork ? { scopeWork } : {}),
           readSource: sourceRequest,
           project: (subject) => project(subject, options.languages),
-          asOf: () => asOf(generation, contextDeadline),
+          asOf: suggestionAsOf,
           freshGeneration: () => indexRequest(freshAliasGeneration),
           releaseIsCurrent: async () => (await readActiveRelease())?.digest === current.digest,
           complete: async (page) => {
@@ -2318,7 +2345,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         });
         const page = {
           subjects: visible.map((subject) => project(subject, options.languages)),
-          as_of: await asOf(generation, contextDeadline),
+          as_of: await suggestionAsOf(),
         };
         const response = await completePage(page, visibleHits);
         if ((await indexRequest(freshAliasGeneration)) !== generation) throw new ProblemError('search_restart_required');
@@ -2393,7 +2420,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const admitted = requestPlanner.admit(owned);
       if (!admitted.text || !isBasicSearchText(admitted.text)) return search(principal, owned, now, active, bounded);
       const time = now ?? clock().getTime();
-      const publicKey = [active.digest, active.head ?? null, owned] as const;
+      const publicKey = [active.digest, active.head ?? null, owned, bounded.emptyRecovery === true] as const;
       // A cohort shares the selected page, so every signed reader needs the same resource authority.
       const key = bounded.bookViewer ? [...publicKey, bounded.bookViewer.actor] : publicKey;
       return permits.wait(() =>
