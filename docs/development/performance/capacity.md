@@ -588,3 +588,50 @@ requests. The corrected driver reads shared inputs from the root fixture
 directory. All three generated route modules passed k6 initialization against
 the captured rank references. This run supplies no route capacity or mixed
 throughput comparison.
+
+#### What triggers ordinary enrollment
+
+Nine database-wide samples inside the published 150/s load spanned 20.092 seconds.
+PostgreSQL generated 209,231,870 bytes of WAL, including 168,509,733 bytes of
+full-page images (80.54%, 47,509 images). All nine samples had five completed
+checkpoints and the same statistics reset. First changes to pages after an earlier
+checkpoint can still produce images. In the longer statement interval covering load
+and drain, the grouped enrollment writer dirtied 48,639 shared blocks. Its two
+inserts use conflict-do-nothing. Its home generation update requires a complete
+group of newly inserted enrollment receipts. Earlier locks on the heads are also
+part of this operation. The archived statement sample omits returned rows, WAL
+records and full-page images. The cluster image fraction cannot apportion that
+statement's WAL.
+
+A separate one-caller replay used Kernel `e9032f5f952` and the recovered
+7,271-Subject generation 3 fixture. It drained two preexisting Subject partitions
+and stopped indexing before issuing HTTP reads. There were 332 registrations and
+15,755 bootstraps at the first read. A previously indexed original title reached
+START and FINAL against the published parents through the ordinary Subject and
+mixed Discovery endpoints on both attempts, without creating preparation work.
+
+Before creating the Japanese and French visibility-probe Books, the unmodified
+titles returned complete empty first pages. Ordinary Book search then passed its
+type filter to the empty-result suggestion reader. It registered one native
+suggestion definition for the Japanese prefix and two for the French prefixes.
+Each definition captured nine compiler keys and advanced its own bootstrap from
+0 to 15 homes on first use and from 15 to 30 on exact replay. The ordinary
+ranking itself used the original 4,096-home parent. The same two titles through
+mixed Discovery had no type filter. Their recovery reads went through the
+published Global suggestion reader and produced no grouped enrollments. No Book
+creation, catch-up or generation rebuild ran during these reads.
+
+| Ordinary recovery request | Group statements | Returned home rows | WAL records | Full-page images | Statement WAL bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Japanese, first registration | 1 | 15 | 654 | 316 | 1,374,580 |
+| Japanese, same registration | 1 | 15 | 636 | 291 | 1,165,030 |
+| French, first two registrations | 2 | 30 | 1,284 | 173 | 863,874 |
+| French, same registrations | 2 | 30 | 1,276 | 208 | 905,709 |
+
+These deltas use the writer's top-level `pg_stat_statements` row on the restored,
+isolated database. Checkpoint completions remained unchanged. Asynchronous
+cluster and backend statistics can publish work from an earlier HTTP request
+in a later sample. They do not provide per-request full-page-image bytes here.
+The replay identifies an HTTP trigger and the cost of advancing previously
+registered work. The old generation 2 mixed-run aggregates do not store the
+identities needed to assign each of their four registrations to that trigger.
