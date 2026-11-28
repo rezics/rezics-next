@@ -555,3 +555,36 @@ created each registration or account for its future work.
 Run `mx018b18-5cd69682` packaged the route, native, pool and visibility evidence and returned
 the archive. The outer SSH command then lost its connection during slot cleanup and exited
 255. These figures come from the completed workload's returned records.
+
+#### Ordinary registration and the published read window
+
+Three lock samples from the 150/s window identified the grouped enrollment writer
+by PostgreSQL query ID `8485246982685363823`. In each sample a Kernel Worker
+held the transaction and another Worker waited for the ascending home locks.
+The observed waits were 25.6, 14.7 and 60.6 ms. The separate statement interval
+recorded 194 group writes and 194 executions of the adoption SQL in
+`adoptPublicFilterRegistrationBaselinePage`. Only ordinary Subject captures
+without catalogue-wide coverage call that adoption function. The same interval
+recorded 192 public preparation lease claims and 192 locator advances. The
+retained shadow bootstrap stayed at 4,096 homes with the same verification
+ordinal, 17,895. These counts identify the preparation path and sampled writer.
+The statement aggregates omit parameters and cannot identify the four new
+registrations, their individual triggers or how much of the WAL each generated.
+
+Run `mx027xad-a3a81c9d` restored the same fully published physical snapshot
+and kept the Kernel consumer stopped. One HTTP caller submitted all 72 original
+titles through each Search representation both anonymously and with a native
+bearer. Every page matched its independent native order. The bootstrap census
+remained at 15,766 rows and 540,757 covered homes through authority startup and
+the complete preflight. No existing bootstrap changed its state or either
+enrollment frontier. All 72 anonymous complete Detail bodies matched the native
+reference. Observed search p95 in ms was 163.0/129.2 for ordinary Subject and
+189.5/189.2 for mixed Discovery, anonymous/authenticated respectively. Thus
+even the read-only warm traffic missed the 100 ms target.
+
+The subsequent k6 process failed at initialization because it looked for the
+actor fixture inside its per-route output directory. It issued zero scored
+requests. The corrected driver reads shared inputs from the root fixture
+directory. All three generated route modules passed k6 initialization against
+the captured rank references. This run supplies no route capacity or mixed
+throughput comparison.
