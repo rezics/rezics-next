@@ -23,6 +23,18 @@ payloads. Choose explicit read-only/opaque representations where necessary, with
 that an unrelated source edit does not mutate them. Do not use raw HTML as an escape hatch. Provide an explicitly
 labeled lossy export separately if useful.
 
+### Literal TeX in one block
+
+In a paragraph or heading, dollar-delimited TeX can round-trip as ordinary text when CommonMark preserves
+every character. Use `\$` for a literal currency dollar when its pairing would make surrounding Markdown
+ambiguous. If CommonMark would consume TeX escapes or emphasis characters, Apply refuses the edit. Use
+CommonMark escapes or inline code to author the literal characters explicitly.
+
+A complete `math` or `latex` fence edits an existing code block. The label is the code language. The source
+editor keeps the body, including backslashes, dollar signs, indentation and final LF line breaks. The default
+reader displays escaped code. Inline and display math nodes and TeX typesetting remain future work under the
+[Document contract](../packages/document/README.md).
+
 ## Writing-system coverage
 
 For each spelling, prove parser → model → editor → static reader → source, not just a rendered example:
