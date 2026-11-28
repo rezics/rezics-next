@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { AccessUnavailableError } from '../access/unavailable.ts';
+import { mintReadTime } from '../command/command.ts';
 import { exactRealmPresentationImage, readRealmPresentationImages } from './domain-ports.ts';
 import type { Access, ReadDecisions } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -80,6 +81,7 @@ export async function readPublicRealmCards(
   const cards = new Map<string, DiscoveryCard>();
   for (const [partition, ids] of groups) {
     const visible = await discoverySnapshot(pool, partition, budget, async (client, epoch) => {
+      const time = await mintReadTime(client, () => new Date(at));
       const routes = ids.map((id) => routeOf(id)!);
       const heads = (
         await client.query<Head>(
@@ -88,15 +90,19 @@ export async function readPublicRealmCards(
           [routes, ids],
         )
       ).rows;
-      const realms = await decisions.decide(client, {
-        action: 'realm:read',
-        resourceType: 'community.realm',
-        ids,
-        eligibility: async (connection, keys, time) => ({
-          ...Object.fromEntries(keys.map((id) => [id, false])),
-          ...(await realmViewerActionResource.read(connection, keys, time)),
-        }),
-      });
+      const realms = await decisions.decide(
+        client,
+        {
+          action: 'realm:read',
+          resourceType: 'community.realm',
+          ids,
+          eligibility: async (connection, keys, instant) => ({
+            ...Object.fromEntries(keys.map((id) => [id, false])),
+            ...(await realmViewerActionResource.read(connection, keys, instant)),
+          }),
+        },
+        time,
+      );
       const revisions = (
         await client.query<Revision>(
           `SELECT realm_id,revision_id,title,summary,presentation,created_at::text
@@ -136,15 +142,19 @@ export async function readPublicRealmCards(
         )
       ).rows;
       const allowedSpaces = spaceIds.length
-        ? await decisions.decide(client, {
-            action: 'space:read',
-            resourceType: 'community.space',
-            ids: spaceIds,
-            eligibility: async (connection, keys, time) => ({
-              ...Object.fromEntries(keys.map((id) => [id, false])),
-              ...(await spaceViewerActionResource.read(connection, keys, time)),
-            }),
-          })
+        ? await decisions.decide(
+            client,
+            {
+              action: 'space:read',
+              resourceType: 'community.space',
+              ids: spaceIds,
+              eligibility: async (connection, keys, instant) => ({
+                ...Object.fromEntries(keys.map((id) => [id, false])),
+                ...(await spaceViewerActionResource.read(connection, keys, instant)),
+              }),
+            },
+            time,
+          )
         : {};
       const result: DiscoveryCard[] = [];
       for (const id of ids) {
