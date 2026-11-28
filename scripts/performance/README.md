@@ -4,6 +4,20 @@
 
 Run `mixed-api.js` with Grafana k6 (verified with 1.6.1) on the isolated Kernel deployment under test. Enable the ordinary Auth and Search workers, apply the active release, wait for first publication of the Search generation, and issue native Auth bearer tokens to fixture accounts with Global `subject:create`. On a fresh index the worker can write documents before the read alias is active. Let the default worker finish its original Source and writer reconciliation. The operator command `bun run --cwd services/kernel search rebuild` can initiate or resume a rebuild and waits for native publication. The workload creates permanent Books in that database. Each optional fixture Book must be publicly readable and appear among the first ten results of its English text search. With no fixture Books, the reads and searches target the newly indexed readiness Book.
 
+For capacity evidence from restored data, capture a schema receipt on an independently migrated
+reference with the same runtime installations, PostgreSQL tools, roles and instrumentation. Compare
+the restored database before starting the workload. The receipt checks the checkout's full migration
+inventory and hashes the native schema dump including index predicates, function definitions and
+trigger modes. Repeat this preparation for a candidate that changes the schema. Catalogue identities,
+physical search order, runtime readiness and workload results have their own checks below.
+
+```sh
+PGUSER=rezics PGDATABASE=rezics KERNEL_DATABASE_CONTAINER="$REFERENCE_CONTAINER" \
+  bun scripts/performance/kernel-fixture-receipt.ts > .temp/performance/reference-schema.json
+PGUSER=rezics PGDATABASE=rezics KERNEL_DATABASE_CONTAINER="$RESTORED_CONTAINER" \
+  bun scripts/performance/kernel-fixture-receipt.ts --expect .temp/performance/reference-schema.json
+```
+
 Store the private fixture JSON with mode 0600. Its shape is `{"accounts":[{"id":"…","bearer":"…"}],"subjects":[{"id":"…","text":"…"}]}`. Give each account its own ID and a bearer valid throughout setup and the measured window. Keep production rate budgets enabled and size the actor population for the offered write and search rates.
 
 ```sh

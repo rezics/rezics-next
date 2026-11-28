@@ -282,3 +282,59 @@ overload responses and committed 91 unique Books, versus 88 in the control. This
 predates the additional stock-schema retained-parent compatibility and missing-census checks.
 The registered fixture includes older installed database state, so its readiness does not
 substitute for the stock-function and freshly migrated database proofs in read-paths.md.
+
+### Final published reader on registered A
+
+The Kernel tree at `bab799855fc` is byte-identical to the measured `ffb3ea7f094`.
+Each 20-second window started from a fresh restore of the same registered fixture.
+Both passed 144 full Detail-body samples and two passes of the 72 original Search
+titles against the independent physical order. There was one HTTP process, 32 normal
+permits, 40 foreground database connections and ten Worker connections.
+
+| Offered/s | Operation | Offered | Correct in window/s | Successful p95 ms | Correct within 100 ms | HTTP 503 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 150 | Detail | 2,251 | 64.10 | 907.0 | 7 | 921 |
+| 150 | Search | 450 | 7.75 | 1,883.8 | 0 | 284 |
+| 150 | Create | 300 | 3.70 | 1,411.4 | 0 | 221 |
+| 1,000 | Detail | 15,001 | 77.80 | 968.0 | 0 | 13,387 |
+| 1,000 | Search | 3,000 | 3.10 | 1,972.7 | 0 | 2,926 |
+| 1,000 | Create | 2,000 | 1.05 | 1,196.3 | 0 | 1,976 |
+
+At 150/s, 1,511 arrivals completed correctly in the window (75.55/s). Of 3,001 scheduled
+arrivals, 1,426 returned 503 and 64 completed correctly after the window. At 1,000/s,
+1,639 of 20,001 scheduled arrivals completed correctly in the window (81.95/s). Four
+were undispatched, 18,289 returned 503 and 69 completed correctly after the window.
+Both windows had zero wrong responses. PostgreSQL contained 79 and 24 unique load Books.
+One separate acknowledged Book in each window took 20,380 and 20,141 ms to appear
+in public Search, with 26 and 65 prior unavailable responses. The 1,000/s post-load
+Discovery probes took 845, 737 and 780 ms.
+
+Normal permits averaged 31.72/31.66 occupied at 150/1,000 per second, with mean wait
+138.17/125.90 ms per admitted stage. Foreground PostgreSQL checkout averaged
+0.094/0.200 ms, hold 30.50/37.70 ms and occupancy 32.55/33.72. Worker checkout
+averaged 0.628/0.094 ms and hold 4.85/5.50 ms. At 1,000/s the active generation
+moved from 1/1 to 23/23 settled/born over 18.83 s, and reached 26/26 after drain,
+including probes. This measures settlement under the admitted birth rate.
+The public read/write latency and throughput targets failed.
+
+### Restored schema and attribution
+
+The portable ancestor of the registered data contained 47 applied migration versions
+absent from the measured source. Running forward migrations installs missing versions
+and can leave alternate indexes and functions in place. The highest cumulative
+foreground SQL in the earlier mixed reader window spent 9.19 s across 780 Review cut
+reads. On the portable restore, the committed predicate checked for any unfinished
+work, while the installed partial index covered a narrower predicate. With zero pending
+and 36,501 completed rows, a root read scanned those 36,501 rows and hit 1,783 shared
+blocks. On the same rows, using the original committed index reduced median execution
+from 6.128 to 0.078 ms over seven samples per arm. The index used one shared block.
+The committed reader found a real pending row and observed its subsequent rollback.
+The two additional home sets of sizes 3 and 32 took median 0.139 and 0.232 ms.
+
+These mixed windows describe the restored deployment. The schema discrepancy limits
+attribution to the stock database. A populated fixture can also have an enabled native
+identity-birth guard that a freshly migrated, uninitialized database has yet to install.
+The [capacity fixture check](../../../scripts/performance/README.md) compares a prepared
+reference against the restored database and checks the source migration set. On an
+isolated PostgreSQL instance it accepted a data-only change and rejected a changed
+index predicate, an extra migration and a missing migration.
