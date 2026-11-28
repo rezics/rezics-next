@@ -1,5 +1,15 @@
 # Capacity workloads
 
+## Observing PostgreSQL pools
+
+A capacity preload can call `observePostgresPools(pg.Pool)` from
+[postgres-pool-observer.js](postgres-pool-observer.js) before starting a service. Use
+`snapshot()` to sample the physical, leased and waiting counts and cumulative checkout and hold
+times. Call `stop()` when observation ends. Pool IDs are process-local. A borrowed query receiver
+inherits the original node-postgres pool options, while each independently constructed pool owns a
+distinct options object. Match process and database when comparing a sample with PostgreSQL
+backend PIDs. Idle connections and checked-out connections both count as open server connections.
+
 ## Mixed API
 
 Run `mixed-api.js` with Grafana k6 (verified with 1.6.1) on the isolated Kernel deployment under test. Enable the ordinary Auth and Search workers, apply the active release, wait for first publication of the Search generation, and issue native Auth bearer tokens to fixture accounts with Global `subject:create`. On a fresh index the worker can write documents before the read alias is active. Let the default worker finish its original Source and writer reconciliation. The operator command `bun run --cwd services/kernel search rebuild` can initiate or resume a rebuild and waits for native publication. The workload creates permanent Books in that database. Each optional fixture Book must be publicly readable and appear among the first ten results of its English text search. With no fixture Books, the reads and searches target the newly indexed readiness Book.

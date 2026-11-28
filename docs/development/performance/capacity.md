@@ -2,6 +2,24 @@
 
 [Runtime performance index](README.md) · [Acceptance workload](../../goals/performance.md#acceptance)
 
+## Physical PostgreSQL pool attribution
+
+A registered Subject rebuild produced 3,020 apparent Worker pools in the original process
+observer. A single sample summed to 29,280 physical connections against PostgreSQL's limit of
+100. The observer keyed its map by the JavaScript receiver of `connect` and attached another
+pair of event listeners to each new receiver. Borrowed receivers can share the same physical
+pool and events. The Worker telemetry alone wrote 360,642,561 uncompressed bytes in 1,102
+samples. Historical Worker pool sums from this observer require independent verification.
+Its instrumentation overhead also affects the interpretation of measured service time.
+
+A native control used two independently constructed pools and three PostgreSQL backend PIDs.
+After 1,088 queries through new borrowed receivers, the old observer reported 2,179 physical
+connections, 1,089 leases and 1,089 release listeners on the first pool. The corrected observer
+reported three physical connections across two pools, one lease and one release listener on the
+first pool. PostgreSQL confirmed the same three backend PIDs for both arms. Ending both pools
+removed them from subsequent samples. This control measures the observer's perturbation in
+isolation. It cannot retrospectively correct application latencies from other workloads.
+
 ## Model
 
 For each resource, compute demand separately: `required occupancy = sum(arrival rate × mean resource seconds per useful operation)`.
