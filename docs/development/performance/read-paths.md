@@ -850,3 +850,26 @@ the affected Subject on the in-flight and following requests. Both returned
 503. The matched-source engine and current-disclosure suites passed 80
 assertions. These measurements use one client and the ordinary Subject result
 representation.
+
+### Release checks on terminal Discovery pages
+
+Call traces on four original-title pages located 24 independent release reads
+inside the per-kind disclosure checks, in addition to the native population
+opening and FINAL. A private candidate used the outer digest and monotonic
+activation head to cover the two inner release reads when a candidate kind had
+no remaining filter predicate. Both full current Subject checks, relation
+projection reads and the native FINAL still ran.
+
+On the 7,271-Subject restore, both arms passed 72 original-title pages in each
+order. Each pair matched the independent ordered IDs and the complete response
+after normalizing the observation timestamp and opaque continuation values.
+Statements fell from 10,519 to 9,535 per pass. The candidate's forward p95
+increased from 90.78 to 105.95 ms. Reverse p95 decreased from 98.77 to 89.33 ms.
+Mean process CPU per page excluding the first request changed from 33.92 to
+34.29 ms forward and from 33.83 to 33.23 ms in reverse.
+
+In a separate interleave, the normal Definitions activation command committed
+a new head for the same digest immediately before the final population read.
+The in-flight route returned 503 and withheld all hits. The candidate remained
+outside the serving implementation because the latency and CPU comparisons
+gave no consistent improvement.
