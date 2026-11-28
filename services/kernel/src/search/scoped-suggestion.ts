@@ -3,9 +3,9 @@ import { relationFacetProperty, type FilterDocument, type FilterRelease } from '
 import { ProblemError } from '../http/problem-error.ts';
 import { checkHits, type FactClause } from './disclosure/check.ts';
 import { compileFilter } from './filter.ts';
-import type { PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
+import type { PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import { collectRetainedUsefulPage } from './useful-page.ts';
-import type { PublicSuggestionOperations } from './public-suggestion.ts';
+import type { PublicFilterCoveragePage } from './public-filter-coverage-page.ts';
 import type { SearchHit as NativeSearchHit } from './query.ts';
 import type { IndexedSubject, SubjectSource } from './source.ts';
 import { ScopeWork } from './scope-work.ts';
@@ -40,11 +40,19 @@ function scopeReservation(work: ScopeWork, rawKeys: number) {
   };
 }
 
-/** Run prefix candidates through the retained public query, then the same current Search predicate and scope readers. */
+/** Apply the same current predicate and scope to each ordered native prefix window. */
 export async function executeScopedSuggestions(options: {
-  operations: PublicSuggestionOperations;
-  queried: PublicFilterQueriedObservation;
-  context: PublicFilterConsumerContext;
+  readTerminal?(
+    receive: (hits: readonly NativeSearchHit[], exhausted: boolean) => Promise<number>,
+  ): Promise<{ finish(): Promise<boolean> } | undefined>;
+  readRetained(
+    read: (input: {
+      coverage: Pick<PublicFilterCoveragePage, 'query' | 'consume' | 'finish'>;
+      queried: PublicFilterQueriedObservation;
+      prepare(): Promise<void>;
+    }) => Promise<SuggestedPage>,
+  ): Promise<SuggestedPage>;
+  deadline: number;
   limit: number;
   generation: number;
   filter: FilterDocument;
@@ -60,7 +68,6 @@ export async function executeScopedSuggestions(options: {
   freshGeneration(): Promise<number>;
   releaseIsCurrent(): Promise<boolean>;
   complete?(page: SuggestedPage): Promise<void>;
-  prepare?(): Promise<void>;
   admitCanonical?(subjects: readonly IndexedSubject[]): Promise<readonly IndexedSubject[]>;
 }): Promise<SuggestedPage> {
   if (options.scope && (!options.preparedScope || !options.scopeWork)) notReady();
@@ -74,16 +81,16 @@ export async function executeScopedSuggestions(options: {
   ];
   const relationProperties = overflowProperties.filter((property) => relationFacetProperty(options.release, property));
   const hitsById = new Map<string, NativeSearchHit>();
-  let queried = options.queried;
-  let execution: string | undefined;
 
   const check = async (hits: readonly NativeSearchHit[]): Promise<ReadonlyMap<NativeSearchHit, IndexedSubject>> => {
-    const { passed } = await options.readSource(() =>
+    const { passed, relationRejected, textRejected } = await options.readSource(() =>
       checkHits(options.source, hits, clauses, {
         ...(options.preparedScope ? {} : { filter: options.filter, relationProperties }),
+        candidateTermsDeadline: options.deadline,
         currentText: options.currentText,
       }),
     );
+    if (relationRejected || textRejected) notReady();
     const acceptedById = new Map(passed.map(({ hit, subject }) => [hit.id, subject]));
     let accepted = new Map(
       hits.flatMap((hit) => {
@@ -112,59 +119,105 @@ export async function executeScopedSuggestions(options: {
     return new Map([...accepted].filter(([, subject]) => terminals.has(subject.id)));
   };
 
-  const page = await collectRetainedUsefulPage<IndexedSubject>({
-    limit: options.limit,
-    read: async (size, continuation) => {
-      const result = await options.operations.queryScoped(
-        queried,
-        options.context,
-        continuation ? { ...continuation, size } : undefined,
-      );
-      if (result.status !== 'queried') {
-        if (result.status === 'preparing') await options.prepare?.();
-        notReady();
+  function remember(accepted: ReadonlyMap<NativeSearchHit, IndexedSubject>) {
+    for (const [hit, subject] of accepted) if (!hitsById.has(subject.id)) hitsById.set(subject.id, hit);
+  }
+
+  async function complete(
+    values: readonly IndexedSubject[],
+    finish: () => Promise<void>,
+    recheck?: { hits: readonly NativeSearchHit[]; accepted: ReadonlyMap<string, string> },
+  ) {
+    const response: SuggestedPage = {
+      subjects: values.map(options.project),
+      as_of: await options.asOf(),
+    };
+    await options.complete?.(response);
+
+    const shownHits = values.map((subject) => {
+      const hit = hitsById.get(subject.id);
+      if (!hit) return restart();
+      return hit;
+    });
+    const current = await check(recheck?.hits ?? shownHits);
+    if (
+      recheck &&
+      (current.size !== recheck.accepted.size ||
+        [...current].some(([hit, subject]) => recheck.accepted.get(hit.id) !== subject.id))
+    )
+      restart();
+    for (const [index, hit] of shownHits.entries()) {
+      const subject = current.get(hit);
+      if (!subject || !isDeepStrictEqual(options.project(subject), response.subjects[index])) restart();
+    }
+    if (!(await options.releaseIsCurrent())) restart();
+
+    if ((await options.freshGeneration()) !== options.generation) restart();
+    await finish();
+    return response;
+  }
+
+  if (options.readTerminal) {
+    const hits: NativeSearchHit[] = [];
+    const acceptedIds = new Map<string, string>();
+    const values = new Map<string, IndexedSubject>();
+    let exhausted = false;
+    let examined = false;
+    const terminal = await options.readTerminal(async (batch, end) => {
+      examined = true;
+      exhausted = end;
+      hits.push(...batch);
+      const accepted = await check(batch);
+      remember(accepted);
+      for (const hit of batch) {
+        const subject = accepted.get(hit);
+        if (!subject) continue;
+        acceptedIds.set(hit.id, subject.id);
+        if (values.size < options.limit && !values.has(subject.id)) values.set(subject.id, subject);
       }
-      queried = result.queried;
-      execution = result.execution;
-      for (const hit of result.result.hits) hitsById.set(hit.id, hit);
-      return {
-        execution: result.execution,
-        hits: result.result.hits,
-        window: result.window,
-      };
-    },
-    check,
-    canonicalId: (subject) => subject.id,
+      return options.limit - values.size;
+    });
+    if (terminal) {
+      if (!examined || (!exhausted && values.size < options.limit)) notReady();
+      return complete(
+        [...values.values()],
+        async () => {
+          if (!(await terminal.finish())) notReady();
+        },
+        { hits, accepted: acceptedIds },
+      );
+    }
+    if (examined) notReady();
+  }
+  return options.readRetained(async ({ coverage, queried, prepare }) => {
+    const page = await collectRetainedUsefulPage<IndexedSubject>({
+      limit: options.limit,
+      read: async (size, continuation) => {
+        const result = await coverage.query(queried, continuation ? { ...continuation, size } : undefined);
+        if (result.status !== 'queried') {
+          if (result.status === 'preparing') await prepare();
+          notReady();
+        }
+        queried = result.queried;
+        return {
+          execution: result.execution,
+          hits: result.result.hits,
+          window: result.window,
+        };
+      },
+      check: async (hits) => {
+        const accepted = await check(hits);
+        remember(accepted);
+        return accepted;
+      },
+      canonicalId: (subject) => subject.id,
+      consume: ({ execution, consumed }) => coverage.consume(execution, consumed),
+    });
+    if (page.status === 'preparing') {
+      await prepare();
+      notReady();
+    }
+
+    return complete(page.values, () => coverage.finish());
   });
-  if (page.status === 'preparing') {
-    await options.prepare?.();
-    notReady();
-  }
-
-  const response: SuggestedPage = {
-    subjects: page.values.map(options.project),
-    as_of: await options.asOf(),
-  };
-  await options.complete?.(response);
-
-  const shownHits = page.values.map((subject) => {
-    const hit = hitsById.get(subject.id);
-    if (!hit) return restart();
-    return hit;
-  });
-  const current = await check(shownHits);
-  for (const [index, hit] of shownHits.entries()) {
-    const subject = current.get(hit);
-    if (!subject || !isDeepStrictEqual(options.project(subject), response.subjects[index])) restart();
-  }
-  if (!(await options.releaseIsCurrent())) restart();
-
-  if (!execution) notReady();
-  const final = await options.operations.readStatus({ queried, execution }, options.context);
-  if (final.status !== 'observed' || final.blocking.length) {
-    await options.prepare?.();
-    notReady();
-  }
-  if ((await options.freshGeneration()) !== options.generation) restart();
-  return response;
 }

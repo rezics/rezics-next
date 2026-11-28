@@ -1,4 +1,4 @@
-import { prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
+import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
@@ -99,6 +99,11 @@ export type DefaultPublicFilterRuntime = Readonly<{
     generation: number,
     context: PublicFilterConsumerContext,
   ): ReturnType<SearchGenerationPublication['prepare']>;
+  readScopedSuggestion?(
+    plan: PublicSuggestionCaptureInput,
+    context: PublicFilterConsumerContext,
+    receive: (hits: readonly SearchHit[], exhausted: boolean) => Promise<number>,
+  ): Promise<Readonly<{ hits: readonly SearchHit[]; finish(): Promise<boolean> }> | undefined>;
   readTerminalSuggestion?(
     plan: PublicSuggestionCaptureInput,
     context: PublicFilterConsumerContext,
@@ -473,6 +478,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       | { incarnation: string; execute(start: object): Promise<{ hits: readonly Hit[]; receipt: object } | undefined> }
       | undefined
     >,
+    scopedSuggestion?: true,
   ) {
     if (!binding.beginTerminalSubject) return;
     const plan = structuredClone(input);
@@ -491,6 +497,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         target,
         incarnation: window.incarnation,
         capture: plan,
+        ...(scopedSuggestion ? { scopedSuggestion } : {}),
       },
       context,
     );
@@ -736,6 +743,17 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     },
     readTerminalSubject(input, context) {
       return track(() => readTerminalWindow(input, context, prepareTerminalSubjectWindow));
+    },
+    readScopedSuggestion(input, context, receive) {
+      return track(() =>
+        readTerminalWindow(
+          input,
+          context,
+          (search, prefix, target, plan, deadline) =>
+            prepareScopedSuggestionWindow(search, prefix, target, plan, deadline, receive),
+          true,
+        ),
+      );
     },
     readTerminalSuggestion(input, context) {
       return track(() => readTerminalWindow(input, context, prepareTerminalSuggestionWindow));

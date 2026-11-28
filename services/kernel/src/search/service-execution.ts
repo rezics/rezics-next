@@ -2221,77 +2221,82 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       if (admitted && publicFilters) {
         if (!current) throw indexNotReady();
         const context = { deadline: contextDeadline };
-        const bound = await indexRequest(() =>
-          publicFilters().bindSuggestion(
-            {
-              purpose: 'suggest',
-              prefix: q,
-              size: 2 * limit + 1,
-              generation,
-              filterDocument: undefined,
-              text: undefined,
-            },
-            context,
-          ),
-        );
-        try {
-          const prepare = async () => {
-            if (bound.capture.status === 'captured' || bound.capture.status === 'preparing')
-              await preparePublic?.(bound.capture.repair);
-          };
-          if (bound.capture.status !== 'captured') {
-            await prepare();
-            throw indexNotReady();
-          }
-          let scope: ReturnType<typeof createSearchScopeForService> | undefined;
-          let preparedScope: Awaited<ReturnType<NonNullable<typeof scope>['prepare']>> | undefined;
-          let scopeWork: ScopeWork | undefined;
-          if (catalogue && containsOwnerPredicate(catalogue)) {
-            if (!read?.scope) throw indexNotReady();
-            scope = createSearchScopeForService(service, read.scope);
-            scopeWork = new ScopeWork(scopeAllowance(700, randomUUID()));
-            preparedScope = await sourceRequest(() =>
-              scope!.prepare(catalogue, {
-                releaseDigest: current.digest,
-                allowance: scopeWork!.remaining(),
-              }),
-            );
-            scopeWork.native(scope.work(preparedScope));
-          }
-          let completed: Awaited<ReturnType<typeof completeSuggestionWorkContext<Result>>> | undefined;
-          const response = await executeScopedSuggestions({
-            operations: bound.operations,
-            queried: bound.capture.queried,
-            context,
-            limit,
-            generation,
-            filter: catalogue!,
-            release: current.release,
-            source,
-            currentText: (subject) => requireCurrentTextMatch(currentTextDisclosure!.matchesPrefix(subject, q)),
-            ...(scope ? { scope } : {}),
-            ...(preparedScope ? { preparedScope } : {}),
-            ...(scopeWork ? { scopeWork } : {}),
-            readSource: sourceRequest,
-            project: (subject) => project(subject, options.languages),
-            asOf: () => asOf(generation, contextDeadline),
-            freshGeneration: () => indexRequest(freshAliasGeneration),
-            releaseIsCurrent: async () => (await readActiveRelease())?.digest === current.digest,
-            complete: async (page) => {
-              completed = await completePage(page);
-            },
-            prepare,
-            admitCanonical: admitSuggestedSubjects,
-          });
-          return completed ?? response;
-        } finally {
-          try {
-            if (bound.capture.status === 'captured')
-              await bound.operations.closeObservation(bound.capture.queried, context);
-          } finally {
-            await bound.operations.close();
-          }
+        const runtime = publicFilters();
+        const plan = {
+          purpose: 'suggest' as const,
+          prefix: q,
+          size: 2 * limit + 1,
+          generation,
+          filterDocument: undefined,
+          text: undefined,
+        };
+        let scope: ReturnType<typeof createSearchScopeForService> | undefined;
+        let preparedScope: Awaited<ReturnType<NonNullable<typeof scope>['prepare']>> | undefined;
+        let scopeWork: ScopeWork | undefined;
+        if (catalogue && containsOwnerPredicate(catalogue)) {
+          if (!read?.scope) throw indexNotReady();
+          scope = createSearchScopeForService(service, read.scope);
+          scopeWork = new ScopeWork(scopeAllowance(700, randomUUID()));
+          preparedScope = await sourceRequest(() =>
+            scope!.prepare(catalogue, {
+              releaseDigest: current.digest,
+              allowance: scopeWork!.remaining(),
+            }),
+          );
+          scopeWork.native(scope.work(preparedScope));
         }
+        let completed: Awaited<ReturnType<typeof completeSuggestionWorkContext<Result>>> | undefined;
+        const response = await executeScopedSuggestions({
+          ...(runtime.readScopedSuggestion
+            ? {
+                readTerminal: (receive) => indexRequest(() => runtime.readScopedSuggestion!(plan, context, receive)),
+              }
+            : {}),
+          async readRetained(readPage) {
+            const bound = await indexRequest(() => runtime.bindSuggestion(plan, context));
+            try {
+              const prepare = async () => {
+                if (bound.capture.status === 'captured' || bound.capture.status === 'preparing')
+                  await preparePublic?.(bound.capture.repair);
+              };
+              if (bound.capture.status !== 'captured') {
+                await prepare();
+                throw indexNotReady();
+              }
+              const capture = bound.capture;
+              return await bound.operations.withScopedPage(capture, context, (coverage) =>
+                readPage({ coverage, queried: capture.queried, prepare }),
+              );
+            } finally {
+              try {
+                if (bound.capture.status === 'captured')
+                  await bound.operations.closeObservation(bound.capture.queried, context);
+              } finally {
+                await bound.operations.close();
+              }
+            }
+          },
+          deadline: context.deadline,
+          limit,
+          generation,
+          filter: catalogue!,
+          release: current.release,
+          source,
+          currentText: (subject) => requireCurrentTextMatch(currentTextDisclosure!.matchesPrefix(subject, q)),
+          ...(scope ? { scope } : {}),
+          ...(preparedScope ? { preparedScope } : {}),
+          ...(scopeWork ? { scopeWork } : {}),
+          readSource: sourceRequest,
+          project: (subject) => project(subject, options.languages),
+          asOf: () => asOf(generation, contextDeadline),
+          freshGeneration: () => indexRequest(freshAliasGeneration),
+          releaseIsCurrent: async () => (await readActiveRelease())?.digest === current.digest,
+          complete: async (page) => {
+            completed = await completePage(page);
+          },
+          admitCanonical: admitSuggestedSubjects,
+        });
+        return completed ?? response;
       }
       const assemble = async (hits: readonly SubjectHit[]) => {
         const { passed } = await sourceRequest(() =>

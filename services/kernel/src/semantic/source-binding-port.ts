@@ -156,6 +156,7 @@ export type PublicFilterSearchBindingPort = Readonly<{
     target: string,
     incarnation: string,
     capture: PublicSuggestionCaptureInput,
+    scoped?: boolean,
   ): readonly { id: string; partition: number; securityRevision: number }[] | undefined;
   catalogue(consumer: PublicFilterConsumer, mixed: boolean): unknown;
   encodeConsumer(consumer: PublicFilterConsumer): string;

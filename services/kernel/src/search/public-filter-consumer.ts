@@ -3386,8 +3386,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ...preparation,
             definition: resolved.definition,
             ...(!publication &&
-            !('purpose' in canonical) &&
-            ('representation' in canonical ? Boolean(config.discoveryTarget) : canonical.catalogueCoverage !== true)
+            ('representation' in canonical
+              ? Boolean(config.discoveryTarget)
+              : 'purpose' in canonical || canonical.catalogueCoverage !== true)
               ? {
                   usePublishedCoverage:
                     config.discoveryPreparation === 'enrollment'
@@ -3397,7 +3398,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                           ('representation' in canonical
                             ? config.discoveryTarget && config.discoveryPreparation !== 'repair'
                             : !config.discoveryTarget &&
-                              (rankedBookCapture(canonical) || isNameOrderedTypeCapture(canonical)))
+                              ('purpose' in canonical ||
+                                rankedBookCapture(canonical) ||
+                                isNameOrderedTypeCapture(canonical)))
                         ? ('independent-pit' as const)
                         : (true as const),
                 }

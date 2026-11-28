@@ -378,6 +378,7 @@ export type PublicFilterSourceBinding = Readonly<{
       source: PublicFilterSource;
       meaning: PublicFilterProjectionMeaning;
       capture: PublicFilterConsumerCaptureInput | PublicSuggestionCaptureInput;
+      scopedSuggestion?: true;
       target: string;
       incarnation: string;
     }>,
@@ -3194,6 +3195,8 @@ export function createNativePublicFilterSourceBinding(
     // Own-row identity is complete for intrinsic fields, type and intrinsic orders. Other
     // predicates retain their original projected property/foreign-dependency custody.
     if (dependencies.some((key) => key.kind !== 'field' && key.kind !== 'type' && key.kind !== 'order')) return;
+    const scopedSuggestion = 'scopedSuggestion' in request && request.scopedSuggestion === true;
+    if (scopedSuggestion && (!('purpose' in capture) || slots < 3 || slots > 21 || slots % 2 !== 1)) return;
     const scope = { target, incarnation, digest: meaning.digest, routeDigest, dependencies, deadline };
     const population = await withRequestDeadline(deadline, async () => {
       if ('allocation' in request)
@@ -3223,13 +3226,20 @@ export function createNativePublicFilterSourceBinding(
           'allocation' in request
             ? ports.search.readTerminalDiscoveryWindow?.(receipt, start, target, incarnation, request.capture)
             : 'purpose' in request.capture
-              ? ports.search.readTerminalSuggestionWindow?.(receipt, start, target, incarnation, request.capture)
+              ? ports.search.readTerminalSuggestionWindow?.(
+                  receipt,
+                  start,
+                  target,
+                  incarnation,
+                  request.capture,
+                  scopedSuggestion,
+                )
               : ports.search.readTerminalSubjectWindow?.(receipt, start, target, incarnation, request.capture);
         const limit =
           'allocation' in request
             ? Math.min(600, 4 * slots + 4)
             : 'purpose' in capture
-              ? capture.size
+              ? capture.size * (scopedSuggestion ? 3 : 1)
               : terminalSubjectCandidateLimit(slots);
         if (!observedRows || observedRows.length > limit) return;
         const rows = observedRows;
@@ -3522,7 +3532,7 @@ export function createNativePublicFilterSourceBinding(
           (existing.row.state !== 'capturing' && existing.row.state !== 'begun'))
       )
         throw new BindingError('binding_mismatch');
-      if (usePublishedCoverage && !existing && !('purpose' in capture)) {
+      if (usePublishedCoverage && !existing) {
         const mixed = 'representation' in capture;
         if (mixed && usePublishedCoverage === 'reconcile') {
           // A background caller needs only the original population job. A

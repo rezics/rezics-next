@@ -14,12 +14,17 @@ The owner key includes the observed session, locale, query, scope and authored f
 cancels the old request and retires its displayed rows. Removing the scope changes the owner and starts a fresh
 Global request.
 
-The service admits the complete filter against the active release. It captures native prefix candidates through the
-existing public suggestion consumer, then applies the same current Search disclosure checks and service-bound
-Realm or Collection admission/evaluation used by scoped Search. The suggestion capture itself remains request-only:
-it retains the prefix and native disclosure dependencies, while the complete authored predicate is evaluated by
-current Source and scope readers. Current summaries finish before final Source, membership, authority, disclosure,
-release and generation revalidation. A reader, scope, dependency or generation change retires the response.
+The service admits the complete filter against the active release. A settled primary and current Subject
+publication can serve the ordered bool-prefix windows directly. START binds the source and physical reader.
+Each refill uses the last raw score and routed ID from that ranking. Current Search disclosure and Realm or
+Collection scope evaluation determine how many more candidates the request needs. After summary hydration,
+the reader checks all examined candidates again, including earlier exclusions, and checks each displayed
+projection. The closing physical and Source checks must still agree with the original receipt.
+
+When the original published window cannot be opened, the retained consumer owns capture, query, consumption
+and FINAL with one native page allowance. Its PIT can attach to compatible published coverage. Existing
+preparations keep their own locators, locks, progress and recovery. Each mode evaluates the complete authored
+predicate against current Source and scope owners.
 
 Readiness is explicit: a fully checked result, including an actually exhausted empty result, is `200`; invalid
 prefix/filter input is correctable `400`; refused access is `403`; a changed owner or generation is `409
@@ -35,11 +40,11 @@ tie-breaker.
 
 ## Cost Touches, Bound and Growth
 
-- **Touches:** one active generation/release capture; at most three count-free prefix query rounds against that
-  retained observation; the existing native current-summary/projection and execution-status reads; one current
-  Search Source check per returned candidate batch plus the final displayed rows; one admitted scope preparation and
+- **Touches:** one active generation/release capture; at most three count-free prefix query rounds against the
+  original physical observation; the existing native current-summary/projection and execution-status reads; current
+  Search Source checks for each candidate batch and its final revalidation; one admitted scope preparation and
   bounded evaluation when the filter contains a Realm or Collection leaf; current summary hydration before final
-  disclosure. Refill uses the existing `PublicFilterConsumerRefill` locator and root observation.
+  disclosure. The retained path uses the existing `PublicFilterConsumerRefill` locator and root observation.
 - **Bound:** for output limit `s` in 1..10, each indexed query is at most `2s+1` raw candidates and the collector
   examines at most `min(600, 6s+3)` raw candidates across three rounds. It counts every excluded, duplicate and
   lookahead candidate. A complete empty native seek proves no matches; otherwise failure to fill before the bound

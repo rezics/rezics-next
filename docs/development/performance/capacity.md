@@ -635,3 +635,37 @@ in a later sample. They do not provide per-request full-page-image bytes here.
 The replay identifies an HTTP trigger and the cost of advancing previously
 registered work. The old generation 2 mixed-run aggregates do not store the
 identities needed to assign each of their four registrations to that trigger.
+
+#### Serving scoped prefix suggestions from the published generation
+
+A single-caller control restored the same 7,271 Subjects and physical search
+index for each arm, applied the two Search migrations in `edb84315d30` and
+matched the independently checked full schema and the physical Subject routing
+domain. The ranked inputs included the original Japanese Book title, the same
+title restricted to TV series, and a one-character Japanese prefix. Each of four
+direct requests returned the same ten ordered IDs and types through the retained
+reader and the read-only published reader.
+
+| Direct request | Retained scoped page (ms) | Published ranked windows (ms) | Published with batched eligible term reads (ms) |
+| --- | ---: | ---: | ---: |
+| Book title, Book type | 598 | 195 | 141 |
+| Identical request | 513 | 147 | 98 |
+| Same title, TV series type | 668 | 160 | 128 |
+| One-character prefix, Book type | 879 | 184 | 122 |
+
+Times cover one HTTP response, JSON decoding and communication with the
+single-caller driver. They are individual observations. The retained control
+attached to the published population and wrote a new request cut. All six
+ordinary and mixed search probes in the last arm kept the initial 332
+registrations and 15,755 bootstraps. The grouped enrollment statement recorded
+zero calls across all ten requests. Both ordinary French lookups correctly
+withheld suggestions when a prefix failed to fill or exhaust its bounded scan.
+The Japanese lookup completed native prefix START and FINAL. Its recovery
+envelope still withheld alternatives because the independent freshness reads
+produced different timestamps.
+
+On a separate direct request, after candidate selection and before the closing
+native population statement, an authorized moderator hid the displayed Book
+and advanced its durable source position. The in-flight and subsequent reads
+both returned 503 without disclosing the old page. This control supplies no
+new concurrent throughput, route p95 or Book visibility measurement.

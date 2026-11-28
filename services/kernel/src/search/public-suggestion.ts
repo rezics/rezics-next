@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { INDEX_UUID_QUERY } from './opensearch.ts';
 import { isDeepStrictEqual } from 'node:util';
+import { ProblemError } from '../http/problem-error.ts';
 import { BoundedReadDeadlineError, withBoundedReadConnection } from '../database/pool.ts';
 import type { PublicFilterNativeSource } from '../semantic/index.ts';
 import type { PublicFilterCost, PublicFilterSource } from '../semantic/index.ts';
+import { openPublicFilterCoveragePage, type PublicFilterCoveragePage } from './public-filter-coverage-page.ts';
 import { createPublicFilterConsumerOperations } from './public-filter-consumer.ts';
 import { createPublicFilterCustody } from './public-filter-custody.ts';
 import { encode, encodeRetainedWindow } from './public-filter-codec.ts';
@@ -11,8 +13,6 @@ import type {
   PublicFilterConsumerCapture,
   PublicFilterConsumerContext,
   PublicFilterConsumerOperationsFactory,
-  PublicFilterConsumerQuery,
-  PublicFilterConsumerRefill,
   PublicFilterConsumerStatus,
   PublicFilterConsumerUnavailable,
   PublicFilterQueriedObservation,
@@ -32,12 +32,12 @@ export interface PublicSuggestionOperations {
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture>;
   query(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext): Promise<PublicSuggestionQuery>;
-  /** Scoped callers use the shared retained-window iterator; the public Global path keeps its original query. */
-  queryScoped(
-    queried: PublicFilterQueriedObservation,
+  /** Transfers the original capture and its work allowance to the scoped page. */
+  withScopedPage<T>(
+    capture: Extract<PublicFilterConsumerCapture, { status: 'captured' }>,
     context: PublicFilterConsumerContext,
-    refill?: PublicFilterConsumerRefill,
-  ): Promise<PublicFilterConsumerQuery>;
+    read: (coverage: PublicFilterCoveragePage) => Promise<T>,
+  ): Promise<T>;
   readStatus(
     request: Readonly<{ queried: PublicFilterQueriedObservation; execution?: string }>,
     context: PublicFilterConsumerContext,
@@ -314,10 +314,29 @@ export async function createPublicSuggestionOperations(
         }
       });
     },
-    queryScoped(input, incoming, refill) {
-      const queried = structuredClone(input);
-      const context = { deadline: incoming.deadline };
-      return track(() => operations.query(queried, context, refill));
+    withScopedPage(capture, context, read) {
+      return track(async () => {
+        const page = openPublicFilterCoveragePage(operations, context, capture);
+        try {
+          let completed = false;
+          try {
+            const result = await read(page);
+            completed = true;
+            return result;
+          } finally {
+            const cleanup = page.dispose();
+            // A cleanup refusal cannot replace the original authority or readiness error.
+            if (completed) await cleanup;
+            else await cleanup.catch(() => {});
+          }
+        } catch (error) {
+          // Unknown and owner-specific errors retain their original identity.
+          const failure = page.failure(error);
+          throw new ProblemError(failure.reason === 'deadline' ? 'deadline_exceeded' : 'index_not_ready', {
+            headers: { 'retry-after': '1' },
+          });
+        }
+      });
     },
     readStatus(request, context) {
       return track(() => operations.readStatus(request, context));
