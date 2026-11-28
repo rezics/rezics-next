@@ -16,26 +16,10 @@ async function hydrated(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 }
 
-async function openEditor(page: Page, id: string, navigate: () => Promise<unknown>) {
-  const origin = new URL(page.url()).origin;
-  // A new document can display server-rendered fields before the browser renews the Zone owner read.
-  const [read] = await Promise.all([
-    page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      const payload = url.searchParams.get('payload');
-      return (
-        url.origin === origin &&
-        url.pathname.startsWith('/_serverFn/') &&
-        response.request().method() === 'GET' &&
-        payload?.includes(JSON.stringify(id)) === true &&
-        payload.includes('"admission"')
-      );
-    }),
-    navigate(),
-  ]);
-  expect(read.ok()).toBe(true);
-  expect(await read.finished()).toBeNull();
+async function openEditor(page: Page, navigate: () => Promise<unknown>) {
+  await navigate();
   await hydrated(page);
+  await page.locator('#zone-introduction-en:enabled').waitFor();
 }
 
 function editorStatus(page: Page, text: string) {
@@ -80,7 +64,7 @@ nativeTest(
           name: m.zones_owner_configure_named({ title: 'Field Notes' }, en),
           exact: true,
         });
-        await openEditor(page, fixture.publicZoneId, () => edit.click());
+        await openEditor(page, () => edit.click());
         await page.waitForURL((url) => url.pathname === `/en/my/zones/${fixture.publicZoneId}/edit`);
         const introductions = page.locator('#zone-introductions');
         await introductions.getByText(m.zone_editor_introductions({}, en), { exact: true }).waitFor();
@@ -99,7 +83,7 @@ nativeTest(
         expect(await traditionalInput.inputValue()).toBe(traditional);
         await save(page);
 
-        await openEditor(page, fixture.publicZoneId, () => page.reload({ waitUntil: 'domcontentloaded' }));
+        await openEditor(page, () => page.reload({ waitUntil: 'domcontentloaded' }));
         await englishInput.waitFor();
         expect(await englishInput.inputValue()).toBe(english);
         await revealTranslations();
@@ -119,7 +103,7 @@ nativeTest(
 
         await englishInput.fill('');
         await save(page);
-        await openEditor(page, fixture.publicZoneId, () => page.reload({ waitUntil: 'domcontentloaded' }));
+        await openEditor(page, () => page.reload({ waitUntil: 'domcontentloaded' }));
         await englishInput.waitFor();
         expect(await englishInput.inputValue()).toBe('');
         await revealTranslations();

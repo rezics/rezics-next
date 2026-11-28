@@ -28,6 +28,7 @@ export { EditorFailure } from './error-guidance';
 const CompositionEditor = lazy(() => import('./composition'));
 const SavedPreview = lazy(() => import('./preview'));
 const actionButtonClass = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-start';
+const noHydrationSubscription = () => () => {};
 
 export function EditorLoading() {
   return (
@@ -127,6 +128,11 @@ export function ZoneConfigurationEditor({
   writeEnabled?: boolean;
 }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  const hydrated = useSyncExternalStore(
+    noHydrationSubscription,
+    () => true,
+    () => false,
+  );
   const editor = useRef<HTMLElement>(null);
   const [operation, setOperation] = useState<FailureContext>('write');
   const [focusRequest, setFocusRequest] = useState<{
@@ -158,7 +164,8 @@ export function ZoneConfigurationEditor({
     return () => window.removeEventListener('beforeunload', leave);
   }, [session]);
   const dirty = session.dirty();
-  const disabled = !enabled || state.busy || !!state.conflict;
+  const loading = !hydrated || state.busy;
+  const disabled = !enabled || loading || !!state.conflict;
   const editDisabled = disabled || !loaded.permissions.configure;
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
@@ -173,7 +180,9 @@ export function ZoneConfigurationEditor({
   }
   function canEdit() {
     const latest = session.snapshot();
-    return currentDraft() && enabled && !latest.busy && !latest.conflict && latest.loaded.permissions.configure;
+    return (
+      hydrated && currentDraft() && enabled && !latest.busy && !latest.conflict && latest.loaded.permissions.configure
+    );
   }
   function correct(target: CorrectionTarget) {
     if (!currentDraft() || !draft || !enabled || session.snapshot().busy) return;
@@ -296,7 +305,7 @@ export function ZoneConfigurationEditor({
         }
       }}
       className="flex min-w-0 flex-col gap-6 text-foreground"
-      aria-busy={state.busy}
+      aria-busy={loading}
     >
       <ZoneNavigationGuard session={session} generation={state.generation} dirty={dirty} busy={state.busy} />
       <header className="space-y-3">
@@ -307,7 +316,7 @@ export function ZoneConfigurationEditor({
             locale={locale}
             deleted={saved.zone.deletedAt !== null}
             withheld={false}
-            busy={state.busy || !writeEnabled}
+            busy={loading || !writeEnabled}
             onDelete={() => {
               if (!current() || dirty || !writeEnabled) return;
               void session.changeLifecycle('delete');
@@ -340,7 +349,7 @@ export function ZoneConfigurationEditor({
       ) : (
         <>
           <p role="status">
-            {state.busy
+            {loading
               ? m.zone_editor_loading()
               : dirty
                 ? m.zone_editor_dirty()
