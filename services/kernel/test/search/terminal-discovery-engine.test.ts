@@ -132,6 +132,34 @@ test('mixed postings bind every examined row to START and yield to retained cust
     expect(
       readTerminalDiscoveryRows(result.receipt, start, target, window.incarnation, { ...plan, pageSize: 2 }),
     ).toBeUndefined();
+    const single = { ...plan, pageSize: 1 };
+    const one = await prepareTerminalDiscoveryWindow(search, scope, single, registry, deadline);
+    const exactStart = {};
+    const exact = await one?.execute(exactStart);
+    expect(exact?.hits.map((hit) => hit.key.id)).toEqual([book]);
+    expect(
+      readTerminalDiscoveryRows(exact!.receipt, exactStart, target, one!.incarnation, single)
+        ?.map((row) => row.id)
+        .sort(),
+    ).toEqual([book, other].sort());
+
+    const both = compileDiscoveryCapture(
+      {
+        representation: 'discovery-v1',
+        comparator: 'mixed-public-v1',
+        text: parseText(query),
+        filterDocument: { kind: { in: ['schema:Book', 'schema:Movie'] } },
+        sort: 'relevance',
+        boost: query,
+        size: 7,
+        pageSize: 1,
+      },
+      registry,
+      bundledRelease,
+    );
+    const continued = await prepareTerminalDiscoveryWindow(search, scope, both, registry, deadline);
+    expect(continued).toBeDefined();
+    expect(await continued!.execute({})).toBeUndefined();
     const id = newId(route);
     const [account] = discoveryDocumentActions(
       registry,

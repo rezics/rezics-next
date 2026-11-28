@@ -696,3 +696,24 @@ requests return 503. These bounded comparisons measure summary work on Suggest.
 An empty Japanese query returned ready recovery on both arms and the French query returned
 preparing on both. Separately, the ordinary empty query `海（雫）` offered two current
 alternatives including `月の影 影の海（下）`.
+
+#### Exactly full Discovery pages and eligible lookahead
+
+The bounded native reader fetches one extra candidate. When that fetch fills the raw
+window, it can now use an exact count of the same mandatory posting from the same
+physical search response. Every examined row must still have a Semantic owner and enter
+the original population proof, including rows excluded by the full query. An extra
+matching hit or an unproven count at the boundary goes through retained pagination.
+Requests with an independent tagged kind count keep that count's own observation.
+
+Two real two-hit titles ran with one slot. For `The Old Man and the Sea`, the Book
+filter and the broader search returned the same first Book. The filter had no second
+eligible hit. Its old reader opened a retained page and returned a null cursor. The
+qualified reader ran native START and FINAL, returned the same null cursor, and its
+top-level statement deltas contained no request-retention writes. The broader request
+issued a cursor and returned the TV series exactly once on its final page. With
+`僕らは『読み』を間違える`, the reader needed retained pagination for both first pages.
+The Book-only page ended there and the broader continuation returned the BookSeries
+exactly once. The two pairs qualify the page boundary without estimating its share of
+mixed traffic. The native engine test also matches both raw owner identities to START
+and exercises an examined Account outside the Semantic owner's authority.

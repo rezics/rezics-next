@@ -44,6 +44,7 @@ export function readTerminalDiscoveryRows(
 type Response = {
   _shards: { total: number; skipped: number };
   hits: {
+    total?: { relation: string; value: number };
     hits: { _id: string; _index: string; _source: { owner: string }; matched_queries?: string[]; _score: number }[];
   };
 };
@@ -111,9 +112,16 @@ export async function prepareTerminalDiscoveryWindow(
           size,
           sort,
           profile: true,
-          track_total_hits: false,
+          track_total_hits: size + 1,
         },
-        { query: { ...terminalProfileQuery, search_type: 'dfs_query_then_fetch' }, work: posting.work() },
+        {
+          query: {
+            ...terminalProfileQuery,
+            filter_path: terminalProfileQuery.filter_path + ',hits.total',
+            search_type: 'dfs_query_then_fetch',
+          },
+          work: posting.work(),
+        },
       );
       if (response.status !== 200 || response.body?._shards?.total !== 1 || response.body._shards.skipped !== 0)
         throw new SearchUnavailableError();
@@ -124,10 +132,14 @@ export async function prepareTerminalDiscoveryWindow(
       const plan = { size, sort: 'relevance' as const, filter: admittedFilter };
       const rows = readDiscoveryEngineResult(response.body, registry, target, plan).hits;
       if (!(await posting.close())) throw new SearchUnavailableError();
-      if (rows.length > slots || raw.some((hit) => hit._source.owner !== 'semantic')) return;
+      if (raw.some((hit) => hit._source.owner !== 'semantic')) return;
+      // At the fetch limit, only a complete count of the mandatory posting can prove exhaustion.
+      const total = response.body.hits.total;
+      if (rows.length === size && !(total?.relation === 'eq' && total.value === rows.length)) return;
       const selected = raw.flatMap((hit, index) =>
         terminalMatchedHit(hit).map((matched) => ({ row: rows[index]!, matched })),
       );
+      if (selected.length > slots) return;
       const pageEvidence = readSubjectMatchEvidencePage(
         selected.map(({ matched }) => matched),
         evidence,
