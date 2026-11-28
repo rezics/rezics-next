@@ -501,3 +501,57 @@ with `getLatestApplicationVersion` before waiting for new unversioned work.
 For a deliberate rollback on a dedicated fixture, select its running version
 through the SDK and observe the original input advance. Pinned historical
 deliveries keep their own version. [DBOS workflow upgrade and rollback](https://docs.dbos.dev/typescript/tutorials/upgrading-workflows)
+
+
+### Mixed traffic with a published ordinary Subject generation
+
+Registered A recovered Subject generation 2 from its original publication job at durable
+revision 21,996. It completed the physical verification and published the serving alias.
+On the earlier executable, one of four unmodified Subject title searches still returned 503.
+The next run preserved PostgreSQL and OpenSearch together after that publication and used
+Kernel `e9032f5f952`. Its runtime schema and routing domain matched before and after startup.
+It used the same 7,271 original Subjects, one HTTP process, 32 normal permits and the ordinary
+worker with synchronous commits. All 144 anonymous and authenticated ordinary pages for the
+72 original titles agreed with the independent physical order, membership, evidence and
+continuation. The 144 mixed Discovery preflight pages also passed. One original title had a
+different physical order from the older generation. The new oracle measured that generation
+directly. The preflight also sampled 144 Detail bodies and matched all 72 anonymous digests.
+
+The 20-second 75:15:10 run dispatched all 3,001 arrivals at 150/s. There were 1,301 correct
+in-window completions (65.05/s), 65 late successes, 1,635 HTTP 503s and zero wrong results,
+missed starts or unfinished calls. Three arrivals completed correctly within 100 ms.
+
+| Route | Offered | Correct in window | Correct/s | Successful p95 (ms) | Correct within 100 ms | Late success |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full Detail | 2,251 | 1,161 | 58.05 | 1,161 | 3 | 48 |
+| Discovery Search | 450 | 78 | 3.90 | 1,989 | 0 | 13 |
+| Book creation | 300 | 62 | 3.10 | 1,445.25 | 0 | 4 |
+
+PostgreSQL retained 66 distinct load Books. During load, two independent probe creations
+failed and one was acknowledged. That Book became searchable through ordinary Subject at
+4,809 ms and Discovery at 5,212 ms after acknowledgment. The three subsequent independent
+Books were visible at 704/794, 684/729 and 696/724 ms through ordinary/Discovery. Over the
+17.54 seconds between the inner load samples, the active Discovery census advanced from
+2 born and 1 settled to 52 born and 51 settled. Its final observation reached 68/68,
+including probes. The previous 88.90/s result used a different serving publication with
+ordinary lookup unavailable. These two windows do not isolate a throughput change.
+
+Across 19.08 seconds of HTTP observations, normal admission wait/hold averaged 155.93/161.32
+ms per grant and normal occupancy averaged 31.51 out of 32. The primary HTTP PostgreSQL
+pool averaged 0.302 ms of checkout and 39.36 ms of hold. The Worker pool averaged 3.93 and
+7.53 ms respectively. Fifteen HTTP backends present at all eight inner observations generated
+10,027 WAL records and 9,204,084 bytes. Ten Worker backends generated 200,400 records and
+155,769,845 bytes. Each backend comparison matched application, PID, start and reset.
+
+In the separate SQL statistics interval surrounding the load and drain, the grouped home
+enrollment statement ran 194 times, took 7,399 ms in aggregate and generated 194,511,374
+WAL bytes. Table counters increased by four registrations, four read definitions, four
+bootstraps, 2,990 home enrollment rows and 26,910 compiler-key memberships. During the three
+post-load Book probes, the database-wide bootstrap count increased from 15,770 to 15,776,
+and summed coverage advanced by 2,065 homes. Those probes performed creation, ordinary and
+Discovery reads with the worker running. The aggregate does not distinguish which operation
+created each registration or account for its future work.
+
+Run `mx018b18-5cd69682` packaged the route, native, pool and visibility evidence and returned
+the archive. The outer SSH command then lost its connection during slot cleanup and exited
+255. These figures come from the completed workload's returned records.
