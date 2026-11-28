@@ -3,6 +3,7 @@ import { SearchUnavailableError } from './opensearch.ts';
 import {
   completePhysicalShards,
   physicalPitStatsQuery,
+  physicalPitWitness,
   type PhysicalPitStats,
 } from './physical-pit.ts';
 import { compileText, conjunctiveSeparators, type TextNode } from './text.ts';
@@ -94,7 +95,19 @@ async function readTerminalReader(
   )
     return invalid();
   const primary = { uuid: index.uuid, term: term!, node, historyUuid };
-  return { primary };
+  return { primary, refresh: refresh!, stats: r.body };
+}
+
+export async function readTerminalPhysicalCut(
+  search: OpenSearch,
+  target: string,
+  work: SearchRequestWork,
+  opening?: PhysicalPrimary,
+) {
+  const reader = await readTerminalReader(search, target, work, opening);
+  if (!reader) return;
+  const history = physicalPitWitness(reader.stats, target, reader.primary.uuid);
+  if (history) return { ...reader.primary, history, refresh: reader.refresh };
 }
 
 export const terminalProfileQuery = {

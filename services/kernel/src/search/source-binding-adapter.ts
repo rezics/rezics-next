@@ -1,3 +1,4 @@
+import { readTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { readTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { readTerminalDiscoveryRows } from './terminal-discovery-window.ts';
 import { treeByteLength } from './public-filter-codec.ts';
@@ -140,6 +141,7 @@ export function createSearchSourceBindingAdapter(
     deriveDependencyKeys: (meaning: PublicFilterProjectionMeaning, input: SourceBindingCaptureInput) =>
       captureKeys(meaning, input, verifiedDigest),
     readTerminalSubjectWindow,
+    readTerminalSuggestionWindow,
     readTerminalDiscoveryWindow: readTerminalDiscoveryRows,
     catalogue: publicFilterCatalogue,
     encodeConsumer: encodePublicFilterNativeState,

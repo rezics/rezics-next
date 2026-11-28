@@ -62,6 +62,7 @@ export async function beginTerminalSubjectPopulation(
     digest: string;
     routeDigest: string;
     dependencies: readonly PublicFilterDependencyKey[];
+    purpose: 'search' | 'suggest';
     deadline: number;
   }>,
 ) {
@@ -80,7 +81,10 @@ export async function beginTerminalSubjectPopulation(
       scope.deadline,
       (client) =>
         client.query<{ generation: string }>({
-          name: 'semantic_terminal_population_v1',
+          name:
+            scope.purpose === 'suggest'
+              ? 'semantic_terminal_suggestion_population_v1'
+              : 'semantic_terminal_population_v1',
           text: populationSql,
           values: [...parameters, ids, since],
         }),

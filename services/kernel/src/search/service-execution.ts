@@ -73,7 +73,7 @@ import { bindReleaseSearchText } from './release-search-text.ts';
 import { ReleaseSearchCursorInvalid } from './release-search-cursor.ts';
 import { OpenSearchError, type OpenSearch } from './opensearch.ts';
 import { publicHitFigures } from './public-figures.ts';
-import { installTemplates, searchSubjectHits, suggestSubjects, type SearchPlan } from './query.ts';
+import { installTemplates, searchSubjectHits, suggestSubjects, type SubjectHit, type SearchPlan } from './query.ts';
 import { observeSearchIdentityEpoch, pairedCanonicalKeyset, resolveCanonicalKeyset } from './canonical-keyset.ts';
 import { decodeRatingCursor, encodeRatingCursor, type RatingPhase } from './rating-cursor.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
@@ -2167,12 +2167,13 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             hits.map((hit) => ({ ...hit, matched: [] })),
             new Map(),
             {
+              candidateTermsDeadline: contextDeadline,
               currentText: (subject) => requireCurrentTextMatch(currentTextDisclosure!.matchesPrefix(subject, q)),
             },
           ),
         );
         const projected = new Map(
-          current.map(({ subject }) => [subject.id, project(subject, options.languages ?? [])]),
+          current.map(({ subject }) => [subject.id, project(subject, options.languages)]),
         );
         return (
           projected.size === expected.length &&
@@ -2292,21 +2293,47 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           }
         }
       }
-      if (publicFilters) {
-        const context = { deadline: contextDeadline };
-        const bound = await indexRequest(() =>
-          publicFilters().bindSuggestion(
+      const assemble = async (hits: readonly SubjectHit[]) => {
+        const { passed } = await sourceRequest(() =>
+          disclosure.checkHits(
+            source,
+            hits.map((hit) => ({ ...hit, matched: [] })),
+            new Map(),
             {
-              purpose: 'suggest',
-              prefix: q,
-              size: 2 * limit,
-              generation,
-              filterDocument: undefined,
-              text: undefined,
+              candidateTermsDeadline: contextDeadline,
+              currentText: (subject) => requireCurrentTextMatch(currentTextDisclosure!.matchesPrefix(subject, q)),
             },
-            context,
           ),
         );
+        const visible = (await admitSuggestedSubjects(passed.map(({ subject }) => subject))).slice(0, limit);
+        const visibleHits = visible.map((subject) => {
+          const row = passed.find((entry) => entry.subject.id === subject.id);
+          if (!row) throw indexNotReady();
+          return row.hit;
+        });
+        const page = {
+          subjects: visible.map((subject) => project(subject, options.languages)),
+          as_of: await asOf(generation, contextDeadline),
+        };
+        const response = await completePage(page, visibleHits);
+        if ((await indexRequest(freshAliasGeneration)) !== generation) throw new ProblemError('search_restart_required');
+        return response;
+      };
+      if (publicFilters) {
+        const context = { deadline: contextDeadline };
+        const runtime = publicFilters();
+        const plan = {
+          purpose: 'suggest' as const, prefix: q, size: 2 * limit, generation, filterDocument: undefined, text: undefined,
+        };
+        const terminal = runtime.readTerminalSuggestion
+          ? await indexRequest(() => runtime.readTerminalSuggestion!(plan, context))
+          : undefined;
+        if (terminal) {
+          const response = await assemble(terminal.hits);
+          if (!(await indexRequest(() => terminal.finish()))) throw indexNotReady();
+          return response;
+        }
+        const bound = await indexRequest(() => runtime.bindSuggestion(plan, context));
         const preparing = async (): Promise<never> => {
           if (bound.capture.status === 'captured' || bound.capture.status === 'preparing')
             await preparePublic?.(bound.capture.repair);
@@ -2317,29 +2344,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           const observation = bound.capture.queried;
           const queried = await indexRequest(() => bound.operations.query(observation, context));
           if (queried.status !== 'queried') return await preparing();
-          const { passed } = await sourceRequest(() =>
-            disclosure.checkHits(
-              source,
-              queried.result.map((hit) => ({ ...hit, matched: [] })),
-              new Map(),
-              {
-                currentText: (subject) => requireCurrentTextMatch(currentTextDisclosure!.matchesPrefix(subject, q)),
-              },
-            ),
-          );
-          const visible = (await admitSuggestedSubjects(passed.map(({ subject }) => subject))).slice(0, limit);
-          const visibleHits = visible.map((subject) => {
-            const row = passed.find((entry) => entry.subject.id === subject.id);
-            if (!row) throw indexNotReady();
-            return row.hit;
-          });
-          const page = {
-            subjects: visible.map((subject) => project(subject, options.languages)),
-            as_of: await asOf(generation, contextDeadline),
-          };
-          const response = await completePage(page, visibleHits);
-          if ((await indexRequest(freshAliasGeneration)) !== generation)
-            throw new ProblemError('search_restart_required');
+          const response = await assemble(queried.result);
           const final = await bound.operations.readStatus(
             { queried: queried.queried, execution: queried.execution },
             context,
@@ -2356,29 +2361,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         }
       }
       const hits = await indexRequest(() => suggestSubjects(client, prefix, { text: q, size: 2 * limit, generation }));
-      const { passed } = await sourceRequest(() =>
-        disclosure.checkHits(
-          source,
-          hits.map((hit) => ({ ...hit, matched: [] })),
-          new Map(),
-          {
-            currentText: (subject) => requireCurrentTextMatch(currentTextDisclosure!.matchesPrefix(subject, q)),
-          },
-        ),
-      );
-      const visible = (await admitSuggestedSubjects(passed.map(({ subject }) => subject))).slice(0, limit);
-      const visibleHits = visible.map((subject) => {
-        const row = passed.find((entry) => entry.subject.id === subject.id);
-        if (!row) throw indexNotReady();
-        return row.hit;
-      });
-      const page = {
-        subjects: visible.map((subject) => project(subject, options.languages)),
-        as_of: await asOf(generation, contextDeadline),
-      };
-      const response = await completePage(page, visibleHits);
-      if ((await indexRequest(freshAliasGeneration)) !== generation) throw new ProblemError('search_restart_required');
-      return response;
+      return assemble(hits);
     },
   };
   const search = service.search;

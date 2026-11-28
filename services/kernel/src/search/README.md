@@ -2160,6 +2160,15 @@ it is never coerced to a term/phrase or accepted as caller DSL. Source derives t
 order and name dependencies from that variant. Bounds retain the existing 1–64 Unicode scalars/128 UTF-16
 units and 1–50 native candidates; the public route retains at most ten results and twenty candidates.
 `createPublicSuggestionOperations` uses the same capture factory, native custody registry and Source binding.
+An unscoped first window may instead bind the canonical prefix to the sealed native Subject population.
+The request brackets the unchanged bool-prefix ranking with primary shard history, checkpoints and
+refresh observations, and binds every returned candidate to its own Source START. After current text,
+Access and summary hydration, FINAL verifies original and canonical identities, current publication
+and reduction coverage, including an empty window. This one-shot ranking has no cursor. A missing
+publication or an unstable primary reader uses retained capture.
+Both prefix checks use the current cross-home term reader when its contract covers the projection.
+They preserve the distinction between an omitted language preference, which returns every label, and
+an explicit preference list. Context hydration and its final currentness check remain independently owned.
 Its PIT-only versioned `subjects-suggest-v2` template keeps the released v1 bool-prefix behavior and fields.
 Actual engine completion, incarnation, retained plan, execution start and original/terminal own rows are checked.
 The complete bounded native window is retained against that exact execution, observation and live lease before

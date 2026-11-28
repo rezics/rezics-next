@@ -917,3 +917,44 @@ and mean application CPU from 33.14 to 31.44 ms per request. With the candidate 
 the titles reversed, p95 went from 86.96 to 79.59 ms and mean application CPU from 33.30 to
 32.26 ms. Each arm issued 10,506 PostgreSQL commands per pass. These samples cover the
 anonymous Discovery route with one caller.
+
+## First-use prefix suggestions from a published Subject generation
+
+On a restored 7,271-Subject generation, the ordinary Subject consumer caught up before the test. The
+standing worker then stopped. Each API process received the same 72 original titles, six additional
+five-character prefixes and one absent prefix. The retained request path returned 79 readiness failures.
+Its first 72 requests issued 720 explicit Search or Semantic writes. A stable published generation could
+answer all 79 from its existing coverage. Each new response matched the first ten IDs in a separately
+opened physical PIT executing the retained bool-prefix ranking, including the empty result. Every complete
+title returned its own Subject. The request observed both population boundaries with zero explicit
+Search or Semantic writes. The write count does not measure generated WAL.
+
+A separate multilingual error appeared after enabling the published path. The initial projection
+retained every label when the request omitted languages. The final check reapplied an empty preference
+list and compared a different projection. This returned 76 conflicts across the 79 requests. Using the
+same language selection at both boundaries closed that discrepancy.
+
+Two HTTP processes served the same publication. They alternated the order of both the request and
+the implementation over two passes. The candidate used cross-home term reads for START and FINAL.
+The first timing run returned unavailable work context for every row in both arms. The native context
+adapter had passed an empty language array to the Semantic list API, which rejects that input.
+The corrected comparison omits the optional preference in both arms. Every one of the 158 pairs
+had identical complete rows. In each pass the 72 full titles returned 574 empty creator contexts and
+86 inapplicable ones. A separate native Book with an author returned the current creator with both
+implicit and explicit English language selection. Withdrawing the author invalidated both observations.
+
+| Original-title order | Per-home / cross-home SQL commands | Per-home / cross-home p95 (ms) | Per-home / cross-home within 100 ms |
+| --- | ---: | ---: | ---: |
+| Forward, per-home first | 35,877 / 11,625 | 157.72 / 104.04 | 46 / 68 |
+| Reverse, cross-home first | 35,858 / 11,611 | 119.32 / 75.26 | 64 / 72 |
+
+These timings include reading the HTTP response body. The forward pass includes the first request
+to each process. The 100 ms p95 target was exceeded in that pass. The baseline with per-prefix
+preparation returned 503 and supplies no successful latency comparison.
+
+A production moderation command committed an unrelated withdrawal in the isolated database between
+the two population reads of a previously empty prefix. FINAL returned 503 with no suggestions. The
+physical-reader test also changes the index after opening, verifies that the candidate is discarded,
+and checks the receipt against a different START and size. Cold publication remains a separate
+failure on a fresh fixture. A native test waiting five minutes for its first published prefix expired
+before the HTTP withdrawal check. These measurements describe stable published reads on one client.

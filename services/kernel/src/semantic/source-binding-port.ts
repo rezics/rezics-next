@@ -150,6 +150,13 @@ export type PublicFilterSearchBindingPort = Readonly<{
     incarnation: string,
     capture: PublicFilterConsumerCaptureInput,
   ): readonly { id: string; partition: number; securityRevision: number }[] | undefined;
+  readTerminalSuggestionWindow?(
+    receipt: object,
+    start: object,
+    target: string,
+    incarnation: string,
+    capture: PublicSuggestionCaptureInput,
+  ): readonly { id: string; partition: number; securityRevision: number }[] | undefined;
   catalogue(consumer: PublicFilterConsumer, mixed: boolean): unknown;
   encodeConsumer(consumer: PublicFilterConsumer): string;
   encodeState(value: unknown): string;

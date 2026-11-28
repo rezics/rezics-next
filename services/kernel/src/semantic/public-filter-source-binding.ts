@@ -377,7 +377,7 @@ export type PublicFilterSourceBinding = Readonly<{
     request: Readonly<{
       source: PublicFilterSource;
       meaning: PublicFilterProjectionMeaning;
-      capture: PublicFilterConsumerCaptureInput;
+      capture: PublicFilterConsumerCaptureInput | PublicSuggestionCaptureInput;
       target: string;
       incarnation: string;
     }>,
@@ -3188,7 +3188,7 @@ export function createNativePublicFilterSourceBinding(
     if (!release || typeof digest !== 'string' || !hasVerifiedReleaseDigest(release, digest)) return;
     const meaning = { digest, release };
     const capture = request.capture;
-    const slots = capture.pageSize ?? 0;
+    const slots = 'purpose' in capture ? capture.size : (capture.pageSize ?? 0);
     const { deadline } = context;
     const dependencies = ports.search.deriveDependencyKeys(meaning, capture);
     // Own-row identity is complete for intrinsic fields, type and intrinsic orders. Other
@@ -3204,7 +3204,10 @@ export function createNativePublicFilterSourceBinding(
           ...(request.pinnedBootstrap ? { pinnedBootstrap: request.pinnedBootstrap } : {}),
           required: [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort(),
         });
-      const validate = await beginTerminalSubjectPopulation(pool, scope);
+      const validate = await beginTerminalSubjectPopulation(pool, {
+        ...scope,
+        purpose: 'purpose' in capture ? 'suggest' : 'search',
+      });
       if (validate) return { validate, directory: undefined };
     });
     if (!population) return;
@@ -3219,8 +3222,15 @@ export function createNativePublicFilterSourceBinding(
         const observedRows =
           'allocation' in request
             ? ports.search.readTerminalDiscoveryWindow?.(receipt, start, target, incarnation, request.capture)
-            : ports.search.readTerminalSubjectWindow?.(receipt, start, target, incarnation, request.capture);
-        const limit = 'allocation' in request ? Math.min(600, 4 * slots + 4) : terminalSubjectCandidateLimit(slots);
+            : 'purpose' in request.capture
+              ? ports.search.readTerminalSuggestionWindow?.(receipt, start, target, incarnation, request.capture)
+              : ports.search.readTerminalSubjectWindow?.(receipt, start, target, incarnation, request.capture);
+        const limit =
+          'allocation' in request
+            ? Math.min(600, 4 * slots + 4)
+            : 'purpose' in capture
+              ? capture.size
+              : terminalSubjectCandidateLimit(slots);
         if (!observedRows || observedRows.length > limit) return;
         const rows = observedRows;
         const ids = [...new Set(rows.map(({ id }) => id))];

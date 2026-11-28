@@ -1,3 +1,4 @@
+import { prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
@@ -6,7 +7,7 @@ import { bookPageRelease } from './book-page-publication.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { forwardPublicFilterCoveragePage, openPublicFilterCoveragePage } from './public-filter-coverage-page.ts';
 import type { RetainedSearchContinuation } from './cursor.ts';
-import type { SearchHit } from './query.ts';
+import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
 import { collectRetainedUsefulPage, type RetainedUsefulPage } from './useful-page.ts';
 import type { Pool } from 'pg';
@@ -98,6 +99,10 @@ export type DefaultPublicFilterRuntime = Readonly<{
     generation: number,
     context: PublicFilterConsumerContext,
   ): ReturnType<SearchGenerationPublication['prepare']>;
+  readTerminalSuggestion?(
+    plan: PublicSuggestionCaptureInput,
+    context: PublicFilterConsumerContext,
+  ): Promise<Readonly<{ hits: readonly SubjectHit[]; finish(): Promise<boolean> }> | undefined>;
   readTerminalSubject?(
     plan: PublicFilterConsumerCaptureInput,
     context: PublicFilterConsumerContext,
@@ -452,6 +457,56 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     checkDeadline(context);
     return current;
   }
+  async function readTerminalWindow<
+    Input extends PublicFilterConsumerCaptureInput | PublicSuggestionCaptureInput,
+    Hit extends SubjectHit,
+  >(
+    input: Input,
+    context: PublicFilterConsumerContext,
+    prepare: (
+      search: OpenSearch,
+      prefix: string,
+      target: string,
+      plan: Input,
+      deadline: number,
+    ) => Promise<
+      | { incarnation: string; execute(start: object): Promise<{ hits: readonly Hit[]; receipt: object } | undefined> }
+      | undefined
+    >,
+  ) {
+    if (!binding.beginTerminalSubject) return;
+    const plan = structuredClone(input);
+    const { release, active, target } = await subjectPublication(context);
+    if (plan.generation !== active) throw new ProblemError('search_restart_required');
+    const search = requestSearch(context);
+    const window = await prepare(search, config.prefix, target, plan, context.deadline).catch((error: unknown) => {
+      if (error instanceof OpenSearchError && [400, 403, 404].includes(error.status)) return undefined;
+      throw error;
+    });
+    if (!window) return;
+    const start = await binding.beginTerminalSubject(
+      {
+        source,
+        meaning: { digest: release.digest, release: release.release },
+        target,
+        incarnation: window.incarnation,
+        capture: plan,
+      },
+      context,
+    );
+    if (!start) return;
+    const measured = await window.execute(start.start);
+    if (!measured) return;
+    const { hits, receipt } = measured;
+    const finish = await start.observe(receipt);
+    if (!finish) notReady();
+    return {
+      hits,
+      async finish() {
+        return (await readSubjectIndexUuid(search, config.prefix, active)) === window.incarnation && finish();
+      },
+    };
+  }
   return {
     openDiscovery(registry, scope, digest, context, queried, enrollmentOnly = false) {
       return track(async () => {
@@ -680,42 +735,10 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       });
     },
     readTerminalSubject(input, context) {
-      return track(async () => {
-        if (!binding.beginTerminalSubject) return;
-        const plan = structuredClone(input);
-        const { release, active, target } = await subjectPublication(context);
-        if (plan.generation !== active) throw new ProblemError('search_restart_required');
-        const search = requestSearch(context);
-        const window = await prepareTerminalSubjectWindow(search, config.prefix, target, plan, context.deadline).catch(
-          (error: unknown) => {
-            if (error instanceof OpenSearchError && [400, 403, 404].includes(error.status)) return undefined;
-            throw error;
-          },
-        );
-        if (!window) return;
-        const start = await binding.beginTerminalSubject(
-          {
-            source,
-            meaning: { digest: release.digest, release: release.release },
-            target,
-            incarnation: window.incarnation,
-            capture: plan,
-          },
-          context,
-        );
-        if (!start) return;
-        const measured = await window.execute(start.start);
-        if (!measured) return;
-        const { hits, receipt } = measured;
-        const finish = await start.observe(receipt);
-        if (!finish) notReady();
-        return {
-          hits,
-          async finish() {
-            return (await readSubjectIndexUuid(search, config.prefix, active)) === window.incarnation && finish();
-          },
-        };
-      });
+      return track(() => readTerminalWindow(input, context, prepareTerminalSubjectWindow));
+    },
+    readTerminalSuggestion(input, context) {
+      return track(() => readTerminalWindow(input, context, prepareTerminalSuggestionWindow));
     },
     bindRequest(request, context, acceptedRelease, bookPage) {
       return track(async () => {
