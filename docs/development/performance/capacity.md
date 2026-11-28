@@ -432,3 +432,26 @@ row changes. Its continuation returned just the second Book and EOF, with 16 row
 changes. The two Books each occurred once. This test used anonymous mixed Discovery
 without a count leaf. There is no per-request certified-terminal fraction in the
 mixed samples.
+
+#### Ordinary Subject publication on the registered restore
+
+The ordinary Subject 503s in both 150/s windows also occurred at one caller.
+For the same durably created Book, the serving physical index contained the
+expected ID and the Subject consumer had caught up. The native verifier for the
+published population returned zero rows even with an adopted 4,096-home bootstrap.
+
+On a disposable copy of the identical registered input, the verifier returned
+the complete parent before reversing any migrations. Checking after each native
+rollback located the first transition at `20261124012200`. Removing the privacy
+observation triggers deliberately advances the four global repair authority
+revisions. Each moved from zero to one, invalidating the earlier settlement's
+continuity proof. The final restored migration inventory and native DDL matched
+the independent reference while the parent remained unusable. The same
+publication check passed on the serving physical alias of the separate prepared
+7,271-Subject fixture. The verifier accepts a physical Subject target alongside
+the schema reference. See [capacity workload setup](../../../scripts/performance/README.md).
+
+The mixed numbers above measure those restored systems with the ordinary Subject
+publication unavailable. A capacity result with both search families serving
+requires a valid current publication plus public original-title and new-Book
+observations on both families.

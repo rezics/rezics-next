@@ -8,14 +8,20 @@ For capacity evidence from restored data, capture a schema receipt on an indepen
 reference with the same runtime installations, PostgreSQL tools, roles and instrumentation. Compare
 the restored database before starting the workload. The receipt checks the checkout's full migration
 inventory and hashes the native schema dump including index predicates, function definitions and
-trigger modes. Repeat this preparation for a candidate that changes the schema. Catalogue identities,
-physical search order, runtime readiness and workload results have their own checks below.
+trigger modes. Repeat this preparation for a candidate that changes the schema. For a populated
+Subject workload, resolve the physical target from the serving OpenSearch alias and pass it with
+`--subject-target`. The verifier requires one active, unfenced publication for that target, its
+current Definitions release and its native coverage proof. A migration rollback can invalidate this
+proof even when the restored DDL matches. In that case, use the native worker and rebuild command
+to publish the generation and repeat the check against the serving alias. Then run the original
+public queries to verify order, evidence and current disclosure before measuring capacity.
 
 ```sh
 PGUSER=rezics PGDATABASE=rezics KERNEL_DATABASE_CONTAINER="$REFERENCE_CONTAINER" \
   bun scripts/performance/kernel-fixture-receipt.ts > .temp/performance/reference-schema.json
 PGUSER=rezics PGDATABASE=rezics KERNEL_DATABASE_CONTAINER="$RESTORED_CONTAINER" \
-  bun scripts/performance/kernel-fixture-receipt.ts --expect .temp/performance/reference-schema.json
+  bun scripts/performance/kernel-fixture-receipt.ts --expect .temp/performance/reference-schema.json \
+    --subject-target "$SERVING_SUBJECT_TARGET"
 ```
 
 Store the private fixture JSON with mode 0600. Its shape is `{"accounts":[{"id":"…","bearer":"…"}],"subjects":[{"id":"…","text":"…"}]}`. Give each account its own ID and a bearer valid throughout setup and the measured window. Keep production rate budgets enabled and size the actor population for the offered write and search rates.
