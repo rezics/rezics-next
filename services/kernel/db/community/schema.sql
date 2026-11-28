@@ -2326,6 +2326,13 @@ CREATE INDEX realm_claim_request_pending_review ON community.realm_claim_request
 
 
 --
+-- Name: realm_directory_public_page; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX realm_directory_public_page ON community.realm USING btree (route, realm_id) WHERE ((state = 'active'::text) AND (visibility = 'public'::text));
+
+
+--
 -- Name: realm_discovery_fence_pending; Type: INDEX; Schema: community; Owner: -
 --
 
