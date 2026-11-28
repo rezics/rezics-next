@@ -62,6 +62,22 @@ group counts, relative source/delivery positions, and idempotent replay. Across 
 arm at this width, whole-request median fell from 54.37 to 45.32 ms and p95 rose from 59.64 to
 77.76 ms. These isolated PostgreSQL 19 samples do not justify a serving change.
 
+A registered 15/s Create window traced 2,409 native erasure-role captures for 301 writes.
+A single-label Book has seven original stores with distinct actor and operator roles,
+plus its actor write-basis locator. A prototype projected native fields once per
+distinct store and record in each INSERT, and wrote the distinct role records together.
+It used a PostgreSQL INSERT transition table and kept the existing row trigger for
+UPDATE. [PostgreSQL transition relations](https://www.postgresql.org/docs/19/sql-createtrigger.html)
+
+An isolated pair on the published 7,271-Subject generation ran four alternating blocks
+(reference, candidate, candidate, reference) of twelve authenticated HTTP creates.
+Each arm persisted the same 15 or 19 locator/source rows for single- or two-language
+Books, including the same provenance and native-field shapes. Eight sampled replays
+returned the original Subject. Median deferred-check time moved from 4.59 to 4.38 ms.
+The warm final reference block was 4.19 ms against 4.46 and 4.38 ms in the two
+candidate blocks. Whole-request medians were 32.13 and 31.38 ms. The comparison
+did not establish a repeatable saving worth a trigger and schema migration.
+
 ## A read path with synchronous write boundaries
 
 Retained Home Discovery uses opening and closing durable work. In 11 warm labelled traces the two synchronous

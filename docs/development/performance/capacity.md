@@ -786,3 +786,10 @@ dual-visibility percentile, rebuild comparison or 1,000/s mixed qualification.
 
 The returned archive SHA-256 was
 `0355fd25bd0ce47669e4cf5727420b91470068b2902e3e7fd2eb62bb3b36af07`.
+
+The 72 sequential titles per identity also establish a low-concurrency reference.
+With the Worker stopped, ordinary Search had anonymous/signed median 119/104 ms and
+p95 192/139 ms. Discovery had median 136/134 ms and p95 203/181 ms. In the following
+Worker-on phase those ordinary p95s were 205/158 ms and Discovery p95s were 157/197 ms.
+Each raw input, including punctuation, kept its original expectations. Percentiles here
+use linear interpolation over each 72-request cohort.
