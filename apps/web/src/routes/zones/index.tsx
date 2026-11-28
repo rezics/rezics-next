@@ -10,7 +10,14 @@ import { zonePageSearch } from '../../zones/visit';
 export const Route = createFileRoute('/zones/')({
   validateSearch: zonePageSearch,
   loaderDeps: ({ search }) => ({ cursor: search.cursor }),
-  loader: async ({ deps }) => admitPageRead(await loadZoneDirectory({ data: deps.cursor })),
+  // The pinned code splitter wraps split loaders as functions, dropping the reload mode.
+  codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
+  preload: false,
+  shouldReload: true,
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: async ({ deps }) => admitPageRead(await loadZoneDirectory({ data: deps.cursor })),
+  },
   head: ({ loaderData }) => ({
     meta: [{ title: m.zone_directory_heading({}, { locale: loaderData?.locale ?? getLocale() }) }],
   }),

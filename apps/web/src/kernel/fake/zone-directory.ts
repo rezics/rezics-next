@@ -8,6 +8,14 @@ const entries = Object.values(editions)
 const continuation = 'static-zone-sample-page-2';
 let active = 0;
 
+type HeldDirectoryRead = {
+  withdrawnId: string;
+  requested: () => void;
+  response: Promise<void>;
+};
+
+let heldRead: HeldDirectoryRead | undefined;
+
 export function prepareZoneDirectoryStory() {
   active++;
   return () => {
@@ -15,17 +23,39 @@ export function prepareZoneDirectoryStory() {
   };
 }
 
+export function holdZoneDirectoryStoryRead(withdrawnId: string) {
+  const request = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const read: HeldDirectoryRead = { withdrawnId, requested: request.resolve, response: release.promise };
+  heldRead = read;
+  return {
+    requested: request.promise,
+    release: release.resolve,
+    dispose() {
+      release.resolve();
+      if (heldRead === read) heldRead = undefined;
+    },
+  };
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/zones/directory',
-    story: ({ request }) => {
+    story: async ({ request }) => {
       if (!active) return;
       const cursor = new URL(request.url).searchParams.get('cursor');
       if (cursor !== null && cursor !== continuation) return { status: 400, code: 'invalid_cursor' };
-      const page: ZoneDirectoryPage = cursor
-        ? { zones: entries.slice(4), next: null }
-        : { zones: entries.slice(0, 4), next: continuation };
+      const read = heldRead;
+      if (read) {
+        read.requested();
+        await read.response;
+      }
+      const zones = cursor ? entries.slice(4) : entries.slice(0, 4);
+      const page: ZoneDirectoryPage = {
+        zones: read ? zones.filter(({ id }) => id !== read.withdrawnId) : zones,
+        next: cursor ? null : continuation,
+      };
       return { status: 200, ...page };
     },
   },

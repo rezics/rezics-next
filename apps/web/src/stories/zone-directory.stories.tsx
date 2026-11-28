@@ -1,11 +1,11 @@
 import { pickZoneName } from '@rezics/composition/display';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { prepareZoneDirectoryStory } from '../kernel/fake/zone-directory';
+import { holdZoneDirectoryStoryRead, prepareZoneDirectoryStory } from '../kernel/fake/zone-directory';
 import { editions } from '../kernel/fake/zone-static-editions';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { PageStory, pageReady } from './page';
+import { PageStory, pageReady, type PageStoryContext } from './page';
 
 const meta = {
   title: 'Community/Zones/Zone Directory',
@@ -49,5 +49,63 @@ export const ContinueAndOpen: Story = {
     expect(within(link).getByText(book.text)).toHaveAttribute('lang', book.lang);
     await userEvent.click(link);
     await expect(await canvas.findByRole('heading', { name: book.text, level: 1 })).toBeVisible();
+  },
+};
+
+let returnPage: PageStoryContext | undefined;
+
+function captureReturnPage(context: PageStoryContext) {
+  returnPage = context;
+  return () => {
+    if (returnPage === context) returnPage = undefined;
+  };
+}
+
+export const HistoryReturnAfterWithdrawal: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path="/zones"
+      prepareFixture={prepareZoneDirectoryStory}
+      onReady={captureReturnPage}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const canvas = within(canvasElement);
+    const heading = m.zone_directory_heading();
+    const locale = getLocale();
+    const withdrawn = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, locale).text;
+
+    const initialList = await canvas.findByRole('list', { name: heading });
+    await userEvent.click(within(initialList).getByRole('link', { name: withdrawn }));
+    await expect(await canvas.findByRole('heading', { name: withdrawn, level: 1 })).toBeVisible();
+    if (!returnPage) throw new Error('The routed Zone directory story did not mount its router.');
+    const { router } = returnPage;
+
+    const read = holdZoneDirectoryStoryRead(editions.book.id);
+    try {
+      const preload = await Promise.race([
+        router.preloadRoute({ to: '/zones', search: {} }).then(() => 'settled'),
+        read.requested.then(() => 'requested'),
+      ]);
+      expect(preload).toBe('settled');
+      router.history.back();
+      // Waiting for the pending branch makes this assertion fail if the router commits a cached success.
+      const [, pending] = await Promise.all([
+        read.requested,
+        canvas.findByRole('region', { name: m.route_loading_page(), busy: true }),
+      ]);
+      await expect(pending).toBeVisible();
+      expect(canvas.queryByRole('list', { name: heading })).toBeNull();
+      expect(canvas.queryByRole('link', { name: withdrawn })).toBeNull();
+
+      read.release();
+      const currentList = await canvas.findByRole('list', { name: heading });
+      expect(within(currentList).getAllByRole('link')).toHaveLength(3);
+      expect(within(currentList).queryByRole('link', { name: withdrawn })).toBeNull();
+    } finally {
+      read.dispose();
+    }
   },
 };
