@@ -717,3 +717,72 @@ The Book-only page ended there and the broader continuation returned the BookSer
 exactly once. The two pairs qualify the page boundary without estimating its share of
 mixed traffic. The native engine test also matches both raw owner identities to START
 and exercises an examined Account outside the Semantic owner's authority.
+
+#### Separate route windows on the published Subject and Discovery generations
+
+Registered host A ran source `2790881e12c` on 7,271 Subjects. Both the original
+schema and the full schema after two source migrations were checked. The ordinary
+public target was `capacity-owned-v1-subjects-g2` and Discovery used generation 1.
+All 72 original titles ran through ordinary and Discovery with anonymous and signed
+callers before each phase. Anonymous complete Detail bodies matched their reference.
+One HTTP process had 32 normal permits, a 40-connection data pool and a separate
+two-connection pool. The ordinary Worker had ten connections. PostgreSQL used fsync,
+synchronous commit, full-page writes, LZ4 WAL compression and a five-second
+idle-in-transaction timeout.
+
+Each row is a separate 20-second open-loop window. Worker-off ran first, followed by
+catch-up, a second preflight and the Worker-on windows on the same live installation.
+These are service costs at the stated offers. Phase order and cache warmth prevent
+attributing their latency differences solely to the Worker.
+
+| Worker | Route | Offered/s | Dispatched | Correct/s in window | Successful p95 ms | Correct within 100 ms | Late |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | Full Detail | 113 | 2,260 | 112.95 | 42 | 2,246 | 1 |
+| Off | Signed Discovery | 23 | 461 | 22.80 | 403 | 0 | 5 |
+| Off | Durable Book create | 15 | 301 | 15.00 | 110 | 277 | 1 |
+| On | Full Detail | 113 | 2,261 | 112.95 | 34 | 2,256 | 2 |
+| On | Signed Discovery | 23 | 461 | 22.80 | 255 | 0 | 5 |
+| On | Durable Book create | 15 | 301 | 15.00 | 124 | 264 | 1 |
+
+All arrivals were dispatched. There were zero 503s, wrong results and other HTTP or
+transport failures. Late valid responses count as failures at the window boundary.
+The base census stayed at 15,766 bootstraps and 540,757 covered homes through all
+six windows. The grouped enrollment statement recorded zero calls. The three
+subsequent visibility probes added two bootstraps without increasing that home sum.
+
+| Worker | Route | Normal wait / hold per grant, ms | Mean normal occupancy | HTTP data checkout / hold, ms |
+| --- | --- | ---: | ---: | ---: |
+| Off | Detail | 0.005 / 6.44 | 2.21 | 0.012 / 2.85 |
+| Off | Search | 0.008 / 253.98 | 5.85 | 0.010 / 3.71 |
+| Off | Create | 0.007 / 33.36 | 1.01 | 0.021 / 7.50 |
+| On | Detail | 0.004 / 5.57 | 1.91 | 0.009 / 2.45 |
+| On | Search | 0.004 / 170.36 | 3.90 | 0.009 / 2.44 |
+| On | Create | 0.005 / 33.68 | 1.01 | 0.016 / 6.58 |
+
+The foreground-only Search inner interval had 24,638 data checkouts and 438 completed
+normal grants, about 56 checkouts per grant. Across the surrounding SQL interval the
+461 searches used 8,775 read-only repeatable-read starts, 922 terminal population
+checks (4.35 aggregate SQL seconds), and 2,208 routed identity reads (2.81 seconds).
+Search already missed the latency target with free HTTP permits and negligible checkout
+wait. This zero-birth window distinguishes serving work from registration and replay.
+
+Both Create windows durably committed 301 distinct Books. In 18.64 seconds without
+the Worker the active Discovery backlog rose from 5 to 287, about 15.2 Books/s.
+After startup it drained all 301 in 12.71 seconds between observations. During the
+Worker-on Create window, backlog went from 4 to 3 over 18.80 seconds, and reached
+301 born / 301 settled after load. Worker checkout averaged 5.90 ms over 49,750
+borrows in the inner pool interval. Cluster WAL in the two inner Create intervals
+was 61.18 and 117.51 MB, including 46.15 and 67.25 MB of full-page images.
+There were no completed checkpoints or sampled heavyweight blockers in these intervals.
+In the foreground-only SQL interval, 301 deferred-constraint checks used 3.01 seconds
+and generated 16.33 MB of statement WAL. The nested erasure capture ran 2,409 times,
+and the source-record insert ran 4,518 times. Nested query times overlap.
+
+Following all six windows, three independent Book creates returned 201. The first
+matching ordinary/Discovery HTTP observations after acknowledgment were 1,645/1,060 ms
+(Japanese), 767/824 ms (French), and 758/833 ms (English). Those post-load observations
+include the polling interval and full Search response. The run provides no in-load
+dual-visibility percentile, rebuild comparison or 1,000/s mixed qualification.
+
+The returned archive SHA-256 was
+`0355fd25bd0ce47669e4cf5727420b91470068b2902e3e7fd2eb62bb3b36af07`.
