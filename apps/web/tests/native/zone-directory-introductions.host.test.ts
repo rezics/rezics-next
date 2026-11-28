@@ -16,10 +16,49 @@ async function hydrated(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 }
 
+async function openEditor(page: Page, id: string, navigate: () => Promise<unknown>) {
+  const origin = new URL(page.url()).origin;
+  // A new document can display server-rendered fields before the browser renews the Zone owner read.
+  const [read] = await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      const payload = url.searchParams.get('payload');
+      return (
+        url.origin === origin &&
+        url.pathname.startsWith('/_serverFn/') &&
+        response.request().method() === 'GET' &&
+        payload?.includes(JSON.stringify(id)) === true &&
+        payload.includes('"admission"')
+      );
+    }),
+    navigate(),
+  ]);
+  expect(read.ok()).toBe(true);
+  expect(await read.finished()).toBeNull();
+  await hydrated(page);
+}
+
+function editorStatus(page: Page, text: string) {
+  return page.getByRole('status').and(page.getByText(text, { exact: true }));
+}
+
+async function expectDirtyDraft(page: Page) {
+  expect(
+    await editorStatus(page, m.zone_editor_dirty({}, en)).isVisible(),
+    'The visible editor must acknowledge the input as an unsaved draft',
+  ).toBe(true);
+}
+
 async function save(page: Page) {
+  await expectDirtyDraft(page);
+  expect(
+    await page.locator('#zone-introduction-en').isEnabled(),
+    'The current owner draft must allow configuration edits before Save',
+  ).toBe(true);
   const button = page.getByRole('button', { name: m.zone_editor_save({}, en), exact: true });
+  expect(await button.isEnabled(), 'The current dirty draft must have write admission before Save').toBe(true);
   await button.click();
-  await page.getByRole('status').getByText(m.zone_editor_saved({}, en), { exact: true }).waitFor();
+  await editorStatus(page, m.zone_editor_saved({}, en)).waitFor();
   expect(await button.isDisabled()).toBe(true);
 }
 
@@ -41,7 +80,7 @@ nativeTest(
           name: m.zones_owner_configure_named({ title: 'Field Notes' }, en),
           exact: true,
         });
-        await edit.click();
+        await openEditor(page, fixture.publicZoneId, () => edit.click());
         await page.waitForURL((url) => url.pathname === `/en/my/zones/${fixture.publicZoneId}/edit`);
         const introductions = page.locator('#zone-introductions');
         await introductions.getByText(m.zone_editor_introductions({}, en), { exact: true }).waitFor();
@@ -53,12 +92,14 @@ nativeTest(
             .filter({ hasText: m.zone_name_translations({}, en) })
             .click();
         await englishInput.fill(english);
+        await expectDirtyDraft(page);
         await revealTranslations();
         await traditionalInput.fill(traditional);
+        expect(await englishInput.inputValue()).toBe(english);
+        expect(await traditionalInput.inputValue()).toBe(traditional);
         await save(page);
 
-        await page.reload({ waitUntil: 'domcontentloaded' });
-        await hydrated(page);
+        await openEditor(page, fixture.publicZoneId, () => page.reload({ waitUntil: 'domcontentloaded' }));
         await englishInput.waitFor();
         expect(await englishInput.inputValue()).toBe(english);
         await revealTranslations();
@@ -78,8 +119,7 @@ nativeTest(
 
         await englishInput.fill('');
         await save(page);
-        await page.reload({ waitUntil: 'domcontentloaded' });
-        await hydrated(page);
+        await openEditor(page, fixture.publicZoneId, () => page.reload({ waitUntil: 'domcontentloaded' }));
         await englishInput.waitFor();
         expect(await englishInput.inputValue()).toBe('');
         await revealTranslations();
