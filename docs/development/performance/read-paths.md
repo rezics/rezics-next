@@ -958,3 +958,38 @@ physical-reader test also changes the index after opening, verifies that the can
 and checks the receipt against a different START and size. Cold publication remains a separate
 failure on a fresh fixture. A native test waiting five minutes for its first published prefix expired
 before the HTTP withdrawal check. These measurements describe stable published reads on one client.
+
+## Full Home Discovery pages and Subject reaction reads
+
+On the 7,271-Subject fixture, a request for 20 Home cards returned an empty page with
+Discovery still preparing. The same site served populated pages for limits 1 and 5.
+The first 20-card request selected 41 candidates. It charged 41 Access points and 353 dependency
+points against a limit of 344. Adopting its independently opened PIT had already consumed 47
+Source preparation inputs before ranking. The meter had counted those inputs against the global
+limit but omitted them from the preparation denominator. Registering the adoption as preparation
+and reusing its exact recovered cut for the matching query allowed the page to finish. The
+original candidate window, input ceiling, deadline and independent final observation still apply.
+
+The mounted Home adapter had also passed its thread and post Realm Access wrapper to the
+Subject reaction reader. That wrapper forced individual Subject checks at each observation.
+Supplying the configured Subject Access reader enables its cross-home decisions. A caller
+with a restricted Subject reader still goes through that reader. A native test withdrew one of
+two selected cards through moderation after the initial read. The final mounted projection
+returned just the other card.
+
+Both HTTP arms used the corrected PIT adoption and ran with one client. In each pass the client
+requested the first 20 cards and the next 20 twelve times. Every pair had identical complete
+card bodies in the same order. The two pages had disjoint IDs and supplied continuations. Four
+successive five-card pages also matched the first 20-card page. Individual permission checks
+used 263 SQL commands on the first page and 256 on the second. Batched permission checks used
+107 and 100. Each figure includes the rest of the mounted Home request.
+
+| First arm in pair | SQL commands, individual / batched | p95 (ms), individual / batched | Mean application CPU (ms), individual / batched |
+| --- | ---: | ---: | ---: |
+| Individual, 24 pairs | 6,228 / 2,484 | 399.91 / 287.18 | 83.03 / 66.34 |
+| Batched, 24 pairs | 6,228 / 2,484 | 269.85 / 274.59 | 60.44 / 46.74 |
+
+The second pass exceeded the individual arm's p95 by 4.74 ms. Both passes exceeded the 100 ms
+target. In the batched arm, the summed driver times per first and second page averaged 144.8 and
+143.6 ms. Independent whole-query START and FINAL, durable page transitions and PIT succession
+account for most of that time. This comparison covers anonymous Home and the restored publication.

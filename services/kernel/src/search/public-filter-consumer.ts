@@ -2907,11 +2907,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         (servingSubject || (servingDiscovery && work.bootstrap.coveragePublication !== undefined)) &&
         recovered.status === 'begun'
       ) {
-        const moved = m.take(await freshPit.transfer(q, encoded, boundedWork({ ...work, adopted: true })));
+        // The transfer adopts the prepared Source cut before the first ranked candidate.
+        const moved = m.takePreparation(await freshPit.transfer(q, encoded, boundedWork({ ...work, adopted: true })));
         if (!('transferred' in moved) || !moved.transferred) return m.unavailable('source_pending');
         m.cost.frontierWrites += 2;
-        if (servingSubject)
-          page.bookCut = { definition: recovered.bootstrap.definition, covered: recovered.bootstrap.covered };
+        const cut = { definition: recovered.bootstrap.definition, covered: recovered.bootstrap.covered };
+        if (servingSubject) page.bookCut = cut;
+        else page.capturedCut = { ...cut, queried: structuredClone(q) };
         markUnpublishedIndependentPit(q);
         return { status: 'captured', queried: q, repair: job, cost: m.cost };
       }

@@ -723,7 +723,7 @@ export function createNativeFeedPorts(
         try {
           const live = asPlatformActor(actor, liveActor());
           const composition = await prepareFeedSubjectReactions(
-            content,
+            deps,
             live,
             items as Parameters<typeof prepareFeedSubjectReactions>[2],
             deadline,

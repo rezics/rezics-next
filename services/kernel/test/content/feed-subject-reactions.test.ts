@@ -4,6 +4,9 @@ import { AuthenticationError } from '../../src/request/authentication-error.ts';
 import { type Actor } from '../../src/request/access.ts';
 import type { FeedItem } from '../../src/content/feed-contract.ts';
 import { prepareFeedSubjectReactions } from '../../src/content/feed-subject-reactions.ts';
+import { createNativeFeedPorts } from '../../src/content/adapters/feed-native.ts';
+import { composeContentFeed } from '../../src/composition/content.ts';
+import { realmAwareContentAccess } from '../../src/http/kernel.ts';
 import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import counts from '../../src/content/reaction-count-page.sql';
 import identities from '../../src/content/feed-subject-reactions.sql';
@@ -200,12 +203,30 @@ test('mixed-home Subject cards use a fixed number of identity and count queries 
   const world = await createReactionRelayBase();
   try {
     const { dependencies, rows, ids } = await nativeSubjectPage(world, ['One batch key', 'Another batch key']);
+    const anonymous = { kind: 'anonymous' } as const;
+    const feed = createNativeFeedPorts(
+      {
+        ...dependencies,
+        contentAccess: realmAwareContentAccess(dependencies.access),
+        routeKey: world.system.routeKey,
+        deadlineNow: Date.now,
+        workClient: async () => {
+          throw new Error('Unexpected Work read');
+        },
+        viewerPersonalActions: async () => {
+          throw new Error('Unexpected Library read');
+        },
+      },
+      () => anonymous,
+      composeContentFeed(),
+    );
     const trace = observeSql(dependencies.pool);
     try {
       for (const page of [rows.slice(0, 1), rows]) {
         const start = trace.records.length;
-        const read = await prepareFeedSubjectReactions(dependencies, { kind: 'anonymous' }, page, Date.now() + 30_000);
-        expect(await read.finish()).toHaveLength(page.length);
+        const read = await feed.finish.subjectReactions(page, anonymous, Date.now() + 30_000);
+        expect(read.error).toBeUndefined();
+        expect(read.items).toHaveLength(page.length);
         const statements = trace.records.slice(start);
         expect(statements.filter((record) => record.statement === identities.sql)).toHaveLength(3);
         expect(statements.filter((record) => record.statement === counts.sql)).toHaveLength(1);
@@ -232,6 +253,28 @@ test('mixed-home Subject cards use a fixed number of identity and count queries 
       [routeOf(ids[0]!), ids[0]],
     );
     expect((await pending.finish()).map((item) => item.key.id)).toEqual([ids[1]!]);
+
+    const observer = observeSql(dependencies.pool);
+    try {
+      const barrier = observer.hold({ statement: counts.sql }, 'before');
+      const mounted = feed.finish.subjectReactions(rows, anonymous, Date.now() + 30_000);
+      try {
+        await barrier.entered;
+        await world.command(
+          'POST',
+          `/v1/subjects/${ids[1]}:hide`,
+          { reason: 'Withdraw the selected card before the final feed read' },
+          { bearer: world.governance.bearer, expectedStatus: 200 },
+        );
+      } finally {
+        barrier.release();
+      }
+      const final = await mounted;
+      expect(final.error).toBeUndefined();
+      expect(final.items.map((item) => item.key.id)).toEqual([ids[0]!]);
+    } finally {
+      await observer.close();
+    }
   } finally {
     await world.system.close();
   }
