@@ -1,3 +1,4 @@
+import type { Pool, PoolClient } from 'pg';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
 import type {
@@ -118,4 +119,27 @@ export function withPublicFilterCoverageStart<T>(
 
 export function publicFilterCoverageStart(context: PublicFilterConsumerContext): string | null {
   return starts.get(context) ?? null;
+}
+
+const roleClients = new WeakMap<PublicFilterConsumerContext, { pool: Pool; client: PoolClient }>();
+
+/** Only the exact native Source role may join its page's bounded READ COMMITTED transaction. */
+export async function withPublicFilterRoleClient<T>(
+  context: PublicFilterConsumerContext,
+  pool: Pool,
+  client: PoolClient,
+  run: () => Promise<T>,
+): Promise<T> {
+  if (roleClients.has(context)) throw new TypeError('Concurrent native coverage roles');
+  roleClients.set(context, { pool, client });
+  try {
+    return await run();
+  } finally {
+    roleClients.delete(context);
+  }
+}
+
+export function publicFilterRoleClient(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined {
+  const lease = roleClients.get(context);
+  return lease?.pool === pool ? lease.client : undefined;
 }

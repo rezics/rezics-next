@@ -1088,3 +1088,41 @@ the status and body of its 12 leaves. Process CPU includes the in-process HTTP c
 Each arm also exercised a current eligibility boundary at two configured instants and a
 disconnected native client on an early denial. Both existing permission and kernel-clock
 suites passed in both arms. The original-first p95 still exceeded 100 ms.
+
+### Native population transactions on retained pages
+
+A retained Home page used individual synchronous transactions for its plan, opening population
+check, paid reservation, dispatch fence, seal and closing population check. Search now commits
+the plan with START, the paid dispatch decision with its child, and the seal with FINAL. Each
+role still executes its own native SQL. Composed Book batches and external Source owners keep
+their own connection and scheduling contracts.
+
+Both processes used the same restored 7,271-Subject database and physical index. A full native
+schema comparison identified the existing final-prefix guard and the added dispatch function,
+including its owner. Starting a fresh database with the final-prefix migration already
+applied and installing the earlier-numbered dispatch migration through the normal migrator
+kept both versions and passed the native dispatch case. In each order the 80 requests per process alternated a first Home page
+and its actual continuation. All 320 responses had 20 ready cards, distinct IDs within each
+page, disjoint adjacent pages, and a continuation. Paired complete card bodies matched.
+
+| First arm | SQL, separate / grouped | Serving WAL syncs | Serving WAL records | Mean HTTP ms | HTTP p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Separate | 8,200 / 8,440 | 1,000 / 761 | 11,759 / 10,927 | 189.46 / 163.26 | 241.27 / 211.61 |
+| Grouped | 8,202 / 8,440 | 1,000 / 760 | 11,700 / 10,862 | 187.62 / 168.74 | 254.80 / 212.13 |
+
+Separate / grouped WAL bytes were 5,691,769 / 4,431,448 in the first order and
+3,621,669 / 3,878,449 in reverse. WAL sync time fell from 7,251 to 5,952 ms and from 7,961 to
+6,300 ms. Explicit transaction commands increased the SQL count. An earlier 16-request sample
+had higher grouped p95 in both orders. A separate cold candidate attempt returned a preparing
+page before its first native plan. A dependent continuation was unsent when its warm-up caller
+required a cursor. Neither that attempt nor these single-client latency measurements qualify
+the capacity workload.
+
+A native test checked the paid child from an independent session before and after commit for
+a successful dispatch, a retained-only window and a lost work comparison. Replaying each
+reservation left the charge and dispatch state intact. On the HTTP path, PostgreSQL transaction
+IDs matched between plan and START, and between seal and FINAL, with distinct opening and
+closing transactions. Dropping the completed FINAL reply withheld all cards and the cursor on
+both versions. The grouped transaction rolled back the seal, left the original paid page open
+with zero reader leases, and the next request served a complete page. Native custody can retire
+an abandoned open page through its existing recovery path.

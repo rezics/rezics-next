@@ -1500,3 +1500,74 @@ test('the last page revision seals exactly the completed tail and its original r
     await registry.closeObservation(queried, search, context());
   }
 });
+
+test('a committed native page reservation grants one external dispatch only after its original work comparison', async () => {
+  for (const scenario of ['engine', 'retained', 'stale'] as const) {
+    const { queried } = await setup();
+    const lease = await registry.acquire(queried, context(), true);
+    if (lease.status !== 'acquired') throw new Error('Expected an original observation lease');
+    const obs = queried.snapshot.observation;
+    const page = crypto.randomUUID();
+    const execution = crypto.randomUUID();
+    const conn = await pool.connect();
+    const read = () =>
+      pool.query(
+        `SELECT p.charged, e.page_engine_started FROM search.public_filter_execution e
+       JOIN search.public_filter_coverage_page p ON (p.partition_no,p.id)=(e.partition_no,e.page_id)
+       WHERE (e.partition_no,e.observation,e.id)=(7,$1,$2)`,
+        [obs, execution],
+      );
+    try {
+      await conn.query('BEGIN');
+      const deadline = context().deadline;
+      const planned = await conn.query(pageControls.plan(1), [
+        7,
+        obs,
+        page,
+        lease.use.token,
+        Date.now(),
+        deadline,
+        null,
+        0,
+        null,
+        100,
+        '{}',
+      ]);
+      expect(planned.rowCount).toBe(1);
+      await conn.query(
+        "UPDATE search.public_filter_coverage_page SET state='open',revision=revision+1 WHERE partition_no=7 AND id=$1",
+        [page],
+      );
+      const params = [
+        7,
+        page,
+        obs,
+        lease.use.token,
+        Date.now(),
+        execution,
+        null,
+        0,
+        20,
+        '{}',
+        '{}',
+        scenario === 'stale' ? 'other work' : lease.consumerWork,
+        'funded',
+        obs,
+        1,
+        20,
+        scenario !== 'retained',
+      ];
+      const reserved = await conn.query(pageControls.reserve(1), params);
+      expect(reserved.rowCount).toBe(scenario === 'stale' ? 0 : 1);
+      expect((await read()).rowCount).toBe(0);
+      await conn.query('COMMIT');
+      expect((await read()).rows).toEqual([{ charged: 20, page_engine_started: scenario === 'engine' }]);
+      expect((await conn.query(pageControls.reserve(1), params)).rowCount).toBe(0);
+      expect((await read()).rows).toEqual([{ charged: 20, page_engine_started: scenario === 'engine' }]);
+    } finally {
+      await conn.query('ROLLBACK');
+      conn.release();
+      await registry.release(lease.use, context());
+    }
+  }
+});

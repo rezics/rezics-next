@@ -572,27 +572,24 @@ async function readPopulations(
     shared.statements++;
     shared.bytes = Buffer.byteLength(sql) + search.encodedStateByteLength(values);
     dispatched = true;
+    const query = {
+      name: publication
+        ? maintenanceStart
+          ? 'semantic_privacy_publication_final_v3'
+          : 'semantic_privacy_published_page_final_v2'
+        : `semantic_privacy_${discovery ? 'discovery' : 'subjects'}_${role}_v${final ? 5 : 4}`,
+      text: sql,
+      values,
+      query_timeout: Math.max(1, deadline - Date.now()),
+    };
+    const joined = publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool);
+    // READ COMMITTED gives this role its own snapshot after the page control writes.
     const result = await withRequestDeadline(deadline, () =>
-      withBoundedReadConnection(
-        pool,
-        deadline,
-        (client) => {
-          // Each role keeps its own statement on this backend. Every execution still binds
-          // the current clock, observation and native start or final witnesses at a fresh snapshot.
-          const query = {
-            name: publication
-              ? maintenanceStart
-                ? 'semantic_privacy_publication_final_v3'
-                : 'semantic_privacy_published_page_final_v2'
-              : `semantic_privacy_${discovery ? 'discovery' : 'subjects'}_${role}_v${final ? 5 : 4}`,
-            text: sql,
-            values,
-            query_timeout: Math.max(1, deadline - Date.now()),
-          };
-          return client.query<Row>(query);
-        },
-        { isUncertainSettledQueryError: () => true },
-      ),
+      joined
+        ? joined.query<Row>(query)
+        : withBoundedReadConnection(pool, deadline, (client) => client.query<Row>(query), {
+            isUncertainSettledQueryError: () => true,
+          }),
     );
     shared.bytes += search.encodedStateByteLength(result.rows);
     if (!result.rows.length) {

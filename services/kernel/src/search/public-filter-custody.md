@@ -95,6 +95,13 @@ PIT, the physical opener retains the exact claim, observation and locator togeth
 Page reservation records the charged attempt and child even when the observation's work comparison fails.
 Only a successful comparison permits the separate engine dispatch.
 
+For an independent native page in the same database, the plan and population START share one
+bounded READ COMMITTED transaction. The closing seal and population FINAL share another.
+Each population role sees its own statement snapshot. Owner callbacks and physical engine
+checks finish outside these transactions. An engine window reserves its charge and compares
+its original work before fencing its child for dispatch. A failed comparison leaves the paid
+child unarmed. The engine call follows the committed fence.
+
 Discovery persists each consumed prefix before dispatching a refill. For the last window a single
 revision can seal the original completed child and record its consumed prefix. The page must be
 open with the same tail and deadline, a missing prior prefix and no pending child. The transition

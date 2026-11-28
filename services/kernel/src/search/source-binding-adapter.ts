@@ -19,7 +19,7 @@ import {
   readPublicFilterRepairSettlement,
   withPublicFilterRepairAllowance,
 } from './public-filter-custody.ts';
-import { publicFilterCoverageStart } from './public-filter-coverage-page.ts';
+import { publicFilterCoverageStart, publicFilterRoleClient } from './public-filter-coverage-page.ts';
 import { validateSearchAfter } from './query-payload.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
 import { compileText } from './text.ts';
@@ -149,6 +149,7 @@ export function createSearchSourceBindingAdapter(
     encodedStateByteLength: treeByteLength,
     decodeState: decodePublicFilterNativeState,
     coverageStart: publicFilterCoverageStart,
+    coverageRoleClient: publicFilterRoleClient,
     readConsumerCustody: readPublicFilterConsumerCustody,
     readBookRegistrations,
     readGenerationPublicationCustody,

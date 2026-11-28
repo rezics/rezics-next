@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { Access, AccessCheck, Actor, Resource } from '../access/index.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type {
@@ -162,6 +162,7 @@ export type PublicFilterSearchBindingPort = Readonly<{
   encodeState(value: unknown): string;
   encodedStateByteLength(value: unknown): number;
   decodeState<T>(value: string): T;
+  coverageRoleClient?(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined;
   coverageStart(context: PublicFilterConsumerContext): string | null;
   readConsumerCustody(
     pool: Pool,

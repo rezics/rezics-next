@@ -752,6 +752,23 @@ END $$;
 
 
 --
+-- Name: fence_reserved_page(integer, text, text, uuid); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.fence_reserved_page(home integer, obs text, execution_id text, page uuid) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE search.public_filter_execution e SET page_engine_started=true
+    WHERE (e.partition_no,e.observation,e.id,e.page_id)=(home,obs,execution_id,page)
+      AND e.page_status='dispatched' AND e.page_engine_started IS FALSE;
+  RETURN FOUND;
+EXCEPTION WHEN check_violation THEN RETURN false;
+END
+$$;
+
+
+--
 -- Name: group_freshness_checkpoint(); Type: FUNCTION; Schema: search; Owner: -
 --
 

@@ -122,6 +122,7 @@ export const pageControls = {
       bootstrap: 'text',
       next_rounds: 'integer',
       next_charged: 'integer',
+      engine: 'boolean',
     },
     `, locked AS MATERIALIZED (
       SELECT i.* FROM input i JOIN search.public_filter_coverage_page p ON (p.partition_no,p.id)=(i.home,i.page)
@@ -145,26 +146,9 @@ export const pageControls = {
       FROM input i JOIN appended a ON (a.partition_no,a.page_id)=(i.home,i.page)
       WHERE (o.partition_no,o.observation)=(i.home,i.observation) AND o.state='open'
         AND o.consumer_work IS NOT DISTINCT FROM i.previous_work RETURNING o.partition_no,i.page)
-    SELECT p.id,p.rounds,p.charged FROM advanced p JOIN saved s ON (s.partition_no,s.page)=(p.partition_no,p.id)`,
-  ),
-  dispatch: control(
-    {
-      home: 'integer',
-      page: 'uuid',
-      execution: 'text',
-      token: 'uuid',
-      now: 'bigint',
-      observation: 'text',
-      work: 'text',
-    },
-    `, funded AS (
-      UPDATE search.public_filter_coverage_page p SET work=i.work,revision=p.revision+1 FROM input i
-      WHERE (p.partition_no,p.id)=(i.home,i.page) AND p.state='open' AND p.pending=i.execution
-        AND p.observation=i.observation AND p.reference_token=i.token AND p.deadline>i.now
-      RETURNING p.partition_no,p.observation,p.id,p.pending)
-    UPDATE search.public_filter_execution e SET page_engine_started=true FROM funded p
-    WHERE (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.pending)
-      AND e.page_id=p.id AND e.page_status='dispatched' AND e.page_engine_started IS FALSE RETURNING e.page_id AS id`,
+    SELECT p.id,p.rounds,p.charged FROM advanced p JOIN saved s ON (s.partition_no,s.page)=(p.partition_no,p.id)
+      JOIN input i ON (i.home,i.page)=(p.partition_no,p.id)
+    WHERE CASE WHEN i.engine THEN search.fence_reserved_page(p.partition_no,p.observation,p.execution,p.id) ELSE true END`,
   ),
   complete: control(completeColumns, `${completeExecution}) ${advanceTail} RETURNING p.id`),
   completeFirstWindow: control(
@@ -220,7 +204,7 @@ export type ControlPhase = keyof typeof pageControls;
 export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
-    { name: `search_page_${phase}_1_${phase === 'seal' ? 'v2' : 'v1'}`, text: statement(1) },
+    { name: `search_page_${phase}_1_${phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`, text: statement(1) },
   ]),
 ) as Record<ControlPhase, Readonly<{ name: string; text: string }>>;
 

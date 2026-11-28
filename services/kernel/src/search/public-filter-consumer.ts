@@ -33,6 +33,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   installPublicFilterCoveragePage,
   withPublicFilterCoverageStart,
+  withPublicFilterRoleClient,
   type PublicFilterCaptureWitness,
 } from './public-filter-coverage-page.ts';
 import { admitFilter, parseFilter, walkFilter } from '@rezics/filter';
@@ -661,7 +662,8 @@ export async function applyPublicFilterConsumerActions(
 
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { discardConnection, withConnection } from '../database/pool.ts';
+import { hasBookBindingSteps } from '../request/book-binding-steps.ts';
+import { discardConnection, withConnection, withBoundedCommandConnection } from '../database/pool.ts';
 import { withBoundedReadLifetime, type NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type {
@@ -1044,6 +1046,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       query: string | Readonly<{ name: string; text: string }>,
       values: unknown[] | (() => unknown[]) = [],
       countedRows = false,
+      joined?: PoolClient,
     ) => {
       const text = typeof query === 'string' ? query : query.text;
       const parameters = fundSql(text, values);
@@ -1053,13 +1056,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         values: parameters,
         query_timeout: remaining(context),
       };
-      const client = await connect((db) => async (query, values) => {
-        const result = await db.query(query, values);
+      const accountReply = (result: import('pg').QueryResult<T>) => {
         if (!countedRows) cost.rows += result.rows.length;
         cost.bytes += treeByteLength(result.rows, 'value');
         check();
         return result;
-      });
+      };
+      if (joined) return accountReply(await joined.query<T>(request));
+      const client = await connect((db) => async (query, values) => accountReply(await db.query<T>(query, values)));
       try {
         return await client.query<T>(request);
       } finally {
@@ -1397,6 +1401,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     tail: string | null;
     rounds: number;
     charged: number;
+    roleClient?: PoolClient;
     finalPrefix?: { execution: string; consumed: number };
     ownerFinals: (() => Promise<void>)[];
     failed: boolean;
@@ -1434,7 +1439,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     page.m.check();
   }
   async function pageSql<T extends import('pg').QueryResultRow>(
-    page: Pick<Page, 'm'>,
+    page: Pick<Page, 'm' | 'roleClient'>,
     footprint: { points: number; keys: number; writes: number },
     statement: string | Readonly<{ name: string; text: string }>,
     values: () => unknown[],
@@ -1442,7 +1447,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     reservePageWork(page, footprint);
     // The returned row is the same keyed control already reserved above.
     // Keep this true even at the result-side budget check and on lost receipts.
-    return page.m.sql<T>(statement, values, true);
+    return page.m.sql<T>(statement, values, true, page.roleClient);
   }
   function groupControl(
     page: Page,
@@ -1490,6 +1495,36 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (row?.id !== id) throw new ConsumerFailure('observation_lost');
     return row;
   }
+  async function commitPopulationRole(page: Page, run: () => Promise<void>) {
+    if (
+      page.bookPopulation ||
+      page.bookBinding ||
+      hasBookBindingSteps() ||
+      publicFilterSourceOrigin(config.source)?.pool !== config.pool
+    )
+      return run();
+    return withBoundedCommandConnection(
+      config.pool,
+      page.context.deadline,
+      async (client) => {
+        await page.m.sql('BEGIN ISOLATION LEVEL READ COMMITTED', [], true, client);
+        // Reserve the boundary before the first role write. The bounded connection
+        // rolls back or discards the session on loss of the native result.
+        page.m.fundSql('COMMIT', []);
+        page.roleClient = client;
+        try {
+          await withPublicFilterRoleClient(page.context, config.pool, client, run);
+          const result = await client.query('COMMIT');
+          if (result.command !== 'COMMIT') throw new ConsumerFailure('source_pending');
+          page.m.cost.bytes += treeByteLength(result.rows, 'value');
+          page.m.check();
+        } finally {
+          delete page.roleClient;
+        }
+      },
+      { isUncertainSettledQueryError: () => true },
+    );
+  }
   async function beginPage(
     page: Page,
     q: PublicFilterQueriedObservation,
@@ -1511,25 +1546,27 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return;
     }
     const id = randomUUID();
-    await pageControl(page, 'plan', q.snapshot.observation, id, { points: 8, keys: 18, writes: 1 }, () => [
-      locatorHome(q.snapshot.observation),
-      q.snapshot.observation,
-      id,
-      use.token,
-      Date.now(),
-      page.context.deadline,
-      prefix?.execution ?? null,
-      prefix?.consumed ?? 0,
-      previous,
-      ceiling,
-      encodeState(page.m.cost),
-    ]);
-    page.id = id;
-    page.queried = q;
-    page.use = use;
-    const observed = await observe(q, null, undefined, page.m, page.context, page, restoredCursor);
-    if (!observationIsDisclosableFromUnknown(observed)) throw new ConsumerFailure('source_pending');
-    page.start = observed.start;
+    await commitPopulationRole(page, async () => {
+      await pageControl(page, 'plan', q.snapshot.observation, id, { points: 8, keys: 18, writes: 1 }, () => [
+        locatorHome(q.snapshot.observation),
+        q.snapshot.observation,
+        id,
+        use.token,
+        Date.now(),
+        page.context.deadline,
+        prefix?.execution ?? null,
+        prefix?.consumed ?? 0,
+        previous,
+        ceiling,
+        encodeState(page.m.cost),
+      ]);
+      page.id = id;
+      page.queried = q;
+      page.use = use;
+      const observed = await observe(q, null, undefined, page.m, page.context, page, restoredCursor);
+      if (!observationIsDisclosableFromUnknown(observed)) throw new ConsumerFailure('source_pending');
+      page.start = observed.start;
+    });
   }
   async function reservePage(
     page: Page,
@@ -1539,6 +1576,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     size: number,
     work: ConsumerWork,
     previous: string,
+    engine: boolean,
   ) {
     work.rounds = page.rounds + 1;
     work.charged = page.charged + size;
@@ -1548,7 +1586,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       'reserve',
       use.observation,
       page.id!,
-      { points: 9, keys: 23, writes: 3 },
+      engine ? { points: 13, keys: 31, writes: 4 } : { points: 9, keys: 23, writes: 3 },
       () => [
         locatorHome(use.observation),
         page.id,
@@ -1566,27 +1604,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         work.bootstrap.id,
         work.rounds,
         work.charged,
+        engine,
       ],
     );
     if (reserved.rounds === undefined || reserved.charged === undefined) throw new ConsumerFailure('observation_lost');
     page.rounds = reserved.rounds;
     page.charged = reserved.charged;
     return encoded;
-  }
-  async function dispatchPageEngine(page: Page, use: CustodyUse, execution: string) {
-    // Commit the fence and its self-inclusive root reservation before engine I/O.
-    // A lost receipt retains both, even if this process never sends the request.
-    // Funding the root also acquires its lock. The native guard resolves the
-    // root's immutable exact reference in this same statement.
-    await pageControl(page, 'dispatch', use.observation, page.id!, { points: 5, keys: 12, writes: 2 }, () => [
-      locatorHome(use.observation),
-      page.id,
-      execution,
-      use.token,
-      Date.now(),
-      use.observation,
-      encodeState(page.m.cost),
-    ]);
   }
   async function completePage(
     page: Page,
@@ -3644,7 +3668,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const execution = randomUUID();
       let encoded: string;
       if (page) {
-        encoded = await reservePage(page, use, execution, prefix, size, work, loaded.encoded);
+        const engine = q.snapshot.kind === 'pit' && reused.length < size && !previous?.exhausted;
+        encoded = await reservePage(page, use, execution, prefix, size, work, loaded.encoded, engine);
       } else {
         work.rounds++;
         work.charged += size;
@@ -3675,7 +3700,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         exhausted = previous!.exhausted && reused.length <= size;
       } else {
         const tail = reused.at(-1)?.sort ?? after;
-        if (page) await dispatchPageEngine(page, use, execution);
         const result = await nativeBatch(q, plan, size - reused.length, tail, use, m, context, page !== undefined);
         q = result.queried;
         raw = [...reused, ...result.raw];
@@ -4809,24 +4833,26 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           // Last physical/copy check belongs before the CURRENT Source role. No
           // dependent native/owner work is allowed after that role succeeds.
           await physical(page.queried, page.m, context);
-          await pageControl(
-            page,
-            'seal',
-            page.queried.snapshot.observation,
-            page.id,
-            page.finalPrefix ? { points: 3, keys: 6, writes: 1 } : { points: 1, keys: 2, writes: 1 },
-            () => [
-              locatorHome(page.queried!.snapshot.observation),
-              page.id,
-              page.finalPrefix?.execution ?? page.tail,
-              context.deadline,
-              encodeState(page.m.cost),
-              page.finalPrefix?.consumed ?? null,
-            ],
-          );
-          const final = await observe(page.queried, page.start, page.tail, page.m, context, page);
-          if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
-          page.m.check();
+          await commitPopulationRole(page, async () => {
+            await pageControl(
+              page,
+              'seal',
+              page.queried!.snapshot.observation,
+              page.id!,
+              page.finalPrefix ? { points: 3, keys: 6, writes: 1 } : { points: 1, keys: 2, writes: 1 },
+              () => [
+                locatorHome(page.queried!.snapshot.observation),
+                page.id!,
+                page.finalPrefix?.execution ?? page.tail,
+                context.deadline,
+                encodeState(page.m.cost),
+                page.finalPrefix?.consumed ?? null,
+              ],
+            );
+            const final = await observe(page.queried!, page.start, page.tail!, page.m, context, page);
+            if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
+            page.m.check();
+          });
           page.finished = true;
         }),
       closeExhausted() {
