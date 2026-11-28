@@ -31,8 +31,14 @@ PGUSER=rezics PGDATABASE=rezics KERNEL_DATABASE_CONTAINER="$REFERENCE_CONTAINER"
   bun scripts/performance/kernel-fixture-receipt.ts > .temp/performance/reference-schema.json
 PGUSER=rezics PGDATABASE=rezics KERNEL_DATABASE_CONTAINER="$RESTORED_CONTAINER" \
   bun scripts/performance/kernel-fixture-receipt.ts --expect .temp/performance/reference-schema.json \
-    --subject-target "$SERVING_SUBJECT_TARGET"
+    --subject-target "$SERVING_SUBJECT_TARGET" \
+    --subject-route-digest "$SERVING_ROUTE_SHA256"
 ```
+
+Set `SERVING_ROUTE_SHA256` to SHA-256 of the decoded 32-byte routing key used by the measured Kernel.
+The verifier joins the published target to its exact Source configuration. A cross-host copy can have the
+same schema, alias and indexed documents while the serving process belongs to another routing domain.
+A publication receipt also pins that fingerprint when checking a later target against the receipt.
 
 Store the private fixture JSON with mode 0600. Its shape is `{"accounts":[{"id":"…","bearer":"…"}],"subjects":[{"id":"…","text":"…"}]}`. Give each account its own ID and a bearer valid throughout setup and the measured window. Keep production rate budgets enabled and size the actor population for the offered write and search rates.
 
