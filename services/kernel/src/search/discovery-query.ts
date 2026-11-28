@@ -1,9 +1,5 @@
 import type { DiscoveryEngineResult, DiscoveryRegistry, DiscoveryUnionKey } from './discovery.ts';
-import {
-  parseDiscoveryHitIdentity,
-  validateDiscoveryDocumentFormat,
-  type DiscoveryDocumentValue,
-} from './discovery-documents.ts';
+import { parseDiscoveryHit, type DiscoveryDocumentValue } from './discovery-documents.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import type { SearchSortValue } from './cursor.ts';
@@ -113,8 +109,7 @@ export function readDiscoveryCandidates(
   const evidencePageOver = evidenceBytes !== undefined && evidenceBytes > MATCH_EVIDENCE_LIMITS.enginePageBytes;
   let previous = plan.after;
   return body.hits.hits.map((hit: unknown, index: number) => {
-    const key = parseDiscoveryHitIdentity(registry, hit);
-    const document = validateDiscoveryDocumentFormat(registry, record(hit) ? hit._source : undefined);
+    const { key, document } = parseDiscoveryHit(registry, hit);
     if (
       !record(hit) ||
       hit._index !== physicalTarget ||

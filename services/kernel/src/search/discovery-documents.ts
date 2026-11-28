@@ -585,7 +585,7 @@ function validateRegisteredDiscoveryDocument(registry: DiscoveryRegistry, value:
 }
 
 /** Typed parser for native mixed hits, including the local second-scope seam. */
-export function parseDiscoveryHitKey(registry: DiscoveryRegistry, hit: unknown): DiscoveryDocumentKey {
+export function parseDiscoveryHit(registry: DiscoveryRegistry, hit: unknown) {
   try {
     if (!record(hit) || typeof hit._id !== 'string') throw new TypeError('Missing discovery hit identity');
     const key = parseDiscoveryDocumentKey(registry, hit._id);
@@ -597,10 +597,14 @@ export function parseDiscoveryHitKey(registry: DiscoveryRegistry, hit: unknown):
       document.route !== key.route
     )
       throw new TypeError('Discovery hit identity disagrees with its document');
-    return key;
+    return { key, document };
   } catch {
     throw new SearchUnavailableError('OpenSearch discovery identity is missing or malformed');
   }
+}
+
+export function parseDiscoveryHitKey(registry: DiscoveryRegistry, hit: unknown): DiscoveryDocumentKey {
+  return parseDiscoveryHit(registry, hit).key;
 }
 
 /** Additive parser for native mixed hits. This never changes the UUID-only Subject receipt/parser contract. */

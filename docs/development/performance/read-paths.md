@@ -901,3 +901,19 @@ evidence and continuation presence. Forward p95 was 107.15/84.44 ms for the
 previous/bounded matcher. Reverse p95 was 80.00/80.38 ms. Both issued 10,506
 PostgreSQL commands in each pass. These runs establish a memory bound and
 response compatibility. They do not establish an increase in mixed throughput.
+
+### Decoding each native ranked hit once
+
+The Discovery reader checks each physical hit's document against its registered owner format and
+matches its owner, kind, ID and route to the encoded hit identity. The candidate reader now uses
+that same validated document for ranking evidence. It previously validated the full document a
+second time to retrieve it. The position, sort tuple, physical target, duplicate detection,
+match evidence and subsequent current authorization checks still run for each input.
+
+On a frozen 7,271-Subject index, a single HTTP client searched 72 original titles in forward
+and reverse order. Both passes matched the independent ranking and agreed on every returned
+hit body and continuation presence. In the forward comparison p95 went from 98.90 to 87.56 ms
+and mean application CPU from 33.14 to 31.44 ms per request. With the candidate first and
+the titles reversed, p95 went from 86.96 to 79.59 ms and mean application CPU from 33.30 to
+32.26 ms. Each arm issued 10,506 PostgreSQL commands per pass. These samples cover the
+anonymous Discovery route with one caller.
