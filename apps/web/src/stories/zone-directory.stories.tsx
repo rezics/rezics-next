@@ -1,8 +1,12 @@
 import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { holdZoneDirectoryStoryRead, prepareZoneDirectoryStory } from '../kernel/fake/zone-directory';
-import { editions } from '../kernel/fake/zone-static-editions';
+import {
+  holdZoneDirectoryStoryRead,
+  prepareZoneDirectoryStory,
+  sparseZoneDirectoryPath,
+} from '../kernel/fake/zone-directory';
+import { editions, staticEditionSections } from '../kernel/fake/zone-static-editions';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from './page';
@@ -40,9 +44,34 @@ export const Directory: Story = {
       'href',
       `/${locale}/zones/${editions.book.id}/guide`,
     );
+    for (const edition of [editions.book, editions.game]) {
+      const name = pickZoneName({ labels: edition.name, primaryLanguage: 'en' }, locale);
+      const card = within(list).getByRole('article', { name: name.text });
+      const sections = within(card).getByRole('list', { name: m.zone_directory_sections() });
+      expect(within(sections).getAllByRole('link')).toHaveLength(2);
+      for (const { route, title } of staticEditionSections(edition)) {
+        const label = pickZoneName({ labels: title, primaryLanguage: 'en' }, locale);
+        expect(within(sections).getByRole('link', { name: label.text })).toHaveAttribute(
+          'href',
+          `/${locale}/zones/${edition.id}/${route}`,
+        );
+      }
+    }
+  },
+};
+
+export const WithoutIntroductionOrSections: Story = {
+  render: () => (
+    <PageStory visitor="Signed Out" path={sparseZoneDirectoryPath} prepareFixture={prepareZoneDirectoryStory} />
+  ),
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const canvas = within(canvasElement);
+    const locale = getLocale();
     const visualNovel = pickZoneName({ labels: editions.visualNovel.name, primaryLanguage: 'en' }, locale);
-    const noIntro = within(list).getByRole('article', { name: visualNovel.text });
+    const noIntro = await canvas.findByRole('article', { name: visualNovel.text });
     expect(noIntro.querySelector('[data-slot="card-description"]')).toBeNull();
+    expect(within(noIntro).queryByRole('list', { name: m.zone_directory_sections() })).toBeNull();
     expect(within(noIntro).getByRole('link', { name: `${m.zone_directory_open()} ${visualNovel.text}` })).toBeVisible();
   },
 };
