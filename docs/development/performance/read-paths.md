@@ -819,3 +819,34 @@ found the active published job and Source, but the database returned zero rows
 for the sealed parent coverage lookup, even though its adopted bootstrap recorded
 4,096 enrolled homes and 4,096 account homes. An available physical index alone
 does not qualify the public search result.
+
+### Reading ordinary text candidates across Subject homes
+
+One ordinary eight-hit text page opened 100 repeatable-read transactions. Each
+disclosure visit read Subjects separately by their home even when it needed
+only current catalogue terms. The native multi-home reader already supports
+terms for arbitrary Subject kinds. The ordinary text caller now uses it when
+eligible. Each disclosure pass retains its own snapshot, release, route,
+security and fence checks. A richer property projection, relation predicate,
+prepared scope or rating continues through its own reader.
+
+On the same 7,271-Subject restore, all 144 pairs of original-title responses
+matched the independent physical order and each other's complete Subjects,
+match evidence, kind values and counts, freshness state and cursor presence.
+Each arm used a fresh process per pass. The eight-hit request fell from 754 to
+100 SQL commands and from 100 to eight repeatable-read transactions. A
+three-hit request fell from 167 to 100 commands.
+
+| Input order | Previous p50 / p95 ms | Candidate p50 / p95 ms | Previous / candidate within 100 ms | Previous / candidate SQL commands |
+| --- | ---: | ---: | ---: | ---: |
+| Reverse | 48.46 / 87.50 | 51.97 / 70.86 | 70 / 71 of 72 | 7,828 / 6,525 |
+| Forward | 45.57 / 90.35 | 42.67 / 64.21 | 69 / 71 of 72 | 7,828 / 6,525 |
+
+A fresh restore resolved the serving physical alias, verified the live Subject
+publication and drained its two outstanding events with the ordinary native
+consumer. All 72 pages passed, with p95 of 76.11 ms and one request above
+100 ms. Committing a takedown between the ranked read and disclosure withheld
+the affected Subject on the in-flight and following requests. Both returned
+503. The matched-source engine and current-disclosure suites passed 80
+assertions. These measurements use one client and the ordinary Subject result
+representation.

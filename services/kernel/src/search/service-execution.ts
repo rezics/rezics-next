@@ -1412,7 +1412,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         sourcePositions.clear();
         const { passed, relationRejected } = await sourceRequest(() =>
           disclosure.checkHits(disclosureSource, hits, clauses, {
-            ...((rankTypes || hasPublicBookSearchShape(request) || (!text && admitted && 'type' in admitted)) &&
+            ...((rankTypes || text || (admitted && 'type' in admitted)) &&
             !hitOptions.properties &&
             !preparedScope &&
             !rating
