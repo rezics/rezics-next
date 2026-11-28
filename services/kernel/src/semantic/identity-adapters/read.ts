@@ -4,6 +4,7 @@ export {
   readIdentityBasis,
   readIdentityHome,
   readIdentityMappings,
+  observeIdentityMappingsForRecheck,
   readIdentityMapping,
   readIdentityRatingEvidenceInTransaction,
   readIdentityRatingReview,

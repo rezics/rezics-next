@@ -16,7 +16,7 @@ import {
 } from '../rating/register.ts';
 import { STANDARD_QUESTION_ID, VOTE_SCOPE } from '../rating/votes.ts';
 import type { IdentityMapping } from '../semantic/identity-epoch-contract.ts';
-import { readIdentityMappings } from '../semantic/identity-adapters/read.ts';
+import { observeIdentityMappingsForRecheck, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
 import viewerEntries from './viewer-facts-entries.sql';
 import type { ViewerFact, ViewerFactInput, ViewerFactsPage, ViewerQuestion, ViewerVoteFact } from './contract/index.ts';
 export type {
@@ -40,7 +40,7 @@ export {
 } from './viewer-facts-schema.ts';
 export const VIEWER_FACTS_SCOPE = 'library_entry:read';
 
-type Dependencies = { pool: Pool; access: Access };
+type Dependencies = { pool: Pool; access: Access; coLocatedHomes?: true };
 type MappingRecord = Readonly<{ subjectId: string; mapping: IdentityMapping }>;
 export type PreparedViewerFacts = Readonly<{
   accountId: string;
@@ -64,6 +64,7 @@ type NativeStage = {
   readStarted?: boolean;
 };
 const nativeStages = new WeakMap<PreparedViewerFacts, NativeStage>();
+const mappingVisits = new WeakMap<PreparedViewerFacts, { pool: Pool; basis: string | null }>();
 const entryReadStages = new WeakMap<PreparedViewerFacts, EntryReadStage>();
 
 const readOptions = {
@@ -178,7 +179,23 @@ async function currentAccount(client: Pick<PoolClient, 'query'>, actor: AccountA
 }
 
 /** Capture bounded Content identity and question meaning before the consumer checks out its read client. */
-export async function prepareViewerFacts(
+export function prepareViewerFacts(
+  dependencies: Dependencies,
+  actor: Actor,
+  inputRows: readonly ViewerFactInput[],
+  questionId: string,
+  deadline: number,
+): Promise<PreparedViewerFacts> {
+  return prepareFacts(false, dependencies, actor, inputRows, questionId, deadline);
+}
+
+/** A co-located consumer must finish the independent native mapping visit before publishing its private page. */
+export function prepareViewerFactsForRecheck(...args: Parameters<typeof prepareViewerFacts>) {
+  return prepareFacts(true, ...args);
+}
+
+async function prepareFacts(
+  recheckMapping: boolean,
   dependencies: Dependencies,
   actor: Actor,
   inputRows: readonly ViewerFactInput[],
@@ -190,11 +207,15 @@ export async function prepareViewerFacts(
   const canReadEntries = actor.scopes.includes(VIEWER_FACTS_SCOPE) || actor.scopes.includes('library_entry:list');
   const canReadVotes = actor.scopes.includes(VOTE_SCOPE);
   const originals = [...new Set(rows.map((row) => row.subjectId))];
-  const [mappings, question] = await Promise.all([
-    withRequestDeadline(deadline, () => readIdentityMappings(dependencies.pool, originals)),
+  const paired = recheckMapping && dependencies.coLocatedHomes;
+  const [observation, question] = await Promise.all([
+    withRequestDeadline(deadline, async () => {
+      if (paired) return observeIdentityMappingsForRecheck(dependencies.pool, originals);
+      return { basis: null, mappings: await readIdentityMappings(dependencies.pool, originals) };
+    }),
     canReadVotes ? readVisibleRatingQuestion(dependencies, actor, questionId, deadline, false) : Promise.resolve(null),
   ]);
-  const records = originals.map((subjectId, index) => ({ subjectId, mapping: mappings[index]! }));
+  const records = originals.map((subjectId, index) => ({ subjectId, mapping: observation.mappings[index]! }));
   const prepared = Object.freeze({
     accountId: actor.accountId,
     actorIdentity: actorIdentity(actor),
@@ -205,6 +226,7 @@ export async function prepareViewerFacts(
     canReadEntries,
     canReadVotes,
   });
+  if (paired) mappingVisits.set(prepared, { pool: dependencies.pool, basis: observation.basis });
   if (canReadVotes && questionId === STANDARD_QUESTION_ID && question) {
     const reader = createOwnCountedVoteReader(dependencies);
     const request = Object.freeze({ actor, targetIds: Object.freeze(originals) });
@@ -361,7 +383,14 @@ export async function viewerFactsCurrent(
   }
 
   const originals = prepared.mappings.map(({ subjectId }) => subjectId);
-  const mappings = await withRequestDeadline(deadline, () => readIdentityMappings(dependencies.pool, originals));
+  const visit = mappingVisits.get(prepared);
+  if (visit && (!dependencies.coLocatedHomes || dependencies.pool !== visit.pool)) return false;
+  const observed = await withRequestDeadline(deadline, async () => {
+    if (visit) return observeIdentityMappingsForRecheck(visit.pool, originals);
+    return { basis: null, mappings: await readIdentityMappings(dependencies.pool, originals) };
+  });
+  if (visit && visit.basis !== observed.basis) return false;
+  const mappings = observed.mappings;
   if (
     mappings.length !== prepared.mappings.length ||
     mappings.some(

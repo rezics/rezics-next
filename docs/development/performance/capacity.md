@@ -793,3 +793,25 @@ p95 192/139 ms. Discovery had median 136/134 ms and p95 203/181 ms. In the follo
 Worker-on phase those ordinary p95s were 205/158 ms and Discovery p95s were 157/197 ms.
 Each raw input, including punctuation, kept its original expectations. Percentiles here
 use linear interpolation over each 72-request cohort.
+
+#### Identity mapping for signed Discovery pages
+
+Discovery resolves original and canonical Subject IDs for private viewer facts before assembling
+the page. For co-located homes it now reads the complete set of mapping and home evidence once
+at preparation and once at the independent currentness check before publication. Both visits
+must agree on the native evidence, individual mappings, actor and pool. The public query still
+has its own FINAL. Callers without the co-located contract retain their routed reads.
+
+Two Kernels alternated 12 original titles twice on one published generation with 7,271 Subjects
+and one signed reader. All 24 pairs returned 200 with identical ordered hits, private facts,
+follow state, counts, freshness and continuation presence. Both arms separately passed the rank
+reference, current evidence for the expected hit and timestamp validity. PostgreSQL client
+commands fell from 4,943 to 4,379, and pool borrows fell from 1,521 to 1,333. An 11-hit page used
+110/68 borrows. The seven single-hit titles still used 53 each after warmup. Across the
+second pass of 12 titles, mean HTTP time was 99.0/87.9 ms and interpolated p95 was
+154.5/115.3 ms. These are serial signed reads with the indexing worker stopped.
+
+On a separate native database, a signed library reader received the original private entry
+on both occurrences of a duplicate Subject, plus the expected absent entries. The independent
+check accepted unchanged state, rejected a caller missing the original co-location guarantee
+and rejected a real committed Subject merge between assembly and publication.

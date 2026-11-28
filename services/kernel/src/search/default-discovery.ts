@@ -13,7 +13,7 @@ import { createWorkClient } from '../work/client.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
 import {
-  prepareViewerFacts,
+  prepareViewerFactsForRecheck,
   readViewerFacts,
   viewerFactsCurrent,
   type ViewerFactInput,
@@ -169,8 +169,8 @@ async function enrichDiscoveryPage(
   if (context.actor.kind === 'account' && principal === `account:${context.actor.accountId}`) {
     viewerActor = context.actor;
     try {
-      prepared = await prepareViewerFacts(
-        { pool: config.pool, access: config.access },
+      prepared = await prepareViewerFactsForRecheck(
+        { pool: config.pool, access: config.access, coLocatedHomes: true },
         viewerActor,
         subjects.map((hit) => ({ rowKey: viewerRowKey(hit), subjectId: hit.key.id }) satisfies ViewerFactInput),
         STANDARD_QUESTION_ID,
@@ -678,7 +678,7 @@ export function createDefaultDiscoverySearch(
           const viewerCurrent =
             !enriched.viewer ||
             (await viewerFactsCurrent(
-              { pool: config.pool, access: config.access },
+              { pool: config.pool, access: config.access, coLocatedHomes: true },
               enriched.viewer.actor,
               enriched.viewer.prepared,
               context.deadline,

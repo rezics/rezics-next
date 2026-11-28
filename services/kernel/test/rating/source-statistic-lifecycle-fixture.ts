@@ -142,6 +142,7 @@ export async function createSourceStatisticLifecycleFixture(
       actorId: accountId,
       bearer: fullBearer,
       readerBearer,
+      bearerForScopes: issue,
       nativeFigures,
       get access() {
         return access;

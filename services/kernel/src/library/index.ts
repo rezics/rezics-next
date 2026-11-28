@@ -2,6 +2,7 @@
 export type { FollowDiscovery } from './follow-discovery.ts';
 export {
   prepareViewerFacts,
+  prepareViewerFactsForRecheck,
   readViewerFacts,
   readViewerFactsPage,
   viewerFactsCurrent,
