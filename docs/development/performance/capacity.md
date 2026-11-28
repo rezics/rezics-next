@@ -351,3 +351,84 @@ reverse median/p95 were 83.67/111.78 and 72.60/90.78 ms. PostgreSQL command
 counts were 10,506 and 10,503, with zero client-backend WAL fsyncs on both passes.
 Six additional shapes matched all twelve expected first and continuation pages,
 including empty and exhausted results. These are sequential reader observations.
+
+### Mixed reads and writes after schema qualification
+
+On registered A, Kernel `bab799855fc` restored 7,271 Subjects, the serving physical
+indices and the ordinary worker. The 852 source migrations and prepared DDL matched
+after reverting 51 extra migrations in the disposable registered restore. Both
+72-title passes matched the independent order and expected evidence, and both
+72-Detail passes matched the full public bodies before load. The 20-second window
+scheduled and dispatched all 3,001 arrivals at 150/s.
+
+| Route | Offered | Correct in window | Correct/s | Successful p95 (ms) | Correct within 100 ms | Late success |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full Detail | 2,251 | 1,317 | 65.85 | 914 | 0 | 44 |
+| Discovery Search | 450 | 152 | 7.60 | 1,853.55 | 0 | 12 |
+| Book creation | 300 | 84 | 4.20 | 1,632.15 | 0 | 8 |
+
+The run returned 1,383 HTTP 503s and one HTTP 409. No response contained a wrong
+result. PostgreSQL retained 92 unique load Books. Normal admissions averaged 131.84 ms
+of wait and 138.59 ms of hold, with 31.29 of 32 permits occupied. Foreground
+PostgreSQL checkout averaged 0.071 ms and hold averaged 31.41 ms. Worker checkout
+averaged 1.10 ms and hold averaged 5.59 ms. At two observations 16.92 seconds apart,
+the active generation moved from 2/2 to 73/74 settled/born. After drain it reached
+94/94 including probes. The in-load public visibility probe timed out at 30 seconds.
+
+For three subsequent independent Book creations, the create responses took 110, 108
+and 100 ms. Discovery returned the new Books with current evidence 739, 734 and 689 ms
+after the respective acknowledgements. Ordinary Subject text search with a Book
+type filter returned `503 index_not_ready` throughout all three 30-second probes.
+The physical observations found the new IDs in both the serving Subject and Discovery
+indices. The public read path remained unavailable even after physical indexing.
+
+In the SQL statistics interval surrounding the scored window and its drain, 129
+grouped enrollment calls generated 132,886,241 WAL bytes. Table counters advanced
+by 1,886 new home receipts and 18,860 new compiler-key memberships. Two bootstrap
+rows were inserted. The retained shadow bootstrap had already enrolled all 4,096
+homes at the opening. The grouped operation pins each fresh home under native
+writer locks and creates a membership for each compiler key. The receipt counts
+measure setup of registrations, and do not establish a per-Book WAL charge. The
+foreground Discovery population statement used 3,673 ms across 343 calls. Statement
+counters and sampled cluster WAL cover different intervals.
+
+The next registered A restore ran `0bd75fe0fd9` with the same qualified schema,
+physical inputs, 32 normal permits, pools, worker, durability, mix and 20-second
+window. All 3,001 requests were dispatched. Both 72-title passes and both full
+Detail preflight passes matched. The route results were:
+
+| Route | Correct in window | Correct/s | Successful p95 (ms) | Correct within 100 ms | Late success |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full Detail | 1,474 | 73.70 | 781.90 | 2 | 49 |
+| Discovery Search | 194 | 9.70 | 1,689.70 | 0 | 13 |
+| Book creation | 110 | 5.50 | 1,451.45 | 0 | 4 |
+
+This single matched pair moved total correct throughput from 77.65 to 88.90/s.
+The candidate recorded 1,157 HTTP 503s, zero wrong results or conflicts and 66
+late successes. PostgreSQL retained 114 unique load Books. Normal admission wait
+averaged 116.72 ms and hold averaged 123.24 ms, with 30.73 permits occupied.
+Foreground checkout/hold averaged 0.035/27.03 ms and worker checkout/hold averaged
+2.49/5.87 ms. The active generation went from 2/2 to 94/94 settled/born over
+17.24 sampled seconds, and reached 116/116 after drain. The in-load visibility
+probe still timed out at 30 seconds. Discovery found the three post-load Books at
+647, 673 and 653 ms after their acknowledgements. All three ordinary Subject
+probes still exhausted their 30-second windows with `index_not_ready`.
+
+Across 17.31 sampled seconds inside this load window, the same 37 HTTP backends
+among 45 observed generated 50,256 WAL records and 35,708,987 bytes. The ten worker
+backends present throughout generated 113,650 records and 20,979,875 bytes. The
+observer matched the application name, PID, backend start and statistics reset at
+every sample. No Authority backend was sampled during that interval. Per-backend
+WAL covers those sessions' activity and excludes HTTP backends that came or went.
+The counters cannot identify individual reads or prove the terminal-reader share.
+
+After all capacity and visibility observations, two new Books exercised the
+[full-page boundary check](../../../scripts/performance/discovery-page-boundary.ts).
+With one visible match and a one-hit limit the response contained that key, current
+evidence and `next: null`. The foreground made zero committed row changes across
+21 Search public-filter tables. After the second Book became visible, the same
+first-page request returned the identical first key and a cursor, with 26 retained
+row changes. Its continuation returned just the second Book and EOF, with 16 row
+changes. The two Books each occurred once. This test used anonymous mixed Discovery
+without a count leaf. There is no per-request certified-terminal fraction in the
+mixed samples.

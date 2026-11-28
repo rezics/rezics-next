@@ -132,3 +132,20 @@ the physical Discovery index, raw query and language order as `physicalTarget`, 
 the first two pages in independent rank order. Each key is an array containing owner, kind,
 numeric route and ID. The test holds the first physical PIT opening while an identical request
 completes, then follows both returned cursors and checks their orders.
+
+### Full first page at exhaustion and with eligible lookahead
+
+Run `bun scripts/performance/discovery-page-boundary.ts` after the scored window on
+the disposable registered A capacity stack. The script uses `KERNEL_URL`,
+`DATABASE_URL`, `KERNEL_DATABASE_CONTAINER` and the Book writer in
+`CAPACITY_STATE/actors.json`. The HTTP pool must use the application name
+`capacity-http` and have no other foreground traffic during the check.
+
+The check creates two Books with the same unique title. A wider anonymous read
+checks the published order after each create. It then compares identical one-hit
+requests, the complete first key, the cursor, and the next page's key and EOF.
+Transactionally installed row triggers count committed HTTP changes on Search's
+public-filter tables. The check removes its observation schema and stores the
+counts, HTTP outcomes and Book IDs in `CAPACITY_STATE/full-page.json`. The query
+has no aggregate count. Run count confidence and its final currentness checks on
+their own admitted shapes.

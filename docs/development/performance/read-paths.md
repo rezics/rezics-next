@@ -706,3 +706,24 @@ readers on six shapes and matched all twelve expected pages per reader, includin
 current evidence and continuation presence. An earlier attempt stopped at a page-status
 or length assertion before recording the failing page. That attempt is inconclusive for
 cold readiness.
+
+### Settlement decoding on the current Discovery observation
+
+In the qualified `bab799855fc` mixed run, the native population statement took
+3,673 ms across 343 calls. On the qualified physical restore, five public original
+titles produced the real parameters for the opening, point and closing reads.
+Nested plans for the exact published parent contained seven evaluations of the
+immutable settlement decoder, one in each of seven fence predicates. Adding a
+lateral evaluation boundary inside the exact-scope SQL function kept the original
+predicates, physical joins, access census and independent closing read.
+
+In a single repeatable-read comparison in original/candidate/candidate/original
+order, all 528 checks agreed, including changed physical identity, absent bootstrap
+and absent Subject. Median warm SQL time for the successful opening reads moved
+from 2.003 to 1.666 ms. For the closing reads it moved from 1.924 to 1.578 ms.
+The change was rolled back. Four serial HTTP passes of the 72 original titles in
+the same arm order matched every full hit payload and continuation flag. Forward
+p95 was 96.54/76.24 ms for original/candidate, and reverse p95 was 72.26/72.21 ms
+for candidate/original. Both warm reverse passes issued 10,503 PostgreSQL
+commands. The last pair showed no endpoint p95 improvement, so this experiment
+did not advance to a database migration or another mixed load.
