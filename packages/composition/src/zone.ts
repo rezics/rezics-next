@@ -11,6 +11,8 @@ import { validateComposition } from './validate.ts';
 export const UI_LOCALES = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 export const MAX_ZONE_PAGES = 16;
 export const MAX_ZONE_SCOPE = 16;
+export const MAX_ZONE_INTRODUCTION_LENGTH = 280;
+export const MAX_ZONE_DIRECTORY_SECTIONS = 3;
 
 export type ZoneStarter = {
   labels: Record<(typeof UI_LOCALES)[number], string>;
@@ -23,6 +25,7 @@ export type ZoneLanguage = (typeof UI_LOCALES)[number];
 export type ZoneConfiguration = Omit<ZoneStarter, 'labels'> & {
   labels: Partial<Record<ZoneLanguage, string>>;
   primaryLanguage?: ZoneLanguage;
+  introductions?: Partial<Record<ZoneLanguage, string>>;
 };
 
 /** Legacy order is explicit and independent of object insertion order or interface language. */
@@ -121,7 +124,8 @@ function validateZoneEnvelope(
     const add: Add = (pointer, code) => addViolation(found, pointer, code);
 
     for (const key of Object.keys(value)) {
-      if (!STARTER_KEYS.has(key) && !(saved && key === 'primaryLanguage')) add(join('', key), 'invalid');
+      if (!STARTER_KEYS.has(key) && !(saved && (key === 'primaryLanguage' || key === 'introductions')))
+        add(join('', key), 'invalid');
     }
     for (const key of STARTER_KEYS) {
       if (!Object.hasOwn(value, key)) add(join('', key), 'invalid');
@@ -137,6 +141,17 @@ function validateZoneEnvelope(
     const primary = saved ? value.primaryLanguage : undefined;
     if (primary !== undefined && (typeof primary !== 'string' || !LOCALE_KEYS.has(primary)))
       add('/primaryLanguage', 'invalid');
+    if (saved && Object.hasOwn(value, 'introductions')) {
+      const introductions = value.introductions;
+      if (!isPlainObject(introductions)) add('/introductions', 'invalid');
+      else
+        for (const [locale, text] of Object.entries(introductions)) {
+          const pointer = join('/introductions', locale);
+          if (!LOCALE_KEYS.has(locale) || typeof text !== 'string' || !text.trim()) add(pointer, 'invalid');
+          else if (!PLAIN_TEXT.test(text)) add(pointer, 'unsafe');
+          else if (codePointLength(text) > MAX_ZONE_INTRODUCTION_LENGTH) add(pointer, 'limit');
+        }
+    }
     const labels = value.labels;
     if (!isPlainObject(labels)) {
       add('/labels', 'invalid');

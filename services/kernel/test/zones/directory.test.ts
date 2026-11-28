@@ -21,6 +21,7 @@ async function createRoom(name: string, visibility: 'private' | 'unlisted' | 'pu
     configuration: {
       labels: { en: name, 'zh-Hant': `讀書室 ${name}` },
       primaryLanguage: 'en',
+      introductions: { en: `Read and discuss ${name}.`, 'zh-Hant': `一起閱讀 ${name}。` },
       scope: [],
       pages: [{ route: '', document: page(name) }],
     },
@@ -75,7 +76,7 @@ test('the public directory follows current native Zone disclosure and resumes in
     'operator',
     'POST',
     `/v1/zones/${first.id}:takedown`,
-    { pointers: ['/labels/en', '/primaryLanguage'] },
+    { pointers: ['/labels/en', '/primaryLanguage', '/introductions/en'] },
     fixture.conditional(first.revision),
   );
   expect(redaction.status, JSON.stringify(redaction.body)).toBe(200);
@@ -93,6 +94,8 @@ test('the public directory follows current native Zone disclosure and resumes in
     id: first.id,
     labels: { 'zh-Hant': '讀書室 Copy Desk' },
     primaryLanguage: null,
+    introductions: { 'zh-Hant': '一起閱讀 Copy Desk。' },
+    sections: [],
   });
   for (const { id } of complete.zones) {
     const target = await fixture.read(id);

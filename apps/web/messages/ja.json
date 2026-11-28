@@ -13320,6 +13320,8 @@
   "zone_directory_first_page": "最初のページ",
   "zone_directory_heading": "Zone 一覧",
   "zone_directory_next_page": "次のページ",
+  "zone_directory_open": "Zone を開く",
+  "zone_directory_sections": "セクション",
   "zone_home": "ホーム",
   "zone_lifecycle_delete": "Zone を削除",
   "zone_lifecycle_denied": "許可されていません",

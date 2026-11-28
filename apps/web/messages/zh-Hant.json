@@ -13320,6 +13320,8 @@
   "zone_directory_first_page": "第一頁",
   "zone_directory_heading": "Zone 目錄",
   "zone_directory_next_page": "下一頁",
+  "zone_directory_open": "進入專區",
+  "zone_directory_sections": "分區",
   "zone_home": "首頁",
   "zone_lifecycle_delete": "刪除 Zone",
   "zone_lifecycle_denied": "不允許",

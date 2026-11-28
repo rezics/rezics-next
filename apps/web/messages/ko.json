@@ -13320,6 +13320,8 @@
   "zone_directory_first_page": "첫 페이지",
   "zone_directory_heading": "Zone 디렉터리",
   "zone_directory_next_page": "다음 페이지",
+  "zone_directory_open": "Zone 열기",
+  "zone_directory_sections": "섹션",
   "zone_home": "홈",
   "zone_lifecycle_delete": "Zone 삭제",
   "zone_lifecycle_denied": "허용되지 않음",

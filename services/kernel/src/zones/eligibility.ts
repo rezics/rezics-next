@@ -1,18 +1,10 @@
 import { zoneResourceAccess } from './resource-access-port.ts';
-import { readZoneHead, type ZoneHead, zoneOwnerIsActive } from './resource-store.ts';
+import { readZoneHead, zoneOwnerIsActive } from './resource-store.ts';
 
-/** Separate lifecycle evidence survives all ordinary resource state changes. */
-export function zoneWithheld(row: ZoneHead, pointer: string): boolean {
-  const value = row.withholding;
-  if (value === null || typeof value !== 'object') return false;
-  for (let path = pointer; ; path = path.slice(0, path.lastIndexOf('/'))) {
-    if (Object.hasOwn(value, path)) return true;
-    if (path === '') return false;
-  }
-}
-export function zoneReadable(row: ZoneHead): boolean {
-  return row.state === 'active' && row.configuration !== null && !zoneWithheld(row, '');
-}
+import { zoneReadable } from './resource-projection.ts';
+
+export { zoneReadable, zoneWithheld } from './resource-projection.ts';
+
 /** Prepare outside checkout; current head and public floor are verified on the reader's RR client at native T. */
 export function zoneReadEligibility(resource: { route: number; id: string }) {
   return zoneResourceAccess().createPublicEligibility({

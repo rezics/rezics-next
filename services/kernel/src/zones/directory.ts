@@ -1,37 +1,20 @@
-import { planReads, platformRegistry } from '@rezics/composition';
 import { mintReadTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { ZoneDirectoryPage } from './contract.ts';
 import keys from './directory-keys.sql';
-import { zoneReadable, zoneReadEligibility, zoneWithheld } from './eligibility.ts';
-import { publicDocument, zonePublic, zoneReadTransaction, type ZoneReadDependencies } from './resource-reads.ts';
+import { zoneReadEligibility } from './eligibility.ts';
+import { projectZoneDirectoryEntry } from './directory-entry.ts';
+import { zoneReadTransaction, type ZoneReadDependencies } from './resource-reads.ts';
 import { zoneResourceAccess } from './resource-access-port.ts';
-import { readZoneHead, type ZoneHead } from './resource-store.ts';
+import { readZoneHead } from './resource-store.ts';
 
 export const ZONE_DIRECTORY_PATH = '/v1/zones/directory';
 export const ZONE_DIRECTORY_MAX = 24;
 const ORDER_VERSION = 1;
 const FIRST_KEY = '00000000-0000-0000-0000-000000000000';
 type DirectoryEntry = ZoneDirectoryPage['zones'][number];
-
-function entry(row: ZoneHead): DirectoryEntry | undefined {
-  if (row.visibility !== 'public' || !zoneReadable(row) || !row.configuration || !row.mounts) return;
-  const index = row.configuration.pages.findIndex((page) => page.route === '');
-  if (index < 0 || zoneWithheld(row, `/pages/${index}/route`) || zoneWithheld(row, `/pages/${index}/document`)) return;
-  try {
-    const plan = planReads(platformRegistry, publicDocument(row, index), { subject: null });
-    if (Object.keys(plan.reads).length > 0) return;
-  } catch (error) {
-    // The ordinary page read conceals a document with a covered structural value.
-    if (error instanceof ProblemError && error.code === 'not_found') return;
-    throw error;
-  }
-  const { id, labels, primaryLanguage } = zonePublic(row);
-  if (!Object.values(labels).some((label) => label?.trim())) return;
-  return { id, labels, ...(primaryLanguage === undefined ? {} : { primaryLanguage }) };
-}
 
 /** A bounded public keyset walk. Every delivery uses current anonymous Zone Access at a single native read time. */
 export async function readZoneDirectory(
@@ -87,7 +70,7 @@ export async function readZoneDirectory(
       for (const [index, { route, id }] of considered.entries()) {
         ports.requireDeadline(deadline);
         const row = await readZoneHead(client, route, id);
-        const projected = row && entry(row);
+        const projected = row && projectZoneDirectoryEntry(row);
         if (projected && (await checks[index]!(client, time))) zones.push(projected);
       }
       const last = considered.at(-1);

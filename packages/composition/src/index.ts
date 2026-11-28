@@ -30,6 +30,8 @@ export { validateComposition } from './validate.ts';
 export {
   MAX_ZONE_PAGES,
   MAX_ZONE_SCOPE,
+  MAX_ZONE_INTRODUCTION_LENGTH,
+  MAX_ZONE_DIRECTORY_SECTIONS,
   UI_LOCALES,
   validateZoneStarter,
   validateZoneConfiguration,

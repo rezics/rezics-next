@@ -379,9 +379,20 @@ owner's rows are mutated. Error paths leave no new revision, receipt or event.
 `GET /v1/zones/directory?limit=&cursor=` supplies the public `/zones` Web index. It applies the
 anonymous `zone:read` decision, requires current public visibility and a readable name, and lists
 Zones whose current home document can be opened without a source read. Deleted, unlisted, private
-and withheld homes are excluded. The closed response is `{ zones: [{ id, labels, primaryLanguage? }], next }`.
+and withheld homes are excluded. The closed response is
+`{ zones: [{ id, labels, primaryLanguage?, introductions?, sections }], next }`.
 Label redaction and primary-language omission or withholding follow the native Zone shell. Web uses
 the existing Zone name selection and links directly to the native Zone home.
+
+Owners can save optional `configuration.introductions` in the native create and configure commands.
+It is a sparse map of UI locale keys to nonblank plain text, capped at 280 Unicode code points per
+locale. The directory projects only disclosed values. A takedown of the map or one translation
+removes the covered text. Older configurations remain readable without this field.
+
+The directory can include up to three section links in home-document order. Each comes from a
+top-level `Section` with a readable title and an explicit `moreRoute`. Its destination must appear in
+the public navigation and open without source reads. Only the route and the disclosed localized
+title are returned. A section link adds no source access.
 
 The owner seeks a partial public index in ascending Zone ID order. A page examines at most the
 requested limit of candidates (default 12, maximum 24) plus one lookahead. It may return an empty

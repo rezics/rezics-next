@@ -2,8 +2,14 @@ import type { ZoneDirectoryPage } from '@rezics/client';
 import type { FakeRoute } from '../fake-modules';
 import { editions } from './zone-static-editions';
 
-const entries = Object.values(editions)
-  .map(({ id, name }) => ({ id, labels: name, primaryLanguage: 'en' as const }))
+export const zoneDirectoryFixtureEntries: ZoneDirectoryPage['zones'] = Object.entries(editions)
+  .map(([kind, { id, name, deck, observation, guide }]) => ({
+    id,
+    labels: name,
+    primaryLanguage: 'en' as const,
+    ...(kind === 'visualNovel' ? {} : { introductions: kind === 'game' ? observation : deck }),
+    sections: kind === 'series' ? [] : [{ route: 'guide', title: guide }],
+  }))
   .sort((left, right) => left.id.localeCompare(right.id));
 const continuation = 'static-zone-sample-page-2';
 let active = 0;
@@ -51,7 +57,7 @@ export const routes: FakeRoute[] = [
         read.requested();
         await read.response;
       }
-      const zones = cursor ? entries.slice(4) : entries.slice(0, 4);
+      const zones = cursor ? zoneDirectoryFixtureEntries.slice(4) : zoneDirectoryFixtureEntries.slice(0, 4);
       const page: ZoneDirectoryPage = {
         zones: read ? zones.filter(({ id }) => id !== read.withdrawnId) : zones,
         next: cursor ? null : continuation,

@@ -1,4 +1,4 @@
-import { pickZoneName } from '@rezics/composition/display';
+import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { holdZoneDirectoryStoryRead, prepareZoneDirectoryStory } from '../kernel/fake/zone-directory';
@@ -29,7 +29,21 @@ export const Directory: Story = {
     const heading = m.zone_directory_heading();
     await expect(await canvas.findByRole('heading', { name: heading, level: 1 })).toBeVisible();
     const list = await canvas.findByRole('list', { name: heading });
-    expect(within(list).getAllByRole('link')).toHaveLength(4);
+    expect(within(list).getAllByRole('article')).toHaveLength(4);
+    const locale = getLocale();
+    const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, locale);
+    const bookCard = within(list).getByRole('article', { name: book.text });
+    const intro = pickZoneName({ labels: editions.book.deck, primaryLanguage: 'en' }, locale);
+    expect(within(bookCard).getByText(intro.text)).toBeVisible();
+    const guide = pickZoneName({ labels: editions.book.guide, primaryLanguage: 'en' }, locale);
+    expect(within(bookCard).getByRole('link', { name: guide.text })).toHaveAttribute(
+      'href',
+      `/${locale}/zones/${editions.book.id}/guide`,
+    );
+    const visualNovel = pickZoneName({ labels: editions.visualNovel.name, primaryLanguage: 'en' }, locale);
+    const noIntro = within(list).getByRole('article', { name: visualNovel.text });
+    expect(noIntro.querySelector('[data-slot="card-description"]')).toBeNull();
+    expect(within(noIntro).getByRole('link', { name: `${m.zone_directory_open()} ${visualNovel.text}` })).toBeVisible();
   },
 };
 
@@ -40,13 +54,14 @@ export const ContinueAndOpen: Story = {
     const next = await canvas.findByRole('link', { name: m.zone_directory_next_page() });
     await userEvent.click(next);
     const anime = pickZoneName({ labels: editions.anime.name, primaryLanguage: 'en' }, getLocale());
-    await expect(await canvas.findByRole('link', { name: anime.text })).toBeVisible();
+    await expect(await canvas.findByRole('article', { name: anime.text })).toBeVisible();
     const first = await canvas.findByRole('link', { name: m.zone_directory_first_page() });
     await userEvent.click(first);
     await expect(await canvas.findByRole('link', { name: m.zone_directory_next_page() })).toBeVisible();
     const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, getLocale());
-    const link = await canvas.findByRole('link', { name: book.text });
-    expect(within(link).getByText(book.text)).toHaveAttribute('lang', book.lang);
+    const card = await canvas.findByRole('article', { name: book.text });
+    const link = within(card).getByRole('link', { name: `${m.zone_directory_open()} ${book.text}` });
+    expect(within(card).getByRole('heading', { name: book.text })).toHaveAttribute('lang', book.lang);
     await userEvent.click(link);
     await expect(await canvas.findByRole('heading', { name: book.text, level: 1 })).toBeVisible();
   },
@@ -78,7 +93,8 @@ export const HistoryReturnAfterWithdrawal: Story = {
     const withdrawn = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, locale).text;
 
     const initialList = await canvas.findByRole('list', { name: heading });
-    await userEvent.click(within(initialList).getByRole('link', { name: withdrawn }));
+    const entryLink = `${m.zone_directory_open()} ${withdrawn}`;
+    await userEvent.click(within(initialList).getByRole('link', { name: entryLink }));
     await expect(await canvas.findByRole('heading', { name: withdrawn, level: 1 })).toBeVisible();
     if (!returnPage) throw new Error('The routed Zone directory story did not mount its router.');
     const { router } = returnPage;
@@ -98,12 +114,12 @@ export const HistoryReturnAfterWithdrawal: Story = {
       ]);
       await expect(pending).toBeVisible();
       expect(canvas.queryByRole('list', { name: heading })).toBeNull();
-      expect(canvas.queryByRole('link', { name: withdrawn })).toBeNull();
+      expect(canvas.queryByRole('link', { name: entryLink })).toBeNull();
 
       read.release();
       const currentList = await canvas.findByRole('list', { name: heading });
-      expect(within(currentList).getAllByRole('link')).toHaveLength(3);
-      expect(within(currentList).queryByRole('link', { name: withdrawn })).toBeNull();
+      expect(within(currentList).getAllByRole('article')).toHaveLength(3);
+      expect(within(currentList).queryByRole('link', { name: entryLink })).toBeNull();
     } finally {
       read.dispose();
     }

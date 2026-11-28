@@ -13320,6 +13320,8 @@
   "zone_directory_first_page": "Première page",
   "zone_directory_heading": "Répertoire des Zones",
   "zone_directory_next_page": "Page suivante",
+  "zone_directory_open": "Ouvrir la Zone",
+  "zone_directory_sections": "Rubriques",
   "zone_home": "Accueil",
   "zone_lifecycle_delete": "Supprimer la Zone",
   "zone_lifecycle_denied": "Non autorisé",

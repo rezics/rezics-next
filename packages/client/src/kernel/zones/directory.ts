@@ -4,6 +4,8 @@ export type ZoneDirectoryEntry = {
   id: string;
   labels: ZoneConfiguration['labels'];
   primaryLanguage?: ZoneLanguage | null;
+  introductions?: ZoneConfiguration['introductions'];
+  sections: { route: string; title: string | Record<string, string> }[];
 };
 export type ZoneDirectoryPage = { zones: ZoneDirectoryEntry[]; next: string | null };
 

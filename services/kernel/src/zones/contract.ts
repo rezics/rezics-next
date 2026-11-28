@@ -3,11 +3,14 @@ import {
   APPEARANCE,
   MAX_ZONE_PAGES,
   MAX_ZONE_SCOPE,
+  MAX_ZONE_DIRECTORY_SECTIONS,
+  MAX_ZONE_INTRODUCTION_LENGTH,
   PROFILE_ROUTE_MAX_LENGTH,
   PROFILE_ROUTE_PATTERN,
   UI_LOCALES,
   VIEWS,
   plainText,
+  localizedText,
   type CompositionDocument,
   type ZoneConfiguration,
 } from '@rezics/composition';
@@ -55,6 +58,17 @@ function configurationLabelsSchema() {
 function publicLabelsSchema() {
   return memoizedValue(publicLabelsSchema, () =>
     t.Object(optionalLocaleProperties(UI_LOCALES, safeLabelSchema()), closed),
+  );
+}
+function introductionsSchema() {
+  return memoizedValue(introductionsSchema, () =>
+    t.Object(
+      optionalLocaleProperties(
+        UI_LOCALES,
+        t.Intersect([plainText({ maxLength: MAX_ZONE_INTRODUCTION_LENGTH }), t.String({ minLength: 1 })]),
+      ),
+      closed,
+    ),
   );
 }
 
@@ -168,6 +182,7 @@ function zoneStarterSchema() {
         {
           labels: configurationLabelsSchema(),
           primaryLanguage: t.Optional(literalUnion(UI_LOCALES)),
+          introductions: t.Optional(introductionsSchema()),
           pages: t.Array(t.Object({ route: zoneRouteSchema(), document: compositionDocumentSchema }, closed), {
             minItems: 1,
             maxItems: MAX_ZONE_PAGES,
@@ -241,7 +256,25 @@ export function ZoneListSchema() {
 function ZoneDirectoryEntrySchema() {
   return memoizedValue(ZoneDirectoryEntrySchema, () => {
     const { id, labels, primaryLanguage } = ZonePublicSchema().properties;
-    return t.Object({ id, labels, primaryLanguage }, closed);
+    return t.Object(
+      {
+        id,
+        labels,
+        primaryLanguage,
+        introductions: t.Optional(introductionsSchema()),
+        sections: t.Array(
+          t.Object(
+            {
+              route: zoneRouteSchema(),
+              title: t.Unsafe<string | Record<string, string>>(localizedText({ maxLength: 120 })),
+            },
+            closed,
+          ),
+          { maxItems: MAX_ZONE_DIRECTORY_SECTIONS },
+        ),
+      },
+      closed,
+    );
   });
 }
 export function ZoneDirectorySchema() {
