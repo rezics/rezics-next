@@ -123,6 +123,16 @@ const probeOutcomes = Object.fromEntries(
     new Counter(`index_probe_search_${name}`),
   ]),
 );
+const visibilityFamilies = profile === 'capacity' ? ['subject', 'discovery'] : ['subject'];
+const familyMetrics = Object.fromEntries(
+  visibilityFamilies.map((family) => [
+    family,
+    {
+      observed: new Rate(`index_${family}_visible`),
+      latency: new Trend(`index_${family}_visible_ms`, true),
+    },
+  ]),
+);
 const errors = Object.fromEntries(
   ['transport', '401', '403', '404', '409', '422', '429', '500', '503', 'other_status', 'wrong_result'].map((name) => [
     name,
@@ -233,7 +243,7 @@ function createArgs(account, key) {
   );
 }
 
-function created(response, key) {
+function created(response, key, acknowledgedAt = Date.now()) {
   const item = value(response)?.subject;
   const id =
     response.status === 201 &&
@@ -244,7 +254,7 @@ function created(response, key) {
     response.headers.Location === `/v1/subjects/${item.id}`
       ? item.id
       : null;
-  return { response, id };
+  return { response, id, acknowledgedAt };
 }
 
 function create(account, key) {
@@ -269,89 +279,128 @@ function prepareReplayReceipts() {
   return receipts;
 }
 
-function search(account, subject, limit = timeout, languages) {
-  if (languages) {
-    const response = request(
-      'subject.search',
-      '/v1/subjects:search',
-      'POST',
-      account,
-      { representation: 'discovery-v1', text: subject.text, languages, limit: 20 },
-      undefined,
-      limit,
-    );
-    const hits = value(response)?.hits;
-    const found =
-      response.status === 200 &&
+function searchBody(subject, languages) {
+  if (languages) return { representation: 'discovery-v1', text: subject.text, languages, limit: 20 };
+  return { text: subject.text, filter: { type: { in: ['schema:Book'] } }, languages: ['en'], limit: 10 };
+}
+
+function containsSubject(response, subject, discovery, expectedOrder, requireEvidence) {
+  if (response.status !== 200) return false;
+  const page = value(response);
+  if (discovery) {
+    const hits = page?.hits;
+    return (
       Array.isArray(hits) &&
-      (!rankFixture || matchesPublicSearchOrder(hits, subject.expectedOrder)) &&
+      (!expectedOrder || matchesPublicSearchOrder(hits, expectedOrder)) &&
       hits.some(
         (hit) =>
-          hit?.key?.id === subject.id && hit.key.kind === subject.kind && hasCurrentSubjectEvidence(hit, subject.id),
-      );
-    return { response, found };
+          hit?.key?.owner === 'semantic' &&
+          hit.key.id === subject.id &&
+          hit.key.kind === subject.kind &&
+          hasCurrentSubjectEvidence(hit, subject.id),
+      )
+    );
   }
+  return (
+    Number.isFinite(Date.parse(page?.as_of)) &&
+    Array.isArray(page?.subjects) &&
+    page.subjects.some(
+      (hit) => hit?.id === subject.id && (!requireEvidence || hasCurrentSubjectEvidence(hit, subject.id)),
+    )
+  );
+}
+
+function search(account, subject, limit = timeout, languages) {
   const response = request(
     'subject.search',
     '/v1/subjects:search',
     'POST',
     account,
-    {
-      text: subject.text,
-      filter: { type: { in: ['schema:Book'] } },
-      languages: ['en'],
-      limit: 10,
-    },
+    searchBody(subject, languages),
     undefined,
     limit,
   );
-  const page = value(response);
-  const found =
-    response.status === 200 &&
-    Number.isFinite(Date.parse(page?.as_of)) &&
-    Array.isArray(page?.subjects) &&
-    page.subjects.some((x) => x.id === subject.id);
-  return { response, found };
+  return {
+    response,
+    found: containsSubject(
+      response,
+      subject,
+      Boolean(languages),
+      rankFixture ? subject.expectedOrder : undefined,
+      false,
+    ),
+  };
 }
 
-// Time from the create acknowledgement through the first Search page containing that exact ID.
-function observeIndex(account, book, measured, observationLimit = probeLimit) {
-  const ack = Date.now();
-  const deadline = ack + observationLimit;
+async function observeFamily(family, account, book, ack, deadline, measured) {
+  const discovery = family === 'discovery';
+  const body = searchBody(book, discovery ? ['en'] : undefined);
   let status;
-  do {
+  while (Date.now() < deadline) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
-    const result = search(account, book, Math.min(timeout, remaining));
-    status = result.response.status;
+    const args = requestArgs(
+      'subject.search',
+      '/v1/subjects:search',
+      'POST',
+      account,
+      body,
+      undefined,
+      Math.min(timeout, remaining),
+    );
+    const response = await http.asyncRequest(...args);
+    const receivedAt = Date.now();
+    status = response.status;
+    const found =
+      receivedAt <= deadline && containsSubject(response, book, discovery, undefined, profile === 'capacity');
     if (measured) {
       probeSearches.add(1);
-      const outcome = result.found
+      const outcome = found
         ? 'visible'
         : ({ 0: 'transport', 200: 'missing', 429: 'rate_limited', 503: 'unavailable' }[status] ?? 'other');
       probeOutcomes[outcome].add(1);
     }
-    if (result.found && Date.now() <= deadline) return { ms: Date.now() - ack, status };
-    if (status !== 200 && status !== 503 && status !== 429 && status !== 0) break;
-    sleep(Math.min(250, Math.max(0, deadline - Date.now())) / 1000);
-  } while (Date.now() < deadline);
-  return { ms: null, status };
+    if (found) return { family, ms: receivedAt - ack, status };
+    if (![0, 200, 429, 503].includes(status)) break;
+    const delay = Math.min(250, deadline - Date.now());
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  return { family, ms: null, status };
 }
 
-export function setup() {
+async function observeIndex(account, book, ack, measured, limit = probeLimit) {
+  const observations = await Promise.all(
+    visibilityFamilies.map((family) => observeFamily(family, account, book, ack, ack + limit, measured)),
+  );
+  if (measured)
+    for (const { family, ms } of observations) {
+      familyMetrics[family].observed.add(ms !== null);
+      if (ms !== null) familyMetrics[family].latency.add(ms);
+    }
+  const ms = observations.every((row) => row.ms !== null) ? Math.max(...observations.map((row) => row.ms)) : null;
+  return { ms, observations };
+}
+
+export async function setup() {
   const receipts = mixCounts.replay ? prepareReplayReceipts() : [];
   const run = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   const key = `q${run}seed`;
-  const { id, response } = create(accounts[0], key);
+  const { id, response, acknowledgedAt } = create(accounts[0], key);
   if (!id)
     throw new Error(
       `Setup subject creation failed (HTTP ${response.status}, ${value(response)?.code ?? 'invalid subject'})`,
     );
-  const result = observeIndex(accounts[0], { id, text: key }, false, setupLimit);
+  const result = await observeIndex(
+    accounts[0],
+    { id, text: key, kind: 'schema:Book' },
+    acknowledgedAt,
+    false,
+    setupLimit,
+  );
   setupVisibility.add(result.ms !== null);
   if (result.ms === null) {
-    const message = `Setup subject never became searchable (last HTTP ${result.status})`;
-    if (!subjects.length) throw new Error(message);
+    const message = `Setup Book visibility failed ${JSON.stringify(result.observations)}`;
+    if (profile === 'capacity' || !subjects.length) throw new Error(message);
     console.error(message);
   }
   return { run, seed: { id, key }, receipts };
@@ -438,13 +487,15 @@ export function mixed({ run, seed, receipts }) {
   }
 }
 
-export function indexVisibility({ run }) {
+export async function indexVisibility({ run }) {
   const i = execution.scenario.iterationInTest;
   const account = accounts[i % accounts.length];
   const key = `q${run}p${i.toString(36)}`;
-  const { id } = create(account, key);
+  const { id, acknowledgedAt } = create(account, key);
   probeCreates.add(id !== null);
-  const sample = id ? observeIndex(account, { id, text: key }, true).ms : null;
+  const sample = id
+    ? (await observeIndex(account, { id, text: key, kind: 'schema:Book' }, acknowledgedAt, true)).ms
+    : null;
   probeOk.add(sample !== null);
   visible.add(sample === null ? 0 : 1);
   if (sample !== null) probeMs.add(sample);
@@ -554,6 +605,19 @@ export function handleSummary({ metrics }) {
       searches: values('index_probe_searches').count ?? 0,
       searchOutcomes: Object.fromEntries(
         Object.keys(probeOutcomes).map((name) => [name, values(`index_probe_search_${name}`).count ?? 0]),
+      ),
+      families: Object.fromEntries(
+        visibilityFamilies.map((family) => {
+          const counts = values(`index_${family}_visible`);
+          return [
+            family,
+            {
+              observed: counts.passes ?? 0,
+              notObservedAfterAck: counts.fails ?? 0,
+              observedLatencyMs: counts.passes ? values(`index_${family}_visible_ms`) : null,
+            },
+          ];
+        }),
       ),
       maxObservationMs: probeLimit,
       pollIntervalMs: 250,

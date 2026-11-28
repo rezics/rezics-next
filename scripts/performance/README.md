@@ -90,6 +90,13 @@ failures and other statuses separately.
 
 In the default extended profile, every 20 scheduled arrivals contain eight public Subject reads, five authenticated unread counts, four authenticated searches, two unique Book creates and one exact receipt replay. Replay returns the original subject ID. Each VU reuses its last successful create. Before its first success it replays the selected actor's setup receipt. Setup creates or replays a stable Book receipt for every actor in batches of four before it checks Search readiness. `MIXED_REPLAY_FALLBACK=shared` sends every such fallback to the first actor's receipt for a hot-key comparison on the same prepared dataset. The report records the selected mode and the number of replay slots that used each receipt source. Failed requests have zero application retries. A separate VU creates a uniquely named Book and observes the time from its acknowledgement through the first Search result containing its exact ID. Probe requests and setup stay outside mixed traffic. `MIXED_FRESHNESS_MS` bounds each observation (default 30,000 ms); `MIXED_TIMEOUT_MS` bounds each HTTP call (default 5,000 ms). For a cold stack, set `MIXED_READY_MS` to a longer setup-only visibility window.
 
+The capacity profile qualifies both public search representations after the same Book acknowledgement.
+Setup must see the new ID with current match evidence in ordinary Subject search and Discovery before
+the arrival window opens. The observation VU polls both independently from one acknowledgement time.
+The report shows visible and timed-out or otherwise unobserved samples for each representation. A joint
+sample succeeds when both return the exact ID with current evidence within the observation deadline.
+Its latency is the later of the two first successful responses. Each Book contributes one joint sample.
+
 The reported successful requests/s count semantically valid responses completed inside the fixed arrival window. The report includes late completions in total successes, along with failure causes, per-operation 503 problem codes, unfinished arrivals, dropped work, per-operation latency and visibility samples. Supply `MIXED_MIN_RPS` for a measured throughput threshold. Keep the report with the server revision, hardware, dataset, durability settings and worker configuration for the run.
 
 ## Database controls
