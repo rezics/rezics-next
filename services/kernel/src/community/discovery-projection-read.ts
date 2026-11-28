@@ -161,9 +161,7 @@ export async function readPublicRealmCards(
             continue;
         }
         const head = heads.find((h) => h.realm_id === id);
-        const revision = revisions.find(
-          (r) => r.realm_id === candidate.realm_id && r.revision_id === head?.head_revision_id,
-        );
+        const revision = revisions.find((r) => r.realm_id === id && r.revision_id === head?.head_revision_id);
         const space = spaces.find((s) => s.space_id === head?.space_id);
         const spaceRevision = spaceRevisions.find((s) => s.revision_id === space?.head_revision_id);
         if (
