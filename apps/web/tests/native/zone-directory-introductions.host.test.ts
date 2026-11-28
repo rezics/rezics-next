@@ -1,16 +1,151 @@
 import { expect } from 'bun:test';
-import type { Page } from 'playwright';
+import { dirname } from 'node:path';
+import type { ZoneDirectoryPage } from '@rezics/client';
+import type { Page, Response as BrowserResponse } from 'playwright';
+import type { ZoneConfigurationResponse } from '../../../../services/kernel/src/zones/contract.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { startAuthStack } from './auth-stack.ts';
 import { nativeTest } from './lifecycle.ts';
 import { createNativeStaticZonesFixture } from './native-static-zones-fixture.ts';
-import { startNativeWebStack } from './stack.ts';
+import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const english = 'Field notes on close reading.';
 const traditional = '用田野筆記練習細讀。';
 const renamed = 'Renamed Field Notes';
+const traditionalName = '田野筆記';
 const en = { locale: 'en' } as const;
-const zhHant = { locale: 'zh-Hant' } as const;
+const directoryPath = '/v1/zones/directory';
+const introductionsAfterRename = { en: english, 'zh-Hant': traditional };
+const retainedIntroduction = { 'zh-Hant': traditional };
+type Introductions = ZoneConfigurationResponse['configuration']['introductions'];
+
+function entryLink(id: string) {
+  return `a[href$="/zones/${id}"]`;
+}
+
+async function readOwnerConfiguration(stack: NativeWebStack, id: string) {
+  const response = await stack.kernel(`/v1/zones/${id}/configuration`, {}, 'alice');
+  expect(response.status, 'Owner configuration HTTP status').toBe(200);
+  return (await response.json()) as ZoneConfigurationResponse;
+}
+
+async function expectNativeDirectory(stack: NativeWebStack, id: string, introductions: Introductions) {
+  const response = await stack.kernel(directoryPath);
+  expect(response.status, 'Anonymous Kernel directory HTTP status').toBe(200);
+  const { zones, next } = (await response.json()) as ZoneDirectoryPage;
+  const entry = zones.find((zone) => zone.id === id);
+  expect(
+    entry,
+    `Public Zone inclusion on the first page (${zones.length} rows, continuation ${Boolean(next)})`,
+  ).toBeDefined();
+  expect(entry?.labels.en, 'English Zone label projected by the Kernel').toBe(renamed);
+  expect(entry?.labels['zh-Hant'], 'Traditional Chinese Zone label projected by the Kernel').toBe(traditionalName);
+  expect(entry?.introductions, 'Localized introduction map projected by the Kernel').toEqual(introductions);
+}
+
+function directoryRequests(stack: NativeWebStack, from: number) {
+  return stack
+    .kernelRequests()
+    .slice(from)
+    .filter(
+      ({ url, method, fixtureRequest }) =>
+        !fixtureRequest && method === 'GET' && new URL(url, stack.kernelOrigin).pathname === directoryPath,
+    );
+}
+
+async function expectAnonymousDirectoryDocument(
+  stack: NativeWebStack,
+  id: string,
+  locale: 'en' | 'zh-Hant',
+  introduction: string | undefined,
+) {
+  const started = stack.kernelRequests().length;
+  const path = `/${locale}/zones`;
+  const response = await stack.request(path);
+  const requests = directoryRequests(stack, started).map(({ responseStatus, authorization }) => ({
+    status: responseStatus,
+    anonymous: authorization === null,
+  }));
+  expect(response.status, `${path} Web status, directory reads ${JSON.stringify(requests)}`).toBe(200);
+  expect(response.headers.get('content-type')).toContain('text/html');
+  expect(requests.length, `${path} performed an actual Kernel directory read`).toBeGreaterThan(0);
+  expect(requests.every(({ status, anonymous }) => status === 200 && anonymous)).toBe(true);
+
+  const { Window } = await import(
+    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+  );
+  const window = new Window({
+    settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
+  });
+  try {
+    window.document.body.innerHTML = await response.text();
+    const directory = window.document.querySelector('[data-slot="zone-directory"]');
+    expect(directory?.querySelector('h1')?.textContent, `${path} directory heading`).toBe(
+      m.zone_directory_heading({}, { locale }),
+    );
+    const card = directory?.querySelector(entryLink(id))?.closest('[role="article"]');
+    expect(card, `${path} card linking to the selected Zone ID`).toBeTruthy();
+    expect(card?.querySelector('h2')?.textContent, `${path} card label`).toBe(
+      locale === 'en' ? renamed : traditionalName,
+    );
+    const description = card?.querySelector('[data-slot="card-description"]');
+    expect(description?.textContent, `${path} card introduction`).toBe(introduction);
+    expect(description?.getAttribute('lang'), `${path} introduction language`).toBe(
+      introduction === undefined ? undefined : locale,
+    );
+  } finally {
+    await window.happyDOM.close();
+  }
+}
+
+async function saveNativeConfiguration(stack: NativeWebStack, current: ZoneConfigurationResponse) {
+  const response = await stack.kernel(
+    `/v1/zones/${current.zone.id}/configuration`,
+    {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        'if-match': `"${current.zone.revision}"`,
+        'idempotency-key': JSON.stringify(crypto.randomUUID()),
+      },
+      body: JSON.stringify({ configuration: current.configuration, mounts: current.mounts }),
+    },
+    'alice',
+  );
+  expect(response.status, 'Owner native configuration save').toBe(200);
+}
+
+nativeTest('anonymous Zone directory projects saved introductions through native HTTP', 600_000, async () => {
+  const stack = await startNativeWebStack();
+  try {
+    const { publicZoneId: id } = await createNativeStaticZonesFixture(stack);
+    const initial = await readOwnerConfiguration(stack, id);
+    expect(initial.zone.visibility).toBe('public');
+    initial.configuration.introductions = introductionsAfterRename;
+    await saveNativeConfiguration(stack, initial);
+
+    const bilingual = await readOwnerConfiguration(stack, id);
+    expect(bilingual.configuration.introductions).toEqual(introductionsAfterRename);
+    bilingual.configuration.labels.en = renamed;
+    bilingual.configuration.primaryLanguage = 'en';
+    await saveNativeConfiguration(stack, bilingual);
+    await expectNativeDirectory(stack, id, introductionsAfterRename);
+    await expectAnonymousDirectoryDocument(stack, id, 'en', english);
+
+    const renamedHead = await readOwnerConfiguration(stack, id);
+    expect(renamedHead.configuration.labels.en).toBe(renamed);
+    renamedHead.configuration.introductions = retainedIntroduction;
+    await saveNativeConfiguration(stack, renamedHead);
+    await expectNativeDirectory(stack, id, retainedIntroduction);
+    await expectAnonymousDirectoryDocument(stack, id, 'en', undefined);
+    await expectAnonymousDirectoryDocument(stack, id, 'zh-Hant', traditional);
+    const final = await readOwnerConfiguration(stack, id);
+    expect(final.zone.visibility).toBe('public');
+    expect(final.configuration.introductions).toEqual(retainedIntroduction);
+  } finally {
+    await stack.stop();
+  }
+});
 
 async function hydrated(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
@@ -44,6 +179,31 @@ async function save(page: Page) {
   await button.click();
   await editorStatus(page, m.zone_editor_saved({}, en)).waitFor();
   expect(await button.isDisabled()).toBe(true);
+}
+
+async function visitDirectory(
+  page: Page,
+  id: string,
+  locale: 'en' | 'zh-Hant',
+  introduction: string | undefined,
+  navigate: () => Promise<BrowserResponse | null>,
+) {
+  const response = await navigate();
+  expect(response?.status(), `${locale} anonymous directory navigation status`).toBe(200);
+  const directory = page.locator('[data-slot="zone-directory"]');
+  await directory.getByRole('heading', { name: m.zone_directory_heading({}, { locale }), level: 1 }).waitFor();
+  const card = directory.getByRole('article').filter({ has: page.locator(entryLink(id)) });
+  await card.waitFor();
+  await card
+    .getByRole('heading', { name: locale === 'en' ? renamed : traditionalName, level: 2, exact: true })
+    .waitFor();
+  const description = card.locator('[data-slot="card-description"]');
+  if (introduction === undefined) {
+    expect(await description.count()).toBe(0);
+  } else {
+    await description.getByText(introduction, { exact: true }).waitFor();
+    expect(await description.getAttribute('lang')).toBe(locale);
+  }
 }
 
 nativeTest(
@@ -96,10 +256,13 @@ nativeTest(
         const anonymous = await auth.context('anonymous');
         const visitor = await anonymous.newPage();
         visitor.setDefaultTimeout(30_000);
-        await visitor.goto(`${stack.web}/en/zones`, { waitUntil: 'domcontentloaded' });
-        const englishCard = visitor.getByRole('article', { name: renamed, exact: true });
-        await englishCard.getByText(english, { exact: true }).waitFor();
-        expect(await englishCard.locator('[data-slot="card-description"]').getAttribute('lang')).toBe('en');
+        const ownerHead = await readOwnerConfiguration(stack, fixture.publicZoneId);
+        expect(ownerHead.configuration.labels.en).toBe(renamed);
+        expect(ownerHead.configuration.introductions).toEqual(introductionsAfterRename);
+        await expectNativeDirectory(stack, fixture.publicZoneId, introductionsAfterRename);
+        await visitDirectory(visitor, fixture.publicZoneId, 'en', english, () =>
+          visitor.goto(`${stack.web}/en/zones`, { waitUntil: 'domcontentloaded' }),
+        );
 
         await englishInput.fill('');
         await save(page);
@@ -109,22 +272,18 @@ nativeTest(
         await revealTranslations();
         expect(await traditionalInput.inputValue()).toBe(traditional);
 
-        await visitor.reload({ waitUntil: 'domcontentloaded' });
-        await englishCard.waitFor();
-        expect(await englishCard.locator('[data-slot="card-description"]').count()).toBe(0);
-        await visitor.goto(`${stack.web}/zh-Hant/zones`, { waitUntil: 'domcontentloaded' });
-        await visitor.getByRole('heading', { name: m.zone_directory_heading({}, zhHant), level: 1 }).waitFor();
-        const traditionalCard = visitor.getByRole('article', { name: '田野筆記', exact: true });
-        await traditionalCard.getByText(traditional, { exact: true }).waitFor();
-        expect(await traditionalCard.locator('[data-slot="card-description"]').getAttribute('lang')).toBe('zh-Hant');
-        expect(await traditionalCard.getByText(english, { exact: true }).count()).toBe(0);
+        await expectNativeDirectory(stack, fixture.publicZoneId, retainedIntroduction);
+        await visitDirectory(visitor, fixture.publicZoneId, 'en', undefined, () =>
+          visitor.reload({ waitUntil: 'domcontentloaded' }),
+        );
+        await visitDirectory(visitor, fixture.publicZoneId, 'zh-Hant', traditional, () =>
+          visitor.goto(`${stack.web}/zh-Hant/zones`, { waitUntil: 'domcontentloaded' }),
+        );
         const metadata = await stack.kernel(`/v1/zones/${fixture.publicZoneId}`);
         expect(metadata.status).toBe(200);
         expect((await metadata.json()).zone.visibility).toBe('public');
-        const retained = await stack.kernel(`/v1/zones/${fixture.publicZoneId}/configuration`, {}, 'alice');
-        expect(retained.status).toBe(200);
-        const savedConfiguration = (await retained.json()).configuration;
-        expect(savedConfiguration.introductions).toEqual({ 'zh-Hant': traditional });
+        const { configuration: savedConfiguration } = await readOwnerConfiguration(stack, fixture.publicZoneId);
+        expect(savedConfiguration.introductions).toEqual(retainedIntroduction);
         expect(savedConfiguration.labels.en).toBe(renamed);
 
         const observed = stack
@@ -143,9 +302,7 @@ nativeTest(
           writes.every(({ authorization, ifMatch, idempotencyKey }) => authorization && ifMatch && idempotencyKey),
         ).toBe(true);
         expect(new Set(writes.map(({ ifMatch }) => ifMatch)).size).toBe(3);
-        const directories = observed.filter(
-          ({ url, method }) => method === 'GET' && new URL(url, stack.web).pathname === '/v1/zones/directory',
-        );
+        const directories = directoryRequests(stack, started);
         expect(directories.length).toBeGreaterThanOrEqual(3);
         expect(
           directories.every(({ responseStatus, authorization }) => responseStatus === 200 && authorization === null),
