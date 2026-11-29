@@ -7875,7 +7875,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                         body: unknown;
                         params: {};
                         query: {
-                            sort: "popular" | "trending";
+                            sort: "all" | "popular" | "trending";
                             cursor?: string;
                             limit?: number;
                         };

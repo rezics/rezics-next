@@ -33,15 +33,19 @@ const config: StorybookConfig = {
     viewportStoryGlobals: true;
   },
   ...(zonesReview ? { typescript: { reactDocgen: false } } : {}),
-  stories: zonesReview ? [
-    '../src/stories/zones*.stories.tsx',
-    '../src/stories/zones/**/*.stories.tsx',
-  ] : [
-    '../src/stories/**/*.stories.tsx',
-    '../src/stories/**/*.mdx',
-    '../src/shell/**/*.stories.tsx',
-    '../../auth/src/stories/**/*.stories.tsx',
-  ],
+  stories: zonesReview
+    ? [
+        '../src/stories/zones*.stories.tsx',
+        '../src/stories/zones/**/*.stories.tsx',
+        '../src/stories/zone-directory.stories.tsx',
+        '../src/stories/realm-directory.stories.tsx',
+      ]
+    : [
+        '../src/stories/**/*.stories.tsx',
+        '../src/stories/**/*.mdx',
+        '../src/shell/**/*.stories.tsx',
+        '../../auth/src/stories/**/*.stories.tsx',
+      ],
   storySorts: [
     {
       method: 'alphabetical',

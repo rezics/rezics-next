@@ -1,5 +1,7 @@
 import type { Pool } from 'pg';
 import { AccessUnavailableError } from '../access/unavailable.ts';
+import { mintReadTime } from '../command/command.ts';
+import { exactRealmPresentationImage, readRealmPresentationImages } from './domain-ports.ts';
 import type { Access, ReadDecisions } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { realmViewerActionResource } from './realm-read.ts';
@@ -7,7 +9,7 @@ import { realmPresentation } from './presentation.ts';
 import { spaceViewerActionResource } from './space-read.ts';
 import { readRealmDiscoveryGate } from './discovery-source.ts';
 import { discoveryDescription } from './contract/index.ts';
-import { type DiscoveryRealm } from './discovery.ts';
+import type { DiscoveryDependencies, DiscoveryRealm } from './discovery.ts';
 import {
   DISCOVERY_PARTITION,
   discoverySnapshot,
@@ -23,6 +25,7 @@ type Head = {
   visibility: string;
   state: string;
   head_revision_id: string;
+  lifecycle_version: string;
   context_id: string;
   created_at: string;
 };
@@ -39,7 +42,13 @@ export type DiscoveryCard = {
   avatarMediaId: string | null;
   binding: string;
 };
-type Space = { space_id: string; state: string; head_revision_id: string; created_at: string };
+type Space = {
+  space_id: string;
+  state: string;
+  head_revision_id: string;
+  lifecycle_version: string;
+  created_at: string;
+};
 
 export async function prepareDiscoveryAccess(pool: Pool, access: Access, deadline: number): Promise<ReadDecisions> {
   if (!access.prepareReadDecisions) throw new AccessUnavailableError('overloaded');
@@ -50,45 +59,50 @@ export async function prepareDiscoveryAccess(pool: Pool, access: Access, deadlin
   });
 }
 
-/** Reusable first/final check: native batched owner eligibility and current source gates in released home snapshots. */
-export async function readDiscoveryCards(
+/** Current anonymous Realm and host eligibility, with activity gates for ranked pages. */
+export async function readPublicRealmCards(
   pool: Pool,
   decisions: ReadDecisions,
-  candidates: readonly DiscoveryCandidate[],
-  cutoff: string,
+  ids: readonly string[],
   at: string,
   budget: DiscoveryBudget,
+  rank?: { candidates: readonly DiscoveryCandidate[]; cutoff: string },
 ): Promise<Map<string, DiscoveryCard>> {
-  const groups = new Map<number, DiscoveryCandidate[]>();
-  for (const candidate of candidates) {
-    const route = routeOf(candidate.realm_id);
-    if (route === null) throw new TypeError('Malformed discovery rank identity');
+  const ranked = rank && new Map(rank.candidates.map((candidate) => [candidate.realm_id, candidate]));
+  const groups = new Map<number, string[]>();
+  for (const id of ids) {
+    const route = routeOf(id);
+    if (route === null) throw new TypeError('Malformed Realm identity');
     const partition = partitionOf(route);
     const group = groups.get(partition) ?? [];
-    group.push(candidate);
+    group.push(id);
     groups.set(partition, group);
   }
   const cards = new Map<string, DiscoveryCard>();
-  for (const [partition, group] of groups) {
-    const visible = await discoverySnapshot(pool, partition, budget, async (client) => {
-      const ids = group.map((c) => c.realm_id);
+  for (const [partition, ids] of groups) {
+    const visible = await discoverySnapshot(pool, partition, budget, async (client, epoch) => {
+      const time = await mintReadTime(client, () => new Date(at));
       const routes = ids.map((id) => routeOf(id)!);
       const heads = (
         await client.query<Head>(
-          `SELECT realm_id,space_id,visibility,state,head_revision_id,context_id,created_at::text
+          `SELECT realm_id,space_id,visibility,state,head_revision_id,lifecycle_version::text,context_id,created_at::text
         FROM community.realm WHERE (route,realm_id) IN (SELECT * FROM unnest($1::integer[],$2::uuid[]))`,
           [routes, ids],
         )
       ).rows;
-      const realms = await decisions.decide(client, {
-        action: 'realm:read',
-        resourceType: 'community.realm',
-        ids,
-        eligibility: async (connection, keys, time) => ({
-          ...Object.fromEntries(keys.map((id) => [id, false])),
-          ...(await realmViewerActionResource.read(connection, keys, time)),
-        }),
-      });
+      const realms = await decisions.decide(
+        client,
+        {
+          action: 'realm:read',
+          resourceType: 'community.realm',
+          ids,
+          eligibility: async (connection, keys, instant) => ({
+            ...Object.fromEntries(keys.map((id) => [id, false])),
+            ...(await realmViewerActionResource.read(connection, keys, instant)),
+          }),
+        },
+        time,
+      );
       const revisions = (
         await client.query<Revision>(
           `SELECT realm_id,revision_id,title,summary,presentation,created_at::text
@@ -103,7 +117,7 @@ export async function readDiscoveryCards(
       const spaceRoutes = spaceIds.map((id) => routeOf(id)!);
       const spaces = (
         await client.query<Space>(
-          `SELECT space_id,state,head_revision_id,created_at::text
+          `SELECT space_id,state,head_revision_id,lifecycle_version::text,created_at::text
         FROM community.space WHERE (route,space_id) IN (SELECT * FROM unnest($1::integer[],$2::uuid[]))`,
           [spaceRoutes, spaceIds],
         )
@@ -128,32 +142,39 @@ export async function readDiscoveryCards(
         )
       ).rows;
       const allowedSpaces = spaceIds.length
-        ? await decisions.decide(client, {
-            action: 'space:read',
-            resourceType: 'community.space',
-            ids: spaceIds,
-            eligibility: async (connection, keys, time) => ({
-              ...Object.fromEntries(keys.map((id) => [id, false])),
-              ...(await spaceViewerActionResource.read(connection, keys, time)),
-            }),
-          })
+        ? await decisions.decide(
+            client,
+            {
+              action: 'space:read',
+              resourceType: 'community.space',
+              ids: spaceIds,
+              eligibility: async (connection, keys, instant) => ({
+                ...Object.fromEntries(keys.map((id) => [id, false])),
+                ...(await spaceViewerActionResource.read(connection, keys, instant)),
+              }),
+            },
+            time,
+          )
         : {};
       const result: DiscoveryCard[] = [];
-      for (const candidate of group) {
-        const head = heads.find((h) => h.realm_id === candidate.realm_id);
-        const revision = revisions.find(
-          (r) => r.realm_id === candidate.realm_id && r.revision_id === head?.head_revision_id,
-        );
+      for (const id of ids) {
+        if (rank) {
+          const candidate = ranked?.get(id);
+          const gate = await readRealmDiscoveryGate(client, id);
+          if (
+            !candidate?.settled ||
+            !gate?.settled ||
+            candidate.realm_epoch !== gate.realm_epoch ||
+            candidate.applied_generation !== gate.generation ||
+            candidate.cutoff !== rank.cutoff
+          )
+            continue;
+        }
+        const head = heads.find((h) => h.realm_id === id);
+        const revision = revisions.find((r) => r.realm_id === id && r.revision_id === head?.head_revision_id);
         const space = spaces.find((s) => s.space_id === head?.space_id);
         const spaceRevision = spaceRevisions.find((s) => s.revision_id === space?.head_revision_id);
-        const gate = await readRealmDiscoveryGate(client, candidate.realm_id);
         if (
-          !gate ||
-          !gate.settled ||
-          !candidate.settled ||
-          candidate.realm_epoch !== gate.realm_epoch ||
-          candidate.applied_generation !== gate.generation ||
-          candidate.cutoff !== cutoff ||
           !head ||
           head.state !== 'active' ||
           head.visibility !== 'public' ||
@@ -180,10 +201,13 @@ export async function readDiscoveryCards(
           },
           avatarMediaId: presentation.avatarMediaId,
           binding: JSON.stringify([
+            epoch,
             head.head_revision_id,
+            head.lifecycle_version,
             head.space_id,
             head.context_id,
             space.head_revision_id,
+            space.lifecycle_version,
             presentation,
           ]),
         });
@@ -193,6 +217,27 @@ export async function readDiscoveryCards(
     for (const card of visible) cards.set(card.value.realmId, card);
   }
   return cards;
+}
+
+/** Fetch only the selected avatar after releasing the admitted Realm's source snapshot. */
+export async function readDiscoveryAvatars(
+  deps: DiscoveryDependencies,
+  deadline: number,
+  cards: ReadonlyMap<string, DiscoveryCard>,
+) {
+  const avatars = new Map<string, NonNullable<DiscoveryRealm['avatar']>>();
+  for (const [realmId, card] of cards) {
+    if (card.avatarMediaId === null) continue;
+    const { avatar } = await readRealmPresentationImages(
+      { pool: deps.pool, access: deps.access, clock: deps.clock },
+      { realmId, avatarMediaId: card.avatarMediaId, bannerMediaId: null },
+      { actor: { kind: 'anonymous' }, deadline },
+    );
+    if (avatar.state !== 'available') continue;
+    const image = exactRealmPresentationImage(avatar.value);
+    if (image && image.id === card.avatarMediaId && image.containerId === realmId) avatars.set(realmId, image);
+  }
+  return avatars;
 }
 
 /** Exact aggregate keys only; expiry and native source changes can invalidate a candidate between snapshots. */

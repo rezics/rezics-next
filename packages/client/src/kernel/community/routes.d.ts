@@ -7854,7 +7854,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     body: unknown;
                     params: {};
                     query: {
-                        sort: "popular" | "trending";
+                        sort: "all" | "popular" | "trending";
                         cursor?: string;
                         limit?: number;
                     };

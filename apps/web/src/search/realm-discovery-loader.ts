@@ -17,7 +17,7 @@ export type RealmDiscoveryReader = (input: {
 
 const input = v.strictObject({
   locale: v.pipe(v.string(), v.minLength(1), v.maxLength(35)),
-  sort: v.picklist(['popular', 'trending']),
+  sort: v.picklist(['all', 'popular', 'trending']),
   cursor: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
 });
 

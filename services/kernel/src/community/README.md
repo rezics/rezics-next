@@ -51,6 +51,19 @@ Decision: pin Community construction with declaration inventory (work, events, a
 
 ## Public Realm discovery
 
+The Realm directory uses `GET /v1/realms/discovery?sort=all` to browse active, explicitly public
+Realms with an independently anonymous-readable active host Space and a current matching Realm slot.
+Zero-activity and newly created Realms qualify under the same disclosure rules. The directory seeks
+`realm_directory_public_page` in `(route, realm_id)` order and examines at most `min(limit,20)` candidates.
+The partial index includes active, explicitly public Realm rows. Protected and removed Realms do not
+consume the page budget or advance the continuation.
+The authenticated, encrypted continuation binds the normalized limit, last examined identity and its
+partition epoch. Suppressed Realm identities are confidential even when they advance the cursor.
+An expired continuation or changed partition epoch requires a first-page restart. A candidate that
+loses current admission can leave a sparse or empty page with a continuation. The existing batched
+anonymous Realm and Space checks and exact head, lifecycle and selected-avatar revalidation own
+card disclosure.
+
 Popular ranks originally qualified public discussion starts in the previous 30 complete UTC days. Trending ranks
 the previous complete UTC day; it measures recent volume. Both order count descending, then Realm ID ascending,
 and omit zero. Membership, unique people, views, votes, replies, edits and reviews contribute nothing. A start
@@ -58,7 +71,7 @@ qualifies only at its original authoritative creation time: discussion thread an
 published board, active explicitly public Realm and anonymously readable active host Space. Making private activity
 public later never qualifies it. Returning from protected visibility starts a new public epoch without backfill.
 
-The public API contract is `GET /v1/realms/discovery?sort=popular|trending&cursor=…&limit=…`, with the closed response
+The public API contract is `GET /v1/realms/discovery?sort=all|popular|trending&cursor=…&limit=…`, with the closed response
 `{realms:[{realmId,spaceId,name,description,avatar:RealmPresentationImage|null}],next:string|null}`. IDs are native routed IDs, name is the
 current Realm title, and description collapses whitespace, trims and truncates the current summary to 160 Unicode
 characters. Avatar is only the current Realm revision's selected `presentation.avatarMediaId`, resolved through
@@ -76,12 +89,13 @@ Realm/Space/source checks must still pass, and the Realm head, host identity/hea
 must match the first binding before returning the image or card. A changed binding is omitted without retry or
 refill. An unreadable or removed Realm is omitted even when its optional image is null. There is no per-row HTTP,
 banner enrichment, member-count read, private membership read or additional media authority. Existing ranking,
-original qualification, completed-day windows, source generations, expiry and signed cursor gates are unchanged.
+original qualification, completed-day windows, source generations and expiry gates are unchanged.
 
-Continuation uses the native signed cursor bound to sort, normalized limit, definition version, completed UTC
+Ranked continuation uses the authenticated, encrypted cursor bound to sort, normalized limit, definition version, completed UTC
 cutoff, current partition/publication epoch and the last examined count/Realm ID. A day or epoch change uses
 `stale_cursor`; invalid signatures and query changes use `invalid_cursor`. An omitted limit and explicit 20 bind
-identically. Counts stay exact bigint decimal strings internally and never enter the public card.
+identically. The old signed format remains readable within its original lifetime. Counts stay exact bigint decimal
+strings internally and are confidential along with suppressed identities in newly issued cursors.
 
 Derived storage belongs on one explicit routed discovery anchor: Realm/public-epoch totals, at most 31 current day
 buckets per board, native source-version deduplication, guarded pending generation, two indexed rank orders and an
