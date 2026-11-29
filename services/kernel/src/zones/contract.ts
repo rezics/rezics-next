@@ -3,12 +3,15 @@ import {
   APPEARANCE,
   MAX_ZONE_PAGES,
   MAX_ZONE_SCOPE,
+  MAX_ZONE_DIRECTORY_SECTIONS,
+  MAX_ZONE_INTRODUCTION_LENGTH,
   PROFILE_ROUTE_MAX_LENGTH,
   PROFILE_ROUTE_PATTERN,
   UI_LOCALES,
   VIEWS,
   ZONE_HEADER_MODES,
   plainText,
+  localizedText,
   type CompositionDocument,
   type ZoneConfiguration,
 } from '@rezics/composition';
@@ -56,6 +59,17 @@ function configurationLabelsSchema() {
 function publicLabelsSchema() {
   return memoizedValue(publicLabelsSchema, () =>
     t.Object(optionalLocaleProperties(UI_LOCALES, safeLabelSchema()), closed),
+  );
+}
+function introductionsSchema() {
+  return memoizedValue(introductionsSchema, () =>
+    t.Object(
+      optionalLocaleProperties(
+        UI_LOCALES,
+        t.Intersect([plainText({ maxLength: MAX_ZONE_INTRODUCTION_LENGTH }), t.String({ minLength: 1 })]),
+      ),
+      closed,
+    ),
   );
 }
 
@@ -190,6 +204,7 @@ function zoneStarterSchema() {
           headerMode: headerModeSchema,
           avatarMediaId: t.Optional(routedUuidSchema),
           headerArtworkMediaId: t.Optional(routedUuidSchema),
+          introductions: t.Optional(introductionsSchema()),
           pages: t.Array(t.Object({ route: zoneRouteSchema(), document: compositionDocumentSchema }, closed), {
             minItems: 1,
             maxItems: MAX_ZONE_PAGES,
@@ -260,6 +275,42 @@ export function ZoneListSchema() {
     t.Object({ zones: t.Array(ZoneOwnedSchema(), { maxItems: 100 }), next: t.Union([t.String(), t.Null()]) }, closed),
   );
 }
+function ZoneDirectoryEntrySchema() {
+  return memoizedValue(ZoneDirectoryEntrySchema, () => {
+    const { id, labels, primaryLanguage } = ZonePublicSchema().properties;
+    return t.Object(
+      {
+        id,
+        labels,
+        primaryLanguage,
+        introductions: t.Optional(introductionsSchema()),
+        sections: t.Array(
+          t.Object(
+            {
+              route: zoneRouteSchema(),
+              title: t.Unsafe<string | Record<string, string>>(localizedText({ maxLength: 120 })),
+            },
+            closed,
+          ),
+          { maxItems: MAX_ZONE_DIRECTORY_SECTIONS },
+        ),
+      },
+      closed,
+    );
+  });
+}
+export function ZoneDirectorySchema() {
+  return memoizedValue(ZoneDirectorySchema, () =>
+    t.Object(
+      {
+        zones: t.Array(ZoneDirectoryEntrySchema(), { maxItems: 24 }),
+        next: t.Union([t.String(), t.Null()]),
+      },
+      closed,
+    ),
+  );
+}
+export type ZoneDirectoryPage = Static<ReturnType<typeof ZoneDirectorySchema>>;
 export const ZonePublishInputSchema = t.Object({ visibility: visibilitySchema }, closed);
 /** Takedown and its release name 1-16 exact RFC 6901 pointers into the Zone configuration or its mounts. */
 const takedownPointerSchema = t.String({ maxLength: 512, pattern: '^(?:/(?:[^/~]|~[01])*)+$' });

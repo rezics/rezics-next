@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   MAX_ZONE_PAGES,
+  MAX_ZONE_INTRODUCTION_LENGTH,
   MAX_ZONE_SCOPE,
   UI_LOCALES,
   ZONE_HEADER_MODES,
@@ -21,6 +22,24 @@ const starter = (overrides: Record<string, unknown> = {}) => ({
 });
 const filters = new Set(['books/fiction', 'books/poetry']);
 const check = (value: unknown) => validateZoneStarter(platformRegistry, value, { filters });
+
+test('saved Zone introductions admit only bounded, nonblank UI-locale plain text', () => {
+  const read = (introductions: unknown) =>
+    validateZoneConfiguration(platformRegistry, starter({ introductions }), { filters });
+  expect(read({ en: 'A reading room.', 'zh-Hant': '一起細讀。' })).toEqual([]);
+  expect(read({ en: '字'.repeat(MAX_ZONE_INTRODUCTION_LENGTH) })).toEqual([]);
+  expect(read({ en: '字'.repeat(MAX_ZONE_INTRODUCTION_LENGTH + 1) })).toEqual([
+    { pointer: '/introductions/en', code: 'limit' },
+  ]);
+  expect(read({ en: '<b>Excerpt</b>', de: ' ', xx: 'A description' })).toEqual([
+    { pointer: '/introductions/de', code: 'invalid' },
+    { pointer: '/introductions/en', code: 'unsafe' },
+    { pointer: '/introductions/xx', code: 'invalid' },
+  ]);
+  expect(check(starter({ introductions: { en: 'A reading room' } }))).toEqual([
+    { pointer: '/introductions', code: 'invalid' },
+  ]);
+});
 
 test('a saved Zone accepts released nested blocks but does not select the official code preview path', () => {
   const section = (children: ReturnType<typeof node>[]) =>

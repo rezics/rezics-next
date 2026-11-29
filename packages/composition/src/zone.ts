@@ -25,6 +25,8 @@ export function isZoneImagePurpose(value: unknown): value is ZoneImagePurpose {
 export function isZoneHeaderMode(value: unknown): value is ZoneHeaderMode {
   return ZONE_HEADER_MODES.some((mode) => mode === value);
 }
+export const MAX_ZONE_INTRODUCTION_LENGTH = 280;
+export const MAX_ZONE_DIRECTORY_SECTIONS = 3;
 
 export type ZoneStarter = {
   labels: Record<(typeof UI_LOCALES)[number], string>;
@@ -40,6 +42,7 @@ export type ZoneConfiguration = Omit<ZoneStarter, 'labels'> & {
   headerMode?: ZoneHeaderMode;
   avatarMediaId?: string;
   headerArtworkMediaId?: string;
+  introductions?: Partial<Record<ZoneLanguage, string>>;
 };
 
 /** Legacy order is explicit and independent of object insertion order or interface language. */
@@ -71,7 +74,7 @@ export function validateZoneConfiguration(
 
 const STARTER_KEYS = new Set(['labels', 'pages', 'scope']);
 const zoneImageFields = ['avatarMediaId', 'headerArtworkMediaId'] as const;
-const SAVED_KEYS = new Set([...STARTER_KEYS, 'primaryLanguage', 'headerMode', ...zoneImageFields]);
+const SAVED_KEYS = new Set([...STARTER_KEYS, 'primaryLanguage', 'headerMode', 'introductions', ...zoneImageFields]);
 const LOCALE_KEYS = new Set<string>(UI_LOCALES);
 const MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\s\S])/u;
 const ROUTE = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?(?![\s\S])/u;
@@ -164,6 +167,17 @@ function validateZoneEnvelope(
         const id = value[field];
         if (id !== undefined && (typeof id !== 'string' || !MEDIA_ID.test(id))) add(join('', field), 'invalid');
       }
+    }
+    if (saved && Object.hasOwn(value, 'introductions')) {
+      const introductions = value.introductions;
+      if (!isPlainObject(introductions)) add('/introductions', 'invalid');
+      else
+        for (const [locale, text] of Object.entries(introductions)) {
+          const pointer = join('/introductions', locale);
+          if (!LOCALE_KEYS.has(locale) || typeof text !== 'string' || !text.trim()) add(pointer, 'invalid');
+          else if (!PLAIN_TEXT.test(text)) add(pointer, 'unsafe');
+          else if (codePointLength(text) > MAX_ZONE_INTRODUCTION_LENGTH) add(pointer, 'limit');
+        }
     }
     const labels = value.labels;
     if (!isPlainObject(labels)) {

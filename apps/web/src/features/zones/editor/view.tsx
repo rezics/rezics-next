@@ -1,7 +1,9 @@
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
   DEFAULT_ZONE_HEADER_MODE,
+  UI_LOCALES,
   isZoneHeaderMode,
+  zonePrimaryLanguage,
   type CompositionDocument,
   type ZoneImagePurpose,
 } from '@rezics/composition';
@@ -20,6 +22,7 @@ import { readerHref, type Visibility, type ZoneEditorSession } from './model';
 
 import { ZoneNameFields } from './name-fields';
 import { ZoneImageField } from './image-field';
+import { ZoneIntroductionFields } from './introduction-fields';
 import {
   EditorFailure,
   FieldGuidanceList,
@@ -33,6 +36,7 @@ export { EditorFailure } from './error-guidance';
 const CompositionEditor = lazy(() => import('./composition'));
 const SavedPreview = lazy(() => import('./preview'));
 const actionButtonClass = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-start';
+const noHydrationSubscription = () => () => {};
 
 export function EditorLoading() {
   return (
@@ -132,6 +136,11 @@ export function ZoneConfigurationEditor({
   writeEnabled?: boolean;
 }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  const hydrated = useSyncExternalStore(
+    noHydrationSubscription,
+    () => true,
+    () => false,
+  );
   const editor = useRef<HTMLElement>(null);
   const [operation, setOperation] = useState<FailureContext>('write');
   const [focusRequest, setFocusRequest] = useState<{
@@ -165,7 +174,8 @@ export function ZoneConfigurationEditor({
     return () => window.removeEventListener('beforeunload', leave);
   }, [session]);
   const dirty = session.dirty();
-  const disabled = !enabled || state.busy || !!state.conflict;
+  const loading = !hydrated || state.busy;
+  const disabled = !enabled || loading || !!state.conflict;
   const editDisabled = disabled || !loaded.permissions.configure;
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
@@ -180,7 +190,9 @@ export function ZoneConfigurationEditor({
   }
   function canEdit() {
     const latest = session.snapshot();
-    return currentDraft() && enabled && !latest.busy && !latest.conflict && latest.loaded.permissions.configure;
+    return (
+      hydrated && currentDraft() && enabled && !latest.busy && !latest.conflict && latest.loaded.permissions.configure
+    );
   }
   function changeImage(field: 'avatarMediaId' | 'headerArtworkMediaId', id: string | undefined) {
     const latest = session.snapshot();
@@ -321,7 +333,7 @@ export function ZoneConfigurationEditor({
         }
       }}
       className="flex min-w-0 flex-col gap-6 text-foreground"
-      aria-busy={state.busy}
+      aria-busy={loading}
     >
       <ZoneNavigationGuard session={session} generation={state.generation} dirty={dirty} busy={state.busy} />
       <header className="space-y-3">
@@ -332,7 +344,7 @@ export function ZoneConfigurationEditor({
             locale={locale}
             deleted={saved.zone.deletedAt !== null}
             withheld={false}
-            busy={state.busy || !writeEnabled}
+            busy={loading || !writeEnabled}
             onDelete={() => {
               if (!current() || dirty || !writeEnabled) return;
               void session.changeLifecycle('delete');
@@ -365,7 +377,7 @@ export function ZoneConfigurationEditor({
       ) : (
         <>
           <p role="status">
-            {state.busy
+            {loading
               ? m.zone_editor_loading()
               : dirty
                 ? m.zone_editor_dirty()
@@ -411,20 +423,32 @@ export function ZoneConfigurationEditor({
             </Alert>
           ) : null}
           <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.85fr)] xl:items-start">
-            <ZoneNameFields
-              locale={locale}
-              labels={draft.configuration.labels}
-              primaryLanguage={draft.configuration.primaryLanguage}
-              disabled={editDisabled}
-              descriptions={descriptions}
-              errors={issues.flatMap(({ issue }) => {
-                const target = fieldGuidance(issue, draft, locale).target;
-                return target?.language ? [`/configuration/labels/${target.language}`] : [];
-              })}
-              onChange={(names) => {
-                if (canEdit()) session.edit({ ...draft, configuration: { ...draft.configuration, ...names } });
-              }}
-            />
+            <div className="flex min-w-0 flex-col gap-5 xl:col-start-1 xl:row-start-1">
+              <ZoneNameFields
+                locale={locale}
+                labels={draft.configuration.labels}
+                primaryLanguage={draft.configuration.primaryLanguage}
+                disabled={editDisabled}
+                descriptions={descriptions}
+                errors={issues.flatMap(({ issue }) => {
+                  const target = fieldGuidance(issue, draft, locale).target;
+                  return target?.language ? [`/configuration/labels/${target.language}`] : [];
+                })}
+                onChange={(names) => {
+                  if (canEdit()) session.edit({ ...draft, configuration: { ...draft.configuration, ...names } });
+                }}
+              />
+              <ZoneIntroductionFields
+                locale={UI_LOCALES.find((language) => language === locale) ?? 'en'}
+                primaryLanguage={zonePrimaryLanguage(draft.configuration) ?? 'en'}
+                introductions={draft.configuration.introductions}
+                disabled={editDisabled}
+                descriptions={descriptions}
+                onChange={(language, value) => {
+                  if (canEdit()) session.editIntroduction(language, value);
+                }}
+              />
+            </div>
             <section
               tabIndex={-1}
               data-correction-section=""

@@ -1,4 +1,9 @@
-import { platformRegistry, validateZoneConfiguration, type CompositionViolation } from '@rezics/composition';
+import {
+  platformRegistry,
+  validateZoneConfiguration,
+  type CompositionViolation,
+  type ZoneLanguage,
+} from '@rezics/composition';
 import type {
   ZoneConfigurationResponse,
   ZoneConfigureInput,
@@ -174,6 +179,20 @@ export class ZoneEditorSession {
       preview: undefined,
       notice: undefined,
     });
+  }
+  editIntroduction(language: ZoneLanguage, value: string) {
+    const { draft } = this.state;
+    if (!draft) return;
+    const configuration = { ...draft.configuration };
+    const { introductions } = configuration;
+    const text = value.trim() ? value : undefined;
+    if (introductions?.[language] === text) return;
+    const next = { ...introductions };
+    if (text === undefined) delete next[language];
+    else next[language] = text;
+    if (Object.keys(next).length) configuration.introductions = next;
+    else delete configuration.introductions;
+    this.edit({ ...draft, configuration });
   }
   async refresh() {
     if (!this.current() || this.state.busy) return;
