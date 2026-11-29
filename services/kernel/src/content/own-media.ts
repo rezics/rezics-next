@@ -28,7 +28,7 @@ const mediaActions = ['media:read_reservation', 'media:read', 'media:erase', 'th
 type MediaRow = Readonly<{
   id: string;
   context_id: string;
-  purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner' | 'cover';
+  purpose: OwnMediaInventoryPage['entries'][number]['purpose'];
   state: 'reserved' | 'uploaded' | 'available' | 'rejected';
   media_type: string | null;
   byte_count: string | number | null;

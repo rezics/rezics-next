@@ -1,4 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
+import { ZONE_IMAGE_PURPOSES } from '@rezics/composition';
 import {
   MediaImportRequestSchema,
   MediaImportAcceptedSchema,
@@ -1862,6 +1863,7 @@ const mediaReservationFields = {
   byteCount: mediaLength,
   sha256: t.Optional(mediaDigest),
 };
+const zoneImagePurposes = [t.Literal(ZONE_IMAGE_PURPOSES[0]), t.Literal(ZONE_IMAGE_PURPOSES[1])] as const;
 export const MediaReservationInputSchema = t.Union([
   t.Object(
     {
@@ -1882,6 +1884,10 @@ export const MediaReservationInputSchema = t.Union([
 ]);
 export const RealmMediaReservationInputSchema = t.Object(
   { purpose: t.Union([t.Literal('realm-icon'), t.Literal('realm-banner')]), ...mediaReservationFields },
+  closed,
+);
+export const ZoneMediaReservationInputSchema = t.Object(
+  { purpose: t.Union([...zoneImagePurposes]), ...mediaReservationFields },
   closed,
 );
 export const MediaCompletionInputSchema = t.Object(
@@ -1925,6 +1931,7 @@ export const MediaReservationResponseSchema = t.Object(
             t.Literal('avatar'),
             t.Literal('realm-icon'),
             t.Literal('realm-banner'),
+            ...zoneImagePurposes,
           ]),
         },
         closed,
@@ -2004,6 +2011,7 @@ export const OwnMediaInventoryEntrySchema = t.Object(
       t.Literal('avatar'),
       t.Literal('realm-icon'),
       t.Literal('realm-banner'),
+      ...zoneImagePurposes,
       t.Literal('cover'),
     ]),
     state: t.Union([

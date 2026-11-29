@@ -77,6 +77,7 @@ function statusText(state: OwnMediaRead['state']): string {
 function purposeText(purpose: OwnMediaInventoryEntry['purpose']): string | undefined {
   switch (purpose) {
     case 'post-image':
+    case 'knowledge-image':
       return m.own_media_kind_post_image();
     case 'avatar':
       return m.own_media_kind_avatar();
@@ -84,6 +85,10 @@ function purposeText(purpose: OwnMediaInventoryEntry['purpose']): string | undef
       return m.own_media_kind_realm_icon();
     case 'realm-banner':
       return m.own_media_kind_realm_banner();
+    case 'zone-avatar':
+      return m.zone_editor_avatar();
+    case 'zone-header-artwork':
+      return m.zone_editor_header_artwork();
     case 'cover':
       return m.own_media_kind_cover();
     case 'knowledge-image':

@@ -1,7 +1,19 @@
 import { APPEARANCE } from '@rezics/composition';
-import type { CompositionDocument, View, ZoneConfiguration, ZoneLanguage } from '@rezics/composition';
+import { coverSrc } from '../media/cover-src';
+import type {
+  CompositionDocument,
+  View,
+  ZoneConfiguration,
+  ZoneHeaderMode,
+  ZoneImage,
+  ZoneLanguage,
+} from '@rezics/composition';
 
 export type ZoneAppearance = { [K in keyof typeof APPEARANCE]?: (typeof APPEARANCE)[K][number] };
+
+export function zoneImageSrc(image: ZoneImage): string {
+  return coverSrc(image.id, image.format, image.width);
+}
 
 /** Public Zone shell: composition appearance, labels and language, never kernel contract types. */
 export type ZonePublic = {
@@ -11,6 +23,9 @@ export type ZonePublic = {
   primaryLanguage?: ZoneLanguage | null;
   visibility: 'private' | 'unlisted' | 'public';
   appearance: ZoneAppearance;
+  headerMode?: ZoneHeaderMode;
+  avatar?: ZoneImage;
+  headerArtwork?: ZoneImage;
   navigation: { route: string }[];
 };
 

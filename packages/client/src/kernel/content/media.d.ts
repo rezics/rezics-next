@@ -1,11 +1,14 @@
 import type { Pool } from 'pg';
+import { type ZoneImagePurpose } from '@rezics/composition';
 import { type CommandOutcome, type CommandTransaction } from '../command/command.ts';
 import type { Access, Actor, Resource } from '../request/access.ts';
 import type { ImportedSource, Rights } from './imported-contract.ts';
 import type { MediaId, PostId, ReadContext, RequestContext, RevisionId, ThreadId } from './model.ts';
 import { type DownloadContext } from './media-download.ts';
 import type { RealmParticipationCheck } from '../community/participation.ts';
-export type MediaPurpose = 'post-image' | 'knowledge-image' | 'cover' | 'avatar' | 'realm-icon' | 'realm-banner';
+import type { ZoneImageAccess } from './zone-presentation-media.ts';
+type BrowserImagePurpose = 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner' | ZoneImagePurpose;
+export type MediaPurpose = BrowserImagePurpose | 'cover';
 export type MediaState = 'reserved' | 'uploaded' | 'available' | 'rejected';
 export type MediaVariant = Readonly<{
     format: 'webp' | 'avif';
@@ -38,7 +41,7 @@ type MediaMetadataBase = Readonly<{
 /** Browser reservations describe post images and avatars with measured-size inputs. Imported covers
  * remain unmeasured until the trusted fetch and processing path observes the bytes. */
 export type MediaMetadata = (MediaMetadataBase & Readonly<{
-    purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+    purpose: BrowserImagePurpose;
     mediaType: string;
     byteCount: number;
 }>) | (MediaMetadataBase & Readonly<{
@@ -49,7 +52,7 @@ export type MediaMetadata = (MediaMetadataBase & Readonly<{
     source: ImportedSource;
 }>);
 type MediaReservationFields = Readonly<{
-    purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+    purpose: BrowserImagePurpose;
     mediaType: string;
     byteCount: number;
     sha256?: string;
@@ -79,6 +82,7 @@ export type MediaDependencies = Readonly<{
     pool: Pool;
     access: Access;
     realmParticipation?: RealmParticipationCheck;
+    zoneImages?: ZoneImageAccess;
     clock: () => Date;
     deadlineNow?: () => number;
     /** Trusted per-request host context; never supplied by request JSON. */

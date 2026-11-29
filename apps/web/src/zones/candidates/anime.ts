@@ -1,5 +1,17 @@
-import type { CompositionDocument } from '@rezics/composition';
+import type { CompositionDocument, ZoneConfiguration } from '@rezics/composition';
+import animeStarter from '../../../../../packages/definitions/presentation/anime/zone.json';
 import type { ZonePageResponse } from '../appearance';
+import {
+  animeCandidateSubjectIds,
+  animeDiscoveryCatalogue,
+  animeDiscoveryHome,
+  animeDiscoveryRows,
+  animeDiscoveryWorks,
+  type AnimeDiscoveryWork,
+} from './anime-discovery';
+import { animeSeasonDocument, animeSeasonRows } from './anime-seasons';
+
+export { animeCandidateSubjectIds } from './anime-discovery';
 
 /** Decision summary: keep Anime a synthetic, gated development preview until an official instance is adopted. */
 export const animeCandidateIds = {
@@ -10,13 +22,6 @@ export const animeCandidateIds = {
   readyEmpty: '0193c000-0001-7000-8000-000000000004',
   sparse: '0193c000-0001-7000-8000-000000000005',
   missing: '0193c000-0001-7000-8000-000000000006',
-} as const;
-
-export const animeCandidateSubjectIds = {
-  film: '0193c100-0001-7000-8000-000000000001',
-  series: '0193c100-0001-7000-8000-000000000002',
-  secondFilm: '0193c100-0001-7000-8000-000000000003',
-  release: '0193c100-0001-7000-8000-000000000004',
 } as const;
 
 const labels = {
@@ -30,63 +35,29 @@ const labels = {
   es: 'Anime',
 };
 
-const navigation = [{ route: '' }, { route: 'films' }, { route: 'releases' }, { route: 'series' }];
+const navigation = [
+  { route: '' },
+  { route: 'catalogue' },
+  { route: 'films' },
+  { route: 'series' },
+  { route: 'releases' },
+];
 const previewCopy =
   'Anime candidate — gated development preview; these fictional rows are admitted only for this Storybook fixture while source opening is deferred. No official Anime site or live public release catalogue is adopted.';
 
-export type AnimeCandidateSubject = {
-  id: string;
-  type: 'schema:Movie' | 'schema:TVSeries' | 'rezics:AnimeRelease';
-  labels: { en: string };
-};
-
-const film: AnimeCandidateSubject = {
-  id: animeCandidateSubjectIds.film,
-  type: 'schema:Movie',
-  labels: { en: 'The Lantern on Sora Bay' },
-};
-const series: AnimeCandidateSubject = {
-  id: animeCandidateSubjectIds.series,
-  type: 'schema:TVSeries',
-  labels: { en: 'Moss and Meteors' },
-};
-const secondFilm: AnimeCandidateSubject = {
-  id: animeCandidateSubjectIds.secondFilm,
-  type: 'schema:Movie',
-  labels: { en: 'A Map for Cloud Harbour' },
-};
-const release: AnimeCandidateSubject = {
+const release = {
   id: animeCandidateSubjectIds.release,
   type: 'rezics:AnimeRelease',
   labels: { en: 'The Lantern on Sora Bay — home-video release' },
-};
+} as const;
+
+export type AnimeCandidateSubject = AnimeDiscoveryWork | typeof release;
 
 function slots() {
   return ['hero', 'entity', 'aside', 'footer'].map((name) => ({
     type: 'Slot',
     props: { id: name, name, children: [] },
   }));
-}
-
-function staticDocument(title: string, intro: string, extra: string): CompositionDocument {
-  return {
-    root: { props: {} },
-    content: [
-      {
-        type: 'Stack',
-        props: {
-          id: 'page',
-          gap: 'md',
-          children: [
-            { type: 'Heading', props: { id: 'title', text: title, level: 2 } },
-            { type: 'Text', props: { id: 'intro', text: intro } },
-            { type: 'Text', props: { id: 'preview', text: extra } },
-            ...slots(),
-          ],
-        },
-      },
-    ],
-  };
 }
 
 const homeDocument: CompositionDocument = {
@@ -180,22 +151,33 @@ const releasesDocument: CompositionDocument = {
   ],
 };
 
-export type AnimeRoute = '' | 'films' | 'releases' | 'series';
+const documents = new Map<string, CompositionDocument>([
+  ['', homeDocument],
+  ['catalogue', animeDiscoveryCatalogue('Anime catalogue', ['schema:Movie', 'schema:TVSeries'])],
+  ['films', animeDiscoveryCatalogue('Anime films', ['schema:Movie'])],
+  ['releases', releasesDocument],
+  ['series', animeDiscoveryCatalogue('Anime series', ['schema:TVSeries'])],
+]);
 
-const documents: Record<AnimeRoute, CompositionDocument> = {
-  '': homeDocument,
-  films: staticDocument(
-    'Films',
-    'Animated films, including features and shorts.',
-    'This authored route is a static guide; the home page holds the film and series browse list.',
-  ),
-  releases: releasesDocument,
-  series: staticDocument(
-    'Series',
-    'Animated television series.',
-    'This authored route is a static guide. Seasons and episodes remain parts of their series.',
-  ),
-};
+const starter = animeStarter as unknown as ZoneConfiguration;
+const mediaGuides = new Map(
+  starter.pages
+    .filter(({ route }) => route === 'films' || route === 'series')
+    .map(({ route, document }) => [route, document]),
+);
+
+function routeDocument(id: string, route: string): CompositionDocument | undefined {
+  if (id === animeCandidateIds.admittedPreview) {
+    if (route === '') return animeDiscoveryHome(id);
+    const season = animeSeasonDocument(id, route);
+    if (season) return season;
+  }
+  if (id === animeCandidateIds.platformClosed || id === animeCandidateIds.semanticUnavailable) {
+    const guide = mediaGuides.get(route);
+    if (guide) return guide;
+  }
+  return documents.get(route);
+}
 
 export const animeCandidateZone = (id: string): ZonePageResponse['zone'] => ({
   id,
@@ -209,36 +191,36 @@ export const animeCandidateZone = (id: string): ZonePageResponse['zone'] => ({
 
 export function animeCandidatePage(
   id: string,
-  route: AnimeRoute,
+  route: string,
   profile: string,
   reads: Record<string, unknown>,
-): ZonePageResponse {
+): ZonePageResponse | undefined {
+  const document = routeDocument(id, route);
+  if (!document) return;
   return {
     profile,
     template: { scope: 'route', key: route },
-    document: documents[route],
+    document,
     reads,
     zone: animeCandidateZone(id),
   };
 }
 
-export const animeCandidateReads = {
-  admittedPreview: [film, series, secondFilm],
-  readyEmpty: [],
-  sparse: [film, series],
-  releases: [release],
-};
-
-export function animeCandidateRows(zoneId: string, route: AnimeRoute): AnimeCandidateSubject[] {
-  if (route === '') {
-    if (zoneId === animeCandidateIds.readyEmpty) return animeCandidateReads.readyEmpty;
-    if (zoneId === animeCandidateIds.sparse) return animeCandidateReads.sparse;
-    return animeCandidateReads.admittedPreview;
+export function animeCandidateRows(zoneId: string, route: string, node?: string): AnimeCandidateSubject[] {
+  if (route === 'releases') return [release];
+  if (zoneId === animeCandidateIds.readyEmpty) return [];
+  if (zoneId === animeCandidateIds.admittedPreview) {
+    if (route === '' && node !== undefined) return animeDiscoveryRows(node);
+    const seasonal = animeSeasonRows(route);
+    if (seasonal) return seasonal;
   }
-  if (route === 'releases') return animeCandidateReads.releases;
-  return [];
+
+  const works = zoneId === animeCandidateIds.sparse ? animeDiscoveryWorks.slice(0, 2) : animeDiscoveryWorks;
+  if (route === 'films') return works.filter((work) => work.type === 'schema:Movie');
+  if (route === 'series') return works.filter((work) => work.type === 'schema:TVSeries');
+  return works;
 }
 
 export function animeCandidateSubject(id: string): AnimeCandidateSubject | undefined {
-  return [film, series, secondFilm, release].find((subject) => subject.id === id);
+  return [release, ...animeDiscoveryWorks].find((subject) => subject.id === id);
 }

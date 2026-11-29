@@ -8,6 +8,7 @@ import {
   profileDigest,
   resolveView,
   type CompositionDocument,
+  type PageReadPlan,
   type PresentationProfile,
   type SelectedContext,
   type View,
@@ -17,12 +18,16 @@ import definitions from '../recorded/definitions-release.json';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
 import type { ZonePageResponse, ZonePageTemplate } from '../../zones/appearance.ts';
+import type { CatalogueContext } from '../../features/pages/catalogue-list-context/model';
+import { discoveryArtwork } from '../fixtures/manga-anime-discovery-artwork';
 import {
   mangaCandidateDocument,
   mangaCandidateIds,
   mangaCandidateShell,
   mangaCandidateSubjects,
 } from '../../zones/candidates/manga';
+import { mangaCatalogueRows } from '../../zones/candidates/manga-catalogue';
+import { mangaDiscoveryRows, mangaStatusLabels } from '../../zones/candidates/manga-discovery';
 
 type CandidateState = keyof typeof mangaCandidateIds;
 type CandidateSubject = (typeof mangaCandidateSubjects)[number];
@@ -62,7 +67,37 @@ function subjectSummary(subject: CandidateSubject): NonNullable<SubjectRead['sum
     types,
     creativeWork: types.includes('schema:CreativeWork'),
     label: { value: subject.label, language: 'en' },
-    cover: null,
+    cover: discoveryArtwork(subject.id, '#674438'),
+  };
+}
+
+function searchHit(subject: CandidateSubject) {
+  const observation = 'manga-candidate-preview';
+  const catalogueContext: CatalogueContext = {
+    version: 1,
+    subject: subject.id,
+    target: { id: subject.id },
+    state: 'ready',
+    observation,
+    medium: { en: `${subject.genre} manga · ${mangaStatusLabels[subject.state]}` },
+    creators: [],
+    facts: [
+      {
+        property: 'wdt:P2635',
+        label: { en: 'Length' },
+        value: { kind: 'quantity', amount: subject.chapters, unit: subject.chapters === 1 ? 'chapter' : 'chapters' },
+        source: { label: { en: 'Preview' }, observation },
+      },
+    ],
+    statistic: null,
+    more: false,
+  };
+  return {
+    id: subject.id,
+    type: subject.type,
+    labels: { en: subject.label },
+    summary: subjectSummary(subject),
+    catalogueContext,
   };
 }
 
@@ -137,29 +172,21 @@ function subjectsForState(state: CandidateState): readonly CandidateSubject[] {
   return [];
 }
 
-function homeReads(document: CompositionDocument, state: CandidateState): ZonePageResponse['reads'] {
-  const plan = planReads(platformRegistry, document, { subject: null });
-  const key = plan.nodes.works;
-  const descriptor = key ? plan.reads[key] : undefined;
+function routeReads(plan: PageReadPlan, route: string, state: CandidateState): ZonePageResponse['reads'] {
   const reads: ZonePageResponse['reads'] = {};
-  for (const [readKey, read] of Object.entries(plan.reads)) {
-    reads[readKey] =
-      readKey === key && read.kind === 'search'
-        ? {
-            status: 200,
-            body: {
-              subjects: subjectsForState(state).map((subject) => ({
-                id: subject.id,
-                type: subject.type,
-                labels: { en: subject.label },
-                summary: subjectSummary(subject),
-              })),
-              next: null,
-            },
-          }
-        : emptyRead(read);
+  for (const [node, key] of Object.entries(plan.nodes)) {
+    const descriptor = plan.reads[key];
+    if (descriptor?.kind !== 'search') continue;
+    const works = node === 'works' ? (mangaCatalogueRows(route) ?? subjectsForState(state)) : mangaDiscoveryRows(node);
+    reads[key] = {
+      status: 200,
+      body: {
+        subjects: [...works].sort((left, right) => left.label.localeCompare(right.label, 'en')).map(searchHit),
+        next: null,
+      },
+    };
   }
-  return descriptor?.kind === 'search' ? reads : {};
+  return reads;
 }
 
 function problem(status: number, code: string, title: string, headers?: Record<string, string>): KernelRecording {
@@ -183,6 +210,12 @@ function invalidRequest(): KernelRecording {
   return problem(400, 'invalid_request', 'Bad Request');
 }
 
+function problemForState(state: CandidateState): KernelRecording | undefined {
+  if (state === 'closed') return problem(403, 'platform_closed', 'Platform Closed');
+  if (state === 'unavailable') return problem(503, 'semantic_not_ready', 'Service Unavailable', { 'retry-after': '1' });
+  return undefined;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -196,15 +229,20 @@ async function jsonBody(request: Request): Promise<Record<string, unknown> | und
   }
 }
 
-function routePage(id: string, route: string, state: CandidateState): KernelRecording | undefined {
-  const document = mangaCandidateDocument(route);
-  if (!document) return undefined;
+function routePage(id: string, route: string, state: CandidateState): KernelRecording {
+  const document = mangaCandidateDocument(route, state);
+  if (!document) return notFound();
+  const plan = planReads(platformRegistry, document, { subject: null });
+  if (Object.keys(plan.reads).length > 0) {
+    const denied = problemForState(state);
+    if (denied) return denied;
+  }
   return {
     status: 200,
     profile: profileDigest(profile),
     template: { scope: 'route', key: route },
     document,
-    reads: route === '' ? homeReads(document, state) : {},
+    reads: routeReads(plan, route, state),
     zone: mangaCandidateShell(id),
   };
 }
@@ -218,22 +256,15 @@ async function zonePageAnswer(id: string, request: Request): Promise<KernelRecor
   if (!input || !isRecord(input.target)) return invalidRequest();
   const target = input.target;
 
-  if (Object.keys(target).length === 1 && typeof target.route === 'string') {
-    if (target.route !== '' && target.route !== 'volumes') return notFound();
-    if (target.route === '' && state === 'closed') return problem(403, 'platform_closed', 'Platform Closed');
-    if (target.route === '' && state === 'unavailable')
-      return problem(503, 'semantic_not_ready', 'Service Unavailable', { 'retry-after': '1' });
-    return routePage(id, target.route, state);
-  }
+  if (Object.keys(target).length === 1 && typeof target.route === 'string') return routePage(id, target.route, state);
 
   if (
     (Object.keys(target).length === 1 || Object.keys(target).length === 2) &&
     typeof target.subject === 'string' &&
     (Object.keys(target).length === 1 || Object.keys(target).includes('view'))
   ) {
-    if (state === 'closed') return problem(403, 'platform_closed', 'Platform Closed');
-    if (state === 'unavailable')
-      return problem(503, 'semantic_not_ready', 'Service Unavailable', { 'retry-after': '1' });
+    const denied = problemForState(state);
+    if (denied) return denied;
     const subject = subjectsForState(state).find((candidate) => candidate.id === target.subject);
     const view = target.view === undefined ? 'overview' : isView(target.view) ? target.view : undefined;
     if (!subject || !view) return notFound();

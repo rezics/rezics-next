@@ -1,7 +1,11 @@
-import { useLayoutEffect, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, type ComponentType, type ReactNode } from 'react';
 import { ApplicationShell, Route } from '../src/routes/__root';
 
+/** A fixture can supply page content at selected paths inside the application router and shell. */
+export const StoryPagePresentation = createContext<ComponentType<{ children: ReactNode }> | null>(null);
+
 function StorybookDocument({ children }: { children: ReactNode }) {
+  const Presentation = useContext(StoryPagePresentation);
   useLayoutEffect(() => {
     const moveSkipLink = () => {
       const skipLink = document.querySelector('[data-slot="skip-nav-link"]');
@@ -14,7 +18,7 @@ function StorybookDocument({ children }: { children: ReactNode }) {
     return () => observer.disconnect();
   }, []);
 
-  return <ApplicationShell>{children}</ApplicationShell>;
+  return <ApplicationShell>{Presentation ? <Presentation>{children}</Presentation> : children}</ApplicationShell>;
 }
 
 // Storybook owns the iframe document; keep the real route and shell providers.

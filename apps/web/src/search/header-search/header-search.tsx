@@ -150,8 +150,8 @@ export type HeaderSearchProps = {
   suggestionRatio?: ((suggestion: SuggestionResult['subjects'][number]) => CoverRatio | undefined) | undefined;
   /** Reserved named empty action slot. No action is rendered. */
   slots?: { ask?: null };
-  /** Use the same full-screen sheet when an enclosing surface requires it. */
-  presentation?: 'responsive' | 'sheet';
+  /** Choose the shell's full search, an icon trigger, or an explicitly full-screen sheet. */
+  presentation?: 'responsive' | 'icon' | 'sheet';
   /** Opt in only for the default ShellSearch owner; isolated instances never claim the document shortcut. */
   keyboardShortcut?: boolean;
 };
@@ -179,6 +179,7 @@ type ViewProps = Pick<
   onQuery?(query: string): void;
   onSyntaxChange?(value: boolean): void;
   queryLimitError?: boolean;
+  iconTrigger?: boolean;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   recent?: React.ReactNode;
 };
@@ -212,6 +213,7 @@ export function HeaderSearchView({
   onQuery,
   onSyntaxChange,
   queryLimitError = false,
+  iconTrigger = false,
   keyboardShortcut = false,
 }: ViewProps) {
   const { expanded, phoneSheet, scope, query, suggestions, result, activeIndex } = state;
@@ -280,17 +282,21 @@ export function HeaderSearchView({
         title={keyboardShortcut ? m.header_search_keyboard_help({}, messageOptions) : undefined}
         className={cn(
           'header-search-trigger',
-          buttonVariants({ variant: 'outline' }),
-          'w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
+          iconTrigger
+            ? buttonVariants({ variant: 'ghost', size: 'icon' })
+            : cn(
+                buttonVariants({ variant: 'outline' }),
+                'w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
+              ),
           expanded && 'hidden',
         )}
       >
         <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
-        <span className="truncate">{triggerLabel}</span>
-        {keyboardShortcut && (
+        {!iconTrigger && <span className="truncate">{triggerLabel}</span>}
+        {!iconTrigger && keyboardShortcut && (
           <>
             {' '}
-            <Kbd className="ms-auto shrink-0">{shortcutLabel}</Kbd>
+            <Kbd className="ms-auto shrink-0 text-foreground">{shortcutLabel}</Kbd>
           </>
         )}
       </button>
@@ -309,9 +315,10 @@ export function HeaderSearchView({
             ? cn(
                 'fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden overscroll-contain p-3 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(.75rem,env(safe-area-inset-bottom))] ps-[max(.75rem,env(safe-area-inset-left))] pe-[max(.75rem,env(safe-area-inset-right))]',
                 !phoneSheet &&
-                  'lg:absolute lg:inset-auto lg:top-0 lg:h-auto lg:max-h-[min(80dvh,42rem)] lg:w-full lg:rounded-lg lg:bg-popover lg:p-0 lg:text-popover-foreground lg:shadow-md lg:ring-1 lg:ring-foreground/10',
+                  'lg:absolute lg:inset-auto lg:top-0 lg:h-auto lg:max-h-[min(80dvh,42rem)] lg:rounded-lg lg:bg-popover lg:p-0 lg:text-popover-foreground lg:shadow-md lg:ring-1 lg:ring-foreground/10',
+                !phoneSheet && (iconTrigger ? 'lg:end-0 lg:w-[min(38rem,80vw)]' : 'lg:w-full'),
               )
-            : 'hidden rounded-md border border-input bg-input/20 lg:block dark:bg-input/30',
+            : cn('hidden rounded-md border border-input bg-input/20 dark:bg-input/30', !iconTrigger && 'lg:block'),
         )}
       >
         {retained.map(([name, value], index) => (
@@ -379,7 +386,7 @@ export function HeaderSearchView({
               className="min-w-0 flex-1 border-0 bg-transparent shadow-none dark:bg-transparent"
             />
             {keyboardShortcut && (
-              <Kbd aria-hidden="true" className="shrink-0">
+              <Kbd aria-hidden="true" className="shrink-0 text-foreground">
                 Ctrl/⌘ K
               </Kbd>
             )}
@@ -848,7 +855,7 @@ function HeaderSearchController({
     else {
       const prior = priorFocus.current;
       const fallback =
-        window.matchMedia(compactSearch).matches || presentation === 'sheet' ? trigger.current : input.current;
+        window.matchMedia(compactSearch).matches || presentation !== 'responsive' ? trigger.current : input.current;
       const target =
         prior?.isConnected &&
         prior !== prior.ownerDocument.body &&
@@ -886,7 +893,10 @@ function HeaderSearchController({
     if (!document) return;
     const shortcut = (event: KeyboardEvent) => {
       const field = input.current;
-      const entry = state.expanded || !window.matchMedia(compactSearch).matches ? field : trigger.current;
+      const entry =
+        state.expanded || (presentation !== 'icon' && !window.matchMedia(compactSearch).matches)
+          ? field
+          : trigger.current;
       if (composing || !field || !entry || !canEnterHeaderSearch(event, field, entry)) return;
       event.preventDefault();
       open();
@@ -997,6 +1007,7 @@ function HeaderSearchController({
   return (
     <HeaderSearchView
       id={id}
+      iconTrigger={presentation === 'icon'}
       keyboardShortcut={keyboardShortcut}
       history={history}
       discovery={discovery}

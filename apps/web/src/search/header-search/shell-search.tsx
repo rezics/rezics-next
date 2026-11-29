@@ -14,7 +14,7 @@ import type { SearchScope } from './types';
 import { currentHeaderSearchSession, observeHeaderSearchSession } from './session-key';
 
 /** One responsive owner in AppShell. Route filters register their real controls through the provider. */
-export function ShellSearch({ scope }: { scope?: SearchScope } = {}) {
+export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; compact?: boolean } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const session = useSession();
@@ -42,6 +42,7 @@ export function ShellSearch({ scope }: { scope?: SearchScope } = {}) {
   return (
     <HeaderSearch
       keyboardShortcut
+      presentation={compact ? 'icon' : 'responsive'}
       locale={getLocale()}
       history={history}
       loadScopedSuggestions={loadScopedHeaderSuggestions}

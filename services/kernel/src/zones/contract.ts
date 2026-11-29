@@ -7,6 +7,7 @@ import {
   PROFILE_ROUTE_PATTERN,
   UI_LOCALES,
   VIEWS,
+  ZONE_HEADER_MODES,
   plainText,
   type CompositionDocument,
   type ZoneConfiguration,
@@ -71,6 +72,21 @@ const routedUuidPattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-
 const routedUuidSchema = t.String({ minLength: 36, maxLength: 36, pattern: routedUuidPattern });
 const visibilitySchema = t.Union([t.Literal('private'), t.Literal('unlisted'), t.Literal('public')]);
 const revisionSchema = t.String({ pattern: '^[1-9][0-9]*(?![\\s\\S])' });
+const headerModeSchema = t.Optional(literalUnion(ZONE_HEADER_MODES));
+
+function zoneImageSchema() {
+  return memoizedValue(zoneImageSchema, () =>
+    t.Object(
+      {
+        id: routedUuidSchema,
+        format: t.Union([t.Literal('webp'), t.Literal('avif')]),
+        width: t.Integer({ minimum: 1, maximum: 8192 }),
+        height: t.Integer({ minimum: 1, maximum: 8192 }),
+      },
+      closed,
+    ),
+  );
+}
 
 function appearanceProperties() {
   return memoizedValue(
@@ -105,6 +121,9 @@ export function ZonePublicSchema() {
         primaryLanguage: t.Optional(t.Union([literalUnion(UI_LOCALES), t.Null()])),
         visibility: visibilitySchema,
         appearance: appearanceSchema(),
+        headerMode: headerModeSchema,
+        avatar: t.Optional(zoneImageSchema()),
+        headerArtwork: t.Optional(zoneImageSchema()),
         navigation: t.Array(navigationItemSchema(), { maxItems: MAX_ZONE_PAGES }),
       },
       closed,
@@ -168,6 +187,9 @@ function zoneStarterSchema() {
         {
           labels: configurationLabelsSchema(),
           primaryLanguage: t.Optional(literalUnion(UI_LOCALES)),
+          headerMode: headerModeSchema,
+          avatarMediaId: t.Optional(routedUuidSchema),
+          headerArtworkMediaId: t.Optional(routedUuidSchema),
           pages: t.Array(t.Object({ route: zoneRouteSchema(), document: compositionDocumentSchema }, closed), {
             minItems: 1,
             maxItems: MAX_ZONE_PAGES,

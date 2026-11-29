@@ -161,7 +161,7 @@ export function ThemeControl() {
     />
   );
 }
-export function LanguageControl() {
+export function LanguageControl({ compact = false }: { compact?: boolean } = {}) {
   const hydrated = useHydrated();
   const nonce = useShellStyleNonce();
   const navigation = useLocaleNavigation();
@@ -301,7 +301,7 @@ export function LanguageControl() {
           }
         />
         {fallbackNote ? (
-          <p role="note" className="mt-1 max-w-48 break-words text-xs text-muted-foreground">
+          <p role="note" className={compact ? 'sr-only' : 'mt-1 max-w-48 break-words text-xs text-muted-foreground'}>
             {fallbackNote}
           </p>
         ) : null}

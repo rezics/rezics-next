@@ -377,10 +377,10 @@ export const PhoneNavigationOpen: Story = {
 export const CurrentWorkspaceNavigation: Story = {
   render: () => <ShellPreview workspace />,
   play: async (context) => {
-    const { canvas, header, main } = await shellReady(context);
+    const { canvas, main } = await shellReady(context);
     if (compactPhone()) await userEvent.click(canvas.getByRole('button', { name: m.shell_open_navigation() }));
     else {
-      const expand = header.queryByRole('button', { name: m.shell_expand_navigation() });
+      const expand = canvas.queryByRole('button', { name: m.shell_expand_navigation() });
       if (expand) await userEvent.click(expand);
     }
     const region = await within(document.body).findByRole('region', { name: m.studio_workspace_book_navigation() });
@@ -398,17 +398,17 @@ export const CurrentWorkspaceNavigation: Story = {
 export const CollapsedWorkspaceNavigation: Story = {
   render: () => <ShellPreview workspace />,
   play: async (context) => {
-    const { header, main } = await shellReady(context);
+    const { canvas, main } = await shellReady(context);
     if (compactPhone()) return;
-    const expand = header.queryByRole('button', { name: m.shell_expand_navigation() });
+    const expand = canvas.queryByRole('button', { name: m.shell_expand_navigation() });
     if (expand) await userEvent.click(expand);
     const editor = main.getByRole('textbox', { name: m.studio_workspace_title() });
     await userEvent.clear(editor);
     await userEvent.type(editor, 'Keep this unsaved title');
-    await userEvent.click(header.getByRole('button', { name: m.shell_collapse_navigation() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.shell_collapse_navigation() }));
     await waitFor(() => expect(document.querySelector('[data-shell-context-navigation]')).toBeNull());
     await expect(editor).toHaveValue('Keep this unsaved title');
-    await userEvent.click(header.getByRole('button', { name: m.shell_expand_navigation() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.shell_expand_navigation() }));
     const region = await within(document.body).findByRole('region', { name: m.studio_workspace_book_navigation() });
     await expect(region).toBeVisible();
     await expect(editor).toHaveValue('Keep this unsaved title');

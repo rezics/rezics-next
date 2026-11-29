@@ -26,7 +26,7 @@ export const createBody = () => ({ configuration: starter(), mounts: [] as strin
 export const problem = ({ request_id: _request, ...body }: Record<string, any>) => body;
 
 /** Uses the shared migrated database and real Access. It never inserts Zone state or grants anonymous rights. */
-export async function resourceFixture(options: { scopes?: readonly string[] } = {}) {
+export async function resourceFixture(options: { scopes?: readonly string[]; clientId?: string } = {}) {
   const db = await openGrowthDatabase();
   try {
     const accounts = {
@@ -54,7 +54,7 @@ export async function resourceFixture(options: { scopes?: readonly string[] } = 
       'collection:update',
       ...(options.scopes ?? []),
     ];
-    const access = await createRealAccess(db.admin, accounts, actions);
+    const access = await createRealAccess(db.admin, accounts, actions, options);
     let now = Date.now();
     const clock = () => new Date(now);
     const app = createKernel({

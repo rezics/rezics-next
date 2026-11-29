@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { isZoneImagePurpose, type ZoneImagePurpose } from '@rezics/composition';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import { checkMediaImportRequest, MediaImportRequestSchema } from '@rezics/definitions/media-import';
@@ -57,8 +58,16 @@ import type { MediaId, PostId, ReadContext, RequestContext, RevisionId, ThreadId
 import { downloadMedia, type DownloadContext } from './media-download.ts';
 import type { RealmParticipationCheck } from '../community/participation.ts';
 import { knowledgeMediaReservationParent } from './knowledge-media.ts';
+import type { ZoneImageAccess } from './zone-presentation-media.ts';
 
-export type MediaPurpose = 'post-image' | 'knowledge-image' | 'cover' | 'avatar' | 'realm-icon' | 'realm-banner';
+type BrowserImagePurpose =
+  | 'post-image'
+  | 'knowledge-image'
+  | 'avatar'
+  | 'realm-icon'
+  | 'realm-banner'
+  | ZoneImagePurpose;
+export type MediaPurpose = BrowserImagePurpose | 'cover';
 export type MediaState = 'reserved' | 'uploaded' | 'available' | 'rejected';
 export type MediaVariant = Readonly<{
   format: 'webp' | 'avif';
@@ -93,7 +102,7 @@ type MediaMetadataBase = Readonly<{
 export type MediaMetadata =
   | (MediaMetadataBase &
       Readonly<{
-        purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+        purpose: BrowserImagePurpose;
         mediaType: string;
         byteCount: number;
       }>)
@@ -106,7 +115,7 @@ export type MediaMetadata =
         source: ImportedSource;
       }>);
 type MediaReservationFields = Readonly<{
-  purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+  purpose: BrowserImagePurpose;
   mediaType: string;
   byteCount: number;
   sha256?: string;
@@ -131,6 +140,7 @@ export type MediaDependencies = Readonly<{
   pool: Pool;
   access: Access;
   realmParticipation?: RealmParticipationCheck;
+  zoneImages?: ZoneImageAccess;
   clock: () => Date;
   deadlineNow?: () => number;
   /** Trusted per-request host context; never supplied by request JSON. */
@@ -275,10 +285,12 @@ export async function reserveMedia(
   if (knowledge && (newThreadTarget || partitionOf(ownerResource.route) !== partitionOf(r)))
     throw new GrantDeniedError();
   const realm = input.purpose === 'realm-icon' || input.purpose === 'realm-banner';
+  const zone = isZoneImagePurpose(input.purpose);
   if (realm && newThreadTarget) throw new GrantDeniedError();
+  if (zone && (newThreadTarget || !dependencies.zoneImages)) throw new GrantDeniedError();
   if (avatar && (containerId !== owner.accountId || owner.clientId !== 'rezics-website' || newThreadTarget))
     throw new GrantDeniedError();
-  if ((input.purpose !== 'post-image' && !knowledge && !avatar && !realm) || !imageTypes.has(input.mediaType))
+  if ((input.purpose !== 'post-image' && !knowledge && !avatar && !realm && !zone) || !imageTypes.has(input.mediaType))
     throw new TypeError('Invalid media purpose or type');
   length(input.byteCount);
   if (input.sha256 !== undefined) digest(input.sha256);
@@ -310,10 +322,11 @@ export async function reserveMedia(
   const base = parentCreationAuthorization({
     access: dependencies.access,
     actor,
-    action: board ? 'thread:create' : realm ? 'realm:manage' : 'media:create',
+    action: zone ? 'zone:configure' : board ? 'thread:create' : realm ? 'realm:manage' : 'media:create',
     parent: {
       resource: knowledge ? ownerResource : (board ?? { route: r, id: containerId }),
       async validate(client, time) {
+        if (zone) return dependencies.zoneImages!.writable(client, { route: r, id: containerId });
         if (knowledge)
           return (
             (await knowledgeMediaReservationParent(client, containerId, owner.accountId)) &&
@@ -395,7 +408,7 @@ export async function reserveMedia(
         );
         return base.prepare!(attempt);
       }
-      if (avatar || realm) return base.prepare!(attempt);
+      if (avatar || realm || zone) return base.prepare!(attempt);
       if (board) {
         boardRead = await accessCheck(dependencies.access, actor, 'board:read', board, {
           pool: dependencies.pool,
@@ -612,6 +625,7 @@ export async function completeMedia(
     () => new GrantDeniedError(),
   );
   let realmManagement: AccessCheck | null = null;
+  let zoneConfiguration: AccessCheck | null = null;
   let knowledgeOwnerUpdate: AccessCheck | null = null;
   const authorization: CommandAuthorization = {
     ...base,
@@ -638,6 +652,16 @@ export async function completeMedia(
               commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt),
             )
           : null;
+      zoneConfiguration =
+        initial && isZoneImagePurpose(initial.purpose)
+          ? await accessCheck(
+              dependencies.access,
+              actor,
+              'zone:configure',
+              { route: r, id: body.containerId },
+              commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt),
+            )
+          : null;
       return evidence;
     },
     async authorize(tx, attempt, evidence) {
@@ -649,7 +673,8 @@ export async function completeMedia(
           row.purpose !== 'knowledge-image' &&
           row.purpose !== 'avatar' &&
           row.purpose !== 'realm-icon' &&
-          row.purpose !== 'realm-banner') ||
+          row.purpose !== 'realm-banner' &&
+          !isZoneImagePurpose(row.purpose)) ||
         (row.purpose === 'avatar' && row.container_id !== owner.accountId) ||
         row.uploader_id !== owner.accountId ||
         row.container_id !== body.containerId ||
@@ -678,6 +703,14 @@ export async function completeMedia(
         });
         if (!current || !realmManagement || !(await realmManagement(tx, attempt.time))) throw new GrantDeniedError();
       }
+      if (
+        isZoneImagePurpose(row.purpose) &&
+        (!zoneConfiguration ||
+          !dependencies.zoneImages ||
+          !(await zoneConfiguration(tx, attempt.time)) ||
+          !(await dependencies.zoneImages.writable(tx, { route: r, id: body.containerId })))
+      )
+        throw new GrantDeniedError();
       return mode;
     },
   };
@@ -806,7 +839,8 @@ function reservationMetadata(mediaId: MediaId, row: Row): MediaMetadata | null {
       row.purpose === 'knowledge-image' ||
       row.purpose === 'avatar' ||
       row.purpose === 'realm-icon' ||
-      row.purpose === 'realm-banner') &&
+      row.purpose === 'realm-banner' ||
+      isZoneImagePurpose(row.purpose)) &&
     row.media_type !== null &&
     byteCount !== null
   )

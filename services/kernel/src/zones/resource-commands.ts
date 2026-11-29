@@ -29,6 +29,7 @@ import type {
   ZoneTakedownInput,
 } from './contract.ts';
 import { requireZoneAccount, zoneIdentity, zoneOwned } from './resource-reads.ts';
+import { claimZonePresentationMedia, zoneImages } from './adapters/presentation-media.ts';
 import {
   compareAndSetZone,
   hasZoneOwnerRole,
@@ -197,6 +198,8 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
 
   async function create(actor: ZoneActor, input: ZoneCreateInput, key: string, deadline: number) {
     requireZoneAccount(actor);
+    if (input.configuration.avatarMediaId || input.configuration.headerArtworkMediaId)
+      throw new ProblemError('invalid_request');
     const route = routeOf(actor.accountId)!;
     const resource = { route, id: newId(route) };
     let provenance: { transactionId: string; at: string } | null = null;
@@ -407,6 +410,9 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
           await enrollResourceRecordSources(tx, [{ kind: 'zone', zoneId: id }], { kind: `zone.${operation}` });
           const updated = await compareAndSetZone(tx, row, next, { at, transactionId: command.transactionId });
           if (!updated) throw new ProblemError('precondition_failed');
+          if (operation === 'configure') {
+            await claimZonePresentationMedia(tx, resource, row.configuration, updated.configuration!);
+          }
           const event = {
             configure: 'configured',
             publish: 'published',
@@ -416,7 +422,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
             release_takedown: 'takedown_released',
           }[operation];
           return {
-            value: { zone: zoneOwned(updated) },
+            value: { zone: { ...zoneOwned(updated), ...(await zoneImages(tx, updated)) } },
             events: [{ type: `com.rezics.zone.${event}.v1`, subject: id, data: { id, revision: updated.revision } }],
           };
         },

@@ -1,5 +1,6 @@
 import { knowledgeMediaQuery, type KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { createKernelClient, type KernelClient } from '@rezics/client';
+import type { ZoneImagePurpose } from '@rezics/composition';
 import { isPlatformClosedProblem } from '../kernel/platform-closed.ts';
 
 type MediaRoutes = ReturnType<KernelClient['media']>;
@@ -12,6 +13,10 @@ export type DownloadDecision = NonNullable<DownloadResponse['data']>;
 export type Completion = NonNullable<CompletionResponse['data']>;
 export type CompletionInput = Parameters<CompletionCall>[0];
 export type ReservationInput = Parameters<KernelClient['media']['post']>[0];
+export type ZoneMediaReservation = Omit<
+  Extract<ReservationInput, { containerId: string }>,
+  'containerId' | 'purpose'
+> & { purpose: ZoneImagePurpose };
 
 type ProblemBody = { type: string; title: string; status: number; code: string };
 export class MediaProblem extends Error {
@@ -93,6 +98,20 @@ export async function reserveMedia(
   idempotencyKey: string = crypto.randomUUID(),
 ): Promise<Media> {
   const result = await client.media.post(input, {
+    headers: { ...viewerHeaders(credential), 'idempotency-key': JSON.stringify(idempotencyKey) },
+  });
+  if (result.error) throwClientError(result.error, result.headers);
+  return result.data.media;
+}
+
+export async function reserveZoneMedia(
+  client: KernelClient,
+  credential: string | null,
+  zoneId: string,
+  input: ZoneMediaReservation,
+  idempotencyKey: string = crypto.randomUUID(),
+): Promise<Media> {
+  const result = await client.zones({ id: zoneId }).media.post(input, {
     headers: { ...viewerHeaders(credential), 'idempotency-key': JSON.stringify(idempotencyKey) },
   });
   if (result.error) throwClientError(result.error, result.headers);

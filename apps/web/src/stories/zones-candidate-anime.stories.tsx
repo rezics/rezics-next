@@ -1,25 +1,36 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PageStory } from './page';
+import { followZoneHome, followZoneMenu } from './zone-navigation';
 import { animeCandidateIds } from '../zones/candidates/anime';
+import { animeCurrentQuarter, animeQuarterRoute } from '../zones/candidates/anime-discovery';
 
 const previewPath = (id: string, route = '') => `/zones/${id}${route ? `/${route}` : ''}`;
 
 const meta = {
-  title: 'Zones/Candidates/Anime',
+  title: 'Zones/Anime',
+  id: 'zones-candidates-anime',
   component: PageStory,
+  decorators: [
+    (Story) => (
+      <div className="[&_[data-zone-page]_[data-slot=type-list]_[data-slot=see-all]]:hidden">
+        <Story />
+      </div>
+    ),
+  ],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'Anime candidate gated development preview with fictional admitted rows; source opening is deferred. It does not claim an adopted official Anime site or a public dynamic-release catalogue. PageStory keeps the generated route and shared theme, viewport, and locale controls.',
+          'A gated Anime candidate with illustrated local samples. The discovery home groups works by broadcast quarter, status and medium. Catalogue, Films, Series and Releases have their own routed lists.',
       },
     },
   },
   args: {
     visitor: 'Signed Out',
     path: previewPath(animeCandidateIds.admittedPreview),
+    previewNewTabs: true,
   },
 } satisfies Meta<typeof PageStory>;
 
@@ -27,19 +38,63 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const AdmittedPreviewDeferred: Story = {
+  name: 'Home',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: 'Anime' });
-    await canvas.findByText(/Anime candidate — gated development preview/);
+    await canvas.findByRole('heading', { name: 'Discover anime' });
+    for (const name of [`${animeCurrentQuarter.label} lineup`, 'Coming · Winter 2027', 'Films']) {
+      await canvas.findByRole('heading', { name });
+    }
+  },
+};
+
+export const CurrentSeasonAiring: Story = {
+  name: 'Season · airing',
+  args: { path: previewPath(animeCandidateIds.admittedPreview, animeQuarterRoute(animeCurrentQuarter.id, 'airing')) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: animeCurrentQuarter.label, level: 1 });
+    await canvas.findByRole('heading', { name: 'Airing', exact: true });
+    await canvas.findByRole('link', { name: /^Glass Sky Express/ });
+  },
+};
+
+export const CurrentSeasonCompleted: Story = {
+  name: 'Season · completed',
+  args: {
+    path: previewPath(animeCandidateIds.admittedPreview, animeQuarterRoute(animeCurrentQuarter.id, 'completed')),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: animeCurrentQuarter.label, level: 1 });
+    await canvas.findByRole('heading', { name: 'Completed', exact: true });
+    await canvas.findByRole('link', { name: /^Orchard of Echoes/ });
+  },
+};
+
+export const NavigationInteraction: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await followZoneMenu(canvasElement, 'Catalogue');
+    await canvas.findByRole('heading', { name: 'Anime catalogue' });
+    await canvas.findByRole('link', { name: /^Moss and Meteors/ });
+    await followZoneMenu(canvasElement, 'Films');
+    await canvas.findByRole('heading', { name: 'Anime films' });
+    await expect(canvas.queryByRole('link', { name: /^Moss and Meteors/ })).not.toBeInTheDocument();
     await userEvent.click(await canvas.findByRole('link', { name: /The Lantern on Sora Bay/ }));
     await canvas.findByRole('heading', { name: 'The Lantern on Sora Bay' });
-    await userEvent.click(await canvas.findByRole('link', { name: /Anime|home/i }));
-    await canvas.findByRole('heading', { name: 'Anime' });
-    await userEvent.click(await canvas.findByRole('link', { name: 'Films' }));
-    await canvas.findByRole('heading', { name: 'Films' });
-    await userEvent.click(await canvas.findByRole('link', { name: /Anime|home/i }));
-    await canvas.findByRole('heading', { name: 'Anime' });
-    await expect(canvas.getByText(/Anime candidate — gated development preview/)).toBeVisible();
+    await followZoneHome(canvasElement);
+    await canvas.findByRole('heading', { name: 'Discover anime' });
+    await userEvent.click(await canvas.findByRole('link', { name: animeCurrentQuarter.label, exact: true }));
+    await canvas.findByRole('heading', { name: 'Full lineup' });
+    await userEvent.click(await canvas.findByRole('link', { name: 'Airing', exact: true }));
+    await canvas.findByRole('heading', { name: 'Airing', exact: true });
+    await canvas.findByRole('link', { name: /^Glass Sky Express/ });
+    await userEvent.click(await canvas.findByRole('link', { name: 'Completed', exact: true }));
+    await canvas.findByRole('heading', { name: 'Completed', exact: true });
+    await userEvent.click(await canvas.findByRole('link', { name: /^Orchard of Echoes/ }));
+    await canvas.findByRole('heading', { name: 'Orchard of Echoes' });
   },
 };
 
@@ -123,11 +178,12 @@ export const MissingPreviewDeferred: Story = {
 };
 
 export const FilmsStaticPreviewDeferred: Story = {
+  name: 'Film catalogue',
   args: { path: previewPath(animeCandidateIds.admittedPreview, 'films') },
   parameters: {
     docs: {
       description: {
-        story: 'Authored route with no source read; use the shell links to return home or visit another route.',
+        story: 'The film view of the local Anime catalogue.',
       },
     },
   },
@@ -145,11 +201,12 @@ export const ReleasesPreviewDeferred: Story = {
 };
 
 export const SeriesStaticPreviewDeferred: Story = {
+  name: 'Series catalogue',
   args: { path: previewPath(animeCandidateIds.admittedPreview, 'series') },
   parameters: {
     docs: {
       description: {
-        story: 'Authored route with no source read; seasons and episodes remain parts of their series.',
+        story: 'The series view of the local Anime catalogue.',
       },
     },
   },

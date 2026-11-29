@@ -1,5 +1,5 @@
-import type { CompositionDocument, View } from '@rezics/composition';
-import { APPEARANCE, UI_LOCALES, VIEWS } from '@rezics/composition';
+import type { CompositionDocument, View, ZoneImage } from '@rezics/composition';
+import { APPEARANCE, UI_LOCALES, VIEWS, isZoneHeaderMode } from '@rezics/composition';
 import type { ZonePublic } from './appearance.ts';
 import { validZoneCursor } from './visit.ts';
 
@@ -63,6 +63,24 @@ function publicLabels(value: unknown): ZonePublic['labels'] | undefined {
   return labels as ZonePublic['labels'];
 }
 
+function receiveZoneImage(value: unknown): ZoneImage | undefined {
+  if (!isRecord(value) || !nativeId(value.id)) return;
+  const { id, format, width, height } = value;
+  if (
+    (format !== 'webp' && format !== 'avif') ||
+    typeof width !== 'number' ||
+    !Number.isSafeInteger(width) ||
+    width < 1 ||
+    width > 2560 ||
+    typeof height !== 'number' ||
+    !Number.isSafeInteger(height) ||
+    height < 1 ||
+    height > 8192
+  )
+    return;
+  return { id: id as string, format, width, height };
+}
+
 function navigation(value: unknown): ZonePublic['navigation'] | undefined {
   if (!Array.isArray(value) || value.length > 16) return;
   const routes: ZonePublic['navigation'] = [];
@@ -83,6 +101,9 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
   const labels = publicLabels(value.labels);
   const appearance = appearanceTokens(value.appearance);
   const items = navigation(value.navigation);
+  const headerMode = value.headerMode;
+  const avatar = receiveZoneImage(value.avatar);
+  const headerArtwork = receiveZoneImage(value.headerArtwork);
   if (
     !nativeId(value.id) ||
     typeof value.revision !== 'string' ||
@@ -92,6 +113,7 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
     !visibility.has(value.visibility) ||
     !appearance ||
     !items ||
+    (headerMode !== undefined && !isZoneHeaderMode(headerMode)) ||
     (value.primaryLanguage !== undefined &&
       (typeof value.primaryLanguage !== 'string' || !(UI_LOCALES as readonly string[]).includes(value.primaryLanguage)))
   )
@@ -102,6 +124,9 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
     labels,
     visibility: value.visibility as ZonePublic['visibility'],
     appearance,
+    ...(headerMode ? { headerMode } : {}),
+    ...(avatar ? { avatar } : {}),
+    ...(headerArtwork ? { headerArtwork } : {}),
     navigation: items,
   };
   if (typeof value.primaryLanguage === 'string') {

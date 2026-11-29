@@ -1,4 +1,5 @@
 import { sessionSubject, viewerCredential } from '../session/request.ts';
+import { isZoneImagePurpose, type ZoneImagePurpose } from '@rezics/composition';
 import {
   mediaClient,
   parseAvatarUploadAdvice,
@@ -6,8 +7,10 @@ import {
   readAvatarUploadAdvice,
   readReservation,
   reserveMedia,
+  reserveZoneMedia,
   type Media,
   type ReservationInput,
+  type ZoneMediaReservation,
 } from './kernel.ts';
 import type { MediaEnv } from './index.ts';
 import { reserveRealmMedia, type RealmMediaReservation } from '../community/realm-presentation-native';
@@ -20,7 +23,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 function imageFields(fields: Record<string, unknown>) {
   if (
-    !['post-image', 'knowledge-image', 'avatar', 'realm-icon', 'realm-banner'].includes(String(fields.purpose)) ||
+    (!['post-image', 'knowledge-image', 'avatar', 'realm-icon', 'realm-banner'].includes(String(fields.purpose)) &&
+      !isZoneImagePurpose(fields.purpose)) ||
     typeof fields.mediaType !== 'string' ||
     !imageTypes.includes(fields.mediaType) ||
     typeof fields.byteCount !== 'number' ||
@@ -30,7 +34,13 @@ function imageFields(fields: Record<string, unknown>) {
   )
     throw invalidRequest();
   const shared = {
-    purpose: fields.purpose as 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner',
+    purpose: fields.purpose as
+      | 'post-image'
+      | 'knowledge-image'
+      | 'avatar'
+      | 'realm-icon'
+      | 'realm-banner'
+      | ZoneImagePurpose,
     mediaType: fields.mediaType as ReservationInput['mediaType'],
     byteCount: fields.byteCount,
   };
@@ -53,7 +63,10 @@ function futureThread(value: unknown): { boardId: string; idempotencyKey: string
   return { boardId: thread.boardId, idempotencyKey: thread.idempotencyKey };
 }
 
-type SiteReservation = ReservationInput | (RealmMediaReservation & { realmId: string });
+type SiteReservation =
+  | ReservationInput
+  | (RealmMediaReservation & { realmId: string })
+  | (ZoneMediaReservation & { zoneId: string });
 
 function reservationKey(header: string | null): string | undefined {
   if (header === null || header === '') return undefined;
@@ -100,13 +113,26 @@ async function reservationInput(request: Request): Promise<SiteReservation> {
   const fields = input as Record<string, unknown>;
   if (
     Object.keys(fields).some(
-      (key) => !['containerId', 'newThread', 'realmId', 'purpose', 'mediaType', 'byteCount', 'sha256'].includes(key),
+      (key) =>
+        !['containerId', 'newThread', 'realmId', 'zoneId', 'purpose', 'mediaType', 'byteCount', 'sha256'].includes(key),
     )
   )
     throw invalidRequest();
   const hasContainer = Object.prototype.hasOwnProperty.call(fields, 'containerId');
   const hasFuture = Object.prototype.hasOwnProperty.call(fields, 'newThread');
   const shared = imageFields(fields);
+  if (isZoneImagePurpose(shared.purpose)) {
+    if (
+      hasContainer ||
+      hasFuture ||
+      'realmId' in fields ||
+      typeof fields.zoneId !== 'string' ||
+      !contentId.test(fields.zoneId)
+    )
+      throw invalidRequest();
+    return { ...shared, purpose: shared.purpose, zoneId: fields.zoneId };
+  }
+  if ('zoneId' in fields) throw invalidRequest();
   if (shared.purpose === 'realm-icon' || shared.purpose === 'realm-banner') {
     if (hasContainer || hasFuture || typeof fields.realmId !== 'string' || !contentId.test(fields.realmId))
       throw invalidRequest();
@@ -119,7 +145,7 @@ async function reservationInput(request: Request): Promise<SiteReservation> {
       throw invalidRequest();
     return { containerId: fields.containerId, ...shared, purpose: shared.purpose };
   }
-  if (shared.purpose === 'avatar' || shared.purpose === 'knowledge-image') throw invalidRequest();
+  if (shared.purpose !== 'post-image') throw invalidRequest();
   return { newThread: futureThread(fields.newThread), ...shared, purpose: 'post-image' };
 }
 
@@ -146,7 +172,20 @@ export async function reserve(request: Request, env: MediaEnv): Promise<Response
           },
           key,
         )
-      : await reserveMedia(client, credential, input, key);
+      : 'zoneId' in input
+        ? await reserveZoneMedia(
+            client,
+            credential,
+            input.zoneId,
+            {
+              purpose: input.purpose,
+              mediaType: input.mediaType,
+              byteCount: input.byteCount,
+              ...('sha256' in input ? { sha256: input.sha256 } : {}),
+            },
+            key,
+          )
+        : await reserveMedia(client, credential, input, key);
   return Response.json(publicMedia(media), {
     status: 201,
     headers: { location: `/media/${encodeURIComponent(media.id)}`, 'cache-control': 'private, no-store' },

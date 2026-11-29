@@ -6,8 +6,7 @@
 @source "./**/*.{ts,tsx}";
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
 
-/* The navigation column's background is painted by the sidebar's gap, which stretches the full height of the page, so a
-   full-page capture shows the column down to the last line; the fixed container above it keeps the links in view. */
+/* The sidebar gap paints the divider for the full page height. */
 [data-slot='sidebar-gap'] {
   height: 100%;
   border-inline-end: 1px solid var(--sidebar-border);

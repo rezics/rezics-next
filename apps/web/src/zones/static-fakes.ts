@@ -200,10 +200,44 @@ export const configuredStaticZoneHomeFake = {
     revision: '1',
     labels: tideglassLabels,
     visibility: 'public',
+    headerMode: 'auto-hide',
     appearance: { density: 'comfortable', radius: 'md', surface: 'cards', cover: 'square', headingScale: 'md' },
     navigation: [{ route: '' }, { route: 'guide' }],
   },
 } satisfies ZonePageResponse;
+
+const atlasGuideSections = [
+  {
+    id: 'shoreline',
+    title: 'Find a landing',
+    text: 'Shore marks show whether a crew can land at high water, low water, or throughout the tide. Start with the landing described in the island entry and trace the shore from that point. The first crossing after each landing also lists the direction from which it can be approached.',
+  },
+  {
+    id: 'route-marks',
+    title: 'Read the route marks',
+    text: 'A solid line marks a trail that the atlas crew walked with a local guide. A broken line marks a known trail with an interrupted stretch. Dots mark a route still being surveyed. The island entry identifies the last point reached on any route that ends in dots.',
+  },
+  {
+    id: 'ridge-lines',
+    title: 'Follow a contour inland',
+    text: 'A contour follows a constant height above the spring high-water mark. Closely spaced lines indicate a steep climb. Where several routes join at the same saddle, read the path names from shore to ridge and compare their approach directions before choosing the next leg.',
+  },
+  {
+    id: 'weather',
+    title: 'Check weather marks',
+    text: 'The small pennants show the wind observed during the survey. An open pennant marks a reading from the shore and a filled pennant marks a reading on the water. The date alongside each pennant tells you which report to consult for the weather on that crossing.',
+  },
+  {
+    id: 'crossings',
+    title: 'Compare crossing windows',
+    text: 'Crossing notes give the tide stage at departure and the last reported landing time. Read both ends of a route before using a single note as a guide. A sheltered departure can still lead to an exposed landing where the same wind makes the approach difficult.',
+  },
+  {
+    id: 'survey-history',
+    title: 'Identify the survey edition',
+    text: 'The edition appears below the island name. Marginal dates record the individual visits used to redraw the route. When comparing editions, check the date for each shore mark and read the field note that explains what changed. Paths that were measured on separate visits may have different dates on the same sheet.',
+  },
+];
 
 export const configuredStaticZoneGuideFake = {
   ...configuredStaticZoneHomeFake,
@@ -244,6 +278,10 @@ export const configuredStaticZoneGuideFake = {
           },
         },
       },
+      ...atlasGuideSections.flatMap(({ id, title, text }) => [
+        { type: 'Heading', props: { id, level: 2, text: title } },
+        { type: 'Text', props: { id: `${id}-notes`, text } },
+      ]),
     ],
   },
 } satisfies ZonePageResponse;

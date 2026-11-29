@@ -1,5 +1,4 @@
 import type { CompositionDocument, View } from '@rezics/composition';
-import { ArrowLeft, PanelsTopLeft } from 'lucide-react';
 import { useLocation, useRouter, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -29,8 +28,15 @@ import { loadReader } from '../subject/load-reader';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { NotFoundPage, StatusPage } from '../shell/shell';
 import { RouteState } from '../shell/route-state';
+import {
+  SecondaryNavigation,
+  type SecondaryCrumb,
+  type SecondaryDestination,
+  type SecondaryMenu,
+  type ZoneBranding,
+} from '../shell/secondary-navigation';
 import { continueZonePageRequest, zoneReturnHref, type ZonePageInput, type ZonePageRouteOutcome } from './zone-read';
-import { zoneAppearanceAttributes, zonePageDocument, type ZonePublic } from './appearance';
+import { zoneAppearanceAttributes, zoneImageSrc, zonePageDocument, type ZonePublic } from './appearance';
 import { advanceZoneCallback, type ZoneCallbackIdentity } from './callback';
 import {
   disclosedZoneListReturn,
@@ -48,74 +54,125 @@ import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
-import { ZoneRouteNavigation } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
 export { zonePageTitle, zoneRouteHeading } from './zone-title';
 export { readZoneSubjectRoute, zoneSubjectHead, type ZoneSubjectRouteData } from './zone-subject-route-data';
 
+type ZoneNavigationRoute = { route: string; href: string };
+
+function zoneNavigationDestinations(routes: readonly ZoneNavigationRoute[], locale: string, current?: string) {
+  const admitted = new Set(routes.map(({ route }) => route));
+  const children = new Map<string, ZoneNavigationRoute[]>();
+  for (const entry of routes) {
+    if (!entry.route) continue;
+    let parent = entry.route;
+    do {
+      parent = parent.slice(0, Math.max(0, parent.lastIndexOf('/')));
+    } while (parent && !admitted.has(parent));
+    const siblings = children.get(parent) ?? [];
+    siblings.push(entry);
+    children.set(parent, siblings);
+  }
+
+  const link = ({ route, href }: ZoneNavigationRoute, parent: string) => ({
+    href,
+    current: route === current,
+    label: route
+      ? route
+          .slice(parent ? parent.length + 1 : 0)
+          .split('/')
+          .map((part) => zoneRouteHeading(part, locale))
+          .join(' / ')
+      : m.zone_home(),
+  });
+  const branch = (parent: string): SecondaryDestination[] =>
+    (children.get(parent) ?? []).map((entry) => {
+      const landing = link(entry, parent);
+      const subpages = branch(entry.route);
+      return subpages.length ? { label: landing.label, landing, children: subpages } : landing;
+    });
+  return branch('');
+}
+
 export function ZoneShell({
   zone,
   locale,
-  route,
+  route = '',
+  subjectTitle,
   returnTo,
+  menu,
+  trail: authoredTrail,
+  trailLabel,
+  branding,
   children,
 }: {
   zone: ZonePublic;
   locale: string;
   route?: string;
+  subjectTitle?: string;
   returnTo?: { href: string; label: string };
+  menu?: SecondaryMenu;
+  trail?: readonly SecondaryCrumb[];
+  trailLabel?: string;
+  branding?: ZoneBranding;
   children: ReactNode;
 }) {
   const label = zoneLabel(zone, locale);
-  const showHomeLink = route && zone.navigation.some((entry) => entry.route === '');
+  const identity = branding ?? {
+    ...(zone.avatar ? { avatar: zoneImageSrc(zone.avatar) } : {}),
+    ...(zone.headerArtwork ? { artwork: zoneImageSrc(zone.headerArtwork) } : {}),
+  };
+  const routes = zone.navigation.map(({ route: destination }) => ({
+    route: destination,
+    href: zoneRouteHref(locale, zone.id, destination),
+  }));
+  const home = routes.find(({ route }) => route === '');
+  const destinations = zoneNavigationDestinations(routes, locale, subjectTitle ? undefined : route);
+  const root = {
+    label: label?.text ?? m.zone_home(),
+    ...(label?.lang ? { lang: label.lang } : {}),
+    ...(home ? { href: home.href } : {}),
+    ...(home && !route && !subjectTitle ? { current: true } : {}),
+  };
+  const trail: SecondaryCrumb[] = [
+    root,
+    ...routes
+      .filter(({ route: ancestor }) => ancestor && route.startsWith(`${ancestor}/`))
+      .sort((left, right) => left.route.length - right.route.length)
+      .map(({ route: ancestor, href }) => ({ label: zoneRouteHeading(ancestor, locale), href })),
+  ];
+  if (subjectTitle || route) trail.push({ label: subjectTitle ?? zoneRouteHeading(route, locale) });
   return (
-    <div data-zone-shell className="flex min-w-0 flex-col gap-6">
-      {returnTo || (route && label) || zone.navigation.length > 0 ? (
-        <header className="flex min-w-0 flex-col border-b border-border/70 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-5">
-          {returnTo ? (
+    <div data-zone-shell className="min-w-0">
+      <SecondaryNavigation
+        trail={authoredTrail ?? trail}
+        branding={identity}
+        {...(trailLabel ? { trailLabel } : {})}
+        {...(zone.headerMode ? { headerMode: zone.headerMode } : {})}
+        menu={menu ?? { label: m.zone_navigation(), home: root, destinations }}
+      >
+        {returnTo ? (
+          <p className="mb-4">
             <a
               href={returnTo.href}
-              className="inline-flex min-h-11 max-w-full items-center gap-2 py-2 text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
-              <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{returnTo.label}</span>
+              {returnTo.label}
             </a>
-          ) : showHomeLink && label ? (
-            <a
-              href={zoneRouteHref(locale, zone.id)}
-              lang={label.lang}
-              className="inline-flex min-h-11 min-w-0 items-center py-2 text-base font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {label.text}
-            </a>
-          ) : label ? (
-            <span className="inline-flex min-h-11 min-w-0 items-center gap-2 py-2 text-sm font-semibold">
-              <PanelsTopLeft aria-hidden="true" className="size-4 shrink-0 text-brand" />
-              <span lang={label.lang} className="min-w-0 wrap-anywhere">
-                {label.text}
-              </span>
-            </span>
-          ) : null}
-          <ZoneRouteNavigation
-            zone={zone}
-            locale={locale}
-            current={route}
-            name={m.zone_navigation()}
-            label={(segment) => zoneRouteHeading(segment, locale)}
-          />
-        </header>
-      ) : null}
-      <PageSectionLinkContext.Provider
-        value={(target) =>
-          target !== route && zone.navigation.some((entry) => entry.route === target)
-            ? zoneRouteHref(locale, zone.id, target)
-            : undefined
-        }
-      >
-        <div className="min-w-0">{children}</div>
-      </PageSectionLinkContext.Provider>
+          </p>
+        ) : null}
+        <PageSectionLinkContext.Provider
+          value={(target) =>
+            target !== route && zone.navigation.some((entry) => entry.route === target)
+              ? zoneRouteHref(locale, zone.id, target)
+              : undefined
+          }
+        >
+          <div className="min-w-0">{children}</div>
+        </PageSectionLinkContext.Provider>
+      </SecondaryNavigation>
     </div>
   );
 }
@@ -801,6 +858,7 @@ function ZoneSubjectPage({
     <ZoneShell
       zone={zone}
       locale={locale}
+      subjectTitle={subjectPageTitle(page, locale)}
       {...(backHref ? { returnTo: { href: backHref, label: m.zone_subject_return({ name: backName }) } } : {})}
     >
       <ZonePageSurface zone={zone} document={outcome.page.document as CompositionDocument}>

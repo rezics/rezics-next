@@ -1,0 +1,395 @@
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  type CarouselApi,
+} from '@rezics/ui/shadcn/carousel';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { useRouter } from '@tanstack/react-router';
+import { ArrowRight, Monitor, Pause, Play, Smartphone, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import {
+  SampleArt,
+  rememberSectionHeading,
+  sampleDestinationHref,
+  sampleSectionAnchor,
+  type SampleDestination,
+  type SampleLink,
+  type SampleVisit,
+  type SampleWork,
+} from './sample-page';
+import './discovery-home.css';
+
+type Feature = { work: SampleWork; destination: SampleDestination };
+export type DiscoveryShelf = { destination: SampleDestination; works: readonly SampleWork[] };
+type DiscoveryTab = DiscoveryShelf & { id: string; label: string };
+type Banner = { title: string; description: string; action: SampleLink; icon: LucideIcon };
+
+export type DiscoveryHomeData = {
+  title: string;
+  catalogue: string;
+  featured: readonly Feature[];
+  daily: readonly Feature[];
+  tabs: readonly [DiscoveryTab, DiscoveryTab, DiscoveryTab, DiscoveryTab];
+  categories: readonly DiscoveryShelf[];
+  device?: { handheld: DiscoveryShelf; desktop: DiscoveryShelf };
+  related?: Banner;
+};
+
+function workHref(visit: SampleVisit, catalogue: string, work: SampleWork) {
+  return visit.href(catalogue, new URLSearchParams({ q: work.title }), `entry-work-${work.id}`);
+}
+
+function useMedia(query: string) {
+  const subscribe = useCallback(
+    (update: () => void) => {
+      const media = window.matchMedia(query);
+      media.addEventListener('change', update);
+      return () => media.removeEventListener('change', update);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
+function featureColors({ primaryColor }: SampleWork): CSSProperties {
+  const style: Record<string, string> = {};
+  for (const theme of ['light', 'dark'] as const) {
+    const color = primaryColor?.[theme] ?? primaryColor?.default;
+    if (!color || !/^#[0-9a-f]{6}$/i.test(color)) continue;
+    const channels = [1, 3, 5].map((offset) => {
+      const ratio = Number.parseInt(color.slice(offset, offset + 2), 16) / 255;
+      return ratio <= 0.04045 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
+    });
+    const [red = 0, green = 0, blue = 0] = channels;
+    const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    style[`--feature-${theme}`] = color;
+    style[`--feature-${theme}-text`] = luminance > 0.179 ? '#000' : '#fff';
+  }
+  return style;
+}
+
+function FeatureCarousel({
+  featured,
+  categories,
+  visit,
+}: {
+  featured: DiscoveryHomeData['featured'];
+  categories: DiscoveryHomeData['categories'];
+  visit: SampleVisit;
+}) {
+  const [start] = useState(() =>
+    Math.max(
+      0,
+      featured.findIndex(({ destination }) => sampleSectionAnchor(destination.path) === visit.anchor.replace(/^#/, '')),
+    ),
+  );
+  const [api, setApi] = useState<CarouselApi>();
+  const [active, setActive] = useState(start);
+  const [rotation, setRotation] = useState(true);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const reducedMotion = useMedia('(prefers-reduced-motion: reduce)');
+  useEffect(() => {
+    if (!api) return;
+    const select = () => setActive(api.selectedScrollSnap());
+    select();
+    api.on('select', select);
+    api.on('reInit', select);
+    return () => {
+      api.off('select', select);
+      api.off('reInit', select);
+    };
+  }, [api]);
+  useEffect(() => {
+    if (!api || featured.length < 2 || !rotation || hovered || focused || reducedMotion) return;
+    const advance = window.setTimeout(() => api.scrollNext(), 5_000);
+    return () => window.clearTimeout(advance);
+  }, [api, active, featured.length, rotation, hovered, focused, reducedMotion]);
+  if (!featured.length) return null;
+
+  return (
+    <Carousel
+      aria-label="Featured"
+      className="zone-discovery-carousel"
+      setApi={setApi}
+      opts={{ loop: true, startIndex: start }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+    >
+      <CarouselContent>
+        {featured.map(({ work, destination }, index) => {
+          const anchor = categories.some((shelf) => shelf.destination.path === destination.path)
+            ? undefined
+            : sampleSectionAnchor(destination.path);
+          const preview = work.previewGallery?.[0];
+          return (
+            <CarouselItem
+              key={work.id}
+              aria-label={`${index + 1} of ${featured.length}`}
+              aria-hidden={active !== index}
+              inert={active !== index}
+            >
+              <a
+                className="zone-discovery-slide"
+                style={featureColors(work)}
+                data-has-preview={preview ? '' : undefined}
+                id={anchor}
+                href={sampleDestinationHref(visit, destination)}
+                onClick={anchor ? rememberSectionHeading : undefined}
+              >
+                <div className="zone-discovery-slide-info">
+                  <SampleArt work={work} eager={index === start} />
+                  <h2>{work.title}</h2>
+                  <p>{work.summary}</p>
+                </div>
+                {preview && (
+                  <div className="zone-discovery-slide-preview">
+                    <img
+                      src={preview.src}
+                      alt={preview.alt}
+                      loading={index === start ? 'eager' : 'lazy'}
+                      fetchPriority={index === start ? 'high' : undefined}
+                      decoding="async"
+                    />
+                  </div>
+                )}
+                <span className="sr-only">Explore {destination.label}</span>
+              </a>
+            </CarouselItem>
+          );
+        })}
+      </CarouselContent>
+      {featured.length > 1 && (
+        <div className="zone-discovery-carousel-controls">
+          <CarouselPrevious />
+          <div className="zone-discovery-slides" role="group" aria-label="Choose a featured item">
+            {featured.map(({ work }, index) => (
+              <button
+                type="button"
+                key={work.id}
+                aria-label={`Show ${work.title}`}
+                aria-pressed={index === active}
+                onClick={() => api?.scrollTo(index)}
+              />
+            ))}
+          </div>
+          <CarouselNext />
+          {!reducedMotion && (
+            <button
+              className="zone-discovery-rotation"
+              type="button"
+              aria-label={rotation ? 'Pause rotation' : 'Resume rotation'}
+              onClick={() => setRotation(!rotation)}
+            >
+              {rotation ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+            </button>
+          )}
+        </div>
+      )}
+    </Carousel>
+  );
+}
+
+function DailyAndPromo({ daily, visit }: { daily: readonly Feature[]; visit: SampleVisit }) {
+  const day = Math.floor(Date.now() / 86_400_000);
+  const pick = daily.length ? daily[day % daily.length] : undefined;
+  return (
+    <div className="zone-discovery-leads">
+      {pick && (
+        <section className="zone-discovery-daily" aria-labelledby="zone-daily-heading">
+          <h2 id="zone-daily-heading">Top of the Day</h2>
+          <a href={sampleDestinationHref(visit, pick.destination)}>
+            <SampleArt work={pick.work} />
+            <span>
+              <strong>{pick.work.title}</strong>
+              <span>{pick.work.summary}</span>
+            </span>
+            <ArrowRight className="zone-discovery-arrow" aria-hidden="true" />
+          </a>
+        </section>
+      )}
+      <Promotion
+        className="zone-discovery-desktop-promo"
+        banner={{
+          title: 'REZICS Desktop',
+          description: 'Explore desktop software on REZICS.',
+          action: {
+            label: 'Browse desktop apps',
+            href: visit.zoneHref('software', 'tools', new URLSearchParams({ platform: 'desktop' })),
+          },
+          icon: Monitor,
+        }}
+      />
+    </div>
+  );
+}
+
+function Promotion({ banner, className }: { banner: Banner; className?: string }) {
+  const Icon = banner.icon;
+  return (
+    <section className={`zone-discovery-promotion ${className ?? ''}`}>
+      <div>
+        <h2>{banner.title}</h2>
+        <p>{banner.description}</p>
+        <a className="zone-discovery-action" href={banner.action.href}>
+          {banner.action.label} <ArrowRight aria-hidden="true" />
+        </a>
+      </div>
+      <Icon className="zone-discovery-promotion-icon" strokeWidth={1.45} aria-hidden="true" />
+    </section>
+  );
+}
+
+function Cards({
+  works,
+  visit,
+  catalogue,
+  limit,
+}: {
+  works: readonly SampleWork[];
+  visit: SampleVisit;
+  catalogue: string;
+  limit: number;
+}) {
+  return (
+    <ul className="zone-discovery-cards">
+      {works.slice(0, limit).map((work) => (
+        <li key={work.id}>
+          <a className="zone-discovery-card" href={workHref(visit, catalogue, work)}>
+            <SampleArt work={work} />
+            <span className="zone-discovery-card-label">
+              <strong>{work.title}</strong>
+              <span>{work.summary}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ShelfLink({
+  destination,
+  visit,
+  restore = false,
+}: {
+  destination: SampleDestination;
+  visit: SampleVisit;
+  restore?: boolean;
+}) {
+  return (
+    <a
+      className="zone-discovery-more"
+      href={sampleDestinationHref(visit, destination)}
+      id={restore ? sampleSectionAnchor(destination.path) : undefined}
+      onClick={restore ? rememberSectionHeading : undefined}
+    >
+      {destination.label} <ArrowRight aria-hidden="true" />
+    </a>
+  );
+}
+
+function BrowseTabs({
+  tabs,
+  visit,
+  catalogue,
+}: Pick<DiscoveryHomeData, 'tabs' | 'catalogue'> & { visit: SampleVisit }) {
+  const router = useRouter();
+  const value = tabs.find((tab) => tab.id === visit.query.get('tab'))?.id ?? tabs[0].id;
+  return (
+    <Tabs
+      value={value}
+      className="zone-discovery-tabs"
+      onValueChange={(id) => {
+        if (typeof id !== 'string' || id === value) return;
+        const query = new URLSearchParams(visit.query);
+        if (id === tabs[0].id) query.delete('tab');
+        else query.set('tab', id);
+        void router.navigate({ href: visit.href('', query), resetScroll: false });
+      }}
+    >
+      <TabsList variant="line" aria-label="Discover">
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab.id} value={tab.id}>
+            {tab.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {tabs.map(({ id, destination, works }) => (
+        <TabsContent key={id} value={id}>
+          <Cards works={works} visit={visit} catalogue={catalogue} limit={12} />
+          <ShelfLink destination={destination} visit={visit} />
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+}
+
+function CategoryShelf({ shelf, visit, catalogue }: { shelf: DiscoveryShelf; visit: SampleVisit; catalogue: string }) {
+  const { destination, works } = shelf;
+  return (
+    <section className="zone-discovery-shelf">
+      <div className="zone-discovery-shelf-heading">
+        <h2>{destination.label}</h2>
+        <ShelfLink destination={{ ...destination, label: `More ${destination.label}` }} visit={visit} restore />
+      </div>
+      <Cards works={works} visit={visit} catalogue={catalogue} limit={6} />
+    </section>
+  );
+}
+
+function DeviceShelf({
+  device,
+  visit,
+  catalogue,
+}: {
+  device: NonNullable<DiscoveryHomeData['device']>;
+  visit: SampleVisit;
+  catalogue: string;
+}) {
+  const handheld = useMedia('(max-width: 47.9375rem), (hover: none) and (pointer: coarse) and (max-width: 64rem)');
+  const shelf = handheld ? device.desktop : device.handheld;
+  const Icon = handheld ? Monitor : Smartphone;
+  return (
+    <section className="zone-discovery-device" data-device={handheld ? 'desktop' : 'handheld'}>
+      <div className="zone-discovery-shelf-heading">
+        <h2>
+          <Icon aria-hidden="true" />
+          {handheld ? 'On the desktop' : 'On the go'}
+        </h2>
+        <ShelfLink destination={shelf.destination} visit={visit} />
+      </div>
+      <Cards works={shelf.works} visit={visit} catalogue={catalogue} limit={6} />
+    </section>
+  );
+}
+
+export function DiscoveryHome({ data, visit }: { data: DiscoveryHomeData; visit: SampleVisit }) {
+  const { title, catalogue, featured, daily, categories, device, related, tabs } = data;
+  const shelf = (category: DiscoveryShelf) => (
+    <CategoryShelf key={category.destination.path} shelf={category} visit={visit} catalogue={catalogue} />
+  );
+  return (
+    <div className="zone-discovery-home">
+      <h1 className="sr-only">{title}</h1>
+      <FeatureCarousel featured={featured} categories={categories} visit={visit} />
+      <DailyAndPromo daily={daily} visit={visit} />
+      <BrowseTabs tabs={tabs} visit={visit} catalogue={catalogue} />
+      {categories.slice(0, 2).map(shelf)}
+      {device && <DeviceShelf device={device} visit={visit} catalogue={catalogue} />}
+      {categories.slice(2).map(shelf)}
+      {related && <Promotion banner={related} className="zone-discovery-related" />}
+    </div>
+  );
+}

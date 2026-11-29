@@ -221,12 +221,30 @@ the search entrance. Unavailable-account text is visible at every width beside t
 Create in the header and phone tabs uses `ShellCreationMenu`, the existing contribution contract and the same
 Menu focus/dismissal owner. Standalone phone displays retain header account and appearance entrances when tabs are hidden.
 
-The shell measures both header and phone navigation. `--shell-header-height` positions the desktop rail, bounds its
-scrolling area and offsets heading/recovery anchors; the bottom measurement still includes the safe area exactly
-once. Before hydration the header reserves 7.5rem below 1024px and 4rem above it. Loading uses `PageHeading` like
+The shell measures both header and phone navigation. `--shell-header-height` offsets heading and recovery anchors.
+The desktop rail sticks to the visible header and scrolls within the remaining viewport height. The phone bar
+measurement includes the safe area exactly once. Before hydration the header reserves 7.5rem below 1024px and 4rem
+above it. Loading uses `PageHeading` like
 ready pages. Route recovery stays in the page's content column with shared Empty slots and wrapping actions,
 without imposing a card around route content. The shell does not change private reads, session/exposure admission,
 account internals or navigation destinations. All control copy uses the existing eight-locale messages.
+
+`ZoneShell` supplies `SecondaryNavigation` with a breadcrumb and the disclosed route tree. A Zone can supply
+an authored menu with groups and branch landing links. Desktop exposes the main branches in a horizontal bar
+and opens adjacent columns for their children. The phone sheet uses the same tree with an explicit back control.
+The menu's search links to the Zone's available destinations. The active branch identifies the current page.
+Breadcrumb rendering is off by default.
+
+The platform toolbar is visible on entry. The Zone masthead lives in the content column, with optional transparent
+artwork on the left and the Zone title and local menu stacked beside it. When configured, the active Zone's avatar
+supplies the browser tab icon. Native links remain available before hydration.
+
+`AppShell` uses the [saved Zone header mode](../../../../docs/zones.md). In `replace`, the compact toolbar takes
+over after the inline masthead scrolls behind the platform toolbar. The Rezics mark leads, followed by the Zone
+artwork, name, and local menu, with platform search and actions at the end. On narrow screens the local menu has
+its own row. Returning to the masthead restores the platform toolbar. In `auto-hide`, the platform toolbar and
+the masthead below it slide out of view while scrolling down and return on upward scroll. Both modes hold the
+header while a menu or search is open and honor reduced motion.
 
 Decision: this source batch adds focused plays to the actual shell stories and runs only the Web workspace typing
 command under the brief's final minimal-verification instruction. Runtime, keyboard, visual, native and broader

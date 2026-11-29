@@ -1,3 +1,5 @@
+import type { ZoneImagePurpose } from '@rezics/composition';
+
 /** The image operations shared by Content's transport and Settings' consumer-owned avatar port. */
 export type UploadRefusalReason = 'closed' | 'type' | 'too-large' | 'rejected' | 'rate-limited' | 'unavailable';
 
@@ -24,9 +26,10 @@ export type UploadReservationBody = Readonly<
   (
     | { containerId: string }
     | { realmId: string }
+    | { zoneId: string }
     | { newThread: Readonly<{ boardId: string; idempotencyKey: string }> }
   ) & {
-    purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+    purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner' | ZoneImagePurpose;
     mediaType: string;
     byteCount: number;
   }

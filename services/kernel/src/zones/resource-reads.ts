@@ -10,6 +10,7 @@ import type { ZoneConfigurationResponse, ZoneMetadataResponse, ZoneOwned, ZonePu
 import { zoneReadable, zoneReadEligibility, zoneWithheld } from './eligibility.ts';
 import { hasWithholding } from './takedown.ts';
 import { hasZoneOwnerRole, ownerZoneKeys, readZoneHead, type ZoneHead, zoneOwnerIsActive } from './resource-store.ts';
+import { zoneImages } from './adapters/presentation-media.ts';
 import {
   zoneResourceAccess,
   type ZoneAccessHandle,
@@ -55,6 +56,7 @@ export function zonePublic(row: ZoneHead): ZonePublic {
       : {}),
     visibility: row.visibility,
     appearance,
+    ...(configuration.headerMode && !zoneWithheld(row, '/headerMode') ? { headerMode: configuration.headerMode } : {}),
     navigation: configuration.pages
       .filter(
         (_, index) => !zoneWithheld(row, `/pages/${index}/route`) && !zoneWithheld(row, `/pages/${index}/document`),
@@ -117,7 +119,12 @@ export type ZoneReadDependencies = ZoneResourceRuntimeDependencies & {
 export function createZoneReads(dependencies: ZoneReadDependencies) {
   const { pool, access, tokens, clock } = dependencies;
   const ports = dependencies.ports ?? zoneResourceAccess();
-  async function publicRow(actor: ZoneActor, id: string, deadline: number): Promise<ZoneHead> {
+  async function withPublicZone<T>(
+    actor: ZoneActor,
+    id: string,
+    deadline: number,
+    project: (client: ZoneQueryClient, row: ZoneHead) => T | Promise<T>,
+  ): Promise<T> {
     const identity = zoneIdentity(id);
     const resource = { ...identity, eligibility: zoneReadEligibility(identity) };
     const readCheck = await ports.checkAction(access, actor, 'zone:read', resource, { pool, deadline });
@@ -136,7 +143,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
           }
           throw new ProblemError('not_found');
         }
-        return row;
+        return project(client, row);
       },
       undefined,
       ports,
@@ -151,7 +158,10 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
   ): Promise<ZoneConfigurationResponse>;
   async function read(actor: ZoneActor, id: string, configuration: boolean, deadline: number) {
     if (configuration) requireZoneAccount(actor);
-    if (!configuration) return { zone: zonePublic(await publicRow(actor, id, deadline)) };
+    if (!configuration)
+      return withPublicZone(actor, id, deadline, async (client, row) => ({
+        zone: { ...zonePublic(row), ...(await zoneImages(client, row)) },
+      }));
     const identity = zoneIdentity(id);
     const resource = { ...identity, eligibility: zoneReadEligibility(identity) };
     const context = { pool, deadline };
@@ -177,7 +187,11 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
         } else if (!editable && !(owner && allowed)) throw new ProblemError('forbidden');
         // Stored configuration carries the retained originals of any takedown; only the owner reads it then.
         if (!owner && hasWithholding(row)) throw new ProblemError('forbidden');
-        return { zone: zoneOwned(row), configuration: row.configuration, mounts: row.mounts };
+        return {
+          zone: { ...zoneOwned(row), ...(await zoneImages(client, row)) },
+          configuration: row.configuration,
+          mounts: row.mounts,
+        };
       },
       undefined,
       ports,
@@ -277,7 +291,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
             !(await hasZoneOwnerRole(client, route, key.id, actor.accountId, at))
           )
             continue;
-          zones.push(zoneOwned(row));
+          zones.push({ ...zoneOwned(row), ...(await zoneImages(client, row)) });
         }
         const last = considered.at(-1);
         return {
@@ -328,7 +342,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
         )
           throw new ProblemError('not_found');
         const document = route === null ? null : publicDocument(row, index);
-        const zone = zonePublic(row);
+        const zone = { ...zonePublic(row), ...(await zoneImages(client, row)) };
         zone.appearance = {
           ...zone.appearance,
           ...(document?.root.props.appearance as ZonePublic['appearance'] | undefined),
@@ -356,15 +370,14 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
   return {
     metadata: (actor: ZoneActor, id: string, deadline: number) => read(actor, id, false, deadline),
     configuration: (actor: ZoneActor, id: string, deadline: number) => read(actor, id, true, deadline),
-    async collectionBasis(actor: ZoneActor, id: string, deadline: number): Promise<ZoneCollectionBasis> {
-      const row = await publicRow(actor, id, deadline);
-      return {
+    collectionBasis(actor: ZoneActor, id: string, deadline: number): Promise<ZoneCollectionBasis> {
+      return withPublicZone(actor, id, deadline, (_client, row) => ({
         mounts: row.mounts!.filter((_, index) => !zoneWithheld(row, `/mounts/${index}`)),
         revision: row.revision,
         lifecycleRevision: row.lifecycleRevision,
         visibility: row.visibility,
         ownerId: row.ownerId,
-      };
+      }));
     },
     list,
     page,

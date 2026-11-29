@@ -27,7 +27,6 @@ import { m } from '../paraglide/messages.js';
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { PageHeading } from './page-heading';
 import { RouteState } from './route-state';
-import { ShellSearch } from '../search/header-search/shell-search';
 import { HeaderSearchFilterProvider } from '../search/header-search/filter-region';
 import { createInboxShellPort, InboxShellProvider } from '../inbox/adapters/shell';
 import { hasArrivedInboxReturn } from '../inbox/inbox-return';
@@ -60,6 +59,7 @@ import { useSession } from '../session/query';
 import manropeFontUrl from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import { resolveAccountSecurity } from './account-menu-security';
 import { PhoneNavigationClearance } from './phone-navigation-clearance';
+import { ShellZoneHeaderProvider } from './zone-header';
 import { ShellStyleNonceProvider, useShellStyleNonce } from './csp-rendering/style-nonce';
 import {
   ShellContextNavigationOutlet,
@@ -94,21 +94,42 @@ function useHydrated(): boolean {
 
 function Logo() {
   return (
-    <Link to="/" aria-label="REZICS" className="flex shrink-0 items-center gap-2 px-1.5">
+    <Link to="/" aria-label="REZICS" className="hidden shrink-0 items-center gap-2 px-1.5 md:flex">
       <RezicsMark />
-      <span className="hidden font-extrabold text-[15px] text-foreground tracking-[0.28em] sm:inline">REZICS</span>
+      <span className="font-extrabold text-[15px] text-foreground tracking-[0.28em] [[data-zone-header-state=replaced]_&]:hidden">
+        REZICS
+      </span>
     </Link>
   );
 }
 function Navigation({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const communities = useSideNavCommunities();
-  const { open } = useSidebar();
+  const { open, toggleSidebar } = useSidebar();
+  const hydrated = useHydrated();
   return (
     <nav
+      id="shell-navigation"
       aria-label={m.shell_navigation()}
-      className="fixed top-(--shell-header-height) start-0 z-10 w-(--sidebar-width) group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
+      className="fixed start-0 top-(--shell-rail-top) z-10 w-(--sidebar-width) transition-[top,width] duration-200 ease-out motion-reduce:transition-none group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
     >
-      <SidebarContent className="max-h-[calc(100svh-var(--shell-header-height))] overflow-y-auto!">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="absolute end-0 top-3 z-10 translate-x-1/2 bg-background shadow-xs rtl:-translate-x-1/2 dark:bg-background"
+        data-shell-rail-toggle
+        disabled={!hydrated}
+        aria-expanded={open}
+        aria-controls="shell-navigation-links"
+        aria-label={open ? m.shell_collapse_navigation() : m.shell_expand_navigation()}
+        onClick={toggleSidebar}
+      >
+        <MenuIcon aria-hidden="true" />
+      </Button>
+      <SidebarContent
+        id="shell-navigation-links"
+        className="max-h-[calc(100svh-var(--shell-rail-top))] overflow-y-auto!"
+      >
         <SidebarGroup>
           <SidebarMenu>
             <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
@@ -202,21 +223,12 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
     </noscript>
   );
 }
-export function NavigationToggle({
-  collapsed,
-  onToggle,
-  visit,
-  session,
-}: {
-  collapsed: boolean;
-  onToggle: () => void;
-  visit: NavigationVisit;
-  session: ShellSession;
-}) {
+export function NavigationToggle({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const hydrated = useHydrated();
   const navigationScope = useShellContextNavigationMenuScope();
   const { isMobile } = useSidebar();
   const communities = useSideNavCommunities();
+  if (!isMobile) return null;
   const navigation = (
     <div className="grid gap-3">
       <NavigationLinks context={visit} session={session} placement="global-sidebar" label={m.shell_navigation()} />
@@ -225,39 +237,25 @@ export function NavigationToggle({
     </div>
   );
   return (
-    <>
-      {isMobile && (
-        <Menu
-          title={m.shell_navigation()}
-          closeOnNavigation
-          navigationScope={navigationScope}
-          content={navigation}
-          trigger={
-            <Button
-              className="relative md:hidden"
-              variant="ghost"
-              size="icon"
-              data-open-navigation
-              disabled={!hydrated}
-              aria-label={m.shell_open_navigation()}
-            >
-              <MenuIcon aria-hidden="true" />
-              <PhoneUnreadDot session={session} />
-            </Button>
-          }
-        />
-      )}
-      <Button
-        className="hidden md:inline-flex"
-        variant="ghost"
-        size="icon"
-        disabled={!hydrated}
-        aria-label={collapsed ? m.shell_expand_navigation() : m.shell_collapse_navigation()}
-        onClick={onToggle}
-      >
-        <MenuIcon aria-hidden="true" />
-      </Button>
-    </>
+    <Menu
+      title={m.shell_navigation()}
+      closeOnNavigation
+      navigationScope={navigationScope}
+      content={navigation}
+      trigger={
+        <Button
+          className="relative size-11 md:hidden"
+          variant="ghost"
+          size="icon"
+          data-open-navigation
+          disabled={!hydrated}
+          aria-label={m.shell_open_navigation()}
+        >
+          <MenuIcon aria-hidden="true" className="size-5" />
+          <PhoneUnreadDot session={session} />
+        </Button>
+      }
+    />
   );
 }
 // The account slot is reserved while the browser reads its private session.
@@ -504,9 +502,11 @@ export function AppShell({ children, navigation, subjectPurchase, search, commun
               <AppearancePreferenceSync />
               <SideNavProvider communities={communities}>
                 <ShellContextNavigationProvider>
-                  <ShellContent search={search} notifications={notifications}>
-                    {children}
-                  </ShellContent>
+                  <ShellZoneHeaderProvider>
+                    <ShellContent search={search} notifications={notifications}>
+                      {children}
+                    </ShellContent>
+                  </ShellZoneHeaderProvider>
                 </ShellContextNavigationProvider>
               </SideNavProvider>
             </Toaster>
@@ -554,7 +554,7 @@ function ShellContent({
         <PhoneCreationProvider>
           <HeaderSearchFilterProvider>
             <SidebarProvider
-              className="flex-col"
+              className="flex-col [--shell-rail-top:var(--shell-header-height)] [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)] has-[>[data-zone-header-state=hidden]]:[--shell-rail-top:0px]"
               open={!railCollapsed}
               onOpenChange={(open) => {
                 setCollapsed(!open);
@@ -564,21 +564,16 @@ function ShellContent({
                 });
               }}
             >
-              <a href="#main-content" className={skipLink}>
-                {m.shell_skip_to_content()}
-              </a>
               <link rel="preload" href={manropeFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" />
               <TopBar
-                navigation={
-                  <NavigationToggle
-                    collapsed={railCollapsed}
-                    onToggle={() => setCollapsed(!railCollapsed)}
-                    visit={visit}
-                    session={session}
-                  />
+                skipNavigation={
+                  <a href="#main-content" className={skipLink}>
+                    {m.shell_skip_to_content()}
+                  </a>
                 }
+                navigation={<NavigationToggle visit={visit} session={session} />}
                 logo={<Logo />}
-                search={search ?? <ShellSearch />}
+                search={search}
                 actions={
                   <ShellTopActions
                     notifications={notifications}

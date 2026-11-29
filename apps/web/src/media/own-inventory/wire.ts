@@ -6,7 +6,16 @@ export type OwnMediaInventoryEntry = OwnMediaInventoryPage['entries'][number];
 type OwnMediaContainer = NonNullable<OwnMediaInventoryEntry['container']>;
 
 const states = new Set(['reserved', 'uploaded', 'available', 'rejected', 'erased']);
-const purposes = new Set(['post-image', 'avatar', 'realm-icon', 'realm-banner', 'cover']);
+const purposes = new Set([
+  'post-image',
+  'knowledge-image',
+  'avatar',
+  'realm-icon',
+  'realm-banner',
+  'zone-avatar',
+  'zone-header-artwork',
+  'cover',
+]);
 const kinds = new Set(['thread', 'post', 'realm', 'account']);
 function safeVariant(value: unknown): boolean {
   if (value === 'original') return true;

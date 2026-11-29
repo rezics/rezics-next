@@ -7075,6 +7075,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                 cover?: "landscape" | "portrait" | "square";
                                 headingScale?: "lg" | "md";
                             };
+                            headerMode?: "auto-hide" | "replace";
+                            avatar?: {
+                                id: string;
+                                format: "avif" | "webp";
+                                width: number;
+                                height: number;
+                            };
+                            headerArtwork?: {
+                                id: string;
+                                format: "avif" | "webp";
+                                width: number;
+                                height: number;
+                            };
                             navigation: {
                                 route: string;
                             }[];
@@ -7105,6 +7118,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                 surface?: "cards" | "flat";
                                 cover?: "landscape" | "portrait" | "square";
                                 headingScale?: "lg" | "md";
+                            };
+                            headerMode?: "auto-hide" | "replace";
+                            avatar?: {
+                                id: string;
+                                format: "avif" | "webp";
+                                width: number;
+                                height: number;
+                            };
+                            headerArtwork?: {
+                                id: string;
+                                format: "avif" | "webp";
+                                width: number;
+                                height: number;
                             };
                             navigation: {
                                 route: string;
@@ -7243,6 +7269,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                 cover?: "landscape" | "portrait" | "square";
                                 headingScale?: "lg" | "md";
                             };
+                            headerMode?: "auto-hide" | "replace";
+                            avatar?: {
+                                id: string;
+                                format: "avif" | "webp";
+                                width: number;
+                                height: number;
+                            };
+                            headerArtwork?: {
+                                id: string;
+                                format: "avif" | "webp";
+                                width: number;
+                                height: number;
+                            };
                             navigation: {
                                 route: string;
                             }[];
@@ -7379,6 +7418,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                     surface?: "cards" | "flat";
                                     cover?: "landscape" | "portrait" | "square";
                                     headingScale?: "lg" | "md";
+                                };
+                                headerMode?: "auto-hide" | "replace";
+                                avatar?: {
+                                    id: string;
+                                    format: "avif" | "webp";
+                                    width: number;
+                                    height: number;
+                                };
+                                headerArtwork?: {
+                                    id: string;
+                                    format: "avif" | "webp";
+                                    width: number;
+                                    height: number;
                                 };
                                 navigation: {
                                     route: string;
@@ -7788,6 +7840,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                         cover?: "landscape" | "portrait" | "square";
                                         headingScale?: "lg" | "md";
                                     };
+                                    headerMode?: "auto-hide" | "replace";
+                                    avatar?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    headerArtwork?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
                                     navigation: {
                                         route: string;
                                     }[];
@@ -8041,6 +8106,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                         cover?: "landscape" | "portrait" | "square";
                                         headingScale?: "lg" | "md";
                                     };
+                                    headerMode?: "auto-hide" | "replace";
+                                    avatar?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    headerArtwork?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
                                     navigation: {
                                         route: string;
                                     }[];
@@ -8186,6 +8264,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                         cover?: "landscape" | "portrait" | "square";
                                         headingScale?: "lg" | "md";
                                     };
+                                    headerMode?: "auto-hide" | "replace";
+                                    avatar?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    headerArtwork?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
                                     navigation: {
                                         route: string;
                                     }[];
@@ -8330,6 +8421,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                         cover?: "landscape" | "portrait" | "square";
                                         headingScale?: "lg" | "md";
                                     };
+                                    headerMode?: "auto-hide" | "replace";
+                                    avatar?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    headerArtwork?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
                                     navigation: {
                                         route: string;
                                     }[];
@@ -8471,6 +8575,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                     cover?: "landscape" | "portrait" | "square";
                                     headingScale?: "lg" | "md";
                                 };
+                                headerMode?: "auto-hide" | "replace";
+                                avatar?: {
+                                    id: string;
+                                    format: "avif" | "webp";
+                                    width: number;
+                                    height: number;
+                                };
+                                headerArtwork?: {
+                                    id: string;
+                                    format: "avif" | "webp";
+                                    width: number;
+                                    height: number;
+                                };
                                 navigation: {
                                     route: string;
                                 }[];
@@ -8611,6 +8728,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                         surface?: "cards" | "flat";
                                         cover?: "landscape" | "portrait" | "square";
                                         headingScale?: "lg" | "md";
+                                    };
+                                    headerMode?: "auto-hide" | "replace";
+                                    avatar?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    headerArtwork?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
                                     };
                                     navigation: {
                                         route: string;
@@ -8756,6 +8886,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                         cover?: "landscape" | "portrait" | "square";
                                         headingScale?: "lg" | "md";
                                     };
+                                    headerMode?: "auto-hide" | "replace";
+                                    avatar?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    headerArtwork?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
                                     navigation: {
                                         route: string;
                                     }[];
@@ -8899,6 +9042,19 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                         surface?: "cards" | "flat";
                                         cover?: "landscape" | "portrait" | "square";
                                         headingScale?: "lg" | "md";
+                                    };
+                                    headerMode?: "auto-hide" | "replace";
+                                    avatar?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    headerArtwork?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
                                     };
                                     navigation: {
                                         route: string;

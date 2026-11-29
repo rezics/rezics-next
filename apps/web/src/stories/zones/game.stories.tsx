@@ -1,7 +1,51 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
-import { PageStory, pageReady } from './page';
-import { videoGameZoneIds, videoGameWorks } from '../zones/candidates/game';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { videoGameZoneIds, videoGameWorks } from '../../zones/candidates/game';
+import { PageStory, pageReady } from '../page';
+import { zonePreviewState, ZonePreview } from './preview';
+
+const meta = {
+  title: 'Zones/Game',
+  id: 'zones-game',
+  component: ZonePreview,
+  args: { kind: 'games' },
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta<typeof ZonePreview>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Home: Story = {};
+export const Categories: Story = { ...zonePreviewState('topics', 'Find something to play') };
+export const Catalogue: Story = { ...zonePreviewState('games', 'All Games') };
+export const CataloguePageTwo: Story = { ...zonePreviewState('games', 'All Games', 'sort=title&page=2') };
+export const GenreWithMode: Story = { ...zonePreviewState('games/puzzles', 'Puzzles', 'mode=local-co-op') };
+export const AnyCoOpOnSwitch: Story = { ...zonePreviewState('games/co-op', 'Play together', 'platform=switch') };
+export const LocalCoOpOnSwitch: Story = {
+  ...zonePreviewState('games/local-co-op', 'Local co-op', 'platform=switch'),
+};
+export const OnlineCoOpOnLinux: Story = {
+  ...zonePreviewState('games/online-co-op', 'Online co-op', 'platform=linux'),
+};
+export const NoSearchMatches: Story = {
+  ...zonePreviewState('games', 'All Games', 'q=unlisted-sample-title', 'No works match these filters.'),
+};
+export const InvalidFilterAndPage: Story = {
+  ...zonePreviewState('games', 'All Games', 'platform=unknown&sort=invalid&page=999999'),
+};
+export const NintendoSwitch: Story = { ...zonePreviewState('games', 'All Games', 'platform=switch') };
+export const PC: Story = { name: 'PC', ...zonePreviewState('games', 'All Games', 'platform=pc') };
+export const PlayStation: Story = {
+  ...zonePreviewState('games', 'All Games', 'platform=playstation', 'Pilgrim Tide'),
+};
+export const VR: Story = { name: 'VR', ...zonePreviewState('games', 'All Games', 'platform=vr', 'Orbital Dive') };
+export const BeyondTheMap: Story = {
+  ...zonePreviewState('games/hidden-maps', 'Beyond the Map', '', 'Harbour Lights'),
+};
+export const MoreToExplore: Story = { ...zonePreviewState('games/new', 'More to explore', '', 'Beacon Crews') };
+export const PaperMapClub: Story = { ...zonePreviewState('collections/paper-maps', 'Paper Map Club picks') };
+export const StarterGuide: Story = { ...zonePreviewState('guides/first-puzzles', 'Start with story puzzles') };
+export const MissingCollection: Story = { ...zonePreviewState('collections/missing', 'Page not found') };
 
 const previewPath = `/zones/${videoGameZoneIds.admittedPreview}`;
 
@@ -10,7 +54,7 @@ function zonePath(id: string): string {
 }
 
 function page(path: string) {
-  return <PageStory visitor="Signed Out" path={path} />;
+  return <PageStory visitor="Signed Out" path={path} previewNewTabs />;
 }
 
 function routeLink(canvasElement: HTMLElement, zoneId: string, route = ''): HTMLElement {
@@ -27,24 +71,8 @@ async function activateByKeyboard(link: HTMLElement): Promise<void> {
   await userEvent.keyboard('{Enter}');
 }
 
-const meta = {
-  title: 'Zones/Candidates/Video Games (gated Preview, Deferred)',
-  parameters: {
-    layout: 'fullscreen',
-    docs: {
-      description: {
-        component:
-          'Gated development preview, deferred from public catalogue claims. The admitted home uses fictional VideoGame works; add-ons and releases remain static starter routes. No official instance, release list, add-on list, commerce state, or installed-title state is asserted.',
-      },
-    },
-  },
-} satisfies Meta;
-
-export default meta;
-type Story = StoryObj<typeof meta>;
-
 export const AdmittedPreview: Story = {
-  name: 'Admitted preview with fictional works',
+  name: 'Source ready',
   render: () => page(previewPath),
   parameters: {
     docs: {
@@ -59,33 +87,36 @@ export const AdmittedPreview: Story = {
     const canvas = within(canvasElement);
     const mainElement = () => canvas.getByRole('main');
     const main = () => within(mainElement());
-    await expect(await main().findByRole('heading', { name: 'Video games', level: 2 })).toBeVisible();
-    await expect(await main().findByText(/Development preview, deferred/)).toBeVisible();
+    const heading = (name: string) =>
+      waitFor(() => expect(main().getByRole('heading', { name, level: 2 })).toBeVisible());
+    await heading('Video games');
+    await waitFor(() => expect(main().getByText(/Development preview, deferred/)).toBeVisible());
 
     await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview, 'add-ons'));
-    await expect(await main().findByRole('heading', { name: 'Add-ons', level: 2 })).toBeVisible();
+    await heading('Add-ons');
     expect(mainElement().querySelector('[data-slot="type-list"]')).toBeNull();
 
     await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview));
-    await expect(await main().findByRole('heading', { name: 'Video games', level: 2 })).toBeVisible();
+    await heading('Video games');
 
     await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview, 'releases'));
-    await expect(await main().findByRole('heading', { name: 'Releases', level: 2 })).toBeVisible();
+    await heading('Releases');
     expect(mainElement().querySelector('[data-slot="type-list"]')).toBeNull();
 
     await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview));
-    await expect(await main().findByRole('heading', { name: 'Video games', level: 2 })).toBeVisible();
+    await heading('Video games');
 
     const firstWork = videoGameWorks[0]!;
-    const subjectLink = canvas.getByRole('link', { name: firstWork.label });
-    expect(subjectLink.getAttribute('href')).toContain(
+    const subjectLink = () => main().getByRole('link', { name: (name) => name.startsWith(firstWork.label) });
+    await waitFor(() => expect(subjectLink()).toBeVisible());
+    expect(subjectLink().getAttribute('href')).toContain(
       `/zones/${videoGameZoneIds.admittedPreview}/subjects/${firstWork.id}`,
     );
-    await activateByKeyboard(subjectLink);
-    await expect(await canvas.findByText(firstWork.description)).toBeVisible();
+    await activateByKeyboard(subjectLink());
+    await waitFor(() => expect(canvas.getByText(firstWork.description)).toBeVisible());
 
     await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview));
-    await expect(await main().findByRole('heading', { name: 'Video games', level: 2 })).toBeVisible();
+    await heading('Video games');
   },
 };
 

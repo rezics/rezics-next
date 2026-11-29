@@ -48,6 +48,7 @@ export interface MenuProps {
   backLabel?: string;
   /** Close after a link or an explicitly admitted contextual selection. */
   closeOnNavigation?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Identity of the admitted navigation visit; replacement retires pending opener focus. */
   navigationScope?: object;
   children?: ReactNode;
@@ -225,6 +226,7 @@ export function Menu({
   title,
   backLabel,
   closeOnNavigation = false,
+  onOpenChange,
   navigationScope,
   children,
   triggerSlot = false,
@@ -279,6 +281,7 @@ export function Menu({
     formRef.current = next;
     setForm(next);
     setOpen(true);
+    onOpenChange?.(true);
     if (sheet && historyDepth.current === 0 && !closeOnNavigation) {
       window.history.pushState({ rezicsMenu: true }, '', window.location.href);
       historyDepth.current = 1;
@@ -291,6 +294,7 @@ export function Menu({
     openRef.current = false;
     cancelReturnFocus();
     setOpen(false);
+    onOpenChange?.(false);
     setStack([]);
     if (historyDepth.current && !fromHistory) window.history.go(-historyDepth.current);
     historyDepth.current = 0;
@@ -355,13 +359,13 @@ export function Menu({
     const back = () => {
       if (!open || form !== 'sheet') return;
       historyDepth.current = Math.max(0, historyDepth.current - 1);
-      if (stack.length) {
+      if (stack.length && !closeOnNavigation) {
         setStack((value) => value.slice(0, -1));
       } else close(true);
     };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
-  }, [open, form, stack]);
+  }, [open, form, stack, closeOnNavigation]);
   const select = (entry: MenuEntry) => {
     if (entry.type === 'item' || entry.type === 'destructive') {
       if (!entry.keepOpen) close();
@@ -491,7 +495,15 @@ export function Menu({
           title={page?.label ?? title}
           before={
             page ? (
-              <Button variant="ghost" size="sm" className="shrink-0" onClick={() => window.history.back()}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="shrink-0"
+                onClick={() => {
+                  if (closeOnNavigation) setStack((value) => value.slice(0, -1));
+                  else window.history.back();
+                }}
+              >
                 ‹ {resolvedBackLabel}
               </Button>
             ) : undefined
@@ -544,8 +556,11 @@ export function Menu({
                         className={sheetEntryClassName}
                         onClick={() => {
                           setStack((value) => [...value, entry]);
-                          window.history.pushState({ rezicsMenuPage: true }, '', window.location.href);
-                          historyDepth.current += 1;
+                          // A destination click must own the next browser history entry.
+                          if (!closeOnNavigation) {
+                            window.history.pushState({ rezicsMenuPage: true }, '', window.location.href);
+                            historyDepth.current += 1;
+                          }
                         }}
                       >
                         <EntryLabel label={entry.label} />

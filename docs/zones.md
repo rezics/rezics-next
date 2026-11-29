@@ -167,7 +167,14 @@ instants RFC 3339 UTC with milliseconds. `View`, `CompositionDocument`, `ZoneCon
 are imported from `@rezics/composition`. No alternative composition format is admitted.
 
 ```ts
-import type { CompositionDocument, View, ZoneConfiguration, ZoneLanguage } from '@rezics/composition';
+import type {
+  CompositionDocument,
+  View,
+  ZoneConfiguration,
+  ZoneHeaderMode,
+  ZoneImage,
+  ZoneLanguage,
+} from '@rezics/composition';
 import { APPEARANCE } from '@rezics/composition';
 type UUID = string;
 type Revision = string;
@@ -183,6 +190,9 @@ type ZonePublic = {
   primaryLanguage?: ZoneLanguage | null;
   visibility: Visibility;
   appearance: Appearance;
+  headerMode?: ZoneHeaderMode;
+  avatar?: ZoneImage;
+  headerArtwork?: ZoneImage;
   navigation: Navigation;
 };
 type ZoneOwned = ZonePublic & { ownerId: UUID; deletedAt: Instant | null; restoreUntil: Instant | null };
@@ -444,6 +454,12 @@ is a write precondition, never a reason to skip current Access checks.
 
 `ZonePublic` is also the shell in page results. Navigation is only the sorted configured `{route}` entries
 that remain visible. Its labels come from the Zone's authored safe name map, not mounted Collection titles.
+An owner can save `headerMode` through the ordinary configuration command. The value applies across that Zone's
+pages and is disclosed with the public shell. `replace` is the default. `auto-hide` reveals the header on upward scroll.
+The same command chooses or clears `avatarMediaId` and `headerArtworkMediaId` independently. A selected image
+belongs to the Zone and its declared slot. The Web shell uses the artwork alongside the title and menu, and the
+avatar as the browser tab icon. Each public optional image describes one available derivative.
+The media download rechecks the current selection and Zone reader access. [Media owner](../services/kernel/src/content/README.md#zone-presentation-media)
 It has no owner ID, mounts, scope IDs, source names, private configured counts, total source counts,
 configuration, deletion evidence or history. Readable Collection summaries appear only through the separate
 Collection mount route, which omits unreadable entries entirely. Configuration response is authenticated

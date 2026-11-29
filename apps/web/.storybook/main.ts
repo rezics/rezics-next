@@ -8,6 +8,7 @@ import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
+const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 const componentRefs =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
@@ -26,12 +27,16 @@ const config: StorybookConfig = {
   // This alpha serves the dev JSON manifest only with builder-side docgen.
   features: {
     viewportStoryGlobals: true,
-    componentsManifest: true,
+    componentsManifest: !zonesReview,
     docgenServer: false,
   } as NonNullable<StorybookConfig['features']> & {
     viewportStoryGlobals: true;
   },
-  stories: [
+  ...(zonesReview ? { typescript: { reactDocgen: false } } : {}),
+  stories: zonesReview ? [
+    '../src/stories/zones*.stories.tsx',
+    '../src/stories/zones/**/*.stories.tsx',
+  ] : [
     '../src/stories/**/*.stories.tsx',
     '../src/stories/**/*.mdx',
     '../src/shell/**/*.stories.tsx',
@@ -77,6 +82,7 @@ const config: StorybookConfig = {
       'import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN': JSON.stringify(storyKernelOrigin),
     };
     const staticOutput = configType === 'PRODUCTION' ? outputDir : undefined;
+    const review = configType === 'DEVELOPMENT' && (zonesReview || process.env.STORYBOOK_REVIEW === '1');
     const storyPlugins = (plugins: typeof config.plugins): typeof config.plugins =>
       plugins?.flatMap((plugin) =>
         Array.isArray(plugin)
@@ -85,7 +91,7 @@ const config: StorybookConfig = {
               typeof plugin === 'object' &&
               'name' in plugin &&
               (/cloudflare|tanstack/.test(String(plugin.name)) ||
-                (staticOutput && plugin.name === 'storybook:react-docgen-plugin'))
+                ((staticOutput || review) && plugin.name === 'storybook:react-docgen-plugin'))
             ? []
             : [plugin],
       ) ?? [];
@@ -115,6 +121,7 @@ const config: StorybookConfig = {
       }),
     );
     config.optimizeDeps ??= {};
+    if (zonesReview) config.optimizeDeps.noDiscovery = true;
     // These packages install dependencies in their own node_modules, so a bare id does not resolve from web.
     const throughWorkspace = (id: string): string =>
       id === 'canonicalize' || id === 'typebox' || id.startsWith('@noble/hashes/') ? `@rezics/composition > ${id}` : id;

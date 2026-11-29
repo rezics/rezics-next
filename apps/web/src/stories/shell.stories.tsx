@@ -29,12 +29,7 @@ function ShellPattern({ visitor }: { visitor: 'Signed In' | 'Signed Out' }) {
     <PatternStory visitor={visitor} path={pagePaths.shell}>
       <SidebarProvider className="min-h-0" open={open} onOpenChange={setOpen}>
         <main className="flex w-full max-w-4xl items-center gap-3 p-4" aria-label="Shell controls">
-          <NavigationToggle
-            collapsed={!open}
-            onToggle={() => setOpen((value) => !value)}
-            visit={{ locale: getLocale(), pathname: pagePaths.shell }}
-            session={session}
-          />
+          <NavigationToggle visit={{ locale: getLocale(), pathname: pagePaths.shell }} session={session} />
           <AccountMenu session={session} csrfToken={visitor === 'Signed In' ? 'story-csrf-token' : null} />
         </main>
       </SidebarProvider>

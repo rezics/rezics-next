@@ -12,6 +12,7 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
     const standalone = window.matchMedia('(display-mode: standalone)');
     let previousNavigation = '';
     let previousHeader = '';
+    let frame: number | undefined;
     const update = () => {
       const browserStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
       const isStandalone = standalone.matches || browserStandalone;
@@ -30,7 +31,12 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
       }
     };
 
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(() => {
+      frame ??= requestAnimationFrame(() => {
+        frame = undefined;
+        update();
+      });
+    });
     observer.observe(navigation);
     observer.observe(header);
     phone.addEventListener('change', update);
@@ -39,6 +45,7 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
 
     return () => {
       observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
       phone.removeEventListener('change', update);
       standalone.removeEventListener('change', update);
       element.style.removeProperty('--bottom-nav-height');

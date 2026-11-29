@@ -1,0 +1,186 @@
+import { ArrowLeft, ImageOff, type LucideIcon } from 'lucide-react';
+import { useEffect, type MouseEvent, type ReactNode } from 'react';
+import { ZoneDiscoveryNavigation } from '../discovery-navigation';
+import './sample-page.css';
+
+export type SampleVisit = {
+  path: string;
+  query: URLSearchParams;
+  anchor: string;
+  href: (path?: string, search?: URLSearchParams, anchor?: string) => string;
+  zoneHref: (slug: string, path?: string, search?: URLSearchParams, anchor?: string) => string;
+};
+
+export type SampleDestination = { label: string; path: string; search?: Readonly<Record<string, string>> };
+export type SamplePage = { title: string; render: (visit: SampleVisit) => ReactNode };
+export type SampleZone = {
+  name: string;
+  slug: string;
+  icon: LucideIcon;
+  menu: readonly { label: string; links: readonly SampleDestination[] }[];
+  pages: ReadonlyMap<string, SamplePage>;
+};
+
+export function sampleVisit(locale: string, zone: SampleZone, path: string, search: string, anchor = ''): SampleVisit {
+  const zoneHref: SampleVisit['zoneHref'] = (slug, target = '', query, destinationAnchor) => {
+    const root = `/${encodeURIComponent(locale)}/zones/preview/${encodeURIComponent(slug)}`;
+    const suffix = target ? `/${target.split('/').map(encodeURIComponent).join('/')}` : '';
+    const params = query?.toString();
+    return `${root}${suffix}${params ? `?${params}` : ''}${destinationAnchor ? `#${encodeURIComponent(destinationAnchor)}` : ''}`;
+  };
+  return {
+    path,
+    query: new URLSearchParams(search),
+    anchor,
+    href: (target, query, destinationAnchor) => zoneHref(zone.slug, target, query, destinationAnchor),
+    zoneHref,
+  };
+}
+
+export function sampleDestinationHref(visit: SampleVisit, { path, search }: SampleDestination) {
+  return visit.href(path, new URLSearchParams(search));
+}
+
+export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: SamplePage; visit: SampleVisit }) {
+  const search = visit.query.toString();
+  useEffect(() => {
+    const restoreFocus = () => {
+      const anchor = visit.anchor.replace(/^#/, '') || window.location.hash.slice(1);
+      if (/^entry-[a-z0-9-]+$/.test(anchor)) document.getElementById(anchor)?.focus();
+    };
+    restoreFocus();
+    window.addEventListener('pageshow', restoreFocus);
+    return () => window.removeEventListener('pageshow', restoreFocus);
+  }, [visit.path, search, visit.anchor]);
+
+  const groups = zone.menu.map(({ label, links }) => ({
+    label,
+    links: links.map((link) => ({
+      label: link.label,
+      href: sampleDestinationHref(visit, link),
+      current:
+        link.path === visit.path &&
+        (!link.search || Object.entries(link.search).every(([key, value]) => visit.query.get(key) === value)),
+    })),
+  }));
+
+  return (
+    <section className="zone-sample" data-sample-zone={zone.slug} lang="en" aria-label={`${zone.name} Zone sample`}>
+      <ZoneDiscoveryNavigation
+        home={{ label: zone.name, href: visit.href(), current: visit.path === '' }}
+        icon={zone.icon}
+        groups={groups}
+        label={`${zone.name} Zone`}
+        triggerLabel="Menu"
+        note="Fictional sample"
+      />
+      <div className="zone-sample-content">{page.render(visit)}</div>
+    </section>
+  );
+}
+
+export function SampleHeading({ title, subtitle, back }: { title: string; subtitle?: string; back?: SampleLink }) {
+  return (
+    <header className="zone-sample-heading">
+      {back && (
+        <a className="zone-sample-back" href={back.href}>
+          <ArrowLeft size={16} aria-hidden="true" /> {back.label}
+        </a>
+      )}
+      <h1>{title}</h1>
+      {subtitle && <p>{subtitle}</p>}
+    </header>
+  );
+}
+
+export type SampleLink = { label: string; href: string };
+
+export function sampleSectionAnchor(route: string): string {
+  return `entry-section-${route.replaceAll('/', '--')}`;
+}
+
+export function rememberSectionHeading(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    return;
+  const location = new URL(window.location.href);
+  location.hash = event.currentTarget.id;
+  window.history.replaceState(window.history.state, '', location);
+}
+
+export function SampleSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="zone-sample-section">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function SampleLinks({ links, label }: { links: readonly SampleLink[]; label: string }) {
+  return (
+    <nav className="zone-sample-chips" aria-label={label}>
+      {links.map(({ label, href }) => (
+        <a key={href} href={href}>
+          {label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+export type SampleWork = {
+  id: string;
+  title: string;
+  creator: string;
+  category: string;
+  summary: string;
+  intent: string;
+  modes: readonly string[];
+  platforms?: readonly string[];
+  art?: string;
+  icon?: LucideIcon;
+  previewGallery?: readonly { src: string; alt: string }[];
+  primaryColor?: { light?: string; dark?: string; default?: string };
+};
+
+export type SampleEntry = { work: SampleWork; note?: string };
+export type SampleList = {
+  title: string;
+  entries: readonly SampleEntry[];
+  description?: string;
+  ordered?: boolean;
+  fixedFilters?: { intent?: string; mode?: string };
+};
+
+export function sampleEntries(works: readonly SampleWork[]): SampleEntry[] {
+  return works.map((work) => ({ work }));
+}
+
+export function SampleArt({ work, eager }: { work: SampleWork; eager?: boolean }) {
+  const Mark = work.icon ?? ImageOff;
+  return (
+    <div className="zone-sample-art" aria-hidden="true">
+      {work.art ? <img src={work.art} alt="" loading={eager ? 'eager' : 'lazy'} /> : <Mark strokeWidth={1.6} />}
+    </div>
+  );
+}
+
+export function SampleEntries({ entries, ordered = false }: { entries: readonly SampleEntry[]; ordered?: boolean }) {
+  const List = ordered ? 'ol' : 'ul';
+  return (
+    <List className={ordered ? 'zone-sample-entries zone-sample-entries-ordered' : 'zone-sample-entries'}>
+      {entries.map(({ work, note }) => (
+        <li key={work.id} className="zone-sample-entry" id={`entry-work-${work.id}`} tabIndex={-1}>
+          <SampleArt work={work} />
+          <div className="zone-sample-entry-copy">
+            <strong>{work.title}</strong>
+            <span>
+              {work.creator} · {work.category}
+            </span>
+            <span>{note ?? work.summary}</span>
+          </div>
+        </li>
+      ))}
+    </List>
+  );
+}

@@ -33,6 +33,7 @@ export async function createRealAccess<const Personas extends Readonly<Record<st
   options: {
     clock?: () => Date;
     credentialClock?: () => Date;
+    clientId?: string;
     /** Personas whose account the production registration path already created (see identity-registration.ts).
      * Their rows are not inserted raw, so their handle claims emit discovery events. */
     registered?: readonly (keyof Personas & string)[];
@@ -58,7 +59,7 @@ export async function createRealAccess<const Personas extends Readonly<Record<st
     if (!Number.isFinite(issued.getTime())) throw new Error('Invalid credential clock');
     const issuedAt = Math.floor(issued.getTime() / 1000);
     return new SignJWT({
-      client_id: 'web',
+      client_id: options.clientId ?? 'web',
       scope: scopes.join(' '),
       authn_epoch: 1,
       auth_time: issuedAt,
