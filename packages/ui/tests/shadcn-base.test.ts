@@ -49,11 +49,11 @@ async function snapshot(): Promise<Snapshot> {
   return readJson<Snapshot>(join(root, 'shadcn-registry.json'));
 }
 
-test('packages/ui and apps/web share one shadcn configuration: Mira Neutral on Base UI with one icon library', async () => {
+test('packages/ui and apps/web share one shadcn configuration: Maia Neutral on Base UI with one icon library', async () => {
   const ui = await readJson<Components>(join(root, 'components.json'));
   const web = await readJson<Components>(join(repository, 'apps', 'web', 'components.json'));
 
-  expect(ui.style).toBe('base-mira');
+  expect(ui.style).toBe('base-maia');
   expect(ui.tailwind.baseColor).toBe('neutral');
   for (const key of ['style', 'iconLibrary', 'rtl', 'menuColor', 'menuAccent'] as const)
     expect(web[key], key).toEqual(ui[key]);
@@ -143,7 +143,7 @@ test('every shadcn component is cloned into the one directory the shadcn CLI wri
   expect(readme).toContain('src/shadcn');
 });
 
-test('the shadcn color variables resolve to Mira Neutral with AA text contrast in both themes', async () => {
+test('the shadcn color variables resolve to Maia Neutral with AA text contrast in both themes', async () => {
   const css = text(join(root, 'src', 'styles.css'));
   const shadcnImport = css.indexOf("shadcn/tailwind.css'");
   expect(shadcnImport, 'styles.css imports shadcn/tailwind.css').toBeGreaterThan(-1);
@@ -184,7 +184,7 @@ test('the shadcn color variables resolve to Mira Neutral with AA text contrast i
   ];
   for (const name of variables) expect(css, `--color-${name}`).toContain(`--color-${name}: var(--${name})`);
 
-  // Text on its own surface, and shared ink on each surface the Mira components use.
+  // Text on its own surface, and shared ink on each surface the Maia components use.
   const pairs: [string, string][] = [
     ['foreground', 'background'],
     ['card-foreground', 'card'],
@@ -225,7 +225,7 @@ test('the shadcn color variables resolve to Mira Neutral with AA text contrast i
   expect(css).not.toMatch(/@custom-variant dark\s*\(&:is\(\.dark \*\)\)/);
 }, 30_000);
 
-test('destructive ink meets AA over Mira action states and in error descriptions', async () => {
+test('destructive ink meets AA over Maia action states and in error descriptions', async () => {
   const button = buttonVariants({ variant: 'destructive' });
   const samples = ['background', 'card', 'popover'].flatMap((surface) => [
     { label: 'destructive button at rest', surface, className: button },

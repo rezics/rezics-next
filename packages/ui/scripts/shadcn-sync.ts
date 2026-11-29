@@ -1,5 +1,5 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 const defaultRoot = join(import.meta.dir, '..');
 const registryUrl = 'https://registry.npmjs.org/shadcn/latest';
@@ -62,7 +62,7 @@ function makePinsExact(manifest: Manifest): void {
   }
 }
 
-/** Re-adds the cloned component sources from shadcn@latest and records success only after installation succeeds. */
+/** Refreshes the clones with the resolved CLI release and reapplies product behavior before recording success. */
 export async function syncShadcn(options: SyncOptions = {}): Promise<{ version: string; syncedAt: string }> {
   const packageRoot = options.root ?? defaultRoot;
   const repositoryRoot = resolve(packageRoot, '..', '..');
@@ -76,9 +76,22 @@ export async function syncShadcn(options: SyncOptions = {}): Promise<{ version: 
     .sort();
   if (components.length === 0) throw new Error('No cloned shadcn components were found in src/shadcn');
 
-  await runner('bunx', ['--bun', 'shadcn@latest', 'add', '--yes', '--overwrite', ...components], {
+  await runner('bunx', ['--bun', `shadcn@${version}`, 'add', '--yes', '--overwrite', ...components], {
     cwd: packageRoot,
   });
+  const patchDirectory = join(packageRoot, 'patches', 'shadcn');
+  const patches = (await readdir(patchDirectory)).filter((name) => name.endsWith('.patch')).sort();
+  if (patches.length) {
+    await runner(
+      'git',
+      [
+        'apply',
+        `--directory=${relative(repositoryRoot, packageRoot)}`,
+        ...patches.map((name) => join(patchDirectory, name)),
+      ],
+      { cwd: repositoryRoot },
+    );
+  }
   await runner('bun', ['scripts/shadcn-index.ts'], { cwd: packageRoot });
 
   const manifestPath = join(packageRoot, 'package.json');

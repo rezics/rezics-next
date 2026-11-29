@@ -1,0 +1,75 @@
+diff --git a/src/shadcn/toast.tsx b/src/shadcn/toast.tsx
+--- a/src/shadcn/toast.tsx
++++ b/src/shadcn/toast.tsx
+@@ -7,28 +7,7 @@
+ import { Button } from "@rezics/ui/shadcn/button"
+ import { XIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+ 
+-const toast = ToastPrimitive.createToastManager()
+-
+-function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
+-  return <ToastPrimitive.Provider {...props} />
+-}
+-
+-function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
+-  return <ToastPrimitive.Portal data-slot="toast-portal" {...props} />
+-}
+-
+-function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
+-  return (
+-    <ToastPrimitive.Viewport
+-      data-slot="toast-viewport"
+-      className={cn(
+-        "pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
+-        className
+-      )}
+-      {...props}
+-    />
+-  )
+-}
++import { Toaster, ToastPortal, ToastProvider, ToastViewport, toast } from "@rezics/ui/toaster"
+ 
+ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
+   return (
+@@ -179,8 +158,10 @@
+   )
+ }
+ 
+-function ToastList() {
+-  const { toasts } = ToastPrimitive.useToastManager()
++export function ToastList({ closeLabel, toasts }: {
++  closeLabel: string
++  toasts: ReturnType<typeof ToastPrimitive.useToastManager>["toasts"]
++}) {
+ 
+   return toasts.map((toastItem) => (
+     <Toast key={toastItem.id} toast={toastItem}>
+@@ -191,27 +172,10 @@
+           <ToastDescription />
+         </div>
+         <ToastAction />
+-        <ToastClose />
++        <ToastClose aria-label={closeLabel} />
+       </ToastContent>
+     </Toast>
+   ))
+-}
+-
+-function Toaster({
+-  children,
+-  toastManager = toast,
+-  ...props
+-}: ToastPrimitive.Provider.Props) {
+-  return (
+-    <ToastProvider toastManager={toastManager} {...props}>
+-      {children}
+-      <ToastPortal>
+-        <ToastViewport>
+-          <ToastList />
+-        </ToastViewport>
+-      </ToastPortal>
+-    </ToastProvider>
+-  )
+ }
+ 
+ const createToastManager = ToastPrimitive.createToastManager

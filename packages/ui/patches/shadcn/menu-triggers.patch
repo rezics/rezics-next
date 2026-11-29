@@ -1,0 +1,42 @@
+diff --git a/src/shadcn/dropdown-menu.tsx b/src/shadcn/dropdown-menu.tsx
+--- a/src/shadcn/dropdown-menu.tsx
++++ b/src/shadcn/dropdown-menu.tsx
+@@ -1,18 +1,11 @@
+ import * as React from "react"
+ import { Menu as MenuPrimitive } from "@base-ui/react/menu"
++import { DropdownMenu, DropdownMenuTrigger } from "@rezics/ui/menu-triggers"
+ import { cn } from "cn"
+ import { ChevronRightIcon, CheckIcon } from "lucide-react"
+ 
+-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
+-  return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+-}
+-
+ function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
+   return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
+-}
+-
+-function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
+-  return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
+ }
+ 
+ function DropdownMenuContent({
+diff --git a/src/shadcn/popover.tsx b/src/shadcn/popover.tsx
+--- a/src/shadcn/popover.tsx
++++ b/src/shadcn/popover.tsx
+@@ -1,14 +1,7 @@
+ import * as React from "react"
+ import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
++import { Popover, PopoverTrigger } from "@rezics/ui/menu-triggers"
+ import { cn } from "cn"
+-
+-function Popover({ ...props }: PopoverPrimitive.Root.Props) {
+-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+-}
+-
+-function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
+-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+-}
+ 
+ function PopoverContent({
+   className,

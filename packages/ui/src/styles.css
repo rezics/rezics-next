@@ -1,4 +1,4 @@
-/* Rezics UI. Official shadcn Mira + Neutral (light and dark) is the appearance baseline.
+/* Rezics UI. Official shadcn Maia + Neutral (light and dark) is the appearance baseline.
    Base UI remains the primitive library. This file keeps fonts, CJK fallbacks, system and
    explicit dark handling, animation hooks, safe scrolling, and minimal aliases. */
 @import 'tailwindcss';
@@ -455,6 +455,54 @@
   }
 }
 
+/* Used by Button and every link rendered with buttonVariants. */
+@utility ui-button-states {
+  @apply focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50;
+  @apply active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+  @apply aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20;
+  @apply dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40;
+  @apply [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4;
+}
+
+@utility list-row-overlay {
+  @apply before:pointer-events-none before:absolute before:-inset-1 before:z-[-1] before:rounded-xl;
+  @apply before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:content-[""];
+  @apply [@media(hover:hover)_and_(pointer:fine)]:hover:before:opacity-100 has-[:focus-visible]:before:opacity-100;
+  @apply active:before:opacity-100 data-[overlay=visible]:before:opacity-100 motion-reduce:before:transition-none;
+}
+
+/* Shared by every interactive content slot, including repeated list and shelf cards. */
+@utility content-item-controls {
+  & :is(a, button, summary, label, input, select, textarea, [tabindex], [contenteditable='true']) {
+    @apply z-20;
+
+    &:not(.absolute, .fixed) {
+      @apply relative;
+    }
+    &.absolute {
+      @apply absolute;
+    }
+    &.fixed {
+      @apply fixed;
+    }
+  }
+  & :is(a, button, summary, input, select, textarea, [tabindex], [contenteditable='true']):focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  & a {
+    @apply inline-flex items-center;
+  }
+  & label {
+    @apply inline-block;
+  }
+  & :is(a, button, summary, label, input, select, textarea) {
+    @apply max-w-full;
+  }
+  & :is(a, button, summary, label, textarea) {
+    @apply whitespace-normal wrap-anywhere;
+  }
+}
+
 /* SharkUI command and scroll-area use these; defined here without a plugin. */
 @utility scrollbar-none {
   scrollbar-width: none;
@@ -477,7 +525,7 @@
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track, transparent);
 }
 
-/* Official Mira does not inset popups. Keep them inside the dynamic viewport and safe areas.
+/* Official Maia does not inset popups. Keep them inside the dynamic viewport and safe areas.
    These rules sit in the base layer, so a caller's max-height or overflow utilities still win. */
 @layer base {
   :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']) {

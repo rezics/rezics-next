@@ -1,0 +1,24 @@
+diff --git a/src/shadcn/slider.tsx b/src/shadcn/slider.tsx
+--- a/src/shadcn/slider.tsx
++++ b/src/shadcn/slider.tsx
+@@ -7,8 +7,11 @@
+   value,
+   min = 0,
+   max = 100,
++  thumbProps,
+   ...props
+-}: SliderPrimitive.Root.Props) {
++}: SliderPrimitive.Root.Props & {
++  thumbProps?: Pick<SliderPrimitive.Thumb.Props, "aria-labelledby" | "aria-valuetext">;
++}) {
+   const _values = Array.isArray(value)
+     ? value
+     : Array.isArray(defaultValue)
+@@ -38,6 +41,7 @@
+         </SliderPrimitive.Track>
+         {Array.from({ length: _values.length }, (_, index) => (
+           <SliderPrimitive.Thumb
++            {...thumbProps}
+             data-slot="slider-thumb"
+             key={index}
+             className="block size-4 shrink-0 rounded-4xl border border-primary bg-white shadow-sm ring-ring/50 transition-colors select-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"

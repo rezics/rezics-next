@@ -74,8 +74,26 @@ test('the reminder opens an issue only when the last sync is older than seven da
 });
 
 test('the manual sync re-adds every cloned component, refreshes the capability index, pins the latest version, and records the sync', async () => {
-  const root = packageRoot();
+  const fixture = packageRoot();
+  const root = join(fixture, 'packages', 'ui');
   try {
+    const initialized = Bun.spawnSync(['git', 'init', '--quiet', fixture]);
+    expect(initialized.exitCode).toBe(0);
+    const patches = join(root, 'patches', 'shadcn');
+    mkdirSync(patches, { recursive: true });
+    writeFileSync(
+      join(patches, 'button.patch'),
+      [
+        'diff --git a/src/shadcn/button.tsx b/src/shadcn/button.tsx',
+        '--- a/src/shadcn/button.tsx',
+        '+++ b/src/shadcn/button.tsx',
+        '@@ -1 +1 @@',
+        '-upstream button',
+        '+button with accessible label',
+        '',
+      ].join('\n'),
+    );
+
     mkdirSync(join(root, 'src', 'shadcn'), { recursive: true });
     mkdirSync(join(root, 'scripts'), { recursive: true });
     writeFileSync(join(root, 'src', 'shadcn', 'button.tsx'), 'old button\n');
@@ -91,7 +109,7 @@ test('the manual sync re-adds every cloned component, refreshes the capability i
     const runCommand = async (command: string, args: string[], options: { cwd: string }) => {
       commands.push({ command, args, cwd: options.cwd });
       if (command === 'bunx') {
-        expect(args).toContain('shadcn@latest');
+        expect(args).toContain(`shadcn@${newestVersion}`);
         expect(args).toContain('button');
         expect(args).toContain('dialog');
         writeFileSync(join(root, 'src', 'shadcn', 'button.tsx'), 'upstream button\n');
@@ -103,6 +121,11 @@ test('the manual sync re-adds every cloned component, refreshes the capability i
         return { stdout: '' };
       }
       if (command === 'bun' && args[0] === 'install') return { stdout: '' };
+      if (command === 'git' && args[0] === 'apply') {
+        const applied = Bun.spawnSync([command, ...args], options);
+        if (applied.exitCode !== 0) throw Error(applied.stderr.toString());
+        return { stdout: '' };
+      }
       if (command === 'git' && args.join(' ') === 'diff --') return { stdout: '' };
       throw new Error(`unexpected command: ${command} ${args.join(' ')}`);
     };
@@ -120,10 +143,20 @@ test('the manual sync re-adds every cloned component, refreshes the capability i
       syncedAt: now.toISOString(),
       version: newestVersion,
     });
-    expect(readFileSync(join(root, 'src', 'shadcn', 'button.tsx'), 'utf8')).toBe('upstream button\n');
+    expect(readFileSync(join(root, 'src', 'shadcn', 'button.tsx'), 'utf8')).toBe('button with accessible label\n');
     expect(readFileSync(join(root, 'src', 'shadcn', 'dialog.tsx'), 'utf8')).toBe('upstream dialog\n');
     expect(readFileSync(join(root, 'SHADCN.md'), 'utf8')).toContain('latest registry');
+
+    const recorded = readFileSync(join(root, 'shadcn-sync.json'), 'utf8');
+    writeFileSync(
+      join(patches, 'button.patch'),
+      readFileSync(join(patches, 'button.patch'), 'utf8').replace('-upstream button', '-obsolete button'),
+    );
+    await expect(
+      syncShadcn({ root, now: () => new Date(now.getTime() + 1000), fetch: registry.fetch, runCommand }),
+    ).rejects.toThrow('patch');
+    expect(readFileSync(join(root, 'shadcn-sync.json'), 'utf8')).toBe(recorded);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(fixture, { recursive: true, force: true });
   }
 });

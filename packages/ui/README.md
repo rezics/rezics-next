@@ -19,15 +19,19 @@ The logo red (`--brand`) marks identity and never colors text or controls. Color
 
 Before building any interface piece, look it up in [SHADCN.md](SHADCN.md), which lists every item in the shadcn registry with its purpose and add command, and add it from shadcn when it exists. Build our own only for what shadcn does not offer, and say so in that component's doc comment.
 
-The package uses official shadcn Mira on the Base UI primitives (`components.json`, style `base-mira`, base color Neutral, both light and dark). There is no Aura override theme. Visible controls use official Mira sizes on every pointer and viewport: `default` is h-7 (28px), `sm` is h-6, and `xs` is h-5, with matching icon sizes. `apps/web/components.json` shares that configuration, so `bunx shadcn@latest add <name>` run from either directory writes into `packages/ui`.
+The package uses the official shadcn Maia style (`base-maia`) with Base UI and the Neutral palette in light and dark mode. `apps/web/components.json` shares that configuration, so running `bunx shadcn@latest add <name>` from either directory writes into `packages/ui`.
 
-- Files in `src/shadcn/` are exactly what the shadcn CLI writes. Never edit them by hand. Import them as `@rezics/ui/shadcn/<name>`; the package root is empty and consumers use explicit component entries.
+- The shadcn CLI owns `src/shadcn/`. Import them as `@rezics/ui/shadcn/<name>`; the package root is empty and consumers use explicit component entries.
 - `src/components/` holds only what shadcn does not offer: the site's components (`Cover`, `Reactions`, `ContentActions`, `ReportDialog`, the rating components, `MediaImage`, `EntityPicker`) and a few small helpers and display pieces with no shadcn counterpart. A component there never wraps a control that shadcn provides.
 - Official Neutral tokens live in `src/styles.css`. Rezics keeps font stacks, CJK fallbacks, system and explicit dark handling, animation hooks still required by custom components, safe-area and scroll behavior, the hitbox utility, logo identity, and minimal aliases so those components keep working. The aliases point at official surfaces and tokens. They do not recreate a palette, radius scale, shadow language or control-state theme. `aura-canvas` and `aura-surface` are flat official surfaces. Domain status colors are semantic aliases of official tokens.
 - Stories for shadcn components are `src/components/shadcn-<name>.stories.tsx`, titled `shadcn/<Name>`.
 - `shadcn-sync.json` records the last successful sync time and CLI version. The daily GitHub check opens one shared `shadcn-sync` issue when that sync is more than seven days old; it never syncs components. Anyone with repository issue access can also run `bun run shadcn:sync-check` in this directory.
 - Whoever takes the issue runs `bun run shadcn:sync` here as an ordinary task. It re-adds every cloned component from `shadcn@latest`, refreshes `shadcn-registry.json` and `SHADCN.md` with `scripts/shadcn-index.ts`, pins dependencies exactly, updates the sync record and shows the diff. Review all changes and run `bun run check` before committing. Include `Closes #<issue-number>` in the sync commit message; the issue closes when the commit reaches the default branch. The sync never runs automatically, so people do not redo it in parallel.
 - To refresh only the capability index outside a sync, run `bun scripts/shadcn-index.ts`; `--offline` regenerates `SHADCN.md` from the committed registry snapshot.
+
+## Control sizes
+
+Maia gives catalogue pages open spacing, rounded controls and lightly outlined surfaces. Use its standard Button for ordinary actions, `lg` for the main action, `sm` for repeated row controls and `xs` for inline tools. Use the matching icon size with an accessible name. Links styled with `buttonVariants` share these choices. Let controls with long translated labels wrap, and provide room for touch actions in the layouts that need it.
 
 ## Form fields
 
@@ -53,13 +57,8 @@ props for numeric value text. The rating components compose [Base UI slider part
 directly because the native range needs question-specific value text, including the unrated state. The actual
 `Slider.Thumb` supplies its native input's label and formatted value; the root remains a group. This specialization
 belongs in the rating components, not in a generic slider wrapper.
-Editable input, textarea, grouped combobox and select use the official Mira field styles. Match `Button`, `Input`
-and `Select` sizes within each row (`default` h-7, `sm` h-6, or `xs` h-5, with matching icon sizes). Grouped inputs keep the official group boundary. Focus, invalid and disabled states are the official
-component states. Tokens live in `styles.css`; the shared modal source applies the viewport contract below.
 
-Visible controls stay at those official sizes on every pointer and viewport. The hitbox utility can extend a
-pointer target without inflating the visible control. Inline combobox tokens and editor toolbar buttons keep
-their own composition; callers must not treat an inline token as a standalone action.
+Ordinary inputs, grouped comboboxes and select triggers align with the default Button in a form row. Inline combobox tokens and editor tools use compact sizes. Keep pointer targets within their own control or the space reserved for it. Grouped inputs keep their shared boundary. Focus, invalid and disabled states use the shared component styles.
 
 ## Dialogs and sheets
 
@@ -75,15 +74,16 @@ pending, confirmation or close behavior.
 
 Use `Menu` from `@rezics/ui/menu` for package menus. It takes one ordered entry list for items, links, radio groups,
 submenu pages, separators and destructive actions. Below the `md` breakpoint, or with a coarse primary pointer, the
-menu opens as a bottom sheet with a title and rows at the official Mira size (`default` h-7, compact `sm` h-6 or `xs` h-5, matching icon sizes). On wider fine-pointer screens it opens as
-a dropdown anchored to its trigger. Menu labels, including the title and Back control, come from the caller's native
+menu opens as a bottom sheet with a title and rows at the default control height. On wider fine-pointer screens it opens as
+a dropdown anchored to its trigger. Both triggers are available on first render. Keyboard focus or pointer down starts loading the
+corresponding panel, including gesture controls for a sheet. Menu labels, including the title and Back control, come from the caller's native
 locale messages. A submenu becomes a sheet page; browser Back returns to the previous page and then closes the sheet.
 Selecting a radio value closes the menu once. Escape closes either form, and focus returns to the trigger.
 Decision: current item and link entries retain `aria-current="page"` and show a decorative location-pin marker at
 the end of their row in both forms, including submenus. The marker adds no accessible-name text and is distinct
 from radio selection. Entry labels (items, links, submenus and radio options) wrap, including unbroken words,
 within viewport-bounded dropdown panels and the sheet width. Markers and submenu arrows keep their space;
-multiline rows grow with wrapped labels above that official Mira height. This treatment belongs to entry rows, not custom content.
+multiline rows grow with wrapped labels above that minimum height. This treatment belongs to entry rows, not custom content.
 Decision: disabled link entries expose `aria-disabled="true"`, have no native destination or keyboard stop, and
 never select or close either menu form. Their labels and current markers remain visible; enabled neighbors retain
 native navigation. The `DisabledCurrentLink` story covers both presentations with fixture destinations.
@@ -133,12 +133,12 @@ UI supplies their generic primitives and does not import or re-export the editor
 ## Content feedback
 
 Decision: vote presentations keep every admitted reaction in a compact smile-plus picker with the caller's accessible
-React label and official Mira sizes (`default` h-7, compact `sm` h-6 or `xs` h-5, matching icon sizes); chip presentations retain the text trigger and all pressed states use the official primary.
+React label and the compact control size; chip presentations retain the text trigger and all pressed states use the official primary.
 
 `Reactions`, `ContentActions`, `ReportDialog` and the rating components use the shared `Menu` for choices and overflow actions, with shadcn primitives for buttons, confirmations, dialogs, fields, textareas, sliders and badges.
 
 - On a detail page the reaction cluster sits top right and reporting lives in the `ContentActions` overflow menu; there is no visible report button.
-- `Reactions` shows and offers every kind unless `kinds` narrows it: a subject admits like, love, laugh, insightful and sad, so its cluster passes those five and never shows upvote or downvote. `disabled` turns the chips and the React trigger off until the page has hydrated.
+- `Reactions` offers upvote, downvote, like, love, laugh, insightful and sad unless the caller narrows the permitted kinds. Each reader has one slot per target. `disabled` turns the chips and the React trigger off until the page has hydrated.
 - `RatingSummary` takes the aggregates the rating module returns (count, sum and histogram per population, plus the threshold) and never shows a score without its population and count. The headline is the page's own population; every other population is a labelled list and is never averaged or substituted; imported source scores follow, labelled with their source and scale. Below the threshold it shows the count, the votes still needed and why the distribution is hidden; with no votes it draws nothing.
 - `RatingInput` is one slider over the question's scale plus a clear button. It works in displayed points and reports stored units, saves optimistically and rolls back with an announced message when saving fails.
 
@@ -180,7 +180,8 @@ makes no request. `labels` accepts English-default message, Restore and deadline
 use `LocaleProvider`.
 
 Call `undoToast('Post deleted', onUndo)` from `@rezics/ui/undo-toast` after a successful action, with the existing
-shadcn `Toaster` mounted once at the application composition root (`AppShell` on the web). Pages and their Library
+`Toaster` mounted once at the application composition root (`AppShell` imports `@rezics/ui/toaster`). Its manager and
+accessible viewport remain mounted. The first notification loads its message renderer. Pages and their Library
 regions share that provider without adding a Toaster. Standalone stories and fixtures must supply one provider;
 intentionally independent managers may each own a separate Toaster. It announces the result politely and offers Undo for eight seconds, including while
 hovered or focused. A second call replaces the previous result and invalidates its callback; Undo calls the current
@@ -226,7 +227,7 @@ A suitability-withheld cover shows its decoded ThumbHash blurred behind the labe
 
 ### Sizes and loading
 
-`Cover` takes a named size (`xs` 48 px, `sm` 96 px, `md` 160 px, `lg` 240 px, `xl` 320 px wide in CSS pixels) or `fill` for a frame sized by its parent. It writes `srcset` from the variants the kernel returned, offers AVIF before WebP through `<picture>`, and sets `sizes` from the named size so the browser picks the smallest sufficient variant. It sets intrinsic `width` and `height` from the frame. Cover actions and suitability reveal sit outside the clipped artwork frame at official Mira sizes (`default` h-7, or `sm` h-6 / `xs` h-5 when the frame is compact), with matching icon sizes; the artwork retains its configured ratio. Covers below the first viewport load lazily; the subject page's own cover loads eagerly with high fetch priority because it is usually the largest element.
+`Cover` takes a named size (`xs` 48 px, `sm` 96 px, `md` 160 px, `lg` 240 px, `xl` 320 px wide in CSS pixels) or `fill` for a frame sized by its parent. It writes `srcset` from the variants the kernel returned, offers AVIF before WebP through `<picture>`, and sets `sizes` from the named size so the browser picks the smallest sufficient variant. It sets intrinsic `width` and `height` from the frame. Cover actions and suitability reveal sit outside the clipped artwork frame at the appropriate control size for the frame, with matching icon sizes; the artwork retains its configured ratio. Covers below the first viewport load lazily; the subject page's own cover loads eagerly with high fetch priority because it is usually the largest element.
 
 ### One summary everywhere
 
@@ -272,7 +273,7 @@ their own progress row inside a cover tile.
 
 A tile can take `status={{ label, href? }}`. The caller passes the status label already localized for the subject
 profile. The quiet, neutral chip sits in the caption after the title and byline and before progress; its ink uses the
-foreground or muted-foreground token. A long label wraps within the tile. When `href` is present, the chip is a separate link above the stretched subject link at the official Mira size (`default` h-7, or `sm` h-6 in a compact caption), with a matching icon, so pointer
+foreground or muted-foreground token. A long label wraps within the tile. When `href` is present, the chip is a separate link above the stretched subject link at the compact caption size, with a matching icon, so pointer
 and keyboard users can reach it; keyboard order is subject, status, then the menu.
 
 ## Navigation, selection and working context
@@ -319,7 +320,7 @@ Import `ListRow`, `ListRowLink` and `ListRowControl` from `@rezics/ui/list-row` 
 
 Import `ContentItem` and `ContentItemProps` from `@rezics/ui/content-item` for a shared content row. Place each item in an ordinary `ul` or `ol`; it renders exactly one `li`. The required `title` renders as a named `h2`, `h3` or `h4` (default `h2`). With `href`, one native `ListRowLink` is stretched across the row and labelled by that visible heading; without a destination, the heading remains plain text. No slot is nested inside the primary anchor, and there is no duplicate title link or tab stop.
 
-The optional slots render in this order: `visual`, `context`, `metadata`, `preview`, `state`, `actions`, `trailing`, with the title between context and metadata. A visual supplies its own cover or avatar width; omitting it leaves the content column flush with the row rather than an empty visual column. Use `metadata` for supplied facts and secondary links, `preview` for short content summaries, `state` for progress or status, and `actions`/`trailing` for actual independent controls. Independent controls sit above the stretched link; plain metadata remains part of the primary row hit area. Links, buttons, disclosure summaries and labelled controls use official Mira sizes (`default` h-7, compact `sm` h-6 or `xs` h-5, matching icon sizes), including on touch.
+The optional slots render in this order: `visual`, `context`, `metadata`, `preview`, `state`, `actions`, `trailing`, with the title between context and metadata. A visual supplies its own cover or avatar width; omitting it leaves the content column flush with the row rather than an empty visual column. Use `metadata` for supplied facts and secondary links, `preview` for short content summaries, `state` for progress or status, and `actions`/`trailing` for actual independent controls. Independent controls sit above the stretched link; plain metadata remains part of the primary row hit area. Links, buttons, disclosure summaries and labelled controls use the [shared control sizes](#control-sizes), including on touch.
 
 Within `visual`, `context`, `metadata` and `preview`, the row raises each native link, button, disclosure summary, form label and form field individually and supplies a visible focus outline. Those slot wrappers stay in normal flow, so plain preview content keeps the primary row hit area. Do not put an entire preview inside `ListRowControl`; reserve that wrapper for the existing `state`, `actions` and `trailing` layers. Absolute and fixed controls keep their positioning; keyboard-focusable composite controls also receive the independent layer. See [the supported content-item composition](src/components/content-item.md) for a disclosure and form example.
 
@@ -331,7 +332,7 @@ phones; the retired `MobileFeedCard` is no longer a package export.
 Decision: preserve caller-owned cover ratios and presentation, wrap supplied titles/context/metadata/status, and
 place the independent control rail below text until the row itself reaches 40 rem. Wide rows bound that rail to
 40% of the remaining content width. Shared control layers preserve positioned cover actions, use visible focus and
-official Mira sizes (`default` h-7, `sm` h-6, `xs` h-5, matching icons), and exclude disclosures, labels, fields and composite controls from row selection. No identity
+the [shared control sizes](#control-sizes), and exclude disclosures, labels, fields and composite controls from row selection. No identity
 hydration, synthesized facts or renderer is added. Grid titles and supplied sort context wrap; table sorting retains
 `aria-sort` and a visible direction arrow. Cover reveal, selection and menus remain available without hover.
 
@@ -414,7 +415,7 @@ Import `EmptyState` from `@rezics/ui/empty-state` for an explained page or compa
 It composes the existing shadcn `Empty` family, with a decorative `icon`, semantic `title` heading
 (`headingLevel`, default 2), optional `description` and independent `actions`. `density="page"` provides
 feed-page spacing; `compact` fits a pending result. Both wrap long strings and action rows on a 390px phone.
-Action links and buttons use official Mira sizes (`default` h-7, compact `sm` h-6 or `xs` h-5, matching icon sizes). Callers supply keyboard focus styles and
+Action links and buttons use the [shared control sizes](#control-sizes). Callers supply keyboard focus styles and
 localized destinations; the frame never navigates, fetches or focuses.
 
 The default has no live role. Supply `role="status"` for an ordinary explained state or `role="alert"` for
