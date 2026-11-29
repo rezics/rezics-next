@@ -106,6 +106,18 @@ const config: StorybookConfig = {
     config.plugins.unshift(await browserRoutes(app));
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
+    if (zonesReview && configType === 'DEVELOPMENT' && config.server.watch !== null) {
+      const previous = config.server.watch?.ignored;
+      config.server.watch = {
+        ...config.server.watch,
+        ignored: [
+          ...(Array.isArray(previous) ? previous : previous ? [previous] : []),
+          // The translation catalogs and generated entry points remain watched.
+          '**/src/paraglide/messages',
+          '**/src/paraglide/messages/**',
+        ],
+      };
+    }
     config.resolve ??= {};
     config.resolve.alias = {
       ...(config.resolve.alias ?? {}),
@@ -125,7 +137,8 @@ const config: StorybookConfig = {
       }),
     );
     config.optimizeDeps ??= {};
-    if (zonesReview) config.optimizeDeps.noDiscovery = true;
+    // Discover dependencies as scoped stories load, without scanning the generated route tree at startup.
+    if (zonesReview) config.optimizeDeps.entries = [];
     // These packages install dependencies in their own node_modules, so a bare id does not resolve from web.
     const throughWorkspace = (id: string): string =>
       id === 'canonicalize' || id === 'typebox' || id.startsWith('@noble/hashes/') ? `@rezics/composition > ${id}` : id;
