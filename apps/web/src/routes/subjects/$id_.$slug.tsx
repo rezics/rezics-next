@@ -320,7 +320,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
           location.hash,
         ),
       );
-    const documentLabels = await awaitSubjectRoute(signal, () =>
+    const documentLabels = await awaitSubjectRoute(signal, async () =>
       readSubjectDocumentLabels(page.page.subject!, getLocale(), deps.labelResult, deps.labelUndo, deps.undoKey),
     );
     return {
