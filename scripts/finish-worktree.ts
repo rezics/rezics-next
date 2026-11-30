@@ -1,16 +1,7 @@
 #!/usr/bin/env bun
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import {
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmdirSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { acquireDirectoryLease } from '../tools/goal/src/lease.ts';
 import { loadSettings } from '../tools/goal/src/settings.ts';
@@ -36,7 +27,7 @@ const protectedPrefixes = new Set([
 ]);
 const oid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 type Worktree = { path: string; head?: string; branch?: string; locked: boolean; prunable: boolean };
-type Approval = { branch: string; tip: string; path: string };
+type Approval = { branch: string; tip: string; path: string; remoteTip?: string | null };
 type Origin = { dev: string; task?: string };
 
 // External Git context could redirect a worktree command to a different index or repository.
@@ -178,10 +169,18 @@ function readApproval(path: string, root: string, branch: string): Approval | un
     typeof value.path !== 'string' ||
     !isAbsolute(value.path) ||
     value.path !== resolve(value.path) ||
-    value.path === root
+    value.path === root ||
+    ('remoteTip' in value &&
+      value.remoteTip !== null &&
+      (typeof value.remoteTip !== 'string' || !oid.test(value.remoteTip)))
   )
     throw new Error('Invalid pending worktree closeout record: ' + path);
-  return { branch, tip: value.tip, path: value.path };
+  return {
+    branch,
+    tip: value.tip,
+    path: value.path,
+    ...('remoteTip' in value ? { remoteTip: value.remoteTip as string | null } : {}),
+  };
 }
 
 function recordApproval(path: string, approval: Approval) {
@@ -226,52 +225,9 @@ function fetchDev(root: string, branch: string): Origin {
   return live;
 }
 
-function expectRemoteTask(live: Origin, approval: Approval) {
-  if (live.task !== undefined && live.task !== approval.tip)
-    throw new Error('Origin task branch differs from the approved tip: ' + approval.branch);
-}
-
-function integrationCandidate(root: string, live: string, approval: Approval, state: string): string {
-  if (ancestor(root, approval.tip, live)) return live;
-  if (ancestor(root, live, approval.tip)) return approval.tip;
-  const preview = gitResult(root, ['merge-tree', '--write-tree', live, approval.tip]);
-  if (preview.status !== 0)
-    throw new Error(
-      'Task conflicts with Origin dev or has no common history; resolve it in its worktree.\n' +
-        (preview.stdout.trim() || preview.stderr.trim()),
-    );
-  const expectedTree = preview.stdout.trim().split('\n')[0];
-  if (!expectedTree || !oid.test(expectedTree)) throw new Error('No exact tree returned by merge preflight');
-  mkdirSync(state, { recursive: true });
-  const directory = mkdtempSync(join(state, 'merge-'));
-  const candidate = join(directory, 'worktree');
-  try {
-    git(root, 'worktree', 'add', '--quiet', '--detach', '--', candidate, live);
-    git(
-      candidate,
-      'merge',
-      '--no-ff',
-      '--no-edit',
-      '--no-autostash',
-      '-m',
-      'Merge ' + approval.branch.slice(11) + ' into dev',
-      approval.tip,
-    );
-    const head = refTip(candidate, 'HEAD');
-    if (
-      !head ||
-      git(candidate, 'show', '-s', '--format=%T %P', head).trim() !== [expectedTree, live, approval.tip].join(' ')
-    )
-      throw new Error('The integration merge did not match the preflight tree and parents');
-    return head;
-  } finally {
-    if (worktrees(root).some((entry) => entry.path === candidate)) {
-      const gitDir = git(candidate, 'rev-parse', '--absolute-git-dir').trim();
-      if (exists(join(gitDir, 'MERGE_HEAD'))) git(candidate, 'merge', '--abort');
-      git(root, 'worktree', 'remove', '--', candidate);
-    }
-    rmdirSync(directory);
-  }
+function expectRemoteTask(live: Origin, approvedTip: string | undefined, branch: string) {
+  if (live.task !== undefined && live.task !== approvedTip)
+    throw new Error('Origin task branch differs from its approved remote tip: ' + branch);
 }
 
 function requirePrimary(root: string): string {
@@ -303,27 +259,32 @@ function finishWorktree(name: string) {
     const pending = readApproval(pendingPath, root, branch);
     const { approval, linked } = sourceWorktree(root, branch, pending);
     const live = fetchDev(root, branch);
-    expectRemoteTask(live, approval);
+    const remoteTip = pending?.remoteTip === undefined ? live.task : (pending.remoteTip ?? undefined);
+    expectRemoteTask(live, remoteTip, branch);
+    if (live.task !== undefined && !ancestor(root, live.task, approval.tip))
+      throw new Error('Origin task branch differs from the approved source history: ' + branch);
     if (!ancestor(root, initial, live.dev))
       throw new Error(
         'Primary dev has unpublished or divergent commits; closeout will only publish the nominated task',
       );
-    if (!linked && !ancestor(root, approval.tip, live.dev))
-      throw new Error('The removed worktree tip is not in published dev; retain its refs');
-    const candidate = integrationCandidate(root, live.dev, approval, state);
-    if (candidate !== live.dev) {
+    if (!ancestor(root, approval.tip, live.dev)) {
+      if (!linked) throw new Error('The removed worktree tip is not in published dev; retain its refs');
+      if (!ancestor(root, live.dev, approval.tip))
+        throw new Error(
+          `Integrate Origin dev ${live.dev} in ${approval.path} and review the combined change before publishing`,
+        );
       if (!sourceWorktree(root, branch, approval).linked)
         throw new Error('The task worktree disappeared before publication');
       if (requirePrimary(root) !== initial) throw new Error('Primary dev changed during integration; retry');
       const beforePush = originRefs(root, branch);
-      expectRemoteTask(beforePush, approval);
+      expectRemoteTask(beforePush, remoteTip, branch);
       if (beforePush.dev !== live.dev) throw new Error('Origin dev changed before publication; retry');
-      git(root, 'push', '--no-follow-tags', '--recurse-submodules=no', 'origin', candidate + ':' + dev);
+      git(root, 'push', '--no-follow-tags', '--recurse-submodules=no', 'origin', approval.tip + ':' + dev);
     }
 
     const published = fetchDev(root, branch);
-    expectRemoteTask(published, approval);
-    if (!ancestor(root, candidate, published.dev) || !ancestor(root, approval.tip, published.dev))
+    expectRemoteTask(published, remoteTip, branch);
+    if (!ancestor(root, approval.tip, published.dev))
       throw new Error('Origin dev has not confirmed the integration; retain the task');
     if (requirePrimary(root) !== initial) throw new Error('Primary dev changed during publication; retry');
     if (initial !== published.dev) git(root, 'merge', '--ff-only', '--no-autostash', published.dev);
@@ -331,13 +292,14 @@ function finishWorktree(name: string) {
 
     const source = sourceWorktree(root, branch, approval);
     const beforeRemoval = originRefs(root, branch);
-    expectRemoteTask(beforeRemoval, approval);
+    expectRemoteTask(beforeRemoval, remoteTip, branch);
     if (beforeRemoval.dev !== published.dev) throw new Error('Origin dev changed before cleanup; retry');
-    if (!pending) recordApproval(pendingPath, approval);
+    if (!pending || pending.remoteTip === undefined)
+      recordApproval(pendingPath, { ...approval, remoteTip: remoteTip ?? null });
     if (source.linked) git(root, 'worktree', 'remove', '--', approval.path);
     if (sourceWorktree(root, branch, approval).linked) throw new Error('The task worktree is still registered');
     const beforeDelete = originRefs(root, branch);
-    expectRemoteTask(beforeDelete, approval);
+    expectRemoteTask(beforeDelete, remoteTip, branch);
     if (beforeDelete.dev !== published.dev) throw new Error('Origin dev changed before ref retirement; retry');
     if (beforeDelete.task !== undefined)
       git(
@@ -345,7 +307,7 @@ function finishWorktree(name: string) {
         'push',
         '--no-follow-tags',
         '--recurse-submodules=no',
-        '--force-with-lease=' + branch + ':' + approval.tip,
+        '--force-with-lease=' + branch + ':' + beforeDelete.task,
         'origin',
         ':' + branch,
       );

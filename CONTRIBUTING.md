@@ -7,20 +7,22 @@ Keep task and ticket IDs in commit messages and use `.temp/` for temporary files
 
 1. **Start from published `dev`.** Give each independent assignment one owner, one named branch, and one
    linked worktree from current `origin/dev`. Share a worktree within an assignment only when writers
-   have distinct file ownership and one integration writer. Use the primary checkout for integration.
+   have distinct file ownership and one integration writer. Integrate in the task's worktree.
    Give checks that require source isolation their own checkout.
-2. **Integrate the actual work.** Read the commits, staged and unstaged changes, relevant untracked files,
-   and handoff. Resolve overlaps in the owning modules. Bring each intended outcome into `dev` or identify
-   the published commit and entry point that already deliver it. The original worktree and branch hold
-   unfinished work until their named owner can complete it.
-3. **Verify the ready assignment.** Check the combined candidate at the smallest relevant boundary and reuse
-   matching evidence. Commit the intended changes and release the worktree from its writers and checks.
-4. **Land and close the assignment.** Complete Goal-managed work through its landing train. For an ordinary
-   task, run `bun run worktree:finish <task-branch>` from the clean primary `dev` checkout. The command lands
-   the exact task branch, publishes `dev`, and verifies Origin coverage before removing the task worktree
-   and its exact local and published branch refs. Use the same command to retry an interrupted closeout.
+2. **Review and integrate the changes.** The assigned owner reads the changes on both sides, including
+   relevant uncommitted work and the handoff. Reconcile the intended behavior with live `origin/dev` in
+   the task branch and review the combined result, including clean Git merges. Coordinate with the
+   affected owners on shared conflicts or contracts.
+3. **Reuse evidence.** Commit the intended changes and release the worktree from its writers and checks.
+   Use existing evidence and review to justify the combined result. Scope any additional check to a changed
+   interaction or conflict resolution that needs it. Follow-up acceptance can run on published `dev`.
+4. **Own publication and closeout.** The task owner publishes directly. Use the landing train when the
+   task is registered there. For other tasks, run `bun run worktree:finish <task-branch>` from the clean
+   primary `dev` checkout. The command publishes the exact reviewed tip by fast-forward, confirms Origin
+   coverage, and removes the task worktree and its covered local and published branch refs. Run the same
+   command to retry an interrupted closeout. Update and review the task branch if Origin advances first.
    Goal control-plane releases use the [existing publication procedure](docs/development/delivery.md#checkout-and-landing-discipline).
-5. **Record completion.** Record the published commit, covered outcome, and focused check. Retire any
+5. **Record completion.** Record the published commit, covered outcome, and any focused check. Retire any
    remaining task-owned stashes, tags, snapshots, and recovery refs after verifying coverage and their
    expected old values. Keep unfinished work with its original owner and source until it is ready to land.
 
