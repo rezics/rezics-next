@@ -12,7 +12,8 @@ import {
 import { currentOperationalResources, hasLiveOperationalTransaction } from '../command/operational.ts';
 import { withConnection, discardConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { routeOf, partitionOf } from '../route/route.ts';
+import { derivedId, routeOf, partitionOf } from '../route/route.ts';
+import { builtinCollectionId } from './builtin-identity.ts';
 import { NativeCollectionWork, instrumentNativeCollectionWork } from './collection-native-work.ts';
 import {
   assertLibraryIdentityResources,
@@ -489,9 +490,19 @@ export function createNativeLibrarySourceCustodyWithWork(
   revalidateBoundLibraryIdentityWork(work);
   return nativeLibrarySourceCustody({ pool }, work);
 }
+
+/** The canonical producer can replay its uncheckpointed first page of the installed logical Everything. */
+export function captureCanonicalEverythingFirstPage(
+  pool: Pool,
+  input: NativeSourceCaptureWork & { identity: NativeSourceIdentity },
+) {
+  return nativeLibrarySourceCustody({ pool }, undefined, true).capturePage({ ...input, frontier: null, limit: 1 });
+}
+
 function nativeLibrarySourceCustody(
   { pool, clock: _clock }: { pool: Pool; clock?: KernelClock },
   sharedWork?: NativeCollectionWork,
+  canonicalEverythingFirstPage = false,
 ): NativeLibrarySourceCustody {
   async function account<T>(
     input: NativeSourceCaptureWork,
@@ -760,19 +771,40 @@ function nativeLibrarySourceCustody(
             let state: State;
             let committedPage: State | undefined;
             if (input.frontier === null) {
-              const captureId = crypto.randomUUID();
-              await run(startQuery(), {
-                ...parameters(input.identity),
-                capture_id: captureId,
-                collection_fence: fences.collectionFence,
-                account_fence: fences.accountFence,
-                driver: input.identity.scope === 'active_explicit_output' ? 'output' : 'member',
-              });
+              const identity = input.identity;
+              let captureId: string;
+              if (canonicalEverythingFirstPage) {
+                if (
+                  identity.scope !== 'private_builtin' ||
+                  identity.collectionId !== builtinCollectionId(identity.accountId, { kind: 'everything' }) ||
+                  identity.incarnation !== `${identity.collectionId}:everything` ||
+                  !/^collection-source:[0-9a-f]{64}$/.test(identity.effectKey)
+                )
+                  throw new Refused('binding');
+                captureId = derivedId(
+                  identity.collectionId,
+                  JSON.stringify([
+                    'library.canonical-source.everything.first-page',
+                    1,
+                    identity.accountId,
+                    identity.incarnation,
+                    identity.generation,
+                    identity.ownerEpoch,
+                    identity.receivingEpoch,
+                    identity.effectKey,
+                    fences.collectionFence,
+                    fences.accountFence,
+                  ]),
+                  identity.route,
+                );
+              } else {
+                captureId = crypto.randomUUID();
+              }
               state = {
-                ...input.identity,
+                ...identity,
                 ...fences,
                 captureId,
-                driver: input.identity.scope === 'active_explicit_output' ? 'output' : 'member',
+                driver: identity.scope === 'active_explicit_output' ? 'output' : 'member',
                 after: '',
                 tie: '',
                 sessionId: null,
@@ -780,6 +812,25 @@ function nativeLibrarySourceCustody(
                 version: 0,
                 complete: false,
               };
+              const values = {
+                ...parameters(identity),
+                capture_id: captureId,
+                collection_fence: fences.collectionFence,
+                account_fence: fences.accountFence,
+                driver: state.driver,
+              };
+              if (canonicalEverythingFirstPage) {
+                // The writer fence rows serialize this point open with other captures of the same Source.
+                const [opened] = await run<State>(nativeSourceCustodyQueries().openCanonicalEverything, values);
+                if (!opened || opened.complete || !sameIdentity(opened, identity)) throw new Refused('binding');
+                compareFences(opened, fences);
+                if (!sameFrontier(opened, state)) {
+                  if (opened.version !== 1) throw new Refused('binding');
+                  committedPage = opened;
+                }
+              } else {
+                await run(startQuery(), values);
+              }
             } else {
               state = await readState(run, input.identity, input.frontier.captureId);
               if (state.complete) throw new Refused('binding');
@@ -857,7 +908,7 @@ function nativeLibrarySourceCustody(
           });
           return { ...result, work: work.receipt() };
         },
-        'capturePage',
+        canonicalEverythingFirstPage ? 'captureCanonicalEverythingFirstPage' : 'capturePage',
       );
     },
     finishCapture(input) {
