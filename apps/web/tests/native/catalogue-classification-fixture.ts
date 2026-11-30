@@ -82,7 +82,9 @@ async function waitForSuggestion(stack: NativeWebStack, subject: NativeClassific
   );
 }
 
-export async function startCatalogueClassificationFixture(): Promise<NativeClassificationFixture> {
+export async function startCatalogueClassificationFixture({
+  waitForConceptSuggestion = true,
+}: { waitForConceptSuggestion?: boolean } = {}): Promise<NativeClassificationFixture> {
   const stack = await startNativeWebStack({ writeRateOverrides });
   let auth: NativeAuthStack | undefined;
   try {
@@ -128,7 +130,7 @@ export async function startCatalogueClassificationFixture(): Promise<NativeClass
     const manga = await createSubject(stack, 'schema:ComicSeries', `Native manga classification ${marker}`);
     const album = await createSubject(stack, 'schema:MusicAlbum', `Native album classification ${marker}`);
     const screen = await createSubject(stack, 'schema:Movie', `Native screen classification ${marker}`);
-    await waitForSuggestion(stack, concept);
+    if (waitForConceptSuggestion) await waitForSuggestion(stack, concept);
 
     auth = await startAuthStack(stack);
     const alice = await auth.signIn('alice');
