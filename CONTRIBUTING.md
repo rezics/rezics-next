@@ -39,6 +39,10 @@ For redundant transport aliases of still-open work, confirm an existing original
 tree and parent histories and keep that source with its owner. Recover any unique outstanding change
 before removing its final source ref.
 
+Before using `git worktree remove` on a reviewed historical checkout, call
+[`prepareCheckGitCacheForWorktreeRemoval`](scripts/check-git.ts) with its absolute path. The helper makes
+owned generated snapshot-cache directories removable. `worktree:finish` already calls it.
+
 Delete a local ref with its expected old object using `git update-ref -d`. For Origin, use an explicit
 `--force-with-lease=<ref>:<old-id>` and the deletion refspec `:<ref>`. Verify the live result and record
 the evidence without making an archive or changing a check verdict.
