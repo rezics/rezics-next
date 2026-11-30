@@ -34,6 +34,8 @@ import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
 import { offlineBookOfferPath, offlineBookOfferResponse } from './books/reader/offline-offer.server';
+import { hostedEpubPath, type HostedEpubBinding } from './books/reader/epub-offer';
+import { hostedBookEpubResponse } from './books/reader/epub.server';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
 import { orderStatusResponse } from './checkout/order.server.ts';
 import { startCheckout } from './checkout/start.ts';
@@ -414,6 +416,14 @@ async function fetchRequest(request: Request): Promise<Response> {
   const crawlerFile = await sitemapResponse(request, publicEnv);
   if (crawlerFile) return crawlerFile;
   const sessionEnv = env as Partial<SessionEnv>;
+  if (url.pathname === hostedEpubPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `book-epub:${readLimitKey(request)}`,
+    );
+    return refused ?? hostedBookEpubResponse(request, env as Partial<SessionEnv> & HostedEpubBinding);
+  }
   if (url.pathname === offlineBookOfferPath) {
     const refused = await limitRead(
       request,
