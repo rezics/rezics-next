@@ -48,16 +48,9 @@ export type ConditionId = (typeof CONDITION_IDS)[number];
 
 const PLACEHOLDER = /\{\{(policy|task)\.([A-Za-z0-9_.]+)\}\}/g;
 const RETRY_WORDS = ['zero', 'one', 'two'] as const;
-const STANDARD_CHECK_RESULT = 'missing, unknown or nonzero is not a pass';
-/** The wrapper's waiting protocol; `pass` says what a result must be to count, `infrastructure` what is final. */
-function wrapperResult(pass: string, infrastructure: string): string {
-  return `For a running check, return \`{"status":"waiting","checks":["<bare UUID>"]}\` using its printed UUID. End the turn without \`--wait\`, polling or reading logs/processes. On wake use the delivered result (${pass}). Success uses \`"checks":[]\`. ${infrastructure}`;
+function wrapperResult(infrastructure: string): string {
+  return `For this attempt's running check, return \`{"status":"waiting","checks":["<bare UUID>"]}\` using its printed UUID. End the turn without \`--wait\`, polling or inspecting logs or processes. On wake use the delivered result (missing, unknown or nonzero is not a pass). Success uses \`"checks":[]\`. ${infrastructure}`;
 }
-// Under the typecheck-only check a nonzero exit is a type error, or a money-path test failure when those paths changed.
-const MINIMAL_WRAPPER_RESULT = wrapperResult(
-  'missing or unknown is not a pass; a type error is not a pass; a failing payment, payout, order settlement, points or balance test is not a pass',
-  '{{task.wrapperFailureRule}}',
-);
 const OWNED_ONCE =
   'This brief leaves acceptance to the worker. Choose or add a focused, meaningful check that exercises the stated outcome; no pass is presumed. Run the chosen command once after your last relevant edit and report its exact command and observed result.';
 const SCARCE_ONCE = 'Check slots are scarce: run your acceptance command once after your last relevant edit.';
@@ -74,13 +67,14 @@ const CHECK_CONDITIONS = new Set<ConditionId>([
 ]);
 const OWN_TESTS =
   "After your last edit, run the test files you created or changed once, with the landing's command (`bun test <files>`; services/kernel: `bun run --cwd services/kernel check <files>`; apps/web: `bun apps/web/scripts/focused.ts --private-network -- bun test <files>`), and fix failures you caused.";
-const REGRESSION = `Do not run the root typecheck or other regression suites yourself; the landing runs them. ${OWN_TESTS}`;
+const REGRESSION = `Defer root typecheck and regression suites to landing. ${OWN_TESTS}`;
 const MINIMAL_SESSION_COMMANDS =
   'Commands that finish locally in under a minute (oxfmt, tsc on tools/goal) still run in the session.';
 // The result rule travels with the wrapper result protocol in the footer; the condition body states the check itself.
-const MINIMAL_RESULT = `Then commit and return success (blocker null, \`"checks":[]\`) once each changed workspace type-checks and each required changed payment, payout, order settlement, points or balance test passes{{task.minimalInfrastructureException}}, naming what you completed and the deferred acceptance, which is neither a blocker nor a reason to wait; return waiting only for a still-running check UUID this attempt started.`;
+const MINIMAL_RESULT =
+  'After required checks pass{{task.minimalInfrastructureException}}, commit and return success with `blocker: null`. Summarize completed source and deferred acceptance.';
 const PROTOCOL_FOOTER: Partial<Record<ConditionId, string>> = {
-  'minimal-verification': `${MINIMAL_RESULT} ${MINIMAL_SESSION_COMMANDS} ${MINIMAL_WRAPPER_RESULT}`.trimEnd(),
+  'minimal-verification': `${MINIMAL_RESULT} ${MINIMAL_SESSION_COMMANDS} {{task.wrapperResult}}`,
   'local-placement': `{{task.localRun}} {{task.localResult}} ${REGRESSION}`,
   wrapper: `{{task.wrapperResult}} ${REGRESSION}`,
   'no-wrapper': `{{task.foregroundWait}} ${REGRESSION}`,
@@ -316,8 +310,9 @@ export function selectConditions(input: {
     else selected.push(runner ? 'wrapper' : 'no-wrapper');
   }
   if (task.workspace) selected.push('shared-workspace');
-  if (input.evidence && !selected.includes('source-only')) selected.push('retry');
-  if (input.resolutionFiles?.length) selected.push('rebase');
+  const originalProof = selected.includes('proof-run') || selected.includes('registered-proof');
+  if (input.evidence && !originalProof && !selected.includes('source-only')) selected.push('retry');
+  if (input.resolutionFiles?.length && !originalProof) selected.push('rebase');
   if (!selected.includes('source-only') && storybookServers(task.worktree, brief).length) selected.push('storybook');
   if (brief.kind === 'bulk-text') selected.push('bulk-text');
   if (continuesItself(task) && !selected.includes('source-only')) selected.push('continuation');
@@ -384,25 +379,24 @@ function promptView(input: WorkerPromptInput, deferOrdinaryTests = false, source
     worktree: task.worktree,
     mergeRule:
       product && !task.workspace
-        ? 'Do not rebase; merge or cherry-pick only what the contract names.'
-        : 'Do not rebase or merge.',
+        ? 'Do not start a rebase. Merge or cherry-pick only what the contract names.'
+        : 'Do not start a rebase or merge.',
     premiseCheck: product && !research ? 'Check premises against your base first.' : '',
     acceptanceTests:
       research || sourceOnly
         ? ''
         : `Write focused acceptance tests the contract names${product ? ' or implies' : ''}. Update and list affected assertions. Add stories for named states.`,
     decisionFollowThrough: product
-      ? 'Record fixture choices in the handoff. Update a changed contract in its owner doc when in scope. Otherwise send the proposed change to its owner.'
+      ? 'Record fixture choices in the handoff. Update in-scope owner contracts. Send other proposed changes to their owners.'
       : '',
     toolFailureRetries: RETRY_WORDS[policy.guidance.toolFailureRetries] ?? String(policy.guidance.toolFailureRetries),
-    wrapperFailureRule,
-    wrapperResult: wrapperResult(STANDARD_CHECK_RESULT, wrapperFailureRule),
-    minimalInfrastructureException: product ? ', subject to the shared infrastructure exception below' : '',
+    wrapperResult: wrapperResult(wrapperFailureRule),
+    minimalInfrastructureException: product ? ' or the shared infrastructure exception applies' : '',
     researchNeeded: research
       ? ''
       : 'Use owner documents and the main checkout\'s .reference/INDEX.md for contracted research. For a necessary survey beyond scope, report `spec-conflict` starting "Research needed:".',
     frozenFilesLine: frozen.length
-      ? `Frozen acceptance files hold the contract's tests: ${frozen.join(', ')}. If one contradicts the contract, an owner document or the delivered code it depends on, change the smallest assertion that makes them agree, list the file and the reason in your summary, and continue.`
+      ? `Frozen acceptance files: ${frozen.join(', ')}. If an assertion conflicts with the contract, owner docs or delivered dependency code, make the smallest repair and report the file and reason.`
       : '',
     // The continuation condition states the rule for tasks that continue themselves; one statement, not two.
     unfinished: continuesItself(task)
@@ -423,10 +417,10 @@ function promptView(input: WorkerPromptInput, deferOrdinaryTests = false, source
       : `This base has no scripts/worker-check.ts; do not add one. ${localRun}`,
     ownedNoWrapperTail: owned ? ' Do not report success unless the chosen validation actually exits zero.' : '',
     wrapperInvocation: runner ? `${runner} -- <command...>` : 'bun scripts/worker-check.ts -- <command...>',
-    localResult: runner ? wrapperResult(STANDARD_CHECK_RESULT, wrapperFailureRule) : foregroundWait,
+    localResult: runner ? wrapperResult(wrapperFailureRule) : foregroundWait,
     localRun,
     minimalOwned: owned
-      ? 'This brief leaves validation to the worker. Choose or add focused tests that exercise the stated outcome; they run after landing in the dev verifier. A missing acceptance command is not a pass. Broader acceptance remains deferred under this policy. '
+      ? 'Choose or add focused tests for the dev verifier after landing. A missing acceptance command is not a pass. '
       : brief.goal === 'control-plane' && command?.length
         ? `${localRun} `
         : '',
@@ -484,10 +478,9 @@ export function renderWorkerPrompt(input: WorkerPromptInput): RenderedPrompt {
   const roleText = verification
     ? collapse(
         [
-          `Work only in ${task.worktree}, at captured commit ${task.brief.proof?.sourceCommit ?? ''}. The applicable AGENTS.md is already loaded.`,
-          `The main checkout ${mainCheckout} is read-only.`,
-          'Finish with the normal JSON exit object: status, summary, blocker, checks and approaches.',
-        ].join('\n\n'),
+          `Verify captured commit ${task.brief.proof?.sourceCommit ?? ''} in ${task.worktree}. Keep ${mainCheckout} read-only.`,
+          'Return JSON with status, summary, blocker, checks and approaches.',
+        ].join('\n'),
       )
     : collapse(fillTemplate(roleFile.text, view, policy));
   const roleWithModuleMap = roleText.includes(view.moduleMap!)
@@ -688,12 +681,7 @@ function renderNativeRoleOpening(role: 'unit' | 'goal-author', input: NativeRole
       policy,
     ),
   );
-  const prompt = [
-    roleText,
-    `## Assigned brief\n${input.brief}`,
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+  const prompt = [roleText, `## Assigned brief\n${input.brief}`].filter(Boolean).join('\n\n');
   const roleBytes = bytes(roleText);
   const openingBytes = bytes(prompt);
   const layers = { role: roleBytes, opening: openingBytes };

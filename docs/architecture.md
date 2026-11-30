@@ -291,14 +291,11 @@ Decision: configured Presentation pages and scoped Search consume Library runtim
 through declared entries; composition binds the existing producers, while Platform session and Kernel HTTP hosts are
 public entries. Existing authorization and nested page/source budgets stay unchanged.
 
-**Enforcement.** One static architecture check (manifest validation plus a dependency-graph check) runs on every
-landing's final candidate. It needs no database and runs in seconds. Workers run the same check with `--changed`
-before handoff. Receive changes through that manifest and check using actual public edges; do not add another writer,
-an alias edge or an allowance. Every worker prompt carries the compact module-map rows for the modules that own the
-brief's paths, plus those modules' allowed dependencies, and a one-line pointer to `docs/architecture/modules.json` for
-the rest. The formatter groups public entries by directory. When a selected map exceeds 6,800 characters, keep
-the owned rows with their public entries and allowed dependency names. Read dependency entries from the manifest
-when needed.
+**Enforcement.** One fast, database-free check validates the manifest and dependency graph on every landing's final
+candidate. If assigned before handoff, run it with `--changed`. Follow the check timing in
+[phase ownership](development/delivery.md#implementation-and-acceptance). Use the manifest and actual public edges
+without adding a writer, alias edge or allowance. Worker prompts carry the path-selected map. Read missing dependency
+entries in `docs/architecture/modules.json`. [Architecture commands](architecture/README.md#commands-and-exit-codes)
 
 The production Kernel has one `createKernel` composition for module, route, event and resource registrations. Queue
 registration completes before DBOS launch, and the composition injects one clock. Exposure, initializer and event

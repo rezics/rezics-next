@@ -94,7 +94,7 @@ test('retry evidence is a bounded manifest that names recoverable full evidence'
     const prompt = workerPrompt({ ...task, branch: 'worker/task' } as Task, directory, undefined, [], '/repo/main');
     expect(prompt).toContain('Continue from this retry manifest:\n# Retry manifest');
     expect(prompt).toContain('First failing command: bun test src/failing.test.ts');
-    expect(prompt).toContain('Rerun the failing command once before reporting any blocker about that failure');
+    expect(prompt).toContain('Rerun the failing command once before reporting it as a blocker.');
     expect(prompt).not.toContain(`Continue from this retry manifest:\n${directory}`);
     expect(prompt).not.toContain('"additionalProperties"');
   } finally {

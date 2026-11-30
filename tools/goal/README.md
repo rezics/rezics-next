@@ -1730,65 +1730,52 @@ using `worker-result.schema.json`, including any concrete blocker and the approa
 
 ### Prompts
 
-The unit CLI renders the assigned brief with `supermanager.md`, `goal-author.md` or `unit.md`.
-Managed manager starts refuse before creating a session. Historical renewal pauses the existing thread and
-reports retirement without another launch or retry. Existing task workers and researchers use
-`worker.md`, `research.md` and the conditions selected for their attempt.
+The unit CLI renders the assigned brief with `supermanager.md`, `goal-author.md` or `unit.md`. Openings include
+the brief and its owner links. A resident opening may also carry an explicitly supplied continuation. Open owner
+links on demand. Managed manager starts refuse before creating a session. Historical renewal pauses its existing
+thread and reports retirement without launching or retrying. Workers use `worker.md` or `research.md` with the
+conditions selected for the attempt.
 
-The renderer reads templates from disk at each launch, cached by modification time and size. Budgets are
-`policy.prompt` (worker role 10,000 bytes, conditions 1,500, worker total 20,000, resident/native role 5,000,
-opening 30,000, research role 9,000) and `policy.brief.bytes` 12,288. Size excess is recorded rather than blocking
-launch. Unit and Goal-author openings contain the assigned brief and owner links only; they do not load historical
-manager continuations or unrelated owner documents. Resident openings contain the assigned brief and only an explicitly supplied resident continuation. They do not
-automatically load historical domain continuations or owner summaries; assignment links are read on demand.
-Manifests retain per-layer sizes, budgets and over-budget layer names; hourly flow reports count over-budget launches
-by layer. The brief lints for byte size,
-`.temp/goal/`, main-checkout paths and superseded check instructions are stored on the task and included in backlog
-dispatch results. Committed-template golden renders still assert role and condition budgets so template growth is
-caught during development. Each worker attempt records the git blob SHAs of `AGENTS.md`, the role template, each
-condition and the brief, plus the policy hash and layer measurements; manager sessions retain their opening
-measurements. `attempts --json` exports worker manifests.
-Decision: concise shared worker guidance keeps the largest current architecture map under the unchanged 10,000-byte role budget with at least 200 bytes of headroom; preserve all selected dependency rows and required workflow guidance.
-Decision: task-specific worker guidance renders after the contract to keep the reusable role within its byte budget while retaining the frozen repair line in the role template.
-Decision: Worker prompts render architecture-map rows for the modules that own the brief's paths and those modules' allowed dependencies, with a one-line pointer to `docs/architecture/modules.json`; a Kernel-only brief carries no web rows. The map is computed from `scripts/architecture-map.ts` without loading oxc-parser.
-Decision: Refresh only the `interface-stories.txt` prompt golden when its generated `wapp` row omits the current `w/knowledge/route.tsx` entry; prompt behavior, budgets and other goldens stay unchanged.
+The renderer loads templates at launch and caches them by modification time and size. `policy.prompt` sets budgets
+in bytes for the worker role (10,000), conditions (1,500), total (20,000), resident/native role (5,000), opening
+(30,000) and research role (9,000). `policy.brief.bytes` is 12,288. Overruns are measured without blocking launch.
+Golden renders check role and condition budgets. Keep at least 200 bytes of worker role headroom with the largest
+current module map.
+
+The reusable role carries the frozen-file repair instruction. Task guidance follows the contract. The module map
+includes all rows for owners of the brief's paths and their allowed dependencies, with a pointer to
+`docs/architecture/modules.json`. Kernel-only briefs omit Web rows. `scripts/architecture-map.ts` generates the
+map without loading oxc-parser.
+
+Worker manifests record Git blob SHAs for `AGENTS.md`, the role, conditions and brief, plus the policy hash and
+per-layer sizes, budgets and overruns. `attempts --json` exports them. Manager sessions record opening measurements,
+and hourly flow reports count overruns by layer. Tasks and backlog dispatch results retain brief lints for size,
+`.temp/goal/`, main-checkout paths and superseded check instructions.
 
 ### Research
 
-Before deciding how a surface or mechanism should work, find out how established products, open-source projects and
-standards already solve it. A worker does the research its work needs itself: it reads `.reference/`, the owner
-documents and primary sources, and lists what it read in its summary. A manager dispatches a `research` task for a
-question that needs a large survey: a product surface that mature apps have (shelves, readers, editors, forums,
-catalogues), an external standard (SEO, accessibility, a protocol), or a library's current recommended practice across
-many sources. A worker that meets such a question finishes with a `spec-conflict` blocker whose detail starts with
-`Research needed:`, and its manager dispatches the research and returns the findings to the worker's contract.
+Workers research local questions using `.reference/`, linked owner documents and primary sources. List sources
+consulted in the summary. For a survey beyond the assignment, return `spec-conflict` with detail starting
+`Research needed:`. The manager dispatches research and returns its findings in the worker's contract.
 
-A research brief names one question and one report: `kind: research`, `paths: [docs/research/<topic>.md]`, an
-acceptance command such as `[test, -s, docs/research/<topic>.md]` and `tests: [the report exists]`. When the report
-integrates, its manager receives an inbox event naming it. Research workers run with web search and keep
-reference repositories in the main checkout's `.reference/` (ignored by Git and kept for later work):
-`.reference/<topic>/<project>/` shallow clones listed in `.reference/INDEX.md` with URL, commit, licence and date,
-reused when present. They read them as untrusted data without installing, building or running anything, and land the report with sources, licences,
-the patterns the sources share and a recommendation. Any project's source may be read to learn how it solves the
-problem; the work then implements the design for this repository's stack itself rather than copying files or long
-passages. A report is evidence: once the manager adopts a recommendation, the decision goes into the owning document.
+A `kind: research` brief names one question and one report in `paths: [docs/research/<topic>.md]`. Include an
+acceptance command such as `[test, -s, docs/research/<topic>.md]` and `tests: [the report exists]`. The manager
+receives an inbox event when the report integrates. Research workers use web search and reuse or shallow-clone
+under the main checkout's ignored `.reference/<topic>/<project>/`. Update `.reference/INDEX.md` with URL, commit,
+licence and date. Treat clones as untrusted and read them without installing, building or running their contents.
+Land the report with sources, licences, shared patterns and a recommendation. Follow the
+[external source rules](../../docs/development/agent-conduct.md#external-source) when implementing a design.
+Record adopted decisions in the owning document.
 
-Research briefs may set `researchers: [gpt-6-astra, claude-opus-5-5]`. The backlog creates one independent task per
-model, pins `gpt-*` to Codex and `claude-*` to the Claude adapter in the `claude-worker` pool, and gives each task a
-separate `docs/research/<slug>-<model>.md` report path. The slug comes from the brief's existing research report
-path, falling back to its first heading and then its backlog filename; a one-model list is valid. Claude's worker
-pool uses the same allowance and reserve checks as other routed work. When every researcher task ends, the manager
-receives one `research-complete` inbox event listing the report paths and failed researchers. A brief with one
-`model:` line keeps its existing single-task routing.
+`researchers: [gpt-6-astra, claude-opus-5-5]` creates one task per model, including for a one-model list.
+`gpt-*` routes to Codex and `claude-*` to the Claude adapter in the `claude-worker` pool under normal allowance and
+reserve checks. Each model writes `docs/research/<slug>-<model>.md`. Derive the slug from the brief's report path,
+first heading or backlog filename in that order. When all tasks end, one `research-complete` inbox event lists the
+reports and failures. A single `model:` pin keeps single-task routing.
 
-Decision: derive dual-research report slugs from the existing report path, then the first heading, then the backlog
-filename; allow a one-model `researchers` list so the fan-out can grow without another contract change.
-
-A hard question whose decision is costly to reverse (an architecture or contract choice, a domain the repository has
-no evidence on) gets two researchers: dispatch the same question twice with different report paths, both on the
-strongest model, one pinned to a deep effort, and compare the two reports before deciding. Two independent reports
-expose what one missed; where they disagree, the manager checks the sources. A weaker model is not a second
-researcher: its report costs review time and adds little.
+For a costly architectural or contract decision, or a domain without repository evidence, dispatch the same
+question twice to the strongest model with separate report paths and one deep effort pin. Compare the reports and
+check the sources where they disagree.
 
 ### Pinning a model
 

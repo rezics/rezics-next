@@ -5,57 +5,52 @@ promoted status separately. Follow [phase ownership](delivery.md#implementation-
 
 ## Capability evidence
 
-Use native Access and production contracts to exercise changed permissions and invalid external input. Cover
-lifecycle, replay and dependency failure where the outcome promises behavior for them.
+Prove backend capabilities through the API before accepting their interfaces. Exercise changed permissions and invalid
+external input through native Access and production contracts. Cover promised lifecycle, replay and dependency failures.
+For scheduled acceptance, run each persona's user jobs on real-shaped released fixtures without a frontend or mocked
+owner modules. Freeze missing cases when scheduling their evidence. See the [architecture](../architecture.md) and
+[API acceptance gap inventory](../research/api-acceptance-gaps.md).
 
-Verification follows the [architecture](../architecture.md): prove backend capabilities through the API before
-accepting their interfaces. Scheduled acceptance uses per-persona user jobs on real-shaped, released fixture data,
-with no frontend and no mocked owner modules. Freeze missing user cases when that evidence is scheduled; use the
-[API acceptance gap inventory](../research/api-acceptance-gaps.md) to find them.
-
-Each Goal maintains `docs/goals/<goal>.capabilities.md`. For every capability record the user job, personas, released
-fixture data, every applicable surface cell with frozen scenarios or an explicit reason it does not apply, and the
-native acceptance command. Completion and promotion refuse incomplete manifests. A manifest entry or parallel
-specification without its passing native binding is not proof.
+For each capability in `docs/goals/<goal>.capabilities.md`, record the user job, personas, released fixtures, native
+acceptance command and every surface cell with frozen scenarios or an explicit reason it does not apply. Completion
+and promotion require complete manifests and passing native bindings.
 
 ### Executable user journeys
 
-For every routine capability, keep an executable native scenario close to the owning tests, even if no REZICS
-client exists. Name the user intent in the test title. Use short comments above consequential steps to identify
-the actor and starting state, the operation at the real boundary, and the expected observable effect or refusal.
-Do not restate individual assertions in prose. Choose an exact scenario selector and capture its fixture source
-and revision in the owning capability inventory. Mark missing scenarios explicitly instead of treating a route
-or OpenAPI entry as covered.
-Use the [native journey map](native-journey-map.md) to start from existing runnable boundaries and their gaps.
+Keep an executable native scenario for every routine capability beside the owning tests, even without a REZICS client.
+Name the user intent in the test title. Use short comments above consequential steps for the actor, starting state,
+operation and observable effect or refusal. Record the exact selector, fixture source and revision in the capability
+inventory. Mark missing scenarios and use the [native journey map](native-journey-map.md) to locate runnable boundaries.
 
-For example, joining a Realm does not grant settings authority. A delegated administrator updates that Realm,
-not a different one. Revoking the grant denies a new edit and an exact-key replay of an earlier edit. The valid
-edit stays committed. These conditions are asserted by the native Realm management scenario in
-[`creation-membership-persona-http.test.ts`](../../services/kernel/test/community/creation-membership-persona-http.test.ts).
+For Realm management, prove that membership alone grants no settings authority, delegation allows updates only to its
+Realm, and revocation denies new edits and exact-key replay while preserving the committed edit.
+[`creation-membership-persona-http.test.ts`](../../services/kernel/test/community/creation-membership-persona-http.test.ts)
 
-Use the same API path, personas, state and business success criteria in matching performance cases. Keep correctness
-assertions and preparation separate from the timed window; compare only runs with validated fixture identity,
-equivalent initial state and independent resources or serially restored state. Report planned arrivals, correctly
-completed operations, p50/p95/p99 when supported, error classes and any durable effects or visibility deadline the
-job promises. An HTTP success alone is not a successful mutation or correct search result. Never send load at an
-unprepared, unapproved real account or production service.
+Match the API path, personas, state and business success criteria in performance tests. Time execution separately from
+setup and correctness assertions. Compare runs with validated fixture identities, equivalent starting states and
+independent resources or serial restoration. Report planned arrivals, correctly completed operations, error classes,
+p50/p95/p99 when supported, and promised durable effects or visibility deadlines. Verify the result or mutation behind
+HTTP status. Require approval and preparation before sending load to any real account or production service.
 
-Apply this across publishing and reading; Realm, Board and moderation; reviews, replies and ratings; Library,
-follows and imports; discovery and search; Accounts, Access and governance; and closed Commerce and Economy.
-Use real native APIs/workers and migrated storage. Replace only external dependencies with deterministic adapters.
-Browser tests remain useful for browser behavior, not for proving the underlying capability.
+Apply native scenarios across publishing, reading, Realm, Board, moderation, reviews, replies, ratings, Library,
+follows, imports, discovery, search, Accounts, Access, governance and closed Commerce and Economy. Use real APIs,
+workers and migrated storage with deterministic adapters only for external dependencies. Use browser tests for behavior
+the browser owns.
 
-Build and prove frontend surfaces in Storybook 11 with `addon-vitest` and `addon-a11y`. Every route has page stories using recorded API
-responses for populated, empty, long or overflowing content, preparing or unavailable, and error states, for each
-applicable viewer (anonymous, member, owner or curator, suspended), on desktop and phone. Cover every control state
-on library, Collection, subject, search and Zone surfaces: filters, selection, each status chip, curated and dynamic,
-private/unlisted/public, Liked and Continue progress kinds. Fakes may inject interaction or failure; they do not replace native API evidence. Page data is compared with the seeded running product under the same anonymous or member identity at the page and native API; see [the checker contract](../../scripts/README.md#page-data-check). Fixture coverage alone is not acceptance.
+Build route stories in Storybook 11 with `addon-vitest` and `addon-a11y`. Use recorded API responses on desktop and phone
+for populated, empty, long or overflowing, preparing or unavailable, and error states for each applicable viewer
+(anonymous, member, owner or curator, suspended). On library, Collection, subject, search and Zone surfaces cover all
+control states, including filters, selection, each status chip, curated or dynamic, private/unlisted/public, Liked and
+Continue progress kinds. Use fakes for interaction or failure injection alongside native evidence. Compare page data
+against the seeded running product and native API using the same anonymous or member identity.
+[Page data checker](../../scripts/README.md#page-data-check)
 
-Every interface brief lists the page stories it adds and their API evidence. Track exact story exports in the
-[page story coverage map](page-stories.md); a story proves only what it actually renders. Existing primitive stories
-remain, but receive no further workflow effort. Play functions prove behaviour; accessibility checks and visual
-snapshots support review by eye. The development publication is `https://storybook.rezics.com`.
-[Web recording and screenshot procedures](../../apps/web/README.md#storybook-and-page-recordings) own the commands.
+List new page stories and their API evidence in every interface brief. Track exact exports in the
+[page story coverage map](page-stories.md) and count each story's rendered states only. Keep existing primitive
+stories and direct workflow effort to page stories. Use play functions for behavior and accessibility checks and
+visual snapshots for review by eye.
+Development publishes at [storybook.rezics.com](https://storybook.rezics.com). Find commands in the
+[Web recording and screenshot procedures](../../apps/web/README.md#storybook-and-page-recordings).
 
 ## Continuous development checks
 
@@ -85,26 +80,20 @@ seeded store for subsequent Web fixes.
 
 ### Choosing checks
 
-For each changed behavior, use the smallest real boundary that can decide it. Select checks from the difference
-against the last qualified release, including consumers of changed source, public contracts, generated outputs,
-migrations, configuration and fixtures. Start with repository-owned dependency and capability information. Cover
-both ends of changed API and event contracts. Changes to shared runtime, authorization, data integrity or money
-rules also need the relevant composed safety cases. Expand coverage for unknown inputs. A workspace-wide change
-uses its full check. A shared Kernel runtime contract uses the full Kernel check and executable control-plane
-changes use their own gate. Documentation alone requires neither.
-
-Separate ongoing interface, scale and failure-recovery work from the required [release checks](release.md).
-Exercise those conditions on the candidate when the changed behavior depends on them. Keep the actual safety and
-performance bounds. A failing setup establishes unavailable evidence.
-
-Start from source, retained results and logs. If evidence is still missing, confirm the runner, selector and
-fixture contract before starting a host. Use the native command shape recognized by the runner so it can stage
-the source closure. Read optional measurements from the existing result.
-
-Verify backend behavior through its API or owning worker with the original authority and compatible data.
-Use browser runs for behavior the browser owns, such as a real login return, hydration or client interaction.
-Stop after the required observation. Prefer existing checks. For focus and identity assertions, report a role,
-name or selector on failure. Dumping live DOM objects can dominate check time.
+- Use the smallest real boundary for each changed behavior. Compare with the last qualified release and trace changed
+  source, public contracts, generated output, migrations, configuration and fixtures to their consumers using
+  repository dependency and capability records. Cover both ends of changed APIs and events, relevant composed safety
+  cases for shared runtime, authorization, data integrity and money, and wider coverage for unknown inputs.
+- Run the full workspace check for workspace-wide changes, the full Kernel check for shared Kernel runtime contracts
+  and the control-plane gate for executable changes there. Documentation-only changes require neither gate.
+- Keep interface, scale and recovery work separate from required [release checks](release.md). Exercise those conditions
+  on the candidate when behavior depends on them. Preserve actual safety and performance bounds and report failed
+  setup as unavailable evidence.
+- Start with source, retained results, logs and existing measurements. When missing evidence needs a host, confirm the
+  runner, selector and fixture contract first. Use its recognized native command so it can stage the source closure.
+- Verify backend behavior at its API or owning worker with the original authority and compatible data. Use browser runs
+  for real login return, hydration and client interactions. Prefer existing checks and stop after the required
+  observation. On focus or identity failures report the role, name or selector without dumping live DOM objects.
 
 ### Fast preflight for focused Kernel checks
 

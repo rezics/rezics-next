@@ -84,7 +84,7 @@ function retryEvidence(): string {
   return directory;
 }
 
-function goldenCases(): { name: string; rendered: RenderedPrompt }[] {
+function boundProofTask(worktree = WORKTREE): Task {
   const proofRun: ProofReservation = {
     status: 'bound',
     binding: {
@@ -97,9 +97,21 @@ function goldenCases(): { name: string; rendered: RenderedPrompt }[] {
       sourceCommit: SOURCE,
       sourceTree: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
       argv: ['bun', 'test'],
-      cwd: WORKTREE,
+      cwd: worktree,
     },
   };
+  return worker(
+    contract({
+      kind: 'verification',
+      paths: [],
+      markdown: 'Read-only original journey.',
+      proof: { journey: 'Original', sourceTasks: ['original'], sourceCommit: SOURCE },
+    }),
+    { worktree, proofRun },
+  );
+}
+
+function goldenCases(): { name: string; rendered: RenderedPrompt }[] {
   return [
     {
       name: 'dev-implementation.txt',
@@ -133,19 +145,7 @@ function goldenCases(): { name: string; rendered: RenderedPrompt }[] {
     },
     {
       name: 'verification-proof.txt',
-      rendered: renderWorkerPrompt({
-        task: worker(
-          contract({
-            kind: 'verification',
-            paths: [],
-            markdown: 'Read-only original journey.',
-            proof: { journey: 'Original', sourceTasks: ['original'], sourceCommit: SOURCE },
-          }),
-          { proofRun, currentAttempt: 1 },
-        ),
-        mainCheckout: MAIN,
-        proofRun,
-      }),
+      rendered: renderWorkerPrompt({ task: boundProofTask(), mainCheckout: MAIN }),
     },
     {
       name: 'shared-workspace.txt',
@@ -223,9 +223,21 @@ test('source-only and read-only proof renders omit incompatible source and check
       stateDirectory: directory.path,
     });
     expect(Object.keys(source.manifest.conditions)).toContain('source-only');
-    expect(source.prompt).not.toContain('Write focused acceptance tests');
+    expect(source.prompt).not.toMatch(/write focused (?:acceptance )?tests/i);
     expect(source.prompt).toContain('including test authoring for coverage');
-    const proof = goldenCases().find(({ name }) => name === 'verification-proof.txt')!.rendered;
+
+    writeFileSync(join(directory.path, 'failure.json'), JSON.stringify({ manifest: RETRY_MANIFEST }));
+    const proof = renderWorkerPrompt({
+      task: boundProofTask(),
+      mainCheckout: MAIN,
+      stateDirectory: directory.path,
+      evidence: directory.path,
+      resolutionFiles: ['src/conflicted.ts'],
+    });
+    expect(Object.keys(proof.manifest.conditions)).toEqual(['proof-run']);
+    expect(proof.prompt).toContain(RETRY_MANIFEST);
+    expect(proof.prompt).not.toMatch(/rerun the failing command/i);
+    expect(proof.prompt).not.toContain('git rebase --continue');
     expect(proof.prompt).toContain('Do not edit, typecheck, commit or land');
     expect(proof.prompt).not.toContain('commit a coherent part');
     expect(proof.prompt).not.toContain("the landing's test commands");
@@ -263,9 +275,8 @@ test('resident and worker roles apply operating discipline within their prompt b
   expect(standard.prompt).toContain('adopt ready Goals');
   expect(standard.prompt).toContain('Execution units own implementation.');
   expect(standard.prompt).toContain('docs/development/supermanager.md');
-  expect(workerPrompt).toContain(
-    'Send the manager independent gaps with the outcome, evidence, first edit and dependency.',
-  );
+  expect(workerPrompt).toContain('Send independent gaps to the manager');
+  expect(workerPrompt).toContain('outcome, evidence, first edit and dependency');
   const rendered = renderSupermanagerOpening({
     ...input,
     policy: {
@@ -336,7 +347,7 @@ test('unit and Goal-author openings carry only the assigned brief and owner link
     }
     const unit = renderUnitOpening({ ...input, worktree: '/shared/unit' }).prompt;
     expect(unit).toContain('in /shared/unit');
-    expect(unit).toContain('under one integration writer');
+    expect(unit).toContain('one integration writer');
     expect(unit).toContain('docs/development/delivery.md#implementation-and-acceptance');
     const objective = 'Complete the existing Hosted Book and Knowledge journeys';
     const unlinked = renderUnitOpening({ goal: objective, brief: 'Use the assigned contract.', cwd: directory.path });
@@ -361,8 +372,8 @@ test('the native check budget defers ordinary tests even without the local minim
       stateDirectory: directory,
     });
     expect(Object.keys(ordinary.manifest.conditions)).toContain('minimal-verification');
-    expect(ordinary.prompt).toContain('Tests run after landing in the dev verifier.');
-    expect(ordinary.prompt).not.toContain('After your last edit, run the test files you created or changed');
+    expect(ordinary.prompt).toContain('suites to the dev verifier');
+    expect(ordinary.prompt).not.toContain('bun test <files>');
 
     const exempt = renderWorkerPrompt({
       task: worker(contract({ urgent: true }), { worktree }),
@@ -370,7 +381,8 @@ test('the native check budget defers ordinary tests even without the local minim
       stateDirectory: directory,
     });
     expect(Object.keys(exempt.manifest.conditions)).toContain('wrapper');
-    expect(exempt.prompt).not.toContain('Tests run after landing in the dev verifier.');
+    expect(exempt.prompt).not.toContain('suites to the dev verifier');
+    expect(exempt.prompt).toContain('bun test <files>');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -494,34 +506,11 @@ test('minimal dev infrastructure failures remain unverified source success while
     expect(localMainRelease.prompt).not.toMatch(/\{\{task\./);
     expect(localMainRelease.prompt).toContain('report shared infrastructure failure as a `tool` blocker');
 
-    const proofRun: ProofReservation = {
-      status: 'bound',
-      binding: {
-        version: 1,
-        reservationToken: 'token',
-        checkId: '11111111-1111-4111-8111-111111111111',
-        goal: 'web',
-        taskId: 'task',
-        attempt: 1,
-        sourceCommit: SOURCE,
-        sourceTree: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        argv: ['bun', 'test'],
-        cwd: repositoryRoot,
-      },
-    };
     const proof = renderWorkerPrompt({
-      task: worker(
-        contract({
-          kind: 'verification',
-          paths: [],
-          proof: { journey: 'Original', sourceTasks: ['original'], sourceCommit: SOURCE },
-        }),
-        { worktree: repositoryRoot, proofRun, currentAttempt: 1 },
-      ),
+      task: boundProofTask(repositoryRoot),
       mainCheckout: MAIN,
-      proofRun,
     });
-    expect(proof.prompt).toContain('Missing, unknown, timed out or nonzero wrapper results stay non-green.');
+    expect(proof.prompt).toContain('Missing, unknown, timed out or nonzero results cannot pass.');
     expect(proof.prompt).not.toContain('committed dev source may succeed');
     for (const rendered of [minimalDev, wrappedDev, mainRelease, localMainRelease, proof])
       expect(rendered.manifest.overBudget).toEqual([]);

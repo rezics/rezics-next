@@ -896,8 +896,7 @@ export class WorkerJob implements GateOutcomeSink {
                     policy: this.tasks.settings.policy,
                   }),
                 ),
-                `The checks you started have finished or could not be found. ${message}`,
-                'Continue the same task. Do not wait or poll for these checks again. Finish with the required exit object.',
+                `## Resume event\n${message}`,
               ].join('\n\n');
         const resumePool = this.tasks.resumePool(currentAttempt);
         if (!resumePool) {

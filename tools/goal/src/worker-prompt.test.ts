@@ -74,9 +74,8 @@ test('product prompts hand off fixture choices and route adopted contract change
       mainCheckout: MAP_MAIN,
     }).prompt;
     expect(prompt).toContain('Record fixture choices in the handoff.');
-    expect(prompt).toContain(
-      'Update a changed contract in its owner doc when in scope. Otherwise send the proposed change to its owner.',
-    );
+    expect(prompt).toContain('Update in-scope owner contracts.');
+    expect(prompt).toContain('Send other proposed changes to their owners.');
   }
 });
 
@@ -109,7 +108,7 @@ test('the worker reports pre-existing failures and fixes regressions introduced 
     },
   } as unknown as Task;
   const prompt = workerPrompt(task, undefined, undefined, [], '/repo/main');
-  expect(prompt).toContain('Report failures already on base and fix regressions you introduced.');
+  expect(prompt).toContain('Report base failures and fix introduced regressions.');
 });
 
 test('a dev product worker may merge or cherry-pick only what its contract names; other workers may not merge', () => {
@@ -128,15 +127,15 @@ test('a dev product worker may merge or cherry-pick only what its contract names
       },
     }) as unknown as Task;
   const product = workerPrompt(task({}), undefined, undefined, [], '/repo/main');
-  expect(product).toContain('Do not rebase; merge or cherry-pick only what the contract names.');
-  expect(product).not.toContain('Do not rebase or merge.');
+  expect(product).toContain('Do not start a rebase. Merge or cherry-pick only what the contract names.');
+  expect(product).not.toContain('Do not start a rebase or merge.');
   for (const fenced of [
     task({ goal: 'control-plane', target: 'main', paths: ['tools/goal/src/a.ts'] }),
     task({ target: 'stabilize' }),
     task({}, { module: 'apps/web', taskName: 'shared' }),
   ]) {
     const prompt = workerPrompt(fenced, undefined, undefined, [], '/repo/main');
-    expect(prompt).toContain('Do not rebase or merge.');
+    expect(prompt).toContain('Do not start a rebase or merge.');
     expect(prompt).not.toContain('cherry-pick');
   }
 });
@@ -170,9 +169,7 @@ test('a research worker keeps recursive searches in scope without a default read
   } as unknown as Task;
   const prompt = workerPrompt(task, undefined, undefined, [], '/repo/main');
   expect(prompt).not.toContain('Read and follow its AGENTS.md');
-  expect(prompt).toContain(
-    'Never run recursive searches (find, grep -r, rg, du, ls -R) outside the worktree and directories named here.',
-  );
+  expect(prompt).toMatch(/Search recursively only in the\s+worktree and named directories\./);
 });
 
 test('the worker prompt forbids touching resources the attempt did not start', () => {
@@ -183,15 +180,14 @@ test('the worker prompt forbids touching resources the attempt did not start', (
     brief: { ...brief(), urgent: true },
   } as unknown as Task;
   const prompt = workerPrompt(task, undefined, undefined, [], '/repo/main');
-  expect(prompt).toContain('Manage only containers, databases and processes this attempt started.');
-  expect(prompt).toContain('Never prune Docker or edit node_modules in place.');
+  expect(prompt).toMatch(/Manage only containers, databases and processes\s+this attempt starts\./);
+  expect(prompt).toContain('Never prune Docker or edit `node_modules` in place.');
   expect(prompt).toContain('Check slots are scarce: run your acceptance command once after your last relevant edit.');
   expect(prompt).toContain('This base has no scripts/worker-check.ts; do not add one.');
   expect(prompt).toContain('in the foreground from the worktree root, without a wrapper');
   expect(prompt).not.toContain('bun scripts/worker-check.ts -- <command...>');
-  expect(prompt).toContain('Do not run the root typecheck or other regression suites yourself');
+  expect(prompt).toContain('Defer root typecheck and regression suites to landing.');
   expect(prompt).toContain("run the test files you created or changed once, with the landing's command");
-  expect(prompt).toContain('the landing runs them');
   expect(prompt).toContain('one yield of at least 300 seconds');
   expect(prompt).not.toMatch(/plus the root typecheck|run the tests that cover every file/i);
 });
@@ -207,15 +203,13 @@ test('every worker can ask for research, and a research worker is told how to do
     ({ worktree: '/work/trees/t1', branch: 'worker/t1', brief: brief(kind) }) as unknown as Task;
   const implementation = workerPrompt(task('implementation'), undefined, undefined, [], '/repo/main');
   expect(implementation).toContain('Research needed:');
-  expect(implementation).not.toContain('This is a research task');
+  expect(implementation).not.toContain('## Research task');
   const research = workerPrompt(task('research'), undefined, undefined, [], '/repo/main');
-  expect(research).toContain('This is a research task');
+  expect(research).toContain('## Research task');
   expect(research).toContain('.reference/<topic>/<project>/');
-  expect(research).toContain('never install, build or run anything from them');
-  expect(research).toContain(
-    "write only inside /work/trees/t1 and the reference clones under that checkout's .reference/.",
-  );
-  expect(implementation).not.toContain('and the reference clones');
+  expect(research).toContain('Never install, build or run their contents.');
+  expect(research).toContain('Write only in /work/trees/t1 and the clones or index under /repo/main/.reference/.');
+  expect(implementation).not.toContain('and the clones or index');
 });
 
 test('a worker starts only below the worker cap and above the memory floor', async () => {
@@ -268,14 +262,16 @@ test('a dev worker repairs contradictory frozen tests and hands off independent 
     },
   } as unknown as Task;
   const rendered = renderWorkerPrompt({ task, mainCheckout: '/repo/main' });
+  expect(rendered.prompt).toContain('Frozen acceptance files: tests/acceptance.test.ts.');
   expect(rendered.prompt).toContain(
-    "Frozen acceptance files hold the contract's tests: tests/acceptance.test.ts. If one contradicts the contract, an owner document or the delivered code it depends on, change the smallest assertion that makes them agree, list the file and the reason in your summary, and continue.",
+    'If an assertion conflicts with the contract, owner docs or delivered dependency code',
   );
+  expect(rendered.prompt).toContain('make the smallest repair and report the file and reason.');
   expect(rendered.prompt).toContain('report `spec-conflict` starting "Research needed:"');
   expect(rendered.prompt).toContain(
-    'Send the manager independent gaps with the outcome, evidence, first edit and dependency.',
+    'Send independent gaps to the manager with the outcome, evidence, first edit and dependency.',
   );
-  expect(rendered.prompt).toContain('money/authorization rules.');
+  expect(rendered.prompt).toContain('money and authorization rules.');
   expect(rendered.prompt).not.toContain('must not be edited');
   expect(rendered.prompt).not.toContain('never edit a frozen file');
   expect(rendered.roleBytes).toBeLessThanOrEqual(defaultPolicy.prompt.workerRoleBytes);
@@ -286,17 +282,20 @@ test('minimal verification collects independent failures under one wrapper budge
   try {
     writeFileSync(join(directory.path, 'verification-mode'), 'minimal\n');
     const prompt = renderCheckProtocol('/work/trees/t1', 'Check the changed outcome.', directory.path);
-    expect(prompt).toContain('Defer ordinary acceptance/native/browser/root/growth suites.');
+    expect(prompt).toContain(
+      'Defer ordinary acceptance and native, browser, root and growth suites to the dev verifier.',
+    );
     expect(prompt).toContain('Typecheck each changed workspace');
     expect(prompt).toContain('Order producers before consumers');
-    expect(prompt).toContain('On prerequisite failure, skip only dependent checks and report them unverified');
+    expect(prompt).toContain('If a prerequisite fails, mark dependent checks unverified and run independent checks.');
     expect(prompt).toContain(
-      'Run independent selected cases together through their owning runner and collect all failures in one wrapper submission',
+      'Run independent cases together in their owning runner and collect all failures in one wrapper submission',
     );
-    expect(prompt).toContain('use `&&` only for real dependencies');
+    expect(prompt).toContain('Use `&&` only for real dependencies');
     expect(prompt).not.toContain('never joins them with `&&`');
     expect(prompt).not.toContain('cmd1; s=$?; cmd2 || s=1');
-    expect(prompt).toContain('All must pass for success; reuse unchanged passing evidence');
+    expect(prompt).toContain('Reuse unchanged passing evidence.');
+    expect(prompt).toMatch(/After required checks pass[^.]*commit and return success/);
     expect(prompt).toContain('(`bun scripts/worker-check.ts -- <command...>`)');
     expect(prompt).not.toContain("under a 'failing tests' label in the summary");
     expect(prompt).toContain('Group failures by cause and rerun only affected checks after repair');
@@ -342,7 +341,7 @@ test('minimal verification parks check-host commands on the wrapper and keeps sh
     const prompt = renderCheckProtocol(directory.path, 'Check the changed outcome.', directory.path);
     expect(prompt).toContain('one wrapper submission (`bun scripts/worker-check.ts -- <command...>`)');
     expect(prompt).toContain('Kernel/Auth may use compiler DB/host');
-    expect(prompt).toContain('include payment, payout, order settlement, points or balance tests when changed');
+    expect(prompt).toContain('Include payment, payout, order settlement, points or balance tests when changed');
     expect(prompt).toContain('`{"status":"waiting","checks":["<bare UUID>"]}` using its printed UUID');
     expect(prompt).toContain('End the turn without `--wait`');
     expect(prompt).toContain('On wake use the delivered result');
@@ -441,7 +440,7 @@ test('local placement renders the concrete declared argv, overrides saved remote
         "bun scripts/worker-check.ts --local -- 'bun' 'test' 'apps/web/tests/shell-menus.test.ts' '-t' 'filter'\\''s phrase'",
       );
       expect(localPolicy).toContain('Ignore older prompt, saved session, remote invocation or `--wait` recipes');
-      expect(localPolicy).toContain('do not report an old check as cancelled');
+      expect(localPolicy).toContain('Do not report an old check as cancelled');
       expect(localPolicy).toContain('`{"status":"waiting","checks":["<bare UUID>"]}`');
       expect(localPolicy).not.toContain('bun scripts/worker-check.ts -- <command...>');
       expect(localPolicy).not.toContain('Wait for a long command');
@@ -523,7 +522,7 @@ test('a worker reports persistent tool and infrastructure failures as a tool blo
   } as unknown as Task;
   const prompt = workerPrompt(task, undefined, undefined, [], '/repo/main');
   expect(prompt).toMatch(
-    /tool or infrastructure failure persisting after\s+two retries, start the `tool` blocker with the exact first error line/,
+    /After two retries of a tool or infrastructure failure,\s+start the `tool` blocker with its exact first error line/,
   );
 });
 
@@ -540,11 +539,10 @@ test('the retry prompt says a manifest failure is history and must be rerun befo
       brief: { markdown: 'Do the thing.', acceptance: { command: ['bun', 'test'], tests: ['x'] } },
     } as unknown as Task;
     const prompt = workerPrompt(task, evidence, undefined, [], '/repo/main');
-    expect(prompt).toContain('The retry manifest records a failure from an earlier attempt');
-    expect(prompt).toContain('Hosts and tools may have been fixed since then');
-    expect(prompt).toContain(
-      'Rerun the failing command once before reporting any blocker about that failure; report a `tool` blocker only if it fails again.',
-    );
+    expect(prompt).toContain('The retry manifest describes a past failure.');
+    expect(prompt).toContain('First failing command: bun test broken.test.ts');
+    expect(prompt).toContain('Rerun the failing command once before reporting it as a blocker.');
+    expect(prompt).toContain('A `tool` blocker requires a reproduced failure.');
   } finally {
     rmSync(evidence, { recursive: true, force: true });
   }
@@ -594,25 +592,27 @@ test('a worker is told where reference projects are and to read the ones its con
 const MINIMAL_RULES = [
   'Typecheck each changed workspace',
   'Order producers before consumers',
-  'use `&&` only for real dependencies',
-  'On prerequisite failure, skip only dependent checks and report them unverified',
-  'Run independent selected cases together through their owning runner and collect all failures in one wrapper submission',
-  'All must pass for success; reuse unchanged passing evidence',
+  'Use `&&` only for real dependencies',
+  'If a prerequisite fails, mark dependent checks unverified and run independent checks',
+  'Run independent cases together in their owning runner and collect all failures in one wrapper submission',
+  'Reuse unchanged passing evidence',
   'Group failures by cause and rerun only affected checks after repair',
-  'Defer ordinary acceptance/native/browser/root/growth suites.',
-  'a type error is not a pass; a failing payment, payout, order settlement, points or balance test is not a pass',
+  'Defer ordinary acceptance and native, browser, root and growth suites to the dev verifier',
+  'missing, unknown or nonzero is not a pass',
+  'Fix type, test and product failures.',
   'committed dev source may succeed if only shared infrastructure remains',
-  'include payment, payout, order settlement, points or balance tests when changed',
+  'Include payment, payout, order settlement, points or balance tests when changed',
   'Kernel/Auth may use compiler DB/host',
-  "don't unset KERNEL_CHECK_REMOTE or force local",
+  'Keep `KERNEL_CHECK_REMOTE` as configured and allow remote placement',
   'one wrapper submission (`bun scripts/worker-check.ts -- <command...>`)',
   '`{"status":"waiting","checks":["<bare UUID>"]}` using its printed UUID',
   'End the turn without `--wait`',
   'Commands that finish locally in under a minute',
   'oxfmt, tsc on tools/goal',
-  'return success (blocker null, `"checks":[]`)',
-  'the deferred acceptance, which is neither a blocker nor a reason to wait',
-  'return waiting only for a still-running check UUID this attempt started',
+  'After required checks pass or the shared infrastructure exception applies, commit and return success with `blocker: null`',
+  'Success uses `"checks":[]`',
+  'Deferred checks require no retry',
+  "For this attempt's running check",
 ];
 const MINIMAL_FORBIDDEN = [
   'never joins them with `&&`',
@@ -658,7 +658,7 @@ test('minimal product policy keeps supported compiler placement and parks check-
         const policy = argv.join('\n').slice(argv.join('\n').lastIndexOf('Verification is minimal'));
         for (const required of MINIMAL_RULES) expect(policy).toContain(required);
         for (const forbidden of MINIMAL_FORBIDDEN) expect(policy).not.toContain(forbidden);
-        if (retryEvidence) expect(prompt).toContain('Rerun the failing command once before reporting any blocker');
+        if (retryEvidence) expect(prompt).toContain('Rerun the failing command once before reporting it as a blocker');
         expect(policy).not.toContain('task-scoped exception');
         expect(prompt).toContain('Build the whole outcome in this attempt');
         expect(policy).not.toContain('must report status blocked');
@@ -737,9 +737,9 @@ test('original integrated journey proof bypasses only its registered task-scoped
       }),
     ]) {
       expect(boundary).toContain('same session');
-      expect(boundary).toContain(`logical check UUID: ${run.binding.checkId}`);
-      expect(boundary).toContain(`Captured source: ${run.binding.sourceCommit}`);
-      expect(boundary).toContain('do not start an unbound worker-check or another invocation');
+      expect(boundary).toContain(`Logical check UUID: \`${run.binding.checkId}\``);
+      expect(boundary).toContain(`Captured source: \`${run.binding.sourceCommit}\``);
+      expect(boundary).toContain('Do not start another invocation');
       expect(boundary).not.toContain('type-check each workspace you changed');
       expect(boundary).not.toContain('Verification is minimal');
     }
@@ -779,10 +779,10 @@ test('ordinary registered proof prompt bypasses minimal only with authentic save
     };
     const prompt = workerCheckProtocol(directory.path, contract, state, undefined, authorization);
     expect(prompt).toContain("'bun' 'scripts/worker-check.ts' '--local' '--' 'bun' 'test' 'a.test.ts'");
-    expect(prompt).toContain('never wrap it again');
-    expect(prompt).toContain('Never invent a UUID');
+    expect(prompt).toContain('Keep any existing wrapper as-is');
+    expect(prompt).toContain('bare UUID printed by this invocation');
     expect(prompt).toContain('same session');
-    expect(prompt).toContain('Native binding evidence is optional, never a prerequisite for running or success.');
+    expect(prompt).toContain('Native binding evidence is optional.');
     expect(prompt).not.toContain('type-check each workspace you changed');
     expect(prompt).not.toContain('controller has already started');
     expect(workerCheckProtocol(directory.path, contract, state)).toContain('Verification is minimal');
@@ -792,7 +792,7 @@ test('ordinary registered proof prompt bypasses minimal only with authentic save
     const product = workerCheckProtocol(directory.path, brief(), state);
     for (const required of MINIMAL_RULES) expect(product).toContain(required);
     for (const forbidden of MINIMAL_FORBIDDEN) expect(product).not.toContain(forbidden);
-    expect(product).not.toContain('Run exactly one ordinary worker-check invocation');
+    expect(product).not.toContain('Run this invocation once from the worktree root');
     expect(product).not.toContain('REZICS_CHECK_LOCAL_ONLY');
   } finally {
     directory.close();
@@ -844,7 +844,7 @@ test('minimal source completion and incomplete product results use the current p
       );
       for (const required of MINIMAL_RULES) expect(prompt).toContain(required);
       for (const forbidden of MINIMAL_FORBIDDEN) expect(prompt).not.toContain(forbidden);
-      expect(prompt).toContain('naming what you completed and the deferred acceptance');
+      expect(prompt).toContain('Summarize completed source and deferred acceptance.');
       expect(prompt).not.toContain('must report status blocked');
       expect(prompt).toContain('Build the whole outcome in this attempt');
       expect(prompt).not.toContain('run your acceptance command once');
@@ -882,9 +882,8 @@ test('the configured minimal policy parks check-host commands on the wrapper eve
     const policy = prompt.slice(prompt.lastIndexOf('Verification is minimal'));
     for (const required of MINIMAL_RULES) expect(policy).toContain(required);
     for (const forbidden of MINIMAL_FORBIDDEN) expect(policy).not.toContain(forbidden);
-    expect(prompt).toContain(
-      'Rerun the failing command once before reporting any blocker about that failure; report a `tool` blocker only if it fails again.',
-    );
+    expect(prompt).toContain('Rerun the failing command once before reporting it as a blocker.');
+    expect(prompt).toContain('A `tool` blocker requires a reproduced failure.');
     expect(policy).not.toContain('Use already-recorded failure evidence');
     writeFileSync(join(state, 'verification-mode'), 'full\n');
     const exempt = { ...task, brief: { ...task.brief, urgent: true } };
@@ -1038,7 +1037,7 @@ test('golden worker prompts stay within the worker role budget and do not trunca
   const kernelMap = formatModuleMap(loadManifest(REPOSITORY_ROOT), ['services/kernel/src/search/query.ts']);
   const kernelMapFits = kernelMap.length <= MAX_MODULE_MAP_CHARACTERS;
   for (const item of rendered) {
-    const roleBudget = item.prompt.includes('This is a research task')
+    const roleBudget = item.prompt.includes('## Research task')
       ? defaultPolicy.prompt.researchRoleBytes
       : defaultPolicy.prompt.workerRoleBytes;
     const kernelPrompt = item.prompt.includes('ksearch|');

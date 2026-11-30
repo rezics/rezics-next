@@ -65,6 +65,8 @@ test('ordinary observation stays pending for live local, remote, queued and sibl
   expect(resumeText).toContain(`check ${failedId}: exit status 1; 1 failed; log path ${log}`);
   expect(resumeText).toContain(`FAIL apps/web/tests/example.test.ts:12: expected 2`);
   expect(resumeText).toContain('AssertionError: original failure');
+  expect(resumeText).toContain('Follow the current check policy for repair and rerun.');
+  expect(resumeText).not.toContain('rerun the check before you report');
   expect(resumeText).toContain(
     `check ${vanishedId}: run vanished or check host failed before writing a result; exit status unavailable; log path unavailable`,
   );
@@ -92,6 +94,6 @@ test('a finished check names its whole log, copied into the worktree past the ex
   expect(observed.status).toBe('terminal');
   const resumeText = observed.status === 'terminal' ? observed.resumeText : '';
   expect(resumeText).toContain(`full log .temp/check-logs/${id}.log`);
-  expect(resumeText).toContain('fix the cause, and rerun the check');
+  expect(resumeText).toContain('Read available failure logs in this worktree.');
   expect(readFileSync(join(worktree, '.temp/check-logs', `${id}.log`), 'utf8')).toBe(output);
 });
