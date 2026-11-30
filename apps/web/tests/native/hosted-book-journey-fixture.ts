@@ -42,6 +42,7 @@ export type HostedReaderControl = Readonly<{
   structureRevisionId: string;
   publicationRevisionId: string;
   occurrenceId: string;
+  chapterTitle: string;
   opening: JourneyPost;
   chapter: JourneyPost;
   disclosureId: string;
@@ -269,6 +270,8 @@ export async function createPrepublishedReaderControl(
     catalogueId: string;
     revisionId: string;
   };
+  if (structure.catalogueId !== opening.postId)
+    throw new Error('Generated control outline changed its catalogue identity');
   // Selecting a draft in a public catalogue does not itself disclose the source.
   // Only the exact revision is readable through this Book; the direct Post must remain private.
   const consent = await base.author
@@ -277,7 +280,9 @@ export async function createPrepublishedReaderControl(
       { catalogueId: structure.catalogueId, target },
       { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
     );
-  const { disclosureId } = admitted(consent, 200, 'Generated exact Book-scoped chapter consent');
+  const permission = admitted(consent, 200, 'Generated exact Book-scoped chapter consent');
+  if (permission.catalogueId !== structure.catalogueId || permission.state !== 'issued')
+    throw new Error('Generated control permission did not acknowledge the selected Book');
   const published = await base.author.hostedCatalogues({ id: opening.postId }).$publish.post(
     {
       expectedRevisionId: structure.revisionId,
@@ -290,8 +295,8 @@ export async function createPrepublishedReaderControl(
     catalogueId: string;
     revisionId: string;
   };
-  if (structure.catalogueId !== opening.postId || release.catalogueId !== opening.postId)
-    throw new Error('Generated control outline changed its catalogue identity');
+  if (release.catalogueId !== opening.postId)
+    throw new Error('Generated control publication changed its catalogue identity');
   return {
     subjectId: base.subjectId,
     subjectTitle: base.subjectTitle,
@@ -304,9 +309,10 @@ export async function createPrepublishedReaderControl(
     structureRevisionId: structure.revisionId,
     publicationRevisionId: release.revisionId,
     occurrenceId,
+    chapterTitle,
     opening,
     chapter,
-    disclosureId,
+    disclosureId: permission.disclosureId,
   };
 }
 

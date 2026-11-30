@@ -130,15 +130,32 @@ async function hydrate(page: Page) {
   await page.getByRole('main').waitFor({ state: 'attached' });
 }
 
-async function readAnonymousChapter(href: string, chapter: JourneyPost): Promise<string> {
+async function readAnonymousChapter(href: string, { chapter, chapterTitle }: HostedReaderControl): Promise<string> {
   const page = await (await auth.context('anonymous')).newPage();
+  let status: number | undefined;
   try {
     page.setDefaultTimeout(30_000);
-    await page.goto(href, { waitUntil: 'domcontentloaded' });
+    status = (await page.goto(href, { waitUntil: 'domcontentloaded' }))?.status();
     await hydrate(page);
-    await page.getByRole('heading', { name: chapter.title, exact: true }).waitFor({ state: 'visible' });
+    await page.getByRole('heading', { name: chapterTitle, exact: true }).waitFor({ state: 'visible' });
     await page.getByText(documentText(chapter.body), { exact: true }).waitFor({ state: 'visible' });
     return page.url();
+  } catch (cause) {
+    const [browser, headings, mounted] = await Promise.all([
+      pageObservation(page),
+      page
+        .getByRole('heading', { level: 1 })
+        .allInnerTexts()
+        .catch(() => [] as string[]),
+      page
+        .locator('[data-slot="hosted-book-reader"]')
+        .count()
+        .catch(() => 0),
+    ]);
+    throw new Error(
+      `Anonymous exact reader status=${status ?? 'unknown'} mounted=${mounted > 0} ${browser} headings=${JSON.stringify(headings.slice(0, 3))}: ${errorText(cause)}`,
+      { cause },
+    );
   } finally {
     await page.close();
   }
@@ -175,7 +192,7 @@ nativeTest(
     const unrelatedId = unrelated.data.subject.id;
     const page = pageFrom(await hostedSignIn('bob'));
     const locale = 'zh-Hant';
-    const chapter = 'Control chapter · Beside the harbor steps';
+    const chapter = control.chapterTitle;
     const chooser = `${stack.web.replace(/\/$/u, '')}/${locale}/books/${control.subjectId}/read?view=catalogues`;
     const exactBody = page.getByText(documentText(control.chapter.body), { exact: true });
     const action = page.getByRole('button', { name: '討論', exact: true });
@@ -2221,14 +2238,10 @@ nativeTest(
         await memberPage.goto(new URL(discoveryPath, stack.web).href, { waitUntil: 'domcontentloaded' });
         await hydrate(memberPage);
         await memberPage.getByRole('link', { name: catalogueTitle, exact: true }).click();
-        await memberPage
-          .getByRole('link', { name: 'Read chapter · Control chapter · Beside the harbor steps', exact: true })
-          .click();
-        await memberPage
-          .getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true })
-          .waitFor({
-            state: 'visible',
-          });
+        await memberPage.getByRole('link', { name: `Read chapter · ${control.chapterTitle}`, exact: true }).click();
+        await memberPage.getByRole('heading', { name: control.chapterTitle, exact: true }).waitFor({
+          state: 'visible',
+        });
         await memberPage.getByText(documentText(control!.chapter.body), { exact: true }).waitFor({ state: 'visible' });
         exactReaderHref = memberPage.url();
         return { value: exactReaderHref, observation: `discovery-index=${index + 1} exact-url=${exactReaderHref}` };
@@ -2289,11 +2302,9 @@ nativeTest(
             .getByRole('link', { name: 'Continue reading', exact: true })
             .click();
           await memberPage.waitForURL((url) => url.searchParams.get('occurrence') === control!.occurrenceId);
-          await memberPage
-            .getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true })
-            .waitFor({
-              state: 'visible',
-            });
+          await memberPage.getByRole('heading', { name: control.chapterTitle, exact: true }).waitFor({
+            state: 'visible',
+          });
           exactReaderHref = memberPage.url();
           return {
             value: saved,
@@ -2341,7 +2352,7 @@ nativeTest(
             target: { postId: chapter.postId, revisionId: chapter.revisionId, sha256: chapter.sha256 },
           },
         });
-        const url = await readAnonymousChapter(exactReaderHref!, chapter);
+        const url = await readAnonymousChapter(exactReaderHref!, control);
         return {
           value: url,
           observation: `status=mounted visible-body=true exact-url=${url} metadata=${metadata.status}`,
@@ -2356,7 +2367,7 @@ nativeTest(
         async () => {
           await openBookStudio(movePage, control!.catalogueId);
           await addPartInStudio(movePage, partTitle);
-          await movePlacementUnderPart(movePage, 'Control chapter · Beside the harbor steps', partTitle);
+          await movePlacementUnderPart(movePage, control.chapterTitle, partTitle);
           const { part, moved } = await readMovedPlacement(
             control!.author,
             control!.catalogueId,
@@ -2374,7 +2385,7 @@ nativeTest(
       await movePage.close();
 
       await journal.run('the emitted old reader URL still serves its exact release after a later move', async () => {
-        await readAnonymousChapter(exactReaderHref!, control!.chapter);
+        await readAnonymousChapter(exactReaderHref!, control);
         const exact = await assertPublishedBody(
           control!.anonymous,
           control!.catalogueId,
@@ -2449,7 +2460,7 @@ nativeTest(
             control!.chapter,
           );
           await withdrawalPage.close();
-          await readAnonymousChapter(exactReaderHref!, control!.chapter);
+          await readAnonymousChapter(exactReaderHref!, control);
           return {
             value: true,
             observation: `current-discovery=${discoveryPage.items.length} historical-occurrence=${control!.occurrenceId} sha256=${historical.document?.sha256} old-url=${exactReaderHref}`,
