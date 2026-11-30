@@ -97,6 +97,10 @@ dependent item; no idle manager or approval relay is required.
 Reuse an active tree for the same outcome. Create an isolated tree for a distinct write boundary or a check
 that needs isolation.
 
+Integrate and run the smallest relevant check locally before publishing the target branch. Use an isolated
+checkout from the current published target if concurrent edits prevent the primary checkout from advancing.
+Record the overlap and fast-forward the primary checkout when the affected work has been integrated.
+
 Before consolidating a worktree, read the assignment and inspect its commits, staged and unstaged changes,
 relevant untracked files, and handoff evidence. Use Git comparisons to locate differences. The responsible
 owner reads the changes in context, resolves overlaps in the owning modules, and integrates coherent
