@@ -20,6 +20,7 @@ import {
 import { accessRoot } from './access-port.ts';
 import { createResourcePublicEligibility, admitGroup } from './access-port.ts';
 import { PlatformClosedError } from '../access/contract/errors.ts';
+import { withExactReadInverse } from '../access/permission.ts';
 import {
   authoritativeTimeValue,
   currentCommandResources,
@@ -1081,12 +1082,14 @@ export function authorizeNativeCollectionMetadata(
         }
       },
     });
-    const check = await accessCheck(
-      access,
-      context.actor,
-      'collection:read',
-      { route: metadata.route, id: metadata.collectionId, eligibility },
-      { pool, deadline: context.deadline },
+    const check = await withExactReadInverse(() =>
+      accessCheck(
+        access,
+        context.actor,
+        'collection:read',
+        { route: metadata.route, id: metadata.collectionId, eligibility },
+        { pool, deadline: context.deadline },
+      ),
     );
     return readOnly(pool, context, work, async (client) => {
       const allowed = await check(client, context.at);

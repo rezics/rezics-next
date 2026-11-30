@@ -111,10 +111,16 @@ import type { ActionGrantOperandFacts } from './action-grant-operands.ts';
 const kindOriginalInvocation = new AsyncLocalStorage<boolean>();
 
 const compiledPermissionChecks = new AsyncLocalStorage<'compiled' | 'subject-detail'>();
+const exactReadInverse = new AsyncLocalStorage<true>();
 
 /** Use compiled wire text and codecs. The signed detail reader also prepares its repeated point statement. */
 export function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-detail'): T {
   return compiledPermissionChecks.run(plan ?? 'compiled', body);
+}
+
+/** The caller budgets the exact empty-inverse point and the ordinary nonempty fallback. */
+export function withExactReadInverse<T>(body: () => T): T {
+  return exactReadInverse.run(true, body);
 }
 
 function readFormula(client: AccessClient, input: Parameters<typeof permissionRead.run>[1]) {
@@ -904,7 +910,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         action === 'subject:read' &&
         !context.work &&
         !time;
-      const boundedRead = action === 'collection:read' || (action === 'subject:read' && context.work !== undefined);
+      const boundedRead = exactReadInverse.getStore() && (action === 'collection:read' || action === 'subject:read');
       const inverseAccount =
         (compactSubjectDetail || boundedRead) &&
         !page &&

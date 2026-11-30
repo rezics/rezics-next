@@ -14,6 +14,7 @@ import type {
 import type { WorkDimensions } from '../../library/contract/work-dimensions.ts';
 import { accessCheckout, EMPTY_ACCESS_WORK, type AccessWorkAccounting } from '../../access/work.ts';
 import { accessRoot } from '../../access/derived-access.ts';
+import { withExactReadInverse } from '../../access/permission.ts';
 import { nativeSourceQuery } from '../../database/native-source-query.ts';
 import { withBoundedReadOnlyTransaction } from '../../database/pool.ts';
 import referenceRead from '../read-subject-reference.sql';
@@ -81,12 +82,14 @@ export async function readExactLibrarySubjectReference(
   const { work, deadline } = context;
   const access = accessRoot(suppliedAccess);
   if (!access.prepare) work.unavailable('Semantic exact Subject Access preparation');
-  const check = await accessCheck(
-    access,
-    actor,
-    'subject:read',
-    { route, id, eligibility: subjectReadEligibility({ route, id }) },
-    { ...context, time: at },
+  const check = await withExactReadInverse(() =>
+    accessCheck(
+      access,
+      actor,
+      'subject:read',
+      { route, id, eligibility: subjectReadEligibility({ route, id }) },
+      { ...context, time: at },
+    ),
   );
   if (!check.work) work.unavailable('Semantic exact Subject Access decision');
   return accessCheckout(work, () =>
