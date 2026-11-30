@@ -66,10 +66,10 @@ test('mixed postings bind every examined row to START and yield to retained cust
     const scope = { prefix, generation: 1, uuid: identity!.uuid, incarnation };
     await search.request('POST', '/_aliases', { actions: [{ add: { index: target, alias: discoveryAlias(prefix) } }] });
     const book = newId(route),
-      other = newId(route);
+      series = newId(route);
     for (const [id, kind] of [
       [book, 'schema:Book'],
-      [other, 'schema:Movie'],
+      [series, 'schema:BookSeries'],
     ] as const) {
       const subject = releasedMultilingualSubject({
         id,
@@ -126,7 +126,7 @@ test('mixed postings bind every examined row to START and yield to retained cust
       await search.request('DELETE', '/_search/point_in_time', { pit_id: [pit.body.pit_id] });
     }
     const own = readTerminalDiscoveryRows(result.receipt, start, target, window.incarnation, plan);
-    expect(own?.map((h) => h.id).sort()).toEqual([book, other].sort());
+    expect(own?.map((h) => h.id).sort()).toEqual([book, series].sort());
     expect(own?.every((h) => h.partition === partition)).toBe(true);
     expect(readTerminalDiscoveryRows(result.receipt, {}, target, window.incarnation, plan)).toBeUndefined();
     expect(
@@ -141,14 +141,14 @@ test('mixed postings bind every examined row to START and yield to retained cust
       readTerminalDiscoveryRows(exact!.receipt, exactStart, target, one!.incarnation, single)
         ?.map((row) => row.id)
         .sort(),
-    ).toEqual([book, other].sort());
+    ).toEqual([book, series].sort());
 
     const both = compileDiscoveryCapture(
       {
         representation: 'discovery-v1',
         comparator: 'mixed-public-v1',
         text: parseText(query),
-        filterDocument: { kind: { in: ['schema:Book', 'schema:Movie'] } },
+        filterDocument: { kind: { in: ['schema:Book', 'schema:BookSeries'] } },
         sort: 'relevance',
         boost: query,
         size: 7,
@@ -160,6 +160,29 @@ test('mixed postings bind every examined row to START and yield to retained cust
     const continued = await prepareTerminalDiscoveryWindow(search, scope, both, registry, deadline);
     expect(continued).toBeDefined();
     expect(await continued!.execute({})).toBeUndefined();
+
+    const mixedPit = await search.request<{ pit_id: string }>('POST', '/' + target + '/_search/point_in_time', undefined, {
+      query: { keep_alive: '30s', allow_partial_pit_creation: false },
+    });
+    let retainedPit = mixedPit.body.pit_id;
+    try {
+      const page = { size: 1, sort: 'relevance' as const, query: evidence.query, filter: both.filter!, boost: query };
+      const first = await queryDiscoveryCandidates(search, registry, target, retainedPit, page);
+      retainedPit = first.pit;
+      expect(first.candidates).toHaveLength(1);
+      const second = await queryDiscoveryCandidates(search, registry, target, retainedPit, {
+        ...page,
+        after: first.candidates[0]!.sort,
+      });
+      retainedPit = second.pit;
+      expect(first.candidates.concat(second.candidates).map(({ key }) => [key.kind, key.id]).sort()).toEqual([
+        ['schema:Book', book],
+        ['schema:BookSeries', series],
+      ]);
+    } finally {
+      await search.request('DELETE', '/_search/point_in_time', { pit_id: [retainedPit] });
+    }
+
     const id = newId(route);
     const [account] = discoveryDocumentActions(
       registry,
