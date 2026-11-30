@@ -14,7 +14,13 @@ logical growth; its baseline counts are not current runtime measurements.
 | [Feasible serving design](feasible-design.md)                  | Work backwards from the capacity target to admissible per-operation resource demand and owner proofs      |
 | [Serving design derivation](serving-design-derivation.md)      | Compare native set reads and materialized proofs, including tails, burst, maintenance and crash recovery   |
 | [PostgreSQL qualification](postgres-qualification.md)          | Stable-version verification and measured database tuning                                                  |
+| [Single-host work bounds](single-a-work-bounds.md)             | Exact sparse top-k, selective postings, equal-score buckets and their cost alongside writes and publication |
+| [Executable single-A model](single-a-executable-model.md)      | Reproduce a conditional 750/150/100 operating point, its publication cycle and the first native rejection thresholds |
+| [Detail invalidation under Book Create](subject-detail-invalidation.md) | Determine which old payloads can survive a write and where source validation exhausts the single device |
+| [Current Source metadata in public Detail](subject-detail-hydration.md) | Reproduce the mixed design with its third independent read, compare warm and cold service, and test the complete public response |
 | [Search, authorization and read paths](read-paths.md)          | Repeated disclosure and hydration, overly broad invalidation, dependency lineage, Realm and Reader        |
+| [Public pagination](public-pagination.md)                      | Visited page numbers, one optional successor, and exact counts and jumps for a published catalogue        |
+| [Batching public Detail reads](public-detail-batching.md)      | Group different eligible originals at a fresh native read and price the CPU saving against queue time    |
 | [Transactions and Web critical paths](transactions-and-web.md) | Identity-birth stripe collisions, commit amplification, synchronous writes on Home, navigation waterfalls |
 | [Indexing, relays and fanout](indexing-and-relays.md)          | Grant and connection occupancy, phantom pending work, cross-home bulk I/O, large reverse dependencies     |
 
