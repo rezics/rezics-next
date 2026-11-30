@@ -265,14 +265,19 @@ bunTest.serial(
 bunTest.serial(
   'Collection viewer facts mark completion only from the accepted Book profile',
   async () => {
-    const [pinned, unpinned] = await Promise.all([fixture.createSubject(), fixture.createSubject()]);
+    const [pinned, legacy] = await Promise.all([fixture.createSubject(), fixture.createSubject()]);
     await entry(pinned, 'completed', {
       provenance: 'profile',
       releaseDigest: bundledDigest,
       acceptingType: 'schema:Book',
       profileId: 'book.reading',
     });
-    await entry(unpinned, 'completed');
+    await entry(legacy, 'completed', {
+      provenance: 'legacy',
+      releaseDigest: bundledDigest,
+      acceptingType: 'schema:Book',
+      profileId: 'legacy-fixed-v1',
+    });
 
     const runtime = personalDependencies();
     const reads = createCollectionReads({
@@ -287,7 +292,7 @@ bunTest.serial(
       {
         members: [
           { id: 'pinned', subjectId: pinned },
-          { id: 'unpinned', subjectId: unpinned },
+          { id: 'legacy', subjectId: legacy },
         ],
       },
       deadline(),
@@ -301,7 +306,7 @@ bunTest.serial(
           subjectId: pinned,
           entry: { state: 'present', entryState: 'completed', bookCompleted: true },
         },
-        { rowKey: 'unpinned', subjectId: unpinned, entry: { state: 'present', entryState: 'completed' } },
+        { rowKey: 'legacy', subjectId: legacy, entry: { state: 'present', entryState: 'completed' } },
       ],
     });
     if (viewerFacts?.state !== 'current') throw new Error('Expected current Collection viewer facts');
