@@ -12,6 +12,10 @@ The [250 Âµs positive-directory alternative](#a-positive-only-directory-at-250-Â
 
 The Source-aware successor charges that third checkout for all 72 title shapes and charges it again on 79 exact restarts. Its conditional warm result is **47,244 / 9,445 / 6,292** timely originals with 66 clients. One additional device read on every Source checkout exhausts the 150-client issuer at 5.594285 s. Use the successor for sizing a design that returns the current attribution array. [Source-aware model and native discriminator](subject-detail-hydration.md)
 
+### Calibrating the publisher service price
+
+A per-Book service price measured with full same-home groups can understate the cost of a faster queue. On the retained 2,473-Book trace the old mean group contained 1.32 Books. With similar birth-to-ready delays and a 100 ms grouping window the same starts require at least 2,471 home groups. Use the candidate's actual dispatch-ready times to set its group sizes and count its fixed grant cost once per group. Individual Books in a cross-home bulk can share an engine call while still needing their own exact durable settlement and home progress. [Same-home bound, distinct-home alternative and clocks](transactions-and-web.md#observed-home-batching-on-the-retained-workload)
+
 ## Binding the listener budget to a checkout
 
 At published revision `b0551ed4ece`, one Kernel process owns its configured admission and PostgreSQL pools. Four processes given aggregate settings of 32 normal permits and 40 ordinary connections would configure 128 normal permits and 168 connections including health. The four-replica implementation at local revision `aad3caf68dc` divides those settings across a common listener. Each replica receives eight normal permits, ten ordinary connections and one health connection. A run priced against the four-replica schedule needs a build containing that integration and per-replica observations from the listener that served each request. [Source comparison and exact resource counts](../../../.temp/handoffs/rezics-serving-model-2026-11-28/hour-joint/enrollment/owned-detail-arrival/checkout-compatibility.md)

@@ -10,6 +10,13 @@ inherits the original node-postgres pool options, while each independently const
 distinct options object. Match process and database when comparing a sample with PostgreSQL
 backend PIDs. Idle connections and checked-out connections both count as open server connections.
 
+For one continuous process and pool, subtract `pools[].holdServiceMs` at the two capture edges
+to measure connection-ms actually occupied between those snapshots. The counter integrates the
+number of acquired leases using the process monotonic clock. A lease open across an edge
+contributes just its time inside the interval. The existing `counts.hold<ID>` instead records full
+lease durations on release. Match the sample times to the scoring clock or report the sampled
+interval separately. A restart, replaced pool or missing edge leaves the window delta unknown.
+
 ## Mixed API
 
 Run `mixed-api.js` with Grafana k6 (verified with 1.6.1) on the isolated Kernel deployment under test. Enable the ordinary Auth and Search workers, apply the active release, wait for first publication of the Search generation, and issue native Auth bearer tokens to fixture accounts with Global `subject:create`. On a fresh index the worker can write documents before the read alias is active. Let the default worker finish its original Source and writer reconciliation. The operator command `bun run --cwd services/kernel search rebuild` can initiate or resume a rebuild and waits for native publication. The workload creates permanent Books in that database. Each optional fixture Book must be publicly readable and appear among the first ten results of its English text search. With no fixture Books, the reads and searches target the newly indexed readiness Book.
@@ -172,6 +179,15 @@ The output includes the complete Book roster and a digest of sorted Book UUIDs, 
 newline. Use that roster for both independent publication observations. Derive successful in-window
 Create/s only from the timely ACK audit. The census supplies a population and native coordinates;
 publication visibility, settlement age, and the ACK clock come from their own observations.
+
+For the public mixed fixture, join every accepted load ACK through drain to the enclosing native
+birth census. Include probe Books and committed Books whose HTTP response was late or missing.
+For each publisher, check settlement, checkpoint coverage and exact-ID visibility against that
+complete population. Use independently observed per-home positions at the two scoring edges to
+count births within the window and reconcile the change in outstanding Books. A final snapshot can
+show that a Book eventually became visible even when its visibility deadline expired during load.
+Keep each visibility observation's clock and upper bound. An unobserved edge or an unbounded clock
+leaves the corresponding rate or age open. [Worked late-ACK and probe example](../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/joint-grade/README.md)
 
 ## Database controls
 
