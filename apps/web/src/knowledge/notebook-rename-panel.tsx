@@ -2,7 +2,6 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
-import { notebookRenameCopy } from './notebook-rename-copy';
 import type { OrganizationBinding, OrganizationOperations } from './organization-read';
 import { isKnowledgeId } from './private-knowledge';
 
@@ -87,7 +86,6 @@ function NotebookRenameVisit({
   const returnFocus = useRef(false);
   const headingId = useId();
   const inputId = useId();
-  const copy = notebookRenameCopy(locale);
   const options = { locale: locale as never };
 
   function publish(next: PanelState) {
@@ -218,7 +216,7 @@ function NotebookRenameVisit({
   if (state.stage === 'closed')
     return (
       <Button ref={opener} size="sm" variant="outline" className={control} onClick={() => void load(null)}>
-        {copy.open}
+        {m.knowledge_notebook_rename_open({}, options)}
       </Button>
     );
 
@@ -229,14 +227,14 @@ function NotebookRenameVisit({
   return (
     <section aria-labelledby={headingId} className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
       <h2 id={headingId} ref={heading} tabIndex={-1} className="text-base font-semibold">
-        {copy.open}
+        {m.knowledge_notebook_rename_open({}, options)}
       </h2>
       {(state.stage === 'reading' || state.stage === 'preparing') && (
         <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>
       )}
       {'metadata' in state && (
         <dl className="space-y-1 text-sm">
-          <dt className="text-muted-foreground">{copy.currentTitle}</dt>
+          <dt className="text-muted-foreground">{m.knowledge_notebook_rename_current_title({}, options)}</dt>
           <dd className="break-words">
             <bdi>{state.metadata.title}</bdi>
           </dd>
@@ -278,7 +276,9 @@ function NotebookRenameVisit({
           </div>
           {editing.issue && (
             <p role="alert">
-              {editing.issue === 'rejected' ? copy.rejected : m.knowledge_navigation_unavailable({}, options)}
+              {editing.issue === 'rejected'
+                ? m.knowledge_notebook_rename_rejected({}, options)
+                : m.knowledge_navigation_unavailable({}, options)}
             </p>
           )}
           <Button
@@ -287,7 +287,7 @@ function NotebookRenameVisit({
             className={control}
             disabled={!validTitle(editing.draft) || editing.draft === editing.metadata.title}
           >
-            {copy.review}
+            {m.knowledge_notebook_rename_review({}, options)}
           </Button>
         </form>
       )}
@@ -300,14 +300,14 @@ function NotebookRenameVisit({
           </p>
           {!state.denied && (
             <Button size="sm" className={control} onClick={() => void load(state.draft)}>
-              {copy.refresh}
+              {m.knowledge_notebook_rename_refresh({}, options)}
             </Button>
           )}
         </div>
       )}
       {state.stage === 'conflict' && (
         <div className="space-y-3">
-          <p role="alert">{copy.conflict}</p>
+          <p role="alert">{m.knowledge_notebook_rename_conflict({}, options)}</p>
           <dl className="space-y-1 text-sm">
             <dt className="text-muted-foreground">{draftLabel}</dt>
             <dd className="break-words">
@@ -315,14 +315,14 @@ function NotebookRenameVisit({
             </dd>
           </dl>
           <Button size="sm" className={control} onClick={() => void load(state.draft)}>
-            {copy.refresh}
+            {m.knowledge_notebook_rename_refresh({}, options)}
           </Button>
         </div>
       )}
       {state.stage === 'review' && reviewing && (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" className={control} onClick={() => void submit(reviewing)}>
-            {copy.save}
+            {m.knowledge_notebook_rename_save({}, options)}
           </Button>
           <Button
             size="sm"
@@ -337,18 +337,18 @@ function NotebookRenameVisit({
           </Button>
         </div>
       )}
-      {state.stage === 'sending' && <p role="status">{copy.saving}</p>}
+      {state.stage === 'sending' && <p role="status">{m.knowledge_notebook_rename_saving({}, options)}</p>}
       {state.stage === 'uncertain' && reviewing && (
         <div className="space-y-3">
           <p role="alert">{m.knowledge_lifecycle_uncertain({}, options)}</p>
           <Button size="sm" className={control} onClick={() => void submit(reviewing)}>
-            {copy.retry}
+            {m.knowledge_notebook_rename_retry({}, options)}
           </Button>
         </div>
       )}
       {state.stage === 'saved' && (
         <p role="status" className="break-words">
-          {copy.saved} <bdi>{state.title}</bdi>
+          {m.knowledge_notebook_rename_saved({}, options)} <bdi>{state.title}</bdi>
         </p>
       )}
       {canClose && state.stage !== 'review' && (

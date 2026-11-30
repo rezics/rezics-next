@@ -246,6 +246,12 @@ supplying structure revision. The creation page rereads the current owner-visibl
 review. A structure conflict preserves the draft and requires an explicit reread of the same parent and renewed
 review before another create. Placement depth and the current create admission bound which rows expose the action.
 
+The standalone notebook offers rename and trash after current session and operation admission. Rename explicitly
+reads the current metadata revision, holds the proposed title and exact command key through uncertain outcomes,
+and requires another review after a stale revision. Trash reads one bounded page on open, search, or continuation,
+keeps the applied search with the cursor, and links each recoverable root to its existing exact restore journey.
+Both panels clear retained private values on visit retirement.
+
 Sources read before design: `workspace-navigation.tsx`, `private-page.tsx`, `navigation-page.tsx`, this README,
 `navigation-read.ts`, `navigation-model.ts`, return/focus seams and their tests, the installed private outline DTO in
 `packages/client/src/kernel/content/knowledge-routes.d.ts`, the organization consumer/model, Shell's installed
