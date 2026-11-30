@@ -152,12 +152,14 @@ export async function startWorker(
     ? await Promise.all([
         import('./composition/incentive-first-post.ts'),
         import('./achievement/post-observation-work.ts'),
-      ]).then(([incentive, achievement]) => [
+        import('./achievement/catalogue-observation-work.ts'),
+      ]).then(([incentive, posts, catalogue]) => [
         incentive.createFirstPostTrialComposition(firstPost).work,
-        achievement.achievementPostWorkModule(
+        posts.achievementPostWorkModule(
           ({ pool }) => incentive.createFirstPostClaimReader(pool, firstPost),
           firstPost.credit.node,
         ),
+        catalogue.achievementCatalogueWorkModule(firstPost.credit.node),
       ])
     : [];
   const content = startContentApplication(config.clock ? { clock: config.clock } : undefined);

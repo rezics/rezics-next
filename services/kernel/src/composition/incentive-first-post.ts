@@ -42,7 +42,8 @@ function evidence(input: FirstPostActionInput): AchievementEvidence {
     sourceId: input.postId,
     eventId: input.sourceEventId,
     occurredAt: input.occurredAt,
-    profileSafe: false,
+    profileSafe: true,
+    contentPublication: { epoch: input.original.epoch, position: input.original.position },
   };
 }
 

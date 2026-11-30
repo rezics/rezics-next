@@ -334,6 +334,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
           .view(pool)
       : undefined;
     app = createKernel({
+      ...(config.firstPostTrial === undefined ? {} : { achievementNode: config.firstPostTrial.credit.node }),
       ...(contributionTrialView === undefined ? {} : { contributionTrialView }),
       ...(config.normalQueueLimit === undefined
         ? {}
