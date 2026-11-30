@@ -1,0 +1,105 @@
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { useId } from 'react';
+import { Exposure } from '../kernel/exposure';
+import { useSession } from '../session/query';
+import { useFeatureSlots } from '../shell/feature-slots';
+import type { SubjectPurchaseContext } from '../features/pages/subject-slots';
+import type { ProjectReleaseData } from './project-release-data';
+
+function downloadHref(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.hash) return url.href;
+  } catch {
+    // Refuse a malformed download address.
+  }
+}
+
+function OptionalOffers({ context }: { context: SubjectPurchaseContext }) {
+  const { state } = useSession();
+  const { subjectPurchase } = useFeatureSlots();
+  const Offers = subjectPurchase?.publicRegion;
+  if (state !== 'signed-in' || !Offers) return null;
+  return (
+    <Exposure operation="offer.get">
+      <section aria-label="Optional paid offers">
+        <Offers {...context} />
+      </section>
+    </Exposure>
+  );
+}
+
+export function ProjectRelease({
+  data,
+  context,
+}: {
+  data: ProjectReleaseData | undefined;
+  context: SubjectPurchaseContext;
+}) {
+  const heading = useId();
+  const explanation = useId();
+  if (!data) {
+    return (
+      <p className="text-sm text-muted-foreground" role="status">
+        The selected Launcher download is unavailable.
+      </p>
+    );
+  }
+  const { title, release } = data;
+  const { repository, commit, license } = release.provenance;
+  const source = downloadHref(`${repository}/commit/${commit}`);
+  const size = new Intl.NumberFormat(context.locale);
+
+  return (
+    <>
+      <section aria-labelledby={heading} className="min-w-0 space-y-4 border-y py-4">
+        <div className="space-y-2">
+          <h2 id={heading} className="text-lg font-semibold">
+            Free download
+          </h2>
+          <p id={explanation} className="text-sm text-muted-foreground">
+            Download a build for your platform without a purchase. To verify and install in REZICS Launcher, open
+            Library → Open-source games and select {title} {release.version} ({release.id}).
+          </p>
+          <p className="text-sm">
+            Source licence declared as {license}
+            {source && (
+              <>
+                {' · '}
+                <a href={source} rel="noreferrer" className="underline underline-offset-4">
+                  View source commit
+                </a>
+              </>
+            )}
+          </p>
+        </div>
+        <ul className="divide-y" aria-describedby={explanation}>
+          {release.artifacts.map((artifact) => {
+            const href = downloadHref(artifact.url);
+            if (!href) return null;
+            const target = `${artifact.platform === 'win32' ? 'Windows' : 'Linux'} ${artifact.arch}`;
+            return (
+              <li
+                key={`${artifact.platform}:${artifact.arch}`}
+                className="flex min-w-0 flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-medium">
+                    {target} · {size.format(artifact.size)} bytes
+                  </p>
+                  <p className="wrap-anywhere text-xs text-muted-foreground">
+                    SHA-256 <code>{artifact.sha256}</code>
+                  </p>
+                </div>
+                <a href={href} rel="noreferrer" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                  Download for {target}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <OptionalOffers context={context} />
+    </>
+  );
+}
