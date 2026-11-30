@@ -3,6 +3,10 @@ import { isEconomyBookId, type EconomyFailure } from '../contract.ts';
 import { createEconomyLedger, type EconomyDatabase } from '../ledger.ts';
 
 type Query = Parameters<Parameters<EconomyDatabase['transaction']>[0]>[0];
+export type RewardCreditTrialAdmission = (
+  tx: Query,
+  accountId: string,
+) => Promise<'allowed' | 'denied' | 'unavailable'>;
 export type TestRewardProgramme = Readonly<{
   mode: 'test';
   bookId: string;
@@ -14,6 +18,7 @@ export type TestRewardProgramme = Readonly<{
 type TestProgramme = TestRewardProgramme &
   Readonly<{
     admit: (tx: Query, accountId: string) => Promise<'allowed' | 'source_denied' | 'recipient_denied' | 'unavailable'>;
+    authorizeTrial?: RewardCreditTrialAdmission;
   }>;
 
 export type RewardCreditIssue = Readonly<{ accountId: string; actionId: string; sourceEventId: string }>;
@@ -55,7 +60,7 @@ function validIssue({ accountId, actionId, sourceEventId }: RewardCreditIssue): 
 }
 
 export function createRewardCreditIssuePort(database: EconomyDatabase, config: TestProgramme): RewardCreditIssuePort {
-  const { mode, bookId, programId, assetId, issuanceSource, amount, admit } = config;
+  const { mode, bookId, programId, assetId, issuanceSource, amount, admit, authorizeTrial } = config;
   if (
     mode !== 'test' ||
     !bookId.startsWith('test:') ||
@@ -128,6 +133,10 @@ export function createRewardCreditIssuePort(database: EconomyDatabase, config: T
         if (prior.value !== null) return { kind: 'ok', value: prior.value };
         const access = await admit(tx, accountId);
         if (access !== 'allowed') return { kind: access === 'unavailable' ? 'unavailable' : 'not_admitted' };
+        if (authorizeTrial) {
+          const trial = await authorizeTrial(tx, accountId);
+          if (trial !== 'allowed') return { kind: trial === 'unavailable' ? 'unavailable' : 'not_admitted' };
+        }
         const policy = await tx.query(
           `SELECT 1 FROM economy.asset_program
            WHERE book_id = $1 AND asset_id = $2 AND program_id = $3 AND issuance_source = $4`,

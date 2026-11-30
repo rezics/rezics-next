@@ -78,6 +78,8 @@ programme issue. The programme, denomination and amount come from the configured
 require current direct admission and recipient enrollment in the issue transaction. A trusted replay can recover
 the same named posting after admission has changed. Recipient readback checks current admission and reads only
 that recipient's receipt. The issue receipt names the wallet statement operation and commits with the journal.
+The trusted producer may supply an additional same-transaction trial admission check for a new award.
+Receipt reconciliation and recipient readback use their original authority.
 
 ## External funds and trading
 

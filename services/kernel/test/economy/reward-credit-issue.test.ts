@@ -15,6 +15,8 @@ test('the contribution issues and redeems once, and its committed receipt surviv
     const database = bookFixtureDatabase(pool);
     const bookId = 'test:earned-credit';
     const ledger = createEconomyLedger(database, bookId);
+    let trialOpen = false;
+    let trialChecks = 0;
     const config = {
       mode: 'test',
       bookId,
@@ -24,7 +26,11 @@ test('the contribution issues and redeems once, and its committed receipt surviv
       amount: '10',
       admit: (tx: Parameters<typeof lockNativeEconomyAdmission>[0], accountId: string) =>
         lockNativeEconomyAdmission(tx, { accountId, node: 'b' }),
-    } as const;
+      async authorizeTrial() {
+        trialChecks++;
+        return trialOpen ? 'allowed' : 'denied';
+      },
+    } satisfies Parameters<typeof createRewardCreditIssuePort>[1];
     const owner = createRewardCreditIssuePort(database, config);
     const accountId = newId(0x6271);
     const otherAccountId = newId(0x6272);
@@ -62,6 +68,9 @@ test('the contribution issues and redeems once, and its committed receipt surviv
        FROM unnest($2::uuid[]) AS grantee(subject_id)`,
       [GLOBAL_CONTEXT.id, [accountId, otherAccountId]],
     );
+    expect(await owner.issue(action)).toEqual({ kind: 'not_admitted' });
+    expect(await owner.reconcile(action)).toEqual({ kind: 'ok', value: null });
+    trialOpen = true;
     const [accepted, duplicate] = await Promise.all([owner.issue(action), owner.issue(action)]);
     if (accepted.kind !== 'ok') throw new Error(`Expected issue receipt, received ${accepted.kind}`);
     expect(duplicate).toEqual(accepted);
@@ -70,7 +79,10 @@ test('the contribution issues and redeems once, and its committed receipt surviv
     expect(await owner.issue({ ...action, actionId: crypto.randomUUID() })).toEqual({ kind: 'operation_conflict' });
     expect(await owner.reconcile({ ...action, accountId: otherAccountId })).toEqual({ kind: 'operation_conflict' });
     expect(await owner.readFor({ ...action, accountId: otherAccountId })).toEqual({ kind: 'ok', value: null });
+    trialOpen = false;
     expect(await owner.readFor(action)).toEqual(accepted);
+    expect(await owner.reconcile(action)).toEqual(accepted);
+    expect(trialChecks).toBe(2);
     expect(await ledger.readStatement({ ...awardee, limit: 10 })).toMatchObject({
       kind: 'ok',
       value: { entries: [{ operationId: accepted.value.statementOperationId, kind: 'issue', postedDelta: '10' }] },
@@ -98,4 +110,4 @@ test('the contribution issues and redeems once, and its committed receipt surviv
     await pool.end();
     await db.close();
   }
-}, 30_000);
+}, 45_000);
