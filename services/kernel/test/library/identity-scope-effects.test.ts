@@ -11,7 +11,7 @@ import {
 } from '../../src/semantic/identity-epoch-bootstrap.ts';
 import { createLibraryIdentityNativePlanner } from '../../src/library/module.ts';
 import { identitySourceConsumerLibraryWork } from '../../src/semantic/identity-source-consumer-maintenance.ts';
-import { libraryIdentityCommand } from '../../src/library/identity-native-planner.ts';
+import { libraryIdentityCommand, libraryIdentityPlanKey } from '../../src/library/identity-native-planner.ts';
 import {
   bindLibraryIdentityDeadline,
   libraryIdentityFootprint,
@@ -335,6 +335,64 @@ test('default native plans expose all six drivers with bounded positive pages an
   }
   expect(seen).toEqual(new Set(['member', 'entry', 'label', 'session', 'copy', 'output']));
   expect(await snapshot()).toEqual(before);
+}, 600_000);
+
+test('successor custody carries a working generation reference before sealing', async () => {
+  const collectionId = await collection('curated');
+  await member(collectionId, original, 'a0', 'First occurrence');
+  await member(collectionId, original, 'a1', 'Second occurrence');
+  const prior = { job, sourceIdentity: await identity(collectionId), scope: 'collection-source' };
+  const workingReferences = async () =>
+    (
+      await native.pool.query<{ generation: string; capture_id: string; fact_id: string }>(
+        `SELECT plan.generation, plan.capture_id, ref.fact_id
+         FROM library.identity_scope_plan AS plan
+         JOIN library.canonical_source_reference AS ref USING (route, collection_id, generation)
+         WHERE plan.route=$1 AND plan.collection_id=$2 AND plan.plan_key=$3 AND plan.state='building'`,
+        [route, collectionId, libraryIdentityPlanKey(prior)],
+      )
+    ).rows;
+
+  let retained: Awaited<ReturnType<typeof workingReferences>> = [];
+  for (let page = 0; page < 200; page++) {
+    const result = await planner.advance({ ...prior, ...budget(), limit: 1 });
+    charged(result.work);
+    expect(result.status).toBe('pending');
+    retained = await workingReferences();
+    if (retained.length > 0) break;
+  }
+  expect(retained).toHaveLength(1);
+  const predecessor = retained[0]!;
+
+  // A different effect key takes over through a new native custody capture for the same Collection.
+  const successor = { ...prior, sourceIdentity: { ...prior.sourceIdentity, effectKey: randomUUID() } };
+  await seal(successor);
+  const manifest = await effects(successor);
+  expect(manifest.seal.generation).not.toBe(predecessor.generation);
+  const { rows: handoffs } = await native.pool.query<{ fact_id: string; predecessor: string; capture_id: string }>(
+    `SELECT operation #>> '{raw,factId}' AS fact_id, operation->>'oldHead' AS predecessor,
+            operation->>'captureId' AS capture_id
+     FROM library.identity_scope_effect
+     WHERE route=$1 AND collection_id=$2 AND plan_key=$3
+       AND disposition='handoff' AND operation->>'phase'='old-references'`,
+    [route, collectionId, libraryIdentityPlanKey(successor)],
+  );
+  expect(handoffs).toEqual([
+    { fact_id: predecessor.fact_id, predecessor: predecessor.generation, capture_id: expect.any(String) },
+  ]);
+  expect(handoffs[0]!.capture_id).not.toBe(predecessor.capture_id);
+  expect((await planner.readPage({ ...prior, ...budget(), limit: 1, after: null })).status).toBe('pending');
+  expect(await verify(successor, manifest.seal)).toBe(true);
+
+  const { rows: members } = await native.pool.query(
+    `SELECT subject_id, ordinal_key, note FROM library.collection_member
+     WHERE route=$1 AND collection_id=$2 ORDER BY ordinal_key`,
+    [route, collectionId],
+  );
+  expect(members).toEqual([
+    { subject_id: original, ordinal_key: 'a0', note: 'First occurrence' },
+    { subject_id: original, ordinal_key: 'a1', note: 'Second occurrence' },
+  ]);
 }, 600_000);
 
 test('omitting an expected native effect rolls back enrollment and cannot seal, including a forged zero frontier', async () => {
