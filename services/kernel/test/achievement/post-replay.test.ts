@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
 import { createAchievementDraft, publishAchievementDefinition } from '../../src/achievement/definitions.ts';
 import { createAchievementEffect } from '../../src/achievement/effect.ts';
 import { readAchievementProfile, readMemberAchievements } from '../../src/achievement/read.ts';
@@ -9,6 +10,8 @@ import { postPublicationFixture, publicationType } from '../content/support/post
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
 test('the author earns one achievement for a published draft even when relay acknowledgement is lost twice', async () => {
+  const achievementEffect = createAchievementEffect({});
+  const effects = registerEffects([achievementEffect]);
   const fixture = await postPublicationFixture();
   try {
     const { author, pool, system } = fixture;
@@ -45,8 +48,6 @@ test('the author earns one achievement for a published draft even when relay ack
     const route = routeOf(post.id);
     if (route === null) throw new Error('The native post ID is missing its route');
     const partition = partitionOf(route);
-    const achievementEffect = createAchievementEffect({});
-    const effects = registerEffects([achievementEffect], pool);
     const checkpoint = async () => {
       const result = await pool.query<{ position: string }>(
         'SELECT position::text FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2',
@@ -61,7 +62,7 @@ test('the author earns one achievement for a published draft even when relay ack
     const beforePublication = await checkpoint();
 
     const requestKey = crypto.randomUUID();
-    const input = { visibility: 'published' };
+    const input = { body: fromPlainText('Published contribution'), visibility: 'published' };
     const published = await fixture.revise(post, input, { key: requestKey });
     expect(published.status).toBe(200);
     expect(published.value.post).toMatchObject({ id: post.id, visibility: 'published' });
@@ -101,7 +102,7 @@ test('the author earns one achievement for a published draft even when relay ack
 
     // The original HTTP command and the relay can both retry without replacing evidence or adding awards.
     const replay = await fixture.revise(post, input, { key: requestKey });
-    expect(replay.status).toBe(200);
+    expect(replay.status, JSON.stringify(replay.value)).toBe(200);
     expect(replay.value.post.revisionId).toBe(published.value.post.revisionId);
     expect((await sourceRows()).rows).toEqual(source);
     expect(await relayEffects(pool, effects, partition)).toMatchObject({

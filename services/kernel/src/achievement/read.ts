@@ -22,6 +22,11 @@ import awardRead from './award-read.sql';
 
 export type AchievementBadge = { key: string; title: string; description: string; earnedAt: string };
 export type AchievementNotice = AchievementBadge & { id: string };
+
+function achievementTimestamp(value: string | null): string {
+  if (value === null) throw new Error('Stored achievement timestamp is missing');
+  return value;
+}
 export type AchievementMemberRow = Omit<AchievementBadge, 'earnedAt'> & {
   version: number;
   hidden: boolean;
@@ -96,26 +101,33 @@ export async function readMemberAchievements(pool: Pool, accountId: string, afte
           ...base,
           state: revoked ? 'revoked' : 'earned',
           earnedAt,
-          evidence: evidence.map((item) => ({ ...item, source: item.source as AchievementSource })),
+          evidence: evidence.map((item) => ({
+            ...item,
+            source: item.source as AchievementSource,
+            occurredAt: achievementTimestamp(item.occurredAt),
+          })),
           corrections: corrections.map((item) => ({
             status: item.revoked ? 'revoked' : 'restored',
             reason: item.reason,
-            occurredAt: item.occurredAt,
+            occurredAt: achievementTimestamp(item.occurredAt),
           })),
         });
       }
-      return { rows, next: listed.length > ACHIEVEMENT_PAGE_SIZE ? page[page.length - 1].key : null };
+      const last = page.at(-1);
+      return { rows, next: last && listed.length > ACHIEVEMENT_PAGE_SIZE ? last.key : null };
     },
     deadline,
   );
 }
 
-export function readAchievementProfile(pool: Pool, accountId: string): Promise<AchievementBadge[]> {
-  return profilePage.run(pool, { account_id: accountId, items: ACHIEVEMENT_PAGE_SIZE });
+export async function readAchievementProfile(pool: Pool, accountId: string): Promise<AchievementBadge[]> {
+  const rows = await profilePage.run(pool, { account_id: accountId, items: ACHIEVEMENT_PAGE_SIZE });
+  return rows.map((row) => ({ ...row, earnedAt: achievementTimestamp(row.earnedAt) }));
 }
 
-export function readAchievementNotices(pool: Pool, accountId: string): Promise<AchievementNotice[]> {
-  return noticePage.run(pool, { account_id: accountId, items: ACHIEVEMENT_PAGE_SIZE });
+export async function readAchievementNotices(pool: Pool, accountId: string): Promise<AchievementNotice[]> {
+  const rows = await noticePage.run(pool, { account_id: accountId, items: ACHIEVEMENT_PAGE_SIZE });
+  return rows.map((row) => ({ ...row, earnedAt: achievementTimestamp(row.earnedAt) }));
 }
 
 /** Exact self-read for callers that already checked current private trial admission. */
@@ -125,7 +137,7 @@ export async function readAchievementAward(pool: Pool, accountId: string, key: s
   return {
     key: award.key,
     version: award.version,
-    earnedAt: award.earnedAt,
+    earnedAt: achievementTimestamp(award.earnedAt),
     state: award.revoked ? ('revoked' as const) : ('earned' as const),
   };
 }

@@ -140,6 +140,6 @@ export async function listAchievementDefinitions(pool: Pool, after?: string) {
   const last = listed[ACHIEVEMENT_PAGE_SIZE - 1];
   return {
     rows: listed.slice(0, ACHIEVEMENT_PAGE_SIZE),
-    next: listed.length > ACHIEVEMENT_PAGE_SIZE ? `${last.key}:${last.version}` : null,
+    next: last && listed.length > ACHIEVEMENT_PAGE_SIZE ? `${last.key}:${last.version}` : null,
   };
 }

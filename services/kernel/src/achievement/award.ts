@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { AchievementEvidence, AchievementEvidenceResult } from './contract.ts';
+import type { AchievementEvidence, AchievementEvidenceResult, AchievementSource } from './contract.ts';
 import { ACHIEVEMENT_SOURCES, requiredContributions } from './contract.ts';
 import { achievementTransaction } from './transaction.ts';
 import programReadLock from './program-read-lock.sql';
@@ -59,25 +59,23 @@ export async function applyAchievementEvidence(
     (definition) => requiredContributions(definition, source) > 0,
   );
   if (definitions.length > 0) {
-    const prefixes = await Promise.all(
-      ACHIEVEMENT_SOURCES.map((qualifier) => {
-        const items = Math.max(...definitions.map((definition) => requiredContributions(definition, qualifier)));
-        return items === 0 ? [] : evidencePrefix.run(client, { account_id: accountId, source: qualifier, items });
-      }),
-    );
+    const prefixes = new Map<AchievementSource, Awaited<ReturnType<typeof evidencePrefix.run>>>();
+    for (const qualifier of ACHIEVEMENT_SOURCES) {
+      const items = Math.max(...definitions.map((definition) => requiredContributions(definition, qualifier)));
+      if (items > 0) {
+        prefixes.set(qualifier, await evidencePrefix.run(client, { account_id: accountId, source: qualifier, items }));
+      }
+    }
     for (const definition of definitions) {
-      const proof = ACHIEVEMENT_SOURCES.map((qualifier, index) =>
-        prefixes[index]
-          .slice(0, requiredContributions(definition, qualifier))
-          .map((item) => ({ ...item, source: qualifier })),
+      const proof = ACHIEVEMENT_SOURCES.map((qualifier) => ({
+        source: qualifier,
+        required: requiredContributions(definition, qualifier),
+        evidence: prefixes.get(qualifier) ?? [],
+      }));
+      if (proof.some(({ required, evidence }) => evidence.length < required)) continue;
+      const entries = proof.flatMap(({ source, required, evidence }) =>
+        evidence.slice(0, required).map((item) => ({ ...item, source })),
       );
-      if (
-        ACHIEVEMENT_SOURCES.some(
-          (qualifier, index) => proof[index].length < requiredContributions(definition, qualifier),
-        )
-      )
-        continue;
-      const entries = proof.flat();
       await awardInsert.run(client, {
         ...key,
         key: definition.key,
