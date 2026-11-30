@@ -53,6 +53,7 @@ import { readLabels } from './subject.ts';
 import readFloors from './public-filter-identity-floors.sql';
 import subjectsSQL from './list-presentation-subjects.sql';
 import relationsSQL from './list-presentation-relations.sql';
+import relationCheckpointHoldersSQL from './list-relation-checkpoint-holders.sql';
 import provenanceSQL from './list-presentation-provenance.sql';
 
 type Dependencies = CopyWorkListPresentationDependencies;
@@ -78,6 +79,19 @@ type Origin = {
   disclosed: boolean | null;
   retracted: boolean;
 };
+type ListRelationLocator = {
+  id: string;
+  property: string;
+  slot: string;
+  candidate: string;
+  order_key: string;
+  source_revision: number;
+  source_security_revision: string;
+};
+type ListRelationCheckpoint = { partition_no: number; epoch: number | null; position: string };
+type ListRelationCheckpointHolder =
+  | (ListRelationCheckpoint & { section: 0 })
+  | { section: 1; route: number; id: string; has_present: boolean };
 type Selected = { id: string; property: string; fact: FactRow; origin: Origin };
 type SubjectObservation = {
   header: Header;
@@ -295,26 +309,38 @@ async function observeSubjects(
           }));
         });
         const relations = requested.filter(({ property }) => isRelationProperty(release, property));
-        const locators = relations.length
-          ? (
-              await client.query<{
-                id: string;
-                property: string;
-                slot: string;
-                candidate: string;
-                order_key: string;
-                source_revision: number;
-                source_security_revision: string;
-              }>(relationsSQL.sql, [json(relations), workPlan ? 4 : 3])
-            ).rows
-          : [];
+        let locators: ListRelationLocator[] = [];
         if (relations.length) {
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
-          const checkpoints = await client.query<{ partition_no: number; epoch: number; position: string }>(
-            'SELECT partition_no, epoch, position::text FROM core.consumer_checkpoint WHERE partition_no=ANY($1::integer[]) AND consumer=$2',
-            [relationHomes, 'semantic_links'],
-          );
-          const byHome = new Map(checkpoints.rows.map((row) => [row.partition_no, row]));
+          const holders = new Map(relations.map(({ route, id }) => [id, route]));
+          const packet = await client.query<ListRelationCheckpointHolder>(relationCheckpointHoldersSQL.sql, [
+            relationHomes,
+            'semantic_links',
+            [...holders.values()],
+            [...holders.keys()],
+          ]);
+          const byHome = new Map<number, ListRelationCheckpoint>();
+          const seen = new Set<string>();
+          const absent = new Set<string>();
+          for (const row of packet.rows) {
+            if (row.section === 0) {
+              byHome.set(row.partition_no, row);
+              continue;
+            }
+            // Only one exact false bit may suppress a locator. Missing or ambiguous bits keep stock lookup.
+            if (row.section !== 1 || !holders.has(row.id)) continue;
+            if (seen.has(row.id)) {
+              absent.delete(row.id);
+              continue;
+            }
+            seen.add(row.id);
+            if (holders.get(row.id) === row.route && row.has_present === false) absent.add(row.id);
+          }
+          const covered = relations.filter(({ id }) => !absent.has(id));
+          if (covered.length) {
+            locators = (await client.query<ListRelationLocator>(relationsSQL.sql, [json(covered), workPlan ? 4 : 3]))
+              .rows;
+          }
           // An empty range needs the same proof as a populated one. Observe each authorized
           // Subject's write position, and verify any uncovered suffix once per home on this snapshot.
           const relationSubjects = new Set(relations.map(({ id }) => id));
