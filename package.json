@@ -13,6 +13,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "typecheck": "bun scripts/typecheck.ts",
+    "worktree:finish": "bun scripts/finish-worktree.ts",
     "lint": "bun lint --no-script --config .oxlintrc.json ."
   },
   "patchedDependencies": {
