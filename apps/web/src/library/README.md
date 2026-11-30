@@ -142,6 +142,7 @@ Table mode mounts one row tree for the current 20-entry window. It serves the ta
 the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf
 and survive that presentation change. The Library Entries stories exercise three entries and 257 entries, with
 separate interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
+Activity dates stay intact in table rows while nearby actions wrap. Status labels wrap at word boundaries.
 
 Library presentation resolves explicit valid URL choices first, then the current account's native shelf defaults, then
 the existing application defaults. Layouts use an exact absolute-IRI type scope when the address type is an IRI and

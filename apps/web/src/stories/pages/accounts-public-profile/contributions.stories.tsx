@@ -489,7 +489,7 @@ function installLargeProfileCollectionsFixture() {
     if (isRecord(read.body) && Array.isArray(read.body.collections)) read.body = first;
   }
   const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input instanceof Request ? input.clone() : input, init);
+    const request = new Request((input instanceof Request ? input.clone() : input) as RequestInfo | URL, init);
     const url = new URL(request.url);
     if (url.origin === storyKernelOrigin && request.method === 'POST' && url.pathname === '/v1/pages:read') {
       const body = (await request.clone().json()) as { target?: { account?: string; view?: string } };

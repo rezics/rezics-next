@@ -327,6 +327,12 @@ export const MemberLarge: Story = {
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_next_page() })).toBeVisible();
+    const activityDate = canvasElement.querySelector('[data-personal-library-shelf-focus] tbody td:last-child time');
+    if (activityDate) {
+      const dateText = document.createRange();
+      dateText.selectNodeContents(activityDate);
+      await expect(dateText.getClientRects()).toHaveLength(1);
+    }
   },
 };
 

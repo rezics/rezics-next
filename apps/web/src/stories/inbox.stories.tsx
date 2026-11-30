@@ -187,7 +187,7 @@ export const LargeInboxPagination: Story = {
       await expect(rows).toHaveLength(INBOX_PAGE_SIZE);
       await expect(rows.some((id) => first.includes(id))).toBe(false);
     });
-    await userEvent.click(main.getByRole('button', { name: m.inbox_previous_page(), exact: true }));
+    await userEvent.click(main.getByRole('button', { name: m.inbox_previous_page() }));
     await waitFor(async () => expect(await readRows()).toEqual(first));
   },
 };

@@ -637,6 +637,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
     const href = stateHref(entry.state, locale, controls);
     const title = titleOf(entry, locale);
     const selection = selectionControl(entry, controls);
+    const progress = entryProgress(entry, locale);
     return {
       id: entry.subjectId,
       href: entry.subject ? hrefOf(entry, locale) : '',
@@ -649,10 +650,10 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
       title: title.text,
       ...(title.lang ? { titleLang: title.lang } : {}),
       cover: coverOf(entry),
-      ...(entryProgress(entry, locale) ? { progress: <ProgressRow {...entryProgress(entry, locale)!} /> } : {}),
+      progress: <ProgressRow {...progress} />,
       type: entry.subject?.typeLabel ?? m.library_type_unnamed(),
       status: (
-        <span className="inline-flex items-center gap-1">
+        <span className="inline-flex flex-wrap items-center gap-1 wrap-break-word">
           {!activityVisible ? (
             <>
               <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
@@ -679,10 +680,13 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
         m.library_shelf_no_finish()
       ),
       lastActivity: (
-        <span className="inline-flex items-center gap-1">
+        <span className="flex flex-wrap items-center gap-1">
+          <span className="shrink-0 whitespace-nowrap">
+            <Updated entry={entry} locale={locale} />
+          </span>
           {activityVisible ? controls.readEntry(row) : null}
           <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
-            <Updated entry={entry} locale={locale} />
+            {null}
           </EntryMenu>
         </span>
       ),
