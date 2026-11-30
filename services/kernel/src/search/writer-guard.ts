@@ -2035,17 +2035,28 @@ export function createSearchWriterGuard(options: {
         options.pool,
         async (tx) =>
           (
-            await tx.query<Omit<RelayDispatch, 'source_position'> & { relay_rejected_action: string }>(
-              `SELECT original_id, owner_epoch, writer_token, writer_transaction_id, writer_position::text,
-                  relay_intent, relay_rejected_action FROM search.identity_writer
-           WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3 AND original_id=ANY($4::uuid[])
-             AND closed_job IS NULL AND dispatch_state='dispatched' AND relay_rejected_action IS NOT NULL
-           ORDER BY original_id LIMIT 1`,
+            await tx.query<
+              Omit<RelayDispatch, 'source_position'> & { relay_rejected_action: string; confirmed_siblings: boolean }
+            >(
+              `SELECT r.original_id, r.owner_epoch, r.writer_token, r.writer_transaction_id, r.writer_position::text,
+                  r.relay_intent, r.relay_rejected_action, EXISTS (
+                    SELECT FROM search.identity_writer AS w
+                    WHERE (w.partition_no,w.physical_target,w.incarnation,w.owner_epoch)=
+                          (r.partition_no,r.physical_target,r.incarnation,r.owner_epoch)
+                      AND w.original_id=ANY($4::uuid[]) AND w.dispatch_state='dispatched'
+                      AND w.writer_token IS NOT NULL AND w.relay_receipt IS NOT NULL
+                  ) AS confirmed_siblings
+           FROM search.identity_writer AS r
+           WHERE r.partition_no=$1 AND r.physical_target=$2 AND r.incarnation=$3 AND r.original_id=ANY($4::uuid[])
+             AND r.closed_job IS NULL AND r.dispatch_state='dispatched' AND r.relay_rejected_action IS NOT NULL
+           ORDER BY r.original_id LIMIT 1`,
               [partition, options.index, incarnation, ids],
             )
           ).rows[0],
       );
       if (!row) return;
+      // A second rejection must leave the checkpoint held without stranding a confirmed sibling.
+      if (row.confirmed_siblings) await recoverRelay('confirmed');
       const action = decodeRejectedSubjectRelay(row.relay_rejected_action);
       const receipt = {
         partition,
@@ -2161,7 +2172,8 @@ export function createSearchWriterGuard(options: {
       );
       return true;
     }
-    const recoverVisibleActions = async (includeLegacy: boolean) => {
+    type RecoveryEvidence = 'all' | 'withoutLegacy' | 'confirmed';
+    const recoverVisibleActions = async (evidence: RecoveryEvidence) => {
       const dispatched = await withReadTransaction(options.pool, async (tx) => {
         const owner = await readPartition(tx, partition);
         if (!owner || owner.writeState !== 'active') return [];
@@ -2172,14 +2184,14 @@ export function createSearchWriterGuard(options: {
            WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3 AND owner_epoch=$4
              AND original_id=ANY($5::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND relay_rejected_action IS NULL AND (
-               (relay_receipt IS NULL AND (relay_intent IS NOT NULL OR ($6 AND repair_locator IS NULL)))
+               ($7 AND relay_receipt IS NULL AND (relay_intent IS NOT NULL OR ($6 AND repair_locator IS NULL)))
                OR (relay_receipt IS NOT NULL AND relay_receipt::jsonb->>'op'='index' AND EXISTS (
                  SELECT FROM search.type_collection_rank_build WHERE (partition_no,physical_target,incarnation)=(0,$2,$3)
                    AND phase IN ('backfill','ready')
                ))
              )
            ORDER BY original_id`,
-          [partition, options.index, incarnation, owner.epoch, ids, includeLegacy],
+          [partition, options.index, incarnation, owner.epoch, ids, evidence === 'all', evidence !== 'confirmed'],
         );
         return rows;
       });
@@ -2229,13 +2241,13 @@ export function createSearchWriterGuard(options: {
     };
     const settleRelay = async (
       ownToken: string | null,
-      includeLegacy = true,
+      evidence: RecoveryEvidence = 'all',
       submitted: readonly IndexAction[] = [],
     ) => {
       const ownActions = new Map(submitted.map((action) => [action.id, action]));
       const proven = ownToken
         ? new Map<string, { row: RelayDispatch; retained: string | null; action: IndexAction }>()
-        : await recoverVisibleActions(includeLegacy);
+        : await recoverVisibleActions(evidence);
       // First prove the original allocation is still addressed by the retained write alias.
       await checkAllocation();
       const result = await runCommand(options.pool, commandOptions, async (tx, context) => {
@@ -2347,18 +2359,19 @@ export function createSearchWriterGuard(options: {
       return result.value;
     };
 
-    async function recoverRelay(includeLegacy = true) {
+    async function recoverRelay(evidence: RecoveryEvidence = 'all') {
       try {
-        return await settleRelay(null, includeLegacy);
+        return await settleRelay(null, evidence);
       } catch (error) {
-        if (error instanceof TypeCollectionRankReadbackRequired) return settleRelay(null, includeLegacy);
+        if (error instanceof TypeCollectionRankReadbackRequired) return settleRelay(null, evidence);
         if (
+          evidence === 'confirmed' ||
           !(error instanceof SubjectRelayProofPending) ||
           !error.missingIds?.length ||
           !(await retryReceiptlessIndex(error.missingIds))
         )
           throw error;
-        return settleRelay(null, includeLegacy);
+        return settleRelay(null, evidence);
       }
     }
 
@@ -2397,7 +2410,7 @@ export function createSearchWriterGuard(options: {
       const custody = relayCustody({ partition, deadline: context.deadline }, [original.original_id], target);
       if (original.rejected) await custody.retryRejected();
       try {
-        return await custody.recoverRelay(false);
+        return await custody.recoverRelay('withoutLegacy');
       } catch (error) {
         if (error instanceof SubjectRelayProofPending) return false;
         throw error;
@@ -3112,7 +3125,7 @@ export function createSearchWriterGuard(options: {
             : options.search;
         if (relay) {
           await submit(token, receipt, actions, { transport });
-          await settleRelay(token, true, actions);
+          await settleRelay(token, 'all', actions);
           return;
         }
         await writeIndexActions(transport, options.index, actions, { rejectConflicts: true, writeAlias });

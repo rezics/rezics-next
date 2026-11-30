@@ -796,7 +796,13 @@ function recoverableSubjectRelay(t: Awaited<ReturnType<typeof target>>, search =
   });
 }
 
-test('publication custody settles a confirmed receipt before retrying a lower Subject rejection', async () => {
+test.each(['publication', 'ordinary'] as const)(
+  '%s custody settles a confirmed receipt before retrying a lower Subject rejection',
+  verifySubjectReceiptsBeforeRetry,
+  60_000,
+);
+
+async function verifySubjectReceiptsBeforeRetry(entry: 'publication' | 'ordinary') {
   const {
     t,
     books: [low, high],
@@ -874,13 +880,35 @@ test('publication custody settles a confirmed receipt before retrying a lower Su
   ]);
   expect(await checkpoint(t)).toBe(previous);
 
-  const recovery = guard({
-    ...f.search,
-    async bulk() {
-      throw new Error('Receipt-only recovery must not submit a bulk');
-    },
-  });
-  expect(await recovery.recoverRelayDispatch?.(t.partition, [low.id, high.id], readContext())).toBe(true);
+  if (entry === 'publication') {
+    const recovery = guard({
+      ...f.search,
+      async bulk() {
+        throw new Error('Receipt-only recovery must not submit a bulk');
+      },
+    });
+    expect(await recovery.recoverRelayDispatch?.(t.partition, [low.id, high.id], readContext())).toBe(true);
+  } else {
+    let retries = 0;
+    const recovering = guard({
+      ...f.search,
+      async bulk(lines) {
+        retries++;
+        expect(lines).toHaveLength(2);
+        expect(lines[0]).toMatchObject({ index: { _id: low.id } });
+        const [, confirmed] = await read();
+        expect(confirmed).toMatchObject({
+          dispatch_state: 'settled',
+          writer_token: null,
+          source_position: receipt.version,
+        });
+        expect(await checkpoint(t)).toBe(previous);
+        throw rejected;
+      },
+    });
+    await expect(recovering.write(t.partition, [low.id, high.id], 0n)).rejects.toBe(rejected);
+    expect(retries).toBe(1);
+  }
   const [lowAfter, highAfter] = await read();
   expect(lowAfter).toEqual(lowBefore);
   expect(highAfter).toMatchObject({
@@ -893,7 +921,7 @@ test('publication custody settles a confirmed receipt before retrying a lower Su
   });
   expect(highAfter!.visible_transaction_id).toBe(highAfter!.settled_transaction_id);
   expect(await checkpoint(t)).toBe(previous);
-}, 60_000);
+}
 
 test('a rejected Subject replay leaves a late original eligible for exact settlement', async () => {
   const t = await target();
