@@ -445,11 +445,7 @@ test('Home uses actual FeedResults action slots, retains Continue and never inve
   });
   expect(button(m.report_action())).toBeNull();
   const trigger = button(m.report_more());
-  expect(trigger).not.toBeNull();
-  await act(async () => {
-    trigger!.dispatchEvent(new browser.MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }));
-    trigger!.dispatchEvent(new browser.MouseEvent('mouseup', { button: 0, bubbles: true, cancelable: true }));
-  });
+  await click(trigger);
   expect(trigger?.getAttribute('aria-expanded')).toBe('true');
   const menu = () => [...browser.document.querySelectorAll('[role="menuitem"]')];
   for (let attempt = 0; attempt < 100 && !menu().length; attempt++) {
