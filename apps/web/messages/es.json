@@ -10932,6 +10932,8 @@
   "settings_conflict_text": "Tu elección no se guardó. Recarga para ver la configuración actual y vuelve a elegir.",
   "settings_conflict_title": "Tu configuración cambió en otro lugar",
   "settings_display_heading": "Pantalla",
+  "settings_profile_visitor_preview": "Vista previa sin iniciar sesión",
+  "settings_profile_visitor_preview_description": "Esta es la vista general del perfil publicado que ven las personas que no han iniciado sesión.",
   "settings_search_heading": "Búsqueda",
   "settings_display_text": "El idioma y la apariencia se aplican en este navegador. Cambiar la apariencia vuelve a cargar la página.",
   "settings_drafts_leave_description": "Se descartarán tus borradores locales de lectura y de perfil y las imágenes seleccionadas. Las subidas o los cambios ya enviados aún pueden terminar.",

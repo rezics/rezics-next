@@ -11111,6 +11111,8 @@
   "settings_conflict_text": "Your choice was not saved. Reload to see the current settings, then choose again.",
   "settings_conflict_title": "Your settings changed elsewhere",
   "settings_display_heading": "Display",
+  "settings_profile_visitor_preview": "Preview as signed out",
+  "settings_profile_visitor_preview_description": "This is the published profile overview visible to signed-out visitors.",
   "settings_search_heading": "Search",
   "settings_display_text": "Language and appearance apply in this browser. Changing appearance reloads this page.",
   "settings_drafts_leave_description": "Your local reading and profile drafts and image selections will be discarded. Uploads or changes already sent may still finish.",

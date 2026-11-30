@@ -17,6 +17,7 @@ import type * as ProfilePresentation from '../../settings/ports/profile-editor-v
 import { usePreferenceRetry } from '../../settings/ports/profile-editor';
 import { useSettingsAmbient } from '../../settings/adapters/ambient-view.tsx';
 import type { AccountProfileRuntime, ProfileSessionObservation } from './ports';
+import { VisitorProfilePreview } from '../public-profile/reader-presentation/visitor-preview';
 import { AccountProfileEditor } from './editor';
 import { profilePageReadError, type ProfilePage } from './data';
 
@@ -205,6 +206,9 @@ export function AccountProfileView({
     <>
       <header className="space-y-2">
         <h2 className="text-lg font-semibold">{page.profile.displayName || m.managed_unnamed()}</h2>
+        {page.viewerId === accountId && state.readAuthority === 'allowed' && page.publishedHandle ? (
+          <VisitorProfilePreview key={page.publishedHandle} accountId={accountId} handle={page.publishedHandle} />
+        ) : null}
       </header>
       <ProfileCard editor={editor} />
       <PublicViewsCard editor={editor} />
