@@ -104,24 +104,31 @@ export function createPublicationSubjectCandidateEffect(pool: Pool): Effect {
         return;
       }
 
-      const { subjectId, realmId } = decision;
-      await runCommand(
-        pool,
-        { partition: partitionOf(subjectRoute), basis: COMMUNITY_PLATFORM_BASIS, deadline },
-        async (tx) => {
-          if (!(await insertPublicationSubjectCandidate(tx, subjectRoute, subjectId, realmId))) return noEffect(null);
-          return {
-            value: null,
-            events: [
-              {
-                type: 'com.rezics.community.publication-subject-candidate.projected.v1',
-                subject: subjectId,
-                data: { subjectId },
-              },
-            ],
-          };
-        },
-      );
+      await projectPublicationSubjectCandidate(pool, decision.subjectId, decision.realmId, deadline);
     },
   };
+}
+
+/** Apply the private inverse key after the Realm owner has established the original slot. */
+export async function projectPublicationSubjectCandidate(
+  pool: Pool,
+  subjectId: string,
+  realmId: string,
+  deadline: number,
+): Promise<void> {
+  const route = routeOf(subjectId);
+  if (route === null || routeOf(realmId) === null) throw new TypeError('Invalid publication candidate key');
+  await runCommand(pool, { partition: partitionOf(route), basis: COMMUNITY_PLATFORM_BASIS, deadline }, async (tx) => {
+    if (!(await insertPublicationSubjectCandidate(tx, route, subjectId, realmId))) return noEffect(null);
+    return {
+      value: null,
+      events: [
+        {
+          type: 'com.rezics.community.publication-subject-candidate.projected.v1',
+          subject: subjectId,
+          data: { subjectId },
+        },
+      ],
+    };
+  });
 }
