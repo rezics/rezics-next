@@ -134,6 +134,15 @@ export declare function createNativeLibrarySourceCustody(options: {
     clock?: KernelClock;
 }): NativeLibrarySourceCustody;
 export declare function createNativeLibrarySourceCustodyWithWork(pool: Pool, work: NativeCollectionWork): NativeLibrarySourceCustody;
+/** The canonical producer can replay its uncheckpointed first page of the installed logical Everything. */
+export declare function captureCanonicalEverythingFirstPage(pool: Pool, input: NativeSourceCaptureWork & {
+    identity: NativeSourceIdentity;
+}): Promise<Unavailable | {
+    status: 'pending';
+    frontier: NativeSourceFrontier;
+    rows: readonly NativeSourceDependency[];
+    work: WorkReceipt;
+}>;
 /** Exact native lookup plus closed retirement operation; both share one receipt and deadline. */
 export declare function retireNativeCollectionCapturePage(client: CommandTransaction, input: {
     accountId: string;
