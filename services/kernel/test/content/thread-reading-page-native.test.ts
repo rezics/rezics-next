@@ -182,15 +182,16 @@ test('mounted withheld and erased replies disclose no protected body, identity o
 test('an off-page parent point read loses disclosure after takedown without hiding its child', async () => {
   const thread = await f.thread();
   const parent = await f.post(thread.id, 'Earlier parent writing');
-  for (let i = 0; i < 19; i++) await f.post(thread.id, `Unrelated reply ${i}`);
   const child = await f.post(thread.id, 'Later child writing', parent.id);
-  const first = await f.page(thread.id);
+  const replies = `/v1/threads/${thread.id}/posts?limit=2`;
+  const first = await f.call('GET', replies);
   expect(first.response.status, first.text).toBe(200);
-  const cursor = first.value.replies.next;
+  expect(first.value.posts).toMatchObject([{ id: thread.firstPost.id }, { id: parent.id }]);
+  const cursor = first.value.next;
   expect(cursor).toEqual(expect.any(String));
-  const continuation = await f.page(thread.id, undefined, cursor);
+  const continuation = await f.call('GET', `${replies}&cursor=${encodeURIComponent(cursor)}`);
   expect(continuation.response.status, continuation.text).toBe(200);
-  expect(continuation.value.replies.items).toMatchObject([{ id: child.id, parentId: parent.id }]);
+  expect(continuation.value.posts).toMatchObject([{ id: child.id, parentId: parent.id }]);
   const path = `/v1/posts/${parent.id}`;
   const disclosed = await f.call('GET', path);
   expect(disclosed.response.status, disclosed.text).toBe(200);
