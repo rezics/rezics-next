@@ -147,7 +147,7 @@ function documentHas(value: unknown, needle: string): boolean {
 
 nativeBeforeAll(lifecycle, 900_000, async () => {
   originalImage = await readFile(resolve(import.meta.dir, '../../public/cards/default.png'));
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, bundledClient: true });
   auth = await startAuthStack(stack);
   board = await createPublishAttachmentWorkBoard(stack);
 });
