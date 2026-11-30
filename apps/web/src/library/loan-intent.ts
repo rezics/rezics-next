@@ -9,7 +9,8 @@ export type LoansOrigin = {
 export type LoanCommand =
   | { operation: 'create'; input: LoanWrite }
   | { operation: 'extend'; input: { loanId: string; revision: number; dueOn: string } }
-  | { operation: 'return'; input: { loanId: string; revision: number; returnedOn: string } };
+  | { operation: 'return'; input: { loanId: string; revision: number; returnedOn: string } }
+  | { operation: 'void'; input: { loanId: string; revision: number } };
 export type LoanIntent = LoanCommand & { idempotencyKey: string };
 export type LoanDispatch = (
   intent: LoanIntent,
@@ -138,10 +139,11 @@ export class LoanCommandIntent {
 }
 
 export const dispatchLoan: LoanDispatch = async (intent, headers, current) => {
-  const { createLoan, updateLoanDue, completeLoan } = await import('./loans-actions');
+  const { createLoan, updateLoanDue, completeLoan, voidRecordedLoan } = await import('./loans-actions');
   if (!current()) return null;
   const data = { ...intent.input, idempotencyKey: intent.idempotencyKey };
   if (intent.operation === 'create') return createLoan({ data, headers });
   if (intent.operation === 'extend') return updateLoanDue({ data, headers });
+  if (intent.operation === 'void') return voidRecordedLoan({ data, headers });
   return completeLoan({ data, headers });
 };

@@ -10,7 +10,7 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { CopiesPage, type CopiesOrigin } from './copies-page';
 import { CopiesAddressRecovery } from './copies-address-recovery';
-import type { CopiesQuery } from './copies-query';
+import { copiesLocationSearch, matchesCopiesLocation, type CopiesQuery } from './copies-query';
 import { useManagementCurrentOrigin } from './management-current-origin';
 import { useCopiesWindows } from './copies-windows/use-copies-windows';
 import {
@@ -40,7 +40,10 @@ function matches(value: CopiesCurrentRead | undefined, subject: string, address:
     value.page.subjectId === address.subjectId &&
     (value.page.kind ?? null) === address.kind &&
     (value.page.status ?? null) === address.status &&
+    value.page.location === address.location &&
+    value.page.locationState === address.locationState &&
     (value.page.requestedCursor ?? null) === address.cursor &&
+    value.page.copies.every((copy) => matchesCopiesLocation(copy.location, address)) &&
     (!address.subjectId || value.page.copies.every((copy) => !copy.subject || copy.subject.id === address.subjectId))
   );
 }
@@ -146,6 +149,7 @@ function CurrentCopiesRead({
     subjectId: address.subjectId ?? undefined,
     kind: address.kind ?? undefined,
     status: address.status ?? undefined,
+    ...copiesLocationSearch(address),
     cursor: address.cursor ?? undefined,
   };
   const queryKey = useMemo(() => ['copies-current', subject, address, lifetime] as const, [subject, address, lifetime]);

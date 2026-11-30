@@ -128,7 +128,7 @@ test('native test admission captures the original initial attempt once and remov
   const pool = createReceiptTestPool(db.url);
   const reconnect = createReceiptTestPool(db.url);
   try {
-    await pool.query(await Bun.file(new URL('./support/work-subscription-store.sql', import.meta.url)).text());
+    await pool.query(await Bun.file(new URL('./support/work-subscription-store.sql.txt', import.meta.url)).text());
     for (const id of [buyerAccountId, routePeer])
       await pool.query(
         "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$2)",
@@ -282,6 +282,7 @@ test('native renewal reserves once and preserves the original paid and consent e
     expect((await reserveRenewal(pool, 'wrong-consent', changedConsent)).value).toBeNull();
 
     const [first, retry] = await Promise.all([reserveRenewal(pool, 'reserve'), reserveRenewal(reconnect, 'reserve')]);
+    if (first.value === null) throw new Error('Expected the original renewal reservation');
     expect([first.replayed, retry.replayed].sort()).toEqual([false, true]);
     expect(retry.transactionId).toBe(first.transactionId);
     expect(retry.value).toEqual(first.value);

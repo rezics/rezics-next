@@ -1,12 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Loan } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { CalendarDayField } from './calendar-day-field';
 import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { LoanFacts, loanFailure } from './loan-reading';
+import { loanVoidCopy } from './loans-void-copy';
 
 export type LoanCopyOperand = { id: string; revision: number };
 
@@ -96,12 +98,16 @@ export function LoanControls({
     if (state.phase === 'refused') machine.correct();
     setOperation(null);
   };
+  const voidCopy = loanVoidCopy(getLocale());
+  const canVoid = loan && loan.state !== 'returned' && loan.state !== 'voided' && loan.actions.void?.allowed === true;
   const label =
     operation === 'create'
       ? m.library_loans_create()
       : operation === 'extend'
         ? m.library_loans_extend()
-        : m.library_loans_return();
+        : operation === 'void'
+          ? voidCopy.voidLoan
+          : m.library_loans_return();
   const canEdit = state.phase === 'idle' && !disabled;
 
   if (state.phase === 'saved')
@@ -163,9 +169,24 @@ export function LoanControls({
               {m.library_loans_return()}
             </Button>
           ) : null}
-          {loan && !loan.actions.extend.allowed && !loan.actions.return.allowed ? (
+          {canVoid ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-7 max-w-full whitespace-normal"
+              disabled={disabled || !originating.isCurrent('copy.update')}
+              onClick={(event) => choose('void', event.currentTarget)}
+            >
+              {voidCopy.voidLoan}
+            </Button>
+          ) : null}
+          {loan && !loan.actions.extend.allowed && !loan.actions.return.allowed && !canVoid ? (
             <p className="text-sm text-muted-foreground">
-              {loan.state === 'returned' ? m.library_loans_returned() : m.library_loans_copy_unavailable_action()}
+              {loan.state === 'voided'
+                ? voidCopy.voided
+                : loan.state === 'returned'
+                  ? m.library_loans_returned()
+                  : m.library_loans_copy_unavailable_action()}
             </p>
           ) : null}
         </div>
@@ -193,6 +214,8 @@ export function LoanControls({
               void machine.start({ operation, input: { loanId: loan.id, revision: loan.revision, dueOn: day } });
             else if (operation === 'return' && loan)
               void machine.start({ operation, input: { loanId: loan.id, revision: loan.revision, returnedOn: day } });
+            else if (operation === 'void' && canVoid)
+              void machine.start({ operation, input: { loanId: loan.id, revision: loan.revision } });
           }}
         >
           <h4
@@ -250,6 +273,8 @@ export function LoanControls({
                 />
               </div>
             </>
+          ) : operation === 'void' ? (
+            <p className="text-sm text-muted-foreground">{voidCopy.explanation}</p>
           ) : loan ? (
             <CalendarDayField
               id={`${id}-day`}
@@ -307,8 +332,17 @@ export function LoanControls({
           ) : null}
           <div className="flex flex-wrap gap-3">
             {state.phase === 'idle' ? (
-              <Button type="submit" className="h-auto min-h-7 max-w-full whitespace-normal" disabled={disabled}>
-                {operation === 'create' ? m.library_loans_submit() : label}
+              <Button
+                type="submit"
+                variant={operation === 'void' ? 'destructive' : 'default'}
+                className="h-auto min-h-7 max-w-full whitespace-normal"
+                disabled={disabled || (operation === 'void' && !canVoid)}
+              >
+                {operation === 'create'
+                  ? m.library_loans_submit()
+                  : operation === 'void'
+                    ? voidCopy.confirmVoid
+                    : label}
               </Button>
             ) : null}
             {!locked ? (

@@ -3,7 +3,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { savedQueryDirectoryReturn } from '../../library/saved-query-results';
 import { realmCatalogueReturnHref } from '../../search/realm-catalogue-handoff';
 import { isView } from '@rezics/composition';
-import { copiesSubjectId } from '../../library/copies-query';
+import { copiesAddress } from '../../library/copies-query';
 import { zoneVisitReturn as parseZoneVisitReturn } from '../../zones/visit';
 import { releaseVisitReturn as parseReleaseVisitReturn } from '../catalogue/release-fidelity/navigation';
 import { creditReturn as parseCreditReturn } from '../catalogue/credit-inspection/navigation';
@@ -848,12 +848,13 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       return;
     if (copiesPath) {
       const keys = [...url.searchParams.keys()];
+      const address = copiesAddress(Object.fromEntries(url.searchParams), copiesPath[1]!);
       if (
         url.hash ||
         new Set(keys).size !== keys.length ||
-        keys.some((key) => key !== 'subjectId' && key !== 'cursor') ||
-        (url.searchParams.has('subjectId') && !copiesSubjectId(url.searchParams.get('subjectId'))) ||
-        (url.searchParams.get('cursor')?.length ?? 0) > 2048
+        keys.some((key) => !['subjectId', 'kind', 'status', 'cursor'].includes(key)) ||
+        (url.searchParams.has('subjectId') && address.subjectId === null) ||
+        address.issue
       )
         return;
       return `${url.pathname}${url.search}`;

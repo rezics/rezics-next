@@ -24,7 +24,15 @@ export const MAX_COPY_FILTER_OPTIONS_BYTES = 65_536;
 export const COPY_DEFAULT_LIMIT = 20;
 export const COPY_MAX_LIMIT = 100;
 
-export type CopyPageOptions = { cursor?: string; limit?: number; subjectId?: string; kind?: string; status?: string };
+export type CopyPageOptions = {
+  cursor?: string;
+  limit?: number;
+  subjectId?: string;
+  kind?: string;
+  status?: string;
+  /** Omitted selects any location. Null selects only copies with no saved location. */
+  location?: string | null;
+};
 export type CopyFields = {
   status: string;
   location: string | null;

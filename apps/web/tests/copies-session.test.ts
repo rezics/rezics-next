@@ -2,9 +2,6 @@ import { expect, mock, spyOn, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
 import type { SessionEnv } from '../src/session/client';
 import { newCsrfToken } from '../src/session/csrf';
-import { prepareSession, viewerCredential } from '../src/session/request';
-import { copyStatusChange, loadCopyDetail } from '../src/library/copies-read';
-import { isPlatformClosedError, PlatformClosedError } from '../src/kernel/platform-closed';
 import type { KernelClient } from '@rezics/client';
 import type { NativeCopy, NativeCopyPresentation } from '../src/library/copies-server';
 import type { Release } from '../src/subject/definitions';
@@ -29,6 +26,9 @@ const presentation = {
   statusLabel: 'Original shelf label',
   statusLabelLanguage: 'en',
   statusEditing: { state: 'supported', statuses: [{ id: 'loan', label: 'On loan', labelLanguage: 'en' }] },
+  mediaCondition: { state: 'not_recorded' },
+  packagingCondition: { state: 'not_recorded' },
+  conditionEditing: { state: 'unavailable', currentness: 'unavailable', reason: 'current_source_unavailable' },
 } satisfies NativeCopyPresentation;
 const release = {
   types: { Book: { library: { profileId: 'books' } } },
@@ -85,12 +85,19 @@ const env = {
 };
 const sessionEnv = env as unknown as Partial<SessionEnv>;
 mock.module('cloudflare:workers', () => ({ env }));
-mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  createIsomorphicFn: () => ({
+    server: (handler: (...args: never[]) => unknown) => ({ client: () => handler }),
+  }),
+}));
 mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => currentRequest,
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
 }));
+const definitions = await import('../src/subject/definitions');
 mock.module('../src/subject/definitions', () => ({
+  ...definitions,
   nameSubjectTypes: async () => {
     counts.types++;
   },
@@ -101,6 +108,9 @@ mock.module('../src/subject/definitions', () => ({
 }));
 const { readCopiesCurrent, readCopiesPage, readCopyDetail, readCopySubject, updateCopy } =
   await import('../src/library/copies-actions');
+const { prepareSession, viewerCredential } = await import('../src/session/request');
+const { copyStatusChange, loadCopyDetail } = await import('../src/library/copies-read');
+const { isPlatformClosedError, PlatformClosedError } = await import('../src/kernel/platform-closed');
 
 function reset(): void {
   currentRequest = request();
@@ -124,6 +134,8 @@ test('actual refused preparation conceals cached list/detail credentials and sto
     expect(await readCopiesPage({ data: { subjectId } })).toEqual({
       signedIn: false,
       subjectId,
+      kind: null,
+      status: null,
       copies: [],
       next: null,
       addKey: expect.any(String),
@@ -135,7 +147,7 @@ test('actual refused preparation conceals cached list/detail credentials and sto
 
     preparation = 'unavailable';
     await expect(readCopiesPage({ data: { subjectId } })).rejects.toMatchObject({
-      problem: { status: 502, code: 'dependency_unavailable' },
+      problem: { status: 502, code: 'session_unavailable' },
     });
     expect(await readCopyDetail({ data: { id: copyId } })).toEqual({ ok: false, reason: 'unavailable' });
     expect(await readCopySubject({ data: subjectId })).toEqual({ state: 'unavailable' });
@@ -148,7 +160,7 @@ test('actual refused preparation conceals cached list/detail credentials and sto
     await expect(updateCopy({ data: edit })).rejects.toMatchObject({ problem: { status: 403, code: 'forbidden' } });
     preparation = 'unavailable';
     await expect(updateCopy({ data: edit })).rejects.toMatchObject({
-      problem: { status: 502, code: 'dependency_unavailable' },
+      problem: { status: 502, code: 'session_unavailable' },
     });
     preparation = 'active';
     currentRequest.headers.set('origin', 'https://another-site.test');
@@ -344,6 +356,49 @@ test('the composed bounded list shares one preparation, native private reads kee
         .every((call) => call.cache === 'no-store' && call.redirect === 'manual'),
     ).toBe(true);
     expect(counts.credential).toBe(2);
+    expect(responseHeaders.get('cache-control')).toBe('private, no-store');
+  } finally {
+    transport.mockRestore();
+  }
+});
+
+test('the private location list keeps exact selectors through cursor restart and admits a sparse continuation', async () => {
+  reset();
+  const location = ' 棚+0%\r\ne\u0301 ';
+  const queries: Record<string, string>[] = [];
+  const transport = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const call = new Request(input, init);
+    const url = new URL(call.url);
+    expect(url.pathname).toBe('/v1/copies');
+    expect(call.headers.get('authorization')).toBe('Bearer current-viewer');
+    queries.push(Object.fromEntries(url.searchParams));
+    if (url.searchParams.has('cursor')) return Response.json({ code: 'stale_cursor' }, { status: 409 });
+    if (url.searchParams.get('locationState') === 'unassigned')
+      return Response.json({ copies: [{ ...native, location: '' }], next: 'wrong-window' });
+    return Response.json({ copies: [], next: 'sparse-next' });
+  });
+  try {
+    const exact = await readCopiesCurrent({ data: { location, kind: 'print', status: 'shelf', cursor: 'old' } });
+    expect(exact).toMatchObject({
+      sessionSubject: 'owner',
+      requested: { location, kind: 'print', status: 'shelf', cursor: 'old' },
+      page: { location, cursorRestarted: true, copies: [], next: 'sparse-next' },
+    });
+    const blank = await readCopiesCurrent({ data: { location: '' } });
+    expect(blank.page).toMatchObject({ location: '', next: 'sparse-next' });
+    const unassigned = await readCopiesCurrent({ data: { locationState: 'unassigned' } });
+    expect(unassigned.page).toMatchObject({
+      locationState: 'unassigned',
+      inventoryState: 'unavailable',
+      copies: [],
+      next: null,
+    });
+    expect(queries).toEqual([
+      { view: 'FULL', limit: '100', location, kind: 'print', status: 'shelf', cursor: 'old' },
+      { view: 'FULL', limit: '100', location, kind: 'print', status: 'shelf' },
+      { view: 'FULL', limit: '100', location: '' },
+      { view: 'FULL', limit: '100', locationState: 'unassigned' },
+    ]);
     expect(responseHeaders.get('cache-control')).toBe('private, no-store');
   } finally {
     transport.mockRestore();

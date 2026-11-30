@@ -42,6 +42,7 @@ export type CopyInventoryOperationInput = Readonly<{
   subjectId: string | null;
   kind: string | null;
   status: string | null;
+  location?: string | null;
   cursor: string | null;
 }>;
 

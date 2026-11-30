@@ -4,12 +4,13 @@ import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
-import { loansAddress, type LoansAddress } from './loans-query';
+import { loansAddress, loansReadQuery, type LoansAddress } from './loans-query';
 import {
   extendLoan,
   loadLoansPage,
   returnLoan,
   submitLoan,
+  voidLoan,
   type LoansPageData,
   type LoanWriteResult,
 } from './loans-read';
@@ -19,6 +20,7 @@ export type LoansCurrentRead = { sessionSubject: string | null; requested: Loans
 async function loansPageBody(input: unknown): Promise<LoansCurrentRead> {
   const request = getRequest();
   const requested = loansAddress(input, requestLocale(request) ?? 'en');
+  const { cursor, ...filters } = loansReadQuery(requested);
   if (requested.issue) {
     const refused = await prepareSession(request, env as Partial<SessionEnv>);
     return {
@@ -26,7 +28,7 @@ async function loansPageBody(input: unknown): Promise<LoansCurrentRead> {
       requested,
       page: {
         signedIn: !!sessionSubject(request),
-        filter: requested.filter,
+        ...filters,
         requestedCursor: requested.cursor,
         boundary: null,
         items: [],
@@ -35,8 +37,8 @@ async function loansPageBody(input: unknown): Promise<LoansCurrentRead> {
     };
   }
   const page = await loadLoansPage(kernelClient(requested.locale), request, env as Partial<SessionEnv>, {
-    filter: requested.filter,
-    ...(requested.cursor ? { cursor: requested.cursor } : {}),
+    ...filters,
+    ...(cursor ? { cursor } : {}),
   });
   const subject = sessionSubject(request);
   const credential = viewerCredential(request);
@@ -79,6 +81,13 @@ export const completeLoan = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<LoanWriteResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     return returnLoan(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+  });
+
+export const voidRecordedLoan = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<LoanWriteResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    return voidLoan(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
 
 export type OpenCopyLoanOutcome =

@@ -50,6 +50,7 @@ type CopyFilteredPageInput = CopyPageInput & {
     subject_id?: string;
     kind?: string;
     status?: string;
+    location?: string;
 };
 type CopyPageResult = Awaited<ReturnType<typeof copyPage.run>>;
 type CopyPagePlan = Readonly<{
@@ -58,7 +59,7 @@ type CopyPagePlan = Readonly<{
     run(client: Parameters<typeof copyPage.run>[0]): Promise<CopyPageResult>;
 }>;
 /** Select the same closed SQL branch as EntryStore.pageCopies and retain its raw key frontier. */
-export declare function copyPageStatementPlan(input: CopyPageInput, subjectId: string | null, kind: string | null, status: string | null): CopyPagePlan;
+export declare function copyPageStatementPlan(input: CopyPageInput, subjectId: string | null, kind: string | null, status: string | null, location?: string | null): CopyPagePlan;
 type InventoryOptionsInput = {
     route: number;
     account_id: string;

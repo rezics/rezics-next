@@ -70,3 +70,22 @@ test('Previous, First and exact Retry traverse three windows without consuming f
   expect(state.current).toBeNull();
   expect(state.predecessors).toEqual([]);
 });
+
+test('a sparse shelf page permits More and a different shelf retires window history', () => {
+  const location = 'Exact shelf';
+  const first = copiesAddress({ location, kind: 'print' }, 'en');
+  const initial = admitCopiesWindowRead(createCopiesWindows(first, 'r0', 1), first, 'r0', 1, {
+    ...page,
+    location,
+    next: 'sparse-next',
+  }).state;
+  const second = copiesAddress({ location, kind: 'print', cursor: 'sparse-next' }, 'en');
+  const moving = stageCopiesWindowMove(initial, first, 'more', 'sparse-next', false);
+  const next = admit(reconcileCopiesWindows(moving, second, 'r1', 1, true), second, 'r1');
+  expect(next.current).toBe('sparse-next');
+  expect(next.predecessors).toEqual([null]);
+  const unassigned = copiesAddress({ locationState: 'unassigned', kind: 'print' }, 'en');
+  const changed = reconcileCopiesWindows(next, unassigned, 'r2', 1, true);
+  expect(changed.current).toBeUndefined();
+  expect(changed.predecessors).toEqual([]);
+});
