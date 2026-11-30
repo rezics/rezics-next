@@ -52,6 +52,7 @@ import { assertTransactionBound, CheckoutMismatchError, MovementIntegrityError }
 import { interpretedTransactions } from './money-observation.ts';
 import { MAX_ORDER_TRANSACTIONS } from './model.ts';
 import { decodeWorkBuyoutTerms } from './work-buyout.ts';
+import creditFunded from './work-upgrade-credit-funded.sql';
 
 type Client = Pick<PoolClient, 'query'>;
 // All projections normalize PostgreSQL scalars explicitly, so the minimal pg interface
@@ -523,6 +524,63 @@ export type AppliedCheckoutDecision =
       newTransactions: StripeTransaction[];
     };
 
+async function grantOrderEntitlement(
+  client: Client,
+  route: number,
+  order: Order,
+  context: WriteContext & { newEntitlementId: string },
+): Promise<Entitlement> {
+  return asEntitlement(
+    required(
+      await entitlementInsert.run(queryClient(client), {
+        route,
+        id: context.newEntitlementId,
+        account_id: order.buyerAccountId,
+        order_id: order.id,
+        offer_id: order.offerId,
+        target_subject_id: order.targetSubjectId,
+        content_edition: encodeCapturedContentEdition(order.contentEdition) ?? '',
+        content_post: encodeCapturedContentPost(order.contentPost) ?? '',
+        work_buyout: order.workBuyout ? JSON.stringify(order.workBuyout) : '',
+        ...write(context),
+      }),
+    ),
+  );
+}
+
+/** Apply native credit fulfilment inside the original order and source-reservation transaction. */
+export async function fulfilCreditFundedWorkOrder(
+  client: Client,
+  order: Order,
+  binding: string,
+  context: WriteContext & { newEntitlementId: string },
+): Promise<{ order: Order; entitlement: Entitlement } | null> {
+  const route = routeOf(order.buyerAccountId);
+  if (
+    route === null ||
+    routeOf(order.id) !== route ||
+    routeOf(context.newEntitlementId) !== route ||
+    !order.workBuyout ||
+    !(await canActivateBenefit(client, order))
+  )
+    return null;
+  const row = await creditFunded.run(queryClient(client), {
+    route,
+    order_id: order.id,
+    buyer_account_id: order.buyerAccountId,
+    creator_account_id: order.creatorAccountId,
+    offer_id: order.offerId,
+    offer_revision: order.offerRevision,
+    work_id: order.workBuyout.workId,
+    work_buyout: JSON.stringify(order.workBuyout),
+    transaction_id: context.transactionId,
+    binding,
+  });
+  if (!row) return null;
+  const completed: Order = { ...order, settlement: 'paid', revision: row.revision };
+  return { order: completed, entitlement: await grantOrderEntitlement(client, route, completed, context) };
+}
+
 /** The caller owns the transaction. Lock the order before checking either expected revision,
  * so a competing decision either completes first or observes a stale revision before any write.
  * The unique fulfilment index also protects against an incorrect second grant.
@@ -598,22 +656,7 @@ export async function applyCheckoutDecision(
   }
   let entitlement = currentEntitlement ? asEntitlement(currentEntitlement) : null;
   if (action.kind === 'grant') {
-    entitlement = asEntitlement(
-      required(
-        await entitlementInsert.run(queryClient(client), {
-          route,
-          id: context.newEntitlementId,
-          account_id: order.buyerAccountId,
-          order_id: order.id,
-          offer_id: order.offerId,
-          target_subject_id: order.targetSubjectId,
-          content_edition: encodeCapturedContentEdition(order.contentEdition) ?? '',
-          content_post: encodeCapturedContentPost(order.contentPost) ?? '',
-          work_buyout: order.workBuyout ? JSON.stringify(order.workBuyout) : '',
-          ...write(context),
-        }),
-      ),
-    );
+    entitlement = await grantOrderEntitlement(client, route, order, context);
   } else if (action.kind !== 'none') {
     const previous = required(entitlement);
     entitlement = asEntitlement(

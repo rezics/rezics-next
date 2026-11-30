@@ -334,6 +334,32 @@ $$;
 
 
 --
+-- Name: guard_work_credit_funded(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.guard_work_credit_funded() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.work_credit_funded_binding IS NOT NULL THEN
+      RAISE EXCEPTION 'Initial order cannot supply a credit-funded Work receipt' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.work_credit_funded_binding IS DISTINCT FROM OLD.work_credit_funded_binding
+     AND (
+       OLD.work_credit_funded_binding IS NOT NULL OR OLD.settlement <> 'pending' OR OLD.revision <> 1
+       OR NEW.revision <> 2 OR NEW.transaction_id IS DISTINCT FROM OLD.transaction_id
+     ) THEN
+    RAISE EXCEPTION 'Credit-funded Work receipt requires original order creation and is immutable' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_work_programme_assignment(); Type: FUNCTION; Schema: commerce; Owner: -
 --
 
@@ -1024,6 +1050,7 @@ CREATE TABLE commerce.purchase_order (
     work_buyout jsonb,
     first_paid_at timestamp with time zone,
     first_paid_transaction_id uuid,
+    work_credit_funded_binding text,
     CONSTRAINT order_native_benefit_exclusive CHECK (((content_post IS NULL) OR (content_edition IS NULL))),
     CONSTRAINT order_post_creator CHECK (((content_post IS NULL) OR ((content_post ->> 'creatorAccountId'::text) = (creator_account_id)::text))),
     CONSTRAINT order_post_subject CHECK (((content_post IS NULL) OR ((content_post ->> 'targetSubjectId'::text) = (target_subject_id)::text))),
@@ -1052,7 +1079,8 @@ CREATE TABLE commerce.purchase_order (
     CONSTRAINT purchase_order_tax_code_check CHECK ((tax_code ~ '^txcd_[0-9]{8}$'::text)),
     CONSTRAINT purchase_order_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200))),
     CONSTRAINT purchase_order_unit_amount_minor_check CHECK (((unit_amount_minor >= 1) AND (unit_amount_minor <= 99999999))),
-    CONSTRAINT purchase_order_work_buyout_check CHECK (((work_buyout IS NULL) OR commerce.valid_work_buyout(work_buyout)))
+    CONSTRAINT purchase_order_work_buyout_check CHECK (((work_buyout IS NULL) OR commerce.valid_work_buyout(work_buyout))),
+    CONSTRAINT purchase_order_work_credit_funded_check CHECK (((work_credit_funded_binding IS NULL) OR ((work_credit_funded_binding ~ '^[a-f0-9]{64}$'::text) AND (work_buyout IS NOT NULL) AND (settlement = 'paid'::text) AND (acquisition_release IS NULL) AND (checkout_session_id IS NULL) AND (payment_intent_id IS NULL) AND (amount_tax_minor IS NULL) AND (observed_at IS NULL))))
 );
 
 
@@ -1820,6 +1848,13 @@ CREATE TRIGGER order_transaction_guard BEFORE DELETE OR UPDATE ON commerce.order
 --
 
 CREATE TRIGGER order_work_buyout_guard BEFORE UPDATE ON commerce.purchase_order FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_buyout();
+
+
+--
+-- Name: purchase_order order_work_credit_funded_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER order_work_credit_funded_guard BEFORE INSERT OR UPDATE OF work_credit_funded_binding ON commerce.purchase_order FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_credit_funded();
 
 
 --
