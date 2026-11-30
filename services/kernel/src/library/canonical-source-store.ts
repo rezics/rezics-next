@@ -707,7 +707,7 @@ export async function readCanonicalSourceState(pool: Pool, input: CanonicalCall)
 }
 export async function seekCanonicalSourceGroup(
   pool: Pool,
-  input: CanonicalBoundCall & { generation: string; afterSubjectId: string | null },
+  input: CanonicalBoundCall & { generation: string; afterSubjectId: string | null; detectEnd?: true },
 ): Promise<CanonicalCandidateSeek> {
   input = bindSemanticObservations(input);
   const l = ledger(input);
@@ -718,8 +718,10 @@ export async function seekCanonicalSourceGroup(
     const generation = await readGeneration(pool, input, input.generation, l);
     if (!generation || generation.state !== 'complete' || !same(generation.basis, input.basis))
       return notReady(l, 'unbuilt');
-    const [row] = await withBoundedReadConnection(pool, l.deadline, (client) =>
-      query<{ subject: string }>(client, l, CANONICAL_SOURCE_STATEMENTS().seek, [
+    const statements = CANONICAL_SOURCE_STATEMENTS();
+    const detectEnd = input.detectEnd && l.allowance().remaining.candidateKeys >= 2;
+    const [row, next] = await withBoundedReadConnection(pool, l.deadline, (client) =>
+      query<{ subject: string }>(client, l, detectEnd ? statements.seekBoundary : statements.seek, [
         input.route,
         input.collectionId,
         input.generation,
@@ -730,11 +732,14 @@ export async function seekCanonicalSourceGroup(
       state: 'ready',
       subjectId: row?.subject ?? null,
       coveredThrough: row?.subject ?? input.afterSubjectId,
-      exhausted: !row,
-      work: work(
-        l,
-        canonicalSourceRawSplit(row ? [{ driver: 'member', storedSubjectId: row.subject, factId: row.subject }] : []),
-      ),
+      exhausted: !row || (detectEnd === true && !next),
+      work: work(l, {
+        candidateKeys: row ? 1 : 0,
+        lookaheadKeys: next ? 1 : 0,
+        aliasKeys: 0,
+        duplicateKeys: 0,
+        internalDriverKeys: 0,
+      }),
     };
   } catch (error) {
     if (error instanceof Error) Object.defineProperty(error, 'work', { get: () => l.receipt(), configurable: true });

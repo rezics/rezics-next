@@ -433,6 +433,7 @@ export async function createZoneMembership(
           ...frontier,
           afterSubjectId: (after?.[0] as string) ?? null,
           allowance: canonicalAllowance(work.allowance()),
+          detectEnd: true,
         });
         work.take(canonicalReceipt(seek.work));
         if (seek.state !== 'ready') return zoneUnavailable();

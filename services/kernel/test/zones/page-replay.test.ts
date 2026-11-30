@@ -2,8 +2,9 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { Compile } from 'typebox/compile';
 import { bindCanonicalSourceWork } from '../../src/library/canonical-source-store.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
 import { createWorkerAuthorization } from '../../src/work/authorization.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkContext } from '../../src/work/registry.ts';
@@ -108,6 +109,15 @@ async function fixture(labels: string[]) {
   };
   const granted = await f.call('owner', 'POST', '/v1/grants', grant);
   expect(granted.status, JSON.stringify(granted.body)).toBe(201);
+
+  const projection = linkProjection(f.db.pool);
+  for (const partition of new Set(ids.map((id) => partitionOf(routeOf(id)!)))) {
+    for (let step = 0; ; step++) {
+      const result = await projection.run(partition);
+      if (result.status !== 'busy' && result.envelopes === 0) break;
+      if (step === 7) throw new Error('Zone replay fixture Subject links did not catch up');
+    }
+  }
 
   const endpoint = `/v1/zones/${id}:readPage`;
   const read = (cursor?: string) =>

@@ -197,6 +197,21 @@ export const CANONICAL_SOURCE_SQL = Object.freeze({
   seek: `SELECT canonical_subject_id::text AS subject FROM library.canonical_source_reference
      WHERE route=$1 AND collection_id=$2 AND generation=$3 AND canonical_subject_id>COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000')
      ORDER BY canonical_subject_id,stored_subject_id,driver,fact_id LIMIT 1`,
+  seekBoundary: `WITH first AS MATERIALIZED (
+    SELECT canonical_subject_id FROM library.canonical_source_reference
+    WHERE route=$1 AND collection_id=$2 AND generation=$3
+      AND canonical_subject_id>COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000')
+    ORDER BY canonical_subject_id LIMIT 1
+  )
+  SELECT canonical_subject_id::text AS subject FROM first
+  UNION ALL
+  SELECT next.canonical_subject_id::text FROM first
+  CROSS JOIN LATERAL (
+    SELECT canonical_subject_id FROM library.canonical_source_reference
+    WHERE route=$1 AND collection_id=$2 AND generation=$3 AND canonical_subject_id>first.canonical_subject_id
+    ORDER BY canonical_subject_id LIMIT 1
+  ) next
+  ORDER BY subject`,
   group: `SELECT stored_subject_id::text AS original,driver,fact_id::text AS fact FROM library.canonical_source_reference
      WHERE route=$1 AND collection_id=$2 AND generation=$3 AND canonical_subject_id=$4
        AND (stored_subject_id,driver,fact_id)>(COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000'),COALESCE($6::smallint,-1),COALESCE($7::uuid,'00000000-0000-0000-0000-000000000000'))
@@ -359,6 +374,18 @@ export function CANONICAL_SOURCE_STATEMENTS() {
           witnessKeys: 0,
           statements: 1,
           bytes: bytesOf(CANONICAL_SOURCE_SQL.seek, seekValues, maxSeekRow),
+        }),
+        true,
+      ),
+      seekBoundary: statement(
+        'canonical-group-seek-boundary',
+        CANONICAL_SOURCE_SQL.seekBoundary,
+        seekValues,
+        maxSeekRow * 2,
+        2,
+        sqlBound({
+          ...point(CANONICAL_SOURCE_SQL.seekBoundary, seekValues, maxSeekRow * 2, 2, 20, 2),
+          candidateKeys: 2,
         }),
         true,
       ),
