@@ -4,6 +4,7 @@ import type { HttpResponse, SearchDriver } from '../../../../../specs/search-dri
 import { createOutcomeRpc } from './outcome-rpc.ts';
 import type { ReleasedBookInput, ReleasedBookReceipt } from './released-imports.ts';
 import type { OwnedResource, SupervisorObservation, SupervisorReady, WireResponse } from './outcome-supervisor.ts';
+import type { PlannedSubjectPublication, SubjectPublicationRosterEntry } from './subject-publication-roster.ts';
 
 const STARTUP_MS = 180_000;
 const OPERATION_MS = 180_000;
@@ -32,6 +33,9 @@ export interface NativeVoter {
 export interface DriverClientOptions {
   /** Explicit opt-in for the original outcome suites; ordinary fixtures open only Search. */
   advancedSearch?: boolean;
+  /** Capture queue edges only in this fixture's ordinary Subject workers. */
+  observeSubjectSchedule?: boolean;
+  subjectTransportMode?: 'durable-ready';
 }
 export interface DriverClient {
   /** Fixture-local names: 1..48 lowercase letters, digits or underscores; personas are reserved. */
@@ -42,9 +46,14 @@ export interface DriverClient {
   importReleasedBook(input: ReleasedBookInput): Promise<ReleasedBookReceipt>;
   /** Request ordinary native rebuild allocation without waiting for worker-owned publication. */
   requestRebuild(): Promise<{ generation: number }>;
-  restartWorker(): Promise<SupervisorObservation>;
+  restartWorker(options?: { interrupt: true }): Promise<SupervisorObservation>;
   loseActivationResponse(): Promise<void>;
   nativeCoverage(): Promise<{ nativeKeys: number; engineKeys: number; homes: number; sourceRevision: string }>;
+  /** Read the ordinary creation receipts owned by this fixture's editor. */
+  subjectPublicationRoster(
+    plan: readonly PlannedSubjectPublication[],
+    release: string,
+  ): Promise<SubjectPublicationRosterEntry[] | null>;
   init(): Promise<SearchDriver>;
   inspect(options?: { preparation: true }): Promise<SupervisorObservation>;
   ledger(): DriverLedger;
@@ -104,7 +113,7 @@ function ownedResource(value: unknown): OwnedResource {
 /** Private per-factory transport. No runtime-owning module is imported into this process. */
 export function createDriverClient(
   endpoint = process.env.OPENSEARCH_URL,
-  { advancedSearch = false }: DriverClientOptions = {},
+  { advancedSearch = false, observeSubjectSchedule, subjectTransportMode }: DriverClientOptions = {},
 ): DriverClient {
   if (!endpoint) throw new Error('OPENSEARCH_URL must name the real test node');
   const actualEndpoint = endpoint;
@@ -355,13 +364,23 @@ export function createDriverClient(
       return { status: response.status, body: response.body, headers };
     },
     requestRebuild: () => admit('requestRebuild'),
-    restartWorker: () => admit('restartWorker'),
+    restartWorker: (options) => admit('restartWorker', options),
     loseActivationResponse: () => admit('loseActivationResponse'),
     nativeCoverage: () => admit('nativeCoverage'),
+    subjectPublicationRoster: (plan, release) => admit('subjectPublicationRoster', { plan, release }),
     init() {
       return (initializing ??= (async () => {
         try {
-          const ready = await admit<SupervisorReady>('init', { endpoint: actualEndpoint, advancedSearch }, STARTUP_MS);
+          const ready = await admit<SupervisorReady>(
+            'init',
+            {
+              endpoint: actualEndpoint,
+              advancedSearch,
+              ...(observeSubjectSchedule === undefined ? {} : { observeSubjectSchedule }),
+              ...(subjectTransportMode === undefined ? {} : { subjectTransportMode }),
+            },
+            STARTUP_MS,
+          );
           return {
             globalContext: ready.globalContext,
             async request(persona, method, path, body, headers) {

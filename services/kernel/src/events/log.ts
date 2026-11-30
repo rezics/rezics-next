@@ -63,6 +63,30 @@ export type ProjectionProgress =
       reason?: StopReason;
     };
 
+/** Observe the normal projection path without selecting the diagnostic read path. */
+export type ProjectionTrace =
+  | {
+      phase:
+        | 'read'
+        | 'read_busy'
+        | 'apply'
+        | 'apply_complete'
+        | 'checkpoint'
+        | 'checkpoint_busy'
+        | 'checkpoint_advanced';
+    }
+  | {
+      phase: 'read_complete';
+      checkpointBefore: string;
+      checkpointEpoch: number | null;
+      firstValidated: string | null;
+      validatedThrough: string;
+      validatedEpoch: number | null;
+      envelopes: number;
+      fastCheckpointCommitted: boolean;
+      reason?: StopReason;
+    };
+
 function stop(reason: StopReason, envelopes: number, position: bigint): BatchResult {
   return { status: 'stopped', reason, envelopes, position };
 }
@@ -324,18 +348,36 @@ export async function projectBatch(
     apply: (envelopes: readonly Envelope[]) => Promise<void>;
     envelopes?: number;
     observe?: (progress: ProjectionProgress) => void;
+    trace?: (progress: ProjectionTrace) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
   },
 ): Promise<BatchResult> {
+  const { trace } = options;
+  trace?.({ phase: 'read' });
   options.observe?.({ stage: 'read' });
   const snapshot = await readSnapshot(pool, options);
   if (!snapshot) {
     options.observe?.({ stage: 'read_busy' });
+    trace?.({ phase: 'read_busy' });
     return { status: 'busy' };
   }
   const { checkpoint, envelopes, reason, rows } = snapshot;
   const position = envelopes.at(-1)?.position ?? checkpoint.position;
+  if (trace) {
+    const first = envelopes[0];
+    trace({
+      phase: 'read_complete',
+      checkpointBefore: String(checkpoint.position),
+      checkpointEpoch: checkpoint.epoch,
+      firstValidated: first ? String(first.position) : null,
+      validatedThrough: String(position),
+      validatedEpoch: first && envelopes.every(({ epoch }) => epoch === first.epoch) ? first.epoch : null,
+      envelopes: envelopes.length,
+      fastCheckpointCommitted: snapshot.advanced,
+      ...(reason ? { reason } : {}),
+    });
+  }
   if (rows && options.observe) {
     const first = rows[0];
     const blocked = reason && rows.find((row) => row.position !== null && BigInt(row.position) > position);
@@ -350,9 +392,12 @@ export async function projectBatch(
     });
   }
   if (envelopes.length > 0 && !snapshot.advanced) {
+    trace?.({ phase: 'apply' });
     await options.apply(envelopes);
+    trace?.({ phase: 'apply_complete' });
     const last = envelopes.at(-1)!;
     options.observe?.({ stage: 'checkpoint' });
+    trace?.({ phase: 'checkpoint' });
     const scheduled = advanceScheduledCheckpoint(pool, {
       partition: options.partition,
       consumer: options.consumer,
@@ -375,6 +420,7 @@ export async function projectBatch(
           )
         ).length > 0;
     options.observe?.({ stage: advanced ? 'checkpoint_advanced' : 'checkpoint_busy' });
+    trace?.({ phase: advanced ? 'checkpoint_advanced' : 'checkpoint_busy' });
     if (!advanced) return { status: 'busy' };
   }
   if (reason) return stop(reason, envelopes.length, position);

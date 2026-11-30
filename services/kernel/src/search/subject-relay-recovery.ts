@@ -105,6 +105,20 @@ export function decodeRejectedSubjectRelay(stored: string): IndexAction {
 }
 
 export const subjectRelayRetryState = 'http_request_retry';
+export const subjectRelayReadyState = 'ready_to_send';
+
+export function retainSubjectRelayReady(action: Extract<IndexAction, { op: 'index' }>): string {
+  if (action.version < 1n || action.version > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new SearchUnavailableError('Invalid retained Subject relay ready action');
+  return JSON.stringify({ rejected: subjectRelayReadyState, action: { ...action, version: String(action.version) } });
+}
+
+export function decodeSubjectRelayReady(stored: string): Extract<IndexAction, { op: 'index' }> {
+  const action = decodeRelayAction(stored, subjectRelayReadyState);
+  if (action.op !== 'index' || action.version > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new SearchUnavailableError('Invalid retained Subject relay ready action');
+  return action;
+}
 
 export function retainSubjectRelayRetry(action: Extract<IndexAction, { op: 'index' }>): string {
   return JSON.stringify({ rejected: subjectRelayRetryState, action: { ...action, version: String(action.version) } });

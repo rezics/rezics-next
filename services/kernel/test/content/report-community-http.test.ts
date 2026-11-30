@@ -97,12 +97,16 @@ test('Space and Realm reports retain receipts and dismissed outcomes through the
     expect((await call(reporter, 'POST', '/v1/reports', { ...input, evidence: 'Changed' }, key)).status).toBe(422);
     await project(reportId);
     const path = `/v1/reports/${reportId}`;
-    expect((await call(reporter, 'GET', path)).body.report).toMatchObject({
+    const own = await call(reporter, 'GET', path);
+    expect(own.status).toBe(200);
+    expect(own.body).not.toHaveProperty('inspection');
+    expect(own.body.report).toMatchObject({
       target: resource,
       targetAvailability: 'available',
       outcome: null,
     });
-    const queue = await call(moderator, 'GET', `/v1/${kind}s/${id}/reports?limit=1`);
+    const queuePath = `/v1/${kind}s/${id}/reports?limit=1`;
+    const queue = await call(moderator, 'GET', queuePath);
     expect(queue.status).toBe(200);
     expect(queue.body.reports.map((row: { id: string }) => row.id)).toEqual([reportId]);
     if (kind === 'space') {
@@ -131,6 +135,11 @@ test('Space and Realm reports retain receipts and dismissed outcomes through the
       'moderation:takedown',
     ]);
     expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(404);
+    await seedResourceDenial(system.database.pool, routeOf(id)!, id, moderator.actor.accountId, [
+      'moderation:read_reports',
+    ]);
+    expect((await call(moderator, 'GET', path)).status).toBe(404);
+    expect((await call(moderator, 'GET', queuePath)).status).toBe(404);
     await seedResourceDenial(system.database.pool, routeOf(id)!, id, reporter.actor.accountId, [`${kind}:read`]);
     const retained = await call(reporter, 'GET', path);
     expect(retained.status).toBe(200);

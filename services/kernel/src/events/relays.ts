@@ -1,15 +1,35 @@
 import type { Pool, PoolClient } from 'pg';
 import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
-import type { BatchResult } from './log.ts';
+import type { BatchResult, ProjectionTrace } from './log.ts';
+import { withRelayTransportParking } from './relay-transport.ts';
 import { withScheduledRelay } from './scheduled-checkpoints.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
 type RelayScan = { homes: readonly RelayHome[]; next: number };
 export type Relay = {
   consumer: string;
-  run(partition: number): Promise<BatchResult>;
+  run(partition: number, trace?: (progress: ProjectionTrace) => void): Promise<BatchResult>;
   scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
+};
+
+type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted' | 'parked';
+type RelayScheduleEdge = { consumer: string } & (
+  | { kind: 'scan'; homes: { partition: number; through: string }[] }
+  | { kind: 'claim'; partition: number; through: string; resumed?: true; parkedGrantSequence?: number }
+  | { kind: 'release'; partition: number; outcome: RelayRelease }
+  | { kind: 'reset' }
+);
+export type RelayScheduleObservation = RelayScheduleEdge & { session: string; sequence: number; atMs: number };
+export type RelayProjectionObservation = {
+  session: string;
+  sequence: number;
+  grantSequence: number;
+  batch: number;
+  consumer: string;
+  partition: number;
+  atMs: number;
+  progress: ProjectionTrace;
 };
 
 /** Default in-flight relay homes. A max-one pool shares its only connection; larger pools keep one slot free. */
@@ -70,7 +90,17 @@ function isPoolAcquireTimeout(error: unknown): boolean {
 export function startRelays(
   pool: Pool,
   relays: Relay[],
-  options: { intervalMs?: number; concurrency?: number; paused?: boolean } = {},
+  options: {
+    intervalMs?: number;
+    concurrency?: number;
+    paused?: boolean;
+    /** Count active and parked homes together when allowing transport to release its grant. */
+    maxTransportHomes?: number;
+    /** Observe an ordinary scan and the lifetime of its scheduler grant. */
+    observeSchedule?: (observation: RelayScheduleObservation) => void;
+    /** Observe native batch phases within recorded scheduler grants. */
+    observeProjection?: (observation: RelayProjectionObservation) => void;
+  } = {},
 ) {
   const intervalMs = options.intervalMs ?? 100;
   const max = pool.options.max ?? 10;
@@ -82,14 +112,31 @@ export function startRelays(
   if (max <= 1 ? concurrency !== 1 : concurrency >= max) {
     throw new RangeError('concurrency must be a positive integer below the pool size');
   }
+  const maxTransportHomes = options.maxTransportHomes;
+  if (maxTransportHomes !== undefined && (!Number.isSafeInteger(maxTransportHomes) || maxTransportHomes < concurrency))
+    throw new RangeError('maxTransportHomes must be an integer at least as large as relay concurrency');
   const discover = createRelayDiscovery(pool);
   const slots = sharedRelaySlots(pool);
+  let observeSchedule = options.observeSchedule;
+  let observeProjection = options.observeProjection;
+  const session = observeSchedule ? crypto.randomUUID() : '';
+  let sequence = 0;
+  let projectionSequence = 0;
+  const observe = (edge: RelayScheduleEdge) => {
+    try {
+      observeSchedule?.({ ...edge, session, sequence: sequence++, atMs: performance.now() });
+    } catch {
+      // A failed capture ends here. It cannot interfere with a live relay or strand its grant.
+      observeSchedule = undefined;
+    }
+  };
   let paused = options.paused ?? false;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active = 0;
   let ticking = false;
   const inFlight = new Set<string>();
+  const resumptions: (() => void)[] = [];
   // Each consumer retains its oldest-first scan. A slow consumer can drain that scan
   // while another discovers positions committed since its own last scan.
   const pending = new Map<Relay, RelayScan>();
@@ -99,19 +146,85 @@ export function startRelays(
   const waiters: (() => void)[] = [];
   const key = (relay: Relay, partition: number) => `${relays.indexOf(relay)}:${partition}`;
   const notifyIdle = () => {
-    if (active === 0 && !ticking) for (const resolve of waiters.splice(0)) resolve();
+    if (inFlight.size === 0 && !ticking) for (const resolve of waiters.splice(0)) resolve();
   };
   const idle = () =>
-    active === 0 && !ticking ? Promise.resolve() : new Promise<void>((resolve) => waiters.push(resolve));
+    inFlight.size === 0 && !ticking ? Promise.resolve() : new Promise<void>((resolve) => waiters.push(resolve));
 
   const run = async (relay: Relay, partition: number, through: bigint, singleBatch: boolean) => {
     const identity = key(relay, partition);
     inFlight.add(identity);
     active++;
+    let outcome: RelayRelease = 'interrupted';
+    let grantSequence = sequence;
+    const claim = (parkedGrantSequence?: number) => {
+      grantSequence = sequence;
+      if (observeSchedule)
+        observe({
+          kind: 'claim',
+          consumer: relay.consumer,
+          partition,
+          through: String(through),
+          ...(parkedGrantSequence !== undefined && { resumed: true, parkedGrantSequence }),
+        });
+    };
+    claim();
+    let holdingGrant = true;
+    const park = async <T>(send: () => Promise<T>): Promise<T> => {
+      if (!holdingGrant) throw new Error('A parked relay cannot park another transport');
+      holdingGrant = false;
+      active--;
+      if (observeSchedule) observe({ kind: 'release', consumer: relay.consumer, partition, outcome: 'parked' });
+      slots.release();
+      try {
+        const response = send();
+        dispatch();
+        return await response;
+      } finally {
+        // Drain admitted home work even if the scheduler stopped accepting new homes.
+        await new Promise<void>((resolve) => {
+          resumptions.push(() => {
+            active++;
+            holdingGrant = true;
+            claim(grantSequence);
+            resolve();
+          });
+          dispatch();
+        });
+      }
+    };
+    let nextBatch = 0;
     try {
       for (;;) {
         if (stopped || paused) return;
-        const result = await withScheduledRelay(pool, () => relay.run(partition));
+        let trace: ((progress: ProjectionTrace) => void) | undefined;
+        if (observeSchedule && observeProjection) {
+          const batch = nextBatch++;
+          trace = (progress) => {
+            if (!observeSchedule) return;
+            try {
+              observeProjection?.({
+                session,
+                sequence: projectionSequence++,
+                grantSequence,
+                batch,
+                consumer: relay.consumer,
+                partition,
+                atMs: performance.now(),
+                progress,
+              });
+            } catch {
+              // A failed phase sink must not interrupt a claimed batch.
+              observeProjection = undefined;
+            }
+          };
+        }
+        const result = await withScheduledRelay(pool, () =>
+          withRelayTransportParking(pool, maxTransportHomes === undefined ? undefined : park, () =>
+            trace ? relay.run(partition, trace) : relay.run(partition),
+          ),
+        );
+        outcome = result.status;
         if (result.status === 'stopped') {
           if (stopPositions.get(identity) !== String(result.position)) {
             stopPositions.set(identity, String(result.position));
@@ -127,21 +240,34 @@ export function startRelays(
         if (singleBatch || result.status === 'busy' || result.envelopes === 0 || result.position >= through) return;
       }
     } catch (error) {
+      outcome = 'failed';
       if (!(max <= 1 && isPoolAcquireTimeout(error)))
         console.error(`Relay ${relay.consumer} failed on partition ${partition}`, error);
     } finally {
       inFlight.delete(identity);
       active--;
+      if (observeSchedule) observe({ kind: 'release', consumer: relay.consumer, partition, outcome });
       slots.release();
       notifyIdle();
     }
   };
 
   const resume = () => dispatch(true);
+  const canStart = () =>
+    !stopped &&
+    !paused &&
+    (maxTransportHomes === undefined || inFlight.size < maxTransportHomes) &&
+    (pending.size > 0 || priority.size > 0);
   const dispatch = (granted = false) => {
-    while (!stopped && !paused && active < concurrency && (pending.size || priority.size)) {
+    while (active < concurrency && (resumptions.length > 0 || canStart())) {
       if (!granted && !slots.acquire(resume)) return;
       granted = true;
+      const finishTransport = resumptions.shift();
+      if (finishTransport) {
+        granted = false;
+        finishTransport();
+        continue;
+      }
       const urgent = priority.size > 0 && (preferPriority || !pending.size);
       const queue = urgent ? priority : pending;
       const [relay, partitions] = queue.entries().next().value!;
@@ -200,10 +326,17 @@ export function startRelays(
       if (!available.length) return;
       const backlogs = await discover(available.map((relay) => relay.consumer));
       for (const relay of available) {
+        if (paused || stopped) break;
         // A turn still running can remain visible in a native scan until its checkpoint
         // commits. Do not turn it back into pending work and suppress later discovery.
         const partitions = backlogs.get(relay.consumer)!.filter((row) => !inFlight.has(key(relay, row.partition_no)));
-        if (!paused && !stopped && partitions.length) {
+        if (observeSchedule)
+          observe({
+            kind: 'scan',
+            consumer: relay.consumer,
+            homes: partitions.map((row) => ({ partition: row.partition_no, through: String(row.position) })),
+          });
+        if (partitions.length) {
           pending.set(relay, { homes: partitions, next: 0 });
           dispatch();
         }
@@ -220,12 +353,14 @@ export function startRelays(
 
   return {
     async pause(): Promise<void> {
+      const reset = !paused && !stopped;
       paused = true;
-      slots.cancel(resume);
+      if (!resumptions.length) slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       pending.clear();
       priority.clear();
+      if (reset && observeSchedule) for (const { consumer } of relays) observe({ kind: 'reset', consumer });
       await idle();
     },
     resume(): void {
@@ -234,12 +369,14 @@ export function startRelays(
       void tick();
     },
     async stop(): Promise<void> {
+      const reset = !stopped;
       stopped = true;
-      slots.cancel(resume);
+      if (!resumptions.length) slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       pending.clear();
       priority.clear();
+      if (reset && observeSchedule) for (const { consumer } of relays) observe({ kind: 'reset', consumer });
       await idle();
     },
   };

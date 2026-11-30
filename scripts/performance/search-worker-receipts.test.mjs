@@ -38,6 +38,71 @@ test('reports active settlement separately from high shadow progress and acknowl
   assert.equal(summary.other[0].settlements, 1650);
   assert.equal(summary.observedVisibility.notObservedAfterAck, 1);
   assert.equal(summary.freshnessAcceptance, 'not-evaluated');
+  assert.equal(summary.ordinarySubjectQueue, null);
+});
+
+test('an ordinary Subject capture preserves missing readiness separately from the route aggregate', () => {
+  const window = sample();
+  window.ordinarySubjectQueue = {
+    intervalMs: [0, 100],
+    consumer: 'subject.fixture.current',
+    incarnation: 'subject-physical-uuid',
+    books: [],
+    readiness: [{ intervalMs: [40, 60], homes: [7, 8] }],
+  };
+  const summary = summarizeSearchWorkerWindow(window);
+  assert.equal(summary.live.settlements, 170);
+  assert.equal(summary.ordinarySubjectQueue.readiness.twoMs, 20);
+  assert.equal(summary.ordinarySubjectQueue.readiness.unobservedMs, 80);
+  assert.equal(summary.freshnessAcceptance, 'not-evaluated');
+});
+
+test('reads captured ordinary scheduler observations without crediting Book completion', () => {
+  const window = sample();
+  const consumer = 'subject.fixture.current';
+  const schedule = [
+    [
+      20,
+      {
+        kind: 'scan',
+        homes: [
+          { partition: 7, through: '14' },
+          { partition: 8, through: '8' },
+        ],
+      },
+    ],
+    [40, { kind: 'claim', partition: 7, through: '14' }],
+    [60, { kind: 'claim', partition: 8, through: '8' }],
+    [65, { kind: 'release', partition: 7, outcome: 'read' }],
+    [80, { kind: 'reset' }],
+    [85, { kind: 'release', partition: 8, outcome: 'failed' }],
+  ];
+  window.ordinarySubjectQueue = {
+    intervalMs: [0, 100],
+    consumer,
+    incarnation: 'subject-physical-uuid',
+    books: [{ id: 'observed-original', home: 7, birth: { epoch: 1, position: '12' } }],
+    scheduleObservations: schedule.map(([atMs, event], sequence) => ({
+      ...event,
+      atMs,
+      sequence,
+      consumer,
+      session: 'worker-fixture',
+    })),
+  };
+  const queue = summarizeSearchWorkerWindow(window).ordinarySubjectQueue;
+  assert.deepEqual(queue.readiness.shares, { zero: 0.2, one: 0.2, two: 0.2, threeOrMore: 0, unobserved: 0.4 });
+  assert.deepEqual(queue.observedGrants, [
+    { partition: 7, through: '14', claimedAtMs: 40, releasedAtMs: 65, outcome: 'read' },
+    { partition: 8, through: '8', claimedAtMs: 60, releasedAtMs: 85, outcome: 'failed' },
+  ]);
+  assert.deepEqual(queue.observedReadyWaits, [
+    { partition: 7, through: '14', observedReadyAtMs: 20, claimedAtMs: 40, observedReadyToClaimMs: 20 },
+    { partition: 8, through: '8', observedReadyAtMs: 20, claimedAtMs: 60, observedReadyToClaimMs: 40 },
+  ]);
+  assert.equal(queue.books[0].settlement, null);
+  assert.equal(queue.books[0].checkpoint, null);
+  assert.equal(queue.books[0].durableToCheckpointMs, null);
 });
 
 test('a cutover does not credit either generation as continuously live', () => {

@@ -1135,13 +1135,22 @@ export async function readPublicSearchPage<T>(options: {
       // No current root or dispatch exists yet. A spent prior continuation can
       // select only an actual prepared replacement, with its own native enrollment;
       // it cannot reset a live root or rewrite the previous observation's cut.
-      const replacement = await operations.capture({ plan, snapshot: 'prepared' }, context);
+      if (!isDeepStrictEqual(plan.after, previous.frontier.after) || plan.ratingPhase !== previous.frontier.ratingPhase)
+        throw new ProblemError('search_restart_required');
+      const replacement = await operations.capture(
+        { plan, snapshot: 'prepared', predecessor: queried.consumer },
+        context,
+      );
       if (replacement.status !== 'captured') {
         if (replacement.status === 'preparing') await recover(replacement.repair);
         else return unavailable(replacement, true);
         throw readiness();
       }
-      if (!isDeepStrictEqual(queried.consumer, replacement.queried.consumer))
+      if (
+        replacement.queried.snapshot.kind !== 'prepared' ||
+        (!isDeepStrictEqual(queried.consumer, replacement.queried.consumer) &&
+          !isDeepStrictEqual(queried.consumer, replacement.predecessor))
+      )
         throw new ProblemError('search_restart_required');
       if (queried.snapshot.observation === replacement.queried.snapshot.observation) {
         await recover(replacement.repair);
