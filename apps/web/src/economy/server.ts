@@ -25,7 +25,7 @@ function viewerInput(input: Record<string, unknown>) {
 async function currentAuthorization(expectedSubject: string) {
   setResponseHeader('cache-control', 'private, no-store');
   setResponseHeader('x-robots-tag', 'noindex, nofollow');
-  const request = new Request(getRequest());
+  const request = getRequest();
   if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
   return sessionSubject(request) === expectedSubject ? viewerCredential(request) : null;
 }

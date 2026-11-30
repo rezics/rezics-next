@@ -173,10 +173,23 @@ nativeTest(
       await orderForm.getByRole('combobox', { name: 'Side', exact: true }).selectOption('buy');
       await orderForm.getByLabel('Lots', { exact: true }).fill('5');
       await orderForm.getByLabel(/Limit price/).fill('120');
-      await Promise.all([
-        page.waitForURL((url) => url.pathname === '/en/economy/market' && url.searchParams.has('order')),
-        orderForm.getByRole('button', { name: 'Place order', exact: true }).click(),
-      ]);
+      try {
+        await Promise.all([
+          page.waitForURL((url) => url.pathname === '/en/economy/market' && url.searchParams.has('order')),
+          orderForm.getByRole('button', { name: 'Place order', exact: true }).click(),
+        ]);
+      } catch (cause) {
+        await stack.syncKernelRequests();
+        const writes = stack
+          .kernelRequests()
+          .filter(({ method, url, fixtureRequest }) => method === 'POST' && url === ordersPath && !fixtureRequest)
+          .map(({ responseStatus }) => responseStatus);
+        const alerts = await orderForm.getByRole('alert').allTextContents();
+        throw new Error(
+          `The order receipt did not open. Kernel responses ${JSON.stringify(writes)}. Form alerts ${JSON.stringify(alerts)}.`,
+          { cause },
+        );
+      }
       const orderUrl = new URL(page.url());
       const orderId = orderUrl.searchParams.get('order')!;
       expect(orderUrl.searchParams.get('instrument')).toBe(instrumentId);
