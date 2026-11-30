@@ -69,10 +69,13 @@ import { OpenSearchError, type OpenSearch, type SearchRequestOptions, type Searc
 import { subjectPartition, type SubjectListingSource, type SubjectSource } from './source.ts';
 import {
   decodeRejectedSubjectRelay,
+  decodeSubjectRelayRetry,
   findSubjectRelayReplayCandidate,
   proveSubjectRelayDispatch,
+  retainSubjectRelayRetry,
   SubjectRelayProofPending,
   subjectRelayIntent,
+  subjectRelayRetryState,
   submitSubjectRelay,
 } from './subject-relay-recovery.ts';
 import { writeIndexActions, validateRefreshResponse, validateIndexWriteReceipt } from './write-actions.ts';
@@ -1978,6 +1981,7 @@ export function createSearchWriterGuard(options: {
       writer_position: string;
       relay_intent: string | null;
       source_position: string | null;
+      relay_rejected_action: string | null;
     };
 
     async function submit(
@@ -1987,10 +1991,11 @@ export function createSearchWriterGuard(options: {
       {
         transport = options.search,
         previousOutcomeUncertain = false,
-      }: { transport?: OpenSearch; previousOutcomeUncertain?: boolean } = {},
+        retryAction = null,
+      }: { transport?: OpenSearch; previousOutcomeUncertain?: boolean; retryAction?: string | null } = {},
     ) {
       const outcomes = await submitSubjectRelay(transport, options.index, writeAlias, actions, {
-        previousOutcomeUncertain,
+        previousOutcomeUncertain: previousOutcomeUncertain || retryAction !== null,
       });
       const retained = outcomes.items.flatMap((item, offset) =>
         item === null ? [] : [{ id: actions[offset]!.id, item }],
@@ -2007,7 +2012,8 @@ export function createSearchWriterGuard(options: {
              FROM unnest($8::uuid[],$9::text[]) AS input(id,receipt)
              WHERE w.partition_no=$1 AND w.physical_target=$2 AND w.incarnation=$3 AND w.owner_epoch=$4
                AND w.writer_token=$5 AND w.writer_transaction_id=$6 AND w.writer_position=$7
-               AND w.original_id=input.id AND w.dispatch_state='dispatched' AND w.relay_receipt IS NULL AND w.relay_rejected_action IS NULL
+               AND w.original_id=input.id AND w.dispatch_state='dispatched' AND w.relay_receipt IS NULL
+               AND w.relay_rejected_action IS NOT DISTINCT FROM $11::text
              RETURNING w.original_id`,
             [
               partition,
@@ -2020,6 +2026,7 @@ export function createSearchWriterGuard(options: {
               retained.map(({ id }) => id),
               retained.map(({ item }) => item),
               outcomes.kind === 'not_sent',
+              retryAction,
             ],
           );
           const complete = saved.rowCount === retained.length;
@@ -2036,7 +2043,7 @@ export function createSearchWriterGuard(options: {
       if (outcomes.failure) throw outcomes.failure;
     }
     async function retryRejected() {
-      // Claim one confirmed rejection. A crash after the claim is an uncertain dispatch again.
+      // Claim one confirmed rejection. An index retry keeps its exact body under uncertain custody.
       const row = await withReadTransaction(
         options.pool,
         async (tx) =>
@@ -2054,7 +2061,8 @@ export function createSearchWriterGuard(options: {
                   ) AS confirmed_siblings
            FROM search.identity_writer AS r
            WHERE r.partition_no=$1 AND r.physical_target=$2 AND r.incarnation=$3 AND r.original_id=ANY($4::uuid[])
-             AND r.closed_job IS NULL AND r.dispatch_state='dispatched' AND r.relay_rejected_action IS NOT NULL
+             AND r.closed_job IS NULL AND r.dispatch_state='dispatched'
+             AND r.relay_rejected_action::jsonb->>'rejected'='http_request'
            ORDER BY r.original_id LIMIT 1`,
               [partition, options.index, incarnation, ids],
             )
@@ -2076,6 +2084,7 @@ export function createSearchWriterGuard(options: {
         action.version < receipt.position
       )
         throw pending;
+      const retryAction = action.op === 'index' ? retainSubjectRelayRetry(action) : null;
       const claimed = await runCommand(options.pool, commandOptions, async (tx, context) => {
         const own = await native(tx, context.transactionId);
         if (own.epoch !== receipt.epoch || action.version >= own.position) throw pending;
@@ -2083,7 +2092,7 @@ export function createSearchWriterGuard(options: {
         const target = await gate(tx, own, incarnation, writeAlias, false);
         if (target.closed_token) throw pending;
         const changedRow = await tx.query(
-          `UPDATE search.identity_writer SET relay_rejected_action=NULL
+          `UPDATE search.identity_writer SET relay_rejected_action=$11
            WHERE partition_no=$1 AND physical_target=$2 AND original_id=$3 AND incarnation=$4 AND owner_epoch=$5
              AND writer_token=$6 AND writer_transaction_id=$7 AND writer_position=$8 AND relay_intent=$9
              AND relay_rejected_action=$10 AND closed_job IS NULL AND dispatch_state='dispatched'`,
@@ -2098,20 +2107,23 @@ export function createSearchWriterGuard(options: {
             row.writer_position,
             row.relay_intent,
             row.relay_rejected_action,
+            retryAction,
           ],
         );
         if (!changedRow.rowCount) return noEffect(false);
         return { value: true, events: changed() };
       });
-      if (claimed.value) await submit(row.writer_token, receipt, [action]);
+      // Index claims go through the live engine and current Source checks in ordinary recovery.
+      if (claimed.value && retryAction === null) await submit(row.writer_token, receipt, [action]);
     }
     async function retryReceiptlessIndex(candidates: readonly string[]) {
       const { rows: originals } = await options.pool.query<RelayDispatch>(
         `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
-                  writer_position::text,relay_intent,source_position::text
+                  writer_position::text,relay_intent,source_position::text,relay_rejected_action
            FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3
              AND original_id=ANY($4::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
-             AND closed_job IS NULL AND relay_receipt IS NULL AND relay_rejected_action IS NULL
+             AND closed_job IS NULL AND relay_receipt IS NULL
+             AND (relay_rejected_action IS NULL OR relay_rejected_action::jsonb->>'rejected'='${subjectRelayRetryState}')
              AND relay_intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$'
            ORDER BY original_id`,
         [partition, options.index, incarnation, candidates],
@@ -2132,8 +2144,16 @@ export function createSearchWriterGuard(options: {
         actions: [current],
       } = await prepareActions(partition, [original.original_id], position);
       if (current?.op !== 'index') return false;
-      const action = { ...current, version };
-      if (subjectRelayIntent(action) !== original.relay_intent) return false;
+      const currentAction = { ...current, version };
+      if (subjectRelayIntent(currentAction) !== original.relay_intent) return false;
+      const action = original.relay_rejected_action
+        ? decodeSubjectRelayRetry(original.relay_rejected_action)
+        : currentAction;
+      if (
+        action.id !== original.original_id ||
+        (original.relay_rejected_action && subjectRelayIntent(action) !== original.relay_intent)
+      )
+        return false;
       const admitted = await runCommand(options.pool, commandOptions, async (tx, context) => {
         const own = await native(tx, context.transactionId);
         if (own.epoch !== original.owner_epoch) return noEffect(false);
@@ -2145,7 +2165,7 @@ export function createSearchWriterGuard(options: {
            WHERE (partition_no,physical_target,original_id,incarnation,owner_epoch)=($1,$2,$3,$4,$5)
              AND (writer_token,writer_transaction_id,writer_position,relay_intent)=($6,$7,$8,$9)
              AND closed_job IS NULL AND dispatch_state='dispatched'
-             AND relay_receipt IS NULL AND relay_rejected_action IS NULL FOR UPDATE`,
+             AND relay_receipt IS NULL AND relay_rejected_action IS NOT DISTINCT FROM $10::text FOR UPDATE`,
           [
             partition,
             options.index,
@@ -2156,6 +2176,7 @@ export function createSearchWriterGuard(options: {
             original.writer_transaction_id,
             original.writer_position,
             original.relay_intent,
+            original.relay_rejected_action,
           ],
         );
         return noEffect(retained.rowCount === 1);
@@ -2174,7 +2195,7 @@ export function createSearchWriterGuard(options: {
           position,
         },
         [action],
-        { previousOutcomeUncertain: true },
+        { previousOutcomeUncertain: true, retryAction: original.relay_rejected_action },
       );
       return true;
     }
@@ -2186,11 +2207,12 @@ export function createSearchWriterGuard(options: {
         if (!owner || owner.writeState !== 'active') return [];
         const { rows } = await tx.query<RelayDispatch & { relay_receipt: string | null }>(
           `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
-                  writer_position::text,relay_intent,source_position::text,relay_receipt
+                  writer_position::text,relay_intent,source_position::text,relay_receipt,relay_rejected_action
            FROM search.identity_writer
            WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3 AND owner_epoch=$4
              AND original_id=ANY($5::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
-             AND relay_rejected_action IS NULL AND (
+             AND (relay_rejected_action IS NULL OR relay_rejected_action::jsonb->>'rejected'='${subjectRelayRetryState}')
+             AND (
                ($7 AND relay_receipt IS NULL AND (relay_intent IS NOT NULL OR ($6 AND repair_locator IS NULL)))
                OR (relay_receipt IS NOT NULL AND relay_receipt::jsonb->>'op'='index' AND EXISTS (
                  SELECT FROM search.type_collection_rank_build WHERE (partition_no,physical_target,incarnation)=(0,$2,$3)
@@ -2277,12 +2299,13 @@ export function createSearchWriterGuard(options: {
         }
         const { rows } = await tx.query<RelayDispatch & { relay_receipt: string | null }>(
           `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
-                  writer_position::text,relay_intent,source_position::text,relay_receipt
+                  writer_position::text,relay_intent,source_position::text,relay_receipt,relay_rejected_action
            FROM search.identity_writer
            WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3 AND owner_epoch=$4
              AND original_id=ANY($5::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND ($6::uuid IS NULL OR writer_token=$6)
-             AND relay_rejected_action IS NULL AND (relay_receipt IS NOT NULL OR original_id=ANY($7::uuid[]))
+             AND (relay_rejected_action IS NULL OR relay_rejected_action::jsonb->>'rejected'='${subjectRelayRetryState}')
+             AND (relay_receipt IS NOT NULL OR original_id=ANY($7::uuid[]))
              AND NOT (original_id=ANY($8::uuid[]))
            ORDER BY original_id FOR UPDATE`,
           [partition, options.index, incarnation, completion.epoch, ids, ownToken, [...proven.keys()], missingIds],
@@ -2291,6 +2314,7 @@ export function createSearchWriterGuard(options: {
         if (!rows.length) return noEffect(false);
         const attempts = new Map<string, { txId: string; position: string; version: string; ids: string[] }>();
         const actions: IndexAction[] = [];
+        const recoveredRetries: { id: string; action: string }[] = [];
         for (const { relay_receipt: retained, ...row } of rows) {
           const proof = proven.get(row.original_id);
           if (proof && (proof.retained !== retained || !isDeepStrictEqual(row, proof.row)))
@@ -2318,6 +2342,8 @@ export function createSearchWriterGuard(options: {
           } else {
             if (!proof) throw unavailable('Search relay dispatch lacks visibility proof');
             version = String(proof.action.version);
+            if (row.relay_rejected_action !== null)
+              recoveredRetries.push({ id: row.original_id, action: row.relay_rejected_action });
           }
           if (action) actions.push(action);
           const source = BigInt(version);
@@ -2340,6 +2366,25 @@ export function createSearchWriterGuard(options: {
               ids: [row.original_id],
             });
           }
+        }
+        if (recoveredRetries.length) {
+          // Only an exact visibility proof can release a retained retry without a positive bulk receipt.
+          const cleared = await tx.query(
+            `UPDATE search.identity_writer AS w SET relay_rejected_action=NULL
+             FROM unnest($5::uuid[],$6::text[]) AS proved(id,action)
+             WHERE (w.partition_no,w.physical_target,w.incarnation,w.owner_epoch)=($1,$2,$3,$4)
+               AND w.original_id=proved.id AND w.relay_rejected_action=proved.action`,
+            [
+              partition,
+              options.index,
+              incarnation,
+              completion.epoch,
+              recoveredRetries.map(({ id }) => id),
+              recoveredRetries.map(({ action }) => action),
+            ],
+          );
+          if (cleared.rowCount !== recoveredRetries.length)
+            throw unavailable('Search relay retry changed before settlement');
         }
         for (const [writer, attempt] of attempts) {
           const settled = await tx.query(settle.sql, [
@@ -2410,11 +2455,12 @@ export function createSearchWriterGuard(options: {
         async (tx) =>
           (
             await tx.query<{ original_id: string; rejected: boolean }>(
-              `SELECT original_id, relay_rejected_action IS NOT NULL AS rejected
+              `SELECT original_id,
+               COALESCE(relay_rejected_action::jsonb->>'rejected'='http_request',false) AS rejected
            FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2
              AND original_id=ANY($3::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND (relay_intent IS NOT NULL OR relay_receipt IS NOT NULL)
-           ORDER BY (relay_receipt IS NULL), (relay_rejected_action IS NULL), original_id LIMIT 1`,
+           ORDER BY (relay_receipt IS NULL), rejected DESC, original_id LIMIT 1`,
               [partition, options.index, ids],
             )
           ).rows[0],

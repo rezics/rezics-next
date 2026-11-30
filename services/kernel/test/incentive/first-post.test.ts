@@ -131,10 +131,15 @@ test('a fresh coordinator recovers only a missing action after its owner committ
     );
     expect(receiptRows.rows).toHaveLength(3);
     const receipts = new Map(receiptRows.rows.map(({ action_id, receipt_id }) => [action_id, receipt_id]));
+    const receiptFor = (actionId: string): string => {
+      const receipt = receipts.get(actionId);
+      if (receipt === undefined) throw new Error('Missing exact owner receipt');
+      return receipt;
+    };
     expect(interrupted.actions.achievement.result).toBeNull();
     for (const action of ['xp', 'test_credit'] as const) {
       const { actionId, result } = interrupted.actions[action];
-      expect(result).toEqual({ status: 'succeeded', ownerReceiptId: receipts.get(actionId) });
+      expect(result).toEqual({ status: 'succeeded', ownerReceiptId: receiptFor(actionId) });
       expect(attempts[action]).toEqual([actionId]);
     }
 
@@ -144,7 +149,7 @@ test('a fresh coordinator recovers only a missing action after its owner committ
       const { actionId } = interrupted.actions[action];
       expect(recovered?.actions[action]).toEqual({
         actionId,
-        result: { status: 'succeeded', ownerReceiptId: receipts.get(actionId) },
+        result: { status: 'succeeded', ownerReceiptId: receiptFor(actionId) },
       });
       expect(attempts[action]).toEqual(action === 'achievement' ? [actionId, actionId] : [actionId]);
     }

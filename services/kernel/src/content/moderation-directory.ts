@@ -25,7 +25,7 @@ export type ModerationDirectoryDependencies = ContentReadDependencies &
     readModerationAuthority?: ModerationDirectoryAuthorityReader;
     readModerationCandidates?: ModerationDirectoryCandidateReader;
   }>;
-const closed = (state: 'unavailable' | 'preparing' | 'stale'): ModerationDirectoryPage => ({
+const closed = (state: 'unavailable' | 'preparing' | 'stale' | 'denied'): ModerationDirectoryPage => ({
   state,
   items: [],
   next: null,
@@ -48,6 +48,7 @@ export async function readNativeModerationDirectory(
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 20)
     throw new RangeError('Moderation directory limit must be 1 to 20');
   if (!dependencies) return nativeModerationCandidateReferencesUnavailable();
+  if (!actor.scopes.includes('moderation:read_reports')) return closed('denied');
   const deps = dependencies;
   const now = deps.clock();
   const initial = await observeModerationDirectoryCoverage(deps.pool, context.deadline);

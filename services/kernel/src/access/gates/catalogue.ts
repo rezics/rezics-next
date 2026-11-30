@@ -34,7 +34,7 @@ export { isExposureGroup };
 
 /** Private trials require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
-  return group === 'economy' || group === 'achievements';
+  return group === 'economy' || group === 'achievements' || group === 'contribution_progress';
 }
 
 export function gateAuthorityActions(group: string): readonly string[] {

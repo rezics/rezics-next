@@ -9,6 +9,7 @@ import { createSubjectIndex, discoveryIndexUuid, subjectIndexName } from '../../
 import { OpenSearchError } from '../../src/search/opensearch.ts';
 import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
 import { subjectPartition } from '../../src/search/source.ts';
+import { decodeRejectedSubjectRelay, decodeSubjectRelayRetry } from '../../src/search/subject-relay-recovery.ts';
 import { CREDIT_SEARCH_LIMITS } from '../../src/search/credit-search.ts';
 import type { CreditSearchFields } from '../../src/search/credit-search-document.ts';
 import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
@@ -910,7 +911,13 @@ async function verifySubjectReceiptsBeforeRetry(entry: 'publication' | 'ordinary
     expect(retries).toBe(1);
   }
   const [lowAfter, highAfter] = await read();
-  expect(lowAfter).toEqual(lowBefore);
+  if (entry === 'publication') expect(lowAfter).toEqual(lowBefore);
+  else {
+    expect(lowAfter).toEqual({ ...lowBefore, relay_rejected_action: expect.any(String) });
+    expect(decodeSubjectRelayRetry(lowAfter!.relay_rejected_action!)).toEqual(
+      decodeRejectedSubjectRelay(lowBefore!.relay_rejected_action!),
+    );
+  }
   expect(highAfter).toMatchObject({
     original_id: high.id,
     dispatch_state: 'settled',
@@ -920,6 +927,131 @@ async function verifySubjectReceiptsBeforeRetry(entry: 'publication' | 'ordinary
     settled_transaction_id: expect.any(String),
   });
   expect(highAfter!.visible_transaction_id).toBe(highAfter!.settled_transaction_id);
+  expect(await checkpoint(t)).toBe(previous);
+}
+
+test.each(['same Source', 'hidden before claim', 'hidden after claim'] as const)(
+  'a rejected index retry preserves its original Subject body with %s',
+  verifyClaimedSubjectRetry,
+  60_000,
+);
+
+async function verifyClaimedSubjectRetry(source: 'same Source' | 'hidden before claim' | 'hidden after claim') {
+  const t = await target();
+  const guard = (search = f.search) =>
+    createSearchWriterGuard({ ...f.options(t.prefix, search), ...t, recoverRelayEnrollment: true });
+  const read = async () =>
+    (
+      await f.admin.query<{
+        dispatch_state: string;
+        writer_token: string | null;
+        writer_transaction_id: string;
+        writer_position: string;
+        relay_intent: string | null;
+        relay_receipt: string | null;
+        relay_rejected_action: string | null;
+        source_position: string | null;
+        visible_transaction_id: string | null;
+        settled_transaction_id: string | null;
+      }>(
+        `SELECT dispatch_state,writer_token,writer_transaction_id,writer_position::text,relay_intent,relay_receipt,
+                relay_rejected_action,source_position::text,visible_transaction_id,settled_transaction_id
+         FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
+        [t.partition, t.index, t.id],
+      )
+    ).rows[0];
+  const previous = await checkpoint(t);
+  const rejected = new OpenSearchError(429, {
+    error: {
+      type: 'circuit_breaking_exception',
+      reason: '[in_flight_requests] Data too large, data for [<http_request>]',
+    },
+  });
+  let originalLines: readonly unknown[] | undefined;
+  await expect(
+    guard({
+      ...f.search,
+      async bulk(lines) {
+        originalLines = lines;
+        throw rejected;
+      },
+    }).write(t.partition, [t.id], 0n),
+  ).rejects.toBe(rejected);
+  const before = await read();
+  const original = decodeRejectedSubjectRelay(before!.relay_rejected_action!);
+  expect(original).toMatchObject({ id: t.id, op: 'index' });
+  const recover = (search = f.search) => guard(search).recoverRelayDispatch!(t.partition, [t.id], readContext());
+  const noBulk = {
+    ...f.search,
+    async bulk() {
+      throw new Error('This Subject recovery must use its existing evidence');
+    },
+  };
+  const hide = () => f.post(`/v1/subjects/${t.id}:hide`, { reason: 'Changed Source during retry recovery' });
+  if (source === 'hidden before claim') {
+    await hide();
+    expect(await recover(noBulk)).toBe(false);
+  } else {
+    const cut = new Error('Injected stop after the retry claim, before OpenSearch');
+    await expect(
+      recover({
+        ...f.search,
+        async bulk(lines) {
+          expect(lines).toEqual(originalLines);
+          expect(decodeSubjectRelayRetry((await read())!.relay_rejected_action!)).toEqual(original);
+          throw cut;
+        },
+      }),
+    ).rejects.toBe(cut);
+  }
+  const claimed = await read();
+  expect(claimed).toEqual({ ...before, relay_rejected_action: expect.any(String) });
+  expect(decodeSubjectRelayRetry(claimed!.relay_rejected_action!)).toEqual(original);
+  expect(await checkpoint(t)).toBe(previous);
+  if (source === 'hidden after claim') {
+    await hide();
+    expect(await recover(noBulk)).toBe(false);
+    expect(await read()).toEqual(claimed);
+    expect(await checkpoint(t)).toBe(previous);
+  }
+  if (source !== 'same Source') return;
+
+  await expect(
+    recover({
+      ...f.search,
+      async bulk(lines) {
+        expect(lines).toEqual(originalLines);
+        throw rejected;
+      },
+    }),
+  ).rejects.toBe(rejected);
+  expect(await read()).toEqual(claimed);
+  const lost = new Error('Injected loss of the retry bulk ACK');
+  await expect(
+    recover({
+      ...f.search,
+      async bulk(lines, options) {
+        expect(lines).toEqual(originalLines);
+        const applied = await f.search.bulk(lines, options);
+        expect(applied).toMatchObject({
+          errors: false,
+          items: [{ index: { _index: t.index, _id: t.id, _version: Number(original.version) } }],
+        });
+        throw lost;
+      },
+    }),
+  ).rejects.toBe(lost);
+  expect(await read()).toEqual(claimed);
+  expect(await recover(noBulk)).toBe(true);
+  const settled = await read();
+  expect(settled).toMatchObject({
+    dispatch_state: 'settled',
+    writer_token: null,
+    relay_rejected_action: null,
+    source_position: String(original.version),
+    visible_transaction_id: expect.any(String),
+  });
+  expect(settled!.visible_transaction_id).toBe(settled!.settled_transaction_id);
   expect(await checkpoint(t)).toBe(previous);
 }
 

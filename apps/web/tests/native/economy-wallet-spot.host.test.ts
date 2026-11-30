@@ -149,9 +149,15 @@ nativeTest(
       expect(ask.status, `accept the test seller's ask: ${await ask.text()}`).toBe(200);
       expect(value(await work.match(instrumentId, 1n), 'rest the ask').status).toBe('resting');
 
-      const session = await auth.signIn('alice', { returnTo: walletPath });
+      const session = await auth.signIn('alice', { returnTo: walletPath, sessionOnly: true });
       const page = session.continueOnPage();
       page.setDefaultTimeout(45_000);
+      const opened = await page.goto(new URL(walletPath, stack.web).href, {
+        waitUntil: 'domcontentloaded',
+        timeout: 120_000,
+      });
+      expect(opened?.status()).toBe(200);
+      await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
       expect(new URL(page.url()).pathname).toBe('/en/economy/wallet');
       const balance = page
         .getByRole('region', { name: 'Asset balances', exact: true })
@@ -164,7 +170,7 @@ nativeTest(
 
       await page.getByRole('link', { name: 'Spot market', exact: true }).click();
       const orderForm = page.getByRole('region', { name: 'New order', exact: true });
-      await orderForm.getByLabel('Side', { exact: true }).selectOption('buy');
+      await orderForm.getByRole('combobox', { name: 'Side', exact: true }).selectOption('buy');
       await orderForm.getByLabel('Lots', { exact: true }).fill('5');
       await orderForm.getByLabel(/Limit price/).fill('120');
       await Promise.all([
