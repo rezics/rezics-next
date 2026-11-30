@@ -482,7 +482,7 @@ CREATE TABLE economy.hold_allocation (
     CONSTRAINT hold_allocation_check CHECK (((status = 'captured'::text) = (recipient_id IS NOT NULL))),
     CONSTRAINT hold_allocation_check1 CHECK (((status = 'protected'::text) = (terminal_transaction_id IS NULL))),
     CONSTRAINT hold_allocation_check2 CHECK (((terminal_transaction_id IS NULL) = (resolved_at IS NULL))),
-    CONSTRAINT hold_allocation_purpose_check CHECK ((purpose = ANY (ARRAY['spot_fill'::text, 'market_trade'::text, 'withdrawal'::text]))),
+    CONSTRAINT hold_allocation_purpose_check CHECK ((purpose = ANY (ARRAY['spot_fill'::text, 'market_trade'::text, 'withdrawal'::text, 'prediction_position'::text]))),
     CONSTRAINT hold_allocation_reference_check CHECK (((char_length(reference) >= 1) AND (char_length(reference) <= 255))),
     CONSTRAINT hold_allocation_status_check CHECK ((status = ANY (ARRAY['protected'::text, 'captured'::text, 'released'::text])))
 );
@@ -553,7 +553,9 @@ CREATE TABLE economy.market_item (
     holder_id text NOT NULL,
     generation bigint DEFAULT 1 NOT NULL,
     marketable boolean NOT NULL,
-    CONSTRAINT market_item_generation_check CHECK ((generation > 0))
+    release_source jsonb,
+    CONSTRAINT market_item_generation_check CHECK ((generation > 0)),
+    CONSTRAINT market_item_release_source_valid CHECK (((release_source IS NULL) OR ((marketable AND (jsonb_typeof(release_source) = 'object'::text) AND (release_source ?& ARRAY['packageId'::text, 'releaseId'::text, 'repository'::text, 'commit'::text, 'license'::text, 'decisionId'::text, 'policyVersion'::text]) AND ((length((release_source ->> 'packageId'::text)) >= 1) AND (length((release_source ->> 'packageId'::text)) <= 160)) AND ((length((release_source ->> 'releaseId'::text)) >= 1) AND (length((release_source ->> 'releaseId'::text)) <= 128)) AND ((length((release_source ->> 'repository'::text)) >= 1) AND (length((release_source ->> 'repository'::text)) <= 2048)) AND ((length((release_source ->> 'commit'::text)) >= 1) AND (length((release_source ->> 'commit'::text)) <= 128)) AND ((length((release_source ->> 'license'::text)) >= 1) AND (length((release_source ->> 'license'::text)) <= 128)) AND ((length((release_source ->> 'decisionId'::text)) >= 1) AND (length((release_source ->> 'decisionId'::text)) <= 128)) AND ((length((release_source ->> 'policyVersion'::text)) >= 1) AND (length((release_source ->> 'policyVersion'::text)) <= 128))) IS TRUE)))
 );
 
 
@@ -736,6 +738,96 @@ CREATE TABLE economy."position" (
 
 
 --
+-- Name: prediction_market; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.prediction_market (
+    book_id text NOT NULL,
+    market_id text NOT NULL,
+    asset_id text NOT NULL,
+    question text NOT NULL,
+    resolution_rule text NOT NULL,
+    source_id text NOT NULL,
+    source_url text NOT NULL,
+    close_zone text NOT NULL,
+    closes_at timestamp with time zone NOT NULL,
+    challenge_seconds integer NOT NULL,
+    collateral_cap bigint NOT NULL,
+    match_id text,
+    resolution_id text,
+    outcome text,
+    resolution_reason text,
+    resolved_at timestamp with time zone,
+    settled_at timestamp with time zone,
+    CONSTRAINT prediction_market_book_id_check CHECK ((book_id ~~ 'test:%'::text)),
+    CONSTRAINT prediction_market_challenge_seconds_check CHECK (((challenge_seconds >= 1) AND (challenge_seconds <= 604800))),
+    CONSTRAINT prediction_market_check CHECK (((resolved_at IS NULL) = (resolution_id IS NULL))),
+    CONSTRAINT prediction_market_check1 CHECK (((resolved_at IS NULL) = (outcome IS NULL))),
+    CONSTRAINT prediction_market_check2 CHECK (((resolved_at IS NULL) = (resolution_reason IS NULL))),
+    CONSTRAINT prediction_market_check3 CHECK (((outcome = 'void'::text) = (resolution_reason <> 'source_confirmed'::text))),
+    CONSTRAINT prediction_market_check4 CHECK (((settled_at IS NULL) OR ((match_id IS NOT NULL) AND (resolved_at IS NOT NULL) AND (settled_at >= resolved_at)))),
+    CONSTRAINT prediction_market_close_zone_check CHECK (((char_length(close_zone) >= 1) AND (char_length(close_zone) <= 64))),
+    CONSTRAINT prediction_market_collateral_cap_check CHECK ((collateral_cap >= 2)),
+    CONSTRAINT prediction_market_market_id_check CHECK (((char_length(market_id) >= 1) AND (char_length(market_id) <= 64))),
+    CONSTRAINT prediction_market_match_id_check CHECK (((char_length(match_id) >= 1) AND (char_length(match_id) <= 64))),
+    CONSTRAINT prediction_market_outcome_check CHECK ((outcome = ANY (ARRAY['yes'::text, 'no'::text, 'void'::text]))),
+    CONSTRAINT prediction_market_question_check CHECK (((char_length(question) >= 1) AND (char_length(question) <= 256))),
+    CONSTRAINT prediction_market_resolution_reason_check CHECK ((resolution_reason = ANY (ARRAY['source_confirmed'::text, 'missing_evidence'::text, 'disputed_evidence'::text]))),
+    CONSTRAINT prediction_market_resolution_rule_check CHECK (((char_length(resolution_rule) >= 1) AND (char_length(resolution_rule) <= 1024))),
+    CONSTRAINT prediction_market_source_id_check CHECK (((char_length(source_id) >= 1) AND (char_length(source_id) <= 64))),
+    CONSTRAINT prediction_market_source_url_check CHECK (((char_length(source_url) >= 1) AND (char_length(source_url) <= 2048)))
+);
+
+
+--
+-- Name: prediction_observation; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.prediction_observation (
+    book_id text NOT NULL,
+    market_id text NOT NULL,
+    observation_id text NOT NULL,
+    source_reference text NOT NULL,
+    source_sha256 text NOT NULL,
+    source_snapshot text NOT NULL,
+    observed_outcome text NOT NULL,
+    observed_at timestamp with time zone NOT NULL,
+    CONSTRAINT prediction_observation_observation_id_check CHECK (((char_length(observation_id) >= 1) AND (char_length(observation_id) <= 64))),
+    CONSTRAINT prediction_observation_observed_outcome_check CHECK ((observed_outcome = ANY (ARRAY['yes'::text, 'no'::text, 'ambiguous'::text]))),
+    CONSTRAINT prediction_observation_source_reference_check CHECK (((char_length(source_reference) >= 1) AND (char_length(source_reference) <= 256))),
+    CONSTRAINT prediction_observation_source_sha256_check CHECK ((source_sha256 ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT prediction_observation_source_snapshot_check CHECK (((octet_length(source_snapshot) >= 1) AND (octet_length(source_snapshot) <= 2048)))
+);
+
+
+--
+-- Name: prediction_position; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.prediction_position (
+    book_id text NOT NULL,
+    market_id text NOT NULL,
+    asset_id text NOT NULL,
+    side text NOT NULL,
+    account_id uuid NOT NULL,
+    stake bigint NOT NULL,
+    hold_id text NOT NULL,
+    allocation_transaction_id uuid NOT NULL,
+    return_units bigint,
+    payout_units bigint,
+    terminal_transaction_id uuid,
+    payout_transaction_id uuid,
+    CONSTRAINT prediction_position_check CHECK (((return_units = 0) OR (return_units = stake))),
+    CONSTRAINT prediction_position_check1 CHECK (((terminal_transaction_id IS NULL) = (return_units IS NULL))),
+    CONSTRAINT prediction_position_check2 CHECK (((terminal_transaction_id IS NULL) = (payout_units IS NULL))),
+    CONSTRAINT prediction_position_check3 CHECK (((payout_transaction_id IS NOT NULL) = (COALESCE(payout_units, (0)::bigint) > 0))),
+    CONSTRAINT prediction_position_payout_units_check CHECK ((payout_units >= 0)),
+    CONSTRAINT prediction_position_side_check CHECK ((side = ANY (ARRAY['yes'::text, 'no'::text]))),
+    CONSTRAINT prediction_position_stake_check CHECK ((stake > 0))
+);
+
+
+--
 -- Name: provider_posting_key; Type: TABLE; Schema: economy; Owner: -
 --
 
@@ -748,6 +840,24 @@ CREATE TABLE economy.provider_posting_key (
     CONSTRAINT provider_posting_key_owner_check CHECK ((owner = ANY (ARRAY['wallet_funding'::text, 'creator_payout'::text]))),
     CONSTRAINT provider_posting_key_provider_mode_check CHECK ((provider_mode = ANY (ARRAY['test'::text, 'live'::text]))),
     CONSTRAINT provider_posting_key_source_kind_check CHECK ((source_kind = ANY (ARRAY['movement'::text, 'refusal'::text])))
+);
+
+
+--
+-- Name: reward_credit_issue; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.reward_credit_issue (
+    book_id text NOT NULL,
+    program_id text NOT NULL,
+    action_id uuid NOT NULL,
+    source_event_id text NOT NULL,
+    account_id uuid NOT NULL,
+    asset_id text NOT NULL,
+    amount bigint NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT reward_credit_issue_amount_check CHECK ((amount > 0)),
+    CONSTRAINT reward_credit_issue_source_event_id_check CHECK (((char_length(source_event_id) >= 1) AND (char_length(source_event_id) <= 255)))
 );
 
 
@@ -1266,11 +1376,99 @@ ALTER TABLE ONLY economy."position"
 
 
 --
+-- Name: prediction_market prediction_market_book_id_market_id_asset_id_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_market
+    ADD CONSTRAINT prediction_market_book_id_market_id_asset_id_key UNIQUE (book_id, market_id, asset_id);
+
+
+--
+-- Name: prediction_market prediction_market_book_id_resolution_id_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_market
+    ADD CONSTRAINT prediction_market_book_id_resolution_id_key UNIQUE (book_id, resolution_id);
+
+
+--
+-- Name: prediction_market prediction_market_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_market
+    ADD CONSTRAINT prediction_market_pkey PRIMARY KEY (book_id, market_id);
+
+
+--
+-- Name: prediction_observation prediction_observation_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_observation
+    ADD CONSTRAINT prediction_observation_pkey PRIMARY KEY (book_id, market_id, observation_id);
+
+
+--
+-- Name: prediction_position prediction_position_book_id_asset_id_allocation_transaction_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_position
+    ADD CONSTRAINT prediction_position_book_id_asset_id_allocation_transaction_key UNIQUE (book_id, asset_id, allocation_transaction_id);
+
+
+--
+-- Name: prediction_position prediction_position_book_id_asset_id_payout_transaction_id_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_position
+    ADD CONSTRAINT prediction_position_book_id_asset_id_payout_transaction_id_key UNIQUE (book_id, asset_id, payout_transaction_id);
+
+
+--
+-- Name: prediction_position prediction_position_book_id_asset_id_terminal_transaction_i_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_position
+    ADD CONSTRAINT prediction_position_book_id_asset_id_terminal_transaction_i_key UNIQUE (book_id, asset_id, terminal_transaction_id);
+
+
+--
+-- Name: prediction_position prediction_position_book_id_market_id_account_id_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_position
+    ADD CONSTRAINT prediction_position_book_id_market_id_account_id_key UNIQUE (book_id, market_id, account_id);
+
+
+--
+-- Name: prediction_position prediction_position_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_position
+    ADD CONSTRAINT prediction_position_pkey PRIMARY KEY (book_id, market_id, side);
+
+
+--
 -- Name: provider_posting_key provider_posting_key_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
 --
 
 ALTER TABLE ONLY economy.provider_posting_key
     ADD CONSTRAINT provider_posting_key_pkey PRIMARY KEY (provider_namespace, provider_mode, source_kind, source_id);
+
+
+--
+-- Name: reward_credit_issue reward_credit_issue_book_id_program_id_source_event_id_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.reward_credit_issue
+    ADD CONSTRAINT reward_credit_issue_book_id_program_id_source_event_id_key UNIQUE (book_id, program_id, source_event_id);
+
+
+--
+-- Name: reward_credit_issue reward_credit_issue_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.reward_credit_issue
+    ADD CONSTRAINT reward_credit_issue_pkey PRIMARY KEY (book_id, program_id, action_id);
 
 
 --
@@ -1347,6 +1545,13 @@ CREATE INDEX funding_dispatch_test_due_idx ON economy.funding_dispatch USING btr
 --
 
 CREATE INDEX hold_due_idx ON economy.hold USING btree (book_id, expires_at, asset_id, account_id, hold_id) WHERE (remaining > allocated);
+
+
+--
+-- Name: market_item_release_decision; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE UNIQUE INDEX market_item_release_decision ON economy.market_item USING btree (home_id, ((release_source ->> 'decisionId'::text))) WHERE (release_source IS NOT NULL);
 
 
 --
@@ -1602,6 +1807,13 @@ CREATE TRIGGER market_item_receipt_immutable BEFORE DELETE OR UPDATE ON economy.
 
 
 --
+-- Name: market_item market_item_release_source_immutable; Type: TRIGGER; Schema: economy; Owner: -
+--
+
+CREATE TRIGGER market_item_release_source_immutable BEFORE UPDATE ON economy.market_item FOR EACH ROW WHEN (((old.release_source IS DISTINCT FROM new.release_source) OR ((old.release_source IS NOT NULL) AND (old.initial_holder_id IS DISTINCT FROM new.initial_holder_id)))) EXECUTE FUNCTION economy.reject_history_edit();
+
+
+--
 -- Name: provider_posting_key provider_posting_key_immutable; Type: TRIGGER; Schema: economy; Owner: -
 --
 
@@ -1613,6 +1825,13 @@ CREATE TRIGGER provider_posting_key_immutable BEFORE DELETE OR UPDATE ON economy
 --
 
 CREATE TRIGGER receipt_immutable BEFORE DELETE OR UPDATE ON economy.command_receipt FOR EACH ROW EXECUTE FUNCTION economy.reject_history_edit();
+
+
+--
+-- Name: reward_credit_issue reward_credit_issue_immutable; Type: TRIGGER; Schema: economy; Owner: -
+--
+
+CREATE TRIGGER reward_credit_issue_immutable BEFORE DELETE OR UPDATE ON economy.reward_credit_issue FOR EACH ROW EXECUTE FUNCTION economy.reject_history_edit();
 
 
 --
@@ -1920,6 +2139,70 @@ ALTER TABLE ONLY economy.pending_deposit
 
 ALTER TABLE ONLY economy."position"
     ADD CONSTRAINT position_book_id_asset_id_fkey FOREIGN KEY (book_id, asset_id) REFERENCES economy.asset(book_id, asset_id);
+
+
+--
+-- Name: prediction_market prediction_market_book_id_asset_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_market
+    ADD CONSTRAINT prediction_market_book_id_asset_id_fkey FOREIGN KEY (book_id, asset_id) REFERENCES economy.asset(book_id, asset_id);
+
+
+--
+-- Name: prediction_observation prediction_observation_book_id_market_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_observation
+    ADD CONSTRAINT prediction_observation_book_id_market_id_fkey FOREIGN KEY (book_id, market_id) REFERENCES economy.prediction_market(book_id, market_id);
+
+
+--
+-- Name: prediction_position prediction_position_book_id_asset_id_allocation_transactio_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_position
+    ADD CONSTRAINT prediction_position_book_id_asset_id_allocation_transactio_fkey FOREIGN KEY (book_id, asset_id, allocation_transaction_id) REFERENCES economy.journal(book_id, asset_id, transaction_id);
+
+
+--
+-- Name: prediction_position prediction_position_book_id_asset_id_payout_transaction_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_position
+    ADD CONSTRAINT prediction_position_book_id_asset_id_payout_transaction_id_fkey FOREIGN KEY (book_id, asset_id, payout_transaction_id) REFERENCES economy.journal(book_id, asset_id, transaction_id);
+
+
+--
+-- Name: prediction_position prediction_position_book_id_asset_id_terminal_transaction__fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_position
+    ADD CONSTRAINT prediction_position_book_id_asset_id_terminal_transaction__fkey FOREIGN KEY (book_id, asset_id, terminal_transaction_id) REFERENCES economy.journal(book_id, asset_id, transaction_id);
+
+
+--
+-- Name: prediction_position prediction_position_book_id_market_id_asset_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_position
+    ADD CONSTRAINT prediction_position_book_id_market_id_asset_id_fkey FOREIGN KEY (book_id, market_id, asset_id) REFERENCES economy.prediction_market(book_id, market_id, asset_id);
+
+
+--
+-- Name: reward_credit_issue reward_credit_issue_book_id_asset_id_program_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.reward_credit_issue
+    ADD CONSTRAINT reward_credit_issue_book_id_asset_id_program_id_fkey FOREIGN KEY (book_id, asset_id, program_id) REFERENCES economy.asset_program(book_id, asset_id, program_id);
+
+
+--
+-- Name: reward_credit_issue reward_credit_issue_book_id_asset_id_transaction_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.reward_credit_issue
+    ADD CONSTRAINT reward_credit_issue_book_id_asset_id_transaction_id_fkey FOREIGN KEY (book_id, asset_id, transaction_id) REFERENCES economy.asset_program_source(book_id, asset_id, transaction_id);
 
 
 --

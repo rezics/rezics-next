@@ -366,7 +366,7 @@ function changeHold(context: Context, id: string, at: Date, change: HoldChange):
 }
 
 function validAllocationPurpose(value: HoldAllocationPurpose): boolean {
-  return value === 'spot_fill' || value === 'market_trade' || value === 'withdrawal';
+  return value === 'spot_fill' || value === 'market_trade' || value === 'withdrawal' || value === 'prediction_position';
 }
 
 function validAllocationRef({ holdId, purpose, reference }: AllocationRef): boolean {
@@ -1264,7 +1264,12 @@ export function createEconomyLedger(
     issueProgramUnits(input) {
       const units = positiveInteger(input.amount);
       if (units === null) return Promise.resolve(failure('invalid_amount'));
-      if (!validIdentifier(input.issuanceSource) || !validOperationKey(input.sourceReference))
+      const { issuanceSource, sourceReference, sourceWitness } = input;
+      if (
+        !validIdentifier(issuanceSource) ||
+        !validOperationKey(sourceReference) ||
+        (sourceWitness !== undefined && !/^[0-9a-f]{64}$/.test(sourceWitness))
+      )
         return Promise.resolve(failure('invalid_operation'));
       const sourceId = createHash('sha256')
         .update(JSON.stringify([input.assetId, input.issuanceSource, input.sourceReference]))
@@ -1273,7 +1278,7 @@ export function createEconomyLedger(
         { ...input, operationId: `program-mint/${sourceId}` },
         'issue',
         null,
-        [input.issuanceSource, input.sourceReference, input.amount],
+        [issuanceSource, sourceReference, input.amount, ...(sourceWitness === undefined ? [] : [sourceWitness])],
         async (context) => {
           const { client, asset, accountId } = context;
           const program = await getAssetProgram(client, bookId, asset.id);

@@ -83,7 +83,7 @@ type WalletKey = Readonly<{ accountId: string; assetId: string }>;
 type WalletCommand = WalletKey & Readonly<{ operationId: string }>;
 type WalletHold = WalletCommand & Readonly<{ holdId: string }>;
 
-export type HoldAllocationPurpose = 'spot_fill' | 'market_trade' | 'withdrawal';
+export type HoldAllocationPurpose = 'spot_fill' | 'market_trade' | 'withdrawal' | 'prediction_position';
 export type HoldAllocationKey = WalletKey &
   Readonly<{ holdId: string; purpose: HoldAllocationPurpose; reference: string }>;
 export type HoldAllocation = Readonly<{
@@ -192,7 +192,13 @@ export interface EconomyLedger extends EconomyWalletPort {
   provisionAssetProgram(input: AssetProgram): Promise<EconomyResult<AssetProgram>>;
   enrollAssetProgramRecipient(input: WalletKey & Readonly<{ issuanceSource: string }>): Promise<EconomyResult<null>>;
   issueProgramUnits(
-    input: WalletKey & Readonly<{ issuanceSource: string; sourceReference: string; amount: string }>,
+    input: WalletKey &
+      Readonly<{
+        issuanceSource: string;
+        sourceReference: string;
+        amount: string;
+        sourceWitness?: string;
+      }>,
   ): Promise<EconomyResult<EconomyReceipt>>;
   redeemProgramUnits(
     input: WalletKey & Readonly<{ amount: string; redemptionReference: string }>,

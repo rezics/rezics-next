@@ -73,6 +73,12 @@ the remaining units to the issuer. Provider funding uses independently issued as
 The owner worker pages due programmes and wallet accounts. A version leaves the ready queue only after the native
 issuer lock proves that no positive wallet balance remains.
 
+The trusted test reward port binds one Incentive action and its original committed source event to an exact
+programme issue. The programme, denomination and amount come from the configured Economy owner. New awards
+require current direct admission and recipient enrollment in the issue transaction. A trusted replay can recover
+the same named posting after admission has changed. Recipient readback checks current admission and reads only
+that recipient's receipt. The issue receipt names the wallet statement operation and commits with the journal.
+
 ## External funds and trading
 
 Ingest authenticated, distinct external movements by provider namespace, mode and movement ID. Pending or ambiguous
@@ -100,6 +106,11 @@ Commerce financial policy. There is no HTTP operation for this port.
 Unique items transfer by generation at their item home. A trade protects both its item and its funding reservation
 before recording a durable commit or abort. After commit, reconcile ownership delivery and then release clearing
 funds to seller and fee accounts. Same-book fungible delivery can settle as a balanced multi-asset journal group.
+Open-source item intake binds a specific copy and initial holder to an independent Economy eligibility decision.
+The item home accepts intake only with a published exact Launcher package and release, retained repository,
+commit and license, and a matching custody decision. The source snapshot follows the copy through ownership
+generations. Launcher withdrawal prevents new intake once the exact release ceases to be published. An accepted
+trade completes from its retained custody decision and ledger reservations. Free release installation uses Launcher.
 Under `market:read`, `GET /v1/economy/market/listings` lists open, unexpired published offers in the configured book
 and item home. Return the terms a buyer can see on the individual listing, ordered by earliest expiry with a stable
 listing-ID tie break. Bind the bounded continuation to the requesting account and market. A purchase rechecks the
@@ -134,6 +145,25 @@ settled. Once the ledger posts the fill, include its settlement time and the bas
 in the caller's wallet statements. Page in stable native fill order and bind
 the opaque continuation to the account, book, instrument and order. Keep counterparty and reservation identities
 private. Pending fills stay out of the shared trade feed.
+
+## Private binary test market
+
+A configured test book admits one paired YES and NO position per market, in one issuance-programme asset and
+within a fixed collateral cap. Both accounts need current direct Economy admission when the owner accepts the
+positions. Acceptance protects both stakes in the ledger. The market freezes its question, rule, source, close
+instant and time zone, and challenge interval. The configured source records bounded, digest-verified evidence
+within the challenge interval. Missing, ambiguous or conflicting evidence leads to a void decision.
+
+The owner commits one final decision after the interval and settles the retained positions under the same identity.
+A winning account receives its original stake back and captures the opposing stake. A void returns both stakes.
+Settlement writes the position receipts and linked journal operations atomically. The owner can retry after a lost
+decision or settlement response. Existing obligations are recoverable after admission changes.
+
+`GET /v1/economy/prediction/:marketId` requires direct Economy admission and `spot:read`. It shows the frozen
+source terms, bounded observations and decision, and only the requesting account's position and settlement. A
+decision may be visible while settlement is pending. The server only mounts the read in development with a
+`test:` Economy owner book, owner node, `KERNEL_ECONOMY_PREDICTION_MODE=test`,
+`KERNEL_ECONOMY_PREDICTION_ASSET_ID` and `KERNEL_ECONOMY_PREDICTION_SOURCE_ID`.
 
 ## Book reconciliation and restore
 
