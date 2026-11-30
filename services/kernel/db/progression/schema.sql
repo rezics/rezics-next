@@ -28,6 +28,21 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: check_in_xp_correction; Type: TABLE; Schema: progression; Owner: -
+--
+
+CREATE TABLE progression.check_in_xp_correction (
+    grant_entry_id uuid NOT NULL,
+    action_id uuid NOT NULL,
+    reason text NOT NULL,
+    xp_delta smallint NOT NULL,
+    recorded_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    CONSTRAINT check_in_xp_correction_reason_check CHECK ((reason = ANY (ARRAY['source_withdrawn'::text, 'eligibility_corrected'::text]))),
+    CONSTRAINT check_in_xp_correction_xp_delta_check CHECK ((xp_delta = '-25'::integer))
+);
+
+
+--
 -- Name: check_in_xp_entry; Type: TABLE; Schema: progression; Owner: -
 --
 
@@ -85,6 +100,22 @@ END) STORED,
     CONSTRAINT xp_entry_track_check CHECK ((track = 'contribution'::text)),
     CONSTRAINT xp_entry_version_check CHECK ((version = 1))
 );
+
+
+--
+-- Name: check_in_xp_correction check_in_xp_correction_action_id_key; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_correction
+    ADD CONSTRAINT check_in_xp_correction_action_id_key UNIQUE (action_id);
+
+
+--
+-- Name: check_in_xp_correction check_in_xp_correction_pkey; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_correction
+    ADD CONSTRAINT check_in_xp_correction_pkey PRIMARY KEY (grant_entry_id);
 
 
 --
@@ -157,6 +188,14 @@ ALTER TABLE ONLY progression.xp_entry
 
 ALTER TABLE ONLY progression.xp_entry
     ADD CONSTRAINT xp_entry_source_event_id_key UNIQUE (source_event_id);
+
+
+--
+-- Name: check_in_xp_correction check_in_xp_correction_grant_entry_id_fkey; Type: FK CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_correction
+    ADD CONSTRAINT check_in_xp_correction_grant_entry_id_fkey FOREIGN KEY (grant_entry_id) REFERENCES progression.check_in_xp_entry(entry_id) ON DELETE CASCADE;
 
 
 --
