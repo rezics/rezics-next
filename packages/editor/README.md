@@ -30,10 +30,17 @@ ID, language/direction metadata, text alignment or other blocks. Invalid or stal
 draft for correction; Cancel discards it without editing. A successful Apply uses the existing native
 transaction, history and snapshot callbacks, never the host Save or Publish. A retired visit cannot apply.
 
-LaTeX, wiki links and superscript/subscript spellings are not rendered math, resolved wiki links or native marks.
-Complete recognized notation spans either stay literal or are refused if Markdown would alter their spelling;
-put ambiguous markup in inline code or a fenced code block to retain it verbatim. Rich links, notes, ruby, styling, media and opaque components are not
-editable through this projection. This is not a document-wide Markdown exporter or a local desktop codec.
+The optional **Enable ^superscript^ and ~subscript~ before editing** checkbox applies to the current dialog.
+In a paragraph or heading, one unescaped caret or tilde on either side of nonempty text creates the corresponding
+native mark. The enclosed text can contain bold or italic and must start and end with a non-space character.
+Script spans cannot enclose another eligible script delimiter or inline code. Escape literal delimiters as `\^` and `\~`.
+Repeated delimiters and unmatched delimiters remain text. Switching the option on reprojects literal script
+spelling from the original block. A changed source draft keeps its chosen mode until it is restored or the dialog
+closes. CommonMark import and the default source mode continue to treat script spelling as text.
+
+Recognized LaTeX, wiki link and literal script-tag notation keeps its spelling or is refused if CommonMark
+would alter it. Inline code and complete code fences preserve ambiguous markup verbatim. Rich links, notes, ruby,
+styling, media and opaque components fall outside the editable projection.
 
 ## Development
 

@@ -181,3 +181,71 @@ test('relevels a heading and clears to an empty paragraph without losing either 
   expect(editor.state.doc.child(1).content.size).toBe(0);
   expect(captureBlockMarkdown(editor, 'blocks')?.source).toBe('');
 });
+
+test('opts in per capture and preserves legacy literals while scripts round-trip through the reader and history', () => {
+  const fixture = fixtureDocument();
+  const { editor } = fixture;
+  const literal = '原稿 x^2^ H~2~O';
+  const commonmark = captureBlockMarkdown(editor, 'blocks')!;
+  expect(applyBlockMarkdown(editor, commonmark, literal, () => true)).toBe('applied');
+  expect(editor.state.doc.firstChild?.firstChild?.marks).toHaveLength(0);
+  const before = serializeDocument(fixture.snapshot());
+  const opaque = editor.state.doc.child(1);
+  const target = captureBlockMarkdown(editor, 'blocks', 'scripts')!;
+  expect(target.source).toBe('原稿 x\\^2\\^ H\\~2\\~O');
+  expect(applyBlockMarkdown(editor, target, target.source, () => true)).toBe('unchanged');
+  const source = target.source + ' | x^**二**^ H~*٢*~O';
+  expect(applyBlockMarkdown(editor, target, source, () => true)).toBe('applied');
+  expect(editor.state.doc.firstChild?.attrs).toEqual({ id: 'a', lang: 'zh-Hant', dir: 'rtl', textAlign: 'right' });
+  expect(editor.state.doc.child(1)).toBe(opaque);
+  expect(documentText(fixture.snapshot())).toBe(literal + ' | x二 H٢O\nText');
+  expect(captureBlockMarkdown(editor, 'blocks')).toBeNull();
+  expect(captureBlockMarkdown(editor, 'blocks', 'scripts')?.source).toBe(source);
+  const reader = renderToStaticMarkup(createElement(DocumentBody, { document: fixture.snapshot() }));
+  expect(reader).toContain(literal);
+  expect(reader).toContain('<sup>二</sup>');
+  expect(reader).toContain('<sub>٢</sub>');
+  const after = serializeDocument(fixture.snapshot());
+  expect(undo(editor.state, (tx) => editor.view.dispatch(tx))).toBe(true);
+  expect(serializeDocument(fixture.snapshot())).toBe(before);
+  expect(redo(editor.state, (tx) => editor.view.dispatch(tx))).toBe(true);
+  expect(serializeDocument(fixture.snapshot())).toBe(after);
+});
+
+test('keeps escaped, malformed and protected notation literal when scripts are enabled', () => {
+  const { editor } = fixtureDocument();
+  const target = captureBlockMarkdown(editor, 'blocks', 'scripts')!;
+  const source = [
+    'x^open | H~~2~~O | ^ spaced^ | ~ spaced~ | &#94;e&#94;',
+    String.raw`x\^2\^ H\~2\~O $x^2^$ [[p~2~]] <sup>x^2^</sup>`,
+    '`^code^ ~code~` and x^3^',
+  ].join(' | ');
+  expect(applyBlockMarkdown(editor, target, source, () => true)).toBe('applied');
+  const block = editor.state.doc.firstChild!;
+  expect(block.textContent).toBe(
+    'x^open | H~~2~~O | ^ spaced^ | ~ spaced~ | ^e^ | x^2^ H~2~O $x^2^$ [[p~2~]] <sup>x^2^</sup> | ^code^ ~code~ and x3',
+  );
+  expect(block.content.content.map((node) => [node.text, node.marks.map((mark) => mark.type.name)]).slice(-3)).toEqual([
+    ['^code^ ~code~', ['code']],
+    [' and x', []],
+    ['3', ['superscript']],
+  ]);
+  expect(editableBlockMarkdown(block, 'blocks', 'scripts')).not.toBeNull();
+});
+
+test('reopens a heading with a script spanning multiple emphasis runs in the text profile', () => {
+  const fixture = editorStateFixture(
+    {
+      type: 'doc',
+      content: [{ type: 'heading', attrs: { id: 'h', level: 1 }, content: [{ type: 'text', text: 'Heading' }] }],
+    },
+    'text',
+  );
+  const { editor } = fixture;
+  const source = '## 題 ^**加**と*斜*^~٢~';
+  const target = captureBlockMarkdown(editor, 'text', 'scripts')!;
+  expect(applyBlockMarkdown(editor, target, source, () => true)).toBe('applied');
+  expect(editor.state.doc.firstChild?.attrs.id).toBe('h');
+  expect(editor.state.doc.firstChild?.attrs.level).toBe(2);
+  expect(captureBlockMarkdown(editor, 'text', 'scripts')?.source).toBe(source);
+});

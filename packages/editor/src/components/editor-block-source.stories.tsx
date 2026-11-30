@@ -11,7 +11,7 @@ const draft = normalizeDocument({
   doc: {
     type: 'doc',
     content: [
-      { type: 'paragraph', attrs: { id: 'prose' }, content: [{ type: 'text', text: 'Original passage' }] },
+      { type: 'paragraph', attrs: { id: 'prose' }, content: [{ type: 'text', text: 'Original passage x^2^' }] },
       {
         type: 'extensionBlock',
         attrs: { id: 'component', definition: 'review', version: '1', payload: { exact: 1 }, fallback: 'Opaque note' },
@@ -50,22 +50,48 @@ export const ExactSelectedBlock: Story = {
     const editor = within(canvas.getByRole('textbox', { name: 'Source review editor' }));
     const reader = within(canvas.getByRole('region', { name: 'Reader snapshot' }));
     const open = canvas.getByRole('button', { name: 'Edit block Markdown' });
-    await userEvent.click(editor.getByText('Original passage'));
+    await userEvent.click(editor.getByText('Original passage x^2^'));
     await userEvent.click(open);
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit block Markdown' }));
     const field = dialog.getByRole('textbox', { name: 'Block Markdown source' });
-    await expect(field).toHaveValue('Original passage');
+    const scripts = dialog.getByRole('checkbox', { name: 'Enable ^superscript^ and ~subscript~ before editing' });
+    await expect(scripts).not.toBeChecked();
+    await expect(field).toHaveValue('Original passage x^2^');
     await userEvent.clear(field);
     await userEvent.type(field, '# Unsupported block type');
     await userEvent.click(dialog.getByRole('button', { name: 'Apply' }));
     await expect(dialog.getByRole('alert')).toHaveTextContent('No changes were applied.');
     await expect(field).toHaveValue('# Unsupported block type');
-    await expect(reader.getByText('Original passage')).toBeVisible();
+    await expect(reader.getByText('Original passage x^2^')).toBeVisible();
+    await expect(scripts).toHaveAttribute('aria-disabled', 'true');
     await userEvent.clear(field);
-    await userEvent.type(field, 'New **passage**');
+    await userEvent.type(field, 'Original passage x^2^');
+    await userEvent.click(scripts);
+    await expect(field).toHaveValue('Original passage x\\^2\\^');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'New **passage** x\\^2\\^ H~2~O y^3^');
     await userEvent.click(dialog.getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(reader.getByText('passage', { exact: true }).tagName).toBe('STRONG'));
+    await expect(reader.getByText('2', { selector: 'sub' })).toBeVisible();
+    await expect(reader.getByText('3', { selector: 'sup' })).toBeVisible();
+    await expect(canvas.getByRole('region', { name: 'Reader snapshot' })).toHaveTextContent('x^2^');
     await expect(reader.getByText('Opaque note')).toBeVisible();
     await expect(canvas.getByLabelText('Host submission count')).toHaveTextContent('0');
+
+    await userEvent.click(open);
+    const reopened = within(await screen.findByRole('dialog', { name: 'Edit block Markdown' }));
+    const optIn = reopened.getByRole('checkbox', { name: 'Enable ^superscript^ and ~subscript~ before editing' });
+    await expect(optIn).not.toBeChecked();
+    await expect(reopened.queryByRole('textbox', { name: 'Block Markdown source' })).not.toBeInTheDocument();
+    await userEvent.click(optIn);
+    await expect(reopened.getByRole('textbox', { name: 'Block Markdown source' })).toHaveValue(
+      'New **passage** x\\^2\\^ H~2~O y^3^',
+    );
+    await userEvent.click(reopened.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit block Markdown' })).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
+    await expect(await reader.findByText('Original passage x^2^')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Redo' }));
+    await expect(await reader.findByText('3', { selector: 'sup' })).toBeVisible();
   },
 };

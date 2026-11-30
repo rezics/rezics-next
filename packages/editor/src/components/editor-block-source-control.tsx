@@ -3,6 +3,8 @@
 import type { DocumentProfile } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import type { Editor } from '@tiptap/core';
 import { Code } from 'lucide-react';
@@ -20,23 +22,31 @@ type Props = {
   showTrigger: boolean;
 };
 
+type SourceTargets = {
+  commonmark: BlockMarkdownTarget | null;
+  scripts: BlockMarkdownTarget | null;
+};
+
 function SourceForm({
   editor,
-  target,
+  targets,
   isCurrent,
   onClose,
   labels,
   apply,
   cancel,
 }: Omit<Props, 'labels' | 'profile' | 'showTrigger'> & {
-  target: BlockMarkdownTarget;
+  targets: SourceTargets;
   onClose: () => void;
   labels: EditorSourceLabels;
 }) {
   const field = useId();
   const composing = useRef(false);
-  const [draft, setDraft] = useState(target.source);
+  const [scriptsEnabled, setScriptsEnabled] = useState(false);
+  const [editedSource, setEditedSource] = useState<string>();
   const [failure, setFailure] = useState<'stale' | 'invalid' | null>(null);
+  const target = scriptsEnabled ? targets.scripts : targets.commonmark;
+  const draft = editedSource ?? target?.source ?? '';
   return (
     <form
       className="grid min-w-0 gap-3"
@@ -49,29 +59,48 @@ function SourceForm({
       onSubmit={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (composing.current || editor.isDestroyed || editor.view.composing) return;
+        if (!target || composing.current || editor.isDestroyed || editor.view.composing) return;
         const result = applyBlockMarkdown(editor, target, draft, isCurrent);
         if (result === 'applied' || result === 'unchanged') onClose();
         else setFailure(result);
       }}
     >
-      <label htmlFor={field}>{labels.sourceInput}</label>
-      <Textarea
-        id={field}
-        dir="ltr"
-        className="min-w-0 font-mono"
-        rows={9}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoComplete="off"
-        aria-invalid={failure !== null}
-        {...(failure !== null ? { 'aria-describedby': `${field}-failure` } : {})}
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setFailure(null);
-        }}
-      />
+      {targets.scripts ? (
+        <Field orientation="horizontal" data-disabled={editedSource !== undefined || undefined}>
+          <Checkbox
+            id={`${field}-scripts`}
+            checked={scriptsEnabled}
+            disabled={editedSource !== undefined}
+            onCheckedChange={(checked) => {
+              setScriptsEnabled(checked === true);
+              setFailure(null);
+            }}
+          />
+          <FieldLabel htmlFor={`${field}-scripts`}>{labels.sourceScripts}</FieldLabel>
+        </Field>
+      ) : null}
+      {target ? (
+        <Field data-invalid={failure !== null || undefined}>
+          <FieldLabel htmlFor={field}>{labels.sourceInput}</FieldLabel>
+          <Textarea
+            id={field}
+            dir="ltr"
+            className="min-w-0 font-mono"
+            rows={9}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoComplete="off"
+            aria-invalid={failure !== null}
+            {...(failure !== null ? { 'aria-describedby': `${field}-failure` } : {})}
+            value={draft}
+            onChange={(event) => {
+              const value = event.target.value;
+              setEditedSource(value === target.source ? undefined : value);
+              setFailure(null);
+            }}
+          />
+        </Field>
+      ) : null}
       {failure ? (
         <p id={`${field}-failure`} role="alert" className="text-sm text-destructive">
           {failure === 'stale' ? labels.sourceStale : labels.sourceInvalid}
@@ -81,7 +110,9 @@ function SourceForm({
         <Button type="button" variant="outline" onClick={onClose}>
           {cancel}
         </Button>
-        <Button type="submit">{apply}</Button>
+        <Button type="submit" disabled={!target}>
+          {apply}
+        </Button>
       </div>
     </form>
   );
@@ -96,7 +127,7 @@ export function EditorBlockSourceControl({
   cancel,
   showTrigger,
 }: Props) {
-  const [panel, setPanel] = useState<{ target: BlockMarkdownTarget | null } | null>(null);
+  const [panel, setPanel] = useState<SourceTargets | null>(null);
   const labels = { ...editorSourceLabels, ...overrides };
   const current = () => isCurrent() && !editor.isDestroyed && editor.isEditable;
   const close = () => setPanel(null);
@@ -112,7 +143,10 @@ export function EditorBlockSourceControl({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             if (!current() || editor.view.composing) return;
-            setPanel({ target: captureBlockMarkdown(editor, profile) });
+            const commonmark = captureBlockMarkdown(editor, profile);
+            const scripts =
+              commonmark?.block.type.name === 'codeBlock' ? null : captureBlockMarkdown(editor, profile, 'scripts');
+            setPanel({ commonmark, scripts });
           }}
         >
           <Code aria-hidden="true" data-icon="inline-start" />
@@ -129,10 +163,10 @@ export function EditorBlockSourceControl({
         closeLabel={cancel}
         finalFocus={() => (current() ? editor.view.dom : false)}
       >
-        {panel?.target ? (
+        {panel?.commonmark || panel?.scripts ? (
           <SourceForm
             editor={editor}
-            target={panel.target}
+            targets={panel}
             isCurrent={isCurrent}
             onClose={close}
             labels={labels}
