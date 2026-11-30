@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import {
   checkDocument,
   documentJsonSchema,
+  documentPhotoAlts,
   documentParagraphs,
   documentText,
   documentVersion,
@@ -654,3 +655,29 @@ test('the runtime node checker accepts exactly what the published schema accepts
   expect(compared).toBeGreaterThan(300);
   // The reference is the published schema compiled once.
 }, 15_000);
+
+test('photo previews retain the first visible document occurrence and omit spoiler subtrees', () => {
+  const image = (src: string, alt: string): DocumentNode => ({ type: 'image', attrs: { src, alt } });
+  const doc: DocumentNode = {
+    type: 'doc',
+    content: [
+      {
+        type: 'blockquote',
+        marks: [{ type: 'spoiler' }],
+        content: [image('b', 'Hidden view'), image('a', 'Hidden detail')],
+      },
+      image('a', 'Visible detail'),
+      image('c', 'Third view'),
+      image('a', 'Duplicate'),
+    ],
+  };
+  expect([...documentPhotoAlts(doc, false)]).toEqual([
+    ['a', 'Visible detail'],
+    ['c', 'Third view'],
+  ]);
+  expect([...documentPhotoAlts(doc, true)]).toEqual([
+    ['b', 'Hidden view'],
+    ['a', 'Hidden detail'],
+    ['c', 'Third view'],
+  ]);
+});

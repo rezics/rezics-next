@@ -2,7 +2,7 @@
 import MarkdownIt from 'markdown-it';
 import { Schema } from 'prosemirror-model';
 import { defaultMarkdownParser, MarkdownParser } from 'prosemirror-markdown';
-import { normalizeDocument, withDocumentIds } from './index.ts';
+import { normalizeDocument, withDocumentIds } from './snapshot.ts';
 import {
   documentVersion,
   type DocumentMark,
