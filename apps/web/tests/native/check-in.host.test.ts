@@ -11,7 +11,7 @@ import {
   grantCatalogueReviewAuthority,
 } from './catalogue-review-fixture';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle';
-import { requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture';
+import { nativeRouteOf, requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture';
 import { startNativeWebStack, type NativeWebStack } from './stack';
 
 const lifecycle = new NativeTestLifecycle('signed-in Global and Space check-in');
@@ -21,7 +21,7 @@ const names = ['Reading club', 'Translation club'] as const;
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 let accountId: string;
-let spaces: { id: string; name: string }[];
+let spaces: { id: string; realmId: string; name: string }[];
 let globalSubject: { id: string; href: string };
 
 async function createMemberSpace(name: string) {
@@ -43,7 +43,7 @@ async function createMemberSpace(name: string) {
     expect(joined.status).toBe(202);
     await waitForRealmMembership(stack, realmId, 'alice', 'member');
   }
-  return { id, name };
+  return { id, realmId, name };
 }
 
 async function createGlobalAdoption() {
@@ -76,6 +76,14 @@ nativeBeforeAll(lifecycle, 900_000, async () => {
   spaces = [];
   for (const name of names) spaces.push(await createMemberSpace(name));
   globalSubject = await createGlobalAdoption();
+  const realmId = spaces[0]!.realmId;
+  const publisher = await requestNativeCommunity(stack, 'governor', 'POST', '/v1/grants', {
+    resource: { route: nativeRouteOf(realmId), id: realmId },
+    subject: { kind: 'account', id: (await stack.authPersona('bob')).accountId },
+    actions: ['realm:publish'],
+    valid: '(,)',
+  });
+  expect(publisher.status, JSON.stringify(publisher.data)).toBe(201);
   auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
 });
 nativeAfterAll(lifecycle, 180_000);
@@ -131,6 +139,13 @@ nativeTest(
     await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
     await browserExpect(chosen.getByText('We couldn’t verify an eligible adoption for that subject.')).toBeVisible();
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
+    const publication = await requestNativeCommunity(stack, 'bob', 'POST', `/v1/realms/${first.realmId}/publications`, {
+      subjectId: globalSubject.id,
+    });
+    expect(publication.status, JSON.stringify(publication.data)).toBe(201);
+    await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
+    await browserExpect(chosen.getByText(/Level \d+ · 25 XP/)).toBeVisible();
+    await browserExpect(chosen.getByText('XP claimed for today', { exact: true })).toBeVisible();
     await picker.selectOption(second.id);
     const other = page.getByRole('region', { name: second.name, exact: true });
     await browserExpect(other.getByRole('button', { name: 'Check in', exact: true })).toBeEnabled();
@@ -151,6 +166,7 @@ nativeTest(
       [`${globalCheckIn}/xp`, 200],
       [firstSpaceCheckIn, 200],
       [`${firstSpaceCheckIn}/xp`, 422],
+      [`${firstSpaceCheckIn}/xp`, 200],
     ]);
     expect(
       writes

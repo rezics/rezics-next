@@ -1,5 +1,7 @@
+import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { checkInSubjectId } from './address';
@@ -55,14 +57,69 @@ async function authorize(expected: string, write = false) {
   return credential ? { credential, signal: request.signal } : null;
 }
 
-async function scopeClient(credential: string, scope: CheckInScope) {
-  const { kernelClient } = await import('../../kernel/client');
-  const { checkIn } = kernelClient(undefined, credential);
+// Nested Eden routes are callable proxies. Keep selection synchronous so await cannot invoke their then property.
+function scopeClient({ checkIn }: KernelClient, scope: CheckInScope) {
   return scope.kind === 'global' ? checkIn.global : checkIn.spaces({ spaceId: scope.spaceId });
 }
 
 function failure(status: number): ReadFailure {
   return { kind: status === 401 || status === 403 || status === 404 ? 'denied' : 'unavailable' };
+}
+
+function requestFailure(error: unknown): ReadFailure {
+  return { kind: isPlatformClosedError(error) ? 'denied' : 'unavailable' };
+}
+
+export async function readCheckInScope(
+  client: KernelClient,
+  scope: CheckInScope,
+  signal: AbortSignal,
+): Promise<CheckInRead> {
+  const route = scopeClient(client, scope);
+  // A failed XP read cannot hide independent attendance.
+  const xpRead = readWithin(
+    async (fetchSignal) => {
+      const xp = await route.xp.get({ fetch: { signal: fetchSignal } });
+      return xp.error || !xp.data ? failure(xp.status) : { kind: 'ready' as const, data: xp.data };
+    },
+    signal,
+    readDeadline,
+  ).catch(requestFailure);
+  const base = await readWithin((fetchSignal) => route.get({ fetch: { signal: fetchSignal } }), signal, readDeadline);
+  if (base.error || !base.data) return failure(base.status);
+  const xp = await xpRead;
+  return {
+    kind: 'ready',
+    ...base.data,
+    xp: xp.kind === 'ready' ? xp.data : null,
+    xpUnavailable: xp.kind === 'unavailable',
+  };
+}
+
+export async function submitCheckInScope(
+  client: KernelClient,
+  scope: CheckInScope,
+  action: CheckInAction,
+  signal: AbortSignal,
+): Promise<CheckInResult> {
+  const route = scopeClient(client, scope);
+  try {
+    return await readWithin(
+      async (fetchSignal) => {
+        const fetch = { signal: fetchSignal };
+        const result =
+          action.kind === 'check-in'
+            ? await route.post({ kind: 'check-in' }, { fetch })
+            : await route.xp.post({ subjectId: action.subjectId }, { fetch });
+        if (!result.error && result.data) return { kind: 'complete' };
+        return result.status === 422 ? { kind: 'ineligible' } : failure(result.status);
+      },
+      signal,
+      writeDeadline,
+    );
+  } catch (error) {
+    return requestFailure(error);
+  }
 }
 
 export const readCheckIn = createServerFn({ method: 'GET' })
@@ -71,22 +128,10 @@ export const readCheckIn = createServerFn({ method: 'GET' })
     try {
       const reader = await authorize(data.subject);
       if (!reader) return { kind: 'denied' };
-      const scope = await scopeClient(reader.credential, data.scope);
-      // Each read has its own bounded outcome so a failed XP check cannot hide attendance.
-      const xpRead = readWithin((signal) => scope.xp.get({ fetch: { signal } }), reader.signal, readDeadline).catch(
-        () => null,
-      );
-      const base = await readWithin((signal) => scope.get({ fetch: { signal } }), reader.signal, readDeadline);
-      if (base.error || !base.data) return failure(base.status);
-      const xp = await xpRead;
-      return {
-        kind: 'ready',
-        ...base.data,
-        xp: !xp || xp.error || !xp.data ? null : xp.data,
-        xpUnavailable: xp === null || ((xp.error != null || !xp.data) && failure(xp.status).kind === 'unavailable'),
-      };
-    } catch {
-      return { kind: 'unavailable' };
+      const { kernelClient } = await import('../../kernel/client');
+      return await readCheckInScope(kernelClient(undefined, reader.credential), data.scope, reader.signal);
+    } catch (error) {
+      return requestFailure(error);
     }
   });
 
@@ -105,22 +150,15 @@ export const submitCheckIn = createServerFn({ method: 'POST' })
     try {
       const writer = await authorize(data.subject, true);
       if (!writer) return { kind: 'denied' };
-      const scope = await scopeClient(writer.credential, data.scope);
-      return await readWithin(
-        async (signal) => {
-          const fetch = { signal };
-          const result =
-            data.action.kind === 'check-in'
-              ? await scope.post({ kind: 'check-in' }, { fetch })
-              : await scope.xp.post({ subjectId: data.action.subjectId }, { fetch });
-          if (!result.error && result.data) return { kind: 'complete' };
-          return result.status === 422 ? { kind: 'ineligible' } : failure(result.status);
-        },
+      const { kernelClient } = await import('../../kernel/client');
+      return await submitCheckInScope(
+        kernelClient(undefined, writer.credential),
+        data.scope,
+        data.action,
         writer.signal,
-        writeDeadline,
       );
-    } catch {
-      return { kind: 'unavailable' };
+    } catch (error) {
+      return requestFailure(error);
     }
   });
 
