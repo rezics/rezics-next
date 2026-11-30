@@ -167,6 +167,8 @@ export type NativeWebStackOptions = {
   issuerOrigin?: string;
   /** Test-only certificate for the reserved HTTPS website origin. */
   webTls?: { certificate: string; key: string };
+  /** Enable native Website sign-in only for this fixture's exact HTTPS Web origin. */
+  nativeBookSignIn?: boolean;
   /** Initial offset for the isolated native Auth trusted clock. */
   authClockOffsetSeconds?: number;
 };
@@ -867,6 +869,9 @@ async function startStack(): Promise<
   const testWebsiteCertificate = process.env.NATIVE_WEB_TEST_TLS_CERT || undefined;
   const testWebsiteKey = process.env.NATIVE_WEB_TEST_TLS_KEY || undefined;
   const testWebsiteTls = Boolean(testWebsiteHost || testWebsiteCertificate || testWebsiteKey);
+  const testNativeBookSignIn = process.env.NATIVE_WEB_TEST_NATIVE_BOOK_SIGN_IN === '1';
+  if (testNativeBookSignIn && !testWebsiteTls)
+    throw new Error('Native Book sign-in requires the HTTPS website fixture');
   if (
     testWebsiteTls &&
     (!testIssuer || testWebsiteHost !== nativeWebsiteHost || !testWebsiteCertificate || !testWebsiteKey)
@@ -1722,6 +1727,7 @@ async function startStack(): Promise<
         {
           ...authEnvironment,
           SITE_ORIGINS: [...new Set([webOrigin, publicOrigin])].join(','),
+          NATIVE_SIGN_IN_ORIGIN: testNativeBookSignIn ? webOrigin : undefined,
           ...(authPageOrigin ? { AUTH_ISSUER: authPageOrigin } : {}),
         },
         webStateDirectory,
@@ -2119,6 +2125,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
   hostEnvironment.NATIVE_WEB_TEST_HOST = options.webTls ? nativeWebsiteHost : undefined;
   hostEnvironment.NATIVE_WEB_TEST_TLS_CERT = options.webTls?.certificate;
   hostEnvironment.NATIVE_WEB_TEST_TLS_KEY = options.webTls?.key;
+  hostEnvironment.NATIVE_WEB_TEST_NATIVE_BOOK_SIGN_IN = options.nativeBookSignIn ? '1' : undefined;
   hostEnvironment.NATIVE_AUTH_TEST_CLOCK_OFFSET_SECONDS =
     options.authClockOffsetSeconds === undefined ? undefined : String(options.authClockOffsetSeconds);
   const host = fork(import.meta.filename, [], {

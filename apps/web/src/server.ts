@@ -1,6 +1,7 @@
 import { env, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import { authRequest } from './session/routes.ts';
+import { nativeHandoffCompletePath } from './session/native-handoff';
 import { prepareSession } from './session/request.ts';
 import { cookie, clearCookie, SESSION_COOKIE, validId } from './session/cookies.ts';
 import type { SessionEnv } from './session/client.ts';
@@ -410,6 +411,15 @@ async function fetchRequest(request: Request): Promise<Response> {
   const crawlerFile = await sitemapResponse(request, publicEnv);
   if (crawlerFile) return crawlerFile;
   const sessionEnv = env as Partial<SessionEnv>;
+  if (url.pathname === nativeHandoffCompletePath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `native-sign-in:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    // The complete action has its own origin and device-proof admission independent of an old WebView cookie.
+    return refused ?? authRequest(request, sessionEnv);
+  }
   if (
     isUnsafeRequest(request) &&
     carriesSession(request) &&

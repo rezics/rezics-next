@@ -134,3 +134,23 @@ cache-only session source releases its shared subscription when its last consume
 in the retirement stack; late continuations still check their original caller. Address/locale visits are irreversible
 and host navigation observes departure before React replaces a page. Feature owners retain native response epochs,
 exposure admission, exact uncertain command operands and focus ownership. No browser deadline grants native authority.
+
+## Native exact-reading sign-in
+
+An opted-in HTTPS Website deployment sets `NATIVE_SIGN_IN_ORIGIN` to the exact verified app-link origin.
+A native host keeps one current local attempt and its independent 32-byte verifier. It opens the existing
+`/auth/sign-in` in the system browser with an exact localized hosted publication or Content Edition return,
+`native_attempt`, and the verifier's S256 `native_challenge`. The existing Website OAuth client still owns its
+own state, nonce, PKCE and callback. The ordinary browser callback still logs the browser into Website.
+
+On native completion, the callback retains the server-side credentials for at most one minute and redirects to
+the exact origin's `/auth/mobile/return` App Link with only the attempt and a random grant. The native app checks
+the link and its current attempt, then performs a same-origin navigation POST to `/auth/mobile/complete` in
+its WebView. The form contains `attempt`, `grant` and `verifier`. The independent proof and explicit Origin
+checks cover that action even when the WebView already has a session. The grant store consumes matching proofs
+atomically. Incorrect proofs leave the original short-lived grant available.
+
+The BFF repeats the confidential Auth refresh and current admission checks before minting an ordinary, independently
+random Website session for the app's cookie jar. It returns a 303 to the stored exact address. The reader still
+resolves current native publication and body disclosure. The callback and completion are private, no-store and
+no-referrer. Auth denial, expiry, replay or interrupted refresh requires a new sign-in attempt.
