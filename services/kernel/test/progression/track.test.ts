@@ -7,13 +7,14 @@ import {
   ProgressionConflictError,
   readContributionProgress,
   readContributionTrack,
+  type ContributionProgress,
 } from '../../src/progression/track.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 afterAll(() => pool.end());
 
-const levelOne = {
+const levelOne: ContributionProgress = {
   track: 'contribution',
   version: 1,
   totalXp: 0,
@@ -21,7 +22,7 @@ const levelOne = {
   levelStartXp: 0,
   nextLevelXp: 100,
 };
-const levelTwo = { ...levelOne, totalXp: 100, level: 2, levelStartXp: 100, nextLevelXp: null };
+const levelTwo: ContributionProgress = { ...levelOne, totalXp: 100, level: 2, levelStartXp: 100, nextLevelXp: null };
 
 test('first-post XP crosses one threshold and exact concurrent replay retains one entry', async () => {
   const input = { accountId: crypto.randomUUID(), actionId: crypto.randomUUID(), sourceEventId: crypto.randomUUID() };

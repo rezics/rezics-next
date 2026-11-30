@@ -223,6 +223,9 @@ CREATE TABLE achievement.evidence (
     event_id uuid NOT NULL,
     occurred_at timestamp with time zone NOT NULL,
     profile_safe boolean NOT NULL,
+    publication_epoch integer,
+    publication_position bigint,
+    CONSTRAINT evidence_content_publication CHECK ((((publication_epoch IS NULL) AND (publication_position IS NULL)) OR ((source = 'approved-post'::text) AND profile_safe AND (publication_epoch IS NOT NULL) AND (publication_position IS NOT NULL) AND (publication_epoch > 0) AND (publication_position > 0)))),
     CONSTRAINT evidence_source_check CHECK ((source = ANY (ARRAY['approved-post'::text, 'adopted-catalogue-correction'::text])))
 );
 

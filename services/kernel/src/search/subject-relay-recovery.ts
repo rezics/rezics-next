@@ -95,9 +95,25 @@ function retainPartialSubjectReceipts(
 }
 
 export function decodeRejectedSubjectRelay(stored: string): IndexAction {
+  return decodeRelayAction(stored, 'http_request');
+}
+
+export const subjectRelayRetryState = 'http_request_retry';
+
+export function retainSubjectRelayRetry(action: Extract<IndexAction, { op: 'index' }>): string {
+  return JSON.stringify({ rejected: subjectRelayRetryState, action: { ...action, version: String(action.version) } });
+}
+
+export function decodeSubjectRelayRetry(stored: string): Extract<IndexAction, { op: 'index' }> {
+  const action = decodeRelayAction(stored, subjectRelayRetryState);
+  if (action.op !== 'index') throw new SearchUnavailableError('Invalid retained Subject relay retry');
+  return action;
+}
+
+function decodeRelayAction(stored: string, state: string): IndexAction {
   const { rejected, action } = JSON.parse(stored);
   if (
-    rejected !== 'http_request' ||
+    rejected !== state ||
     !action ||
     typeof action.version !== 'string' ||
     !/^[1-9]\d{0,15}$/.test(action.version) ||

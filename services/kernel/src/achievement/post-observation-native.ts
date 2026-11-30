@@ -9,6 +9,7 @@ import {
   type AchievementFirstPostClaimInput,
   type AchievementPostPublicationLocator,
 } from './post-observation.ts';
+import type { AchievementProfilePublicationReader } from './read.ts';
 
 type ObservationContext = Readonly<{ deadline: number }>;
 export type NativeAchievementFirstPostClaim = (
@@ -16,15 +17,22 @@ export type NativeAchievementFirstPostClaim = (
   context: ObservationContext,
 ) => Promise<AchievementFirstPostClaim>;
 
+export function createNativeAchievementProfilePublicationReader(
+  content: ContentReadDependencies,
+): AchievementProfilePublicationReader {
+  return (locator, context) => readPublicPostPublication(content, locator, context);
+}
+
 /** Bind the exact retained Content read and the Achievement-owned durable result. */
 export function createNativeAchievementPostObservation(
   content: ContentReadDependencies,
   readFirstPostClaim: NativeAchievementFirstPostClaim,
   node = defaultAchievementNode,
 ) {
+  const readPublication = createNativeAchievementProfilePublicationReader(content);
   const observer = (context: ObservationContext) =>
     createAchievementPostObservation({
-      readPublicPostPublication: (locator) => readPublicPostPublication(content, locator, context),
+      readPublicPostPublication: (locator) => readPublication(locator, context),
       readFirstPostClaim: (input) => readFirstPostClaim(input, context),
       findEvidence: (key) => findAchievementEvidenceResult(content.pool, key),
       recordEvidence: (evidence) =>

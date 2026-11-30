@@ -36,6 +36,12 @@ with profile-safe evidence and definition permission. Inbox notices are opt-in, 
 after revocation. Hidden awards cannot enter either projection. An aggregate rarity result needs an adopted
 cohort and denominator policy.
 
+For native approved posts, the original Content epoch and position stay with the evidence. A profile read
+reopens every supporting native publication through current anonymous Content access. It shares repeated
+publication checks across the page and applies the member's current selection and award status before
+returning badge labels. A withdrawn or unavailable publication withholds the badge and preserves the private
+award, proof and member selection. Older private evidence keeps its original eligibility on replay.
+
 Evidence, visibility and corrections hold their native Account homes and the relevant Account rows through commit.
 Account deletion removes the recipient's evidence and awards in indexed pages. It clears the operator identity,
 idempotency key and note of any surviving member's correction and preserves its status, sequence and timestamp.

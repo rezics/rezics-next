@@ -57,6 +57,8 @@ export async function applyAchievementEvidence(
     event_id: eventId,
     occurred_at: evidence.occurredAt,
     profile_safe: evidence.profileSafe,
+    publication_epoch: evidence.contentPublication?.epoch ?? null,
+    publication_position: evidence.contentPublication ? BigInt(evidence.contentPublication.position) : null,
   });
   const definitions = (await unearnedDefinitions.run(client, { account_id: accountId })).filter(
     (definition) => requiredContributions(definition, source) > 0,

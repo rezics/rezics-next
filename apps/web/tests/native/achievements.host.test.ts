@@ -41,32 +41,14 @@ function kernelCommand<T>(path: string, status: number, persona: string, body: u
   });
 }
 
-async function preparePublicProfile(handle: string) {
-  await kernelCommand('/v1/platform/exposure/agent_verification:open', 200, 'governor', {});
-  const { subject } = await kernelCommand<{ subject: { id: string } }>('/v1/subjects', 201, 'alice', {
-    type: 'schema:Person',
-    labels: { en: 'Native trial member' },
-  });
-  const { verificationRequest } = await kernelCommand<{ verificationRequest: { id: string } }>(
-    `/v1/accounts/${memberId}:requestVerification`,
-    201,
-    'alice',
-    { subject: subject.id, statement: 'This catalogue identity belongs to me.', links: [] },
+async function exactProfilePath(handle: string) {
+  expect(handle).toMatch(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
+  const { accounts } = await kernelJson<{ accounts: { id: string; handle: string }[] }>(
+    `/v1/accounts?handle=${encodeURIComponent(handle)}`,
+    200,
   );
-  await kernelCommand(`/v1/verification-requests/${verificationRequest.id}:approve`, 200, 'governor', {});
-  await browserExpect
-    .poll(
-      async () => {
-        const response = await stack.kernel('/v1/pages:read', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ target: { account: handle }, languages: ['en'] }),
-        });
-        return response.status === 200 ? ((await response.json()) as { account?: string }).account : response.status;
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(memberId);
+  expect(accounts).toMatchObject([{ id: memberId, handle }]);
+  return `/en/@${encodeURIComponent(handle)}`;
 }
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
@@ -82,14 +64,13 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
   expect(identities.accounts).toHaveLength(1);
   const account = identities.accounts[0]!;
   expect(account.id).toBe(memberId);
-  profilePath = `/en/@${encodeURIComponent(account.handle)}`;
+  profilePath = await exactProfilePath(account.handle);
   await kernelCommand('/v1/grants', 201, 'governor', {
     resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
     subject: { kind: 'account', id: memberId },
-    actions: ['gate:achievements', 'subject:create'],
+    actions: ['gate:achievements'],
     valid: '(,)',
   });
-  await preparePublicProfile(account.handle);
 
   // Prepare a controlled award through the native owner port on this stack's isolated database.
   // This journey covers browser disclosure and settings, with source replay covered by the Kernel suite.
@@ -233,7 +214,15 @@ nativeTest(
     await open(member, '/en/inbox');
     await browserExpect(member.getByText(noticeTitle, { exact: true })).toBeVisible({ timeout: 30_000 });
     await browserExpect(member.getByText(evidenceReference, { exact: true })).toHaveCount(0);
-    const profile = await open(member, profilePath);
+    const beforeMemberProfile = (await stack.sampleKernelRequests()).length;
+    const profile = await open(member, profilePath).catch(async (error) => {
+      const profileRequests = (await stack.sampleKernelRequests())
+        .slice(beforeMemberProfile)
+        .filter(({ url }) => url.startsWith('/v1/pages:read') || url.startsWith('/v1/accounts?'))
+        .map(({ method, url, responseStatus }) => ({ method, path: url.split('?')[0], status: responseStatus }));
+      console.info('Achievement profile routing observation', JSON.stringify(profileRequests));
+      throw error;
+    });
     expect(await profile.text()).not.toContain(definition.title);
     await browserExpect(
       member.getByRole('region', { name: 'Achievements', exact: true }).getByText(definition.title, { exact: true }),
