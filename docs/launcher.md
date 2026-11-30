@@ -568,6 +568,8 @@ with the same pinned size and SHA-256. The instance ID, save history, current sa
 remain available. The previous failure remains in Logs. The Host exposes the same review, install, report and
 repair commands.
 
+### Mods and Overlay panels
+
 Modrinth mod and pack operations share the profile host's request state. After a Modrinth `429`, the host
 uses `Retry-After` or the API reset header and reports when to retry. An interval of ten seconds applies when
 neither header supplies a valid interval. An early retry returns the remaining delay locally. Catalogue and CDN
