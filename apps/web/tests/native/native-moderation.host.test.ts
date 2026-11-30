@@ -620,10 +620,11 @@ nativeTest(
     expect(anonymousQueue.status).not.toBe(200);
     expect(await ordinaryQueue.text()).not.toContain(reportEvidence);
     expect(await anonymousQueue.text()).not.toContain(reportEvidence);
+    // Both Boards share a Realm. Use the moderator whose grant is limited to the selected Board.
     const unrelatedQueue = await current.stack.kernel(
       `/v1/posts/${current.unrelatedPostId}/reports?limit=20`,
       {},
-      'moderator',
+      'appeal-moderator',
     );
     expect(unrelatedQueue.status).not.toBe(200);
     const privateReport = await current.stack.kernel(`/v1/reports/${report.id}`, {}, 'outsider');
@@ -656,9 +657,12 @@ nativeTest(
         headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
         body: JSON.stringify({ reason: decisionReason }),
       },
-      'moderator',
+      'appeal-moderator',
     );
     expect(unrelatedDecision.status).toBe(403);
+    expect((await current.stack.kernel(`/v1/posts/${current.unrelatedPostId}`, {}, 'moderation-alice')).status).toBe(
+      200,
+    );
 
     const outsiderJourney = await current.auth.signIn('outsider');
     const outsiderPage = pageFor(outsiderJourney);
