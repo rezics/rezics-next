@@ -79,8 +79,16 @@ async function followArchiveMenu(canvasElement: HTMLElement, entry: string, ...b
   await userEvent.click(await menuPanel(canvasElement).findByRole('link', { name: entry }));
 }
 
+export const Home: Story = {};
+
+export const WikiDirectory: Story = {
+  name: 'Wiki directory',
+  args: { initialPath: cataloguePath },
+};
+
 export const ExploreArchive: Story = {
-  name: 'Home',
+  name: 'Archive Navigation',
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: seriesTitle });
@@ -183,11 +191,6 @@ export const ArchiveToRezicsHome: Story = {
       archiveIcon,
     );
   },
-};
-
-export const WikiDirectory: Story = {
-  name: 'Wiki directory',
-  args: { initialPath: cataloguePath },
 };
 
 export const CharacterCategory: Story = {

@@ -53,9 +53,16 @@ function prepareDirectory() {
 }
 
 const meta = {
-  title: 'Zones/Realm Directory',
+  title: 'Realms/Directory/Browse Realms',
   id: 'zones-realm-directory',
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component: 'The public Realm directory rendered as a configured Zone home with fixture communities.',
+      },
+    },
+  },
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareDirectory} onReady={capture} />,
 } satisfies Meta;
 
@@ -71,12 +78,8 @@ async function directory({ canvasElement }: { canvasElement: HTMLElement }) {
   return { canvas, title };
 }
 
-export const Home: Story = {
-  render: () => <ZonePreview kind="realms" />,
-  play: discoveryHomePlay('Realms', 'Meet the makers', 'Find your people'),
-};
-
 export const PublicHome: Story = {
+  name: 'Home',
   play: async (context) => {
     const { canvas } = await directory(context);
     await expect(await canvas.findByRole('link', { name: realm.title })).toHaveAttribute(
@@ -87,6 +90,7 @@ export const PublicHome: Story = {
 };
 
 export const Catalogue: Story = {
+  name: 'Trending and All Realms',
   render: () => (
     <PageStory
       visitor="Signed Out"
@@ -110,4 +114,11 @@ export const Catalogue: Story = {
     await expect(await canvas.findByRole('link', { name: realm.title })).toBeVisible();
     await waitFor(() => expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}`));
   },
+};
+
+export const Home: Story = {
+  name: 'Editorial Preview',
+  tags: ['!dev'],
+  render: () => <ZonePreview kind="realms" />,
+  play: discoveryHomePlay('Realms', 'Meet the makers', 'Find your people'),
 };

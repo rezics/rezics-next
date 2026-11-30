@@ -194,7 +194,7 @@ function HeaderExamples() {
 }
 
 const meta = {
-  title: 'Community/Realm Presentation/Realm Home Header Interface',
+  title: 'Realms/Appearance/Realm Header',
   id: 'patterns-community-realm-home-header-interface',
   component: RealmHomeHeader,
   parameters: {

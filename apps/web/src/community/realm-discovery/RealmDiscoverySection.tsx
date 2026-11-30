@@ -1,8 +1,6 @@
 import type { ReactElement } from 'react';
-import { ContentItem } from '@rezics/ui/content-item';
-import { MediaImage } from '@rezics/ui/media-image';
 import { Button } from '@rezics/ui/shadcn/button';
-import { coverSrc } from '../../media/cover-src';
+import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { initials } from '../../threads/initials';
@@ -53,48 +51,27 @@ export function RealmDiscoverySection({
           {state.realms.length > 0 ? (
             <ul className="space-y-1">
               {state.realms.map((realm) => (
-                <ContentItem
+                <DiscoveryCard
                   key={realm.realmId}
-                  title={realm.name}
+                  layout="row"
+                  title={{ text: realm.name }}
                   titleDataSlot="realm-discovery-title"
-                  headingLevel={3}
                   href={`/${language}/realms/${encodeURIComponent(realm.realmId)}`}
-                  className="items-center"
-                  visual={
-                    realm.avatar ? (
-                      <MediaImage
-                        media={realm.avatar.id}
-                        width={realm.avatar.width}
-                        height={realm.avatar.height}
-                        variants={realm.avatar.variants}
-                        placeholder={realm.avatar.placeholder}
-                        src={({ media, format, width }) => coverSrc(media, format, width)}
-                        alt={initials(realm.name)}
-                        aria-hidden="true"
-                        sizes="44px"
-                        frame={1}
-                        className="size-11 shrink-0 rounded-full [&_img]:[object-position:inherit]"
-                        style={{
-                          objectPosition: realm.avatar.focalPoint
-                            ? `${realm.avatar.focalPoint.x * 100}% ${realm.avatar.focalPoint.y * 100}%`
-                            : undefined,
-                        }}
-                      />
-                    ) : (
-                      <span
-                        data-slot="realm-discovery-initials"
-                        aria-hidden="true"
-                        className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
-                      >
-                        {initials(realm.name)}
-                      </span>
-                    )
-                  }
-                  preview={
-                    realm.description ? (
-                      <p className="line-clamp-1 text-xs text-muted-foreground">{realm.description}</p>
-                    ) : undefined
-                  }
+                  introduction={{ text: realm.description }}
+                  avatar={{
+                    initials: initials(realm.name),
+                    fallbackDataSlot: 'realm-discovery-initials',
+                    ...(realm.avatar && {
+                      image: {
+                        media: realm.avatar.id,
+                        width: realm.avatar.width,
+                        height: realm.avatar.height,
+                        variants: realm.avatar.variants,
+                        placeholder: realm.avatar.placeholder,
+                        focalPoint: realm.avatar.focalPoint,
+                      },
+                    }),
+                  }}
                 />
               ))}
             </ul>

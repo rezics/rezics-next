@@ -1783,6 +1783,13 @@
       "state": "open"
     },
     {
+      "path": "docs/research/storybook-catalogue-discovery-codex.md",
+      "topic": "storybook-catalogue-discovery",
+      "researcher": "codex",
+      "state": "adopted",
+      "decision": "apps/web/.storybook/README.md#sidebar-organization"
+    },
+    {
       "path": "docs/research/storybook-features.md",
       "topic": "storybook-features",
       "researcher": "unknown",

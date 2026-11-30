@@ -3,7 +3,7 @@ import { PageStory } from './page';
 import { leaveRecoveryStory } from './patterns/realm-leave-recovery/example';
 
 const meta = {
-  title: 'Community/Realm Membership/Realm Leave Recovery Page',
+  title: 'Realms/Membership/Leave Recovery',
   id: 'pages-community-realm-leave-recovery',
   parameters: { layout: 'fullscreen' },
   render: () => <PageStory visitor="Signed In" path="/spaces/atlas-member" />,

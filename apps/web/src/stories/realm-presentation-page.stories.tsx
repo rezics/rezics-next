@@ -5,7 +5,7 @@ import { appearancePath } from '../kernel/fake/community';
 import { m } from '../paraglide/messages.js';
 
 const meta = {
-  title: 'Community/Realm Presentation/Realm Appearance',
+  title: 'Realms/Appearance/Manage Appearance',
   id: 'pages-community-realm-appearance',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;

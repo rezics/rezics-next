@@ -4,7 +4,7 @@ import { publicationSpaceAddress } from './realm-publication';
 import { chooseSubject, openPicker } from './realm-publication.stories';
 
 const meta = {
-  title: 'Community/Realm Publication/Realm Publication Page',
+  title: 'Realms/Publication/Publish to a Realm',
   id: 'pages-community-realm-publication',
   parameters: { layout: 'fullscreen' },
   render: () => <PageStory visitor="Signed In" path={`/spaces/${publicationSpaceAddress}`} />,

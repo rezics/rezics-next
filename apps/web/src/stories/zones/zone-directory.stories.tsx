@@ -50,9 +50,14 @@ function prepareWithheldDirectory() {
 }
 
 const meta = {
-  title: 'Zones/Zone Directory',
+  title: 'Zones/Directory/Browse Zones',
   id: 'zones-zone-directory',
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: { component: 'The public Zone directory rendered as a configured Zone home with fixture entries.' },
+    },
+  },
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareDirectory} />,
 } satisfies Meta;
 export default meta;
@@ -69,12 +74,8 @@ async function directory({ canvasElement }: { canvasElement: HTMLElement }) {
   return { canvas, locale };
 }
 
-export const Home: Story = {
-  render: () => <ZonePreview kind="zones" />,
-  play: discoveryHomePlay('Zones', 'The reading room', 'Find your next Zone'),
-};
-
 export const PublicHome: Story = {
+  name: 'Home',
   play: async (context) => {
     const { canvas, locale } = await directory(context);
     const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, locale).text;
@@ -83,6 +84,7 @@ export const PublicHome: Story = {
 };
 
 export const Catalogue: Story = {
+  name: 'Continue Catalogue',
   render: () => (
     <PageStory
       visitor="Signed Out"
@@ -122,4 +124,11 @@ export const WithheldBinding: Story = {
     await expect(next).toHaveAttribute('href', `/${locale}/zones?cursor=${nextCursor}`);
     await expect(current?.router.state.location.publicHref).toBe(`/${locale}/zones`);
   },
+};
+
+export const Home: Story = {
+  name: 'Editorial Preview',
+  tags: ['!dev'],
+  render: () => <ZonePreview kind="zones" />,
+  play: discoveryHomePlay('Zones', 'The reading room', 'Find your next Zone'),
 };

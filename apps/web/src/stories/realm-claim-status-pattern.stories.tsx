@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 
 const meta = {
-  title: 'Community/Realm Claims/Realm Claim Status Workflow',
+  title: 'Realms/Claims/Claim Status Workflow',
   id: 'patterns-community-realm-claim-status',
   component: RealmClaimStatusExample,
   parameters: { layout: 'padded' },
@@ -33,12 +33,12 @@ export const ReferenceDetails = {
     await expect(canvasElement.querySelector('details')).toHaveAttribute('open');
   },
 } satisfies Story;
-export const Wrapping390: Story = {
+export const GermanPendingDetails: Story = {
   args: { scenario: 'pending' },
   globals: { locale: 'de' },
   play: ReferenceDetails.play,
 };
-export const Wrapping1280: Story = {
+export const GermanApprovedDetails: Story = {
   args: { scenario: 'approved' },
   globals: { locale: 'de' },
   play: ReferenceDetails.play,

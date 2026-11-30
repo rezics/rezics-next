@@ -2021,6 +2021,7 @@
         "apps/web/src/subject/reading-state/index.tsx",
         "apps/web/src/shell/current-reading.tsx",
         "apps/web/src/shell/page-heading.tsx",
+        "apps/web/src/discovery/discovery-card.tsx",
         "apps/web/src/paraglide/messages.js",
         "apps/web/src/paraglide/messages.d.ts",
         "apps/web/src/paraglide/runtime.js",

@@ -4,7 +4,8 @@ import { PageStory, type PageStoryContext } from './page';
 import { RECIPE_PREVIEW_LABEL, RECIPE_SUBJECT_IDS, RECIPE_ZONE_IDS } from '../zones/candidates/recipe';
 
 const meta = {
-  title: 'Zones/Candidates/Recipes',
+  title: 'Zones/Source Previews/Recipes',
+  id: 'zones-candidates-recipes',
   parameters: {
     docs: {
       description: {
@@ -67,7 +68,7 @@ const detailReturn: Story['play'] = async ({ canvasElement }) => {
 };
 
 export const AdmittedPreview: Story = {
-  name: 'Candidate · admitted gated preview · deferred',
+  name: 'Home',
   render: () => <CandidatePage path={zonePath('admitted')} />,
   parameters: {
     docs: {
@@ -80,7 +81,7 @@ export const AdmittedPreview: Story = {
 };
 
 export const ReadyEmpty: Story = {
-  name: 'Candidate · ready empty · gated preview · deferred',
+  name: 'Empty Home',
   render: () => <CandidatePage path={zonePath('empty')} />,
   parameters: {
     docs: {
@@ -93,7 +94,7 @@ export const ReadyEmpty: Story = {
 };
 
 export const SparseHome: Story = {
-  name: 'Candidate · sparse gated preview · deferred',
+  name: 'Sparse Home',
   render: () => <CandidatePage path={zonePath('sparse')} />,
   parameters: {
     docs: {
@@ -110,7 +111,7 @@ export const SparseHome: Story = {
 };
 
 export const PlatformClosed: Story = {
-  name: 'Candidate · platform closed 403 · gated preview · deferred',
+  name: 'Platform Closed',
   render: () => <CandidatePage path={zonePath('closed')} />,
   parameters: {
     docs: {
@@ -124,7 +125,7 @@ export const PlatformClosed: Story = {
 };
 
 export const SourcesUnavailable: Story = {
-  name: 'Candidate · semantic unavailable 503 · gated preview · deferred',
+  name: 'Source Unavailable',
   render: () => <CandidatePage path={zonePath('unavailable')} />,
   parameters: {
     docs: {
@@ -138,7 +139,7 @@ export const SourcesUnavailable: Story = {
 };
 
 export const PrivateCandidate: Story = {
-  name: 'Candidate · private concealed 404 · gated preview · deferred',
+  name: 'Concealed Private Zone',
   render: () => <CandidatePage path={zonePath('private')} />,
   parameters: {
     docs: {
@@ -155,7 +156,7 @@ export const PrivateCandidate: Story = {
 };
 
 export const MissingCandidate: Story = {
-  name: 'Candidate · missing concealed 404 · gated preview · deferred',
+  name: 'Missing Zone',
   render: () => <CandidatePage path={zonePath('missing')} />,
   parameters: {
     docs: {
@@ -173,7 +174,7 @@ export const MissingCandidate: Story = {
 };
 
 export const RecipeDetail: Story = {
-  name: 'Candidate · recipe detail · gated preview · deferred',
+  name: 'Recipe Detail',
   render: () => <CandidatePage path={recipePath('admitted', RECIPE_SUBJECT_IDS.apricotToast)} />,
   parameters: {
     docs: {

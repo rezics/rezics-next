@@ -112,7 +112,7 @@ function StatusPage({ scenario = 'pending' }: { scenario?: StatusScenario }) {
   );
 }
 const meta = {
-  title: 'Community/Realm Claims/Realm Claim Status Page',
+  title: 'Realms/Claims/Claim Status',
   id: 'pages-community-realm-claim-status',
   component: StatusPage,
   parameters: {
@@ -133,8 +133,8 @@ const meta = {
     'ObsoleteEpisode',
     'SessionWithheld',
     'ReferenceDetails',
-    'Wrapping390',
-    'Wrapping1280',
+    'GermanPendingDetails',
+    'GermanApprovedDetails',
     'RightToLeft',
     'RefreshBusy',
   ],
@@ -254,14 +254,14 @@ export const ReferenceDetails = {
   args: { scenario: 'pending' },
   play: observeReferenceDetails,
 } satisfies Story;
-export const Wrapping390: Story = {
+export const GermanPendingDetails: Story = {
   args: { scenario: 'pending' },
-  globals: { locale: 'de', viewport: { value: 'phone390', isRotated: false } },
+  globals: { locale: 'de' },
   play: ReferenceDetails.play,
 };
-export const Wrapping1280: Story = {
+export const GermanApprovedDetails: Story = {
   args: { scenario: 'approved' },
-  globals: { locale: 'de', viewport: { value: 'desktop1280', isRotated: false } },
+  globals: { locale: 'de' },
   play: observeReferenceDetails,
 };
 export const RightToLeft: Story = {

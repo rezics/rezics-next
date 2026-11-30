@@ -8,8 +8,17 @@ import { getLocale } from '../paraglide/runtime.js';
 import { PageStory, pageReady } from './page';
 
 const meta = {
-  title: 'Community/Realms/Realm Directory',
-  parameters: { layout: 'fullscreen' },
+  title: 'Realms/Directory/Direct Route',
+  id: 'community-realms-realm-directory',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'The direct Realm directory when a configured site is absent, with fixture communities and ranking pages.',
+      },
+    },
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;

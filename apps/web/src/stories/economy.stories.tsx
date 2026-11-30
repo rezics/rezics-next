@@ -19,7 +19,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
 const meta = {
-  title: 'Economy/Private Economy',
+  title: 'Commerce/Economy/Private Economy',
   id: 'pages-economy-private',
   parameters: {
     layout: 'fullscreen',

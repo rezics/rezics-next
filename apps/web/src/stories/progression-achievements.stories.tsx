@@ -6,7 +6,7 @@ import {
 } from '../features/engagement/progression-earned-summary';
 
 const meta = {
-  title: 'Account/Contribution progress',
+  title: 'Account/Contribution Progress/Earned Summary',
   id: 'account-contribution-progress',
   component: ProgressionEarnedSummary,
   parameters: {

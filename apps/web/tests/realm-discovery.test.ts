@@ -5,7 +5,7 @@ import { createKernelClient } from '@rezics/client';
 import {
   RealmDiscoverySection,
   loadRealmDiscovery,
-  type RealmDiscoveryCard,
+  type RealmDiscoveryEntry,
   type RealmDiscoverySort,
   type RealmDiscoveryState,
 } from '../src/community/realm-discovery';
@@ -13,7 +13,7 @@ import { withPlatformClosedRecognition } from '../src/kernel/platform-closed';
 import realm from '../src/kernel/recorded/board-realm-realm.json';
 import { m } from '../src/paraglide/messages.js';
 
-const card: RealmDiscoveryCard = {
+const card: RealmDiscoveryEntry = {
   realmId: realm.realm.realmId,
   spaceId: realm.realm.spaceId,
   name: realm.realm.title,

@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
-import type { RealmDiscoveryCard, RealmDiscoveryState } from '../src/community/realm-discovery';
+import type { RealmDiscoveryEntry, RealmDiscoveryState } from '../src/community/realm-discovery';
 import type { RealmDiscoveryPage, RealmDiscoveryReader } from '../src/search/realm-discovery-loader';
 import type { SearchRealmDiscoveryLoader } from '../src/search/realm-discovery-section';
 
@@ -57,7 +57,7 @@ let generation = 0;
 const options = { locale: 'en' as const };
 type Page = Exclude<RealmDiscoveryState, { kind: 'loading' }>;
 type Surface = 'search' | 'header';
-const card = (name: string): RealmDiscoveryCard => ({
+const card = (name: string): RealmDiscoveryEntry => ({
   realmId: '01a1a000-0000-7000-8000-000000000002',
   spaceId: '01a1a000-0000-7000-8000-000000000001',
   name,

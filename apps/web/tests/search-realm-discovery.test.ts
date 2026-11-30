@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
-import { RealmDiscoverySection, type RealmDiscoveryCard } from '../src/community/realm-discovery';
+import { RealmDiscoverySection, type RealmDiscoveryEntry } from '../src/community/realm-discovery';
 import { loadRealmDiscovery } from '../src/community/realm-discovery/source';
 import {
   isRealmDiscoverySearch,
@@ -21,7 +21,7 @@ const { SearchPage } = await import('../src/search/search');
 const empty = searchLoaderDeps({});
 const cursor = 'original signed +/= cursor';
 const secondCursor = 'next signed +/= cursor';
-const card: RealmDiscoveryCard = {
+const card: RealmDiscoveryEntry = {
   realmId: '01a1a000-0000-7000-8000-000000000002',
   spaceId: '01a1a000-0000-7000-8000-000000000001',
   name: 'A public Realm',
