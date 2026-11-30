@@ -32,9 +32,18 @@ export const GLOBAL_CONTEXT: Resource = Object.freeze({
 
 export { isExposureGroup };
 
-/** Private trials require the account's exact platform grant. */
+export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
+export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
+
+/** Private reward and contribution groups require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
-  return group === 'economy' || group === 'achievements' || group === 'contribution_progress';
+  return (
+    group === 'economy' ||
+    group === 'achievements' ||
+    group === 'contribution_progress' ||
+    group === CHECKIN_GLOBAL_XP_GATE ||
+    group === CHECKIN_SPACE_XP_GATE
+  );
 }
 
 export function gateAuthorityActions(group: string): readonly string[] {

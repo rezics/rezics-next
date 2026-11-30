@@ -1,3 +1,4 @@
+import { checkInRoutes } from '../incentive/check-in-routes.ts';
 import { contributionProgressRoutes } from '../incentive/routes.ts';
 import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
 import { initializeEventTypes } from '../events/catalogue.ts';
@@ -718,6 +719,10 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       pool: dependencies.pool,
       prediction: dependencies.economyPrediction,
     });
+  checkInRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
   contributionProgressRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     trialView: dependencies.contributionTrialView ?? (() => null),
@@ -1312,6 +1317,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof economyTestFundingRoutes> &
   ReturnType<typeof achievementRoutes> &
   ReturnType<typeof contributionProgressRoutes> &
+  ReturnType<typeof checkInRoutes> &
   ReturnType<typeof economyPredictionRoutes> &
   ReturnType<typeof progressRoutes> &
   ReturnType<typeof readingInsightsRoutes> &

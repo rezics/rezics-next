@@ -33,6 +33,7 @@ import { createInboxShellPort, InboxShellProvider } from '../inbox/adapters/shel
 import { hasArrivedInboxReturn } from '../inbox/inbox-return';
 import { createSettingsShellPort, SettingsShellProvider } from '../settings/adapters/shell';
 import {
+  CalendarCheck,
   Folders,
   Globe,
   Library,
@@ -290,7 +291,8 @@ export function AccountMenu({
       variant="ghost"
       className={`${phoneTabClass} h-auto min-h-7 shrink whitespace-normal`}
       aria-current={
-        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/settings', 'prefix')
+        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/settings', 'prefix') ||
+        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/check-in', 'exact')
           ? 'page'
           : undefined
       }
@@ -379,6 +381,10 @@ export function AccountMenu({
                 {m.library_nav_following()}
               </a>
             ) : null}
+            <Link to="/check-in" className={accountMenuLinkClass}>
+              <CalendarCheck aria-hidden="true" />
+              {m.checkin_title()}
+            </Link>
             <Link to="/my/footprints" className={accountMenuLinkClass}>
               {m.footprint_title()}
             </Link>

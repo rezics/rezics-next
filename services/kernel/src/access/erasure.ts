@@ -36,6 +36,7 @@ export const ERASURE_PARTICIPANT_VERSION = 1;
 /** Owners register every effect that writes cross-partition erasure locators here. */
 export const ERASURE_LOCATOR_EFFECTS: ReadonlySet<string> = new Set<string>([
   'achievement_erasure',
+  'check_in_erasure',
   'content_author_item',
   'content_report_reporter',
   'content_party_locator',

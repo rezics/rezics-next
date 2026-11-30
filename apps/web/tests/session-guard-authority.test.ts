@@ -98,6 +98,11 @@ test('the localized Staff landing uses the private shell path', () => {
   expect(isSignedInPath('/zh-Hant/platform/staff/')).toBe(true);
 });
 
+test('localized Check-in uses the private shell path', () => {
+  expect(isSignedInPath('/en/check-in')).toBe(true);
+  expect(isSignedInPath('/zh-Hant/check-in/')).toBe(true);
+});
+
 test('unavailable and malformed observations fail closed with the existing unavailable error', async () => {
   const queryClient = client();
   try {

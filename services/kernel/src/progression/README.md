@@ -41,3 +41,16 @@ per admitted contributor for this version.
 The focused owner check in `test/progression/track.test.ts` covers crossing one threshold, replay under concurrency,
 changing operands, other-account isolation after seeding unrelated histories, and correction. Verify source custody,
 live admission and mounted disclosure at the Incentive integration boundary.
+
+## Check-in XP tracks
+
+Check-in awards use one versioned non-spendable track for Global and a separate one for each exact Space. An award
+adds 25 XP. Every 100 accumulated XP advances one level from Level 1. Scope balances are independent and carry no
+entitlement or exchange value. Incentive supplies authenticated attendance and a qualified, independently adopted
+source. Progression reads only the awarded scope and never expands its audience.
+
+`check_in_xp_entry` keeps the durable award and original adoption reference. Account, scope and UTC day identify
+one possible daily award. Account, scope, Subject and candidate preserve once-only credit through re-adoption and
+retry. `check_in_xp_total` serves each scope by exact Account and scope. The entry and its aggregate increment
+commit together. Reads probe only that aggregate and the current-day entry. Account erasure removes both by
+bounded indexed pages.

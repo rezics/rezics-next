@@ -338,6 +338,7 @@ function decide(
           predecessor: expected,
           actor: author.accountId,
           at,
+          transaction_id: author.requestedBy === null ? command.transactionId : null,
         });
       } catch (error) {
         if (postgresCode(error) === '23503') throw new PublicationConflictError();

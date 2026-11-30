@@ -2,6 +2,7 @@ import { composeRatingDependencies } from './rating.ts';
 import { installRatingVoteSemantic } from './rating-votes.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
 import { contributionErasureWorkModule } from '../incentive/contribution-erasure-work.ts';
+import { checkInErasureWorkModule } from '../incentive/check-in-erasure.ts';
 import { createInitiatorRestorer } from '../access/durable-initiator.ts';
 import { erasureWorkModule } from '../access/erasure.ts';
 import { achievementErasureWorkModule } from '../achievement/erasure-work.ts';
@@ -142,6 +143,7 @@ export function createKernelWorkModules(
     erasureWorkModule,
     achievementErasureWorkModule,
     contributionErasureWorkModule,
+    checkInErasureWorkModule,
     sharedHistoryWorkModule,
     ratingNativeWorkModule,
     commerceWorkModule,

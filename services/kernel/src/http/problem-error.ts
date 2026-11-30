@@ -3,6 +3,7 @@ export const PROBLEM_TYPE_BASE = 'https://rezics.com/problems/';
 
 export const PROBLEMS = {
   invalid_request: { status: 400, title: 'Invalid Request', retryable: false },
+  check_in_ineligible: { status: 422, title: 'Check-in Contribution Ineligible', retryable: false },
   invalid_source_record_metadata: { status: 422, title: 'Invalid Source Record Metadata', retryable: false },
   source_record_metadata_conflict: { status: 409, title: 'Source Record Metadata Conflict', retryable: false },
   invalid_argument: { status: 400, title: 'Invalid Argument', retryable: false },

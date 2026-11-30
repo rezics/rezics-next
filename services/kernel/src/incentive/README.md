@@ -30,3 +30,49 @@ require the recipient's current direct grants from their respective owners.
 
 Use the same trial settings on relay-enabled workers sharing the Kernel database. All of those workers advance the
 same durable effects checkpoint. Unset `KERNEL_FIRST_POST_TRIAL` to leave the trial closed on an ordinary host.
+
+## Global and Space Check-in
+
+Check-in is a signed-in Account destination. Opening the page, signing in, posting, browsing Home or a feed, and
+joining a discussion have no attendance or XP effects. A deliberate attendance request records the current UTC
+calendar day in Global or one exact Space. Check-in itself earns zero XP. The page uses the ordinary current Realm
+membership listing to choose a Space. A Space request checks current native Space authority.
+
+`gate:checkin_global_xp` and `gate:checkin_space_xp` are independent direct platform grants. Both are closed by
+default. A broad grant and the other scope's grant confer no authority. Kernel uses these gates in every
+environment. They govern the separate XP read and claim endpoints. Ordinary Account and Space authority still
+applies. A Space claim also checks current authority to read the exact Realm's contribution evidence.
+
+The first Global task recognizes a sourced catalogue proposal independently adopted into the current Global
+selection. The Space task recognizes an independently adopted proposal in the chosen Space's Realm Context when
+that Realm also independently published the same Subject at or after the adoption. Each exact Space decides its
+own Subject publication, including when it uses a shared Context. One candidate may receive independent awards in
+Global and in a Space that separately qualified it. A members-only decision remains in its Space. The contributor
+pastes a Subject link or ID on Check-in. Kernel identifies the eligible adoption and candidate from native
+records for the authenticated author. Raw publication, votes, attendance, self-approval and a replayed candidate
+supply no new XP evidence. See the [Semantic adoption contract](../semantic/README.md) and
+[Community publication contract](../community/README.md).
+
+One current-day task per scope awards 25 version-1 XP after today's attendance. A persisted day result remembers
+the exact candidate and adopting revision. Concurrent or retried submissions converge on that result. Reusing an
+old candidate in the same scope cannot make a new award. A new claim rechecks current selection, admission and
+its native publication. Self readback returns the amount, level and completion state in the current scope. The
+cited contribution's identity and text are excluded from readback. Achievement, Economy, ordinary publication and
+the earlier private first-post trial keep their own authority.
+
+Attendance retains one row per Account and scope. Reads use keyed lookups for the requested scope. A claim scans
+the latest 64 revisions of the exact Subject and considers only sourced candidates still selected in the chosen
+Context. It returns at most 32 qualifying sources internally and checks one current publication head for a Space.
+Older contributions on a busy Subject can fall outside this first task's claim window. The daily entry and
+scope aggregate commit together. An Account tombstone closes new writes and runs bounded deletion pages by
+Account key separately from other reward owners.
+
+For pilot appraisal, sample rewarded and unrewarded work against the same correctness, relevance and use criteria.
+Compare 30-day retained qualifying contributions per eligible active contributor by scope and Space size alongside
+reviewer time, newcomer participation and correction load. Review clustered reciprocal approvals, near-duplicates
+and bursts together with actual source and moderator evidence. Native distinct approval, source identity and daily
+limits prevent common duplicates and self-approval. Votes and raw volume are supporting diagnostics. A flag calls
+for a human decision and reason, with the source owner's appeal process. The scope split draws on [Reddit community
+norms](https://doi.org/10.1145/3274301), the vote treatment on the [randomized social-news
+experiment](https://pubmed.ncbi.nlm.nih.gov/23929980/), and the review signals on [Stack Overflow reputation gaming
+research](https://doi.org/10.1145/3691627).
