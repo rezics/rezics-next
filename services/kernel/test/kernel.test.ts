@@ -600,6 +600,7 @@ const typed = [
   'GET /v1/me/moderation-directory',
   'GET /v1/media/avatar-upload-advice',
   'GET /v1/presentation/curation',
+  'GET /v1/contributionProgress',
   'GET /v1/progressSessionDiscovery',
   'GET /v1/realms/:realmId/boardShelf',
   'GET /v1/realms/:realmId/home',
