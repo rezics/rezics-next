@@ -1508,6 +1508,8 @@
   "collection_reading_metadata": "Supplied metadata",
   "collection_reading_note": "Curator note",
   "collection_reading_note_available": "Note supplied",
+  "collection_reading_share_from_here": "Copy collection link from this item",
+  "collection_reading_share_from_here_failed": "The collection link could not be copied. Try again.",
   "collection_reading_view_details": "About this Collection view",
   "collection_review_add_help": "This adds a separate occurrence at the end of the Collection, even if the Subject is already a member.",
   "collection_review_after": "After",

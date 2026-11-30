@@ -1469,6 +1469,8 @@
   "collection_reading_metadata": "Bereitgestellte Metadaten",
   "collection_reading_note": "Notiz der kuratierenden Person",
   "collection_reading_note_available": "Notiz vorhanden",
+  "collection_reading_share_from_here": "Sammlungslink ab diesem Eintrag kopieren",
+  "collection_reading_share_from_here_failed": "Der Sammlungslink konnte nicht kopiert werden. Versuche es erneut.",
   "collection_reading_view_details": "Über diese Collection-Ansicht",
   "collection_review_add_help": "Dies fügt ein eigenes Vorkommen am Ende der Sammlung hinzu, auch wenn das Subjekt bereits Mitglied ist.",
   "collection_review_after": "Nachher",
