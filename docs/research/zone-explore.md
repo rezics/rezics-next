@@ -1,5 +1,10 @@
 # Explore as a Zone
 
+The [scope decision](../scope.md#zone-and-realm-directories) retains Explore as a historical prototype.
+The [review story](../../apps/web/src/stories/zones-explore.stories.tsx) uses the source-free
+[configuration](../../apps/web/src/zones/examples/explore.ts). The current public browse destinations are the
+independent Zone and Realm directories.
+
 [Reddit Explore Communities](https://www.reddit.com/explore/) places topic navigation above grouped
 community cards. The observed public page had a recommendation section, topical groups, and a regional
 block with more entries behind a control. [Reddit's discovery guide](https://support.reddithelp.com/hc/en-us/articles/17881389378196-How-do-I-browse-and-find-communities-on-the-Reddit-app)
