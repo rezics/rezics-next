@@ -3,7 +3,9 @@ import {
   applySubscriptionSettlement,
   cancelSubscriptionRenewal,
   prepareInitialSubscription,
+  prepareScheduledSubscriptionRenewal,
   prepareSubscriptionRenewal,
+  recoverScheduledSubscriptionRenewal,
   workCommerceReadBasis,
   type SubscriptionIntent,
   type SubscriptionPeriodAttempt,
@@ -73,6 +75,75 @@ test('renewal requires exact affirmative consent, terms, adapter scope and calen
   const reservation = prepareSubscriptionRenewal(active, terms, next, end)!;
   expect(reservation.attempt).toEqual({ kind: 'renewal', terms, period: next });
   expect(reservation.state.pending).toBe(reservation.attempt);
+});
+
+test('scheduled renewal binds the original consent and due month to one stable provider key', () => {
+  const entry = initial(true);
+  const active = paid(entry.state, entry.attempt);
+  const scheduled = { terms, startsAt: end };
+  for (const change of [
+    { consentRevision: 'replacement' },
+    { offerRevision: 'new-price' },
+    { amountMinor: 701 },
+    { buyerAccountId: id(8) },
+    { providerNamespace: 'different' },
+    { livemode: true },
+  ]) {
+    expect(
+      prepareScheduledSubscriptionRenewal(active, { ...scheduled, terms: { ...terms, ...change } }, end),
+    ).toBeNull();
+  }
+  expect(prepareScheduledSubscriptionRenewal(active, scheduled, start)).toBeNull();
+  expect(prepareScheduledSubscriptionRenewal(active, scheduled, nextEnd)).toBeNull();
+  expect(prepareScheduledSubscriptionRenewal(active, { ...scheduled, startsAt: nextEnd }, end)).toBeNull();
+
+  const due = prepareScheduledSubscriptionRenewal(active, scheduled, end);
+  if (!due) throw Error('The original consent did not reserve the due period');
+  expect(due.reservation.attempt).toEqual({ kind: 'renewal', terms, period: next });
+  expect(due.reservation.providerKey).toMatch(/^work-renewal-v1:[a-f0-9]{64}$/);
+  expect(due.state.pending).toBe(due.reservation.attempt);
+  expect(
+    prepareScheduledSubscriptionRenewal(active, structuredClone(scheduled), '2028-03-01T00:00:00.000Z')?.reservation,
+  ).toEqual(due.reservation);
+  expect(prepareScheduledSubscriptionRenewal(due.state, scheduled, end)).toBeNull();
+
+  const settled = paid(due.state, due.reservation.attempt, 'invoice-2');
+  expect(prepareScheduledSubscriptionRenewal(settled, scheduled, nextEnd)).toBeNull();
+  const following = prepareScheduledSubscriptionRenewal(settled, { ...scheduled, startsAt: nextEnd }, nextEnd);
+  if (!following) throw Error('The next month did not reserve its own period');
+  expect(following.reservation.providerKey).not.toBe(due.reservation.providerKey);
+});
+
+test('an expired reservation can reconcile after cancellation without authorizing another charge', () => {
+  const entry = initial(true);
+  const active = paid(entry.state, entry.attempt);
+  const scheduled = { terms, startsAt: end };
+  expect(prepareScheduledSubscriptionRenewal(cancelSubscriptionRenewal(active), scheduled, end)).toBeNull();
+
+  const due = prepareScheduledSubscriptionRenewal(active, scheduled, end);
+  if (!due) throw Error('The original consent did not reserve the due period');
+  const retained = structuredClone(due.reservation);
+  const canceled = cancelSubscriptionRenewal(due.state);
+  const afterExpiry = '2028-03-30T00:00:00.000Z';
+  expect(canceled.pending).toEqual(retained.attempt);
+  expect(prepareScheduledSubscriptionRenewal(canceled, scheduled, afterExpiry)).toBeNull();
+  expect(recoverScheduledSubscriptionRenewal({ ...scheduled, startsAt: nextEnd }, retained)).toBeNull();
+  expect(
+    recoverScheduledSubscriptionRenewal({ ...scheduled, terms: { ...terms, consentRevision: 'replacement' } }, retained),
+  ).toBeNull();
+  const otherProviderKey = `work-renewal-v1:${'a'.repeat(64)}`;
+  expect(recoverScheduledSubscriptionRenewal(scheduled, { ...retained, providerKey: otherProviderKey })).toBeNull();
+
+  const recovered = recoverScheduledSubscriptionRenewal(scheduled, retained);
+  if (!recovered) throw Error('The original renewal reservation could not be recovered');
+  expect(recovered).toEqual({ ...retained, kind: 'reconcile' });
+  const reconciled = paid(canceled, recovered.attempt, 'invoice-2');
+  expect(reconciled.renewalConsent).toBeNull();
+  expect(reconciled.pending).toBeNull();
+  expect(workCommerceReadBasis(read(afterExpiry), null, reconciled)).toBe('none');
+  expect(
+    prepareScheduledSubscriptionRenewal(reconciled, { ...scheduled, startsAt: nextEnd }, afterExpiry),
+  ).toBeNull();
 });
 
 test('the deterministic test period starts, renews, cancels and expires without changing a buyout', () => {

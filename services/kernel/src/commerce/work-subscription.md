@@ -31,6 +31,12 @@ payment, renewal with consent, both orders of cancellation and reservation, exac
 and independent lifetime purchase selection. It is not native transaction, signed provider,
 protected-byte, or release acceptance.
 
+The scheduled test policy derives the named due period from the last usable
+period and checks the original terms and consent revision. It assigns one
+provider key per routed subscription and period. Recovery compares the exact
+retained attempt and key for reconciliation after cancellation or elapsed time.
+The buyer-home owner must persist the reservation before any dispatch.
+
 ## Buyer-home test attempt
 
 The [native fixture](../../test/commerce/work-subscription-test-store.test.ts) creates its attempt table
