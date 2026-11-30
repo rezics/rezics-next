@@ -213,6 +213,8 @@ test('native Achievement routes require exact trial and operator authority and p
           state: 'earned',
           earnedAt: original.earnedAt,
           evidence: original.evidence,
+          profile: false,
+          inbox: false,
           corrections: [
             { status: 'restored', reason: restore.reason },
             { status: 'revoked', reason: revoke.reason },
@@ -221,6 +223,9 @@ test('native Achievement routes require exact trial and operator authority and p
         { key: hidden.key, state: 'earned' },
       ],
     });
+    expect(await request(profilePath, viewer, 200)).toEqual([]);
+    expect(await request(noticesPath, member, 200)).toEqual([]);
+    expect(await request(`${memberPath}/visibility`, member, 200, show)).toEqual({ ok: true });
     expect(await request(profilePath, viewer, 200)).toEqual([visibleBadge]);
     expect(await request(noticesPath, member, 200)).toEqual([{ ...visibleBadge, id: visible.key }]);
   } finally {

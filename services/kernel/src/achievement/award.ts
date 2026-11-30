@@ -38,10 +38,6 @@ export async function applyAchievementEvidence(
 ): Promise<AchievementEvidenceResult> {
   const { accountId, source, sourceId, eventId } = evidence;
   const key = { account_id: accountId, source, source_id: sourceId };
-  const result = async (recordedEventId: string): Promise<AchievementEvidenceResult> => ({
-    receipt: { accountId, source, sourceId, eventId: recordedEventId },
-    unlocks: await awardByTrigger.run(client, key),
-  });
   const previous = await findAchievementEvidenceResult(client, evidence);
   if (previous) return previous;
   if (!(await eligible(client, evidence))) return { receipt: null, unlocks: [] };
@@ -51,6 +47,7 @@ export async function applyAchievementEvidence(
   await accountLock.run(client, { account_id: accountId });
   const concurrent = await findAchievementEvidenceResult(client, evidence);
   if (concurrent) return concurrent;
+  if (!(await eligible(client, evidence))) return { receipt: null, unlocks: [] };
 
   await evidenceInsert.run(client, {
     ...key,
@@ -91,7 +88,10 @@ export async function applyAchievementEvidence(
       });
     }
   }
-  return result(eventId);
+  return {
+    receipt: { accountId, source, sourceId, eventId },
+    unlocks: await awardByTrigger.run(client, key),
+  };
 }
 
 export function recordAchievementEvidence(

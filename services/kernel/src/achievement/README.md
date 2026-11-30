@@ -7,7 +7,8 @@ coordinate the result with separate owner operations. The award carries no XP or
 A definition key earns at most one award per account. Published versions are immutable. Publishing a higher
 version retires the previous active version. Retirement ends qualification and preserves existing awards at
 their original version. A keyed operator correction revokes or restores an award and retains its original
-time, version and proof. Restoration reuses the original award.
+time, version and proof. Revocation clears profile and inbox selections. Restoration reuses the original
+award and leaves the member to choose its visibility again.
 
 Two bounded, typed requirements cover a single source, repeated contributions and both sources together.
 Qualification counts distinct native post and proposal IDs. It uses committed trial evidence accumulated by

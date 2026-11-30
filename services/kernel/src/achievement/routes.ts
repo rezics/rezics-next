@@ -210,7 +210,10 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
         },
         detail: detail('read_member', 'account:read'),
       },
-      (ctx) => read(ctx, 'self', (accountId) => readMemberAchievements(deps.pool, accountId, ctx.query.after)),
+      (ctx) =>
+        read(ctx, 'self', (accountId) =>
+          readMemberAchievements(deps.pool, accountId, ctx.query.after, ctx.job.deadline),
+        ),
     )
     .get(
       '/v1/achievements/profile/:accountId',
@@ -261,7 +264,7 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
       },
       (ctx) =>
         write(ctx, 'self', (accountId, authorize) =>
-          setAchievementVisibility(deps.pool, accountId, ctx.body, authorize),
+          setAchievementVisibility(deps.pool, accountId, ctx.body, authorize, ctx.job.deadline),
         ),
     )
     .get(
@@ -304,7 +307,7 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
             (definition.hidden && (definition.profileEligible || definition.inboxEligible))
           )
             throw new ProblemError('invalid_request');
-          return createAchievementDraft(deps.pool, definition, authorize);
+          return createAchievementDraft(deps.pool, definition, authorize, ctx.job.deadline);
         }),
     )
     .post(
@@ -314,7 +317,7 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
         response: { 200: requirements, ...failures },
         detail: detail('preview', 'exposure:open', true),
       },
-      (ctx) => read(ctx, 'platform', () => previewAchievementDefinition(deps.pool, ctx.body)),
+      (ctx) => read(ctx, 'platform', () => previewAchievementDefinition(deps.pool, ctx.body, ctx.job.deadline)),
     )
     .post(
       '/v1/platform/achievements/publish',
@@ -324,7 +327,9 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
         detail: detail('publish', 'exposure:open', true),
       },
       (ctx) =>
-        write(ctx, 'platform', (_operator, authorize) => publishAchievementDefinition(deps.pool, ctx.body, authorize)),
+        write(ctx, 'platform', (_operator, authorize) =>
+          publishAchievementDefinition(deps.pool, ctx.body, authorize, ctx.job.deadline),
+        ),
     )
     .post(
       '/v1/platform/achievements/retire',
@@ -334,7 +339,9 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
         detail: detail('retire', 'exposure:open', true),
       },
       (ctx) =>
-        write(ctx, 'platform', (_operator, authorize) => retireAchievementDefinition(deps.pool, ctx.body, authorize)),
+        write(ctx, 'platform', (_operator, authorize) =>
+          retireAchievementDefinition(deps.pool, ctx.body, authorize, ctx.job.deadline),
+        ),
     )
     .post(
       '/v1/platform/achievements/correct',
@@ -346,7 +353,7 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
       (ctx) =>
         write(ctx, 'platform', (operator, authorize) => {
           if (!ctx.body.reason.trim()) throw new ProblemError('invalid_request');
-          return correctAchievementAward(deps.pool, operator, ctx.body, authorize);
+          return correctAchievementAward(deps.pool, operator, ctx.body, authorize, ctx.job.deadline);
         }),
     );
 }
