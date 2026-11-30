@@ -2029,6 +2029,12 @@
       "researcher": "codex",
       "state": "adopted",
       "decision": "docs/launcher.md#minecraft-maturity"
+    },
+    {
+      "path": "docs/research/search-pagination-precedents-dot.md",
+      "topic": "search-pagination-precedents",
+      "researcher": "dot",
+      "state": "open"
     }
   ]
 }
