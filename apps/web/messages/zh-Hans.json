@@ -711,6 +711,7 @@
   "book_reader_progress_review": "查看阅读进度",
   "book_reader_progress_unavailable": "进度暂不可用，你仍可继续阅读。",
   "book_reader_publication": "已出版书籍 {number}",
+  "book_reader_epub_export": "下载 EPUB",
   "book_reader_offline_download": "下载章节",
   "book_reader_offline_saving": "正在下载章节…",
   "book_reader_offline_saved": "章节已下载到此设备。",

@@ -711,6 +711,7 @@
   "book_reader_progress_review": "読書の進捗を確認",
   "book_reader_progress_unavailable": "進捗を利用できません。本文は引き続き読めます。",
   "book_reader_publication": "公開書籍 {number}",
+  "book_reader_epub_export": "EPUBをダウンロード",
   "book_reader_offline_download": "章をダウンロード",
   "book_reader_offline_saving": "章をダウンロード中…",
   "book_reader_offline_saved": "この端末に章をダウンロードしました。",

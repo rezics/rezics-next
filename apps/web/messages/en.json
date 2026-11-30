@@ -711,6 +711,7 @@
   "book_reader_progress_review": "Review reading progress",
   "book_reader_progress_unavailable": "Progress is unavailable. You can continue reading.",
   "book_reader_publication": "Published book {number}",
+  "book_reader_epub_export": "Download EPUB",
   "book_reader_offline_download": "Download chapter",
   "book_reader_offline_saving": "Downloading chapter…",
   "book_reader_offline_saved": "Chapter downloaded on this device.",

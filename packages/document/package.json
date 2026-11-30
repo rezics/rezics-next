@@ -18,10 +18,12 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./epub-publication": "./src/epub-publication.ts",
     "./schema/*.json": "./schema/*.json"
   },
   "dependencies": {
     "canonicalize": "5.1.0",
+    "fflate": "0.8.3",
     "markdown-it": "15.0.3",
     "prosemirror-markdown": "1.13.9",
     "prosemirror-model": "1.25.12",

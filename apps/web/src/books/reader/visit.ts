@@ -13,6 +13,7 @@ export type HostedBookVisit =
   | Readonly<{
       state: 'ready';
       subjectId?: string;
+      epubExportHref?: string;
       address: BookAddress;
       contentsReturn: BookContentsAddress | null;
       admission: Extract<NativeHostedBookAdmission, { state: 'current' }>;
