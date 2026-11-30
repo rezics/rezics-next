@@ -478,16 +478,16 @@ async function readMovedPlacement(
   throw new Error(`Generated Book structure did not place ${occurrenceId} ${relation} ${partTitle}`);
 }
 
-async function findCurrentControlCatalogue(control: HostedReaderControl, revisionId: string) {
+async function findCurrentCatalogue(client: KernelClient, subjectId: string, catalogueId: string, revisionId: string) {
   const signal = AbortSignal.timeout(30_000);
   while (!signal.aborted) {
-    const listing = await control.member.subjects({ id: control.subjectId }).hostedCatalogues.get({
+    const listing = await client.subjects({ id: subjectId }).hostedCatalogues.get({
       query: { includeTitle: '1', limit: '20' },
       fetch: { signal },
     });
     if (listing.status === 200 && !listing.error && listing.data) {
       const index = listing.data.items.findIndex(
-        (item) => item.catalogueId === control.catalogueId && item.revisionId === revisionId,
+        (item) => item.catalogueId === catalogueId && item.revisionId === revisionId,
       );
       if (index >= 0)
         return { index, title: listing.data.items[index]!.title?.trim() || `Published book ${index + 1}` };
@@ -505,7 +505,15 @@ async function findCurrentControlCatalogue(control: HostedReaderControl, revisio
     // The Subject-thread effect becomes visible independently of the Book release receipt.
     await Bun.sleep(1_000);
   }
-  throw new Error(`Generated Book discovery omitted ${control.catalogueId} at revision ${revisionId}`);
+  throw new Error(`Generated Book discovery omitted ${catalogueId} at revision ${revisionId}`);
+}
+
+async function selectReaderLanguage(page: Page, title: string, language: string) {
+  const languageControls = page.locator('[data-slot="book-language-controls"]');
+  await languageControls.locator('summary').click();
+  await languageControls.getByRole('button').filter({ hasText: title }).click();
+  await page.waitForURL((url) => url.searchParams.get('bodyLanguage') === language);
+  await page.getByRole('heading', { name: title, exact: true }).waitFor({ state: 'visible' });
 }
 
 async function observeContentFailure(statement: string, parameters: (number | string)[]): Promise<string> {
@@ -1697,14 +1705,7 @@ nativeTest(
                 await reader
                   .getByRole('heading', { name: chapterOneTitle!, exact: true })
                   .waitFor({ state: 'visible' });
-                await reader.locator('[data-slot="book-language-controls"] summary').click();
-                await reader
-                  .locator('[data-slot="book-language-controls"]')
-                  .getByRole('button')
-                  .filter({ hasText: frenchTitle })
-                  .click();
-                await reader.waitForURL((url) => url.searchParams.get('bodyLanguage') === 'fr');
-                await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
+                await selectReaderLanguage(reader, frenchTitle, 'fr');
                 await reader
                   .locator('article.book-reading-display')
                   .getByText(frenchText, { exact: true })
@@ -1753,13 +1754,39 @@ nativeTest(
 
           if (frenchExactHref)
             await journal.run(
-              'member checkpoint and Continue retain French exact identity without applying its block position to English',
+              'member discovers the selected release and resumes its exact French chapter through Library Continue',
               async () => {
-                const target = new URL(frenchExactHref!);
-                const member = await hostedSignIn('bob', target.pathname + target.search);
+                const { title } = await findCurrentCatalogue(
+                  seed!.member,
+                  seed!.subjectId,
+                  catalogueId!,
+                  authorRelease!,
+                );
+                expect(title).toBe(seed!.opening.title);
+                const discoveryPath = `/en/books/${encodeURIComponent(seed!.subjectId)}/read?view=catalogues`;
+                const member = await hostedSignIn('bob', discoveryPath);
                 const reader = pageFrom(member);
                 await hydrate(reader);
-                await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
+                const chooserUrl = new URL(reader.url());
+                expect(chooserUrl.pathname + chooserUrl.search).toBe(discoveryPath);
+                await reader.getByRole('link', { name: title, exact: true }).click();
+                await reader.getByRole('link', { name: `Read chapter · ${chapterOneTitle}`, exact: true }).click();
+                await reader
+                  .getByRole('heading', { name: chapterOneTitle!, exact: true })
+                  .waitFor({ state: 'visible' });
+                const chapterUrl = new URL(reader.url());
+                expect(chapterUrl.pathname).toBe(`/en/books/${catalogueId}/read`);
+                expect(chapterUrl.searchParams.get('subject')).toBe(seed!.subjectId);
+                expect(chapterUrl.searchParams.get('catalogueReturn')).toBe('1');
+                expect(chapterUrl.searchParams.get('release')).toBe(authorRelease);
+                expect(chapterUrl.searchParams.get('occurrence')).toBe(chapterOneOccurrence);
+                await selectReaderLanguage(reader, frenchTitle, 'fr');
+                const selectedBody = new URL(reader.url()).searchParams;
+                const anonymousBody = new URL(frenchExactHref!).searchParams;
+                for (const field of ['release', 'occurrence', 'bodyPost', 'bodyRevision', 'bodySha256']) {
+                  expect(selectedBody.get(field)).toBe(anonymousBody.get(field));
+                }
+                expect(await reader.locator('article.book-reading-display').innerText()).toContain(frenchText);
                 const anchor = reader.locator('article.book-reading-display [data-block-id]').first();
                 const blockId = await anchor.getAttribute('data-block-id');
                 if (!blockId) throw new Error('French body did not expose its authored block identity');
@@ -1829,11 +1856,21 @@ nativeTest(
                   .filter({ hasText: frenchTitle });
                 await continuation.click();
                 await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
-                expect(new URL(reader.url()).searchParams.get('bodySha256')).toBe(chapterFrench!.sha256);
+                const resumed = new URL(reader.url()).searchParams;
+                for (const field of [
+                  'release',
+                  'occurrence',
+                  'bodyLanguage',
+                  'bodyPost',
+                  'bodyRevision',
+                  'bodySha256',
+                ]) {
+                  expect(resumed.get(field)).toBe(selectedBody.get(field));
+                }
                 expect(await reader.locator('article.book-reading-display').innerText()).toContain(frenchText);
                 return {
                   value: current.data,
-                  observation: `savedLanguage=fr savedRevision=${chapterFrench!.revisionId} block=${blockId} EnglishOffsetReuse=false resumed/Continue=fr`,
+                  observation: `subject=${seed!.subjectId} catalogue=${catalogueId} release=${authorRelease} occurrence=${chapterOneOccurrence} savedLanguage=fr savedRevision=${chapterFrench!.revisionId} block=${blockId} EnglishOffsetReuse=false resumed/Continue=fr`,
                 };
               },
             );
@@ -1873,7 +1910,7 @@ nativeTest(
         'activate the selected private candidate through mounted checks and explicit publication',
         'later private French edits do not change either frozen published language',
         'anonymous reader chooses a published French body, Automatic and exact browser history without changing interface locale',
-        'member checkpoint and Continue retain French exact identity without applying its block position to English',
+        'member discovers the selected release and resumes its exact French chapter through Library Continue',
       ])
         journal.unreached(label, 'Generated private fixture setup did not complete');
     }
@@ -2157,7 +2194,12 @@ nativeTest(
     const discovery = await journal.run(
       'member opens the control through current Book subject discovery',
       async () => {
-        const { index, title: catalogueTitle } = await findCurrentControlCatalogue(control!, currentReleaseRevisionId!);
+        const { index, title: catalogueTitle } = await findCurrentCatalogue(
+          control!.member,
+          control!.subjectId,
+          control!.catalogueId,
+          currentReleaseRevisionId!,
+        );
         // Auth may have rendered the chooser before native Subject discovery settled.
         await memberPage.goto(new URL(discoveryPath, stack.web).href, { waitUntil: 'domcontentloaded' });
         await hydrate(memberPage);
