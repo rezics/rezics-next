@@ -1049,7 +1049,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
         version: BigInt(first._version),
         document: first._source,
       });
-      expect(intent).toBe(recovered!.relay_intent);
+      expect(recovered!.relay_intent).toBe(intent);
       successorNegativeReadStartedAtMs = performance.now();
       expect(await writer(book)).toEqual(recovered);
       latestPendingCheckpoint = await readCheckpoint(book.home);
