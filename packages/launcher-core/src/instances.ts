@@ -12,6 +12,8 @@ import {
   type MinecraftSettings,
   type MinecraftWorldVersionRisk,
   type ModrinthPackInstallControl,
+  type OpenSourceArtifact,
+  type OpenSourceInstallation,
   type VisualNovelInspection,
   type VisualNovelInspectionInput,
   type VisualNovelInstallation,
@@ -46,15 +48,18 @@ import { inspectVisualNovelInstallation, isRenpySaveName, renpySaveDirectory } f
 import { scanVisualNovelFolders, visualNovelInstallationKey } from './visual-novel-discovery.ts';
 import type { LocalVisualNovelInspection } from './visual-novel-metadata.ts';
 
-export type LocalInstance = Omit<Instance, 'kind'> & {
+export type ManagedGameRelease = OpenSourceInstallation & { artifact: OpenSourceArtifact };
+
+export type LocalInstance = Omit<Instance, 'kind' | 'openSource'> & {
   kind: 'local' | 'visual-novel';
   executable: string;
   workingDirectory: string;
   saveDirectory?: string;
   renpySaveName?: string;
+  openSource?: ManagedGameRelease;
 };
 
-export type MinecraftInstance = Omit<Instance, 'kind' | 'minecraft'> & {
+export type MinecraftInstance = Omit<Instance, 'kind' | 'minecraft' | 'openSource'> & {
   kind: 'minecraft';
   minecraft: NonNullable<Instance['minecraft']>;
   installation?: MinecraftInstallation;
@@ -81,7 +86,17 @@ function resolveStoredInstance(record: StoredInstance | LegacyMinecraftInstance)
 
 export function instanceView(record: StoredInstance): Instance {
   const { id, name, kind, subjectId, minecraft } = record;
-  return { id, name, kind, ...(subjectId && { subjectId }), ...(minecraft && { minecraft }) };
+  const openSource = record.kind === 'local' && record.openSource;
+  return {
+    id,
+    name,
+    kind,
+    ...(subjectId && { subjectId }),
+    ...(minecraft && { minecraft }),
+    ...(openSource && {
+      openSource: { packageId: openSource.packageId, releaseId: openSource.releaseId, version: openSource.version },
+    }),
+  };
 }
 
 function compareInstances(left: Instance, right: Instance) {
@@ -125,6 +140,7 @@ export class Instances {
   private readonly archive: string;
   private readonly duplicateStages: string;
   private readonly deletionStages: string;
+  private readonly openSourceStages: string;
   private readonly lifecycle = new Locks();
   private readonly localChanges = new Locks();
   private startup: Promise<void> | undefined;
@@ -137,6 +153,7 @@ export class Instances {
     this.archive = join(this.root, '.archive');
     this.duplicateStages = join(this.root, '.duplicate-staging');
     this.deletionStages = join(this.root, '.archive-deleting');
+    this.openSourceStages = join(this.root, '.open-source-staging');
   }
 
   directory(id: string) {
@@ -400,7 +417,11 @@ export class Instances {
   private recoverLifecycle() {
     return (this.startup ??= (async () => {
       if (await instanceFolder(this.root)) {
-        await Promise.all([reclaimInstanceStages(this.duplicateStages), reclaimInstanceStages(this.deletionStages)]);
+        await Promise.all([
+          reclaimInstanceStages(this.duplicateStages),
+          reclaimInstanceStages(this.deletionStages),
+          reclaimInstanceStages(this.openSourceStages),
+        ]);
       }
     })().catch((error: unknown) => {
       this.startup = undefined;
@@ -555,6 +576,59 @@ export class Instances {
         ...(saveDirectory && { saveDirectory }),
         ...(input.renpySaveName && { renpySaveName: input.renpySaveName }),
       });
+    });
+  }
+
+  installOpenSourceGame(
+    id: string,
+    name: string,
+    subjectId: string | undefined,
+    openSource: ManagedGameRelease,
+    populate: (executable: string) => Promise<void>,
+    signal?: AbortSignal,
+  ) {
+    return this.mutate(id, async () => {
+      const active = await this.read(this.directory(id), id);
+      if (
+        active?.kind === 'local' &&
+        active.openSource?.packageId === openSource.packageId &&
+        active.openSource.releaseId === openSource.releaseId
+      ) {
+        if (
+          active.openSource.artifact.sha256 !== openSource.artifact.sha256 ||
+          active.openSource.artifact.size !== openSource.artifact.size
+        ) {
+          throw new Error('The published build differs from the installed release.');
+        }
+        return instanceView(active);
+      }
+      if (active) throw new Error('An instance already uses this ID.');
+      if (await this.readArchive(id)) throw new Error('Restore this game from Archived instances.');
+      const executableName = openSource.artifact.platform === 'win32' ? 'play.exe' : 'play';
+      const workingDirectory = this.gamePath(id);
+      const record: LocalInstance = {
+        id,
+        name: humanText(name, 160, 'game name'),
+        kind: 'local',
+        ...(subjectId && { subjectId: parseSubjectId(subjectId) }),
+        openSource,
+        workingDirectory,
+        executable: join(workingDirectory, executableName),
+      };
+      await instanceFolder(this.openSourceStages, true);
+      const staging = join(this.openSourceStages, id);
+      await mkdir(staging);
+      try {
+        const game = join(staging, 'game');
+        await mkdir(game);
+        await populate(join(game, executableName));
+        await writeJson(join(staging, 'instance.json'), record);
+        signal?.throwIfAborted();
+        await this.move(staging, this.directory(id));
+        return instanceView(record);
+      } finally {
+        await rm(staging, { recursive: true, force: true });
+      }
     });
   }
 

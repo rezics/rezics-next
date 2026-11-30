@@ -17,6 +17,8 @@ import {
   type MinecraftSettings,
   type ModrinthPackInstallControl,
   type ModrinthPackPreview,
+  type OpenSourceReleaseReview,
+  type Instance,
   type OverlayPanel,
   type Session,
   type SaveSelection,
@@ -53,6 +55,7 @@ import { existingModFolder, inspectModFolder, setManualModEnabled } from './mine
 import { hasUnmanagedMinecraftMods, parseMinecraftUpgradeSelection } from './minecraft-upgrade.ts';
 import type { MinecraftModTarget } from './modrinth.ts';
 import { ModrinthRequests } from './modrinth-requests.ts';
+import { OpenSourceGames } from './open-source-release/verified-artifact.ts';
 import { overlayExtensionRevision, overlayExtensionViews, Packages, selectOverlayPanels } from './packages.ts';
 import { createRezicsLibraryReader } from './rezics-library.ts';
 import { createBuiltinPlugins, prepareGameSession } from './plugins/builtin-plugins.ts';
@@ -103,6 +106,9 @@ export type Launcher = LauncherApi & {
   ): Promise<VisualNovelSettingsResult>;
   previewCatalogInstall(ref: ReleaseRef, instanceId?: string, signal?: AbortSignal): Promise<CatalogInstallPreview>;
   installReviewedCatalogPackage(ref: ReleaseRef, review: CatalogInstallReview, instanceId?: string): Promise<void>;
+  reviewOpenSourceRelease(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview>;
+  installOpenSourceRelease(review: ReleaseRef & { revision: string }, signal?: AbortSignal): Promise<Instance>;
+  repairOpenSourceGame(instanceId: string, signal?: AbortSignal): Promise<Instance>;
   listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
   repairOverlayExtension(id: string, revision: string, signal?: AbortSignal): Promise<void>;
   reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
@@ -194,6 +200,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const fetcher = options.fetch ?? fetch;
   const modrinth = new ModrinthRequests(fetcher, options.launcherVersion);
   const packages = new Packages(options.catalogUrl, options.launcherVersion, fetcher, modrinth);
+  const openSource = new OpenSourceGames(packages.catalog, instances, fetcher);
   const plugins = createBuiltinPlugins({
     dataDir: root,
     instanceDirectory: (id) => instances.directory(id),
@@ -1125,7 +1132,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
                 ? launchIssues.java
                 : instance.kind === 'visual-novel'
                   ? visualNovelExecutableIssue
-                  : launchIssues.executable;
+                  : instance.openSource
+                    ? launchIssues['open-source-game']
+                    : launchIssues.executable;
             const recording = diagnostics.begin(id, instance.kind === 'minecraft', startupIssue);
             const completeSession = await prepareGameSession(plugins, instance.subjectId);
             let child: ChildProcess;
@@ -1209,6 +1218,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
                 });
               } else {
                 try {
+                  if (instance.openSource) await openSource.verify(instance);
                   child = spawn(instance.executable, [], {
                     cwd: instance.workingDirectory,
                     stdio: ['ignore', 'pipe', 'pipe'],
@@ -1493,6 +1503,19 @@ export function createLauncher(options: LauncherOptions): Launcher {
       ),
     listPackages: (kind, q, cursor) => packages.catalog.list(kind, q, cursor),
     listReleases: (id, cursor) => packages.catalog.releases(id, cursor),
+    reviewOpenSourceRelease: (ref, signal?: AbortSignal) => openSource.review(ref, signal),
+    async openOpenSourceCommit(ref) {
+      const { release } = await openSource.confirm(ref);
+      const { repository, commit } = release.provenance;
+      await options.openExternal(`${repository}/commit/${commit}`);
+    },
+    installOpenSourceRelease: (review, signal?: AbortSignal) => openSource.install(review, signal),
+    repairOpenSourceGame(id, signal?: AbortSignal) {
+      return locks.run(instanceLock(id), async () => {
+        closed(id);
+        return openSource.repair(await instances.find(id), signal);
+      });
+    },
     listInstalled(instanceId) {
       return locks.run(instanceId ? instanceLock(instanceId) : 'extensions', async () => {
         if (instanceId) await modTarget(instanceId);

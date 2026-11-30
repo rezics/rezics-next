@@ -27,7 +27,8 @@ import {
   useBookOrganization,
   type BookOrganizationRequest,
 } from './book-organization-canvas';
-import { ExactVersionDetails, StudioVersions } from './revisions';
+import { ExactVersionDetails, StudioRevisionConflict, StudioVersions } from './revisions';
+import { revisionConflictCopy } from './revision-conflict-copy';
 import { StudioPublication } from './publication';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -139,6 +140,8 @@ export function StudioWorkbench({
     setFocusCanvas(true);
   }, []);
   const [discard, setDiscard] = useState(false);
+  const [reviewingConflict, setReviewingConflict] = useState<string | null>(null);
+  const conflictButton = useRef<HTMLButtonElement>(null);
   const [nativeDraftRisk, setNativeDraftRisk] = useState(false);
   const [nativeCreationPending, setNativeCreationPending] = useState(false);
   const editorHeading = useRef<HTMLHeadingElement>(null);
@@ -147,6 +150,7 @@ export function StudioWorkbench({
   const locale = getLocale();
   const options = { locale };
   const copy = workbenchCopy[locale];
+  const conflictCopy = revisionConflictCopy[locale];
   const selected = state.selected;
   const editorPresentation = selected ? presentation.editor?.(selected.source.revision.exact) : undefined;
   const editorLabels = useMemo(
@@ -164,6 +168,8 @@ export function StudioWorkbench({
   );
   const draftDocuments = state.documents.items.filter((document) => !placedPosts.has(document.postId));
   const editorGeneration = selected?.editorGeneration ?? 0;
+  const conflictKey = selected?.conflicted && canvas === 'document' ? `${postId}:${editorGeneration}` : null;
+  const conflictOpen = conflictKey !== null && reviewingConflict === conflictKey;
   const authoringSelection = useAuthoringSelection(writingCanvas, `${postId}:${editorGeneration}`);
   const editorCurrent = () => postId !== null && controller.isEditorCurrent(postId, editorGeneration);
   const uploadThreadId =
@@ -247,6 +253,7 @@ export function StudioWorkbench({
     if (
       canvas !== 'document' ||
       !selected?.dirty ||
+      selected.conflicted ||
       selected.snapshotPending ||
       selected.invalid ||
       selected.uploading ||
@@ -516,7 +523,7 @@ export function StudioWorkbench({
       </header>
       <div className="studio-status" aria-live="polite" aria-atomic="true">
         {state.busy ? <p role="status">{state.busy}</p> : state.message ? <p role="status">{state.message}</p> : null}
-        {state.issue ? (
+        {state.issue && !(selected?.conflicted && state.issue.kind === 'stale') ? (
           <div role="alert" className="studio-stack">
             <p>{workspaceFailureMessage(state.issue.kind, locale)}</p>
             {state.issue.message !== workspaceFailureMessage(state.issue.kind, locale) ? (
@@ -585,7 +592,10 @@ export function StudioWorkbench({
           <div className="studio-action-row">
             <Button
               type="button"
-              disabled={blocked || Boolean(selected?.snapshotPending || selected?.invalid || selected?.uploading)}
+              disabled={
+                blocked ||
+                Boolean(selected?.conflicted || selected?.snapshotPending || selected?.invalid || selected?.uploading)
+              }
               onClick={() => void continueToDraft(true)}
             >
               {m.studio_workspace_save_switch({}, options)}
@@ -775,17 +785,19 @@ export function StudioWorkbench({
                   <p className="studio-help" role="status">
                     {state.operation === 'save'
                       ? m.studio_workspace_saving({}, options)
-                      : unresolved && state.issue
-                        ? workspaceFailureMessage(state.issue.kind, locale)
-                        : selected.invalid
-                          ? m.studio_workspace_snapshot_error({}, options)
-                          : selected.uploading
-                            ? m.studio_workspace_upload_pending({}, options)
-                            : selected.snapshotPending
-                              ? m.studio_workspace_snapshot_pending({}, options)
-                              : selected.dirty
-                                ? m.studio_workspace_unsaved({}, options)
-                                : m.studio_workspace_saved_at({ savedAt: selected.source.revision.savedAt }, options)}
+                      : selected.conflicted
+                        ? conflictCopy.retained
+                        : unresolved && state.issue
+                          ? workspaceFailureMessage(state.issue.kind, locale)
+                          : selected.invalid
+                            ? m.studio_workspace_snapshot_error({}, options)
+                            : selected.uploading
+                              ? m.studio_workspace_upload_pending({}, options)
+                              : selected.snapshotPending
+                                ? m.studio_workspace_snapshot_pending({}, options)
+                                : selected.dirty
+                                  ? m.studio_workspace_unsaved({}, options)
+                                  : m.studio_workspace_saved_at({ savedAt: selected.source.revision.savedAt }, options)}
                   </p>
                 </div>
                 <div className="studio-toolbar-actions">
@@ -820,10 +832,22 @@ export function StudioWorkbench({
                       {historyOpen ? copy.closeHistory : m.studio_workspace_versions({}, options)}
                     </Button>
                   </div>
+                  {conflictKey ? (
+                    <Button
+                      ref={conflictButton}
+                      type="button"
+                      variant="outline"
+                      aria-expanded={conflictOpen}
+                      onClick={() => setReviewingConflict(conflictOpen ? null : conflictKey)}
+                    >
+                      {conflictCopy.review}
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     disabled={
                       !selected.source.permissions.edit ||
+                      selected.conflicted ||
                       Boolean(state.operation) ||
                       (unresolved && state.issue?.kind !== 'uncertain' && state.issue?.kind !== 'unavailable') ||
                       selected.snapshotPending ||
@@ -838,6 +862,17 @@ export function StudioWorkbench({
                   </Button>
                 </div>
               </div>
+              {conflictOpen ? (
+                <StudioRevisionConflict
+                  key={conflictKey}
+                  controller={controller}
+                  selected={selected}
+                  onCancel={() => {
+                    setReviewingConflict(null);
+                    conflictButton.current?.focus();
+                  }}
+                />
+              ) : null}
               {/* Visibility never replaces the editor, its selection, undo or upload owners. */}
               <section
                 id={`${id}-canvas`}

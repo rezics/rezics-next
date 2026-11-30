@@ -1,5 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
+import { editionPageCountDiffers, projectPageCountSelection } from '../src/plan-edition-review.ts';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,11 +46,42 @@ test('compare help is self-contained and rejects every import-only option', asyn
     'Unknown, import-only or repeated comparison flag',
   );
   expect(() => parseCompareArgs(['--left', 'l', '--right', 'r', '--limit', '20'])).toThrow('--limit requires --page');
+  expect(() =>
+    parseCompareArgs(['--comparison-dir', 'c', '--record', '/books/OL7353617M', '--state', 'state.sqlite']),
+  ).toThrow('Edition review requires --state, --api and an exact Open Library Edition --record');
+  expect(() =>
+    parseCompareArgs([
+      '--comparison-dir',
+      'c',
+      '--record',
+      '/works/OL45804W',
+      '--state',
+      'state.sqlite',
+      '--api',
+      'https://kernel.test',
+    ]),
+  ).toThrow('Edition review requires --state, --api and an exact Open Library Edition --record');
   const help = await runCompareCli(['--help']);
   expect(help.code).toBe(0);
   expect(help.stdout).toContain('local and offline');
   expect(help.stdout).toContain('never imports');
   expect(help.openHandles).toBe(0);
+});
+
+test('Edition page-count review preserves the selected quantity bounds and explicit value states', () => {
+  const bounded = projectPageCountSelection({
+    type: 'value',
+    content: { amount: '+104', unit: '1', lowerBound: '+98', upperBound: '+110' },
+  });
+  expect(bounded).toEqual({ kind: 'quantity', pages: '104', lowerBound: '+98', upperBound: '+110' });
+  expect(editionPageCountDiffers(bounded!, '104')).toBe(true);
+  const exact = projectPageCountSelection({ type: 'value', content: { amount: '+104', unit: '1' } });
+  expect(editionPageCountDiffers(exact!, '104')).toBe(false);
+  for (const kind of ['somevalue', 'novalue'] as const) {
+    const selected = projectPageCountSelection({ type: kind });
+    expect(selected).toEqual({ kind, pages: null });
+    expect(editionPageCountDiffers(selected!, '104')).toBeNull();
+  }
 });
 
 test('compare CLI inspects two completed plans and returns to ordinary import without credentials', async () => {

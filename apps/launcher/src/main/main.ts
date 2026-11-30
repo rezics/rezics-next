@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -44,6 +44,7 @@ const scheme = 'rezics-launcher';
 const rendererUrl = `${scheme}://app/`;
 const rendererRoot = resolve(import.meta.dirname, 'renderer');
 const iconPath = resolve(import.meta.dirname, 'rezics.png');
+const githubCommitPath = /^\/[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}\/commit\/[a-f0-9]{40}$/u;
 const runFile = promisify(execFile);
 protocol.registerSchemesAsPrivileged([{ scheme, privileges: { standard: true, secure: true } }]);
 app.enableSandbox();
@@ -66,8 +67,12 @@ async function linuxRenameDirectory(source: string, destination: string) {
     () => workspaceBun,
     () => 'bun',
   );
-  const helper = resolve(import.meta.dirname, 'rename-directory.mjs');
-  const { stdout } = await runFile(bun, [helper, source, destination], { maxBuffer: 4096 });
+  // Electron can read the bundled helper through ASAR. Bun needs its contents over stdin.
+  const helper = await readFile(resolve(import.meta.dirname, 'rename-directory.mjs'));
+  const invocation = runFile(bun, ['-', source, destination], { maxBuffer: 4096 });
+  invocation.child.stdin?.on('error', () => {});
+  invocation.child.stdin?.end(helper);
+  const { stdout } = await invocation;
   const status = stdout.trim();
   if (!/^\d{1,4}$/u.test(status)) throw new Error('The Linux directory publication helper returned an invalid result.');
   return Number(status);
@@ -133,8 +138,13 @@ async function start() {
     },
     async openExternal(link: string) {
       const url = new URL(link);
-      if (url.origin !== webOrigin || url.username || url.password || !['https:', 'http:'].includes(url.protocol)) {
-        throw new Error('The destination is outside the configured REZICS website.');
+      const rezicsPage = url.origin === webOrigin && ['https:', 'http:'].includes(url.protocol);
+      const sourceCommit =
+        url.origin === 'https://github.com' &&
+        link === url.origin + url.pathname &&
+        githubCommitPath.test(url.pathname);
+      if (url.username || url.password || (!rezicsPage && !sourceCommit)) {
+        throw new Error('The destination is outside the configured REZICS website and release source links.');
       }
       await shell.openExternal(url.href);
     },

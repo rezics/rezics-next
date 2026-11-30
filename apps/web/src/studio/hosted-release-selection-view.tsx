@@ -1,5 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HostedReleasePreparationVisit, ReleaseState } from './hosted-release-preparation';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
@@ -35,6 +36,7 @@ export function HostedReleaseSelectionView({
         <dt>{copy.inputState}</dt>
         <dd>{open ? copy.collecting : copy.frozen}</dd>
       </dl>
+      <p className="max-w-prose">{copy.languageScope}</p>
       <p className="max-w-prose">{copy.choices}</p>
       <p className="max-w-prose">{copy.duplicates}</p>
       {pending?.kind === 'append' ? (
@@ -92,6 +94,19 @@ export function HostedReleaseSelectionView({
                         </span>
                       </span>
                     </label>
+                    {item.kind === 'chapter' && item.availability === 'available' ? (
+                      <div className="ms-7 min-w-0 space-y-1 text-sm text-muted-foreground">
+                        <p className="break-all">
+                          {m.studio_book_pinned_version({ revision: item.target.revisionId }, { locale })}
+                        </p>
+                        <dl className="flex flex-wrap gap-x-2">
+                          <dt>{copy.defaultLanguage}</dt>
+                          <dd>
+                            <bdi>{item.selectedLanguage ?? copy.unlabelledLanguage}</bdi>
+                          </dd>
+                        </dl>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

@@ -229204,7 +229204,8 @@
             "schema": {
               "enum": [
                 "overlay-panel",
-                "minecraft-mod"
+                "minecraft-mod",
+                "native-game"
               ],
               "type": "string"
             }
@@ -229249,7 +229250,8 @@
                           "kind": {
                             "enum": [
                               "overlay-panel",
-                              "minecraft-mod"
+                              "minecraft-mod",
+                              "native-game"
                             ],
                             "type": "string"
                           },
@@ -229719,7 +229721,8 @@
                     "kind": {
                       "enum": [
                         "overlay-panel",
-                        "minecraft-mod"
+                        "minecraft-mod",
+                        "native-game"
                       ],
                       "type": "string"
                     },
@@ -230177,133 +230180,265 @@
                   "properties": {
                     "items": {
                       "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "artifact": {
+                        "anyOf": [
+                          {
                             "additionalProperties": false,
                             "properties": {
-                              "sha256": {
-                                "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                              "artifact": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "sha256": {
+                                    "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                                    "type": "string"
+                                  },
+                                  "size": {
+                                    "maximum": 2147483648,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "url": {
+                                    "maxLength": 2048,
+                                    "minLength": 9,
+                                    "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "url",
+                                  "size",
+                                  "sha256"
+                                ],
+                                "type": "object"
+                              },
+                              "compatibility": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "overlay-panel",
+                                        "type": "string"
+                                      },
+                                      "launcherRange": {
+                                        "maxLength": 128,
+                                        "minLength": 1,
+                                        "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "launcherRange"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "gameVersion": {
+                                        "maxLength": 128,
+                                        "minLength": 1,
+                                        "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "minecraft-mod",
+                                        "type": "string"
+                                      },
+                                      "loader": {
+                                        "const": "fabric",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "gameVersion",
+                                      "loader"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "id": {
+                                "maxLength": 128,
+                                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
                                 "type": "string"
                               },
-                              "size": {
-                                "maximum": 2147483648,
-                                "minimum": 1,
-                                "type": "integer"
+                              "packageId": {
+                                "maxLength": 160,
+                                "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                                "type": "string"
                               },
-                              "url": {
-                                "maxLength": 2048,
-                                "minLength": 9,
-                                "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                              "requires": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "packageId": {
+                                      "maxLength": 160,
+                                      "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                                      "type": "string"
+                                    },
+                                    "releaseId": {
+                                      "maxLength": 128,
+                                      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "packageId",
+                                    "releaseId"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 16,
+                                "type": "array"
+                              },
+                              "version": {
+                                "maxLength": 128,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
                                 "type": "string"
                               }
                             },
                             "required": [
-                              "url",
-                              "size",
-                              "sha256"
+                              "packageId",
+                              "id",
+                              "version",
+                              "compatibility",
+                              "artifact",
+                              "requires"
                             ],
                             "type": "object"
                           },
-                          "compatibility": {
-                            "anyOf": [
-                              {
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "artifacts": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "arch": {
+                                      "enum": [
+                                        "x64",
+                                        "arm64"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "platform": {
+                                      "enum": [
+                                        "linux",
+                                        "win32"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "sha256": {
+                                      "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                                      "type": "string"
+                                    },
+                                    "size": {
+                                      "maximum": 2147483648,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "url": {
+                                      "maxLength": 2048,
+                                      "minLength": 9,
+                                      "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "url",
+                                    "size",
+                                    "sha256",
+                                    "platform",
+                                    "arch"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 4,
+                                "minItems": 1,
+                                "type": "array"
+                              },
+                              "compatibility": {
                                 "additionalProperties": false,
                                 "properties": {
                                   "kind": {
-                                    "const": "overlay-panel",
-                                    "type": "string"
-                                  },
-                                  "launcherRange": {
-                                    "maxLength": 128,
-                                    "minLength": 1,
-                                    "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                    "const": "native-game",
                                     "type": "string"
                                   }
                                 },
                                 "required": [
-                                  "kind",
-                                  "launcherRange"
+                                  "kind"
                                 ],
                                 "type": "object"
                               },
-                              {
+                              "id": {
+                                "maxLength": 128,
+                                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "packageId": {
+                                "maxLength": 160,
+                                "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "provenance": {
                                 "additionalProperties": false,
                                 "properties": {
-                                  "gameVersion": {
-                                    "maxLength": 128,
-                                    "minLength": 1,
-                                    "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                  "commit": {
+                                    "pattern": "^[a-f0-9]{40}(?![\\s\\S])",
                                     "type": "string"
                                   },
-                                  "kind": {
-                                    "const": "minecraft-mod",
-                                    "type": "string"
+                                  "license": {
+                                    "enum": [
+                                      "Apache-2.0",
+                                      "BSD-2-Clause",
+                                      "BSD-3-Clause",
+                                      "GPL-3.0-only",
+                                      "GPL-3.0-or-later",
+                                      "ISC",
+                                      "MIT",
+                                      "MPL-2.0"
+                                    ]
                                   },
-                                  "loader": {
-                                    "const": "fabric",
+                                  "repository": {
+                                    "pattern": "^https://github[.]com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/(?![.]{1,2}(?![\\s\\S]))(?![^/]*[.]git(?![\\s\\S]))[A-Za-z0-9_.-]{1,100}(?![\\s\\S])",
                                     "type": "string"
                                   }
                                 },
                                 "required": [
-                                  "kind",
-                                  "gameVersion",
-                                  "loader"
+                                  "repository",
+                                  "commit",
+                                  "license"
                                 ],
                                 "type": "object"
+                              },
+                              "requires": {
+                                "additionalItems": false,
+                                "items": [],
+                                "minItems": 0,
+                                "type": "array"
+                              },
+                              "version": {
+                                "maxLength": 128,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                "type": "string"
                               }
-                            ]
-                          },
-                          "id": {
-                            "maxLength": 128,
-                            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
-                            "type": "string"
-                          },
-                          "packageId": {
-                            "maxLength": 160,
-                            "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
-                            "type": "string"
-                          },
-                          "requires": {
-                            "items": {
-                              "additionalProperties": false,
-                              "properties": {
-                                "packageId": {
-                                  "maxLength": 160,
-                                  "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
-                                  "type": "string"
-                                },
-                                "releaseId": {
-                                  "maxLength": 128,
-                                  "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "packageId",
-                                "releaseId"
-                              ],
-                              "type": "object"
                             },
-                            "maxItems": 16,
-                            "type": "array"
-                          },
-                          "version": {
-                            "maxLength": 128,
-                            "minLength": 1,
-                            "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
-                            "type": "string"
+                            "required": [
+                              "packageId",
+                              "id",
+                              "version",
+                              "compatibility",
+                              "requires",
+                              "provenance",
+                              "artifacts"
+                            ],
+                            "type": "object"
                           }
-                        },
-                        "required": [
-                          "packageId",
-                          "id",
-                          "version",
-                          "compatibility",
-                          "artifact",
-                          "requires"
-                        ],
-                        "type": "object"
+                        ]
                       },
                       "maxItems": 25,
                       "type": "array"
@@ -230748,7 +230883,8 @@
                       "kind": {
                         "enum": [
                           "overlay-panel",
-                          "minecraft-mod"
+                          "minecraft-mod",
+                          "native-game"
                         ],
                         "type": "string"
                       },
@@ -230784,133 +230920,265 @@
                     "type": "object"
                   },
                   "release": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "artifact": {
+                    "anyOf": [
+                      {
                         "additionalProperties": false,
                         "properties": {
-                          "sha256": {
-                            "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                          "artifact": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "sha256": {
+                                "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "size": {
+                                "maximum": 2147483648,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "url": {
+                                "maxLength": 2048,
+                                "minLength": 9,
+                                "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "size",
+                              "sha256"
+                            ],
+                            "type": "object"
+                          },
+                          "compatibility": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "overlay-panel",
+                                    "type": "string"
+                                  },
+                                  "launcherRange": {
+                                    "maxLength": 128,
+                                    "minLength": 1,
+                                    "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "launcherRange"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "gameVersion": {
+                                    "maxLength": 128,
+                                    "minLength": 1,
+                                    "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "const": "minecraft-mod",
+                                    "type": "string"
+                                  },
+                                  "loader": {
+                                    "const": "fabric",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "gameVersion",
+                                  "loader"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "id": {
+                            "maxLength": 128,
+                            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
                             "type": "string"
                           },
-                          "size": {
-                            "maximum": 2147483648,
-                            "minimum": 1,
-                            "type": "integer"
+                          "packageId": {
+                            "maxLength": 160,
+                            "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                            "type": "string"
                           },
-                          "url": {
-                            "maxLength": 2048,
-                            "minLength": 9,
-                            "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                          "requires": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "packageId": {
+                                  "maxLength": 160,
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                                  "type": "string"
+                                },
+                                "releaseId": {
+                                  "maxLength": 128,
+                                  "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "packageId",
+                                "releaseId"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 16,
+                            "type": "array"
+                          },
+                          "version": {
+                            "maxLength": 128,
+                            "minLength": 1,
+                            "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
                             "type": "string"
                           }
                         },
                         "required": [
-                          "url",
-                          "size",
-                          "sha256"
+                          "packageId",
+                          "id",
+                          "version",
+                          "compatibility",
+                          "artifact",
+                          "requires"
                         ],
                         "type": "object"
                       },
-                      "compatibility": {
-                        "anyOf": [
-                          {
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "artifacts": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "arch": {
+                                  "enum": [
+                                    "x64",
+                                    "arm64"
+                                  ],
+                                  "type": "string"
+                                },
+                                "platform": {
+                                  "enum": [
+                                    "linux",
+                                    "win32"
+                                  ],
+                                  "type": "string"
+                                },
+                                "sha256": {
+                                  "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "maximum": 2147483648,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "url": {
+                                  "maxLength": 2048,
+                                  "minLength": 9,
+                                  "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "size",
+                                "sha256",
+                                "platform",
+                                "arch"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 4,
+                            "minItems": 1,
+                            "type": "array"
+                          },
+                          "compatibility": {
                             "additionalProperties": false,
                             "properties": {
                               "kind": {
-                                "const": "overlay-panel",
-                                "type": "string"
-                              },
-                              "launcherRange": {
-                                "maxLength": 128,
-                                "minLength": 1,
-                                "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                "const": "native-game",
                                 "type": "string"
                               }
                             },
                             "required": [
-                              "kind",
-                              "launcherRange"
+                              "kind"
                             ],
                             "type": "object"
                           },
-                          {
+                          "id": {
+                            "maxLength": 128,
+                            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "packageId": {
+                            "maxLength": 160,
+                            "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "provenance": {
                             "additionalProperties": false,
                             "properties": {
-                              "gameVersion": {
-                                "maxLength": 128,
-                                "minLength": 1,
-                                "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                              "commit": {
+                                "pattern": "^[a-f0-9]{40}(?![\\s\\S])",
                                 "type": "string"
                               },
-                              "kind": {
-                                "const": "minecraft-mod",
-                                "type": "string"
+                              "license": {
+                                "enum": [
+                                  "Apache-2.0",
+                                  "BSD-2-Clause",
+                                  "BSD-3-Clause",
+                                  "GPL-3.0-only",
+                                  "GPL-3.0-or-later",
+                                  "ISC",
+                                  "MIT",
+                                  "MPL-2.0"
+                                ]
                               },
-                              "loader": {
-                                "const": "fabric",
+                              "repository": {
+                                "pattern": "^https://github[.]com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/(?![.]{1,2}(?![\\s\\S]))(?![^/]*[.]git(?![\\s\\S]))[A-Za-z0-9_.-]{1,100}(?![\\s\\S])",
                                 "type": "string"
                               }
                             },
                             "required": [
-                              "kind",
-                              "gameVersion",
-                              "loader"
+                              "repository",
+                              "commit",
+                              "license"
                             ],
                             "type": "object"
+                          },
+                          "requires": {
+                            "additionalItems": false,
+                            "items": [],
+                            "minItems": 0,
+                            "type": "array"
+                          },
+                          "version": {
+                            "maxLength": 128,
+                            "minLength": 1,
+                            "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                            "type": "string"
                           }
-                        ]
-                      },
-                      "id": {
-                        "maxLength": 128,
-                        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
-                        "type": "string"
-                      },
-                      "packageId": {
-                        "maxLength": 160,
-                        "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
-                        "type": "string"
-                      },
-                      "requires": {
-                        "items": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "packageId": {
-                              "maxLength": 160,
-                              "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
-                              "type": "string"
-                            },
-                            "releaseId": {
-                              "maxLength": 128,
-                              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "packageId",
-                            "releaseId"
-                          ],
-                          "type": "object"
                         },
-                        "maxItems": 16,
-                        "type": "array"
-                      },
-                      "version": {
-                        "maxLength": 128,
-                        "minLength": 1,
-                        "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
-                        "type": "string"
+                        "required": [
+                          "packageId",
+                          "id",
+                          "version",
+                          "compatibility",
+                          "requires",
+                          "provenance",
+                          "artifacts"
+                        ],
+                        "type": "object"
                       }
-                    },
-                    "required": [
-                      "packageId",
-                      "id",
-                      "version",
-                      "compatibility",
-                      "artifact",
-                      "requires"
-                    ],
-                    "type": "object"
+                    ]
                   }
                 },
                 "required": [
@@ -230928,133 +231196,265 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "artifact": {
+                  "anyOf": [
+                    {
                       "additionalProperties": false,
                       "properties": {
-                        "sha256": {
-                          "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                        "artifact": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "sha256": {
+                              "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                              "type": "string"
+                            },
+                            "size": {
+                              "maximum": 2147483648,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "url": {
+                              "maxLength": 2048,
+                              "minLength": 9,
+                              "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "size",
+                            "sha256"
+                          ],
+                          "type": "object"
+                        },
+                        "compatibility": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "overlay-panel",
+                                  "type": "string"
+                                },
+                                "launcherRange": {
+                                  "maxLength": 128,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "launcherRange"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "gameVersion": {
+                                  "maxLength": 128,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "minecraft-mod",
+                                  "type": "string"
+                                },
+                                "loader": {
+                                  "const": "fabric",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "gameVersion",
+                                "loader"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "maxLength": 128,
+                          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
                           "type": "string"
                         },
-                        "size": {
-                          "maximum": 2147483648,
-                          "minimum": 1,
-                          "type": "integer"
+                        "packageId": {
+                          "maxLength": 160,
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                          "type": "string"
                         },
-                        "url": {
-                          "maxLength": 2048,
-                          "minLength": 9,
-                          "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                        "requires": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "packageId": {
+                                "maxLength": 160,
+                                "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "releaseId": {
+                                "maxLength": 128,
+                                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "packageId",
+                              "releaseId"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 16,
+                          "type": "array"
+                        },
+                        "version": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
                           "type": "string"
                         }
                       },
                       "required": [
-                        "url",
-                        "size",
-                        "sha256"
+                        "packageId",
+                        "id",
+                        "version",
+                        "compatibility",
+                        "artifact",
+                        "requires"
                       ],
                       "type": "object"
                     },
-                    "compatibility": {
-                      "anyOf": [
-                        {
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "artifacts": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "arch": {
+                                "enum": [
+                                  "x64",
+                                  "arm64"
+                                ],
+                                "type": "string"
+                              },
+                              "platform": {
+                                "enum": [
+                                  "linux",
+                                  "win32"
+                                ],
+                                "type": "string"
+                              },
+                              "sha256": {
+                                "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "size": {
+                                "maximum": 2147483648,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "url": {
+                                "maxLength": 2048,
+                                "minLength": 9,
+                                "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "size",
+                              "sha256",
+                              "platform",
+                              "arch"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 4,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "compatibility": {
                           "additionalProperties": false,
                           "properties": {
                             "kind": {
-                              "const": "overlay-panel",
-                              "type": "string"
-                            },
-                            "launcherRange": {
-                              "maxLength": 128,
-                              "minLength": 1,
-                              "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                              "const": "native-game",
                               "type": "string"
                             }
                           },
                           "required": [
-                            "kind",
-                            "launcherRange"
+                            "kind"
                           ],
                           "type": "object"
                         },
-                        {
+                        "id": {
+                          "maxLength": 128,
+                          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
+                          "type": "string"
+                        },
+                        "packageId": {
+                          "maxLength": 160,
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                          "type": "string"
+                        },
+                        "provenance": {
                           "additionalProperties": false,
                           "properties": {
-                            "gameVersion": {
-                              "maxLength": 128,
-                              "minLength": 1,
-                              "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                            "commit": {
+                              "pattern": "^[a-f0-9]{40}(?![\\s\\S])",
                               "type": "string"
                             },
-                            "kind": {
-                              "const": "minecraft-mod",
-                              "type": "string"
+                            "license": {
+                              "enum": [
+                                "Apache-2.0",
+                                "BSD-2-Clause",
+                                "BSD-3-Clause",
+                                "GPL-3.0-only",
+                                "GPL-3.0-or-later",
+                                "ISC",
+                                "MIT",
+                                "MPL-2.0"
+                              ]
                             },
-                            "loader": {
-                              "const": "fabric",
+                            "repository": {
+                              "pattern": "^https://github[.]com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/(?![.]{1,2}(?![\\s\\S]))(?![^/]*[.]git(?![\\s\\S]))[A-Za-z0-9_.-]{1,100}(?![\\s\\S])",
                               "type": "string"
                             }
                           },
                           "required": [
-                            "kind",
-                            "gameVersion",
-                            "loader"
+                            "repository",
+                            "commit",
+                            "license"
                           ],
                           "type": "object"
+                        },
+                        "requires": {
+                          "additionalItems": false,
+                          "items": [],
+                          "minItems": 0,
+                          "type": "array"
+                        },
+                        "version": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                          "type": "string"
                         }
-                      ]
-                    },
-                    "id": {
-                      "maxLength": 128,
-                      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
-                      "type": "string"
-                    },
-                    "packageId": {
-                      "maxLength": 160,
-                      "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
-                      "type": "string"
-                    },
-                    "requires": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "packageId": {
-                            "maxLength": 160,
-                            "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
-                            "type": "string"
-                          },
-                          "releaseId": {
-                            "maxLength": 128,
-                            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "packageId",
-                          "releaseId"
-                        ],
-                        "type": "object"
                       },
-                      "maxItems": 16,
-                      "type": "array"
-                    },
-                    "version": {
-                      "maxLength": 128,
-                      "minLength": 1,
-                      "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
-                      "type": "string"
+                      "required": [
+                        "packageId",
+                        "id",
+                        "version",
+                        "compatibility",
+                        "requires",
+                        "provenance",
+                        "artifacts"
+                      ],
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "packageId",
-                    "id",
-                    "version",
-                    "compatibility",
-                    "artifact",
-                    "requires"
-                  ],
-                  "type": "object"
+                  ]
                 }
               }
             },
@@ -231932,133 +232332,265 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "artifact": {
+                  "anyOf": [
+                    {
                       "additionalProperties": false,
                       "properties": {
-                        "sha256": {
-                          "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                        "artifact": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "sha256": {
+                              "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                              "type": "string"
+                            },
+                            "size": {
+                              "maximum": 2147483648,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "url": {
+                              "maxLength": 2048,
+                              "minLength": 9,
+                              "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "size",
+                            "sha256"
+                          ],
+                          "type": "object"
+                        },
+                        "compatibility": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "overlay-panel",
+                                  "type": "string"
+                                },
+                                "launcherRange": {
+                                  "maxLength": 128,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "launcherRange"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "gameVersion": {
+                                  "maxLength": 128,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "minecraft-mod",
+                                  "type": "string"
+                                },
+                                "loader": {
+                                  "const": "fabric",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "gameVersion",
+                                "loader"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "maxLength": 128,
+                          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
                           "type": "string"
                         },
-                        "size": {
-                          "maximum": 2147483648,
-                          "minimum": 1,
-                          "type": "integer"
+                        "packageId": {
+                          "maxLength": 160,
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                          "type": "string"
                         },
-                        "url": {
-                          "maxLength": 2048,
-                          "minLength": 9,
-                          "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                        "requires": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "packageId": {
+                                "maxLength": 160,
+                                "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "releaseId": {
+                                "maxLength": 128,
+                                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "packageId",
+                              "releaseId"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 16,
+                          "type": "array"
+                        },
+                        "version": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
                           "type": "string"
                         }
                       },
                       "required": [
-                        "url",
-                        "size",
-                        "sha256"
+                        "packageId",
+                        "id",
+                        "version",
+                        "compatibility",
+                        "artifact",
+                        "requires"
                       ],
                       "type": "object"
                     },
-                    "compatibility": {
-                      "anyOf": [
-                        {
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "artifacts": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "arch": {
+                                "enum": [
+                                  "x64",
+                                  "arm64"
+                                ],
+                                "type": "string"
+                              },
+                              "platform": {
+                                "enum": [
+                                  "linux",
+                                  "win32"
+                                ],
+                                "type": "string"
+                              },
+                              "sha256": {
+                                "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "size": {
+                                "maximum": 2147483648,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "url": {
+                                "maxLength": 2048,
+                                "minLength": 9,
+                                "pattern": "^https://[^\\u0000-\\u0020\\u007f]+(?![\\s\\S])",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "size",
+                              "sha256",
+                              "platform",
+                              "arch"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 4,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "compatibility": {
                           "additionalProperties": false,
                           "properties": {
                             "kind": {
-                              "const": "overlay-panel",
-                              "type": "string"
-                            },
-                            "launcherRange": {
-                              "maxLength": 128,
-                              "minLength": 1,
-                              "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                              "const": "native-game",
                               "type": "string"
                             }
                           },
                           "required": [
-                            "kind",
-                            "launcherRange"
+                            "kind"
                           ],
                           "type": "object"
                         },
-                        {
+                        "id": {
+                          "maxLength": 128,
+                          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
+                          "type": "string"
+                        },
+                        "packageId": {
+                          "maxLength": 160,
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
+                          "type": "string"
+                        },
+                        "provenance": {
                           "additionalProperties": false,
                           "properties": {
-                            "gameVersion": {
-                              "maxLength": 128,
-                              "minLength": 1,
-                              "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                            "commit": {
+                              "pattern": "^[a-f0-9]{40}(?![\\s\\S])",
                               "type": "string"
                             },
-                            "kind": {
-                              "const": "minecraft-mod",
-                              "type": "string"
+                            "license": {
+                              "enum": [
+                                "Apache-2.0",
+                                "BSD-2-Clause",
+                                "BSD-3-Clause",
+                                "GPL-3.0-only",
+                                "GPL-3.0-or-later",
+                                "ISC",
+                                "MIT",
+                                "MPL-2.0"
+                              ]
                             },
-                            "loader": {
-                              "const": "fabric",
+                            "repository": {
+                              "pattern": "^https://github[.]com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/(?![.]{1,2}(?![\\s\\S]))(?![^/]*[.]git(?![\\s\\S]))[A-Za-z0-9_.-]{1,100}(?![\\s\\S])",
                               "type": "string"
                             }
                           },
                           "required": [
-                            "kind",
-                            "gameVersion",
-                            "loader"
+                            "repository",
+                            "commit",
+                            "license"
                           ],
                           "type": "object"
+                        },
+                        "requires": {
+                          "additionalItems": false,
+                          "items": [],
+                          "minItems": 0,
+                          "type": "array"
+                        },
+                        "version": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
+                          "type": "string"
                         }
-                      ]
-                    },
-                    "id": {
-                      "maxLength": 128,
-                      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
-                      "type": "string"
-                    },
-                    "packageId": {
-                      "maxLength": 160,
-                      "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
-                      "type": "string"
-                    },
-                    "requires": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "packageId": {
-                            "maxLength": 160,
-                            "pattern": "^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}(?![\\s\\S])",
-                            "type": "string"
-                          },
-                          "releaseId": {
-                            "maxLength": 128,
-                            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}(?![\\s\\S])",
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "packageId",
-                          "releaseId"
-                        ],
-                        "type": "object"
                       },
-                      "maxItems": 16,
-                      "type": "array"
-                    },
-                    "version": {
-                      "maxLength": 128,
-                      "minLength": 1,
-                      "pattern": "^[^\\u0000-\\u001f\\u007f]*(?![\\s\\S])",
-                      "type": "string"
+                      "required": [
+                        "packageId",
+                        "id",
+                        "version",
+                        "compatibility",
+                        "requires",
+                        "provenance",
+                        "artifacts"
+                      ],
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "packageId",
-                    "id",
-                    "version",
-                    "compatibility",
-                    "artifact",
-                    "requires"
-                  ],
-                  "type": "object"
+                  ]
                 }
               }
             },

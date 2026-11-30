@@ -23,12 +23,13 @@ const recoveryPanels: Record<
   mods: { panel: 'mods', label: 'Open mods', focus: 'game-panel-mods' },
   packs: { panel: 'packs', label: 'Open packs', focus: 'game-panel-packs' },
   repair: { panel: 'overview', label: 'Open installation', focus: 'minecraft-preparation-heading' },
+  'open-source-repair': { panel: 'logs', label: 'Go to game repair', focus: 'open-source-repair' },
   saves: { panel: 'saves', label: 'Open save history', focus: 'saves-heading' },
 };
 
 function LaunchDiagnostics({
   api,
-  instance: { id: instanceId, kind },
+  instance: { id: instanceId, kind, openSource },
   running,
   selectPanel,
 }: {
@@ -53,7 +54,10 @@ function LaunchDiagnostics({
   const recovery =
     next &&
     next !== 'none' &&
-    (kind === 'minecraft' || next === 'saves' || (kind === 'visual-novel' && next === 'settings'))
+    (kind === 'minecraft' ||
+      next === 'saves' ||
+      (kind === 'visual-novel' && next === 'settings') ||
+      (openSource && next === 'open-source-repair'))
       ? recoveryPanels[next]
       : undefined;
 

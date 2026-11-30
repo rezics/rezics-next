@@ -71,6 +71,20 @@ sync, arbitrary directory access or auto-publish requirement for this slice. Use
 [native dialogs](https://v2.tauri.app/plugin/dialog/) for narrow local-window privileges. Qualify the WebView
 and actual file path on Windows before treating a browser story as desktop acceptance.
 
+The private [local editor](../apps/local-editor) keeps the UTF-8 Markdown buffer as the file authority. Source and
+Live Preview share one editing visit and its undo history. Preview reads through the shared Document importer and
+Editor reader. It never writes the rendered projection back into Markdown. Opening or saving an unchanged source
+retains the original bytes, including mixed newlines, and undo restores the spelling of removed line breaks.
+
+Open and Save As use native file dialogs. Save checks the opened file for external changes before replacement. A
+conflict keeps the buffer open and gives the writer a read-only comparison when the on-disk text is readable.
+Save As creates a separate copy and refuses an existing destination. The local preview and file commands are
+available independently from Hosted Studio.
+
+Run the native development window with `bun run --cwd apps/local-editor dev` from the repository root. The
+workspace `check` covers the editing session and source buffer. Run `build:ui` before `check:native` to verify
+the packaged frontend inputs and the native file operations on the current host.
+
 Emoji and icon selection belong to the shared UI layer. Return a Unicode sequence or a validated icon identifier,
 not a URL or arbitrary HTML. The editor and avatar controls decide separately how their owner contracts can
 persist the selection; an avatar glyph must not be smuggled into an existing media-reference field.

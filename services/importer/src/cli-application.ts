@@ -245,6 +245,7 @@ export function createImportCliApplication(host: ImportCliHost): ImportCliApplic
         return runCompareCli(sub, {
           ...(bindings.signal === undefined ? {} : { signal: bindings.signal }),
           ...(bindings.fetch === undefined ? {} : { fetch: bindings.fetch }),
+          ...(bindings.testOrigin === undefined ? {} : { testOrigin: bindings.testOrigin }),
         });
       case 'backup':
       case 'validate-snapshot':

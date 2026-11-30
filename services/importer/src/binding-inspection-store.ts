@@ -1,4 +1,5 @@
 import { Database } from 'bun:sqlite';
+import { inspectDestination } from './source-destination.ts';
 import type { FileHandle } from 'node:fs/promises';
 import {
   BINDING_BODY_BUDGET,
@@ -183,6 +184,16 @@ export class BindingInspectionStore {
 
   lastMetrics(): BindingInspectionMetrics {
     return freezeBindingMetrics(this.metrics);
+  }
+
+  boundSubjectAt(source: string, record: string, origin: string, signal?: AbortSignal): string | null {
+    validBindingSource(source);
+    validBindingRecord(record);
+    return this.snapshot(signal, () => {
+      if (inspectDestination(this.database, source).origin !== origin) return null;
+      const binding = this.readBinding(source, record);
+      return binding.state === 'bound' ? binding.subject : null;
+    });
   }
 
   inspect(request: BindingInspectionRequest, signal?: AbortSignal): BindingInspectionDocument {

@@ -1,21 +1,26 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import type { Page } from 'playwright';
 import { expect as ui } from 'playwright/test';
 import { catalogueEntries } from '../../src/features/catalogue/catalogue-entry.ts';
+import { parseDiscoveryPage } from '../../src/search/discovery.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import {
   startCatalogueClassificationFixture,
   type NativeClassificationFixture,
 } from './catalogue-classification-fixture.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { prepareNativeWebSearch } from './search-fixture.ts';
 
-setDefaultTimeout(900_000);
-
+const lifecycle = new NativeTestLifecycle('mounted source Concept visits');
 let fixture: NativeClassificationFixture;
 
-beforeAll(async () => {
+nativeBeforeAll(lifecycle, 600_000, async () => {
+  await prepareNativeWebSearch('concept-explorer');
   fixture = await startCatalogueClassificationFixture();
-}, 600_000);
+});
 
-afterAll(async () => fixture?.close(), 180_000);
+nativeAfterAll(lifecycle, 180_000);
 
 function statement(property: string, dataType: string, content: string) {
   return {
@@ -28,7 +33,7 @@ function statement(property: string, dataType: string, content: string) {
 }
 
 async function createSourceSubject(
-  type: 'skos:Concept' | 'skos:ConceptScheme',
+  type: 'skos:Concept' | 'skos:ConceptScheme' | 'schema:Book' | 'schema:ComicSeries',
   label: string,
   statements: Record<string, ReturnType<typeof statement>[]> = {},
 ) {
@@ -42,15 +47,22 @@ async function createSourceSubject(
     'editor',
   );
   const text = await response.text();
-  expect(response.status).toBe(201);
+  expect(response.status, text).toBe(201);
   return (JSON.parse(text) as { subject: { id: string } }).subject.id;
 }
 
-async function hydrate(page: import('playwright').Page) {
+async function hydrate(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
 }
 
-test('mounted source Concept visit reads native identity and hierarchy, recovers the exact cursor, and returns to its classification', async () => {
+nativeTest(
+  'mounted source Concept visit reads native identity and hierarchy, recovers the exact cursor, and returns to its classification',
+  900_000,
+  walkHierarchy,
+  lifecycle,
+);
+
+async function walkHierarchy() {
   const marker = crypto.randomUUID().replaceAll('-', '').slice(0, 8);
   const schemeLabel = `Native scheme ${marker}`;
   const parentLabel = `Native broader ${marker}`;
@@ -151,4 +163,170 @@ test('mounted source Concept visit reads native identity and hierarchy, recovers
   await page.getByRole('link', { name: 'Return to the selected fact', exact: true }).click();
   expect(new URL(page.url()).pathname).toBe(new URL(origin, fixture.stack.web).pathname);
   await page.close();
-});
+}
+
+nativeTest(
+  'anonymous and member recover the exact filtered Concept Works continuation and return to the same selection',
+  900_000,
+  walkTaggedWorks,
+  lifecycle,
+);
+
+async function openAdvancedSearch() {
+  for (const group of ['search', 'search_advanced']) {
+    const response = await fixture.stack.kernel(
+      `/v1/platform/exposure/${group}:open`,
+      { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+      'governor',
+    );
+    expect(response.status, `open ${group}`).toBe(200);
+    await response.body?.cancel();
+  }
+}
+
+async function walkTaggedWorks() {
+  const { conceptWorksAdmission } = await import('../../src/features/catalogue/source-concept-explorer.ts');
+  const { conceptWorksLimit, conceptWorksRequest } =
+    await import('../../src/features/catalogue/concept-works/index.ts');
+  const { parseConceptVisitDescriptor } = await import('../../src/features/pages/source-concept-reading/navigation.ts');
+  await openAdvancedSearch();
+  const marker = crypto.randomUUID().slice(0, 8);
+  const schemeLabel = `Tagged Works Scheme ${marker}`;
+  const parentLabel = `Tagged Works Parent ${marker}`;
+  const childLabel = `Tagged Works Child ${marker}`;
+  const scheme = await createSourceSubject('skos:ConceptScheme', schemeLabel);
+  const membership = { 'skos:inScheme': [statement('skos:inScheme', 'wikibase-item', scheme)] };
+  const parent = await createSourceSubject('skos:Concept', parentLabel, membership);
+  const child = await createSourceSubject('skos:Concept', childLabel, {
+    ...membership,
+    'skos:broader': [statement('skos:broader', 'wikibase-item', parent)],
+  });
+  const tag = (id: string) => ({ 'schema:genre': [statement('schema:genre', 'wikibase-item', id)] });
+  const books = new Map<string, string>();
+  for (let index = 0; index < conceptWorksLimit; index++) {
+    const label = `Tagged Book ${marker} ${index}`;
+    books.set(await createSourceSubject('schema:Book', label, tag(parent)), label);
+  }
+  const descendantLabel = `Tagged Book ${marker} child`;
+  const descendant = await createSourceSubject('schema:Book', descendantLabel, tag(child));
+  books.set(descendant, descendantLabel);
+  const comicLabel = `Tagged Comic ${marker}`;
+  await createSourceSubject('schema:ComicSeries', comicLabel, tag(parent));
+
+  const search = conceptWorksRequest(
+    { conceptId: parent, property: 'schema:genre', scheme, type: 'schema:Book', includeChildren: true },
+    conceptWorksAdmission(bundledRelease, true),
+    [{ id: scheme, label: schemeLabel, lang: 'en', readable: true, conceptPage: true }],
+    'en',
+  );
+  if (!search) throw new Error('Bundled definitions must admit filtered Book genre navigation');
+  const searchPath = '/v1/subjects:search';
+  await ui
+    .poll(
+      async () => {
+        const response = await fixture.stack.kernel(searchPath, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(search),
+        });
+        const value: unknown = await response.json();
+        const page = response.ok ? parseDiscoveryPage(value) : undefined;
+        return (
+          !!page?.next && page.hits.length === conceptWorksLimit && page.hits.every(({ key }) => books.has(key.id))
+        );
+      },
+      { timeout: 120_000, message: 'Native Search published the exact filtered Book window' },
+    )
+    .toBe(true);
+
+  const [originId, originLabel] = books.entries().next().value!;
+  const origin = subjectHref({ id: originId, label: originLabel }, 'en').href;
+  const conceptPath = new URL(
+    catalogueEntries.concepts({ id: parent, label: parentLabel, locale: 'en' }).href,
+    fixture.stack.web,
+  ).pathname;
+  const bookName = new RegExp(`^Tagged Book ${marker} `);
+  const resultIds = (links: import('playwright').Locator) =>
+    links.evaluateAll((elements) =>
+      elements.map((element) => new URL((element as HTMLAnchorElement).href).pathname.split('/')[3]),
+    );
+  const selectBook = async (page: Page) => {
+    await page.locator('#concept-work-type').click();
+    await page.getByRole('option', { name: /^Book(?: \(|$)/ }).click();
+    await page.waitForURL((url) => url.searchParams.get('type') === 'schema:Book');
+  };
+
+  async function walk(page: Page) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    page.setDefaultTimeout(60_000);
+    const response = await page.goto(new URL(origin, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
+    expect(response?.status()).toBe(200);
+    await hydrate(page);
+    await page
+      .locator('[data-slot="subject-concept-tags"]')
+      .getByRole('link', { name: parentLabel, exact: true })
+      .click();
+    await page.waitForURL((url) => url.pathname === conceptPath && url.searchParams.get('role') === 'schema:genre');
+    const hierarchy = page.locator('section[aria-labelledby="concept-narrower-heading"]');
+    await ui(hierarchy.getByRole('link', { name: childLabel, exact: true })).toBeVisible();
+    await selectBook(page);
+    await page.getByRole('checkbox', { name: 'Include descendant Concepts', exact: true }).check();
+    await page.waitForURL(
+      (url) => url.searchParams.get('children') === 'true' && url.searchParams.get('scheme') === scheme,
+    );
+
+    const results = page.locator('[data-slot="concept-tagged-works-results"]');
+    const links = results.getByRole('link', { name: bookName });
+    await ui(links).toHaveCount(conceptWorksLimit);
+    await ui(results.getByRole('link', { name: comicLabel, exact: true })).toHaveCount(0);
+    const initial = await resultIds(links);
+    const next = results.getByRole('button', { name: 'Show more works', exact: true });
+    await ui(next).toBeEnabled();
+    const box = await next.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await fixture.stack.injectKernelFailureOnce({
+      method: 'POST',
+      path: searchPath,
+      status: 503,
+      body: JSON.stringify({ status: 503, code: 'dependency_unavailable' }),
+    });
+    await next.click();
+    await page.waitForURL((url) => url.searchParams.has('cursor'));
+    const cursor = new URL(page.url()).searchParams.get('cursor');
+    const alert = results.getByRole('alert');
+    await ui(alert).toBeVisible();
+    expect(await resultIds(links)).toEqual(initial);
+    await alert.getByRole('button', { name: 'Retry this result page', exact: true }).click();
+    await ui(alert).toBeHidden();
+    await ui(links).toHaveCount(1);
+    expect(new URL(page.url()).searchParams.get('cursor')).toBe(cursor);
+    expect(new Set([...initial, ...(await resultIds(links))])).toEqual(new Set(books.keys()));
+
+    await links.first().click();
+    await page.waitForURL((url) => url.pathname !== conceptPath && url.searchParams.has('via'));
+    const via = new URL(new URL(page.url()).searchParams.get('via')!, page.url());
+    expect(parseConceptVisitDescriptor(via.searchParams.get('conceptVisit'))).toMatchObject({
+      subject: parent,
+      works: { type: 'schema:Book', includeChildren: true, scheme },
+    });
+    await page.getByRole('link', { name: 'Return to the source page', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === conceptPath);
+    await hydrate(page);
+    await ui(page.getByRole('heading', { name: parentLabel, exact: true })).toBeVisible();
+    await ui(results).toBeVisible();
+  }
+
+  const anonymous = await fixture.auth.newContext('anonymous');
+  try {
+    await walk(await anonymous.newPage());
+  } finally {
+    await anonymous.close();
+  }
+  const member = await fixture.auth.signIn('bob');
+  try {
+    await walk(member.continueOnPage());
+  } finally {
+    await member.context.close();
+  }
+}

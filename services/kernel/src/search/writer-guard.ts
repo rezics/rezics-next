@@ -2077,7 +2077,7 @@ export function createSearchWriterGuard(options: {
       });
       if (claimed.value) await submit(row.writer_token, receipt, [action]);
     }
-    async function retryReceiptlessIndex() {
+    async function retryReceiptlessIndex(candidates: readonly string[]) {
       const original = (
         await options.pool.query<RelayDispatch>(
           `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
@@ -2087,7 +2087,7 @@ export function createSearchWriterGuard(options: {
              AND closed_job IS NULL AND relay_receipt IS NULL AND relay_rejected_action IS NULL
              AND relay_intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$'
            ORDER BY original_id LIMIT 1`,
-          [partition, options.index, incarnation, ids],
+          [partition, options.index, incarnation, candidates],
         )
       ).rows[0];
       if (!original?.relay_intent) return false;
@@ -2357,7 +2357,8 @@ export function createSearchWriterGuard(options: {
         return await settleRelay(null, includeLegacy);
       } catch (error) {
         if (error instanceof TypeCollectionRankReadbackRequired) return settleRelay(null, includeLegacy);
-        if (!(error instanceof SubjectRelayProofPending) || !(await retryReceiptlessIndex())) throw error;
+        if (!(error instanceof SubjectRelayProofPending) || !(await retryReceiptlessIndex(error.missingIds ?? ids)))
+          throw error;
         return settleRelay(null, includeLegacy);
       }
     }

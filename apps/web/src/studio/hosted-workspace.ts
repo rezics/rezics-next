@@ -25,7 +25,7 @@ import { HostedReleaseReaderLinkProjection, type HostedReleaseReaderAdmission } 
 /** These are the shared draft/document lifecycle operations, not a second authoring store. */
 export type StudioDocumentPort = Pick<
   StudioPort,
-  'isCurrent' | 'documents' | 'open' | 'createDraft' | 'saveDraft' | 'versions' | 'revision'
+  'isCurrent' | 'documents' | 'open' | 'readCurrentDraft' | 'createDraft' | 'saveDraft' | 'versions' | 'revision'
 >;
 export type HostedStudioInput = Omit<StudioInput, 'profile' | 'canPublish' | 'publicationUnavailableReason'>;
 export type HostedStudioBinding = Readonly<{
@@ -213,12 +213,19 @@ export async function openHostedStudio(
   const unsupported = async () =>
     hostedFailure('unavailable', 'Article publication is not available in this workspace.');
   let pendingPublication: { key: string; reviewId: string } | null = null;
+  const readCurrentDraft = documents.readCurrentDraft?.bind(documents);
   const port: StudioPort = {
     isCurrent: current,
     documents: (request, requestSignal) =>
       documentOperation(request.projectId, requestSignal, () => documents.documents(request, requestSignal)),
     open: (request, requestSignal) =>
       documentOperation(request.projectId, requestSignal, () => documents.open(request, requestSignal)),
+    ...(readCurrentDraft
+      ? {
+          readCurrentDraft: (request, requestSignal) =>
+            documentOperation(request.projectId, requestSignal, () => readCurrentDraft(request, requestSignal)),
+        }
+      : {}),
     createDraft: (request, requestSignal) =>
       documentOperation(request.projectId, requestSignal, () => documents.createDraft(request, requestSignal)),
     saveDraft: (request, requestSignal) =>

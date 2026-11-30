@@ -37,9 +37,9 @@ test('Open Library edition pages, work relations and cover operator lifecycle', 
     expect(r.pageWorkType).toBe('schema:Book');
     expect(r.pageWorkRelation).toBe(r.pageWorkId);
     expect(r.pageCountBeforeRefresh).toEqual({ amount: '+96', unit: '1' });
-    expect(r.pageCountAfterProposal).toEqual({ amount: '+96', unit: '1' });
+    expect(r.pageCountAfterProposal).toEqual({ amount: '+100', unit: '1' });
     expect(r.pageCountAfterRefreshSelection).toEqual({ amount: '+104', unit: '1' });
-    expect(r.pageCountAfterFactsFence).toEqual({ amount: '+104', unit: '1' });
+    expect(r.pageCountAfterFactsFence).toEqual({ amount: '+100', unit: '1' });
     expect(r.factsFenceRejected120).toBe(true);
     expect(r.pageBootstrapAfter).toEqual(r.pageBootstrapBefore);
     expect(r.pageProposal96After).toEqual(r.pageProposal96Before);

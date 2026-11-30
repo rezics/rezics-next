@@ -1,0 +1,435 @@
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell, WebContentsView } from 'electron';
+import { openCollectionExport } from './open-export';
+import {
+  externalWebLink,
+  isTrustedNavigation,
+  parseSubjectLink,
+  subjectLinkFromArguments,
+  type SubjectRoute,
+} from './protocol';
+import {
+  cancelSubjectChannel,
+  openSubjectChannel,
+  retryChannel,
+  shellOrigin,
+  shellScheme,
+  shellUrl,
+  showSubjectEntryChannel,
+} from './shell-bridge';
+import { readWorkspaceState, restoreWindowBounds, writeWorkspaceState, type WorkspaceState } from './workspace-restore';
+
+const productionOrigins = { webOrigin: 'https://rezics.com', authOrigin: 'https://auth.rezics.com' };
+const originFile = join(import.meta.dirname, 'origins.json');
+const development = existsSync(originFile);
+const origins = development ? readDevelopmentOrigins() : productionOrigins;
+if (app.commandLine.hasSwitch('no-sandbox')) {
+  console.error('REZICS Desktop requires the Chromium sandbox.');
+  process.exit(1);
+}
+const userData = join(app.getPath('appData'), development ? 'REZICS Desktop Dev' : 'REZICS Desktop');
+mkdirSync(userData, { recursive: true, mode: 0o700 });
+app.setPath('userData', userData);
+const checkpoint = join(userData, 'workspace.json');
+
+app.enableSandbox();
+protocol.registerSchemesAsPrivileged([{ scheme: shellScheme, privileges: { standard: true, secure: true } }]);
+
+let openWindow: ReturnType<typeof start> | undefined;
+let pending = subjectLinkFromArguments(process.argv, origins.webOrigin);
+
+if (app.requestSingleInstanceLock()) {
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    receive(parseSubjectLink(url, origins.webOrigin));
+  });
+  app.on('second-instance', (_event, args) => {
+    if (args.length === 1) openWindow?.();
+    else receive(subjectLinkFromArguments(args, origins.webOrigin));
+  });
+  app.on('activate', () => openWindow?.());
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+  void app
+    .whenReady()
+    .then(() => {
+      openWindow = start();
+      openWindow(pending);
+      pending = undefined;
+    })
+    .catch(() => {
+      console.error('REZICS Desktop could not start.');
+      app.exit(1);
+    });
+} else {
+  app.quit();
+}
+
+function receive(route: SubjectRoute | undefined): void {
+  if (!route) return;
+  if (openWindow) openWindow(route);
+  else pending = route;
+}
+
+function readDevelopmentOrigins(): typeof productionOrigins {
+  const value = JSON.parse(readFileSync(originFile, 'utf8')) as Partial<typeof productionOrigins>;
+  function loopback(input: unknown): string {
+    if (typeof input !== 'string') throw new Error('Missing desktop development origin.');
+    const url = new URL(input);
+    if (
+      url.origin !== input ||
+      !['http:', 'https:'].includes(url.protocol) ||
+      !['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
+    )
+      throw new Error('Invalid desktop development origin.');
+    return input;
+  }
+  return { webOrigin: loopback(value.webOrigin), authOrigin: loopback(value.authOrigin) };
+}
+
+function start(): (route?: SubjectRoute) => void {
+  registerShell();
+  const webSession = session.fromPartition('persist:rezics-web', { cache: false });
+  for (const partition of [session.defaultSession, webSession]) {
+    partition.setPermissionCheckHandler(() => false);
+    partition.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
+    partition.on('will-download', (event) => event.preventDefault());
+  }
+
+  let state: WorkspaceState = readWorkspaceState(checkpoint) ?? { version: 1 };
+  let current: BrowserWindow | undefined;
+  let actions:
+    | {
+        navigate(href: string): void;
+        retry(): void;
+        setSubjectEntry(visible: boolean): void;
+        openSubject(input: unknown): boolean;
+        back(): void;
+        forward(): void;
+        reload(): void;
+      }
+    | undefined;
+
+  const fromShell = (event: Electron.IpcMainInvokeEvent) => {
+    const contents = current?.webContents;
+    return (
+      contents &&
+      event.sender === contents &&
+      event.senderFrame === contents.mainFrame &&
+      event.senderFrame?.url === shellUrl
+    );
+  };
+  ipcMain.handle(retryChannel, (event, ...args: unknown[]) => {
+    if (fromShell(event) && args.length === 0) actions?.retry();
+  });
+  ipcMain.handle(openSubjectChannel, (event, ...args: unknown[]) =>
+    fromShell(event) && args.length === 1 ? (actions?.openSubject(args[0]) ?? false) : false,
+  );
+  ipcMain.handle(cancelSubjectChannel, (event, ...args: unknown[]) => {
+    if (fromShell(event) && args.length === 0) actions?.setSubjectEntry(false);
+  });
+
+  const menu: Electron.MenuItemConstructorOptions[] = [
+    {
+      label: 'File',
+      submenu: [
+        {
+          label: 'Open Subject Link…',
+          accelerator: 'CmdOrCtrl+L',
+          click: () => actions?.setSubjectEntry(true),
+        },
+        {
+          label: 'Open Collection Export…',
+          click: () => {
+            if (current) void chooseCollectionExport(current);
+          },
+        },
+        { type: 'separator' },
+        { role: process.platform === 'darwin' ? 'close' : 'quit' },
+      ],
+    },
+    { role: 'editMenu' },
+    {
+      label: 'View',
+      submenu: [
+        { label: 'Back', accelerator: 'Alt+Left', click: () => actions?.back() },
+        { label: 'Forward', accelerator: 'Alt+Right', click: () => actions?.forward() },
+        { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => actions?.reload() },
+      ],
+    },
+  ];
+  if (process.platform === 'darwin') menu.unshift({ role: 'appMenu' });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
+
+  return (requested) => {
+    if (current) {
+      if (requested) actions?.navigate(requested.href);
+      if (current.isMinimized()) current.restore();
+      current.show();
+      current.focus();
+    } else {
+      createWindow(requested);
+    }
+  };
+
+  function persist() {
+    try {
+      writeWorkspaceState(checkpoint, state);
+    } catch {
+      console.warn('REZICS Desktop could not save its workspace.');
+    }
+  }
+
+  function createWindow(requested: SubjectRoute | undefined) {
+    const primary = screen.getPrimaryDisplay();
+    const workAreas = [
+      primary.workArea,
+      ...screen
+        .getAllDisplays()
+        .filter((display) => display.id !== primary.id)
+        .map((display) => display.workArea),
+    ];
+    const bounds = restoreWindowBounds(state.bounds, workAreas);
+    const maximized = state.maximized;
+    const window = new BrowserWindow({
+      title: 'REZICS Desktop',
+      width: 1200,
+      height: 820,
+      ...bounds,
+      show: false,
+      webPreferences: {
+        sandbox: true,
+        nodeIntegration: false,
+        contextIsolation: true,
+        preload: join(import.meta.dirname, 'preload.cjs'),
+      },
+    });
+    const view = new WebContentsView({
+      webPreferences: {
+        session: webSession,
+        sandbox: true,
+        nodeIntegration: false,
+        contextIsolation: true,
+      },
+    });
+    const contents = view.webContents;
+    current = window;
+    window.contentView.addChildView(view);
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    window.webContents.on('will-frame-navigate', (event) => event.preventDefault());
+    window.webContents.on('will-redirect', (event) => event.preventDefault());
+    window.webContents.on('will-attach-webview', (event) => event.preventDefault());
+
+    let lastWebsiteUrl = requested?.href ?? restoredWebsiteUrl(state);
+    let checkpointTimer: NodeJS.Timeout | undefined;
+    let responseAdmitted = false;
+    let subjectEntry = false;
+    let recovery = false;
+    const updateVisibleView = () => {
+      view.setVisible(!subjectEntry && !recovery);
+      if (view.getVisible()) {
+        if (window.isFocused()) contents.focus();
+      } else {
+        window.webContents.focus();
+      }
+    };
+    const setSubjectEntry = (visible: boolean) => {
+      if (visible === subjectEntry) return;
+      subjectEntry = visible;
+      updateVisibleView();
+      window.webContents.send(showSubjectEntryChannel, visible);
+    };
+    const showRecovery = () => {
+      recovery = true;
+      updateVisibleView();
+    };
+    const fit = () => {
+      const { width, height } = window.getContentBounds();
+      view.setBounds({ x: 0, y: 0, width, height });
+    };
+    const saveGeometry = () => {
+      if (checkpointTimer) clearTimeout(checkpointTimer);
+      state = { ...state, bounds: window.getNormalBounds(), maximized: window.isMaximized() };
+      checkpointTimer = setTimeout(persist, 250);
+    };
+    const remember = (url: string) => {
+      if (!isTrustedNavigation(url, { ...origins, authOrigin: origins.webOrigin })) return;
+      lastWebsiteUrl = url;
+      const subject = parseSubjectLink(url, origins.webOrigin);
+      if (!subject || (subject.id === state.subject?.id && subject.locale === state.subject.locale)) return;
+      const { id, locale } = subject;
+      state = { ...state, subject: locale ? { id, locale } : { id } };
+      persist();
+    };
+
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    contents.on('will-attach-webview', (event) => event.preventDefault());
+    const guardNavigation = (event: { url: string; isMainFrame: boolean; preventDefault(): void }) => {
+      if (isTrustedNavigation(event.url, origins)) return;
+      if (!event.isMainFrame && externalWebLink(event.url)?.startsWith('https://')) return;
+      event.preventDefault();
+    };
+    contents.on('will-frame-navigate', guardNavigation);
+    contents.on('will-redirect', guardNavigation);
+    contents.on('did-start-navigation', (event) => {
+      if (event.isMainFrame && !event.isSameDocument) {
+        responseAdmitted = false;
+        if (isTrustedNavigation(event.url, { ...origins, authOrigin: origins.webOrigin })) lastWebsiteUrl = event.url;
+      }
+    });
+    contents.on('did-navigate', (_event, url, status) => {
+      responseAdmitted = status >= 200 && status < 300;
+      if (responseAdmitted) remember(url);
+      recovery = false;
+      updateVisibleView();
+    });
+    contents.on('did-navigate-in-page', (_event, url, mainFrame) => {
+      if (mainFrame && responseAdmitted) remember(url);
+    });
+    contents.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
+      if (mainFrame && code !== -3) showRecovery();
+    });
+    contents.on('render-process-gone', showRecovery);
+    contents.on('context-menu', (_event, params) => {
+      if (!(params.frame === contents.mainFrame && isTrustedNavigation(params.frameURL, origins))) return;
+      const link = externalWebLink(params.linkURL);
+      if (link && !isTrustedNavigation(link, origins)) {
+        Menu.buildFromTemplate([
+          {
+            label: 'Open link in browser…',
+            click: () => void handOff(window, link),
+          },
+        ]).popup({ window });
+      } else if (params.isEditable || params.selectionText) {
+        Menu.buildFromTemplate(
+          params.isEditable ? [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }] : [{ role: 'copy' }],
+        ).popup({ window });
+      }
+    });
+
+    const navigate = (href: string) => {
+      if (!isTrustedNavigation(href, origins)) return;
+      setSubjectEntry(false);
+      void contents.loadURL(href).catch(() => {
+        if (!contents.isDestroyed() && !contents.getURL() && !contents.isLoadingMainFrame()) showRecovery();
+      });
+    };
+    const retry = () => navigate(lastWebsiteUrl);
+    actions = {
+      navigate,
+      retry,
+      setSubjectEntry,
+      openSubject(input) {
+        if (!subjectEntry) return false;
+        const route = parseSubjectLink(input, origins.webOrigin);
+        if (!route) return false;
+        navigate(route.href);
+        return true;
+      },
+      back: () => {
+        if (contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack();
+      },
+      forward: () => {
+        if (contents.navigationHistory.canGoForward()) contents.navigationHistory.goForward();
+      },
+      reload: () => {
+        if (view.getVisible() && contents.getURL()) contents.reload();
+        else retry();
+      },
+    };
+    window.on('resize', () => {
+      fit();
+      saveGeometry();
+    });
+    window.on('move', saveGeometry);
+    window.on('maximize', saveGeometry);
+    window.on('unmaximize', saveGeometry);
+    window.on('focus', () => {
+      if (view.getVisible()) contents.focus();
+    });
+    window.on('close', () => {
+      saveGeometry();
+      clearTimeout(checkpointTimer);
+      persist();
+    });
+    window.on('closed', () => {
+      contents.close();
+      current = undefined;
+      actions = undefined;
+    });
+
+    fit();
+    void window
+      .loadURL(shellUrl)
+      .then(() => {
+        if (window.isDestroyed()) return;
+        if (maximized) window.maximize();
+        window.show();
+      })
+      .catch(() => {});
+    retry();
+  }
+}
+
+function restoredWebsiteUrl(state: WorkspaceState): string {
+  if (!state.subject) return origins.webOrigin;
+  const path = state.subject.locale ? `/${state.subject.locale}` : '';
+  return `${origins.webOrigin}${path}/subjects/${state.subject.id}`;
+}
+
+async function handOff(window: BrowserWindow, link: string) {
+  try {
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'question',
+      message: 'Open this website in your browser?',
+      detail: new URL(link).hostname,
+      buttons: ['Cancel', 'Open in Browser'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (response === 1) await shell.openExternal(link);
+  } catch {
+    if (!window.isDestroyed()) dialog.showErrorBox('REZICS Desktop', 'The link could not be opened.');
+  }
+}
+
+async function chooseCollectionExport(window: BrowserWindow) {
+  const result = await openCollectionExport({
+    async selectFile() {
+      const selection = await dialog.showOpenDialog(window, {
+        properties: ['openFile', 'dontAddToRecent'],
+        filters: [{ name: 'REZICS Collection export', extensions: ['jsonld'] }],
+        buttonLabel: 'Open in Default App',
+      });
+      if (!window.isDestroyed() && !selection.canceled && selection.filePaths.length === 1) {
+        return selection.filePaths[0];
+      }
+    },
+    openPath: (path) => (window.isDestroyed() ? Promise.resolve('Window closed') : shell.openPath(path)),
+  });
+  if (window.isDestroyed() || result === 'cancelled' || result === 'opened') return;
+  await dialog
+    .showMessageBox(window, {
+      type: 'error',
+      message:
+        result === 'invalid' ? 'Choose a REZICS Collection export up to 4 MB.' : 'The export could not be opened.',
+      buttons: ['OK'],
+    })
+    .catch(() => {});
+}
+
+function registerShell() {
+  const files = new Map<string, [file: string, mediaType: string]>([
+    [shellUrl, ['shell.html', 'text/html; charset=utf-8']],
+    [`${shellOrigin}/shell.css`, ['shell.css', 'text/css; charset=utf-8']],
+    [`${shellOrigin}/shell.js`, ['shell.js', 'text/javascript; charset=utf-8']],
+  ]);
+  protocol.handle(shellScheme, (request) => {
+    const asset = request.method === 'GET' ? files.get(request.url) : undefined;
+    if (!asset) return new Response(null, { status: 404 });
+    const [file, type] = asset;
+    return new Response(readFileSync(join(import.meta.dirname, file)), { headers: { 'Content-Type': type } });
+  });
+}

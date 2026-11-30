@@ -63,7 +63,14 @@ function documentDigest(document: unknown): string {
   return createHash('sha256').update(json).digest('hex');
 }
 
-export class SubjectRelayProofPending extends SearchUnavailableError {}
+export class SubjectRelayProofPending extends SearchUnavailableError {
+  constructor(
+    message: string,
+    readonly missingIds?: readonly string[],
+  ) {
+    super(message);
+  }
+}
 
 /** Each expected entry is keyed by its original dispatch row. A delete needs an actual bulk receipt. */
 export async function proveSubjectRelayDispatch(
@@ -81,7 +88,7 @@ export async function proveSubjectRelayDispatch(
   );
   assertCompleteSearch(observed.body);
   const hits = observed.body.hits?.hits;
-  if (observed.status !== 200 || !Array.isArray(hits) || hits.length !== expected.size)
+  if (observed.status !== 200 || !Array.isArray(hits) || hits.length > expected.size)
     throw new SubjectRelayProofPending('Search relay original dispatch is not visible');
   const actions = new Map<string, IndexAction>();
   for (const hit of hits) {
@@ -105,6 +112,11 @@ export async function proveSubjectRelayDispatch(
       version: BigInt(hit._version),
       document: hit._source as SubjectDocument,
     });
+  }
+  if (actions.size !== expected.size) {
+    // Only a complete response with exact returned hits can identify absent originals.
+    const missing = [...expected.keys()].filter((id) => !actions.has(id));
+    throw new SubjectRelayProofPending('Search relay original dispatch is not visible', missing);
   }
   return actions;
 }

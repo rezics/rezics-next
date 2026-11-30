@@ -182,6 +182,10 @@ export function COMMUNITY_EVENTS() {
         'com.rezics.community.publication.adopted.v1': publication('adopt'),
         'com.rezics.community.publication.withdrawn.v1': publication('withdraw'),
         'com.rezics.community.publication.rejected.v1': publication('reject'),
+        'com.rezics.community.publication-subject-candidate.projected.v1': Type.Object(
+          { subjectId: id },
+          { additionalProperties: false },
+        ),
         'com.rezics.community.publication-intent.opened.v1': Type.Object(
           { intentId: id },
           { additionalProperties: false },

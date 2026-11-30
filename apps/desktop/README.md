@@ -1,0 +1,74 @@
+# REZICS Desktop
+
+REZICS Desktop opens the existing Web app in one Electron window. Sign-in and sign-out use the
+Website client and the same Auth issuer and callbacks as Web. The desktop window has its own
+persistent Chromium profile for these sessions.
+
+## Open a Subject
+
+Use **File → Open Subject Link…** to paste a normal REZICS Subject URL, or use the registered
+`rezics-desktop://open/` protocol with the same Web path:
+
+```text
+https://rezics.com/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01/kokoro
+rezics-desktop://open/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01/kokoro
+```
+
+The locale and slug may be omitted. The UUID identifies the Subject. The Web router resolves its
+current address and controls what the signed-in account can see. A valid external activation
+targets the same window if the app is already running.
+
+Right-click an external web link and choose **Open link in browser…** to review its host and open
+it in the system browser. **File → Open Collection Export…** selects one local Web Collection
+JSON-LD export up to 4 MB and opens it in the system's associated app.
+
+On restart, Desktop restores its window bounds and reopens its most recent Subject by ID and
+locale. The Web app loads current data and permissions. The desktop workspace file holds these
+coordinates and the maximized state. Auth credentials and page contents stay in their existing
+Web and Auth paths. If a monitor moves or disconnects, Desktop fits the window on an available display.
+
+## Build and check
+
+Install the repository's pinned dependencies, then run:
+
+```sh
+bun run --cwd apps/desktop check
+bun run --cwd apps/desktop package
+```
+
+The regular package pins `https://rezics.com` and `https://auth.rezics.com`. On the corresponding
+native hosts, it builds a Linux AppImage, macOS DMG, or Windows NSIS installer with scheme metadata.
+The target desktop environment controls its installed protocol association. Desktop requires a
+working Chromium sandbox on each host.
+
+For a private Linux dev check, start the ordinary Web app in one terminal and build the package in
+another. Without a Kernel origin, Web supplies its existing fixture Subject reads.
+
+```sh
+bun run --cwd apps/web dev --host 127.0.0.1 --port 3000
+```
+
+```sh
+bun run --cwd apps/desktop package:dev
+bun run --cwd apps/desktop accept:linux
+```
+
+The dev package bakes in loopback origins, defaulting to Web at `127.0.0.1:3000` and Auth at
+`127.0.0.1:4200`. Set `REZICS_DESKTOP_WEB_ORIGIN` and `REZICS_DESKTOP_AUTH_ORIGIN` when packaging
+against a different local stack. To exercise account flows, use the
+[local Web and Auth stack](../../docs/development/local-stack.md). Dev builds use a separate
+desktop profile from regular packages.
+
+The Linux check uses GIO to dispatch the packaged executable through a temporary desktop entry
+in an isolated profile. It checks two actual Web Subject routes, warm and malformed activations,
+and restart restoration. Each release target needs its own installed protocol and packaging check.
+
+## Native boundary
+
+The bundled shell and the Web app run in separate sandboxed renderers. The shell bridge handles
+the Subject entry form and connection retry. Its handlers check the exact shell WebContents and
+main frame. Only the bundled shell has a preload bridge. Main-frame documents and redirects stay on
+the exact Web or Auth origin. Both renderers deny pop-ups, embedded webviews and permission
+requests. External browser and file handoffs originate from native menu actions.
+[Electron security guidance](https://www.electronjs.org/docs/latest/tutorial/security) ·
+[Electron deep links](https://www.electronjs.org/docs/latest/tutorial/launch-app-from-url-in-another-app)

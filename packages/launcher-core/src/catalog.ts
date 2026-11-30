@@ -1,4 +1,11 @@
-import type { CatalogPackage, CatalogRelease, PackageKind, Page, ReleaseRef } from '@rezics/launcher-contract';
+import {
+  openSourceLicenses,
+  type CatalogPackage,
+  type CatalogRelease,
+  type PackageKind,
+  type Page,
+  type ReleaseRef,
+} from '@rezics/launcher-contract';
 import * as v from 'valibot';
 
 const packageId = v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9-]{0,62}\.[a-z0-9][a-z0-9._-]{0,95}$/u));
@@ -7,27 +14,57 @@ const releaseRef = v.object({ packageId, releaseId });
 const url = v.pipe(v.string(), v.url());
 const identifier = v.object({
   id: packageId,
-  kind: v.picklist(['overlay-panel', 'minecraft-mod']),
+  kind: v.picklist(['overlay-panel', 'minecraft-mod', 'native-game']),
   publisher: v.string(),
   title: v.string(),
   summary: v.string(),
   subjectId: v.exactOptional(v.string()),
 });
-const release = v.object({
-  id: releaseId,
-  packageId,
-  version: v.string(),
+const releaseIdentity = { id: releaseId, packageId, version: v.string() };
+const artifact = {
+  url,
+  size: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
+  sha256: v.pipe(v.string(), v.regex(/^[a-fA-F0-9]{64}$/u)),
+};
+const addonRelease = v.object({
+  ...releaseIdentity,
   compatibility: v.variant('kind', [
     v.object({ kind: v.literal('overlay-panel'), launcherRange: v.string() }),
     v.object({ kind: v.literal('minecraft-mod'), gameVersion: v.string(), loader: v.literal('fabric') }),
   ]),
-  artifact: v.object({
-    url,
-    size: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
-    sha256: v.pipe(v.string(), v.regex(/^[a-fA-F0-9]{64}$/)),
-  }),
+  artifact: v.object(artifact),
   requires: v.pipe(v.array(releaseRef), v.maxLength(64)),
 });
+export const openSourceArtifactSchema = v.strictObject({
+  ...artifact,
+  url: v.pipe(url, v.maxLength(2048), v.regex(/^https:\/\/[^\s\x00-\x1f\x7f]+(?![\s\S])/u)),
+  size: v.pipe(artifact.size, v.maxValue(2_147_483_648)),
+  sha256: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}(?![\s\S])/u)),
+  platform: v.picklist(['linux', 'win32']),
+  arch: v.picklist(['x64', 'arm64']),
+});
+const openSourceRelease = v.strictObject({
+  ...releaseIdentity,
+  compatibility: v.strictObject({ kind: v.literal('native-game') }),
+  provenance: v.strictObject({
+    repository: v.pipe(
+      v.string(),
+      v.regex(
+        /^https:\/\/github\.com\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/(?![.]{1,2}(?![\s\S]))(?![^/]*[.]git(?![\s\S]))[A-Za-z0-9_.-]{1,100}(?![\s\S])/u,
+      ),
+    ),
+    commit: v.pipe(v.string(), v.regex(/^[a-f0-9]{40}(?![\s\S])/u)),
+    license: v.picklist(openSourceLicenses),
+  }),
+  artifacts: v.pipe(
+    v.array(openSourceArtifactSchema),
+    v.minLength(1),
+    v.maxLength(4),
+    v.check((builds) => new Set(builds.map(({ platform, arch }) => `${platform}:${arch}`)).size === builds.length),
+  ),
+  requires: v.tuple([]),
+});
+const release = v.union([addonRelease, openSourceRelease]);
 const packagePage = v.object({ items: v.array(identifier), nextCursor: v.nullable(v.string()) });
 const releasePage = v.object({ items: v.array(release), nextCursor: v.nullable(v.string()) });
 

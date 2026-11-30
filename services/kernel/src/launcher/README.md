@@ -5,12 +5,12 @@ The [desktop owner contract](../../../../docs/launcher.md) describes how the Lau
 The Launcher catalogue owns curated, versioned download metadata. It exposes four anonymous reads under
 `/v1/launcher/packages`.
 
-| Read                                                         | Result                                                                                                                                                   |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/launcher/packages?kind=overlay-panel&q=guide`       | One page of public packages. The required kind is `overlay-panel` or `minecraft-mod`. Omit `q` to browse by package ID or use a normalized title prefix. |
-| `GET /v1/launcher/packages/{packageId}`                      | The package and its optional currently visible Subject link.                                                                                             |
-| `GET /v1/launcher/packages/{packageId}/releases`             | The newest published releases first.                                                                                                                     |
-| `GET /v1/launcher/packages/{packageId}/releases/{releaseId}` | The exact version, kind-specific compatibility, HTTPS artifact URL, byte size, SHA-256 and required release IDs.                                         |
+| Read                                                         | Result                                                                                                                                                                                                                |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/launcher/packages?kind=overlay-panel&q=guide`       | One page of public packages. The required kind is `overlay-panel`, `minecraft-mod` or `native-game`. Omit `q` to browse by package ID or use a normalized title prefix.                                               |
+| `GET /v1/launcher/packages/{packageId}`                      | The package and its optional currently visible Subject link.                                                                                                                                                          |
+| `GET /v1/launcher/packages/{packageId}/releases`             | The newest published releases first.                                                                                                                                                                                  |
+| `GET /v1/launcher/packages/{packageId}/releases/{releaseId}` | The exact version, kind-specific compatibility and required release IDs. Each artifact has an HTTPS URL, byte size and SHA-256. Native game releases include source provenance and a platform-specific artifact list. |
 
 Pages return at most 25 items with an optional next cursor. Continue with the same kind and query or the same
 package ID. Reads use current state and the client verifies the artifact against the exact release metadata.
@@ -23,6 +23,14 @@ a Launcher version range for Overlay panels or an exact Minecraft game version a
 A release may require one already published release each from up to 16 other packages of the same kind. Minecraft dependencies
 must target the same game version and loader. Both the release ID and display version are unique within the
 package. A later release can add a new artifact without changing the older one.
+
+A `native-game` release has `compatibility: { kind: 'native-game' }` and an empty `requires` list.
+The publisher supplies `provenance` with a public GitHub repository URL, the exact full lowercase Git commit SHA,
+and a supported SPDX license identifier. The first lane accepts Apache-2.0, BSD-2-Clause, BSD-3-Clause,
+GPL-3.0-only, GPL-3.0-or-later, ISC, MIT and MPL-2.0. The release records the curator's declaration.
+A player can inspect the named source commit and independently verify the downloaded binary's declared digest.
+The release supplies one to four `artifacts`, with at most one artifact per pair of Linux or Windows
+(`linux` or `win32`) and x64 or arm64. Each describes one standalone executable.
 
 A curator with `launcher:withdraw` can POST to the release path with the `:withdraw` suffix. Publication and
 withdrawal use the ordinary `launcher_distribution` exposure gate, native command authorization, structured
