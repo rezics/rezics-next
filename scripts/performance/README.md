@@ -94,6 +94,15 @@ all 72 positions in that archive. Retain the complete scoring population, includ
 works. Fresh imports can allocate new UUIDs even for identical provider input. A new substrate
 needs its own frozen requests and independent reference captures. [Historical workload and native draw](../../docs/development/performance/single-a-work-bounds.md#comparing-the-same-public-workload)
 
+When a fresh import assigns new Subject IDs, keep the original query texts and request order using the provider alias and external ID. Save the original roster, its provider identity sidecar (rows with `historicalSubject`, `provider`, `externalId`, `kind`), and acknowledged destination bindings (rows with `source`, `external_id`, `ack_id`). Repeated ACKs for the same binding are accepted. Using the reference fixture’s normal libpq connection settings, capture the destination claim, visible source, exact current label and redirect state in one PostgreSQL statement. Finish verifies every ordered row before writing the driver input.
+
+```sh
+node scripts/performance/public-catalogue-rebind.mjs capture original.json provider-keys.json acks.json > native-cut.json
+node scripts/performance/public-catalogue-rebind.mjs finish original.json provider-keys.json acks.json native-cut.json > public-subjects.json
+```
+
+Use `public-subjects.json` as `MIXED_PUBLIC_READ_FIXTURE` for both restored arms. Capture new independent Detail and ranked references for these IDs on this catalogue. A provider identity establishes which work to query. The complete response and exact winning order depend on the current publication and scoring population.
+
 With the frozen input, the driver sends the unmodified
 title to Discovery with no kind filter. It requires the original ID, kind and current match evidence in
 the first 20 results. Both original-title workloads check the evidence source ID and revision, query
