@@ -1,6 +1,5 @@
 import { useCallback, useState, type ReactNode, type MouseEventHandler } from 'react';
-import { ShelfEmpty } from '@rezics/ui/shelf-empty';
-import { Empty, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import { ContinueSection, useContinueRefresh } from './continue';
@@ -200,6 +199,8 @@ export function PersonalLibraryPage({
   const clearStateHref = shelfHref(locale, clearStateView);
   const typeLabel = page.typeLabel ?? m.library_type_unnamed();
   const firstUse = shelfSummaryFirstUse(summary?.page, page, effectiveCursor);
+  const windowEmpty = Boolean(effectiveCursor || page.next || (!page.type && !page.state && !firstUse));
+  const showFilterRecovery = !page.readState && page.entries.length === 0 && !windowEmpty && !firstUse;
   const heading = page.state
     ? m.library_tracked_entries_state({ status: page.stateLabel ?? m.library_other() })
     : m.library_tracked_entries();
@@ -284,17 +285,21 @@ export function PersonalLibraryPage({
               {page.type ? (
                 <span className="inline-flex min-h-9 max-w-full flex-wrap items-center gap-2 rounded-md border bg-background px-2 py-1">
                   <span className="break-words">{m.library_type_filtered({ type: typeLabel })}</span>
-                  <a href={clearTypeHref} className="min-h-8 content-center underline underline-offset-4">
-                    {m.library_type_clear()}
-                  </a>
+                  {showFilterRecovery ? null : (
+                    <a href={clearTypeHref} className="min-h-8 content-center underline underline-offset-4">
+                      {m.library_type_clear()}
+                    </a>
+                  )}
                 </span>
               ) : null}
               {page.state ? (
                 <span className="inline-flex min-h-9 max-w-full flex-wrap items-center gap-2 rounded-md border bg-background px-2 py-1">
                   <span>{m.library_filtered_by({ status: page.stateLabel ?? m.library_other() })}</span>
-                  <a href={clearStateHref} className="min-h-8 content-center underline underline-offset-4">
-                    {m.library_clear_state()}
-                  </a>
+                  {showFilterRecovery ? null : (
+                    <a href={clearStateHref} className="min-h-8 content-center underline underline-offset-4">
+                      {m.library_clear_state()}
+                    </a>
+                  )}
                 </span>
               ) : null}
             </div>
@@ -372,16 +377,18 @@ export function PersonalLibraryPage({
             locale={locale}
             {...display}
             empty={
-              effectiveCursor || page.next || (!page.type && !page.state && !firstUse) ? (
-                <Empty role="status">
-                  <EmptyHeader>
-                    <EmptyTitle>{m.library_entries_page_empty()}</EmptyTitle>
-                  </EmptyHeader>
-                  <EntriesFirstPage locale={locale} view={firstPage} />
-                </Empty>
+              windowEmpty ? (
+                <EmptyState
+                  title={m.library_entries_page_empty()}
+                  headingLevel={3}
+                  density="compact"
+                  role="status"
+                  actions={windowControls?.first ? null : <EntriesFirstPage locale={locale} view={firstPage} />}
+                />
               ) : (
-                <ShelfEmpty
-                  kind={firstUse ? 'library' : 'no-match'}
+                <EmptyState
+                  headingLevel={3}
+                  role="status"
                   title={
                     page.type
                       ? m.library_type_empty_title({ type: typeLabel })
@@ -389,20 +396,27 @@ export function PersonalLibraryPage({
                         ? m.library_filter_empty_title({ status: page.stateLabel ?? m.library_other() })
                         : m.library_empty_title()
                   }
-                  description={
-                    page.type || page.state ? m.library_filter_empty_description() : m.library_empty_description()
-                  }
+                  {...(firstUse
+                    ? { description: m.library_empty_description() }
+                    : page.state && !page.type
+                      ? { description: m.library_filter_empty_description() }
+                      : {})}
                   actions={
-                    page.type ? (
-                      <a href={clearTypeHref} className={buttonVariants({ variant: 'outline' })}>
-                        {m.library_type_clear()}
-                      </a>
-                    ) : firstUse ? (
+                    firstUse ? (
                       <ShelfSummaryFirstUseLinks locale={locale} />
                     ) : (
-                      <a href={`/${locale}/search`} className={buttonVariants({ variant: 'outline' })}>
-                        {m.library_browse()}
-                      </a>
+                      <>
+                        {page.type ? (
+                          <a href={clearTypeHref} className={buttonVariants({ variant: 'outline' })}>
+                            {m.library_type_clear()}
+                          </a>
+                        ) : null}
+                        {page.state ? (
+                          <a href={clearStateHref} className={buttonVariants({ variant: 'outline' })}>
+                            {m.library_clear_state()}
+                          </a>
+                        ) : null}
+                      </>
                     )
                   }
                 />
@@ -613,11 +627,10 @@ export function LabelShelfPage({
           csrfToken={page.csrfToken ?? null}
         />
       ) : (
-        <Empty role="status" data-kind="library">
-          <EmptyHeader>
-            <EmptyTitle>{m.library_label_shelf_empty()}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          title={currentCursor || page.next ? m.library_entries_page_empty() : m.library_label_shelf_empty()}
+          role="status"
+        />
       )}
       <LabelShelfWindowActions links={linksFor(page.label.id, page.next)} />
       {page.undo ? (

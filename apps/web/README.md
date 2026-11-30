@@ -2889,9 +2889,9 @@ review toolbar globals. No export encodes locale, width or theme.
 | Collection Preview | `patterns-collection-preview--members`, `patterns-collection-preview--empty`, `patterns-collection-preview--unavailable`                                                                                                                                                                                                              |
 | Collection Editor  | `patterns-collection-editor--details`, `patterns-collection-editor--members`, `patterns-collection-editor--selection`, `patterns-collection-editor--reordering`, `patterns-collection-editor--note`, `patterns-collection-editor--save-pending`, `patterns-collection-editor--save-error`, `patterns-collection-editor--dynamic-rule` |
 
-The owner browse-route editor join is `apps/web/src/stories/library-collection-editor.stories.tsx#OwnerEdit` through
-PageStory and AppShell. Canonical Storybook IDs for that export stay unconfirmed until an admitted index names them;
-retain the Pattern IDs above for visual review.
+The [owner browse-route interaction](https://storybook.rezics.com/?path=/story/patterns-collection-editor--owner-edit)
+opens through the Collection route and AppShell. The [Collection Editor stories](src/stories/library/collections/collection-editor.stories.tsx)
+include the workbench and add-occurrence outcomes under one catalogue entry.
 
 `Pages/Library/Collections` and Collection page stories remain actual component compositions. Menu Edit, keyboard
 reorder, selection, note, Save, Cancel and shared filter opening use real play interactions. Dynamic Rule demonstrates

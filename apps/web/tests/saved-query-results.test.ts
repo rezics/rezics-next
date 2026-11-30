@@ -394,7 +394,7 @@ test('restarted cursors and named stories keep recovery, empty, denied and unava
   const html = renderPage({ ...savedPage, cursor: 'expired', cursorRestarted: true, next: 'more' });
   expect(html).toContain(m.library_collections_cursor_reset());
   expect(html).toContain(m.library_dynamic_page_reader_first_page());
-  const story = source('../src/stories/library-saved-query-results.stories.tsx');
+  const story = source('../src/stories/lists/collections/library-saved-query-results.stories.tsx');
   expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
     'OwnerReady',
     'Empty',

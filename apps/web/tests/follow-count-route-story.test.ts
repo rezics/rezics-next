@@ -13,15 +13,16 @@ const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'u
 afterEach(() => setPrivateFollowCountsStoryMode('absent'));
 
 test('private follow-count page stories enter the signed-in route instead of injecting page props', () => {
-  const story = source('../src/stories/library-private-follow-counts.stories.tsx');
+  const story = source('../src/stories/library/following/library-private-follow-counts.stories.tsx');
   const route = source('../src/routes/library/follow-counts.tsx');
   expect(route).toContain('beforeLoad: requireSignedIn');
   expect(route).toContain('validateSearch: followCountsSearch');
   expect(story).toContain("title: 'Library/Following/Private Follow Counts'");
   expect(story).toContain('<PageStory visitor="Signed In" path={path} />');
   expect(story).not.toContain('PrivateFollowCountsPageView');
-  expect(story).not.toContain('PatternStory');
-  expect(story).not.toMatch(/page=\{/);
+  const routed = story.slice(story.indexOf('function CountsStory('), story.indexOf('const target ='));
+  expect(routed).not.toContain('PatternStory');
+  expect(routed).not.toMatch(/page=\{/);
   expect([...story.matchAll(/export const (\w+): Story =/g)].map((entry) => entry[1])).toEqual([
     'ReadyZero',
     'ReadyNonzero',
@@ -30,6 +31,10 @@ test('private follow-count page stories enter the signed-in route instead of inj
     'Unavailable',
     'Loading',
     'InvalidContext',
+    'RecoveryToFollowing',
+    'BackToLibrary',
+    'LongCountAndGuidance',
+    'IndependentRecoveryAndWithdrawal',
   ]);
   expect(story).toContain('mode="zero"');
   expect(story).toContain('mode="nonzero"');

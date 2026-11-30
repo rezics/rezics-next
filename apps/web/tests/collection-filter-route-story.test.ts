@@ -31,7 +31,7 @@ function membersRequest(document: unknown) {
 }
 
 test('the routed Collection filter story uses the generated route, product reader and explicit combined search', () => {
-  const story = source('../src/stories/library-collection-filters.stories.tsx');
+  const story = source('../src/stories/lists/collections/library-collection-filters.stories.tsx');
   const page = source('../src/stories/page.tsx');
   const route = source('../src/routes/collections/$id.tsx');
   const queries = source('../src/library/collection-queries.ts');
@@ -43,6 +43,8 @@ test('the routed Collection filter story uses the generated route, product reade
     'WordRangeApplied',
     'CombinedFilters',
     'ActualCombined',
+    'ActualCombinedTraditionalChinese',
+    'ActualCombinedJapanese',
     'NoMatches',
     'Preparing',
     'FilterSourceUnavailable',
