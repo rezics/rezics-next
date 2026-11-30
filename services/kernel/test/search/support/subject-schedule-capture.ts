@@ -7,6 +7,78 @@ export interface SubjectScheduleSample {
   sampledAtMs: number;
 }
 
+type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
+
+/** Bound the interval in which a held grant overlaps a different Book's completed grant on one worker clock. */
+export function observeIndependentSubjectGrant(
+  sample: SubjectScheduleSample,
+  held: Claim,
+  heldObservedAtMs: number,
+  other: { home: number; birthPosition: bigint },
+) {
+  if (
+    held.partition === other.home ||
+    !Number.isFinite(heldObservedAtMs) ||
+    !Number.isFinite(sample.sampledAtMs) ||
+    heldObservedAtMs < held.atMs ||
+    heldObservedAtMs >= sample.sampledAtMs
+  )
+    return;
+
+  const start = sample.events.findIndex((event) => event.session === held.session && event.sequence === held.sequence);
+  const heldClaim = sample.events[start];
+  if (
+    heldClaim?.kind !== 'claim' ||
+    heldClaim.consumer !== held.consumer ||
+    heldClaim.partition !== held.partition ||
+    heldClaim.through !== held.through ||
+    heldClaim.atMs !== held.atMs
+  )
+    return;
+
+  let previous: RelayScheduleObservation = heldClaim;
+  let independentClaim: Claim | undefined;
+  for (let offset = start + 1; offset < sample.events.length; offset++) {
+    const event = sample.events[offset]!;
+    if (
+      event.session !== heldClaim.session ||
+      event.sequence !== previous.sequence + 1 ||
+      !Number.isFinite(event.atMs) ||
+      event.atMs < previous.atMs ||
+      event.atMs > sample.sampledAtMs ||
+      event.kind === 'reset'
+    )
+      return;
+
+    previous = event;
+    if (event.consumer !== heldClaim.consumer || event.kind === 'scan') continue;
+    if (event.partition === heldClaim.partition) return;
+    if (event.partition !== other.home) continue;
+    if (event.kind === 'claim') {
+      if (independentClaim) return;
+      independentClaim = event;
+      continue;
+    }
+
+    const claim = independentClaim;
+    independentClaim = undefined;
+    if (
+      claim &&
+      claim.atMs > heldObservedAtMs &&
+      event.outcome === 'read' &&
+      /^(0|[1-9]\d{0,18})$/.test(claim.through) &&
+      BigInt(claim.through) >= other.birthPosition
+    )
+      return {
+        intervalMs: [heldObservedAtMs, event.atMs] as const,
+        heldClaim,
+        independentClaim: claim,
+        independentRelease: event,
+        observations: sample.events.slice(start, offset + 1),
+      };
+  }
+}
+
 const scanHomes = (event: RelayScheduleObservation) => (event.kind === 'scan' ? event.homes.length : 0);
 
 /** Keep a suffix of complete events in arrival order, including across runner sessions. */

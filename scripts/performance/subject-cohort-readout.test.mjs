@@ -75,6 +75,7 @@ test('disjoint complete steady cuts count distinct births and each independent f
         startReadBracketMs: [100, 105],
         endReadBracketMs: [200, 210],
         deltas: { births: 1, settlements: 1, checkpoints: 1 },
+        outstandingCheckpointWork: { intervalMs: [105, 200], booksAtLeast: 1, homesAtLeast: 1 },
         rateBoundsPerSecond: {
           births: [1000 / 110, 1000 / 95],
           settlements: [1000 / 110, 1000 / 95],
@@ -85,6 +86,7 @@ test('disjoint complete steady cuts count distinct births and each independent f
         startReadBracketMs: [200, 210],
         endReadBracketMs: [310, 320],
         deltas: { births: 0, settlements: 1, checkpoints: 1 },
+        outstandingCheckpointWork: { intervalMs: [210, 310], booksAtLeast: 0, homesAtLeast: 0 },
         rateBoundsPerSecond: {
           births: [0, 0],
           settlements: [1000 / 120, 1000 / 100],
@@ -106,6 +108,33 @@ test('fault cuts retain distinct deltas without claiming a throughput measuremen
     ],
   );
   assert.ok(observed.windows.every((window) => !Object.hasOwn(window, 'rateBoundsPerSecond')));
+});
+
+test('outstanding checkpoint work counts persistent Books and their distinct homes over the inner interval', () => {
+  const a = book('a', 7, '10');
+  const b = book('b', 7, '11');
+  const c = book('c', 8, '20');
+  const d = book('d', 9, '30');
+  const unborn = book('new', 10, null);
+  const capture = {
+    mode: 'fault-injection',
+    cuts: [
+      cut([100, 105], [a, b, c, d, unborn]),
+      cut(
+        [200, 210],
+        [
+          { ...a, settlement: settled(a, '12') },
+          b,
+          c,
+          { ...d, checkpoint: checkpoint(d, '31') },
+          book('new', 10, '40'),
+        ],
+      ),
+    ],
+  };
+  const [window] = summarizeSubjectCohort(capture).windows;
+  assert.deepEqual(window.outstandingCheckpointWork, { intervalMs: [105, 200], booksAtLeast: 3, homesAtLeast: 2 });
+  assert.deepEqual(window.deltas, { births: 1, settlements: 1, checkpoints: 1 });
 });
 
 test('a scope change or censored cut makes the cohort incomparable', () => {

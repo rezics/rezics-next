@@ -79,9 +79,11 @@ function regresses(before, after) {
   return before !== null && (after === null || after < before);
 }
 
-function countDeltas(previous, next) {
+function compareBooks(previous, next) {
   if (previous.size !== next.size) return;
   const deltas = { births: 0, settlements: 0, checkpoints: 0 };
+  const outstandingHomes = new Set();
+  let outstandingBooks = 0;
   for (const [id, before] of previous) {
     const after = next.get(id);
     if (
@@ -96,8 +98,13 @@ function countDeltas(previous, next) {
     deltas.births += Number(before.birth === null && after.birth !== null);
     deltas.settlements += Number(before.settlement === null && after.settlement !== null);
     deltas.checkpoints += Number(before.checkpoint === null && after.checkpoint !== null);
+    // The unchanged checkpoint lineage rules out a rewind between these cuts.
+    if (before.birth !== null && after.checkpoint === null) {
+      outstandingBooks++;
+      outstandingHomes.add(before.home);
+    }
   }
-  return deltas;
+  return { deltas, booksAtLeast: outstandingBooks, homesAtLeast: outstandingHomes.size };
 }
 
 /** Compare complete cumulative Book cuts on one clock and one physical Subject incarnation. */
@@ -118,9 +125,19 @@ export function summarizeSubjectCohort(capture) {
     const shortest = endReadBracketMs[0] - startReadBracketMs[1];
     const longest = endReadBracketMs[1] - startReadBracketMs[0];
     if (shortest <= 0) return null;
-    const deltas = countDeltas(previous.books, next.books);
-    if (!deltas) return null;
-    const window = { startReadBracketMs, endReadBracketMs, deltas };
+    const comparison = compareBooks(previous.books, next.books);
+    if (!comparison) return null;
+    const { deltas, booksAtLeast, homesAtLeast } = comparison;
+    const window = {
+      startReadBracketMs,
+      endReadBracketMs,
+      deltas,
+      outstandingCheckpointWork: {
+        intervalMs: [startReadBracketMs[1], endReadBracketMs[0]],
+        booksAtLeast,
+        homesAtLeast,
+      },
+    };
     if (mode === 'steady-window') {
       const rates = Object.entries(deltas).map(([name, count]) => [
         name,

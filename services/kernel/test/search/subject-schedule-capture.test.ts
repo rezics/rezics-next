@@ -4,7 +4,7 @@ import {
   currentSubjectScheduleObservation,
   withSubjectScheduleObservation,
 } from '../../src/search/subject-schedule-observation.ts';
-import { createSubjectScheduleCapture } from './support/subject-schedule-capture.ts';
+import { createSubjectScheduleCapture, observeIndependentSubjectGrant } from './support/subject-schedule-capture.ts';
 
 const base = (sequence: number) => ({ consumer: 'search_subjects_g1', session: 'runner', sequence, atMs: sequence });
 const reset = (sequence: number): RelayScheduleObservation => ({ ...base(sequence), kind: 'reset' });
@@ -78,4 +78,55 @@ test('Subject capture drops a whole prefix to stay under the total scan-home lim
   expect(capture.snapshot()).toMatchObject({ events: [], dropped: 4 });
   capture.observe(reset(4));
   expect(capture.snapshot()).toMatchObject({ events: [reset(4)], dropped: 4 });
+});
+
+const claim = (sequence: number, partition: number, through: string) =>
+  ({ ...base(sequence), kind: 'claim', partition, through }) as const;
+const release = (
+  sequence: number,
+  partition: number,
+  outcome: Extract<RelayScheduleObservation, { kind: 'release' }>['outcome'] = 'read',
+) => ({ ...base(sequence), kind: 'release', partition, outcome }) as const;
+const held = claim(4, 10, '20');
+const other = { home: 12, birthPosition: 35n };
+const independent = claim(6, other.home, '35');
+const independentRelease = release(8, other.home);
+const overlap = [held, { ...scan(5, 1), consumer: 'another_consumer' }, independent, scan(7, 1), independentRelease];
+const observeOverlap = (events: RelayScheduleObservation[], target = other) =>
+  observeIndependentSubjectGrant({ events, dropped: 3, sampledAtMs: 10 }, held, 5.5, target);
+
+test('Subject overlap retains the contiguous held and independent grants on the worker clock', () => {
+  expect(observeOverlap([reset(3), ...overlap, release(9, held.partition)])).toEqual({
+    intervalMs: [5.5, 8],
+    heldClaim: held,
+    independentClaim: independent,
+    independentRelease,
+    observations: overlap,
+  });
+});
+
+test.each([
+  ['an evicted held claim', overlap.slice(1)],
+  ['a mismatched held claim', [{ ...held, through: '19' }, ...overlap.slice(1)]],
+  ['a raw sequence gap before the independent release', overlap.filter((event) => event.sequence !== 5)],
+  ['a held grant released first', [...overlap.slice(0, 3), release(7, held.partition), independentRelease]],
+  ['a scheduler reset', [...overlap.slice(0, 3), reset(7), independentRelease]],
+  ['a runner session change', [...overlap.slice(0, 3), { ...scan(7, 1), session: 'replacement' }, independentRelease]],
+  ['an unrelated home', [...overlap.slice(0, 2), claim(6, 13, '35'), scan(7, 1), release(8, 13)]],
+  [
+    'an independent grant below the exact Book birth',
+    [...overlap.slice(0, 2), { ...independent, through: '34' }, ...overlap.slice(3)],
+  ],
+  [
+    'an independent grant which started before the held sample',
+    [...overlap.slice(0, 2), { ...independent, atMs: 5 }, ...overlap.slice(3)],
+  ],
+  ['a non-read independent release', [...overlap.slice(0, 4), release(8, other.home, 'busy')]],
+  ['an independent release beyond the sample', [...overlap.slice(0, 4), { ...independentRelease, atMs: 11 }]],
+] satisfies [string, RelayScheduleObservation[]][])('Subject overlap is unobservable with %s', (_name, events) => {
+  expect(observeOverlap(events)).toBeUndefined();
+});
+
+test('Subject overlap requires distinct homes', () => {
+  expect(observeOverlap(overlap, { ...other, home: held.partition })).toBeUndefined();
 });

@@ -21,6 +21,7 @@ import { searchProxy } from './support/outcome-proxy.ts';
 import type { ReleasedTransportBarrier } from './support/released-discovery-runtime.ts';
 import { captureSubjectCohortCut } from './support/subject-cohort-capture.ts';
 import { retainSubjectPublicationReceipt } from './support/subject-publication-receipt.ts';
+import { observeIndependentSubjectGrant } from './support/subject-schedule-capture.ts';
 
 type Point = { epoch: number | null; position: string };
 type Birth = { epoch: number; position: string };
@@ -100,11 +101,21 @@ function releasedClaim(events: RelayScheduleObservation[], claim: Claim) {
   return released?.kind === 'release' ? released : undefined;
 }
 
-function observedReadGrant(events: RelayScheduleObservation[], consumer: string, home: number, sinceMs: number) {
+function observedReadGrant(
+  events: RelayScheduleObservation[],
+  consumer: string,
+  home: number,
+  sinceMs: number,
+  through?: bigint,
+) {
   return events.some((event) => {
     if (event.kind !== 'claim' || event.consumer !== consumer || event.partition !== home) return false;
     const release = releasedClaim(events, event);
-    return release?.outcome === 'read' && release.atMs >= sinceMs;
+    return (
+      release?.outcome === 'read' &&
+      release.atMs >= sinceMs &&
+      (through === undefined || BigInt(event.through) >= through)
+    );
   });
 }
 
@@ -690,6 +701,10 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     const replacementProof = proxy.barrier(proofBoundary);
     proof.discard();
     proof = replacementProof;
+    let replacementProofDisconnected = false;
+    void replacementProof.disconnected.then(() => {
+      replacementProofDisconnected = true;
+    });
     expect(await writer(book)).toEqual(original);
     expect(await visible(book)).toEqual(hitsAtCut);
     expect(await checkpoint(book.home)).toEqual(before);
@@ -702,6 +717,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     const successor = beforeEngine ? undefined : await revise(book, published);
     const independent = await publishInAnotherHome(driver, book.home);
     const independentBirth = await birth(independent);
+    const independentBirthPosition = BigInt(independentBirth.position);
     const independentDeadline = Date.now() + 60_000;
     const independentCheckpoint = await observeCheckpoint(
       independent.home,
@@ -718,8 +734,17 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       independentDeadline,
       'Replacement worker did not record a completed grant for the independent Subject home',
       () => capturedSchedule(managed),
-      ({ events }) => observedReadGrant(events, consumer, independent.home, recoveringSchedule.sampledAtMs),
+      ({ events }) =>
+        observedReadGrant(events, consumer, independent.home, recoveringSchedule.sampledAtMs, independentBirthPosition),
     );
+    // A repeating gate can outlast its original request. Preserve the durable frontier
+    // comparison while censoring any worker-clock overlap after that request closed.
+    const independentGrant = replacementProofDisconnected
+      ? undefined
+      : observeIndependentSubjectGrant(independentSchedule, recoveringClaim, recoveringSchedule.sampledAtMs, {
+          home: independent.home,
+          birthPosition: independentBirthPosition,
+        });
     const cohortScope = {
       runId: database.name,
       workload: 'installed-subject-three-book-fault',
@@ -984,7 +1009,10 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
         },
       },
       'interrupted-subject-schedule': scheduleEvidence(pid, interruptedSchedule),
-      'replacement-subject-schedule': scheduleEvidence(nextPid, replacementSchedule),
+      'replacement-subject-schedule': {
+        ...scheduleEvidence(nextPid, replacementSchedule),
+        independentGrantWhileProofHeld: independentGrant ?? null,
+      },
     });
   } finally {
     disarmRejection?.();

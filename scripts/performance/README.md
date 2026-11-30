@@ -245,15 +245,25 @@ clock. For a common native cut, bind the roster to one PostgreSQL snapshot, veri
 and require the relevant native rows to agree on both sides of that physical read.
 
 The summary counts newly born, newly settled and newly checkpoint-covered Book IDs independently. An edit or a
-later version of the same confirmed Book adds no new member. Fault-injection cuts report these deltas only. A steady
-window with comparable cuts can report bounded per-second rates by dividing each count by the longest and shortest
-possible elapsed time. A sustained-throughput result also requires comparable offered load and continuous eligible
-backlog over the measured interval.
+later version of the same confirmed Book adds no new member. Every comparable pair also reports
+`outstandingCheckpointWork`. A Book born by the first cut and still uncovered at the next is outstanding for at
+least the interval from the first read's end to the next read's start. The result counts those Books and distinct
+homes under the unchanged checkpoint lineage. That work can include homes that are claimed, waiting to retry,
+or otherwise ineligible. A zero lower bound leaves the rest of the queue unknown.
+
+Fault-injection cuts omit rates. A steady window with comparable cuts can report bounded per-second rates by
+dividing each count by the longest and shortest possible elapsed time. A sustained-throughput result also
+requires comparable offered load and continuous eligible backlog over the measured interval.
 
 The installed recovery test returns a JSON receipt through the admitted check's artifact stage when that stage is
 available. Its three windows keep Book observations on the fixture clock and schedule observations on each worker's
 own clock. Its fault-injected cohort includes only the three named Books, with one cut while recovery is held and
 one after settlement. It records the evidence and timestamps for that roster without reporting a rate.
+In the raw replacement schedule, `independentGrantWhileProofHeld` bounds confirmed overlap from the worker's
+first sample of the parked proof through the independent grant's read release. The independent grant must cover
+its Book's birth. The proof connection and contiguous scheduler session must persist through that release, or
+the overlap is null. This interval uses the replacement worker clock. The two durable Book frontiers remain on
+the separate fixture clock, and this witness cannot measure off-grant retry wait.
 
 ```sh
 node scripts/performance/search-worker-receipts.mjs <receipt.json> \
