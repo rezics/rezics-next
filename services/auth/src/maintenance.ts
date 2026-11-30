@@ -44,6 +44,7 @@ export function registerAuthMaintenance(
   const retireSigningKeys = step('retireSigningKeys', retentionMaintenance.retireSigningKeys);
   const sweepExpiredVerifications = step('sweepExpiredVerifications', () => auth.internal.pruneExpiredVerifications());
   const nativeErasure = step('nativeErasure', redrive);
+  const emailChanges = step('emailChanges', () => auth.internal.redriveEmailChanges?.() ?? Promise.resolve(0));
   const kindConsent = step('kindConsentInvalidations', async () =>
     (await auth.internal.continueKindConsentInvalidations()) ? 1 : 0,
   );
@@ -62,6 +63,7 @@ export function registerAuthMaintenance(
       await kindConsent();
       if (await auth.internal.hasDueConsentErasure()) await eraseDueConsents();
       await sharedCopies();
+      await emailChanges();
     },
     { name: 'auth.maintenance.tick' },
   );

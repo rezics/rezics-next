@@ -9,6 +9,7 @@ import type {
   KindConsentInvalidationReceiver,
   NativeSessionRevocationBinding,
 } from '@rezics/auth-contract';
+import type { EmailChangeDelivery } from './email-change-delivery.ts';
 import type { MetadataConfigurationStore, MetadataScrubPage } from './metadata-scrub.ts';
 export type {
   AccessAccount,
@@ -62,9 +63,17 @@ export {
   type AutomatedCreationBinding,
 } from './native-workflow-proofs.ts';
 export { createBarrierProofVerifier, type BarrierProof } from './barrier-proofs.ts';
+export { createEmailChangeProofVerifier } from './email-change-proof.ts';
 export { createSessionRevocationResultReader } from './native-session-revocation.ts';
 export type { NativeSessionRevocationBinding, NativeSessionRevocationResultPort } from '@rezics/auth-contract';
 export { createRecoveryEstablishmentVerifier, type RecoveryEstablishmentEvidence } from './recovery-establishment.ts';
+export type {
+  EmailChangeDelivery,
+  EmailChangeDeliveryKey,
+  EmailChangeDeliveryKind,
+  EmailChangeDeliveryMessage,
+  EmailChangeDeliveryReceipt,
+} from './email-change-delivery.ts';
 export {
   readRecoveryCopySource,
   readRecoveryCopySourcePage,
@@ -245,6 +254,7 @@ export interface AuthServiceOptions {
       url: string;
     }): Promise<void>;
   };
+  emailChangeDelivery?: EmailChangeDelivery;
 }
 
 export interface SigningState {
@@ -349,6 +359,7 @@ export interface AuthService {
     ): Promise<T>;
     /** One native expiry batch, at most 1000 rows; scheduled by the Auth host. */
     pruneExpiredVerifications(): Promise<number>;
+    redriveEmailChanges?(): Promise<number>;
     /** Bounded deployment disposition only; no coverage or participant acknowledgement. */
     scrubMetadataConfiguration(store: MetadataConfigurationStore): Promise<MetadataScrubPage>;
     /** Bounded maintenance; the host registers and schedules these ports. */
@@ -388,7 +399,7 @@ export interface AuthService {
       invocation?: import('./contract/index.ts').AuthRetentionInvocation,
     ): Promise<boolean>;
     nativeErasurePage(id: string): Promise<import('./erasure-native.ts').ErasurePage>;
-    redriveNativeErasure(): Promise<number>;
+    redriveNativeErasure(runtime?: import('./erasure-consumers.ts').NativeConsumerRuntime): Promise<number>;
     openAutomatedSession(input: {
       authorization: string;
       subjectAccountId: string;

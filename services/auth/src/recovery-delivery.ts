@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import type { BetterAuthOptions } from 'better-auth';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { AuthServiceOptions } from './index.ts';
 import {
   nativeRecoverySource,
@@ -16,6 +16,7 @@ type Locator = { id: string; accountId: string; proofHash: string; expiresAt: Da
 type Reset = {
   accountId: string;
   epoch: number;
+  email?: string;
   live: boolean;
   captured: boolean;
   sent: boolean;
@@ -27,7 +28,12 @@ type Reset = {
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** Private to one service and one native reset call; never installed from HTTP evidence. */
-export function recoveryDelivery(database: Pool, delivery: AuthServiceOptions['recoveryDelivery'], issuer = '') {
+export function recoveryDelivery(
+  database: Pool,
+  delivery: AuthServiceOptions['recoveryDelivery'],
+  issuer = '',
+  admit?: (connection: PoolClient, input: { accountId: string; epoch: number; email: string }) => Promise<void>,
+) {
   const scope = new AsyncLocalStorage<Reset>();
   const hooks: VerificationHooks = {
     create: {
@@ -65,7 +71,7 @@ export function recoveryDelivery(database: Pool, delivery: AuthServiceOptions['r
   return {
     hooks,
     async run<T>(
-      selected: { accountId: string; epoch: number },
+      selected: { accountId: string; epoch: number; email?: string },
       action: () => Promise<T>,
       outcome?: { failed: boolean },
     ): Promise<T> {
@@ -117,10 +123,26 @@ export function recoveryDelivery(database: Pool, delivery: AuthServiceOptions['r
         source.expiresAt.getTime() !== locator.expiresAt.getTime()
       )
         throw new Error('Recovery delivery provenance unavailable');
-      await database.query(
-        'INSERT INTO auth_recovery (proof_hash, account_id, authn_epoch, expires_at) VALUES ($1,$2,$3,$4)',
-        [locator.proofHash, locator.accountId, reset.epoch, locator.expiresAt],
-      );
+      const statement =
+        'INSERT INTO auth_recovery (proof_hash, account_id, authn_epoch, expires_at) VALUES ($1,$2,$3,$4)';
+      const values = [locator.proofHash, locator.accountId, reset.epoch, locator.expiresAt];
+      if (admit) {
+        if (reset.email !== user.email) throw new Error('Recovery owner changed');
+        const connection = await database.connect();
+        try {
+          await connection.query('BEGIN');
+          await admit(connection, { accountId: reset.accountId, epoch: reset.epoch, email: user.email });
+          await connection.query(statement, values);
+          await connection.query('COMMIT');
+        } catch (error) {
+          await connection.query('ROLLBACK');
+          throw error;
+        } finally {
+          connection.release();
+        }
+      } else {
+        await database.query(statement, values);
+      }
       inserted = true;
       await beginRecoveryCopyDisclosure(database, locator.id, locator.accountId);
       dispatched = true;

@@ -38,6 +38,8 @@ import {
   type SecurityTargetReturnOutcome,
 } from './security-target-return';
 import { SecurityTargetReturnView } from './security-target-return-view';
+import { SecurityEmailChangeView, type EmailChangeLease } from './security-email-change-view';
+import type { EmailChangeTarget, EmailChangeTransport } from './security-email-change';
 import {
   SecurityActionReview,
   SecurityTargetReview,
@@ -96,6 +98,7 @@ type SecurityOperation =
   | { kind: 'passkey-add'; attemptId?: number }
   | { kind: 'consent' }
   | { kind: 'passkey-rename' }
+  | { kind: 'email-change' }
   | OtherSessionsOperation
   | {
       kind: 'registration-review';
@@ -130,6 +133,7 @@ type SecurityPageSource = Omit<SecuritySource, 'load'> & {
   load?: (withPasskeys: boolean, signal?: AbortSignal) => Promise<SecurityLoadResult>;
   revokeOthers?: (target: OtherSessionsTarget, signal: AbortSignal) => Promise<OtherSessionsResult>;
   readOtherSessions?: typeof loadSecurityPage;
+  emailChange?: EmailChangeTransport;
 };
 type SecurityPageProps = {
   initial?: SecurityLoadResult;
@@ -577,6 +581,28 @@ function SecurityPageView({
       },
       finish: () => {
         // A disposed review cannot release a later page authority's operation.
+        if (isCurrent()) updateOperation(null);
+      },
+    };
+  }
+
+  function beginEmailChange(target: EmailChangeTarget): EmailChangeLease | null {
+    if (
+      activeOperation.current ||
+      activeAccount.current !== target.accountId ||
+      page?.viewer.account_id !== target.accountId ||
+      page.viewer.session_id !== target.sessionId
+    ) {
+      return null;
+    }
+    const held: SecurityOperation = { kind: 'email-change' };
+    const generation = authorityGeneration.current;
+    updateOperation(held);
+    const isCurrent = () => authorityGeneration.current === generation && activeOperation.current === held;
+    return {
+      signal: lifetime.current.signal,
+      isCurrent,
+      finish: () => {
         if (isCurrent()) updateOperation(null);
       },
     };
@@ -1425,7 +1451,7 @@ function SecurityPageView({
             loadState === 'loading' ||
             (otherSessions
               ? otherSessions.phase === 'dispatch' || (otherSessions.phase === 'readback' && otherSessions.reading)
-              : operationBlocked && operation?.kind !== 'review')
+              : operationBlocked && operation?.kind !== 'review' && operation?.kind !== 'email-change')
           }
         >
           {passwordReturnView}
@@ -1476,6 +1502,21 @@ function SecurityPageView({
                 finish={finishRegistrationReview}
               />
               {passkeyError ? <ErrorAlert>{passkeyError}</ErrorAlert> : null}
+              {page && (!initial || securitySource?.emailChange) ? (
+                <SecurityEmailChangeView
+                  key={`${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
+                  target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
+                  disabled={operationBlocked}
+                  begin={beginEmailChange}
+                  stepUp={() => {
+                    if (departure) departure.current.allow = true;
+                    window.location.assign(STEP_UP_URL);
+                  }}
+                  sessionEnded={(notice) => clearPrivateData('signed-out', notice)}
+                  {...(securitySource?.emailChange ? { source: securitySource.emailChange } : {})}
+                  locale={locale}
+                />
+              ) : null}
               {showPasswordForm ? (
                 <PasswordChangeForm
                   accountId={accountId}
