@@ -19,7 +19,7 @@ export default defineConfig(async (context) => {
   const messages = preparedMessages
     ? []
     : [
-        (await import('@inlang/paraglide-js')).paraglideVitePlugin({
+        (await import('../web/scripts/paraglide-vite.ts')).appMessagePlugin(appRoot, {
           project: './project.inlang',
           outputStructure: 'message-modules',
         }),
@@ -27,6 +27,8 @@ export default defineConfig(async (context) => {
   const persistence = createWorkerPersistence('auth', context, appRoot);
   return {
     base: command === 'serve' ? '/' : '/auth-assets/',
+    // Concurrent test servers must keep the optimized modules their Workers have already imported.
+    ...(persistence.owned && persistence.directory ? { cacheDir: resolve(persistence.directory, 'vite') } : {}),
     html: { cspNonce: viteNonceMarker },
     // Fonts stay on the page origin under default-src 'self'.
     build: { assetsInlineLimit: 0 },

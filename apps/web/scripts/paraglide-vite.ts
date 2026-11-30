@@ -1,9 +1,41 @@
 import { dirname, resolve, sep } from 'node:path';
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import type { Plugin } from 'vite';
+import { paraglideFileSystem } from '../../../scripts/paraglide-filesystem.ts';
 
 export const catalogueLocaleModules = 'REZICS_WEB_CATALOGUE_LOCALE_MODULES';
 const catalogueParaglideOutput = './.temp/catalogue-paraglide';
 export const catalogueParaglideRuntime = './.temp/catalogue-paraglide-runtime';
+
+/** Vite waits for every watchChange hook before it invalidates an edited module. Only
+ * translation inputs should join Paraglide's queue while several locale files compile. */
+export function appMessagePlugin(
+  appRoot: string,
+  options: Parameters<typeof paraglideVitePlugin>[0],
+) {
+  const root = resolve(appRoot);
+  const catalogue = resolve(root, 'messages');
+  const messages = catalogue + sep;
+  const project = resolve(root, options.project);
+  const plugins = [paraglideVitePlugin({ fs: paraglideFileSystem(project), ...options })].flat();
+  for (const plugin of plugins) {
+    const onChange = plugin.watchChange;
+    if (typeof onChange !== 'function') continue;
+    plugin.watchChange = function (file, change) {
+      // Paraglide recompiles every locale for a catalogue edit. Its native queue keeps one
+      // pending entry per watched path, including edits arriving during the current compile.
+      if (file.startsWith(messages)) return onChange.call(this, catalogue, change);
+      if (
+        file === project ||
+        file.startsWith(project + sep) ||
+        file.startsWith(root + sep + 'paraglide.config.')
+      ) {
+        return onChange.call(this, file, change);
+      }
+    };
+  }
+  return plugins;
+}
 
 export function paraglideViteOptions(compact: boolean) {
   return {

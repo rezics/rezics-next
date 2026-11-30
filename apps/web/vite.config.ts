@@ -9,7 +9,6 @@ import react from '@vitejs/plugin-react';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
-import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { createWorkerPersistence } from '../../scripts/worker-persistence.ts';
 import { devResponseCompression } from './scripts/dev-bundled-transport.ts';
 import { devDocumentStylesheet } from './scripts/dev-document-stylesheet.ts';
@@ -18,6 +17,7 @@ import { ensureMessagesReady } from './scripts/messages-ready.ts';
 import { messageImports } from './scripts/message-imports.ts';
 import { generatedMessageSourceMaps } from './scripts/generated-message-source-maps.ts';
 import {
+  appMessagePlugin,
   catalogueLocaleModules,
   catalogueParaglideImports,
   catalogueParaglideRuntime,
@@ -607,7 +607,7 @@ export default defineConfig((context) => {
           );
         },
       },
-      ...(testRuntime || compactMessages ? [] : [paraglideVitePlugin(paraglide)]),
+      ...(testRuntime || compactMessages ? [] : [appMessagePlugin(appRoot, paraglide)]),
       compactMessages ? catalogueParaglideImports(appRoot) : messageImports(appRoot),
       generatedMessageSourceMaps(appRoot, compactMessages ? catalogueParaglideRuntime : undefined),
       // The generated client route tree references every route. Split loaders and page components so their feature
