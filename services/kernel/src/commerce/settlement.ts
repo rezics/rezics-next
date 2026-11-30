@@ -4,6 +4,7 @@ import {
   type CheckoutDecision,
   type CheckoutSnapshot,
   type EntitlementAction,
+  type Order,
   type Settlement,
   type SettlementState,
   type StripeTransaction,
@@ -65,21 +66,11 @@ export function assertTransactionBound(transactions: readonly unknown[]): void {
   }
 }
 
-function settlementFor(state: SettlementState, snapshot: CheckoutSnapshot): Settlement {
-  const { order } = state;
+function settlementFor(order: Order, snapshot: CheckoutSnapshot, exactOrder: boolean): Settlement {
   let settlement: Settlement = 'pending';
   if (snapshot.status === 'complete') {
     if (snapshot.paymentStatus !== 'unpaid') {
-      const mismatch =
-        snapshot.paymentStatus === 'no_payment_required' ||
-        snapshot.clientReferenceId !== order.id ||
-        snapshot.metadataOrderId !== order.id ||
-        snapshot.currency !== order.currency ||
-        snapshot.amountSubtotalMinor !== order.unitAmountMinor;
-      if (mismatch && order.settlement === 'paid') {
-        throw new CheckoutMismatchError('Paid Checkout identity or price differs from the order');
-      }
-      settlement = mismatch ? 'unknown' : 'paid';
+      settlement = exactOrder ? 'paid' : 'unknown';
     } else if (
       snapshot.paymentIntentStatus === 'requires_payment_method' ||
       snapshot.paymentIntentStatus === 'canceled'
@@ -186,7 +177,19 @@ export function decideCheckout(
     return { changed: false };
   }
 
-  const settlement = settlementFor(state, snapshot);
+  const { order } = state;
+  const exactOrder =
+    snapshot.paymentStatus !== 'no_payment_required' &&
+    snapshot.clientReferenceId === order.id &&
+    snapshot.metadataOrderId === order.id &&
+    snapshot.currency === order.currency &&
+    snapshot.amountSubtotalMinor === order.unitAmountMinor &&
+    (order.settlement !== 'paid' || order.amountTaxMinor == null || snapshot.amountTaxMinor === order.amountTaxMinor);
+  // Retaining a paid state across provider status changes still requires the original order and price.
+  if (!exactOrder && (order.settlement === 'paid' || newTransactions.length > 0)) {
+    throw new CheckoutMismatchError('Checkout identity or captured price differs from the order');
+  }
+  const settlement = settlementFor(order, snapshot, exactOrder);
   assertCheckoutEvidence(snapshot, settlement === 'paid');
   let refundedAmount = 0;
   for (const refund of snapshot.refunds) {

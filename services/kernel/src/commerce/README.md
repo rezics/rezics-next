@@ -886,6 +886,11 @@ historical purchase payment, not bank settlement, current access or irreversible
 never grants; failed describes the current attempt, not permanent impossibility of later verified payment.
 Positive-price offers do not admit `no_payment_required` as fulfilment.
 
+Every current reconciliation of a paid order validates the exact Session, both order identities, integration
+currency, accepted subtotal, and any recorded tax, including observations whose Session status later changes.
+An unassociated observation cannot attach a new movement to a pending order. A complete payment mismatch without
+new movements can leave a pending order at `unknown` while it awaits associated evidence.
+
 Grant/restore requires correctly bound complete paid evidence and complete adverse-state evidence. The
 [adapter](stripe.ts) validates the payment-mode Session → expanded PaymentIntent → expanded Charge, including
 identity, mode, presentment currency, positive integer amounts and captured paid evidence. Before flattening,

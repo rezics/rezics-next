@@ -238,6 +238,38 @@ test('wrong session throws even when stale; paid identity and price mismatches t
   }
 });
 
+test('a paid order rejects refund evidence with a changed binding even when the Session is no longer complete', () => {
+  const state = paid();
+  state.order.amountTaxMinor = 100;
+  const current = snapshot({
+    status: 'expired',
+    paymentStatus: 'unpaid',
+    observedAt: time(2),
+    refunds: [{ id: 're_exact', status: 'succeeded', amountMinor: 1100 }],
+  });
+  for (const changed of [
+    { metadataOrderId: 'another-order' },
+    { clientReferenceId: null },
+    { currency: 'eur' },
+    { amountSubtotalMinor: 999, amountTaxMinor: 101 },
+    { amountTaxMinor: 101, amountTotalMinor: 1101, chargeAmountMinor: 1101 },
+  ])
+    expect(() => decideCheckout(state, { ...current, ...changed })).toThrow(CheckoutMismatchError);
+  expect(decideCheckout(state, current)).toMatchObject({
+    settlement: 'paid',
+    entitlement: { kind: 'revoke', reason: 'refund' },
+  });
+});
+
+test('a pending order retains no movements from a Checkout snapshot bound to another order', () => {
+  const state = initial();
+  const mismatch = snapshot({ metadataOrderId: 'another-order' });
+  expect(decideCheckout(state, mismatch)).toMatchObject({ settlement: 'unknown', newTransactions: [] });
+  expect(() => decideCheckout(state, { ...mismatch, transactions: [transaction('txn_foreign')] })).toThrow(
+    CheckoutMismatchError,
+  );
+});
+
 const refundCases = [
   // https://docs.stripe.com/api/refunds/object.md — pending.
   { status: 'pending', amount: 1100, revoked: true },

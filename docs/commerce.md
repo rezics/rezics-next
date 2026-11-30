@@ -31,6 +31,11 @@ Existing Post and fixed-Edition grants keep their captured scopes; no history is
 | Read across languages | The buyout belongs to the Work, not a language or an Edition. For each read, Content verifies the current authorized Work relationship of the offered translation or chapter. Route aliases, labels and discovery results confer no access. Preserve current publisher/source and reader checks. |
 | Subscribe separately | Recurring billing, if implemented, needs distinct terms and affirmative renewal consent. An expired subscription removes only access that depended on it; it does not remove a valid Work purchase. |
 
+Prepaid author support requires an admitted support offer that names its authorized author beneficiary and exact
+term. Its buyer-home settlement starts the term at the first verified paid receipt for that order. Current grant
+creation can happen later, so term recovery requires an immutable first-paid observation with the same buyer,
+seller, and captured offer revision. Support remains a separate benefit from a Post, Edition, or Work purchase.
+
 Payment profiles must be reconciled before provider checkout can use them. Freeze the exact profile binding in
 the original order attempt; do not attach a new profile to a replay or send a browser-supplied customer identifier
 to the provider. Keep provider profile removal and account erasure separate from financial evidence retention.
