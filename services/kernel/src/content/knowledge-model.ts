@@ -45,6 +45,8 @@ export type KnowledgeDocumentInput = Readonly<{
   references?: readonly KnowledgeReference[];
 }>;
 export type KnowledgeCreateNotebookInput = Readonly<{ subjectId: string; title: string }>;
+export type KnowledgeRenameNotebookInput = Readonly<{ title: string; expectedMetadataRevisionId: string }>;
+export type KnowledgeNotebookRenameReceipt = Readonly<{ notebookId: string; metadataRevisionId: string }>;
 export type KnowledgeCreateDocumentInput = KnowledgeDocumentInput &
   Readonly<{ expectedStructureRevisionId: string; parentPlacementId: string | null }>;
 export type KnowledgeReviseDocumentInput = KnowledgeDocumentInput & Readonly<{ expectedHeadRevisionId: string }>;

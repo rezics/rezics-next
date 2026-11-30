@@ -1079,6 +1079,9 @@
   "changes_accepted_detail": "コンテキストで候補が承認されました。承認は、選択ではありません。",
   "changes_adopted_detail": "コンテキストの選択が記録されました。「現在の事実」を開くと、今利用できる内容を確認できます。",
   "changes_adoption": "選択",
+  "changes_adoptions_only": "採用判断のみ",
+  "changes_adoptions_empty_page": "このページに採用判断はありません。",
+  "changes_adoptions_end": "変更履歴の末尾です。",
   "changes_aliases": "別名",
   "changes_choose": "版を選んで説明を確認してください。",
   "changes_choose_candidate": "候補を選ぶと、現在の状態を確認できます。",
@@ -1947,6 +1950,7 @@
   "correction_calendar": "暦",
   "correction_choose": "選択…",
   "correction_citation_hint": "根拠を示してください。既存の出典の部分は保持され、情報源の帰属が記録されます。",
+  "correction_duplicate_reference": "この出典グループはグループ {group} と同じです。",
   "correction_date": "日付",
   "correction_day": "日",
   "correction_denied": "現在、訂正を提案できません。下書きは保持されます。",
@@ -9467,6 +9471,8 @@
   "provider_missing": "この提案は利用できないか非表示です。",
   "provider_rate_limited": "リクエストが多すぎます。この提案を再試行する前に、待ってください。",
   "provider_reading_failed": "現在の提案を更新できませんでした。",
+  "provider_attention_only": "対応が必要な結果のみ",
+  "provider_attention_empty": "対応が必要な判断結果はありません。",
   "provider_refresh": "提案を再読み込み",
   "provider_refresh_failed": "更新に失敗しました。上の判断は記録されたままです。再試行しても、成功したものは繰り返されません。",
   "provider_rejected": "却下しました。候補は削除されていません。",
@@ -13559,5 +13565,8 @@
   "review_rating_more": "さらに表示",
   "review_rating_no_links": "この評価を引用したレビューはありません。",
   "review_rating_remove": "削除",
-  "review_rating_source": "評価の提供元"
+  "review_rating_source": "評価の提供元",
+  "value_copy_public_link": "公開されている事実のリンクをコピー",
+  "value_public_link_copied": "公開されている事実のリンクをコピーしました。",
+  "value_public_link_copy_failed": "公開されている事実のリンクをコピーできませんでした。もう一度お試しください。"
 }

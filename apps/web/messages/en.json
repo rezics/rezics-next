@@ -1079,6 +1079,9 @@
   "changes_accepted_detail": "A candidate was accepted in a Context. Acceptance is not selection.",
   "changes_adopted_detail": "A Context selection was recorded. Open Current facts to see what is available now.",
   "changes_adoption": "Selection",
+  "changes_adoptions_only": "Adoption decisions only",
+  "changes_adoptions_empty_page": "No adoption decisions on this page.",
+  "changes_adoptions_end": "End of revision history.",
   "changes_aliases": "Aliases",
   "changes_choose": "Choose a revision to read its explanation.",
   "changes_choose_candidate": "Choose a candidate to review its current status.",
@@ -1977,6 +1980,7 @@
   "correction_calendar": "Calendar",
   "correction_choose": "Choose…",
   "correction_citation_hint": "Cite your evidence. Existing citation parts are kept, and source ownership is recorded.",
+  "correction_duplicate_reference": "This evidence group duplicates group {group}.",
   "correction_date": "Date",
   "correction_day": "Day",
   "correction_denied": "You cannot propose this correction right now. Your draft is kept.",
@@ -9646,6 +9650,8 @@
   "provider_missing": "This suggestion is unavailable or hidden.",
   "provider_rate_limited": "Too many requests. Wait before retrying this suggestion.",
   "provider_reading_failed": "Current suggestions could not be refreshed.",
+  "provider_attention_only": "Needs attention only",
+  "provider_attention_empty": "No decision results need attention.",
   "provider_refresh": "Refresh suggestions",
   "provider_refresh_failed": "Refresh failed. Decisions above remain recorded; retry does not repeat successes.",
   "provider_rejected": "Rejected. The candidate was not deleted.",
@@ -13792,5 +13798,8 @@
   "review_rating_more": "Show more",
   "review_rating_no_links": "You have no reviews citing this rating.",
   "review_rating_remove": "Remove",
-  "review_rating_source": "Rating source"
+  "review_rating_source": "Rating source",
+  "value_copy_public_link": "Copy public fact link",
+  "value_public_link_copied": "Public fact link copied.",
+  "value_public_link_copy_failed": "Could not copy the public fact link. Try again."
 }

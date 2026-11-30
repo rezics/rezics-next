@@ -1079,6 +1079,9 @@
   "changes_accepted_detail": "Un candidat a été accepté dans un contexte. L’acceptation n’est pas une sélection.",
   "changes_adopted_detail": "Une sélection de contexte a été enregistrée. Ouvrez les faits actuels pour voir ce qui est disponible maintenant.",
   "changes_adoption": "Sélection",
+  "changes_adoptions_only": "Décisions d’adoption uniquement",
+  "changes_adoptions_empty_page": "Cette page ne contient aucune décision d’adoption.",
+  "changes_adoptions_end": "Fin de l’historique des révisions.",
   "changes_aliases": "Autres noms",
   "changes_choose": "Choisissez une révision pour lire son explication.",
   "changes_choose_candidate": "Choisissez un candidat pour examiner son statut actuel.",
@@ -1947,6 +1950,7 @@
   "correction_calendar": "Calendrier",
   "correction_choose": "Choisir…",
   "correction_citation_hint": "Citez vos preuves. Les parties de citation existantes sont conservées, et l’appartenance de la source est enregistrée.",
+  "correction_duplicate_reference": "Ce groupe de sources est identique au groupe {group}.",
   "correction_date": "Date",
   "correction_day": "Jour",
   "correction_denied": "Vous ne pouvez pas proposer cette correction pour le moment. Votre brouillon est conservé.",
@@ -9467,6 +9471,8 @@
   "provider_missing": "Cette suggestion est indisponible ou masquée.",
   "provider_rate_limited": "Trop de requêtes. Patientez avant de réessayer cette suggestion.",
   "provider_reading_failed": "Les suggestions actuelles n’ont pas pu être actualisées.",
+  "provider_attention_only": "Résultats à traiter uniquement",
+  "provider_attention_empty": "Aucun résultat de décision ne demande d’intervention.",
   "provider_refresh": "Actualiser les suggestions",
   "provider_refresh_failed": "L’actualisation a échoué. Les décisions ci-dessus restent enregistrées ; réessayer ne répète pas les réussites.",
   "provider_rejected": "Rejetée. Le candidat n’a pas été supprimé.",
@@ -13559,5 +13565,8 @@
   "review_rating_more": "Afficher plus",
   "review_rating_no_links": "Aucune de vos critiques ne cite cette note.",
   "review_rating_remove": "Retirer",
-  "review_rating_source": "Source de la note"
+  "review_rating_source": "Source de la note",
+  "value_copy_public_link": "Copier le lien public du fait",
+  "value_public_link_copied": "Lien public du fait copié.",
+  "value_public_link_copy_failed": "Impossible de copier le lien public du fait. Réessayez."
 }

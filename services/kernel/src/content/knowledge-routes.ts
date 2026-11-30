@@ -1,4 +1,5 @@
 import { changeKnowledgeLifecycle, readKnowledgeLifecycle } from './knowledge-lifecycle.ts';
+import { readKnowledgeNotebookTrash } from './knowledge-trash.ts';
 import { copyKnowledgeDocument, exportKnowledgeDocument, serializeKnowledgeExport } from './knowledge-transfer.ts';
 import { KnowledgeExportSchema } from './knowledge-portable.ts';
 import { withHeaders } from '@elysia/openapi';
@@ -30,6 +31,7 @@ import {
   createKnowledgeDocument,
   createKnowledgeNotebook,
   moveKnowledgePlacement,
+  renameKnowledgeNotebook,
   reviseKnowledgeDocument,
   setKnowledgePublication,
 } from './knowledge-commands.ts';
@@ -37,6 +39,7 @@ import {
   readKnowledgeDocumentCompare,
   readKnowledgeDocumentHistory,
   readKnowledgeHistoricalOutline,
+  readKnowledgeNotebookMetadata,
   readKnowledgeOutline,
   readKnowledgeOwnedNotebooks,
   readKnowledgePrivateDocument,
@@ -48,6 +51,8 @@ import {
   KnowledgeLifecycleCommandSchema,
   KnowledgeLifecycleResultSchema,
   KnowledgeLifecycleSchema,
+  KnowledgeNotebookTrashQuerySchema,
+  KnowledgeNotebookTrashSchema,
   KnowledgeCopySchema,
   KnowledgeOwnerExportQuerySchema,
   KnowledgeDocumentCompareQuerySchema,
@@ -58,6 +63,9 @@ import {
   KnowledgeExactReadQuerySchema,
   KnowledgeIdSchema,
   KnowledgeNotebookCreateSchema,
+  KnowledgeNotebookMetadataSchema,
+  KnowledgeNotebookRenameReceiptSchema,
+  KnowledgeNotebookRenameSchema,
   KnowledgeOutlinePageQuerySchema,
   KnowledgeOutlineSchema,
   KnowledgeHistoricalOutlineSchema,
@@ -219,6 +227,39 @@ export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, dep
         return result.value;
       },
     )
+    .get(
+      '/v1/accounts/:accountId/knowledge/notebooks/:notebookId/trash',
+      {
+        params: notebookParams(),
+        query: strictContentSchema(KnowledgeNotebookTrashQuerySchema),
+        response: {
+          200: withHeaders(strictContentSchema(KnowledgeNotebookTrashSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: {
+          operationId: 'knowledge_notebook.trash_list',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { accountId, notebookId }, query, actor, admission, job, session, set }) => {
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            readKnowledgeNotebookTrash(
+              deps,
+              accountId,
+              notebookId,
+              { ...knowledgePageInput(query), ...(query.q === undefined ? {} : { q: query.q }) },
+              { actor, deadline: job.deadline },
+            ),
+          ),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
     .post(
       customMethod('/v1/knowledge/documents/:id', 'trash'),
       {
@@ -308,6 +349,32 @@ export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, dep
           ),
         );
         for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        return result.value;
+      },
+    )
+    .get(
+      '/v1/accounts/:accountId/knowledge/notebooks/:notebookId',
+      {
+        params: notebookParams(),
+        response: {
+          200: withHeaders(strictContentSchema(KnowledgeNotebookMetadataSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: {
+          operationId: 'knowledge_notebook.metadata',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { accountId, notebookId }, actor, admission, job, session, set }) => {
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            readKnowledgeNotebookMetadata(deps, accountId, notebookId, { actor, deadline: job.deadline }),
+          ),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        set.headers['cache-control'] = 'private, no-store';
         return result.value;
       },
     )
@@ -632,6 +699,36 @@ export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, dep
         );
         session.record(result);
         set.status = 201;
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .post(
+      customMethod('/v1/knowledge/notebooks/:id', 'rename'),
+      {
+        params: idParams(),
+        headers,
+        body: strictContentSchema(KnowledgeNotebookRenameSchema),
+        response: {
+          200: withHeaders(strictContentSchema(KnowledgeNotebookRenameReceiptSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: {
+          operationId: 'knowledge_notebook.rename',
+          'x-exposure': 'public',
+          'x-action': 'account:update',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ actor, params: { id }, body, request, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            renameKnowledgeNotebook(deps, actor, id, body, commandContext(request, job.deadline)),
+          ),
+        );
+        session.record(result);
         set.headers['cache-control'] = 'private, no-store';
         return result.value;
       },

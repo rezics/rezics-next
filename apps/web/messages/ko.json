@@ -1079,6 +1079,9 @@
   "changes_accepted_detail": "컨텍스트에서 후보가 승인되었습니다. 승인은 선택이 아닙니다.",
   "changes_adopted_detail": "컨텍스트 선택이 기록되었습니다. 지금 볼 수 있는 내용을 보려면 현재 사실을 여세요.",
   "changes_adoption": "선택",
+  "changes_adoptions_only": "채택 결정만 보기",
+  "changes_adoptions_empty_page": "이 페이지에는 채택 결정이 없습니다.",
+  "changes_adoptions_end": "변경 기록의 끝입니다.",
   "changes_aliases": "별칭",
   "changes_choose": "버전을 선택하여 설명을 읽으세요.",
   "changes_choose_candidate": "현재 상태를 검토할 후보를 선택하세요.",
@@ -1947,6 +1950,7 @@
   "correction_calendar": "달력",
   "correction_choose": "선택…",
   "correction_citation_hint": "근거를 인용하세요. 기존 인용 부분은 유지되고, 출처 소유권은 기록됩니다.",
+  "correction_duplicate_reference": "이 출처 그룹은 {group}번 그룹과 같습니다.",
   "correction_date": "날짜",
   "correction_day": "일",
   "correction_denied": "지금은 수정을 제안할 수 없습니다. 초안은 보존됩니다.",
@@ -9467,6 +9471,8 @@
   "provider_missing": "이 제안은 사용할 수 없거나 숨겨져 있습니다.",
   "provider_rate_limited": "요청이 너무 많습니다. 이 제안을 다시 시도하기 전에 기다리세요.",
   "provider_reading_failed": "현재 제안을 새로고침하지 못했습니다.",
+  "provider_attention_only": "확인이 필요한 결과만 보기",
+  "provider_attention_empty": "확인이 필요한 결정 결과가 없습니다.",
   "provider_refresh": "제안 새로고침",
   "provider_refresh_failed": "새로고침에 실패했습니다. 위의 결정은 기록된 채로 남습니다. 다시 시도해도 성공한 항목은 반복되지 않습니다.",
   "provider_rejected": "거절했습니다. 후보는 삭제되지 않았습니다.",
@@ -13559,5 +13565,8 @@
   "review_rating_more": "더 보기",
   "review_rating_no_links": "이 평가를 인용한 리뷰가 없습니다.",
   "review_rating_remove": "삭제",
-  "review_rating_source": "평가 출처"
+  "review_rating_source": "평가 출처",
+  "value_copy_public_link": "공개 사실 링크 복사",
+  "value_public_link_copied": "공개 사실 링크를 복사했습니다.",
+  "value_public_link_copy_failed": "공개 사실 링크를 복사할 수 없습니다. 다시 시도해 주세요."
 }

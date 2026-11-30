@@ -1079,6 +1079,9 @@
   "changes_accepted_detail": "Ein Kandidat wurde in einem Kontext angenommen. Annahme ist keine Auswahl.",
   "changes_adopted_detail": "Eine Kontextauswahl wurde aufgezeichnet. Öffne Aktuelle Fakten, um zu sehen, was jetzt verfügbar ist.",
   "changes_adoption": "Auswahl",
+  "changes_adoptions_only": "Nur Übernahmeentscheidungen",
+  "changes_adoptions_empty_page": "Auf dieser Seite gibt es keine Übernahmeentscheidungen.",
+  "changes_adoptions_end": "Ende des Änderungsverlaufs.",
   "changes_aliases": "Alternative Namen",
   "changes_choose": "Wähle eine Revision, um ihre Erläuterung zu lesen.",
   "changes_choose_candidate": "Wähle einen Kandidaten, um seinen aktuellen Status zu prüfen.",
@@ -1947,6 +1950,7 @@
   "correction_calendar": "Kalender",
   "correction_choose": "Auswählen…",
   "correction_citation_hint": "Führe deine Belege an. Bestehende Belegteile bleiben erhalten, und die Zugehörigkeit der Quelle wird erfasst.",
+  "correction_duplicate_reference": "Diese Beleggruppe ist mit Gruppe {group} identisch.",
   "correction_date": "Datum",
   "correction_day": "Tag",
   "correction_denied": "Du kannst diese Korrektur derzeit nicht vorschlagen. Dein Entwurf bleibt erhalten.",
@@ -9467,6 +9471,8 @@
   "provider_missing": "Dieser Vorschlag ist nicht verfügbar oder verborgen.",
   "provider_rate_limited": "Zu viele Anfragen. Warte, bevor du diesen Vorschlag erneut versuchst.",
   "provider_reading_failed": "Die aktuellen Vorschläge konnten nicht aktualisiert werden.",
+  "provider_attention_only": "Nur Ergebnisse mit Handlungsbedarf",
+  "provider_attention_empty": "Bei keinem Entscheidungsergebnis besteht Handlungsbedarf.",
   "provider_refresh": "Vorschläge aktualisieren",
   "provider_refresh_failed": "Die Aktualisierung ist fehlgeschlagen. Die Entscheidungen oben bleiben erfasst; beim erneuten Versuch werden Erfolge nicht wiederholt.",
   "provider_rejected": "Abgelehnt. Der Kandidat wurde nicht gelöscht.",
@@ -13559,5 +13565,8 @@
   "review_rating_more": "Mehr anzeigen",
   "review_rating_no_links": "Keine deiner Rezensionen zitiert diese Bewertung.",
   "review_rating_remove": "Entfernen",
-  "review_rating_source": "Bewertungsquelle"
+  "review_rating_source": "Bewertungsquelle",
+  "value_copy_public_link": "Öffentlichen Link zur Aussage kopieren",
+  "value_public_link_copied": "Öffentlicher Link zur Aussage kopiert.",
+  "value_public_link_copy_failed": "Der öffentliche Link zur Aussage konnte nicht kopiert werden. Versuche es erneut."
 }

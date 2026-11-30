@@ -1079,6 +1079,9 @@
   "changes_accepted_detail": "已在某個情境中接受一則候選。接受並非選用。",
   "changes_adopted_detail": "已記錄某個情境的選用。請開啟「目前事實」，查看現在可用的內容。",
   "changes_adoption": "選用",
+  "changes_adoptions_only": "只顯示採納決策",
+  "changes_adoptions_empty_page": "此頁沒有採納決策。",
+  "changes_adoptions_end": "已到修訂歷史末尾。",
   "changes_aliases": "別名",
   "changes_choose": "選擇修訂版本以閱讀說明。",
   "changes_choose_candidate": "請選擇一則候選，查看其目前狀態。",
@@ -1947,6 +1950,7 @@
   "correction_calendar": "曆法",
   "correction_choose": "請選擇…",
   "correction_citation_hint": "請引證你的證據。既有引證項會保留，並會記錄來源歸屬。",
+  "correction_duplicate_reference": "此來源證據組與第 {group} 組相同。",
   "correction_date": "日期",
   "correction_day": "日",
   "correction_denied": "目前無法提議更正。草稿已保留。",
@@ -9467,6 +9471,8 @@
   "provider_missing": "此建議無法使用或已隱藏。",
   "provider_rate_limited": "請求過多，請稍後重試此建議。",
   "provider_reading_failed": "無法重新整理目前的建議。",
+  "provider_attention_only": "只顯示待處理結果",
+  "provider_attention_empty": "沒有需要處理的決策結果。",
   "provider_refresh": "重新整理建議",
   "provider_refresh_failed": "重新整理失敗。上方的決定仍保留記錄；重試不會重複已成功的項目。",
   "provider_rejected": "已拒絕。候選項未被刪除。",
@@ -13613,5 +13619,8 @@
   "review_rating_more": "顯示更多",
   "review_rating_no_links": "你尚未在評論中引用此評分。",
   "review_rating_remove": "移除",
-  "review_rating_source": "評分來源"
+  "review_rating_source": "評分來源",
+  "value_copy_public_link": "複製公開事實連結",
+  "value_public_link_copied": "已複製公開事實連結。",
+  "value_public_link_copy_failed": "無法複製公開事實連結，請再試一次。"
 }
