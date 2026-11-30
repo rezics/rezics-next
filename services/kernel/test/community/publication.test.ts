@@ -8,6 +8,10 @@ import {
   openCrossHomePublicationIntent,
 } from '../../src/community/publication-intent.ts';
 import { observePublicationPlacement } from '../../src/community/publication-preparation.ts';
+import {
+  beginPublicationSubjectRepair,
+  repairPublicationSubjectPage,
+} from '../../src/community/publication-subject-repair.ts';
 import { AuthenticationError } from '../../src/request/access.ts';
 import { setNativePartitionEpochForFixture } from '../semantic/support/public-filter-source.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
@@ -692,8 +696,18 @@ test('two remote Realm placements keep independent current decisions and leave a
   const inventory = () => readPublicationBookHome(deps(), subjectId, readContext(f.actor));
   const sameHome = { state: 'ready', scope: 'same-home', allRealms: 'preparing', items: [] };
 
+  const { deadline } = readContext(f.actor);
+  const cut = await beginPublicationSubjectRepair(pool, left.home, deadline);
+  await expect(repairPublicationSubjectPage(pool, { ...cut, generation: randomUUID() }, deadline)).rejects.toThrow();
+  expect(await candidates()).toEqual([]);
+  expect(await repairPublicationSubjectPage(pool, cut, deadline)).toEqual({ examined: 1, next: null });
+  const repaired = await candidates();
+  expect(repaired.map((row) => row.realm_id)).toEqual([left.realmId]);
+  expect(await repairPublicationSubjectPage(pool, cut, deadline)).toEqual({ examined: 1, next: null });
+  expect(await candidates()).toEqual(repaired);
+
   await deliver(first);
-  expect((await candidates()).map((row) => row.realm_id)).toEqual([left.realmId]);
+  expect(await candidates()).toEqual(repaired);
   expect(await inventory()).toEqual(sameHome);
 
   await deliver(second);

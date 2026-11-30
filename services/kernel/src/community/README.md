@@ -2442,3 +2442,16 @@ Retained decisions can replay after the source advances its epoch. Reordered and
 decisions keep the first seek key. The candidate stores only the original
 Subject and Realm slot. Complete inventory reads still require installation of historical keys,
 acknowledged live coverage and current authorization for each selected Realm decision.
+
+For private maintenance, `bun scripts/repair-publication-subject-candidates.ts begin <partition>`
+from the Kernel workspace captures one active Realm home and prints a cursor. Save that cursor and
+pass it as one JSON argument to `bun scripts/repair-publication-subject-candidates.ts step <cursor-json>`.
+Each step reads at most 21 ordered native slot keys and applies at most 20 Work commands. The command
+preserves an existing seek key and releases the Realm snapshot before opening any Work command.
+Repeat the same saved cursor after a lost result. Save the returned `next` before advancing, or stop
+when it is null. The step rejects a changed source node, epoch or topology generation and does not
+advance if the source changes while Work commands run. Committed keys remain safe to replay.
+
+This repair reads the retained heads of one historical source. Normal event delivery continues to
+project concurrent publication decisions. Finishing the walk does not certify an event checkpoint,
+destination activation, or all-Realm inventory readiness. The cursor is private operator input.
