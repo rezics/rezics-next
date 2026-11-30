@@ -174,6 +174,8 @@ export type CheckRunInvocationRecord = {
   finalCustody: CheckRunFinalCustody | null;
   failure: string | null;
   physicalCleanup?: CheckRunPhysicalCleanup;
+  /** The original controller returned from transport before entering the command runner. */
+  cancelledBeforeCommand?: true;
 };
 
 export type CheckRunFinalCustodyObservation = {
@@ -255,7 +257,10 @@ export type CheckRunStateOptions = {
   removePrivateFile?: (path: string) => void;
 };
 
-export type CheckRunSnapshotReleaseKind = 'cancelled-before-start' | 'successful-delivered-no-artifacts';
+export type CheckRunSnapshotReleaseKind =
+  | 'cancelled-before-start'
+  | 'cancelled-before-command'
+  | 'successful-delivered-no-artifacts';
 
 /** A local discard decision pins the failed original; it never substitutes final or return evidence. */
 export type CheckRunFailedSnapshotDiscardDecision = {
@@ -1517,6 +1522,19 @@ export function checkRunSnapshotReleaseKind(record: CheckRunInvocationRecord): C
   )
     return 'cancelled-before-start';
 
+  if (
+    record.phase === 'unknown' &&
+    record.cancelledBeforeCommand &&
+    record.cancellation.requested &&
+    record.physicalCleanup?.reconciliationTransportChildReaped &&
+    !record.transportChild &&
+    !record.native &&
+    !record.final &&
+    record.returns.length === 0 &&
+    record.failure !== null
+  )
+    return 'cancelled-before-command';
+
   const final = record.final;
   const custody = record.finalCustody;
   if (!final || !custody || record.failure !== null || !record.physical) return null;
@@ -1790,7 +1808,15 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
       'final',
       'failure',
     ],
-    ['preparedExecution', 'descriptor', 'preparationIntent', 'snapshotCustody', 'finalCustody', 'physicalCleanup'],
+    [
+      'preparedExecution',
+      'descriptor',
+      'preparationIntent',
+      'snapshotCustody',
+      'finalCustody',
+      'physicalCleanup',
+      'cancelledBeforeCommand',
+    ],
     'invocation record',
   );
   if (item.schema !== 1 || typeof item.invocationId !== 'string' || !UUID.test(item.invocationId))
@@ -1870,6 +1896,8 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
   const finalCustody = item.finalCustody == null ? null : validateFinalCustody(item.finalCustody);
   const physicalCleanup =
     item.physicalCleanup === undefined ? undefined : validatePhysicalCleanup(item.physicalCleanup);
+  if (item.cancelledBeforeCommand !== undefined && item.cancelledBeforeCommand !== true)
+    throw new Error('check-run-settlement: invalid pre-command cancellation observation');
   if (physicalCleanup)
     assertPhysicalCleanupBinding(
       {
@@ -1910,6 +1938,7 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
     finalCustody,
     failure,
     ...(physicalCleanup ? { physicalCleanup } : {}),
+    ...(item.cancelledBeforeCommand ? { cancelledBeforeCommand: true } : {}),
   };
 }
 
@@ -2696,7 +2725,7 @@ export async function cancelCheckRunInvocation(
   if (![1, 2, 15].includes(signal)) throw new Error('check-run-settlement: invalid cancellation signal');
   return mutateRecord(invocationId, options, async (directory, record) => {
     if (record.nonce !== nonce) throw new Error('check-run-settlement: wrong invocation nonce');
-    if (record.final) return record;
+    if (record.final || record.cancelledBeforeCommand) return record;
     const selectedSignal = record.cancellation.signal ?? signal;
     const next = await updateRecord(directory, record, {
       // Keep the terminal native observation's phase so a racing authenticated final can still be admitted.
@@ -3132,12 +3161,29 @@ export async function setCheckRunUnknown(
   invocationId: string,
   nonce: string,
   reason: string,
-  options: CheckRunStateOptions = {},
+  options: CheckRunStateOptions & {
+    /** Supply only after the original controller has returned from its pre-command transport. */
+    preCommandPhysical?: CheckRunPhysicalIdentity;
+  } = {},
 ): Promise<CheckRunInvocationRecord> {
   return mutateRecord(invocationId, options, async (directory, record) => {
     if (record.nonce !== nonce) throw new Error('check-run-settlement: wrong invocation nonce');
     if (record.final && record.final.cleanup.disposition === 'settled') return record;
-    return updateRecord(directory, record, { phase: 'unknown', failure: boundedText(reason, 'failure detail') });
+    const beforeCommand = options.preCommandPhysical;
+    const observedCancellation =
+      beforeCommand &&
+      record.phase === 'cancel-requested' &&
+      record.cancellation.requested &&
+      record.physical?.host === beforeCommand.host &&
+      record.physical.run === beforeCommand.run &&
+      !record.transportChild &&
+      !record.native &&
+      !record.final;
+    return updateRecord(directory, record, {
+      phase: 'unknown',
+      failure: boundedText(reason, 'failure detail'),
+      ...(observedCancellation ? { cancelledBeforeCommand: true } : {}),
+    });
   });
 }
 

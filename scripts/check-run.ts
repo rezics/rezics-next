@@ -883,7 +883,7 @@ function snapshotRemovalHold(record: CheckRunInvocationRecord): { reason: string
         ? 'physical cleanup is recorded but the command result remains unresolved'
         : 'the original physical result or cleanup is unresolved',
       nextObservation: record.physicalCleanup
-        ? 'recover the original native/final result or close its repair disposition'
+        ? 'recover the original result or establish how the original local transport ended'
         : `reconcile exact host ${record.physical.host} run ${record.physical.run} and local transport identity`,
     };
   if (record.final && record.final.native?.exitCode !== 0)
@@ -968,6 +968,19 @@ function assertExactSnapshotWorktree(record: CheckRunInvocationRecord): void {
     throw new CheckRunUnavailable(
       'check-run: exact frozen worktree revision or source identity differs from its record',
     );
+}
+
+async function assertPublishedCancelledSnapshot(record: CheckRunInvocationRecord): Promise<void> {
+  const snapshot = record.snapshot!;
+  const revision = record.binding.sourceRevision;
+  if (
+    git(snapshot.workspace, ['rev-parse', `${revision}^{tree}`]) !== record.binding.indexTree ||
+    git(snapshot.workspace, ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal']) !== '' ||
+    gitResult(snapshot.workspace, ['merge-base', '--is-ancestor', revision, 'refs/remotes/origin/dev']).exitCode !==
+      0 ||
+    (await inputFingerprint(snapshot.workspace, workspaceFiles(snapshot.workspace))) !== record.binding.sourceSha256
+  )
+    throw new CheckRunUnavailable('check-run: cancelled snapshot is not exact source retained in origin/dev history');
 }
 
 /** Retire only the failed original snapshot after the caller explicitly abandons return recovery. */
@@ -1108,10 +1121,14 @@ export async function maintainCheckRunSnapshots(
         ...common,
         disposition: 'ready',
         releaseKind,
-        reason:
-          releaseKind === 'cancelled-before-start'
-            ? 'durable cancellation phase and absent physical identity prove the command never launched'
-            : 'successful final delivery, empty returns, verified remote cleanup, reaped transport, and verified source permit release',
+        reason: {
+          'cancelled-before-start':
+            'durable cancellation phase and absent physical identity prove the command never launched',
+          'cancelled-before-command':
+            'the original controller reported cancellation before command launch and verified remote cleanup is recorded',
+          'successful-delivered-no-artifacts':
+            'successful final delivery, empty returns, verified remote cleanup, reaped transport, and verified source permit release',
+        }[releaseKind],
         nextObservation: 'apply this exact snapshot through the bounded Git worktree cleanup pass',
       });
       continue;
@@ -1151,12 +1168,16 @@ export async function maintainCheckRunSnapshots(
         invocationId,
         record.nonce,
         releaseKind,
-        (current) => {
+        async (current) => {
           const snapshot = current.snapshot;
           const candidateWorkspace = current.candidateWorkspace;
           if (!snapshot || !candidateWorkspace)
             throw new CheckRunUnavailable('check-run: releasable snapshot identity disappeared');
           assertExactSnapshotWorktree(current);
+          if (releaseKind === 'cancelled-before-command') {
+            await assertPublishedCancelledSnapshot(current);
+            assertExactSnapshotWorktree(current);
+          }
           cleanupWorktree(snapshot.workspace, snapshot.scratch);
           if (existsSync(snapshot.workspace) || existsSync(snapshot.scratch))
             throw new CheckRunUnavailable('check-run: maintenance worktree removal was not verified');
@@ -2059,6 +2080,8 @@ async function runCheckWithFinalSettlement(
   let snapshotBound = false;
   let receivedReceipt: RemotePhysicalRunReceipt | undefined;
   let allocatedPhysical: { host: string; run: string } | undefined;
+  let preCommandPhysical: { host: string; run: string } | undefined;
+  let commandTransportSpawned = false;
   let receivedPhysical: { host: string; run: string } | undefined;
   let remoteSettlement: RemoteCheckSettlement | undefined;
   let nativeReceiptPromise: Promise<void> | undefined;
@@ -2233,6 +2256,9 @@ async function runCheckWithFinalSettlement(
         );
         allocatedPhysical = admitted;
       },
+      notStarted: (physical) => {
+        preCommandPhysical = physical;
+      },
       spawnWithCustody: async (physical, spawn) => {
         let child: ReturnType<typeof Bun.spawn> | undefined;
         try {
@@ -2243,6 +2269,7 @@ async function runCheckWithFinalSettlement(
             physical.run,
             () => {
               const spawned = spawn();
+              commandTransportSpawned = true;
               child = spawned;
               return spawned;
             },
@@ -2367,7 +2394,10 @@ async function runCheckWithFinalSettlement(
     }
     const reason = runFailure instanceof Error ? runFailure.message : 'native terminal receipt is unavailable';
     try {
-      await setCheckRunUnknown(registration.invocationId, registration.nonce, reason, stateOptions);
+      await setCheckRunUnknown(registration.invocationId, registration.nonce, reason, {
+        ...stateOptions,
+        ...(!commandTransportSpawned && preCommandPhysical ? { preCommandPhysical } : {}),
+      });
     } catch (error) {
       runFailure ??= error;
     }

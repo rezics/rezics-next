@@ -374,6 +374,57 @@ test('cleanup-only receiving settles the exact original remote run without inven
   expect(reconciliations).toHaveLength(1);
 });
 
+test('the original check controller records cancellation before the allocated command', async () => {
+  const fixture = candidate();
+  let retained: CandidateSnapshot | undefined;
+  let cancel: ((signal: 1 | 2 | 15) => Promise<void>) | undefined;
+  const finals: string[] = [];
+  const stateDirectory = fixture.parent;
+  const physical = { host: 'a', run: 'interrupted-upload' };
+  const descriptorFile = join(stateDirectory, 'prepared.json');
+  const descriptor = await prepareCheckRunInvocation(argsFor(fixture, ['bun', 'test']), descriptorFile, {
+    stateDirectory,
+  });
+  try {
+    const code = await runPreparedCheckRunInvocation(
+      descriptorFile,
+      {
+        stateDirectory,
+        settlementWriter: (line) => finals.push(line),
+        onDurableCancellationReady: (request) => (cancel = request),
+        onRetainSnapshot: (snapshot) => (retained = snapshot),
+        transport: async (options) => {
+          await options.allocated?.(physical);
+          await cancel!(2);
+          await options.notStarted?.(physical, null);
+          throw new Error('original transfer interrupted');
+        },
+      },
+      new AbortController().signal,
+      {
+        ...process.env,
+        REMOTE_CHECK_RECEIPT_FD: '3',
+        REMOTE_CHECK_INVOCATION_ID: descriptor.invocationId,
+        REMOTE_CHECK_RECEIPT_NONCE: descriptor.nonce,
+      },
+    );
+    expect(await getCheckRunStatus(descriptor.invocationId, { stateDirectory })).toMatchObject({
+      cancelledBeforeCommand: true,
+      physical,
+      transportChild: null,
+      cancellation: { requested: true, signal: 2 },
+      failure: 'original transfer interrupted',
+      native: null,
+      final: null,
+      snapshotCustody: 'owned',
+    });
+    expect(code).toBe(75);
+    expect(finals).toEqual([]);
+  } finally {
+    if (retained) removeRetainedSnapshot(fixture, retained);
+  }
+});
+
 function removeRetainedSnapshot(fixture: ReturnType<typeof candidate>, snapshot: CandidateSnapshot): void {
   spawnSync(
     'git',

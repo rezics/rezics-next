@@ -1287,6 +1287,58 @@ function precommandCleanup(): RemoteCheckSettlement {
   };
 }
 
+test('maintenance releases an observed pre-command cancellation only after exact source publication', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'check-run-cancelled-'));
+  fixtures.push(root);
+  const { candidate, sourceRevision } = gitCandidate(root);
+  const stateDirectory = privateDirectory(root, 'state');
+  const options = { stateDirectory, readIoPressure: () => 0 };
+  const frozen = await prepareCandidateSnapshot(candidate, sourceRevision);
+  const snapshot = { ...frozen, sourceSha256: frozen.sourceHash };
+  const registered = await registerCheckRunInvocation(
+    { ...binding(), sourceRevision, indexTree: frozen.indexTree, sourceSha256: frozen.sourceHash },
+    { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
+  );
+  const { invocationId, nonce } = registered;
+  const physical = { host: 'a', run: 'original-run-1' };
+  const failure = 'cancelled while waiting for the allocated command slot';
+  await markCheckRunQueued(invocationId, nonce, options);
+  await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
+  await cancelCheckRunInvocation(invocationId, nonce, 15, options);
+  const original = await setCheckRunUnknown(invocationId, nonce, failure, { ...options, preCommandPhysical: physical });
+  const maintain = () => maintainCheckRunSnapshots({ ...options, apply: true });
+  expect((await maintain()).items[0]).toMatchObject({ disposition: 'retained' });
+  const observed = reconcileCheckRunPhysicalCleanup(physical, original, precommandCleanup(), 'unknown');
+  if (observed.disposition !== 'physical-cleanup') throw new Error('expected the bound cleanup of the fixture');
+  const settled = await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
+  const legacy = { ...settled };
+  delete legacy.cancelledBeforeCommand;
+  expect(checkRunSnapshotReleaseKind(legacy)).toBeNull();
+  expect(await cancelCheckRunInvocation(invocationId, nonce, 2, options)).toEqual(settled);
+  expect((await maintain()).items[0]).toMatchObject({
+    disposition: 'retained',
+    releaseKind: 'cancelled-before-command',
+  });
+  git(candidate, ['update-ref', 'refs/remotes/origin/dev', sourceRevision]);
+  writeFileSync(join(snapshot.workspace, 'source.txt'), 'unpublished work\n');
+  expect((await maintain()).items[0]).toMatchObject({ disposition: 'retained' });
+  git(snapshot.workspace, ['restore', 'source.txt']);
+  expect((await maintain()).items[0]).toMatchObject({
+    disposition: 'removed',
+    releaseKind: 'cancelled-before-command',
+  });
+  expect(existsSync(snapshot.workspace)).toBe(false);
+  expect(await getCheckRunStatus(invocationId, options)).toMatchObject({
+    phase: 'unknown',
+    snapshotCustody: 'removed',
+    cancellation: { requested: true, signal: 15 },
+    failure,
+    native: null,
+    final: null,
+    physicalCleanup: observed.observation,
+  });
+});
+
 test.each(['gone-or-replaced', 'unknown'] as const)(
   'pre-PID slot-take failure retains verified physical cleanup separately from native outcome (original transport: %s)',
   async (transportIdentity) => {
