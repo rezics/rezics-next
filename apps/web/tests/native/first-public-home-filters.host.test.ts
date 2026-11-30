@@ -315,6 +315,7 @@ nativeTest(
 
       const question = filters.getByRole('region', { name: 'Rating question', exact: true });
       await question.getByRole('button', { name: 'Load questions', exact: true }).click();
+      await question.getByRole('button', { name: 'Next questions', exact: true }).waitFor({ state: 'visible' });
       const questionPicker = question.getByRole('combobox', { name: 'Rating question', exact: true });
 
       const expected = { stream: 'home', kind, spaceId, ratingQuestionId: STANDARD_QUESTION_ID, limit: '20' };
