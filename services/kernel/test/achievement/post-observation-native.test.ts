@@ -78,6 +78,17 @@ test('a member shows an approved-post badge until a supporting contribution is w
     const readProfilePublication = createNativeAchievementProfilePublicationReader(content);
     const profile = (read = readProfilePublication) =>
       readAchievementProfile(pool, accountId, { deadline: Date.now() + 30_000, readProfilePublication: read });
+    const profilePath = `/v1/achievements/profile/${accountId}`;
+    const mountedProfile = async () => {
+      const response = await fixture.call('GET', profilePath);
+      expect(response.status, JSON.stringify(response.value)).toBe(200);
+      return response.value;
+    };
+    const notices = async () => {
+      const response = await fixture.call('GET', '/v1/achievements/notices');
+      expect(response.status, JSON.stringify(response.value)).toBe(200);
+      return response.value;
+    };
     const observe = (event: CloudEvent) => observation.run(event, { deadline: Date.now() + 30_000 });
     const member = async () => {
       const response = await fixture.call('GET', '/v1/achievements');
@@ -131,21 +142,24 @@ test('a member shows an approved-post badge until a supporting contribution is w
     });
     expect(earned.rows[0].evidence).toHaveLength(2);
     expect(await profile()).toEqual([]);
+    expect(await mountedProfile()).toEqual([]);
+    expect(await notices()).toEqual([]);
     const stranger = await fixture.call('GET', '/v1/achievements', undefined, { other: true });
     expect(stranger.status).toBe(403);
     expect(JSON.stringify(stranger.value)).not.toContain(reply.id);
 
     // The member opts in through the installed private route. The profile contains only the badge.
-    await fixture.command('/v1/achievements/visibility', { key: version.key, profile: true, inbox: false }, 200);
+    await fixture.command('/v1/achievements/visibility', { key: version.key, profile: true, inbox: true }, 200);
     expect(await readAchievementProfile(pool, accountId)).toEqual([]);
-    expect(await profile()).toEqual([
-      {
-        key: version.key,
-        title: earned.rows[0].title,
-        description: earned.rows[0].description,
-        earnedAt: earned.rows[0].earnedAt,
-      },
-    ]);
+    const badge = {
+      key: version.key,
+      title: earned.rows[0].title,
+      description: earned.rows[0].description,
+      earnedAt: earned.rows[0].earnedAt,
+    };
+    expect(await profile()).toEqual([badge]);
+    expect(await mountedProfile()).toEqual([badge]);
+    expect(await notices()).toEqual([{ ...badge, id: expect.any(String) }]);
     expect(
       await profile((locator, context) => {
         if (locator.eventId === replyEvent.id) throw new Error('Content unavailable');
@@ -153,7 +167,7 @@ test('a member shows an approved-post badge until a supporting contribution is w
       }),
     ).toEqual([]);
     const selected = await member();
-    expect(selected).toEqual({ ...earned, rows: [{ ...earned.rows[0], profile: true }] });
+    expect(selected).toEqual({ ...earned, rows: [{ ...earned.rows[0], profile: true, inbox: true }] });
 
     // Native moderation withdraws one of the two proofs from anonymous readers.
     await fixture.command(`/v1/posts/${reply.id}:takeDown`, { reason: 'Withdraw the supporting publication' }, 200);
@@ -166,6 +180,8 @@ test('a member shows an approved-post badge until a supporting contribution is w
     });
     expect(replyRead.status).toBe(404);
     expect(await profile()).toEqual([]);
+    expect(await mountedProfile()).toEqual([]);
+    expect(await notices()).toEqual([{ ...badge, id: expect.any(String) }]);
 
     // Reopening the original events retains their receipts, award, and member's selection.
     expect(await observe(openingEvent)).toEqual({ kind: 'replayed', result: first });
