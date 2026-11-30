@@ -13,6 +13,7 @@ import {
 } from '../library/collection-source.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import {
+  readCanonicalSourceState,
   seekCanonicalSourceGroup,
   type CanonicalAllowance,
   type CanonicalWork,
@@ -421,8 +422,12 @@ export async function createZoneMembership(
       continue;
     }
     const ref = { route: routeOf(id)!, collectionId: id, deadline: input.deadline };
-    // Preparation has already established the Source frontier. Each prefix seek checks it again before use.
-    const frontier = collections.canonicalFrontier(prepared);
+    const state = await readCanonicalSourceState(deps.pool, {
+      ...ref,
+      allowance: canonicalAllowance(work.allowance()),
+    });
+    work.take(canonicalReceipt(state.work));
+    if (state.state !== 'ready' || state.basis.digest !== prepared.observation.basis.digest) return zoneUnavailable();
     // Opaque evidence lives for this request only and is always checked by its native owner again.
     const witnesses = new Map<string, CollectionSourceEvidence>();
     streams.push({
@@ -430,7 +435,8 @@ export async function createZoneMembership(
       async prefix(after) {
         const seek = await seekCanonicalSourceGroup(deps.pool, {
           ...ref,
-          ...frontier,
+          basis: state.basis,
+          generation: state.generation,
           afterSubjectId: (after?.[0] as string) ?? null,
           allowance: canonicalAllowance(work.allowance()),
         });

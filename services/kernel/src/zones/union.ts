@@ -21,9 +21,6 @@ export type ZoneUnionPosition = {
   discovery?: Discovery;
   exhausted: boolean;
 };
-export type ZoneReplayPosition = Pick<ZoneUnionPosition, 'basis' | 'pending' | 'exhausted'> & {
-  rows: Pick<ZoneCandidate, 'id' | 'source'>[];
-};
 export const initialUnionPosition = (basis: string): ZoneUnionPosition => ({
   basis,
   after: null,
@@ -141,7 +138,7 @@ export async function advanceZoneUnion(
 /** Final use reruns current OR; a saved source ordinal is only a preferred lookup locator.
  * An actual current negative repairs retained rows; unknown never becomes an absent row or stale disclosure.
  */
-export async function revalidateZoneUnion(membership: ZoneMembership, position: ZoneReplayPosition): Promise<boolean> {
+export async function revalidateZoneUnion(membership: ZoneMembership, position: ZoneUnionPosition): Promise<boolean> {
   if (membership.basis !== position.basis) return false;
   for (const [index, row] of position.rows.entries()) {
     const result = await membership.contains(

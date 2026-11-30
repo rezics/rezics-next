@@ -32,7 +32,7 @@ import {
   type ZonePending,
   type ZoneSourceDependencies,
 } from './membership.ts';
-import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion, type ZoneReplayPosition } from './union.ts';
+import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion, type ZoneUnionPosition } from './union.ts';
 import { zonePageWork, type ZonePagePosition } from './page-work.ts';
 
 /** Match `readPage`'s search canonical form so Zone-restricted results cannot leak into a global TypeList dispatch. */
@@ -61,20 +61,13 @@ async function zoneTypeListMembership(
       ? { id: descriptor.source.id }
       : await createBuiltinRuntime({ pool: dependencies.pool }).resolve(input.actor, descriptor.source, input.deadline);
   if (!source) return { status: 404, body: { code: 'not_found' } };
-  // The sole mounted Collection is already the whole union. Authorize and check it once per phase.
-  const sameSource =
-    base.sources.scopes.length === 0 &&
-    base.sources.mounts.length === 1 &&
-    base.sources.mounts[0] === source.id &&
-    !descriptor.filter;
-  const union = sameSource ? undefined : await createZoneMembership(dependencies, base);
+  const union = await createZoneMembership(dependencies, base);
   const sourceMembership = await createZoneMembership(dependencies, {
     ...base,
     sources: { ...input.sources, scopes: [], mounts: [source.id] },
     pageSize: descriptor.limit,
     ...(descriptor.filter ? { filter: parseFilter(JSON.parse(descriptor.filter) as FilterDocument) } : {}),
   });
-  if (!union) return sourceMembership;
   const streams = sourceMembership.streams.map((stream) => ({
     ...stream,
     async member(id: string, pending?: ZonePending) {
@@ -205,16 +198,11 @@ async function composeZonePage(
   const components: SessionComponent[] = [];
   let direct: ZoneMembership | undefined;
   let directPending: ZonePending | undefined;
-  const retainCompleted =
-    route !== null &&
-    plan !== null &&
-    Object.values(plan.reads).filter((read) => read.kind === 'search' || read.kind === 'members').length === 1;
   const preparation = await zonePageWork(dependencies, {
     id: input.id,
     actor: input.actor,
     body: input.body,
     work,
-    retainCompleted,
     basis: zoneDigest({ sources: selected.sources, profile: active.digest }),
     ...(new URL(input.request.url).searchParams.get('cursor')
       ? { cursor: new URL(input.request.url).searchParams.get('cursor')! }
@@ -283,7 +271,7 @@ async function composeZonePage(
   const prepared: {
     key: string;
     membership: ZoneMembership;
-    position: ZoneReplayPosition;
+    position: ZoneUnionPosition;
     kind: 'search' | 'members';
   }[] = [];
   for (const [key, descriptor] of Object.entries(plan.reads)) {
@@ -299,17 +287,10 @@ async function composeZonePage(
       descriptor,
     });
     if ('status' in preparedMembership) {
-      if (preparation.replay) return zoneUnavailable();
       observed.set(zoneObservedReadKey(descriptor, languages), preparedMembership);
       continue;
     }
     const membership = preparedMembership;
-    if (preparation.replay) {
-      const replay = preparation.replay;
-      if (replay.key !== key || replay.position.basis !== membership.basis) return zoneUnavailable();
-      prepared.push({ key, membership, position: replay.position, kind: descriptor.kind });
-      continue;
-    }
     const saved = position.reads[key];
     const before = saved?.basis === membership.basis ? saved : initialUnionPosition(membership.basis);
     const step = await advanceZoneUnion(
@@ -341,12 +322,12 @@ async function composeZonePage(
   for (const read of prepared) {
     const descriptor = plan.reads[read.key]!;
     if (read.position.rows.some((row) => !summaries.get(row.id))) {
-      if (preparation.replay) return zoneUnavailable();
       // A retained locator can cease to be readable. Only the native current verdict can repair it;
       // missing summary evidence itself says nothing about membership or exhaustion.
       work.select(read.key, descriptor.kind === 'search' ? descriptor.body.sort : 'id', readCost(descriptor));
       const prior = zoneDigest(read.position);
       if (!(await revalidateZoneUnion(read.membership, read.position)) && zoneDigest(read.position) !== prior) {
+        position.reads[read.key] = read.position;
         return {
           status: 202,
           value: { next: await preparation.progress(position) },
@@ -435,7 +416,8 @@ async function composeZonePage(
     work.select(read.key, descriptor.kind === 'search' ? descriptor.body.sort : 'id', readCost(descriptor));
     const prior = zoneDigest(read.position);
     if (!(await revalidateZoneUnion(read.membership, read.position))) {
-      if (preparation.replay || zoneDigest(read.position) === prior) return zoneUnavailable();
+      if (zoneDigest(read.position) === prior) return zoneUnavailable();
+      position.reads[read.key] = read.position;
       return {
         status: 202,
         value: { next: await preparation.progress(position) },
@@ -444,22 +426,13 @@ async function composeZonePage(
       };
     }
   }
-  const following =
-    !preparation.replay && prepared.some((read) => !read.position.exhausted) ? structuredClone(position) : undefined;
-  if (following) {
-    for (const read of prepared)
-      if (!read.position.exhausted) {
-        const cursor = following.reads[read.key]!;
-        cursor.rows = [];
-      }
-  }
-  requireAccessDeadline(input.deadline);
   let continuation: string | null = null;
-  const [completed] = prepared;
-  if (retainCompleted && completed)
-    continuation = await preparation.complete(completed.key, completed.position, following);
-  else if (following) continuation = await preparation.progress(following);
-  else await preparation.finish();
+  if (prepared.some((read) => !read.position.exhausted)) {
+    const following = structuredClone(position);
+    for (const read of prepared)
+      if (!read.position.exhausted) following.reads[read.key] = { ...read.position, rows: [], exhausted: false };
+    continuation = await preparation.progress(following);
+  }
   for (const read of prepared) {
     const result = page.results[read.key];
     if (result?.status === 200 && result.body && typeof result.body === 'object')
@@ -469,6 +442,7 @@ async function composeZonePage(
       };
   }
   requireAccessDeadline(input.deadline);
+  if (prepared.every((read) => read.position.exhausted)) await preparation.finish();
   const value: ZonePageResponse = {
     profile: active.digest,
     template,
