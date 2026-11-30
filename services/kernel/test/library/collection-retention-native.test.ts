@@ -14,6 +14,9 @@ import { recordPublicCollectionReduction } from '../../src/library/collections.t
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import erasureProbe from '../../src/library/erasure-probe.sql';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { libraryWorkModule } from '../../src/library/work-module.ts';
+import { createWorkClient } from '../../src/work/client.ts';
+import { composeWork } from '../../src/work/registry.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 
 let f: NativeProfileFixture;
@@ -75,6 +78,46 @@ async function snapshot(id: string) {
     ])
   ).rows;
 }
+
+test('a native retention segment advances past held custody in its own partition', async () => {
+  const held = await make('public');
+  const eligible = await make();
+  await remove(held.id, held.revision);
+  now += 1000;
+  await remove(eligible.id, eligible.revision);
+  now += 720 * 3600 * 1000 + 1000;
+  const first = await locator(held.id);
+  const retained = await snapshot(held.id);
+  const databaseUrl = f.pool.options.connectionString!;
+  const client = await createWorkClient(databaseUrl, f.pool);
+  const worker = await composeWork([libraryWorkModule], {
+    pool: f.pool,
+    client,
+    databaseUrl,
+    clock,
+    env: f.workerEnv,
+  });
+  try {
+    await worker.launch();
+    const root = entryKey();
+    const segment = await client.enqueue(
+      { workflowName: 'library.collectionRetention.segment', queueName: 'maintenance', workflowID: root },
+      {
+        root,
+        sequence: 0,
+        cutoff: clock().toISOString(),
+        cursor: { partition: partitionOf(first.route), after: null },
+        current: first,
+      },
+    );
+    await segment.getResult({ pollingIntervalMs: 20 });
+    expect(await snapshot(held.id)).toEqual(retained);
+    expect(await snapshot(eligible.id)).toEqual([]);
+  } finally {
+    await worker.shutdown();
+    await client.close();
+  }
+}, 120_000);
 
 test('exact Undo does not revive an independently deleted duplicate; D1 cannot restore or purge D3', async () => {
   const collection = await make(),
