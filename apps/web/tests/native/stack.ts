@@ -39,6 +39,7 @@ import type { DefaultDiscoverySearch } from '../../../../services/kernel/src/sea
 import { systemClock } from '../../../../services/kernel/src/clock.ts';
 import type { ReyloAnalysisPreparation } from '../../../../services/kernel/scripts/reylo-cache.ts';
 import type { NativeArchivePreview, NativeArchiveStatus } from '../../src/library/archive-entry-recovery/native.ts';
+import type { NativeOfflineBookOfferConfig } from '../../src/books/reader/offline-offer.server.ts';
 import { libraryEntryStateWrite } from '../../src/library/shelf-params.ts';
 import { observeArchiveProgressResponse, type ArchiveProgressResponse } from './archive-progress-observation.ts';
 import { archiveLabelIdentity, type ArchiveLabelIdentity } from './archive-label-observation.ts';
@@ -131,7 +132,7 @@ export type NativeWebServices = Pick<NativeWebStack, 'authPersona' | 'databaseUr
 type NativeWebRestart = {
   publicOrigin: string;
   authIssuer?: string;
-  nativeOfflineBookOffer?: { href: string; authorId: string };
+  nativeOfflineBookOffer?: NativeOfflineBookOfferConfig;
 };
 
 export type NativeWebStackOptions = {

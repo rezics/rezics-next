@@ -29,6 +29,12 @@ locale. The Web app loads current data and permissions. The desktop workspace fi
 coordinates and the maximized state. Auth credentials and page contents stay in their existing
 Web and Auth paths. If a monitor moves or disconnects, Desktop fits the window on an available display.
 
+Use **File → Pin Current Subject** from a public Subject overview. **File → Pinned Subjects** opens or removes
+up to five pins, each identified by its exact Subject ID and language. Desktop saves those two fields locally
+and checks the current anonymous Web classification before saving or reopening a pin. Opening delegates the
+localized Subject route to Web. Confirmed withdrawal retires the pin. A temporary check failure leaves it
+available for another attempt.
+
 ## Build and check
 
 Install the repository's pinned dependencies, then run:
@@ -74,5 +80,7 @@ the exact Web or Auth origin. The Web view admits a new window only for a first-
 and applies the same sandbox and navigation policy to that window. Both renderers deny embedded
 webviews and permission requests. External browser and file-open handoffs originate from native
 menu actions. The native Save dialog chooses destinations for admitted Web exports.
+Native pin commands start from the application menu and use a credential-free Web `HEAD` request.
+A pinned navigation allows canonical slug redirects for the exact Subject and language.
 [Electron security guidance](https://www.electronjs.org/docs/latest/tutorial/security) ·
 [Electron deep links](https://www.electronjs.org/docs/latest/tutorial/launch-app-from-url-in-another-app)
