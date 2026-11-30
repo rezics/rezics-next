@@ -291,6 +291,18 @@ node scripts/performance/search-worker-receipts.mjs <receipt.json> \
 
 For the finite-drain receipt, select `installed-book-observations` and `finite-drain-subject-schedule`.
 
+The installed paced-write case keeps the worker running. It warms up two fixed Book slots, then offers twelve
+ordinary writes at planned 100 ms offsets with at most four requests outstanding. The ledger retains actual
+send and completion offsets, request failures, and offers skipped at the limit. The plan itself supplies no
+service rate. Select `installed-book-observations` and `paced-subject-schedule` to inspect its receipt.
+
+Paced cuts bracket the native and engine read with the entire planned receipt roster. A change in that vector
+leaves the cut unavailable. The terminal roster provides the identity of a Book that was unborn in an earlier
+cut. It supplies no earlier birth, visibility, checkpoint, or owner evidence. The reader emits comparable
+frontier counts only for complete fixed-roster cuts, while the raw receipt preserves missing cuts and
+unresolved slots. The worker-clock enclosure still requires same-worker samples outside the cut brackets.
+`paced-writes` omits rates.
+
 To evaluate a worker change, first restore the same verified publication under the serving routing authority.
 Compare ordinary and ordinary-plus-rebuild windows on that input, then compare candidate and unchanged control
 within each mode. Keep foreground dispatch, ordinary workers, offered mix and durability fixed. Measure live

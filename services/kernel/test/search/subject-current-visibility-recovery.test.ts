@@ -20,6 +20,8 @@ import { createDriverClient, type DriverClient } from './support/driver-client.t
 import { searchProxy } from './support/outcome-proxy.ts';
 import type { ReleasedTransportBarrier } from './support/released-discovery-runtime.ts';
 import { captureSubjectCohortCut } from './support/subject-cohort-capture.ts';
+import { capturePlannedSubjectCohortCut, finalizePlannedSubjectCohort } from './support/subject-planned-cohort.ts';
+import { offerSubjectPublications } from './support/subject-publication-offers.ts';
 import { retainSubjectPublicationReceipt } from './support/subject-publication-receipt.ts';
 import { observeIndependentSubjectGrant } from './support/subject-schedule-capture.ts';
 
@@ -34,7 +36,7 @@ type CheckpointLineage = {
 type CheckpointObservation = CheckpointLineage & { point: Point; startedAtMs: number };
 type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
 type SearchProxyBarrier = ReturnType<Awaited<ReturnType<typeof searchProxy>>['barrier']>;
-type PublicationCase = 'lost bulk ACK' | 'claimed retry' | 'unclaimed rejection' | 'finite drain';
+type PublicationCase = 'lost bulk ACK' | 'claimed retry' | 'unclaimed rejection' | 'finite drain' | 'paced writes';
 type Writer = {
   incarnation: string;
   owner_epoch: number;
@@ -264,6 +266,12 @@ test(
   360_000,
 );
 
+test(
+  'installed Subject observes native admissions across paced ordinary Book writes',
+  () => verifyInstalledSubjectPublication('paced writes'),
+  360_000,
+);
+
 async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
   const fixtureStartedAtMs = performance.now();
   const endpoint = process.env.OPENSEARCH_URL;
@@ -426,6 +434,20 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       ]);
       return settlementEvidence(book, row!, hits[0]!._version);
     };
+    const inspectSchedule = async () => {
+      const sent = performance.now();
+      const observation = await managed.inspect();
+      const returned = performance.now();
+      const worker = observation.resources.filter((item) => item.kind === 'worker_process').at(-1);
+      const snapshot = observation.workerStats?.subjectSchedule;
+      if (!worker || worker.pid !== pid || !snapshot)
+        throw new Error('The Subject publication lost its worker observation');
+      expect(snapshot.events.every((event) => event.atMs <= snapshot.sampledAtMs)).toBe(true);
+      return {
+        snapshot,
+        sample: { pid: worker.pid, sampledAtMs: snapshot.sampledAtMs, fixtureBracketMs: [sent, returned] as const },
+      };
+    };
 
     if (scenario === 'finite drain') {
       const plan = Object.freeze(Array.from({ length: 8 }, planBook));
@@ -475,20 +497,6 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
         index,
       };
       const readCut = () => captureSubjectCohortCut(native, search, scope, origins);
-      const inspectSchedule = async () => {
-        const sent = performance.now();
-        const observation = await managed.inspect();
-        const returned = performance.now();
-        const worker = observation.resources.filter((item) => item.kind === 'worker_process').at(-1);
-        const snapshot = observation.workerStats?.subjectSchedule;
-        if (!worker || worker.pid !== pid || !snapshot)
-          throw new Error('The finite Subject drain lost its worker observation');
-        expect(snapshot.events.every((event) => event.atMs <= snapshot.sampledAtMs)).toBe(true);
-        return {
-          snapshot,
-          sample: { pid: worker.pid, sampledAtMs: snapshot.sampledAtMs, fixtureBracketMs: [sent, returned] as const },
-        };
-      };
       const earlierWorker = await inspectSchedule();
       const first = await readCut();
       if (!first) throw new Error('The paused Subject cohort cut was unavailable');
@@ -609,6 +617,131 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
           },
         },
       });
+      return;
+    }
+
+    if (scenario === 'paced writes') {
+      const plan = Object.freeze(Array.from({ length: 14 }, planBook));
+      const warmupPlan = plan.slice(0, 2);
+      const offers = Object.freeze(
+        plan.slice(warmupPlan.length).map((slot, offset) => Object.freeze({ ...slot, offsetMs: offset * 100 })),
+      );
+      const readRoster = () => managed.subjectPublicationRoster(plan, bundledDigest);
+      const initial = await readRoster();
+      expect(initial).toEqual(plan.map((slot) => ({ ...slot, birth: null })));
+      const warmup: { key: string; book: Awaited<ReturnType<typeof publishBook>> }[] = [];
+      for (const slot of warmupPlan) warmup.push({ key: slot.key, book: await publishBook(driver, slot) });
+      const scope = {
+        runId: database.name,
+        workload: 'installed-subject-twelve-paced-book-writes',
+        release: bundledDigest,
+        consumer,
+        incarnation,
+        index,
+      };
+      const readCut = () =>
+        capturePlannedSubjectCohortCut(readRoster, (known) => captureSubjectCohortCut(native, search, scope, known));
+      const earlierWorker = await inspectSchedule();
+      const opening = await eventually(
+        Date.now() + 60_000,
+        'The opening Subject workload cut was unavailable',
+        readCut,
+        (cut) => cut !== undefined,
+      );
+      if (!opening) throw new Error('The opening Subject workload cut was unavailable');
+      expect(opening.roster.map(({ birth }) => birth?.id ?? null)).toEqual(
+        plan.map((_, offset) => warmup[offset]?.book.id ?? null),
+      );
+
+      const started = Date.now();
+      const originMs = performance.now();
+      const maxOutstanding = 4;
+      const sampleDuringOffers = async () => {
+        const samples = [];
+        for (const offsetMs of [400, 800]) {
+          const delayMs = originMs + offsetMs - performance.now();
+          if (delayMs > 0) await Bun.sleep(delayMs);
+          const startedAtMs = performance.now();
+          const cut = (await readCut()) ?? null;
+          samples.push({ offsetMs, observationBracketMs: [startedAtMs, performance.now()] as const, cut });
+        }
+        return samples;
+      };
+      const [offerRun, observations] = await Promise.allSettled([
+        offerSubjectPublications(offers, (planned) => publishBook(driver, planned), { originMs, maxOutstanding }),
+        sampleDuringOffers(),
+      ]);
+      if (offerRun.status === 'rejected') throw offerRun.reason;
+      if (observations.status === 'rejected') throw observations.reason;
+      const ledger = offerRun.value;
+      const acknowledged = new Map(warmup.map(({ key, book }) => [key, book]));
+      for (const entry of ledger) {
+        if (entry.status === 'completed') acknowledged.set(entry.planned.key, entry.book);
+      }
+      const terminal = await eventually(
+        Date.now() + 60_000,
+        'The paced Subject workload did not settle and checkpoint its admitted Books',
+        readCut,
+        (cut) =>
+          cut !== undefined &&
+          cut.roster.every(({ key, birth }) => {
+            const book = acknowledged.get(key);
+            return !book || (birth?.id === book.id && birth.home === book.home);
+          }) &&
+          cut.books.every(({ settlement, checkpoint }) => settlement !== null && checkpoint !== null),
+      );
+      if (!terminal) throw new Error('The terminal Subject workload cut was unavailable');
+      const laterWorker = await inspectSchedule();
+      const sample = terminal.roster.slice(warmupPlan.length).find(({ birth }) => birth !== null);
+      let publicVisibility: { id: string; atMs: number } | undefined;
+      if (sample?.birth) {
+        const { id } = sample.birth;
+        await publiclyVisible(driver, { id, title: sample.title, started }, Date.now() + 15_000);
+        publicVisibility = { id, atMs: performance.now() };
+      }
+      expect((await driver.request('anonymous', 'GET', '/v1/definitions/active')).body).toEqual(release.body);
+      expect((await subjectGenerations(search, prefix)).active).toBe(generation);
+      expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);
+
+      const samples = observations.value;
+      const observedCuts = [opening, ...samples.flatMap(({ cut }) => (cut ? [cut] : [])), terminal];
+      const cuts = finalizePlannedSubjectCohort(observedCuts);
+      await retainSubjectPublicationReceipt({
+        version: 1,
+        fixture: 'installed-subject-paced-writes',
+        release: release.body,
+        generation,
+        'installed-book-observations': {
+          clock: 'fixture-monotonic',
+          admission: { originMs, maxOutstanding, initial, warmup, ledger },
+          plannedCohortCuts: { opening, samples, terminal },
+          publicVisibility,
+          ordinarySubjectCohort: cuts
+            ? {
+                mode: 'paced-writes',
+                cuts,
+                workerSamples: { before: earlierWorker.sample, after: laterWorker.sample },
+              }
+            : null,
+        },
+        'paced-subject-schedule': {
+          clock: 'worker-monotonic',
+          workerPid: laterWorker.sample.pid,
+          dropped: { before: earlierWorker.snapshot.dropped, after: laterWorker.snapshot.dropped },
+          ordinarySubjectQueue: {
+            consumer,
+            incarnation,
+            intervalMs: [earlierWorker.sample.sampledAtMs, laterWorker.sample.sampledAtMs],
+            books: [],
+            scheduleObservations: laterWorker.snapshot.events,
+          },
+        },
+      });
+      if (!publicVisibility) throw new Error('The paced Subject workload admitted no new Book');
+      for (const entry of ledger) {
+        if (entry.status === 'skipped')
+          expect(terminal.roster.find(({ key }) => key === entry.planned.key)?.birth).toBeNull();
+      }
       return;
     }
 

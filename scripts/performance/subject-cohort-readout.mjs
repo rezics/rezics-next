@@ -130,7 +130,11 @@ function encloseWithWorkerSamples(samples, startsAtMs, endsAtMs) {
 /** Compare complete cumulative Book cuts on one clock and one physical Subject incarnation. */
 export function summarizeSubjectCohort(capture) {
   const { mode, cuts } = capture ?? {};
-  if (!['fault-injection', 'finite-drain', 'steady-window'].includes(mode) || !Array.isArray(cuts) || cuts.length < 2)
+  if (
+    !['fault-injection', 'finite-drain', 'paced-writes', 'steady-window'].includes(mode) ||
+    !Array.isArray(cuts) ||
+    cuts.length < 2
+  )
     return null;
   const scope = Object.fromEntries(scopeFields.map((field) => [field, cuts[0]?.[field]]));
   if (!scopeFields.every((field) => isIdentity(scope[field]))) return null;
@@ -180,23 +184,23 @@ export function summarizeSubjectCohort(capture) {
     windows.push(window);
     previous = next;
   }
-  if (mode === 'finite-drain') {
-    if (
-      previous.readBracketMs[0] < capture.resumeBracketMs[1] ||
-      [...previous.books.values()].some(({ settlement, checkpoint }) => settlement === null || checkpoint === null)
-    )
-      return null;
-    return {
-      mode,
-      scope,
-      windows,
-      resumeBracketMs: capture.resumeBracketMs,
+  if (
+    mode === 'finite-drain' &&
+    (previous.readBracketMs[0] < capture.resumeBracketMs[1] ||
+      [...previous.books.values()].some(({ settlement, checkpoint }) => settlement === null || checkpoint === null))
+  )
+    return null;
+  return {
+    mode,
+    scope,
+    windows,
+    ...(mode === 'finite-drain' && { resumeBracketMs: capture.resumeBracketMs }),
+    ...((mode === 'finite-drain' || mode === 'paced-writes') && {
       workerClockEnclosure: encloseWithWorkerSamples(
         capture.workerSamples,
         first.readBracketMs[0],
         previous.readBracketMs[1],
       ),
-    };
-  }
-  return { mode, scope, windows };
+    }),
+  };
 }

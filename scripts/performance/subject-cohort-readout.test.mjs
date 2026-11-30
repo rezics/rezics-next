@@ -206,6 +206,24 @@ test('a missing or incomparable worker clock does not supply a drain enclosure',
   }
 });
 
+test('paced writes report observed births and frontiers without treating the offer plan as a rate', () => {
+  const capture = sample('paced-writes');
+  capture.workerSamples = {
+    before: { pid: 12, sampledAtMs: 1120, fixtureBracketMs: [92, 99] },
+    after: { pid: 12, sampledAtMs: 1400, fixtureBracketMs: [321, 327] },
+  };
+  const { ordinarySubjectCohort: cohort } = summarizeSearchWorkerWindow({ ordinarySubjectCohort: capture });
+  assert.deepEqual(cohort.workerClockEnclosure, { pid: 12, intervalMs: [1120, 1400] });
+  assert.deepEqual(
+    cohort.windows.map(({ deltas }) => deltas),
+    [
+      { births: 1, settlements: 1, checkpoints: 1 },
+      { births: 0, settlements: 1, checkpoints: 1 },
+    ],
+  );
+  assert.ok(cohort.windows.every((window) => !Object.hasOwn(window, 'rateBoundsPerSecond')));
+});
+
 test('outstanding checkpoint work counts persistent Books and their distinct homes over the inner interval', () => {
   const a = book('a', 7, '10');
   const b = book('b', 7, '11');
