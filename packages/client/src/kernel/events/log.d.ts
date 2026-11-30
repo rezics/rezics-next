@@ -62,6 +62,20 @@ export type ProjectionProgress = {
     blocked?: ReturnType<typeof logPoint>;
     reason?: StopReason;
 };
+/** Observe the normal projection path without selecting the diagnostic read path. */
+export type ProjectionTrace = {
+    phase: 'read' | 'read_busy' | 'apply' | 'apply_complete' | 'checkpoint' | 'checkpoint_busy' | 'checkpoint_advanced';
+} | {
+    phase: 'read_complete';
+    checkpointBefore: string;
+    checkpointEpoch: number | null;
+    firstValidated: string | null;
+    validatedThrough: string;
+    validatedEpoch: number | null;
+    envelopes: number;
+    fastCheckpointCommitted: boolean;
+    reason?: StopReason;
+};
 export type ProjectionSuffix = {
     partition: number;
     epoch: number;
@@ -87,6 +101,7 @@ export declare function projectBatch(pool: Pool, options: {
     apply: (envelopes: readonly Envelope[]) => Promise<void>;
     envelopes?: number;
     observe?: (progress: ProjectionProgress) => void;
+    trace?: (progress: ProjectionTrace) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
 }): Promise<BatchResult>;

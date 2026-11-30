@@ -1,13 +1,19 @@
 import type { Pool } from 'pg';
 import { Type, type Static } from 'typebox';
 import { AccessUnavailableError, CommandUnavailableError } from '../access/unavailable.ts';
+import { MAX_COMMAND_EVENTS } from '../command/command.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { WriteState } from '../partition/partition.ts';
 import type { AccessClient } from '../request/access.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import { isCommunityUuid } from './contract/index.ts';
 import { deadlineClient } from './domain-ports.ts';
-import { projectPublicationSubjectCandidate } from './publication-subject-candidate.ts';
+import {
+  projectPublicationSubjectCandidate,
+  PUBLICATION_SUBJECT_DECISION_TYPES,
+  readPublicationSubjectDecision,
+} from './publication-subject-candidate.ts';
+import { publicationReplayEvents, type PublicationReplayRow } from './publication-subject-replay-window.ts';
 
 const pageSize = 20;
 const keySchema = Type.Object({
@@ -44,6 +50,7 @@ async function readHome(client: AccessClient, partition: number): Promise<Home> 
 
 function requireOriginalHome(original: Home, current: Home) {
   if (
+    original.partition !== current.partition ||
     original.epoch !== current.epoch ||
     original.node !== current.node ||
     original.generation !== current.generation ||
@@ -106,4 +113,49 @@ export async function repairPublicationSubjectPage(pool: Pool, cursor: Cursor, d
     examined: selected.length,
     next: rows.length > pageSize ? { ...cursor, after: selected.at(-1)! } : null,
   };
+}
+
+/** Replay one bounded window between the saved pre-walk and post-walk source observations.
+ * The caller persists the returned frontier after every selected Work key has committed.
+ */
+export async function replayPublicationSubjectRepairWindow(
+  pool: Pool,
+  input: Readonly<{ start: Home; end: Home; after: bigint }>,
+  deadline: number,
+) {
+  const { start, end, after } = input;
+  const { partition, epoch } = start;
+  requireOriginalHome(start, end);
+  if (after < BigInt(start.position) || after > BigInt(end.position))
+    throw new RangeError('Invalid publication replay frontier');
+  const endPosition = BigInt(end.position);
+  const through = after + 8n < endPosition ? after + 8n : endPosition;
+  const events = await withBoundedReadOnlyTransaction(pool, deadline, async (connection) => {
+    const client = deadlineClient(connection, deadline);
+    requireOriginalHome(end, await readHome(client, partition));
+    if (through === after) return [];
+    const { rows } = await client.query<PublicationReplayRow>(
+      `SELECT position::text, epoch, event_seq, event_count, id, type, subject,
+              to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time,
+              type=ANY($4::text[]) AS relevant,
+              CASE WHEN type=ANY($4::text[]) AND payload_state='present'
+                     AND pg_column_compression(data) IS NULL AND pg_column_size(data)<=4096
+                   THEN data END AS data
+       FROM core.outbox WHERE partition_no=$1 AND position>$2::bigint AND position<=$3::bigint
+       ORDER BY core.outbox.position,event_seq LIMIT $5`,
+      [partition, after.toString(), through.toString(), PUBLICATION_SUBJECT_DECISION_TYPES, 8 * MAX_COMMAND_EVENTS + 1],
+    );
+    return publicationReplayEvents(rows, { partition, epoch, after, through, maxEvents: MAX_COMMAND_EVENTS });
+  });
+  if (events === null) throw new AccessUnavailableError('contention');
+
+  for (const event of events) {
+    const { realmId, subjectId } = await readPublicationSubjectDecision(pool, event, deadline);
+    await projectPublicationSubjectCandidate(pool, subjectId, realmId, deadline);
+  }
+  const current = await withBoundedReadOnlyTransaction(pool, deadline, (connection) =>
+    readHome(deadlineClient(connection, deadline), partition),
+  );
+  requireOriginalHome(end, current);
+  return { through, drained: through === endPosition };
 }

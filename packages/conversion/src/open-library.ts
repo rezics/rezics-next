@@ -309,6 +309,13 @@ function publicationDate(value: string): Time | undefined {
   if (parsed.kind === 'invalid_calendar') invalid('/publish_date', 'invalid_publication_date');
   return parsed.kind === 'date' ? parsed.value : undefined;
 }
+
+/** Use the same admitted dates as the catalogue statement when reviewing an Edition. */
+export function openLibraryPublicationYear(value: string): string | null {
+  const parsed = parsePublicationDate(value);
+  return parsed.kind === 'date' ? parsed.value.time.slice(1, 5) : null;
+}
+
 function isbn13(value: string, ten: boolean, pointer: string): string {
   const digits = value.replace(/[ -]/gu, '').toUpperCase();
   if (ten) {

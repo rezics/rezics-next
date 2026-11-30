@@ -102,6 +102,22 @@ export async function retireAchievementDefinition(
   );
 }
 
+export async function compareAchievementDefinitions(
+  pool: Pool,
+  { key, fromVersion, toVersion }: { key: string; fromVersion: number; toVersion: number },
+  deadline?: number,
+) {
+  return readAchievementSnapshot(
+    pool,
+    async (client) => {
+      const from = await definitionRead.run(client, { key, version: fromVersion });
+      const to = await definitionRead.run(client, { key, version: toVersion });
+      return from && to ? { from, to } : null;
+    },
+    deadline,
+  );
+}
+
 export async function previewAchievementDefinition(
   pool: Pool,
   { accountId, ...version }: AchievementUnlock & { accountId: string },

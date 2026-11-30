@@ -1,6 +1,6 @@
 import { type KnowledgeProvenance } from './knowledge-portable.ts';
 import type { ReadContext } from './model.ts';
-import { type KnowledgeOutlinePageInput, type KnowledgeOwnedNotebookPageInput, type KnowledgePageInput, type KnowledgeStructureHistoryInput, type KnowledgeStructureChangeAction, type KnowledgeStructureChangeKind, type KnowledgeDependencies } from './knowledge-model.ts';
+import { type KnowledgeOutlinePageInput, type KnowledgeOwnedNotebookPageInput, type KnowledgePageInput, type KnowledgeReadContext, type KnowledgeStructureHistoryInput, type KnowledgeStructureChangeAction, type KnowledgeStructureChangeKind, type KnowledgeDependencies } from './knowledge-model.ts';
 /** A public read selects the live pointer or an exact revision retained in the current publication generation.
  * Search may be behind or paused; its candidate is never authority to return an unselected revision. */
 export declare function readKnowledgePublicDocument(deps: KnowledgeDependencies, documentId: string, selection: Readonly<{
@@ -82,6 +82,12 @@ export declare function readKnowledgePrivateDocument(deps: KnowledgeDependencies
             provenance: KnowledgeProvenance | null;
             notebookId: string;
             publicationId: string | null;
+            placement: {
+                placementId: string;
+                structureRevisionId: string;
+                notebookSubjectId: string;
+                notebookTitle: string;
+            };
         };
     };
     anchors: Readonly<{
@@ -101,6 +107,20 @@ export declare function readKnowledgeOwnedNotebooks(deps: KnowledgeDependencies,
             createdAt: string;
         }[];
         next: string | null;
+    };
+    anchors: Readonly<{
+        partition: import("../partition/partition.ts").Partition;
+        epoch: number;
+        position: bigint;
+    }>[];
+}>;
+/** Reads an exact owned notebook and its current title revision with one primary-key lookup. */
+export declare function readKnowledgeNotebookMetadata(deps: KnowledgeDependencies, accountId: string, notebookId: string, context: KnowledgeReadContext): Promise<{
+    value: {
+        notebookId: string;
+        title: string;
+        subjectId: string;
+        metadataRevisionId: string;
     };
     anchors: Readonly<{
         partition: import("../partition/partition.ts").Partition;

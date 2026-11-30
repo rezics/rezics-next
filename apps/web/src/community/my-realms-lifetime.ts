@@ -986,5 +986,5 @@ export function useMyRealmsInventoryVisit() {
 }
 
 export function retireMyRealmsNavigation(client: QueryClient) {
-  sourceFor(client).clearNavigation();
+  sessions.get(client)?.clearNavigation();
 }

@@ -94,6 +94,14 @@ ordered and noted. Dynamic membership derives unique subjects from native facts 
 output. Canonical browsing may combine matching originals into one card but never rewrites curated occurrences.
 Presentation kind and client layout do not change membership or authorization.
 
+The owned private curated list editor previews up to ten pasted REZICS Edition links in input order. It reports
+invalid links and redirects and offers only exact canonical Editions for selection. A repeated link remains a
+separate selectable occurrence. The existing single-member append accepts a quoted Collection revision in
+`If-Match` for this flow. A fresh conditional add requires the same current private curated destination, its
+current curator and an exact Subject identity. The receipt returns the resulting revision in
+`Library-Collection-Revision`. The next selected append uses that revision. An uncertain append replays its
+original key, credentials and operands before any later selection proceeds.
+
 Decision: the owner presentation preview follows the current draft occurrence order and removals, using the same
 released member presentation and explicit cover-ratio fallback as the reader. Cover selection remains independent;
 removing its preview occurrence does not clear a configured cover or turn mixed presentation into a Type override.
@@ -378,6 +386,10 @@ The mounted [personal VNDB upload](library-import-vndb.md) supports private prev
 review and confirmed entry-state apply through existing native commands. Scores, dates, progress, notes and unmapped
 fields remain visible private evidence; broader personal-list migration remains second scope. Upload/review records
 are bounded Library-owned data included in terminal erasure; cancellation never reverses acknowledged native facts.
+
+Personal VNDB, AniList, Bangumi and MyAnimeList uploads share one native file picker and drop area. A drop selects
+one file that matches the form's file types. Rejected drops explain the problem and preserve the current selection.
+The provider form reads the selected file when the user submits it and applies its own review and admission rules.
 
 For one account and stored subject there is at most one explicit exclusive entry state, independent labels, progress
 sessions and copies (holdings). These are separate private native facts; ratings remain with ratings. Profiles in
@@ -887,6 +899,12 @@ specification adapters, not a delivered preparation backend. Native and browser 
 integration obligations; focused tests and typing do not establish whole-feature completion.
 
 Decision: A complete admitted export is retained only within its mounted capture for explicit Copy or Download retries; local delivery failure keeps that exact file available, and Cancel or capture retirement clears it.
+
+Decision: Copy Markdown checklist uses the complete anonymous public Collection projection at admission and terminal read.
+Signed-in readers use the anonymous route projection for this action. Each occurrence contributes an unchecked item in
+native order with its literal title and linked Subject identity, including the exact Edition when present. Clipboard delivery
+is explicit. A local failure retains those bytes for retry within the same mounted capture. The focused Web export case
+covers title escaping, repeated Edition links, session capture refusal, and terminal public disclosure loss.
 
 Decision: Revision-zero export admission requires the current owner's native logical built-in identity in read provenance; complete bounded dynamic reads emit unique Subject URLs in native order without occurrence identifiers or notes, while larger prepared consumption remains held for the final Members and export interfaces.
 

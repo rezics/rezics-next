@@ -828,6 +828,53 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   function freshAuthentication(human: SessionProof) {
     if (trustedNowSeconds() - human.auth_time > 600) throw new StepUpRequired();
   }
+  function interactiveSecuritySession(human: SessionProof) {
+    return (
+      (human.amr[0] === 'pwd' || human.amr[0] === 'pop') && human.scope.includes(AUTH_MANAGEMENT_SCOPES.security[0])
+    );
+  }
+  async function revokeOtherSessions(headers: Headers, reviewedSessionId: string): Promise<number> {
+    const initial = await humanProof(headers);
+    if (proofSources.get(initial)!.id !== reviewedSessionId) throw new Denied(409);
+    if (!interactiveSecuritySession(initial)) throw new StepUpRequired();
+    freshAuthentication(initial);
+    return withIssuance(initial.client_id, () =>
+      withConsent(initial.account_id, initial.client_id, async (connection) => {
+        // Session establishment takes this same owner lock. Use a subsequent
+        // statement snapshot to include any establishment that won the lock.
+        await connection.query('SELECT auth_assert_session_capacity($1,true)', [initial.account_id]);
+        const current = await connection.query(
+          `SELECT id FROM session
+           WHERE id=$1 AND "userId"=$2 AND "expiresAt">clock_timestamp() FOR SHARE`,
+          [reviewedSessionId, initial.account_id],
+        );
+        if (!current.rowCount) throw new Denied(409);
+        const human = await humanProof(headers);
+        if (
+          proofSources.get(human)!.id !== reviewedSessionId ||
+          human.account_id !== initial.account_id ||
+          human.client_id !== initial.client_id
+        )
+          throw new Denied(409);
+        if (!interactiveSecuritySession(human)) throw new StepUpRequired();
+        freshAuthentication(human);
+        // Do not advance the account epoch. The current session and its
+        // Website families retain authority. Deleted sessions cannot refresh.
+        const result = await connection.query<{ revoked: number }>(
+          `WITH removed AS (
+             DELETE FROM session
+             WHERE id=ANY(ARRAY(
+               SELECT id FROM session WHERE "userId"=$1 AND id<>$2 ORDER BY id LIMIT 63
+             )) AND "userId"=$1 AND id<>$2
+             RETURNING "expiresAt"
+           )
+           SELECT count(*)::int AS revoked FROM removed WHERE "expiresAt">statement_timestamp()`,
+          [human.account_id, reviewedSessionId],
+        );
+        return result.rows[0]!.revoked;
+      }),
+    );
+  }
   function freshCredentialProof(human: SessionProof, subjectId: string) {
     if (human.account_id === subjectId) freshAuthentication(human);
   }
@@ -2230,6 +2277,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 now: trustedNowSeconds(),
                 fresh: trustedNowSeconds() - human.auth_time <= 600,
                 credentialScope: human.scope.includes(AUTH_MANAGEMENT_SCOPES.security[0]),
+                sessionRevokeScope: interactiveSecuritySession(human),
                 passwordCommands: !!(
                   trustedAccess.approveCredentialEffect &&
                   trustedAccess.revalidateCredentialEffect &&
@@ -2368,6 +2416,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             '/consent',
             '/signout',
             '/sessions/revoke',
+            '/sessions/revoke-others',
           ].includes(url.pathname) ||
           request.method !== 'POST'
         )
@@ -2412,6 +2461,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           return response;
         }
         const body = await bodyOf(request);
+        if (url.pathname === '/sessions/revoke-others') {
+          if (request.headers.has('authorization')) throw new Denied(403);
+          fields(body, ['current_session_id']);
+          const revoked = await revokeOtherSessions(request.headers, text(body.current_session_id));
+          return json({ revoked_count: revoked });
+        }
         if (url.pathname === '/sessions/revoke') {
           fields(body, ['session_id']);
           const sessionId = text(body.session_id);

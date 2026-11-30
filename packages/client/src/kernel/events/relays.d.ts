@@ -1,13 +1,50 @@
 import type { Pool, PoolClient } from 'pg';
-import type { BatchResult } from './log.ts';
+import type { BatchResult, ProjectionTrace } from './log.ts';
 type RelayHome = {
     partition_no: number;
     position: string | bigint;
 };
 export type Relay = {
     consumer: string;
-    run(partition: number): Promise<BatchResult>;
+    run(partition: number, trace?: (progress: ProjectionTrace) => void): Promise<BatchResult>;
     scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
+};
+type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted' | 'parked';
+type RelayScheduleEdge = {
+    consumer: string;
+} & ({
+    kind: 'scan';
+    homes: {
+        partition: number;
+        through: string;
+    }[];
+} | {
+    kind: 'claim';
+    partition: number;
+    through: string;
+    resumed?: true;
+    parkedGrantSequence?: number;
+} | {
+    kind: 'release';
+    partition: number;
+    outcome: RelayRelease;
+} | {
+    kind: 'reset';
+});
+export type RelayScheduleObservation = RelayScheduleEdge & {
+    session: string;
+    sequence: number;
+    atMs: number;
+};
+export type RelayProjectionObservation = {
+    session: string;
+    sequence: number;
+    grantSequence: number;
+    batch: number;
+    consumer: string;
+    partition: number;
+    atMs: number;
+    progress: ProjectionTrace;
 };
 /** Default in-flight relay homes. A max-one pool shares its only connection; larger pools keep one slot free. */
 export declare function relayConcurrencyForPool(pool: Pool, ceiling?: number): number;
@@ -15,6 +52,12 @@ export declare function startRelays(pool: Pool, relays: Relay[], options?: {
     intervalMs?: number;
     concurrency?: number;
     paused?: boolean;
+    /** Count active and parked homes together when allowing transport to release its grant. */
+    maxTransportHomes?: number;
+    /** Observe an ordinary scan and the lifetime of its scheduler grant. */
+    observeSchedule?: (observation: RelayScheduleObservation) => void;
+    /** Observe native batch phases within recorded scheduler grants. */
+    observeProjection?: (observation: RelayProjectionObservation) => void;
 }): {
     pause(): Promise<void>;
     resume(): void;

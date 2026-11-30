@@ -50,6 +50,32 @@ export declare function readHostedCatalogue(deps: HostedDependencies, catalogueI
         position: bigint;
     }>[];
 }>;
+/**
+ * Read the inclusive Part path of an exact retained release. The owner selects
+ * the catalogue once, reads all placements in one ordered snapshot, and closes
+ * against its original native catalogue disclosure before returning the path.
+ */
+export declare function readHostedPublicationPartPath(deps: HostedDependencies, catalogueId: string, revisionId: string, firstPartId: string, context: ReadContext): Promise<{
+    value: {
+        catalogueId: string;
+        revisionId: string;
+        kind: 'structure' | 'publication';
+        sourceRevisionId: string | null;
+        state: 'available';
+        parts: readonly import("./hosted-part-path.ts").HostedPart[];
+    } | {
+        catalogueId: string;
+        revisionId: string;
+        kind: 'structure' | 'publication';
+        sourceRevisionId: string | null;
+        state: 'unavailable';
+    };
+    anchors: Readonly<{
+        partition: import("../partition/partition.ts").Partition;
+        epoch: number;
+        position: bigint;
+    }>[];
+}>;
 /** Shared catalogue/occurrence admission for language metadata and body resolution. */
 export declare function readHostedOccurrenceSelection(deps: HostedDependencies, catalogueId: string, occurrenceId: string, selection: HostedReadSelection, context: ReadContext): Promise<{
     selected: {

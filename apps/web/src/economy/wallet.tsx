@@ -5,6 +5,7 @@ import { economyHref, type WalletSearch } from './address';
 import { formatEconomyAmount } from './amount';
 import { EconomyFacts, EconomyLink, EconomyTime, PageMoves } from './frame';
 import type { WalletViewData } from './native';
+import { WalletStatementDownload, type ReadStatementForExport } from './wallet-statement-download';
 
 const balanceFields = [
   ['available', m.economy_available],
@@ -30,18 +31,28 @@ const statementKinds = {
   credit_expiry: m.economy_credit_expiry,
 };
 
+type WalletStatementEntry = NonNullable<WalletViewData['statement']>['entries'][number];
+
+const statementExplanations: Partial<Record<WalletStatementEntry['kind'], () => string>> = {
+  reserve: m.economy_reserve_explanation,
+  deposit: m.economy_deposit_explanation,
+  withdrawal_return: m.economy_withdrawal_return_explanation,
+  chargeback: m.economy_chargeback_explanation,
+  withdrawal_refusal: m.economy_withdrawal_refusal_explanation,
+};
+
 export const walletSectionIds = ['wallet-balances', 'wallet-statement'] as const;
 const [balancesId, statementId] = walletSectionIds;
 
 function WalletSection({
   id,
   title,
-  pagination,
+  actions,
   children,
 }: {
   id: string;
   title: string;
-  pagination: ReactNode;
+  actions: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -54,7 +65,7 @@ function WalletSection({
         >
           {title}
         </h2>
-        {pagination}
+        {actions}
       </div>
       {children}
     </section>
@@ -66,18 +77,19 @@ export function WalletView({
   search,
   locale,
   refresh,
+  readForExport,
 }: {
   data: WalletViewData;
   search: WalletSearch;
   locale: string;
   refresh: () => void;
+  readForExport: ReadStatementForExport;
 }) {
   const { directory, balance, statement } = data;
   const { before, after, ...selection } = search;
   const statementTitle = balance ? m.economy_statement_asset({ asset: balance.asset.id }) : '';
   const balancesTitle = m.economy_balances();
-  const statementHasOperation =
-    search.operation && statement?.entries.some((entry) => entry.operationId === search.operation);
+  const statementOperations = new Set(statement?.entries.map((entry) => entry.operationId));
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -89,7 +101,7 @@ export function WalletView({
       <WalletSection
         id={balancesId}
         title={balancesTitle}
-        pagination={
+        actions={
           <PageMoves
             locale={locale}
             first={after ? { kind: 'wallet', search: { ...selection, ...(before ? { before } : {}) } } : undefined}
@@ -138,63 +150,93 @@ export function WalletView({
         <WalletSection
           id={statementId}
           title={statementTitle}
-          pagination={
-            <PageMoves
-              locale={locale}
-              first={before ? { kind: 'wallet', search: { ...selection, ...(after ? { after } : {}) } } : undefined}
-              next={statement.next ? { kind: 'wallet', search: { ...search, before: statement.next } } : undefined}
-              section={{ id: statementId, title: statementTitle }}
-            />
+          actions={
+            <div className="flex flex-wrap items-start gap-2">
+              <PageMoves
+                locale={locale}
+                first={before ? { kind: 'wallet', search: { ...selection, ...(after ? { after } : {}) } } : undefined}
+                next={statement.next ? { kind: 'wallet', search: { ...search, before: statement.next } } : undefined}
+                section={{ id: statementId, title: statementTitle }}
+              />
+              {statement.entries.length > 0 && (
+                <WalletStatementDownload
+                  key={`${balance.asset.id}/${before ?? ''}/${statement.entries.map((entry) => entry.position).join(',')}`}
+                  data={data}
+                  readForExport={readForExport}
+                />
+              )}
+            </div>
           }
         >
-          {search.operation && !statementHasOperation && (
+          {balance.pending !== '0' && (
+            <p className="py-3 wrap-anywhere text-sm text-muted-foreground">
+              {m.economy_pending_deposit_summary({
+                amount: formatEconomyAmount(locale, balance.pending, balance.asset.scale),
+                asset: balance.asset.id,
+              })}
+            </p>
+          )}
+          {search.operation && !statementOperations.has(search.operation) && (
             <p className="py-3 wrap-anywhere text-sm text-muted-foreground">
               {m.economy_operation_other_page({ operation: search.operation })}
             </p>
           )}
           {statement.entries.length ? (
             <ul className="divide-y">
-              {statement.entries.map((entry) => (
-                <li
-                  key={entry.position}
-                  className={`grid min-w-0 gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] ${search.operation === entry.operationId ? 'rounded-md bg-muted px-2' : ''}`}
-                >
-                  <div className="min-w-0 text-sm">
-                    <p className="font-semibold">{statementKinds[entry.kind]()}</p>
-                    <p className="text-muted-foreground">
-                      <EconomyTime time={entry.recordedAt} locale={locale} />
-                    </p>
-                  </div>
-                  <EconomyFacts
-                    entries={[
-                      [m.economy_posted_change(), formatEconomyAmount(locale, entry.postedDelta, balance.asset.scale)],
-                      [m.economy_held_change(), formatEconomyAmount(locale, entry.heldDelta, balance.asset.scale)],
-                      [m.economy_statement_operation(), <code>{entry.operationId}</code>],
-                      ...(entry.relatedOperationId
-                        ? ([
-                            [
-                              m.economy_related_operation(),
-                              <EconomyLink
-                                href={
-                                  economyHref(locale, {
-                                    kind: 'wallet',
-                                    search: {
-                                      ...(after ? { after } : {}),
-                                      asset: balance.asset.id,
-                                      operation: entry.relatedOperationId,
-                                    },
-                                  }) + `#${statementId}`
-                                }
-                              >
-                                <code>{entry.relatedOperationId}</code>
-                              </EconomyLink>,
-                            ],
-                          ] as const)
-                        : []),
-                    ]}
-                  />
-                </li>
-              ))}
+              {statement.entries.map((entry) => {
+                const explain = statementExplanations[entry.kind];
+                const related = entry.relatedOperationId;
+                const relatedBefore =
+                  related && !statementOperations.has(related) ? (statement.next ?? before) : before;
+                const selected = search.operation === entry.operationId;
+                return (
+                  <li
+                    key={entry.position}
+                    aria-current={selected || undefined}
+                    className={`grid min-w-0 gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] ${selected ? 'rounded-md bg-muted px-2' : ''}`}
+                  >
+                    <div className="min-w-0 text-sm">
+                      <p className="font-semibold">{statementKinds[entry.kind]()}</p>
+                      <p className="text-muted-foreground">
+                        <EconomyTime time={entry.recordedAt} locale={locale} />
+                      </p>
+                      {explain && <p className="mt-1 text-muted-foreground">{explain()}</p>}
+                    </div>
+                    <EconomyFacts
+                      entries={[
+                        [
+                          m.economy_posted_change(),
+                          formatEconomyAmount(locale, entry.postedDelta, balance.asset.scale),
+                        ],
+                        [m.economy_held_change(), formatEconomyAmount(locale, entry.heldDelta, balance.asset.scale)],
+                        [m.economy_statement_operation(), <code>{entry.operationId}</code>],
+                        ...(related
+                          ? ([
+                              [
+                                m.economy_related_operation(),
+                                <EconomyLink
+                                  href={
+                                    economyHref(locale, {
+                                      kind: 'wallet',
+                                      search: {
+                                        ...(after ? { after } : {}),
+                                        ...(relatedBefore ? { before: relatedBefore } : {}),
+                                        asset: balance.asset.id,
+                                        operation: related,
+                                      },
+                                    }) + `#${statementId}`
+                                  }
+                                >
+                                  <code>{related}</code>
+                                </EconomyLink>,
+                              ],
+                            ] as const)
+                          : []),
+                      ]}
+                    />
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="py-3 text-muted-foreground">{m.economy_no_statement()}</p>

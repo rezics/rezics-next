@@ -9,6 +9,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { sameExact, type ExactDocument, type StudioPresentation, type StudioRevision } from './contract';
 import type { StudioController, StudioState, WorkingDocument } from './controller';
 import { revisionConflictCopy } from './revision-conflict-copy';
+import { RevisionSummary } from './revision-summary';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
 
@@ -535,6 +536,7 @@ function VersionVisit({
                 </h3>
                 {historical ? (
                   <>
+                    <RevisionSummary selected={historical} current={selected.source.revision} />
                     <RevisionBody
                       key={`${historical.exact.revisionId}:${historical.exact.sha256}`}
                       revision={historical}

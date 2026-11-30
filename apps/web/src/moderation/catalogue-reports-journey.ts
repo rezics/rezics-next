@@ -300,7 +300,7 @@ export function createCatalogueReportsJourney({
       )
         return;
       const report = reports.find((item) => item.id === selectedId);
-      if (!report || (actionName !== 'restore' && report.outcome !== null)) return;
+      if (!report || report.outcome === 'withdrawn' || (actionName !== 'restore' && report.outcome !== null)) return;
       if (actionName === 'hide' && subject.state !== 'loaded') return;
       if (actionName !== 'dismiss' && (!reason.trim() || Array.from(reason.trim()).length > 1024)) {
         actionState = { state: 'invalid' };

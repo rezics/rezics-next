@@ -25,7 +25,7 @@ test('the exported mounted feed page preserves empty and retry continuations', a
   }
 });
 
-test('the generated content response carries current review, parent and reaction witnesses', () => {
+test('the generated feed client preserves review, parent and reaction context in one HTTP response', async () => {
   const item: FeedContentItem = {
     id: 'activity-1',
     source: 'following',
@@ -57,16 +57,39 @@ test('the generated content response carries current review, parent and reaction
     },
     destination: { kind: 'thread', id: '00000000-0000-7000-8000-000000000012', title: 'Review' },
   };
+  const replyId = '00000000-0000-7000-8000-000000000014';
   const reply: FeedContentItem = {
     id: 'activity-2',
     source: 'following',
-    key: { owner: 'content', kind: 'post', route: 12, id: '00000000-0000-7000-8000-000000000014' },
+    key: { owner: 'content', kind: 'post', route: 12, id: replyId },
     occurredAt: null,
     summary: {
-      id: '00000000-0000-7000-8000-000000000014',
+      id: replyId,
       threadId: '00000000-0000-7000-8000-000000000012',
       title: 'Review',
       createdAt: '2026-11-04T00:00:00Z',
+      reviewContext: {
+        target: {
+          state: 'available',
+          subject: {
+            id: '00000000-0000-7000-8000-000000000017',
+            kind: 'schema:Book',
+            label: { value: 'Book', language: 'en' },
+          },
+        },
+        citation: {
+          state: 'available',
+          question: {
+            id: '00000000-0000-7000-8000-000000000018',
+            revision: 4,
+            label: 'How suitable is this book?',
+            grain: 'work',
+            scale: { min: 0, max: 20, displayStep: 2 },
+          },
+          units: 14,
+          voteRevision: 3,
+        },
+      },
       parentContext: {
         kind: 'reply',
         parent: {
@@ -74,18 +97,21 @@ test('the generated content response carries current review, parent and reaction
           id: '00000000-0000-7000-8000-000000000015',
           revisionId: '00000000-0000-7000-8000-000000000016',
           createdAt: '2026-11-03T00:00:00Z',
-          author: null,
+          author: { id: '00000000-0000-7000-8000-000000000019', displayName: 'Reader', handle: 'reader' },
           excerpt: 'Immediate parent only',
           language: 'en',
-          spoiler: false,
+          spoiler: true,
         },
       },
+      reactionTarget: { targetKind: 'post', targetId: replyId },
+      reactions: { upvote: 2 },
+      viewerReaction: 'upvote',
     },
     destination: {
       kind: 'post',
-      id: '00000000-0000-7000-8000-000000000014',
+      id: replyId,
       threadId: '00000000-0000-7000-8000-000000000012',
-      postId: '00000000-0000-7000-8000-000000000014',
+      postId: replyId,
       title: 'Review',
     },
   };
@@ -93,8 +119,16 @@ test('the generated content response carries current review, parent and reaction
     feedItems: [item, reply],
     next: null,
     asOf: '2026-11-04T00:00:00Z',
-    reactionsAsOf: null,
+    reactionsAsOf: { epoch: 3, position: '8' },
     sources: { discovery: 'not_requested', following: 'ready', continue: 'not_requested' },
   };
-  expect(page.feedItems[0]).toEqual(item);
+  const fetch = (async (input: RequestInfo | URL) => {
+    expect(String(input)).toBe('https://kernel.test/v1/feedItems?stream=following');
+    return Response.json(page);
+  }) as typeof globalThis.fetch;
+  const result = await createKernelClient('https://kernel.test', { fetch }).feedItems.get({
+    query: { stream: 'following' },
+  });
+  expect(result.error).toBeNull();
+  expect(result.data).toEqual(page);
 });

@@ -17,6 +17,7 @@ import { ImageIcon } from 'lucide-react';
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -24,6 +25,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -46,6 +48,13 @@ import { setEditorCommandPreferences } from './editor-command-preferences.ts';
 import { recordTextReplayBatch, skipProvenTextReplay } from './editor-compact-transaction.ts';
 import { editorContentRejected } from './editor-compact-commands.ts';
 import type { EditorWorkbenchLabels } from './editor-workbench-labels.ts';
+import type { EditorOutlineWordTarget } from './editor-outline.tsx';
+import {
+  editedBlockPosition,
+  revealEditPosition,
+  type EditorEditPosition,
+  type EditorEditPositionRestorer,
+} from './editor-edit-position.ts';
 import type { EditorEmojiPickerOptions } from './editor-emoji-picker.tsx';
 import type {
   EditorPreferencesLabels,
@@ -129,6 +138,8 @@ export interface RichTextEditorProps {
   tableLabels?: Partial<TableControlLabels>;
   /** Host-owned inspection replaces the standalone outline and statistics. */
   inspection?: ReactNode;
+  /** Optional host settings and target shown with the existing outline word count. */
+  outlineWordTarget?: EditorOutlineWordTarget | undefined;
   maxLength?: number;
   upload?: ImageUploader;
   renderImage?: DocumentImageRenderer;
@@ -142,6 +153,10 @@ export interface RichTextEditorProps {
   onSnapshotPending?: () => void;
   /** Unnormalized editor nodes for explicit local recovery; never a submit-ready snapshot. */
   onSnapshotError?: (document: DocumentNode) => void;
+  /** A stable editor-relative location after an applied document change. */
+  onEditPosition?: (position: EditorEditPosition) => void;
+  /** Explicitly reveal an existing block in the current editable visit. */
+  editPositionRef?: Ref<EditorEditPositionRestorer>;
   /** Caller actions follow the media control and can wrap onto their own row. */
   actions?: ReactNode;
   onBlur?: () => void;
@@ -306,6 +321,7 @@ export function RichTextEditor({
   emojiPicker,
   tableLabels,
   inspection,
+  outlineWordTarget,
   maxLength,
   upload,
   renderImage,
@@ -315,6 +331,8 @@ export function RichTextEditor({
   renderUpload,
   onSnapshotPending,
   onSnapshotError,
+  onEditPosition,
+  editPositionRef,
   lookupMention,
   actions,
   onBlur,
@@ -366,6 +384,7 @@ export function RichTextEditor({
     upload,
     onSnapshotPending,
     onSnapshotError,
+    onEditPosition,
   });
   latest.current = {
     onChange,
@@ -377,6 +396,7 @@ export function RichTextEditor({
     upload,
     onSnapshotPending,
     onSnapshotError,
+    onEditPosition,
   };
 
   const controlled = useRef({ key: controlledKey, profile: value.profile });
@@ -636,7 +656,21 @@ export function RichTextEditor({
         recordTextReplayBatch(transaction, appendedTransactions);
         if (transaction.getMeta(editorContentRejected)) rejectContent();
       },
-      onUpdate: ({ editor: current }) => scheduleRef.current(current),
+      onUpdate: ({ editor: current, transaction, appendedTransactions }) => {
+        scheduleRef.current(current);
+        const observe = latest.current.onEditPosition;
+        if (
+          !observe ||
+          !mounted.current ||
+          current !== renderedEditor.current ||
+          current.isDestroyed ||
+          !editableRef.current ||
+          !current.isEditable
+        )
+          return;
+        const position = editedBlockPosition(current.state, transaction, appendedTransactions);
+        if (position) observe(position);
+      },
       onBlur: ({ editor: current }) => {
         if (!mounted.current || renderedEditor.current !== current || current.isDestroyed) return;
         flushRef.current(current);
@@ -710,6 +744,11 @@ export function RichTextEditor({
   const isCurrent = useCallback(
     () => ownsVisit(visit, value.profile, currentMentionGeneration, editor),
     [currentMentionGeneration, editor, ownsVisit, value.profile, visit],
+  );
+  useImperativeHandle(
+    editPositionRef,
+    () => (position) => editor !== null && isCurrent() && revealEditPosition(editor, position),
+    [editor, isCurrent],
   );
   const ownsWorkbench = useCallback(
     () => ownsVisit(visit, value.profile, currentMentionGeneration, editor, !readOnly),
@@ -1272,6 +1311,7 @@ export function RichTextEditor({
           onTable={openTable}
           isCurrent={ownsWorkbench}
           inspection={inspection}
+          outlineWordTarget={outlineWordTarget}
           preset={selectedPreset}
           readOnly={readOnly}
           onInvalidContent={rejectContent}

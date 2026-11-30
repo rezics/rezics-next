@@ -79,6 +79,15 @@ export class ConsolidationVisit {
   get acknowledgementUnknown() {
     return this.command !== null && !this.busy && this.unknown;
   }
+  get reviewNeedsRefresh() {
+    return (
+      !this.retired &&
+      !this.unknown &&
+      this.confirmationValue === null &&
+      this.rejectionValue?.status === 409 &&
+      (this.rejectionValue.code === 'stale_cursor' || this.rejectionValue.code === 'conflict')
+    );
+  }
 
   async nextPage(): Promise<VisitOutcome> {
     if (this.retired) return 'retired';
@@ -87,6 +96,7 @@ export class ConsolidationVisit {
     if (!captured || !captured.isCurrent()) return 'unavailable';
     const current = () => !this.retired && captured.isCurrent();
     const request = this.review.request(current);
+    this.rejectionValue = null;
     this.busy = true;
     try {
       const response = await this.transport(captured.headers).review(request.body);
@@ -175,7 +185,7 @@ export class ConsolidationVisit {
     if (!captured || !captured.isCurrent()) return 'unavailable';
     this.sender ??= this.transport({ ...captured.headers });
     this.command = structuredClone(command);
-    this.unknown = false;
+    this.rejectionValue = null;
     this.busy = true;
     try {
       const transport = this.sender;
@@ -201,6 +211,7 @@ export class ConsolidationVisit {
       }
       this.command = null;
       this.sender = null;
+      this.unknown = false;
       return 'accepted';
     } catch {
       if (this.retired || !captured.isCurrent()) return this.discard();

@@ -12,20 +12,24 @@ import {
   type ExportArtifact,
   type ExportManifest,
   type ExportRecord,
+  type ExportSection,
 } from './contract';
 
 export type AssemblyFailure = { kind: 'limit' | 'invalid' };
 type SectionCount = { rows: number; recordBytes: number };
+type ExportChunk = { records: ExportRecord[]; lengths: Uint32Array };
+type SectionIndex = { ranges: Uint32Array; used: number };
 
 /** Stores bounded pages once and serializes the full artifact only after verified completion. */
 export class ExportAssembly {
-  private chunks: ExportRecord[][] = [];
+  private chunks: ExportChunk[] = [];
   private records = 0;
   private bytes = 0;
   private lastPageBytes = 0;
   private bound = false;
   private sectionTotals = new Map<string, SectionCount>();
   private artifact: ExportArtifact | null = null;
+  private preview = new Map<ExportSection, SectionIndex>();
 
   bind(): void {
     this.bound = true;
@@ -40,11 +44,13 @@ export class ExportAssembly {
 
     let pageBytes = 0;
     const pageTotals = new Map<string, SectionCount>();
-    for (const record of records) {
+    const lengths = new Uint32Array(records.length);
+    for (const [index, record] of records.entries()) {
       if (!isExportRecord(record) || !this.sectionTotals.has(record.section) || !validRecord(record))
         return { kind: 'invalid' };
       const recordBytes = encodedRecordBytes(record);
       if (recordBytes > EXPORT_ROW_BYTES) return { kind: 'limit' };
+      lengths[index] = recordBytes;
       pageBytes += recordBytes;
       const sectionTotal = pageTotals.get(record.section) ?? { rows: 0, recordBytes: 0 };
       sectionTotal.rows += 1;
@@ -56,7 +62,7 @@ export class ExportAssembly {
     if (this.records + records.length > EXPORT_STREAM_RECORDS) return { kind: 'limit' };
     if (this.bytes + pageBytes > EXPORT_STREAM_BYTES) return { kind: 'limit' };
 
-    if (records.length > 0) this.chunks.push([...records]);
+    if (records.length > 0) this.chunks.push({ records: [...records], lengths });
     this.records += records.length;
     this.bytes += pageBytes;
     this.lastPageBytes = pageBytes;
@@ -80,12 +86,30 @@ export class ExportAssembly {
         return { kind: 'invalid' };
     }
 
-    const records = this.chunks.flat();
+    const records = this.chunks.flatMap((chunk) => chunk.records);
     if (records.length !== this.records) return { kind: 'invalid' };
     // JSON.stringify and TextEncoder each make one bounded whole-artifact copy at finalization.
     const serialized = JSON.stringify({ manifest, records });
     const bytes = new TextEncoder().encode(serialized);
-    if (bytes.byteLength > EXPORT_STREAM_BYTES + encodedBytes(manifest) + records.length + 64) return { kind: 'limit' };
+    const manifestBytes = encodedBytes(manifest);
+    if (bytes.byteLength > EXPORT_STREAM_BYTES + manifestBytes + records.length + 64) return { kind: 'limit' };
+
+    // Index exact record bytes from the lengths already checked during admission.
+    let offset = '{"manifest":'.length + manifestBytes + ',"records":['.length;
+    const expectedBytes = offset + this.bytes + Math.max(0, this.records - 1) + 2;
+    if (expectedBytes !== bytes.byteLength) return { kind: 'invalid' };
+    for (const section of manifest.sections) {
+      this.preview.set(section, { ranges: new Uint32Array(manifest.sectionTotals[section].rows * 2), used: 0 });
+    }
+    for (const chunk of this.chunks) {
+      for (const [index, record] of chunk.records.entries()) {
+        const entry = this.preview.get(record.section)!;
+        const length = chunk.lengths[index]!;
+        entry.ranges[entry.used++] = offset;
+        entry.ranges[entry.used++] = offset + length;
+        offset += length + 1;
+      }
+    }
 
     this.artifact = {
       filename: artifactFilename(manifest.exportId),
@@ -102,7 +126,23 @@ export class ExportAssembly {
   }
 
   chunksView(): readonly ExportRecord[][] {
-    return this.chunks;
+    return this.chunks.map((chunk) => chunk.records);
+  }
+
+  previewRecord(section: ExportSection, row: number): ExportRecord | null {
+    const ranges = this.preview.get(section)?.ranges;
+    if (!this.artifact || !ranges || !Number.isSafeInteger(row) || row < 0 || row >= ranges.length / 2) return null;
+    const bytes = this.artifact.bytes.subarray(ranges[row * 2]!, ranges[row * 2 + 1]!);
+    try {
+      const record = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as ExportRecord | null;
+      return record?.section === section ? record : null;
+    } catch {
+      return null;
+    }
+  }
+
+  retainedIndexBytes(): number {
+    return this.records * Uint32Array.BYTES_PER_ELEMENT * (this.artifact ? 2 : 1);
   }
 
   recordCount(): number {
@@ -129,6 +169,7 @@ export class ExportAssembly {
     this.bound = false;
     this.sectionTotals.clear();
     this.artifact = null;
+    this.preview.clear();
   }
 }
 

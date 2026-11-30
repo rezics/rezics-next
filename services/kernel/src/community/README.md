@@ -2461,3 +2461,23 @@ advance if the source changes while Work commands run. Committed keys remain saf
 This repair reads the retained heads of one historical source. Normal event delivery continues to
 project concurrent publication decisions. Finishing the walk does not certify an event checkpoint,
 destination activation, or all-Realm inventory readiness. The cursor is private operator input.
+
+The private Subject inventory reader carries the bounded Realm candidate page and disclosure cursor.
+It needs an explicit, current coverage proof from the source owner before reading candidate keys.
+It checks each Realm with the current viewer and binds the cursor to that viewer, the Work home
+generation and the coverage generation. Hidden rows and raw lookahead do not appear in the page or
+the cursor. This reader is not mounted in the same-home endpoint or any other transport.
+
+The private repair also retains one fixed-cut replay step for a future installation owner. Capture the
+active source before and after the historical walk and save both positions. A replay step accepts
+only one unchanged native home and processes at most eight contiguous positions between those cuts.
+It confirms each retained publication decision before projecting its original Work key. The source
+snapshot closes before Work writes, repeated decisions retain their seek key, and neither custody nor
+the regular consumer checkpoint changes. An unavailable event or a gap leaves the frontier at the
+caller's previous acknowledgement. Current Core allows eventless coordination positions, so a gap
+requires exact Core evidence before a future installer can cross it.
+
+Durable installation needs an enrolled source roster, a persisted progress fence per source, and
+native evidence for live progress after the fixed cut. Activation also needs independently verified
+destination coverage and Core transfer receipts when a source or Work home moves. Scheduling the
+historical walk, draining a fixed cut, or replaying an older projection cannot supply those proofs.

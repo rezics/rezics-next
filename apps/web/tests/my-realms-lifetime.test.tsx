@@ -155,7 +155,7 @@ const { createRoot, hydrateRoot } = await import('react-dom/client');
 const { deLocalizeUrl, localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
-const { myRealmsCallerForVisit } = await import('../src/community/my-realms-lifetime');
+const { myRealmsCallerForVisit, retireMyRealmsNavigation } = await import('../src/community/my-realms-lifetime');
 const { Route: MyRealmsRoute } = await import('../src/routes/realms/index');
 
 function signedIn(subject = 'realm-owner', csrfToken: string | null = 'csrf-original') {
@@ -324,6 +324,12 @@ afterAll(async () => {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
     else Reflect.deleteProperty(globalThis, key);
   }
+});
+
+test('leaving before the My Realms visit does not subscribe to the session cache', () => {
+  const client = new QueryClient();
+  retireMyRealmsNavigation(client);
+  expect(client.getQueryCache().hasListeners()).toBe(false);
 });
 
 test('the actual signed-in route hydrates its one read through the current query result and keeps SSR metadata with unavailable entry', async () => {

@@ -37,6 +37,7 @@ export async function loadSubjectPage(
     stream?: string | undefined;
     authorization?: string | undefined;
     signal?: SubjectPageReadLifetime | undefined;
+    includeTermsAuthority?: boolean;
   } = {},
 ): Promise<SubjectPageLoad> {
   assertSubjectPageReadActive(options.signal);
@@ -112,7 +113,7 @@ export async function loadSubjectPage(
     // Read the existing mounted Terms authority resource once, alongside this page reading.
     // An advice outage must never fail or conceal the admitted public page.
     const currentPage = page as SubjectPageData;
-    const reading = subjectBody(currentPage);
+    const reading = options.includeTermsAuthority === false ? undefined : subjectBody(currentPage);
     const eligible =
       reading &&
       currentPage.catalogue?.state === 'released' &&

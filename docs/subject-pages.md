@@ -909,6 +909,13 @@ Library state, reader preferences, own reactions, own ratings and imported sugge
 preparation and hydration; their requests use the existing private BFF and `no-store`. Anonymous HTML and its
 dehydrated data carry no private values. Public failure never initiates a privileged fallback.
 
+Desktop Subject pins use a credential-free, rate-limited `HEAD /_desktop/public-subject/{locale}/{id}` before
+storing or reopening a pin. The current anonymous Global `pages.read` must resolve that exact Subject and its
+planned Subject body. `204` admits that identity. Concealment and identity redirects return `404`. Both outcomes
+echo the exact ID and locale in `X-Rezics-Public-Subject` and `X-Rezics-Public-Locale`, with `private, no-store`.
+An unclassified response can be retried. The ordinary localized Subject route still resolves the current slug
+and reads current disclosure when opened.
+
 ### Selected-fact sources
 
 The overview's Sources entry also opens `/subjects/{id}/{slug}/sources`, a companion reader outside the

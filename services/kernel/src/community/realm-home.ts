@@ -43,12 +43,20 @@ import {
   type RealmHomePublicationPage,
 } from './realm-home-publications.ts';
 import type { CommunityAmbient } from './ambient.ts';
+import {
+  presentRealmReadingSchedule,
+  RealmReadingScheduleViewSchema,
+  realmReadingSchedule,
+  type RealmReadingScheduleEntryView,
+} from './reading-schedule.ts';
+import readingScheduleRead from './reading-schedule-read.sql';
 
 export type RealmHomeDependencies = RealmDependencies & CommunityAmbient & Readonly<{ tokens: KeyRing }>;
 export type RealmHomeQuery = Readonly<{ languages?: readonly string[] }>;
 // The presentation producer's join projection predates the viewer observation
 // protocol. It cannot certify current standing or mounted command preconditions.
-export type RealmHomePresentation = Omit<CommunityPresentation, 'join'>;
+export type RealmHomePresentation = Omit<CommunityPresentation, 'join'> &
+  Readonly<{ readingSchedule?: readonly RealmReadingScheduleEntryView[] | null }>;
 export type RealmHomeViewer = { state: 'anonymous' } | RealmViewerObservation['current']['viewer'];
 export type RealmHomeActions = { state: 'sign-in' } | RealmViewerObservation['current']['actions'];
 export type RealmHomePage = Readonly<{
@@ -125,7 +133,15 @@ export function RealmHomeQuerySchema() {
   return memoizedValue(RealmHomeQuerySchema, () => t.Pick(RealmHomePublicationQuerySchema, ['languages'], closed));
 }
 export function RealmHomePresentationSchema() {
-  return memoizedValue(RealmHomePresentationSchema, () => t.Omit(CommunityPresentationSchema(), ['join'], closed));
+  return memoizedValue(RealmHomePresentationSchema, () =>
+    t.Object(
+      {
+        ...t.Omit(CommunityPresentationSchema(), ['join']).properties,
+        readingSchedule: t.Optional(RealmReadingScheduleViewSchema),
+      },
+      closed,
+    ),
+  );
 }
 export function RealmHomePageSchema() {
   return memoizedValue(RealmHomePageSchema, () =>
@@ -216,6 +232,32 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
     if (!selectedPublications) return null;
     const presentation = await readRealmHomePresentation(deps, realmId, boundContext);
     if (!presentation) throw new AccessUnavailableError('contention');
+    const manageSchedule = viewer.current.actions.manage.state === 'available';
+    const memberSchedule =
+      viewer.current.viewer.membership.state === 'member' && viewer.current.viewer.participation === 'allowed';
+    let readingSchedule: RealmReadingScheduleEntryView[] | null | undefined;
+    if (actor.kind === 'account' && (manageSchedule || memberSchedule)) {
+      try {
+        const row = await withContainerReadConnection(deps, boundContext, (connection) =>
+          readingScheduleRead.run(deadlineClient(connection, boundContext.deadline), {
+            route: routeOf(realmId)!,
+            realm_id: realmId,
+            revision_id: container.binding.realmHead,
+          }),
+        );
+        readingSchedule = row
+          ? await presentRealmReadingSchedule(
+              deps,
+              realmReadingSchedule(row.schedule ?? []),
+              boundQuery.languages ?? [],
+              boundContext.deadline,
+            )
+          : null;
+        if (readingSchedule?.length === 0 && !manageSchedule) readingSchedule = undefined;
+      } catch {
+        readingSchedule = null;
+      }
+    }
     if (!(await selectedBoards.current()) || !(await selectedPublications.current()))
       throw new AccessUnavailableError('contention');
     const finalViewer = await viewer.finish();
@@ -243,7 +285,7 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
     const anonymous = actor.kind === 'anonymous';
     return {
       ...identity,
-      presentation: currentPresentation,
+      presentation: { ...currentPresentation, ...(readingSchedule === undefined ? {} : { readingSchedule }) },
       boards: selectedBoards.page,
       publications: selectedPublications.page,
       viewer: anonymous ? { state: 'anonymous' } : finalViewer.viewer,
@@ -272,15 +314,19 @@ export function createRealmHomeBoardReader(deps: RealmHomeDependencies) {
 export function realmHomeResponse(page: RealmHomePage): Static<ReturnType<typeof RealmHomePageSchema>> {
   // Serialize through the same ordinary Realm/Space and native shelf models.
   // Join is deliberately absent from the presentation wire projection.
+  const { readingSchedule, ...homePresentation } = page.presentation;
   const presentation = communityPresentationResponse({
-    ...page.presentation,
+    ...homePresentation,
     join: { membership: 'unknown', action: null },
   });
   const { join: _join, ...withoutJoin } = presentation;
   return {
     realm: publishedRealm(page.realm),
     space: publishedSpace(page.space, page.realm.realmId),
-    presentation: withoutJoin,
+    presentation: {
+      ...withoutJoin,
+      ...(readingSchedule === undefined ? {} : { readingSchedule: readingSchedule ? [...readingSchedule] : null }),
+    },
     boards: realmHomeBoardResponse(page.boards),
     publications: realmHomePublicationResponse(page.publications),
     viewer: page.viewer,

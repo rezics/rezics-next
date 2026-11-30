@@ -8,9 +8,11 @@ import {
   openCrossHomePublicationIntent,
 } from '../../src/community/publication-intent.ts';
 import { observePublicationPlacement } from '../../src/community/publication-preparation.ts';
+import { readPublicationSubjectInventory } from '../../src/community/publication-subject-inventory.ts';
 import {
   beginPublicationSubjectRepair,
   repairPublicationSubjectPage,
+  replayPublicationSubjectRepairWindow,
 } from '../../src/community/publication-subject-repair.ts';
 import { AuthenticationError } from '../../src/request/access.ts';
 import { setNativePartitionEpochForFixture } from '../semantic/support/public-filter-source.ts';
@@ -669,7 +671,10 @@ test('two remote Realm placements keep independent current decisions and leave a
     [consumer, [left.home, right.home]],
   );
   const first = await publication.publish(deps(), f.actor, { realmId: left.realmId, subjectId }, context());
+  const { deadline } = readContext(f.actor);
+  const replayStart = await beginPublicationSubjectRepair(pool, right.home, deadline);
   const second = await publication.publish(deps(), f.actor, { realmId: right.realmId, subjectId }, context());
+  const replayEnd = await beginPublicationSubjectRepair(pool, right.home, deadline);
   expect([first.partition, second.partition]).toEqual([left.home, right.home]);
 
   const effects = communityDeclaredEffects({ pool, clock: () => new Date(), client: undefined }) as readonly Effect[];
@@ -698,8 +703,12 @@ test('two remote Realm placements keep independent current decisions and leave a
   const placement = (realmId: string) => observePublicationPlacement(deps(), realmId, subjectId, readContext(f.actor));
   const inventory = () => readPublicationBookHome(deps(), subjectId, readContext(f.actor));
   const sameHome = { state: 'ready', scope: 'same-home', allRealms: 'preparing', items: [] };
+  const privateDeps = {
+    ...deps(),
+    tokens: { current: 1, keys: new Map([[1, crypto.getRandomValues(new Uint8Array(32))]]) },
+  };
+  const coverage = { generation: randomUUID(), current: async () => true };
 
-  const { deadline } = readContext(f.actor);
   const cut = await beginPublicationSubjectRepair(pool, left.home, deadline);
   await expect(repairPublicationSubjectPage(pool, { ...cut, generation: randomUUID() }, deadline)).rejects.toThrow();
   expect(await candidates()).toEqual([]);
@@ -713,8 +722,14 @@ test('two remote Realm placements keep independent current decisions and leave a
   expect(await candidates()).toEqual(repaired);
   expect(await inventory()).toEqual(sameHome);
 
-  await deliver(second);
+  const replay = { start: replayStart, end: replayEnd, after: BigInt(replayStart.position) };
+  expect(await replayPublicationSubjectRepairWindow(pool, replay, deadline)).toEqual({
+    through: second.position,
+    drained: true,
+  });
   const retained = await candidates();
+  await deliver(second);
+  expect(await candidates()).toEqual(retained);
   expect(retained.map((row) => row.realm_id)).toEqual([left.realmId, right.realmId].sort());
   expect(new Set(retained.map((row) => row.seek_key)).size).toBe(2);
   const observedLeft = await placement(left.realmId);
@@ -722,6 +737,14 @@ test('two remote Realm placements keep independent current decisions and leave a
   expect(observedLeft?.item).toEqual({ realmId: left.realmId, title: left.title, verdict: 'adopt' });
   expect(observedRight?.item).toEqual({ realmId: right.realmId, title: right.title, verdict: 'adopt' });
   expect(await inventory()).toEqual(sameHome);
+  expect(await readPublicationSubjectInventory(privateDeps, subjectId, readContext(f.actor), null)).toEqual({
+    kind: 'preparing',
+  });
+  expect(await readPublicationSubjectInventory(privateDeps, subjectId, readContext(f.actor), coverage)).toMatchObject({
+    kind: 'private-page',
+    items: expect.arrayContaining([observedLeft!.item, observedRight!.item]),
+    next: null,
+  });
 
   const withdrawn = await publication.withdraw(
     deps(),
