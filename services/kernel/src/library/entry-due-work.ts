@@ -14,6 +14,7 @@ export const ENTRY_RETENTION_SCHEDULE = 'library.entryRetention.every-10-minutes
 const SEGMENT_WORKFLOW = 'library.entryRetentionSegment';
 const PAGE_BOUND = 100;
 const SEGMENT_BOUND = 100;
+const EMPTY_RANGE_LIMIT = 32;
 type Cursor = { partition: number; after?: DueEntryDeletionKey };
 type Segment = { root: string; sequence: number; cutoff: string; cursor: Cursor };
 type Page = { cursor: Cursor; examined: number; purged: number; pending: number; probes: number };
@@ -29,6 +30,10 @@ export async function registerLibraryEntryRetentionWork({ pool, client, clock }:
       const result: Page = { cursor: { ...start }, examined: 0, purged: 0, pending: 0, probes: 0 };
       let loaded: number | undefined;
       let seeks = 0;
+      const parsedCutoff = Date.parse(cutoff);
+      let checkEmptyRange =
+        typeof cutoff === 'string' && /^[1-9]\d{3}-/.test(cutoff) &&
+        Number.isFinite(parsedCutoff) && new Date(parsedCutoff).toISOString() === cutoff;
       while (result.cursor.partition < PARTITIONS && seeks < PAGE_BOUND) {
         // Leave room for checkpointing. A failed in-flight command retries this entire honest frontier.
         if (Date.now() >= deadline - 100) break;
@@ -45,6 +50,45 @@ export async function registerLibraryEntryRetentionWork({ pool, client, clock }:
           try {
             await connection.query(`SET LOCAL statement_timeout = '${remainingMillis()}ms'`);
             if (loaded !== partition) {
+              const width = Math.min(EMPTY_RANGE_LIMIT, PAGE_BOUND - result.probes, PAGE_BOUND - seeks, PARTITIONS - partition);
+              if (checkEmptyRange && !('after' in result.cursor) && Number.isInteger(partition) && partition >= 0 && width > 1) {
+                const stop = partition + width;
+                const homes = await connection.query<{ active: number }>(
+                  "SELECT count(*)::integer AS active FROM core.partition WHERE partition_no >= $1 AND partition_no < $2 AND write_state = 'active'",
+                  [partition, stop],
+                );
+                result.probes += width;
+                if (homes.rows[0]?.active === width) {
+                  await connection.query(`SET LOCAL statement_timeout = '${remainingMillis()}ms'`);
+                  const archive = await connection.query(
+                    `SELECT homes.p AS partition_no
+                     FROM generate_series($1::integer, $2::integer - 1) AS homes(p)
+                     CROSS JOIN LATERAL (
+                       SELECT 1 FROM library.entry_deleted d
+                       WHERE d.partition_no = homes.p AND d.restore_until <= $3::timestamptz
+                       ORDER BY d.restore_until, d.route, d.account_id, d.deletion_id
+                       LIMIT 1
+                     ) due LIMIT 1`,
+                    [partition, stop, cutoff],
+                  );
+                  // Each original home keeps its original deadline prefix even on a sparse archive.
+                  seeks += width;
+                  if (archive.rows.length === 0) {
+                    remainingMillis();
+                    await connection.query('COMMIT');
+                    return { kind: 'empty-range', stop } as const;
+                  }
+                }
+                // A nonempty or partially inactive range resumes the exact point reader.
+                // Charge unsuccessful lookahead and try again only on a later page.
+                checkEmptyRange = false;
+                if (seeks >= PAGE_BOUND || result.probes >= PAGE_BOUND) {
+                  remainingMillis();
+                  await connection.query('COMMIT');
+                  return { kind: 'bound' } as const;
+                }
+                await connection.query(`SET LOCAL statement_timeout = '${remainingMillis()}ms'`);
+              }
               if (result.probes === PAGE_BOUND) {
                 remainingMillis();
                 await connection.query('COMMIT');
@@ -78,6 +122,10 @@ export async function registerLibraryEntryRetentionWork({ pool, client, clock }:
           }
         });
         if (read.kind === 'bound') break;
+        if (read.kind === 'empty-range') {
+          result.cursor = { partition: read.stop };
+          continue;
+        }
         if (read.kind === 'pending' || !read.key) {
           if (read.kind === 'pending') result.pending++;
           result.cursor = { partition: partition + 1 };
