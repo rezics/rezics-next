@@ -77,6 +77,7 @@ test('Continue FULL adds current bounded subject summaries while BASIC and view-
     kernelPool: (url) => observePool(url, statements),
   });
   try {
+    await f.setup.openFeatures(['personal_library', 'reading_progress']);
     const type = 'schema:Book';
     const profileId = f.release.definition.types[type]!.library!.profileId;
     const active = f.release.definition.libraryProfiles![profileId]!.entryStateSet!.states.find(
@@ -93,6 +94,7 @@ test('Continue FULL adds current bounded subject summaries while BASIC and view-
       );
       status(saved, 201);
     }
+    await f.prepareOwnerIndex('alice');
 
     const request = (suffix = '', headers: Record<string, string> = {}) =>
       f.request('alice', 'GET', `/v1/libraryContinue?limit=1${suffix}`, undefined, headers);

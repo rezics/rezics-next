@@ -299,7 +299,8 @@ function createCollectionSourceRuntime(
         access: dependencies.access,
         actor: input.actor,
         at: input.at,
-        ordinaryPage: publishedEverythingPage,
+        // Every ordinary owner page can use the exact open-gate point. Published query capture is a separate choice.
+        ordinaryPage: fixedPageWork,
       }),
     );
     if (!current.binding) throw new ProblemError('not_found');
