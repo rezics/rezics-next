@@ -1,0 +1,89 @@
+import { useCallback } from 'react';
+import type { View } from '@rezics/composition';
+import { expect, waitFor, within } from 'storybook/test';
+import {
+  book,
+  bookEditions,
+  bookRealm,
+  bookSeries,
+  bookStoryLabels,
+  bookSummary,
+} from '../kernel/fixtures/book-showcase';
+import { bookStorySubject, prepareBookShowcase, type BookScenario } from '../kernel/fake/book-showcase';
+import accounts from '../kernel/recorded/accounts.json';
+import { getLocale } from '../paraglide/runtime.js';
+import { subjectViewHref } from '../subject/subject-href';
+import { PageStory, pageReady } from './page';
+
+type Context = { canvasElement: HTMLElement };
+
+export function BookStory({
+  state = 'rich',
+  view = 'overview',
+  member = true,
+  subject = 'book',
+  realm = false,
+}: {
+  state?: BookScenario;
+  view?: View;
+  member?: boolean;
+  subject?: 'book' | 'edition' | 'series';
+  realm?: boolean;
+}) {
+  const locale = getLocale();
+  const prepareFixture = useCallback(() => prepareBookShowcase(state), [state]);
+  const identity =
+    subject === 'edition'
+      ? { id: bookEditions[2]!.id, label: bookEditions[2]!.labels.en! }
+      : subject === 'series'
+        ? bookSeries
+        : bookStorySubject(state);
+  const localized = { id: identity.id, label: bookSummary(identity.id, locale).label.value };
+  return (
+    <PageStory
+      previewNewTabs
+      prepareFixture={prepareFixture}
+      visitor={member ? 'Signed In' : 'Signed Out'}
+      accountId={member ? accounts.accounts[0]!.id : undefined}
+      credentialMode={member ? 'session' : 'anonymous'}
+      path={`${subjectViewHref(localized, locale, view)}${realm ? `?realm=${bookRealm}` : ''}`}
+      ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+    />
+  );
+}
+
+export function tabs(element: HTMLElement) {
+  return element.querySelector<HTMLElement>('[data-slot="view-tabs"]')!;
+}
+export async function atView(context: Context, view: View) {
+  await pageReady(context);
+  await waitFor(() =>
+    expect(tabs(context.canvasElement).querySelector('[aria-current="page"]')).toHaveAttribute('data-view', view),
+  );
+}
+export async function bookReady(context: Context) {
+  await atView(context, 'overview');
+  const title = bookSummary(book.id, getLocale()).label.value;
+  await expect(await within(context.canvasElement).findByRole('heading', { level: 1, name: title })).toBeVisible();
+  await waitFor(() =>
+    expect(context.canvasElement.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(
+      'In a harbour city where the tide returns lost objects',
+    ),
+  );
+  await waitFor(() => {
+    const image = Array.from(
+      context.canvasElement.querySelectorAll<HTMLImageElement>('[data-slot="subject-header"] img'),
+    ).find((candidate) => {
+      const bounds = candidate.getBoundingClientRect();
+      const style = window.getComputedStyle(candidate);
+      return bounds.width > 0 && bounds.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+    });
+    expect(image).toBeDefined();
+    expect(image?.naturalWidth).toBeGreaterThan(0);
+    expect(image?.currentSrc).toContain(`/media/${bookSummary(book.id, getLocale()).cover?.media}/webp-`);
+  });
+  const facts = context.canvasElement.querySelector('[data-slot="subject-facts"]');
+  await expect(facts).toHaveTextContent(new RegExp(`^${bookStoryLabels.author!}$`, 'im'));
+  await expect(facts).toHaveTextContent(new RegExp(`^${bookStoryLabels.position!}$`, 'im'));
+  await expect(context.canvasElement).not.toHaveTextContent(/unlabelled/i);
+}

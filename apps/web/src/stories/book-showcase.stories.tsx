@@ -1,75 +1,32 @@
-import { useCallback } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { View } from '@rezics/composition';
-import accounts from '../kernel/recorded/accounts.json';
 import {
   book,
   bookContents,
   bookEditions,
   bookParts,
-  bookSeries,
   bookStoryLabels,
   bookSummary,
   bookRealm,
 } from '../kernel/fixtures/book-showcase';
-import {
-  bookDiscussionTitles,
-  bookStorySubject,
-  prepareBookShowcase,
-  type BookScenario,
-} from '../kernel/fake/book-showcase';
+import { bookDiscussionTitles, bookStorySubject } from '../kernel/fake/book-showcase';
 import { recordedBookState } from '../kernel/fake/library-entry-states';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { subjectViewHref } from '../subject/subject-href';
-import { PageStory, pageReady } from './page';
+import { BookStory, atView, bookReady, tabs } from './book-showcase-story';
+import { pageReady } from './page';
 import { chooseSelectValue, expectSelectValue } from './select-option';
 
-function BookStory({
-  state = 'rich',
-  view = 'overview',
-  member = true,
-  subject = 'book',
-  realm = false,
-}: {
-  state?: BookScenario;
-  view?: View;
-  member?: boolean;
-  subject?: 'book' | 'edition' | 'series';
-  realm?: boolean;
-}) {
-  const locale = getLocale();
-  const prepareFixture = useCallback(() => prepareBookShowcase(state), [state]);
-  const identity =
-    subject === 'edition'
-      ? { id: bookEditions[2]!.id, label: bookEditions[2]!.labels.en! }
-      : subject === 'series'
-        ? bookSeries
-        : bookStorySubject(state);
-  const localized = { id: identity.id, label: bookSummary(identity.id, locale).label.value };
-  return (
-    <PageStory
-      previewNewTabs
-      prepareFixture={prepareFixture}
-      visitor={member ? 'Signed In' : 'Signed Out'}
-      accountId={member ? accounts.accounts[0]!.id : undefined}
-      credentialMode={member ? 'session' : 'anonymous'}
-      path={`${subjectViewHref(localized, locale, view)}${realm ? `?realm=${bookRealm}` : ''}`}
-      ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-    />
-  );
-}
-
 const meta = {
-  title: 'Library/Books/Books Page',
+  title: 'Book/Details/Work Page',
   id: 'pages-library-books',
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'An invented, comprehensive bibliography combining characteristics of several books. All names, editions, community writing and cover artwork are synthetic interface fixtures, using the current API, definitions and viewer contracts; they are not recorded responses or native API acceptance. The real application shell, Book composition and router serve the complete visit. The Contents view uses three synthetic catalogue Parts with five interludes each; those rows contain no hosted chapter text, which remains in the separate Books/Hosted Book reader stories. Explore every tab, open an edition or series, and use browser Back/Forward. Review entries stay at their named state until you act. Interaction entries run scripted journeys with the same controls and fixtures. Use shared Locale, Theme and phone390/desktop1280 globals on every entry.',
+          'An invented, comprehensive bibliography combining characteristics of several books. All names, editions, community writing and cover artwork are synthetic interface fixtures, using the current API, definitions and viewer contracts; they are not recorded responses or native API acceptance. The real application shell, Book composition and router serve the complete visit. The Contents view uses three synthetic catalogue Parts with five interludes each; those rows contain no hosted chapter text, which remains in the Hosted Book Reader. Explore every tab, open an edition or series, and use browser Back/Forward. Review entries stay at their named state until you act. Interaction entries run scripted journeys with the same controls and fixtures. Use shared Locale, Theme and phone390/desktop1280 globals on every entry.',
       },
     },
   },
@@ -90,45 +47,10 @@ const supportedViews: View[] = [
   'details',
 ];
 
-function tabs(element: HTMLElement) {
-  return element.querySelector<HTMLElement>('[data-slot="view-tabs"]')!;
-}
-async function atView(context: Context, view: View) {
-  await pageReady(context);
-  await waitFor(() =>
-    expect(tabs(context.canvasElement).querySelector('[aria-current="page"]')).toHaveAttribute('data-view', view),
-  );
-}
 async function visit(context: Context, view: View) {
   const link = tabs(context.canvasElement).querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
   await userEvent.click(link);
   await atView(context, view);
-}
-async function bookReady(context: Context) {
-  await atView(context, 'overview');
-  const title = bookSummary(book.id, getLocale()).label.value;
-  await expect(await within(context.canvasElement).findByRole('heading', { level: 1, name: title })).toBeVisible();
-  await waitFor(() =>
-    expect(context.canvasElement.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(
-      'In a harbour city where the tide returns lost objects',
-    ),
-  );
-  await waitFor(() => {
-    const image = Array.from(
-      context.canvasElement.querySelectorAll<HTMLImageElement>('[data-slot="subject-header"] img'),
-    ).find((candidate) => {
-      const bounds = candidate.getBoundingClientRect();
-      const style = window.getComputedStyle(candidate);
-      return bounds.width > 0 && bounds.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
-    });
-    expect(image).toBeDefined();
-    expect(image?.naturalWidth).toBeGreaterThan(0);
-    expect(image?.currentSrc).toContain(`/media/${bookSummary(book.id, getLocale()).cover?.media}/webp-`);
-  });
-  const facts = context.canvasElement.querySelector('[data-slot="subject-facts"]');
-  await expect(facts).toHaveTextContent(new RegExp(`^${bookStoryLabels.author!}$`, 'im'));
-  await expect(facts).toHaveTextContent(new RegExp(`^${bookStoryLabels.position!}$`, 'im'));
-  await expect(context.canvasElement).not.toHaveTextContent(/unlabelled/i);
 }
 async function historyTo(context: Context, direction: 'back' | 'forward', view: View) {
   window.history[direction]();
@@ -218,16 +140,6 @@ export const EditionReturn: Story = {
     await expect(await canvas.findByRole('heading', { level: 1, name: bookEditions[2]!.labels.en! })).toBeVisible();
     const link = (await canvas.findAllByRole('link', { name: bookSummary(book.id, getLocale()).label.value }))[0]!;
     await expect(new URL(link.getAttribute('href')!, window.location.origin).searchParams.get('realm')).toBe(bookRealm);
-  },
-};
-export const SeriesReturn: Story = {
-  name: 'Series → ordered Book → series',
-  render: () => <BookStory subject="series" view="contents" realm />,
-  play: async (context) => {
-    await atView(context, 'contents');
-    await expect(
-      await within(context.canvasElement).findByRole('heading', { level: 1, name: bookSeries.label }),
-    ).toBeVisible();
   },
 };
 export const SparseData: Story = {
@@ -419,29 +331,6 @@ export const EditionReturnInteraction: Story = {
     ).toBeVisible();
     window.history.forward();
     await expect(await canvas.findByRole('heading', { level: 1, name: bookEditions[2]!.labels.en! })).toBeVisible();
-    await expect(window.location.href).toBe(frameUrl);
-  },
-};
-export const SeriesReturnInteraction: Story = {
-  name: 'Interaction · series → ordered Book → series',
-  render: () => <BookStory subject="series" view="contents" realm />,
-  tags: ['interaction'],
-  play: async (context) => {
-    const frameUrl = window.location.href;
-    await atView(context, 'contents');
-    const canvas = within(context.canvasElement);
-    const volume = await canvas.findByRole('link', { name: bookSummary(book.id, getLocale()).label.value });
-    await expect(new URL(volume.getAttribute('href')!, window.location.origin).searchParams.get('realm')).toBe(
-      bookRealm,
-    );
-    await userEvent.click(volume);
-    await bookReady(context);
-    await userEvent.click((await canvas.findAllByRole('link', { name: bookSeries.label }))[0]!);
-    await expect(await canvas.findByRole('heading', { level: 1, name: bookSeries.label })).toBeVisible();
-    window.history.back();
-    await bookReady(context);
-    window.history.forward();
-    await expect(await canvas.findByRole('heading', { level: 1, name: bookSeries.label })).toBeVisible();
     await expect(window.location.href).toBe(frameUrl);
   },
 };

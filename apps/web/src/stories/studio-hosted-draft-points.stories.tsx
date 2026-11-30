@@ -277,68 +277,12 @@ const meta = {
 } satisfies Meta<typeof StoryFrame>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const AnchorVersionReviewPhone: Story = {
-  args: { scenario: 'anchor-version-review' },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
-};
-export const AnchorVersionReviewDesktop: Story = {
-  args: { scenario: 'anchor-version-review' },
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
-};
-export const StaleRecoveryPhone: Story = {
-  args: { scenario: 'stale-recovery' },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
-};
-export const StaleRecoveryDesktop: Story = {
-  args: { scenario: 'stale-recovery' },
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
-};
-export const AcknowledgedReadFailurePhone: Story = {
-  args: { scenario: 'acknowledged-read-failure' },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
-};
-export const AcknowledgedReadFailureDesktop: Story = {
-  args: { scenario: 'acknowledged-read-failure' },
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
-};
-export const NextEditReadyPhone: Story = {
-  args: { scenario: 'next-edit-ready' },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
-};
-export const NextEditReadyDesktop: Story = {
-  args: { scenario: 'next-edit-ready' },
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
-};
-export const NextEditReadFailurePhone: Story = {
-  args: { scenario: 'next-edit-read-failure' },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
-};
-export const NextEditReadFailureDesktop: Story = {
-  args: { scenario: 'next-edit-read-failure' },
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
-};
+export const AnchorVersionReview: Story = { args: { scenario: 'anchor-version-review' } };
+export const StaleRecovery: Story = { args: { scenario: 'stale-recovery' } };
+export const AcknowledgedReadFailure: Story = { args: { scenario: 'acknowledged-read-failure' } };
+export const NextEditReady: Story = { args: { scenario: 'next-edit-ready' } };
+export const NextEditReadFailure: Story = { args: { scenario: 'next-edit-read-failure' } };
 
-export const MoveReviewPhone: Story = {
-  args: { scenario: 'move-review' },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
-};
-export const MoveReviewDesktop: Story = {
-  args: { scenario: 'move-review' },
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
-};
-export const MoveStaleRecoveryPhone: Story = {
-  args: { scenario: 'move-stale-recovery' },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
-};
-export const MoveStaleRecoveryDesktop: Story = {
-  args: { scenario: 'move-stale-recovery' },
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
-};
-export const MoveUncertainReplayPhone: Story = {
-  args: { scenario: 'move-uncertain-replay' },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
-};
-export const MoveUncertainReplayDesktop: Story = {
-  args: { scenario: 'move-uncertain-replay' },
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
-};
+export const MoveReview: Story = { args: { scenario: 'move-review' } };
+export const MoveStaleRecovery: Story = { args: { scenario: 'move-stale-recovery' } };
+export const MoveUncertainReplay: Story = { args: { scenario: 'move-uncertain-replay' } };

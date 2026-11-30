@@ -16,15 +16,7 @@ import '../../styles.css';
 export default {
   title: 'Account/Sign In/Entry',
   id: 'pages-account-sign-in',
-  parameters: {
-    ...reviewParameters,
-    viewport: {
-      options: {
-        phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
-        desktop1440: { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' } },
-      },
-    },
-  },
+  parameters: reviewParameters,
   decorators: [authLocale],
 };
 
@@ -174,6 +166,6 @@ export const CredentialRefusal = {
   },
 };
 export const LongLocaleAccountChoice = {
-  globals: { locale: 'de' },
+  name: 'Long account email',
   render: () => <Page mode="long-copy" />,
 };

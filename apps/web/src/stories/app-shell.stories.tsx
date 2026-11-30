@@ -348,7 +348,7 @@ export const UnavailableHeader: Story = {
     );
   },
 };
-export const PreparingPhoneCreate: Story = {
+export const CreationMenuPreparing: Story = {
   render: () => <ShellPreview visitor="Signed Out" session="unknown" />,
   play: async (context) => {
     const { menu } = await openCreate(context);
@@ -356,7 +356,7 @@ export const PreparingPhoneCreate: Story = {
     await expect(menu.queryByRole('link')).toBeNull();
   },
 };
-export const SignedOutPhoneCreate: Story = {
+export const CreationMenuSignedOut: Story = {
   render: () => <ShellPreview visitor="Signed Out" />,
   play: async (context) => {
     const { trigger, menu } = await openCreate(context);
@@ -367,7 +367,7 @@ export const SignedOutPhoneCreate: Story = {
     await closeToTrigger(trigger);
   },
 };
-export const UnavailablePhoneCreate: Story = {
+export const CreationMenuUnavailable: Story = {
   render: () => <ShellPreview visitor="Signed Out" session="unavailable" />,
   play: async (context) => {
     const { menu } = await openCreate(context);
@@ -396,7 +396,7 @@ export const LongLabelsCreate: Story = {
     await closeToTrigger(trigger);
   },
 };
-export const PhoneNavigationOpen: Story = {
+export const NavigationDrawer: Story = {
   render: () => <ShellPreview longLabels />,
   play: async (context) => {
     const { canvas } = await shellReady(context);
@@ -459,7 +459,7 @@ export const CollapsedWorkspaceNavigation: Story = {
   },
 };
 
-export const PhoneWorkspaceNavigation: Story = {
+export const WorkspaceNavigationDrawer: Story = {
   render: () => <ShellPreview workspace />,
   play: async (context) => {
     const { canvas, main } = await shellReady(context);

@@ -167,7 +167,7 @@ function PresetReviewHost({ preset = 'writing', readOnly = false }: { preset?: E
 
 const meta = {
   id: 'editor-presets-review',
-  title: 'Editor/Preferences/Presets Review',
+  title: 'Editor/Writing/Presets',
   component: PresetReviewHost,
   parameters: {
     layout: 'padded',

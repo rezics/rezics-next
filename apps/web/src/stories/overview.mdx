@@ -5,21 +5,26 @@ import { BuildMetadata } from './BuildMetadata';
 
 # Storybook catalogue
 
+## Browse
+
+- <a href="/?path=/story/pages-books-catalogue--anonymous-browse" target="_parent">Books index</a>
+- <a href="/?path=/story/zones-candidates-anime--index" target="_parent">Anime index</a>
+
 Browse a product area to see pages and workflows. Page stories use recorded responses or illustrative fixtures.
-The [coverage map](../../../../docs/development/page-stories.md) tracks implemented and pending outcomes.
+The [coverage map](https://github.com/rezics/rezics-next/blob/dev/docs/development/page-stories.md) tracks implemented and pending outcomes.
 
 - **Product pages and workflows** live under their product area and feature. Find the
   <a href="/?path=/story/patterns-collection-editor--details" target="_parent">
     Collection Editor
   </a>
   under Library → Collections.
-- **General-purpose components** live in the <a href="/ui/" target="_parent">UI Library</a>.
-  Find <a href="/ui/?path=/story/actions-button--default" target="_parent">Button</a> under Actions,
-  <a href="/ui/?path=/story/media-cover--states" target="_parent">
+- **General-purpose components** live under **UI Library** in the sidebar.
+  Find <a href="/?path=/story/ui_actions-button--default" target="_parent">Button</a> under Actions,
+  <a href="/?path=/story/ui_media-cover--states" target="_parent">
     Cover
   </a>
   under Media, and
-  <a href="/ui/?path=/story/editor-reading-document-body--text-profile" target="_parent">
+  <a href="/?path=/story/ui_editor-reading-document-body--text-profile" target="_parent">
     Document Body
   </a>
   under Editor → Reading.
@@ -37,19 +42,20 @@ Use the sidebar search to jump directly to a page, workflow or component by name
   the <a href="/?path=/story/zones-game--home" target="_parent">Game Zone</a>, with its Home, Catalogue and configured pages.
 - **Discovery Card.** See the card used by both directories in
   <a href="/?path=/docs/discovery-directories-discovery-card--docs" target="_parent">
-    Discovery → Directories
+    Discover → Directories
   </a>
   .
 
 The directory and named site previews use illustrative data. Each directory uses its own public inventory.
 
-Explore the complete <a href="/?path=/story/pages-library-books--rich-member" target="_parent">Book product</a> under Library → Books.
-It includes direct entries for every Book tab and connected Edition and Series returns. The
+## Pages and shared results
 
-<a href="/?path=/story/pages-library-books--rich-signed-out" target="_parent">
-  signed-out Book
-</a>
-uses the same product and public reading routes. Generic Subject stories remain under Subjects.
+- <a href="/?path=/story/pages-library-books--rich-member" target="_parent">Book work page</a> opens one work with its details, editions and reading destinations. Find its related stories under Book.
+- <a href="/?path=/story/pages-discovery-home--signed-in" target="_parent">Home feed</a> presents the mixed stream under Feeds.
+- <a href="/?path=/story/discovery-browse-lists-configured-type-list--filtered-preview" target="_parent">Configured list</a> opens a bounded catalogue window under Lists.
+- <a href="/?path=/story/pages-discovery-search--signed-out" target="_parent">Search results</a> opens the actual header search under Discover.
+- <a href="/?path=/docs/ui_data-display-list-presentation--docs" target="_parent">List Presentation</a> and <a href="/?path=/docs/ui_feedback-empty-state--docs" target="_parent">Empty State</a> live in UI Library.
+
 
 ## This build
 

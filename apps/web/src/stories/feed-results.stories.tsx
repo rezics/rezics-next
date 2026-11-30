@@ -153,13 +153,14 @@ function RealmRouter({
 }
 
 const meta = {
-  title: 'Community/Feeds/Shared Results',
+  title: 'Lists/Member Lists/Realm Summaries Fixture',
   id: 'components-feeds-shared-results',
+  tags: ['!dev'],
   parameters: {
     docs: {
       description: {
         component:
-          'A typed embedded MyRealms summary consumer. The rows use the installed MyRealmsPage summary and projection; the actual Router Link keeps its opaque next cursor. This story is not a native mixed-feed claim.',
+          'An archived presentation fixture for a list of Realm summaries. It uses the same row primitives as the Home feed and preserves the supplied continuation URL.',
       },
     },
   },

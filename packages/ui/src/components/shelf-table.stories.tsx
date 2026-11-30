@@ -380,7 +380,6 @@ function ConnectedShelfJourney() {
 export const ConnectedShelfConfigurationJourney: Story = {
   args: { rows: [], columns: [], onSort: () => {} },
   render: () => <ConnectedShelfJourney />,
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const document = canvasElement.ownerDocument;
@@ -422,6 +421,19 @@ export const ConnectedShelfConfigurationJourney: Story = {
     await expect(canvas.getByTestId('shelf-type')).toHaveTextContent('books');
     await expect(canvas.getByRole('button', { name: 'Books' })).toHaveAttribute('aria-pressed', 'true');
 
+    if (browser.matchMedia('(width < 40rem)').matches) {
+      await userEvent.click(canvas.getByRole('button', { name: new RegExp(workflowLabels.view) }));
+      const view = within(await screen.findByRole('dialog', { name: workflowLabels.view }));
+      await userEvent.click(view.getByRole('tab', { name: workflowLabels.display }));
+      await userEvent.click(view.getByRole('combobox', { name: workflowLabels.layout }));
+      await expect(screen.queryByRole('option', { name: workflowLabels.table })).not.toBeInTheDocument();
+      await userEvent.click(await screen.findByRole('option', { name: workflowLabels.list }));
+      await expect(canvas.getByTestId('toolbar-layout')).toHaveTextContent('list');
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: workflowLabels.view })).not.toBeInTheDocument());
+      return;
+    }
+
     const filterTrigger = canvas.getByRole('button', { name: new RegExp(workflowLabels.filter) });
     await userEvent.click(filterTrigger);
     const filterPanel = await screen.findByRole('dialog', { name: workflowLabels.filter });
@@ -451,9 +463,12 @@ export const ConnectedShelfConfigurationJourney: Story = {
       await screen.findByRole('option', { name: 'Alphabetical title order for every collection item' }),
     );
     const directionControl = within(sortPanel).getByRole('combobox', { name: workflowLabels.direction });
-    await userEvent.click(directionControl);
-    await userEvent.click(await screen.findByRole('option', { name: workflowLabels.ascending }));
+    directionControl.focus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('option', { name: workflowLabels.ascending });
+    await userEvent.keyboard('{Home}{Enter}');
     await expect(canvas.getByTestId('toolbar-sort')).toHaveTextContent('title:asc');
+    await waitFor(() => expect(directionControl).toHaveFocus());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: workflowLabels.sort })).not.toBeInTheDocument());
     await waitFor(() => expect(sortTrigger).toHaveFocus());

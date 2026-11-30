@@ -97,7 +97,7 @@ function EpisodeChecklistExample({ example = 'detached' }: { example?: Example }
 }
 
 const meta = {
-  title: 'Pages/Library/Canonical episode checklist',
+  title: 'Library/Episodes/Episode Checklist',
   component: EpisodeChecklistExample,
   parameters: {
     layout: 'fullscreen',

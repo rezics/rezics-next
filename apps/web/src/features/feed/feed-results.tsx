@@ -9,7 +9,7 @@ import {
   type FeedEmptyKind,
 } from './feed-empty-state';
 
-export type FeedItemPresentation = Omit<ContentItemProps, 'headingLevel'> & {
+export type FeedItemPresentation = Omit<Extract<ContentItemProps, { as?: 'li' }>, 'as' | 'headingLevel'> & {
   'data-feed-id'?: string;
   'data-feed-source'?: string;
 };

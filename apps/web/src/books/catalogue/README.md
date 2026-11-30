@@ -73,11 +73,18 @@ literary reading retirement, safe sign-in and the existing shelf entry action/re
 Decision: the maintainer's source-only review window retains existing test files unchanged and defers test writing,
 tests, typing, builds, browser checks and captures to the dev verifier; the existing Web publisher owns publication.
 
-[Book catalogue visit stories](../../stories/book-library-catalogue.stories.tsx) use the actual application router,
-Search, Subject and Library consumers. Canonical `pages-books-catalogue--complete-book-list` opens the supplied Book
-list directly; the existing `--anonymous-browse` and `--member-shelf-handoff` retain the public entry and signed-in
-shelf handoff. `--empty`, `--sparse` and `--unavailable-recovery` provide the named recovery states (same prefix).
-Main entries stay at rest. The preview follows the entry's separate-tab links and GET forms in its mounted router.
+The **Library → Reading → Book Library Visit** stories use the actual application router.
+`pages-books-catalogue--public-entry` opens `/books` and `--member-shelf-handoff` presents the signed-in shelf handoff.
+The preview follows the entry's separate-tab links and GET forms in its mounted router.
+[Book Library visit stories](../../stories/book-library-catalogue.stories.tsx)
+
+In **Discover → Search → Book Results**, `pages-books-catalogue--complete-book-list` opens the global Book results.
+`--empty`, `--sparse` and `--unavailable-recovery` cover Search recovery.
+[Book Search result stories](../../stories/discover/search/book-results.stories.tsx)
+
+The illustrated **Zones → Books → Index** opens at `pages-books-catalogue--anonymous-browse`.
+Each result uses the shared Book overview for its supplied work. Returning restores the query, filters and result focus.
+[Books Zone stories](../../stories/zones/books.stories.tsx)
 
 The isolated `a-collection-review.ts` fake transport supplies eight invented Books, separate Series and Edition
 identities, descriptions, original local covers and supplied native facts. Missing creator, date and cover remain

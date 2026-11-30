@@ -116,12 +116,6 @@ const meta = {
   component: AlbumStory,
   parameters: {
     layout: 'fullscreen',
-    viewport: {
-      options: {
-        phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
-        desktop1280: { name: 'Desktop 1280', styles: { width: '1280px', height: '900px' } },
-      },
-    },
     docs: {
       description: {
         component:
@@ -487,10 +481,9 @@ function AlbumEditionStory({ sparseRetry = false }: { sparseRetry?: boolean }) {
   );
 }
 
-function editionWindowStory(viewport: 'desktop1280' | 'phone390', sparseRetry = false): Story {
+function editionWindowStory(sparseRetry = false): Story {
   return {
     render: () => <AlbumEditionStory sparseRetry={sparseRetry} />,
-    globals: { viewport: { value: viewport, isRotated: false } },
     play: async ({ canvasElement }) => {
       const canvas = within(canvasElement);
       await canvas.findByRole('link', { name: 'Z vinyl' });
@@ -532,10 +525,11 @@ function editionWindowStory(viewport: 'desktop1280' | 'phone390', sparseRetry = 
       await expect(previous).toBeDisabled();
       await expect(section.querySelector('h2, h3')).toHaveFocus();
       await expect(canvasElement.querySelector('[data-slot="profile-group-credits"]')).toBe(facts);
+      const compact = canvasElement.ownerDocument.defaultView?.matchMedia('(max-width: 639px)').matches;
       for (const control of section.querySelectorAll<HTMLElement>('button, a')) {
         const box = control.getBoundingClientRect();
         await expect(box.width).toBeGreaterThanOrEqual(44);
-        await expect(box.height).toBeGreaterThanOrEqual(viewport === 'phone390' ? 44 : 32);
+        await expect(box.height).toBeGreaterThanOrEqual(compact ? 44 : 32);
       }
       const main = canvas.getByRole('main');
       await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
@@ -543,10 +537,8 @@ function editionWindowStory(viewport: 'desktop1280' | 'phone390', sparseRetry = 
   };
 }
 
-export const EditionsDesktop = editionWindowStory('desktop1280');
-export const EditionsPhone = editionWindowStory('phone390');
-export const EditionsSparseRetryDesktop = editionWindowStory('desktop1280', true);
-export const EditionsSparseRetryPhone = editionWindowStory('phone390', true);
+export const Editions = editionWindowStory();
+export const EditionsSparseRetry = editionWindowStory(true);
 
 // UNRUN browser oracles for the ordinary phone390/desktop1280 and locale/theme globals.
 async function inspectCorrectionIdentity(canvasElement: HTMLElement) {

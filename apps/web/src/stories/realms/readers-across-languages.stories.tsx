@@ -78,10 +78,12 @@ export const Boards: Story = {
 };
 
 export const Catalogue: Story = {
-  render: () => <PageStory visitor="Signed Out" path={`${realmPath}#search-results`} />,
+  render: () => <PageStory visitor="Signed Out" path={`${realmPath}#realm-catalogue-works`} />,
   play: async (context) => {
     const view = await realmHome(context);
-    await expect(view.getByRole('heading', { name: m.realm_catalogue_works_heading() })).toBeVisible();
+    const heading = view.getByRole('heading', { level: 2, name: m.realm_catalogue_works_heading() });
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveAttribute('id', 'realm-catalogue-works');
     const results = context.canvasElement.querySelector<HTMLElement>('#search-results');
     if (!results) throw new Error('The Realm catalogue has no results region.');
     await expect(await within(results).findByRole('link', { name: workName() }, { timeout: 5000 })).toBeVisible();

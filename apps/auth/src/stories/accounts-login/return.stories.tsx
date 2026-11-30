@@ -123,7 +123,7 @@ export const BrowserAutofillBeforeDispatch = { render: () => <Historical method=
 export const SuccessBeforeReadRetirement = { render: () => <Historical method="passkey" phase="acknowledged" /> };
 
 export const LongLocaleUnresolvedHistory = {
-  globals: { locale: 'de' },
+  name: 'Unknown password outcome and refused passkey',
   render: () => (
     <AuthShell>
       <AuthPage heading={m.auth_login_heading()}>

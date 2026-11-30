@@ -123,8 +123,3 @@ export const MembersUnavailable = {
   render: () => <RosterStory mode="unavailable" />,
 };
 export const PendingPrevious = { parameters: reviewParameters, render: () => <RosterStory mode="pending" /> };
-export const LongGermanLabels = {
-  parameters: reviewParameters,
-  globals: { locale: 'de' },
-  render: () => <RosterStory mode="middle" />,
-};

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CoverCard, CoverGrid, CoverRow } from './cover-card.tsx';
 import { Tombstone } from './tombstone.tsx';
-import { darkTestGlobals, withSurface } from '../stories/support.tsx';
+import { withSurface } from '../stories/support.tsx';
 
 const meta = {
   title: 'Feedback/Tombstone',
@@ -67,8 +67,7 @@ function Examples() {
   );
 }
 
-export const Light: Story = { globals: {}, render: () => <Examples /> };
-export const Dark: Story = { ...Light, globals: darkTestGlobals };
+export const UnavailableStates: Story = { render: () => <Examples /> };
 
 export const Footprints: Story = {
   render: () => <Examples />,

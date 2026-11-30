@@ -1,12 +1,19 @@
-import { BookOpen } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, BookOpen } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { coverSrc } from '../../media/cover-src';
+import { getLocale } from '../../paraglide/runtime.js';
+import { PendingPage } from '../../shell/pending';
+import type { SampleBookWork } from './book-overview';
 import { DiscoveryHome, type DiscoveryHomeData } from './discovery-home';
 import { SampleCataloguePage, sampleListPage, type SampleCatalogue } from './sample-catalogue';
 import {
   sampleEntries,
+  sampleWorkAnchor,
   type SampleEntry,
   type SampleList,
   type SamplePage,
+  type SampleVisit,
   type SampleWork,
   type SampleZone,
 } from './sample-page';
@@ -123,13 +130,17 @@ const books: readonly Book[] = [
   },
 ];
 
-const works = books.map(({ topic, cover, ...book }): SampleWork => ({
-  ...book,
-  intent: topic,
-  category: topics[topic],
-  modes: [],
-  ...(cover ? { art: coverSrc(`0193c000-0000-7000-8000-${String(cover).padStart(12, '0')}`, 'webp', 320) } : {}),
-}));
+const works = books.map(({ topic, cover, ...book }, index): SampleBookWork => {
+  const coverMedia = cover ? `0193c000-0000-7000-8000-${String(cover).padStart(12, '0')}` : undefined;
+  return {
+    ...book,
+    subjectId: `0193c200-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+    intent: topic,
+    category: topics[topic],
+    modes: [],
+    ...(coverMedia ? { art: coverSrc(coverMedia, 'webp', 320), coverMedia } : {}),
+  };
+});
 const byId = new Map(works.map((work) => [work.id, work]));
 const topicOptions = Object.entries(topics).map(([id, label]) => ({ id, label }));
 const catalogue = {
@@ -213,13 +224,45 @@ const home = {
   ],
 } satisfies DiscoveryHomeData;
 
+function bookDetailPath(work: SampleWork): string {
+  return `works/book/${work.id}`;
+}
+
+const SampleBookOverview = lazy(() =>
+  import('./book-overview').then(({ SampleBookOverview }) => ({ default: SampleBookOverview })),
+);
+
+function BookDetail({ work, visit }: { work: SampleBookWork; visit: SampleVisit }) {
+  const back = visit.href(catalogue.path, visit.query, sampleWorkAnchor(work.id));
+  return (
+    <div className="zone-sample-reading">
+      <Button nativeButton={false} render={<a href={back} role="link" />} variant="link">
+        <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+        Back to Books index
+      </Button>
+      <p className="text-muted-foreground mb-4 text-sm">
+        {work.creator} · {work.category}
+      </p>
+      <Suspense fallback={<PendingPage />}>
+        <SampleBookOverview work={work} locale={getLocale()} />
+      </Suspense>
+    </div>
+  );
+}
+
 const pages = new Map<string, SamplePage>([
   ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
   [
     catalogue.path,
-    { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
+    {
+      title: catalogue.title,
+      render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} detailPath={bookDetailPath} />,
+    },
   ],
 ]);
+for (const work of works) {
+  pages.set(bookDetailPath(work), { title: work.title, render: (visit) => <BookDetail work={work} visit={visit} /> });
+}
 const homePaths = new Set([...categories, ...featured].map(({ destination }) => destination.path));
 for (const [path, list] of lists) pages.set(path, sampleListPage(list, catalogue, homePaths.has(path)));
 

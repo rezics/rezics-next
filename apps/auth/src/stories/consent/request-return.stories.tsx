@@ -177,7 +177,7 @@ export const UnknownThenDeclined = {
 };
 
 export const LongLocaleConsentReview = {
-  globals: { locale: 'de' },
+  name: 'Long application details',
   render: () => <Visit mode="long-copy" />,
 };
 export const IndependentReadRecovery = {

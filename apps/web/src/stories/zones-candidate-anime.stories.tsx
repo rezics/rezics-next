@@ -3,27 +3,23 @@ import { expect, userEvent, within } from 'storybook/test';
 import { PageStory } from './page';
 import { followZoneHome, followZoneMenu } from './zone-navigation';
 import { animeCandidateIds } from '../zones/candidates/anime';
-import { animeCurrentQuarter, animeQuarterRoute } from '../zones/candidates/anime-discovery';
+import { animeCurrentQuarter, animeDiscoveryWorks, animeQuarterRoute } from '../zones/candidates/anime-discovery';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 
 const previewPath = (id: string, route = '') => `/zones/${id}${route ? `/${route}` : ''}`;
+const cataloguePath = previewPath(animeCandidateIds.admittedPreview, 'catalogue');
 
 const meta = {
   title: 'Zones/Anime',
   id: 'zones-candidates-anime',
   component: PageStory,
-  decorators: [
-    (Story) => (
-      <div className="[&_[data-zone-page]_[data-slot=type-list]_[data-slot=see-all]]:hidden">
-        <Story />
-      </div>
-    ),
-  ],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'The routed Anime home with development fixtures. Browse illustrated sample works by broadcast quarter, status and medium and open the Catalogue, Films, Series and Releases routes.',
+          'Browse the Anime index and subject pages using illustrated development data. The Zone menu opens the film, TV series and release catalogues. Home collects works by broadcast quarter and status.',
       },
     },
   },
@@ -36,6 +32,24 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+async function catalogue(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await canvas.findByRole('heading', { name: 'Anime catalogue', level: 1 });
+  return within(await canvas.findByRole('region', { name: 'Works' }));
+}
+
+export const Index: Story = {
+  args: { path: cataloguePath },
+  play: async ({ canvasElement }) => {
+    const works = await catalogue(canvasElement);
+    await works.findByRole('link', { name: /^A Map for Cloud Harbour/ });
+    await works.findByRole('link', { name: /^Moss and Meteors/ });
+    await works.findByRole('link', { name: /^The Lantern on Sora Bay/ });
+    await expect(works.getAllByRole('listitem')).toHaveLength(animeDiscoveryWorks.length);
+    await expect(canvasElement.querySelector('[data-slot="type-list"] [data-slot="see-all"]')).toBeNull();
+  },
+};
 
 export const AdmittedPreviewDeferred: Story = {
   name: 'Home',
@@ -95,6 +109,31 @@ export const NavigationInteraction: Story = {
     await canvas.findByRole('heading', { name: 'Completed' });
     await userEvent.click(await canvas.findByRole('link', { name: /^Orchard of Echoes/ }));
     await canvas.findByRole('heading', { name: 'Orchard of Echoes' });
+  },
+};
+
+export const IndexReadingJourney: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { path: cataloguePath },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const returnPath = `/${getLocale()}${cataloguePath}`;
+    const works = await catalogue(canvasElement);
+    const work = await works.findByRole('link', { name: /^The Lantern on Sora Bay/ });
+    const destination = new URL(work.getAttribute('href')!, location.origin);
+    await expect(destination.searchParams.get('via')).toBe(returnPath);
+
+    await userEvent.click(work);
+    await canvas.findByRole('heading', { name: 'The Lantern on Sora Bay' });
+    const back = await canvas.findByRole('link', { name: m.zone_subject_return({ name: 'Catalogue' }) });
+    await expect(back).toHaveAttribute('href', returnPath);
+    await userEvent.click(back);
+    await (await catalogue(canvasElement)).findByRole('link', { name: /^The Lantern on Sora Bay/ });
+
+    await followZoneMenu(canvasElement, 'Series');
+    await canvas.findByRole('heading', { name: 'Anime series' });
+    await canvas.findByRole('link', { name: /^Moss and Meteors/ });
+    await expect(canvas.queryByRole('link', { name: /^The Lantern on Sora Bay/ })).not.toBeInTheDocument();
   },
 };
 

@@ -82,7 +82,11 @@ function State({ state }: { state: 'preview' | 'continued' | 'unavailable' }) {
   );
 }
 
-const meta = { title: 'Pages/Discovery/Type list', component: State } satisfies Meta<typeof State>;
+const meta = {
+  title: 'Lists/Type Lists/Configured Preview and Continuation',
+  id: 'discovery-browse-lists-configured-type-list',
+  component: State,
+} satisfies Meta<typeof State>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

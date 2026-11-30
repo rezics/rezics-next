@@ -10,7 +10,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
 
-const history = await import('../src/stories/search-history.stories');
+const history = await import('../src/stories/discover/search/search-history.stories');
 const subject = await import('../src/stories/subject.stories');
 
 test('Connected Storybook examples render their named state through real default providers', () => {

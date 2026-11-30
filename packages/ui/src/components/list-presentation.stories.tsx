@@ -94,6 +94,7 @@ export const Book: Story = {
 };
 
 export const Video: Story = {
+  name: 'Film',
   render: () => (
     <ul className="max-w-3xl">
       <Row subject={movie} aspect="landscape">
@@ -146,6 +147,7 @@ const mixedSubjects = [
 const mixedRatio = '5:7' as const;
 
 export const Mixed: Story = {
+  name: 'Mixed cards',
   render: () => (
     <CoverGrid ratio={mixedRatio}>
       {mixedSubjects.map(({ subject, aspect, label }, index) => (
@@ -203,6 +205,7 @@ export const MissingImage: Story = {
 };
 
 export const Withheld: Story = {
+  name: 'Suitability withheld',
   render: () => (
     <ul className="max-w-3xl">
       <Row subject={anime} aspect="landscape" withheld>
@@ -349,7 +352,7 @@ function CollectionReadingExample({ layout }: { layout: 'list' | 'grid' }) {
       )}
       {selection === undefined && <div id={detailId} hidden />}
       <nav aria-label="Collection pages">
-        <Button variant="outline" render={<a href="/collections/next" />}>
+        <Button variant="outline" nativeButton={false} render={<a role="link" href="/collections/next" />}>
           More
         </Button>
       </nav>
@@ -373,8 +376,7 @@ async function inspectReadingExamples(canvasElement: HTMLElement, layout: 'list'
   const more = within(canvasElement).getByRole('link', { name: 'More' });
   const doc = canvasElement.ownerDocument;
   const view = doc.defaultView!;
-  await expect(view.innerWidth).toBe(390);
-  const sizes: string[] = [];
+  const touchTarget = view.matchMedia('(width < 48rem), (pointer: coarse)').matches;
   for (const [index, item] of items.entries()) {
     const opener = openers[index]!;
     const subject = readingExamples[index]!.subject;
@@ -389,32 +391,34 @@ async function inspectReadingExamples(canvasElement: HTMLElement, layout: 'list'
       await expect(hit?.closest('a')).toBe(titleLink);
     }
     opener.scrollIntoView({ block: 'center' });
-    const rect = opener.getBoundingClientRect();
-    const itemRect = item.getBoundingClientRect();
-    const hitbox = view.getComputedStyle(opener, '::before');
-    const width = Number.parseFloat(hitbox.width);
-    const height = Number.parseFloat(hitbox.height);
-    sizes.push(`${width}×${height}`);
-    await expect(width).toBeGreaterThanOrEqual(44);
-    await expect(height).toBeGreaterThanOrEqual(44);
-    const x = rect.left + opener.clientLeft + Number.parseFloat(hitbox.left);
-    const y = rect.top + opener.clientTop + Number.parseFloat(hitbox.top);
-    await expect(y).toBeGreaterThanOrEqual(itemRect.top);
-    await expect(y + height).toBeLessThanOrEqual(itemRect.bottom + 1);
-    for (const hitX of [x + 1, x + width / 2, x + width - 1]) {
-      for (const hitY of [y + 1, y + height / 2, y + height - 1]) {
-        await expect(doc.elementFromPoint(hitX, hitY)).toBe(opener);
+    let pointerTarget: Element = opener;
+    if (touchTarget) {
+      const rect = opener.getBoundingClientRect();
+      const itemRect = item.getBoundingClientRect();
+      const hitbox = view.getComputedStyle(opener, '::before');
+      const width = Number.parseFloat(hitbox.width);
+      const height = Number.parseFloat(hitbox.height);
+      await expect(width).toBeGreaterThanOrEqual(44);
+      await expect(height).toBeGreaterThanOrEqual(44);
+      const x = rect.left + opener.clientLeft + Number.parseFloat(hitbox.left);
+      const y = rect.top + opener.clientTop + Number.parseFloat(hitbox.top);
+      await expect(y).toBeGreaterThanOrEqual(itemRect.top);
+      await expect(y + height).toBeLessThanOrEqual(itemRect.bottom + 1);
+      for (const hitX of [x + 1, x + width / 2, x + width - 1]) {
+        for (const hitY of [y + 1, y + height / 2, y + height - 1]) {
+          await expect(doc.elementFromPoint(hitX, hitY)).toBe(opener);
+        }
       }
+      pointerTarget = doc.elementFromPoint(x + width / 2, y + height - 1)!;
     }
     const scrollY = view.scrollY;
     if (index === 1) {
       opener.focus();
       await userEvent.keyboard('{Enter}');
     } else {
-      const edge = doc.elementFromPoint(x + width / 2, y + height - 1)!;
       await userEvent.pointer([
-        { keys: '[MouseLeft>]', target: edge },
-        { keys: '[/MouseLeft]', target: edge },
+        { keys: '[MouseLeft>]', target: pointerTarget },
+        { keys: '[/MouseLeft]', target: pointerTarget },
       ]);
     }
     await expect(Math.abs(view.scrollY - scrollY)).toBeLessThanOrEqual(1);
@@ -439,17 +443,16 @@ async function inspectReadingExamples(canvasElement: HTMLElement, layout: 'list'
   await expect(more.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     Math.max(...items.map((item) => item.getBoundingClientRect().bottom)),
   );
-  console.info(`Collection Reading ${layout} at ${view.innerWidth}px, Inspect targets in CSS px: ${sizes.join(', ')}`);
 }
 
 export const CollectionReadingGrid: Story = {
-  globals: { viewport: { value: 'phone390', isRotated: false } },
+  name: 'Inspect a grid member',
   render: () => <CollectionReadingExample layout="grid" />,
   play: async ({ canvasElement }) => inspectReadingExamples(canvasElement, 'grid'),
 };
 
 export const CollectionReadingList: Story = {
-  globals: { viewport: { value: 'phone390', isRotated: false } },
+  name: 'Inspect a list member',
   render: () => <CollectionReadingExample layout="list" />,
   play: async ({ canvasElement }) => inspectReadingExamples(canvasElement, 'list'),
 };

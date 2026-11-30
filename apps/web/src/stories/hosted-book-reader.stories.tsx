@@ -287,7 +287,7 @@ function BookJourney({
 }
 
 const meta = {
-  title: 'Library/Books/Hosted Book Reader',
+  title: 'Book/Reader/Hosted Book Reader',
   id: 'interfaces-hosted-book-reader',
   component: BookJourney,
   parameters: { layout: 'fullscreen', readerJourney: false },

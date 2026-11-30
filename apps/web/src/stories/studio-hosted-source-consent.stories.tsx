@@ -141,9 +141,7 @@ export const ExplicitIssueWithoutPublication: Story = { args: { scenario: 'issue
 export const ExplicitRevokeExactReceipt: Story = { args: { scenario: 'revoked' } };
 export const NativeSourceDenial: Story = {
   args: { scenario: 'denied' },
-  parameters: { viewport: { defaultViewport: 'mobile1' } },
 };
 export const LostReplyExactReplay: Story = {
   args: { scenario: 'lost' },
-  parameters: { viewport: { defaultViewport: 'mobile1' } },
 };

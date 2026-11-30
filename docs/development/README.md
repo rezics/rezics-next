@@ -33,11 +33,12 @@ Decision: Storybook and screenshot tasks select explicit local `--operator` mode
 test runtime and check-host execution; ordinary worker entries retain their existing placement and output rules.
 
 ```sh
-go-task dev
-go-task storybook -- --port 6007
-go-task storybook -- --ui --port 6008
-STORYBOOK_OUTPUT_DIR="$PWD/.temp/storybook-static" go-task storybook:build
-go-task screenshots -- --story 'pages-subjects-missing-subject--*' --locale en --theme dark --width 390 --out '/tmp/review shots'
+export PATH="$PWD/node_modules/.bin:$PATH"
+task dev
+task storybook -- --port 6007
+task storybook -- --ui --port 6008
+STORYBOOK_OUTPUT_DIR="$PWD/.temp/storybook-static" task storybook:build
+task screenshots -- --story 'pages-subjects-missing-subject--*' --locale en --theme dark --width 390 --out '/tmp/review shots'
 go-task typecheck
 go-task test -- tests/screenshots-widths.test.ts
 go-task seed:cross-media -- --help
