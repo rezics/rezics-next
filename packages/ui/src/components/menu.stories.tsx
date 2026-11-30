@@ -51,10 +51,14 @@ export const PlainEntries: Story = {
     const trigger = await screen.findByRole('button', { name: 'Open menu' });
     await userEvent.click(trigger);
     const panel = await screen.findByRole(sheetPresentation() ? 'dialog' : 'menu');
-    const labels = [...panel.querySelectorAll('button, a, [role="menuitem"]')]
-      .map((row) => row.textContent?.trim())
-      .filter(Boolean);
-    await expect(labels).toEqual(['Open', 'Visit subject', 'Copy link']);
+    await waitFor(() => expect(panel).toBeVisible());
+    const rows = [...panel.querySelectorAll('[data-slot="menu-entry-label"]')];
+    await expect(rows.map((label) => label.textContent?.trim())).toEqual(['Open', 'Visit subject', 'Copy link']);
+    for (const label of rows) {
+      const control = label.closest('button, a, [role="menuitem"]')!;
+      await expect(control).toBeVisible();
+      if (sheetPresentation()) await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
     if (!sheetPresentation()) {
       await userEvent.click(trigger);
       await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
