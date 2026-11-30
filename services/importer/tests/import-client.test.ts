@@ -167,6 +167,63 @@ test('batch retries keep the exact pending command through the configured attemp
   expect(timerStarts[0]).toBe(450);
 });
 
+test('a same-Subject proposal deadline splits pending commands within the original attempt budget', async () => {
+  const proposals = [1, 2, 3, 4, 5].map((index) => ({
+    op: 'propose' as const,
+    key: `fixture:26:proposal:${index}`,
+    source: { ...commands[0]!.source, external_id: '26' },
+    subject: subjectId,
+    statement: {
+      property: { id: 'schema:inLanguage' },
+      value: { type: 'value' as const, content: 'en' },
+      references: [
+        {
+          parts: [
+            { property: { id: 'schema:url' }, value: { type: 'value' as const, content: 'https://example.test/26' } },
+          ],
+        },
+      ],
+    },
+  }));
+  const requests: unknown[] = [];
+  const transport = createImportTransport({
+    origin: 'https://api.importer.test',
+    tokenProvider: async () => 'test-token',
+    sleep: async () => {},
+    fetch: (async (request: Request) => {
+      const body = (await request.json()) as { commands: typeof proposals };
+      requests.push(body);
+      return Response.json({
+        results: body.commands.map(({ key }) =>
+          body.commands.length > 3
+            ? {
+                key,
+                status: 503,
+                problem: {
+                  type: 'https://rezics.com/problems/deadline_exceeded',
+                  title: 'Deadline exceeded',
+                  status: 503,
+                  code: 'deadline_exceeded',
+                  retryable: true,
+                },
+              }
+            : { key, status: 201, value: { candidate: subjectId, revision: 1 } },
+        ),
+      });
+    }) as typeof fetch,
+  });
+
+  const result = await transport.batch({ commands: proposals });
+  expect(requests).toEqual([
+    { commands: proposals },
+    { commands: proposals.slice(0, 3) },
+    { commands: proposals.slice(3) },
+  ]);
+  expect(result.results.map(({ key, status }) => ({ key, status }))).toEqual(
+    proposals.map(({ key }) => ({ key, status: 201 })),
+  );
+});
+
 test('batch response validation requires a retryability classification for every command problem', async () => {
   const transport = createImportTransport({
     origin: 'https://api.importer.test',

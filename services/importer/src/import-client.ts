@@ -730,9 +730,10 @@ export function createImportTransport(options: ImportTransportOptions) {
           );
         });
         const delay = 100 * 2 ** (attempt - 1);
+        const spareAttempts = attemptLimit - attempt - pages.length;
         if (
           !pending.length ||
-          attempt + pages.length >= attemptLimit ||
+          spareAttempts < 1 ||
           delay > maxWaitMs ||
           delay > maxTotalWaitMs - scheduledWait ||
           (deadline !== undefined && now() + delay >= deadline)
@@ -740,7 +741,33 @@ export function createImportTransport(options: ImportTransportOptions) {
           continue;
         scheduledWait += delay;
         await wait(delay, controller.signal, options.sleep);
-        if (deadline === undefined || now() < deadline) pages.unshift(pending);
+        if (deadline !== undefined && now() >= deadline) continue;
+        // Proposals on one subject execute serially against a single native request deadline.
+        // Give remaining proposals smaller requests within the original attempt and time limits.
+        const firstPending = body.commands[pending[0]!]!;
+        if (
+          spareAttempts >= 2 &&
+          pending.length > 1 &&
+          firstPending.op === 'propose' &&
+          pending.every((index) => {
+            const command = body.commands[index]!;
+            return command.op === 'propose' && command.subject === firstPending.subject;
+          }) &&
+          pending.some((index) => {
+            const result = results[index]!;
+            return (
+              result.status === 503 &&
+              'problem' in result &&
+              result.problem.status === 503 &&
+              result.problem.type === 'https://rezics.com/problems/deadline_exceeded'
+            );
+          })
+        ) {
+          const middle = Math.ceil(pending.length / 2);
+          pages.unshift(pending.slice(0, middle), pending.slice(middle));
+        } else {
+          pages.unshift(pending);
+        }
       }
       return { results };
     } finally {
