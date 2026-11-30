@@ -22680,8 +22680,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
         operationId: string;
     };
 }>;
-/** Typed startActivation, advanceActivation and activate. Ordinary Kernel
- * composition does not register these; the later mount reuses this factory. */
+/** Mount the three Book activation commands on the preparation resource. */
 export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof hostedPublicationPreparationRoutes>, deps: HostedPublicationPreparationDependencies): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
     typebox: {};
     error: [{
@@ -43906,7 +43905,9 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                     ":stageId": {
                         $startActivation: {
                             post: {
-                                body: object;
+                                body: {
+                                    [x: string]: never;
+                                };
                                 params: {
                                     id: string;
                                     stageId: string;
@@ -44055,7 +44056,9 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                     ":stageId": {
                         $advanceActivation: {
                             post: {
-                                body: object;
+                                body: {
+                                    [x: string]: never;
+                                };
                                 params: {
                                     id: string;
                                     stageId: string;
@@ -44230,11 +44233,17 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
             version: 1;
             vendor: string;
             types: {
-                input: object;
-                output: object;
+                input: {
+                    [x: string]: never;
+                };
+                output: {
+                    [x: string]: never;
+                };
             } | undefined;
             validate(value: unknown): {
-                value: object;
+                value: {
+                    [x: string]: never;
+                };
                 issues?: never;
             } | {
                 value?: never;
@@ -44243,8 +44252,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                 }[];
             };
             jsonSchema: {
-                input: () => import("typebox").TObject<{}>;
-                output: () => import("typebox").TObject<{}>;
+                input: () => import("typebox").TObject<Record<string, import("typebox").TNever>>;
+                output: () => import("typebox").TObject<Record<string, import("typebox").TNever>>;
             };
         };
     };
@@ -44750,11 +44759,17 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                 version: 1;
                 vendor: string;
                 types: {
-                    input: object;
-                    output: object;
+                    input: {
+                        [x: string]: never;
+                    };
+                    output: {
+                        [x: string]: never;
+                    };
                 } | undefined;
                 validate(value: unknown): {
-                    value: object;
+                    value: {
+                        [x: string]: never;
+                    };
                     issues?: never;
                 } | {
                     value?: never;
@@ -44763,8 +44778,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                     }[];
                 };
                 jsonSchema: {
-                    input: () => import("typebox").TObject<{}>;
-                    output: () => import("typebox").TObject<{}>;
+                    input: () => import("typebox").TObject<Record<string, import("typebox").TNever>>;
+                    output: () => import("typebox").TObject<Record<string, import("typebox").TNever>>;
                 };
             };
         };
@@ -45023,7 +45038,9 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
     rid?: string;
     request: Request;
     store: {};
-    body: object;
+    body: {
+        [x: string]: never;
+    };
     query: Record<string, string | undefined>;
     params: {
         id: string;
@@ -45070,11 +45087,17 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
             version: 1;
             vendor: string;
             types: {
-                input: object;
-                output: object;
+                input: {
+                    [x: string]: never;
+                };
+                output: {
+                    [x: string]: never;
+                };
             } | undefined;
             validate(value: unknown): {
-                value: object;
+                value: {
+                    [x: string]: never;
+                };
                 issues?: never;
             } | {
                 value?: never;
@@ -45083,8 +45106,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                 }[];
             };
             jsonSchema: {
-                input: () => import("typebox").TObject<{}>;
-                output: () => import("typebox").TObject<{}>;
+                input: () => import("typebox").TObject<Record<string, import("typebox").TNever>>;
+                output: () => import("typebox").TObject<Record<string, import("typebox").TNever>>;
             };
         };
     };

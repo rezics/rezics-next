@@ -21225,7 +21225,9 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     ":stageId": {
                         $startActivation: {
                             post: {
-                                body: object;
+                                body: {
+                                    [x: string]: never;
+                                };
                                 params: {
                                     id: string;
                                     stageId: string;
@@ -21374,7 +21376,9 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     ":stageId": {
                         $advanceActivation: {
                             post: {
-                                body: object;
+                                body: {
+                                    [x: string]: never;
+                                };
                                 params: {
                                     id: string;
                                     stageId: string;
@@ -21523,7 +21527,9 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     ":stageId": {
                         $activate: {
                             post: {
-                                body: object;
+                                body: {
+                                    [x: string]: never;
+                                };
                                 params: {
                                     id: string;
                                     stageId: string;
