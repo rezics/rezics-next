@@ -1114,7 +1114,7 @@ export function createCommerceCommands(config: {
               state.order.buyerAccountId === prepared.order.buyerAccountId &&
               (prepared.workBuyout
                 ? state.order.targetSubjectId === prepared.workBuyout.workId
-                : current !== undefined &&
+                : current != null &&
                   state.order.creatorAccountId === current.creatorAccountId &&
                   state.order.targetSubjectId === current.targetSubjectId) &&
               sameCapture(state.order, prepared) &&

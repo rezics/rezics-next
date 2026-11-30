@@ -291,7 +291,8 @@ export async function readBuyerOrderForAccount(client: Client, route: number, id
   });
   if (!row) return null;
   const { chargeEvidence, presentmentEvidence, entitlementId, ...captured } = row;
-  const order = asOrder(captured);
+  // The ordinary buyer read excludes private Work programmes in SQL.
+  const order = asOrder({ ...captured, workBuyout: null });
   return {
     order,
     entitlementId,
