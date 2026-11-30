@@ -19,6 +19,7 @@ WITH input AS (
 )
 SELECT d.key, d.version, d.title, d.description, d.hidden, d.profile_eligible AS "profileEligible",
   d.inbox_eligible AS "inboxEligible", d.approved_posts AS "approvedPosts", d.adopted_corrections AS "adoptedCorrections",
+  to_char(d.starts_on, 'YYYY-MM-DD') AS "startsOn", to_char(d.ends_on, 'YYYY-MM-DD') AS "endsOn",
   to_char(page.earned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "earnedAt",
   page.profile_safe AS "profileSafe", page.revoked, page.show_profile AS profile, page.show_inbox AS inbox
 FROM page JOIN achievement.definition d USING (key, version)

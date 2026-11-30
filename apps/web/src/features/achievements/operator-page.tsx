@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { AchievementWindow } from './achievement-date';
 import type {
   AchievementCorrectionInput,
   AchievementDefinitionPin,
@@ -156,7 +157,7 @@ export function AchievementOperatorPage({
         <h2 className="text-lg font-semibold">Definition versions</h2>
         {definitions.length ? (
           <ul className="mt-3 divide-y divide-border border-y border-border">
-            {definitions.map(({ key, version, title, description, state, hidden }) => {
+            {definitions.map(({ key, version, title, description, state, hidden, activeWindow }) => {
               const pin = { key, version };
               const previewed = preview?.key === key && preview.version === version;
               return (
@@ -171,6 +172,7 @@ export function AchievementOperatorPage({
                       Version {version} · {key}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{description}</p>
+                    {activeWindow && <AchievementWindow {...activeWindow} />}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button

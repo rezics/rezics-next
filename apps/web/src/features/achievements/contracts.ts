@@ -1,4 +1,5 @@
 export type AchievementSource = 'approved-post' | 'adopted-catalogue-correction';
+export type AchievementActiveWindow = Readonly<{ startsOn: string; endsOn: string }>;
 
 export const achievementSourceLabel: Record<AchievementSource, string> = {
   'approved-post': 'Approved post',
@@ -41,6 +42,7 @@ export type AchievementMemberRow = AchievementVisibility &
     description: string;
     requirements: readonly AchievementRequirement[];
     hidden: boolean;
+    activeWindow?: AchievementActiveWindow;
     canShowProfile: boolean;
     canShowInbox: boolean;
   }> &
@@ -62,6 +64,7 @@ export type AchievementOperatorDefinition = AchievementDefinitionPin &
     description: string;
     state: 'draft' | 'published' | 'retired';
     hidden: boolean;
+    activeWindow?: AchievementActiveWindow;
   }>;
 
 export type AchievementPreviewInput = AchievementDefinitionPin & Readonly<{ accountId: string }>;
@@ -81,5 +84,6 @@ export type AchievementDraftInput = AchievementDefinitionPin &
     hidden: boolean;
     allowProfile: boolean;
     allowInbox: boolean;
+    activeWindow?: AchievementActiveWindow;
     requirements: readonly Pick<AchievementRequirement, 'source' | 'required'>[];
   }>;

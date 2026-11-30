@@ -7,7 +7,7 @@ import accountEnsure from './account-ensure.sql';
 import accountLock from './account-lock.sql';
 import evidenceRead from './evidence-read.sql';
 import evidenceInsert from './evidence-insert.sql';
-import evidencePrefix from './evidence-prefix.sql';
+import { readAchievementEvidencePrefix } from './evidence-window.ts';
 import unearnedDefinitions from './award-unearned-definitions.sql';
 import awardByTrigger from './award-by-trigger.sql';
 import awardInsert from './award-insert.sql';
@@ -60,18 +60,25 @@ export async function applyAchievementEvidence(
     publication_epoch: evidence.contentPublication?.epoch ?? null,
     publication_position: evidence.contentPublication ? BigInt(evidence.contentPublication.position) : null,
   });
-  const definitions = (await unearnedDefinitions.run(client, { account_id: accountId })).filter(
-    (definition) => requiredContributions(definition, source) > 0,
-  );
-  if (definitions.length > 0) {
-    const prefixes = new Map<AchievementSource, Awaited<ReturnType<typeof evidencePrefix.run>>>();
+  const definitions = await unearnedDefinitions.run(client, { account_id: accountId, occurred_at: evidence.occurredAt });
+  const windows = new Map<string, typeof definitions>();
+  for (const definition of definitions) {
+    if (requiredContributions(definition, source) === 0) continue;
+    const window = `${definition.startsOn ?? ''}/${definition.endsOn ?? ''}`;
+    const group = windows.get(window);
+    if (group) group.push(definition);
+    else windows.set(window, [definition]);
+  }
+  for (const group of windows.values()) {
+    const window = group[0]!;
+    const prefixes = new Map<AchievementSource, Awaited<ReturnType<typeof readAchievementEvidencePrefix>>>();
     for (const qualifier of ACHIEVEMENT_SOURCES) {
-      const items = Math.max(...definitions.map((definition) => requiredContributions(definition, qualifier)));
+      const items = Math.max(...group.map((definition) => requiredContributions(definition, qualifier)));
       if (items > 0) {
-        prefixes.set(qualifier, await evidencePrefix.run(client, { account_id: accountId, source: qualifier, items }));
+        prefixes.set(qualifier, await readAchievementEvidencePrefix(client, accountId, qualifier, items, window));
       }
     }
-    for (const definition of definitions) {
+    for (const definition of group) {
       const proof = ACHIEVEMENT_SOURCES.map((qualifier) => ({
         source: qualifier,
         required: requiredContributions(definition, qualifier),

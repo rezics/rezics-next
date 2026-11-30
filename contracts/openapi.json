@@ -47418,6 +47418,28 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "activeWindow": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "endsOn": {
+                                "maxLength": 10,
+                                "minLength": 10,
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                                "type": "string"
+                              },
+                              "startsOn": {
+                                "maxLength": 10,
+                                "minLength": 10,
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "startsOn",
+                              "endsOn"
+                            ],
+                            "type": "object"
+                          },
                           "canShowInbox": {
                             "type": "boolean"
                           },
@@ -411206,6 +411228,28 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "activeWindow": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "endsOn": {
+                                "maxLength": 10,
+                                "minLength": 10,
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                                "type": "string"
+                              },
+                              "startsOn": {
+                                "maxLength": 10,
+                                "minLength": 10,
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "startsOn",
+                              "endsOn"
+                            ],
+                            "type": "object"
+                          },
                           "adoptedCorrections": {
                             "maximum": 100,
                             "minimum": 0,
@@ -412904,6 +412948,28 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "activeWindow": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "endsOn": {
+                        "maxLength": 10,
+                        "minLength": 10,
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                        "type": "string"
+                      },
+                      "startsOn": {
+                        "maxLength": 10,
+                        "minLength": 10,
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "startsOn",
+                      "endsOn"
+                    ],
+                    "type": "object"
+                  },
                   "adoptedCorrections": {
                     "maximum": 100,
                     "minimum": 0,

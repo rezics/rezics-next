@@ -15,6 +15,7 @@ import {
   ACHIEVEMENT_SOURCES,
   AchievementConflict,
   AchievementNotFound,
+  InvalidAchievementActiveWindow,
   MAX_ACHIEVEMENT_REQUIREMENT,
   type AchievementAuthorization,
 } from './contract.ts';
@@ -70,6 +71,8 @@ const display = { key, title, description, earnedAt: timestamp };
 const badge = t.Object(display, closed);
 const notice = t.Object({ ...display, id: t.String({ minLength: 1, maxLength: 96 }) }, closed);
 const settings = { profile: t.Boolean(), inbox: t.Boolean() };
+const calendarDate = t.String({ minLength: 10, maxLength: 10, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' });
+const activeWindow = t.Optional(t.Object({ startsOn: calendarDate, endsOn: calendarDate }, closed));
 const definition = {
   ...versionKey,
   title,
@@ -79,6 +82,7 @@ const definition = {
   inboxEligible: t.Boolean(),
   approvedPosts: count,
   adoptedCorrections: count,
+  activeWindow,
 };
 const definitionRow = t.Object(
   {
@@ -93,6 +97,7 @@ const memberRow = t.Object(
     title,
     description,
     hidden: t.Boolean(),
+    activeWindow,
     requirements,
     canShowProfile: t.Boolean(),
     canShowInbox: t.Boolean(),
@@ -173,6 +178,7 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
         return work(actor.accountId, authorize, check);
       });
     } catch (error) {
+      if (error instanceof InvalidAchievementActiveWindow) throw new ProblemError('invalid_request');
       if (error instanceof AchievementNotFound) throw new ProblemError('not_found');
       if (error instanceof AchievementConflict) throw new ProblemError('conflict');
       throwAccessUnavailable(error, job.deadline);

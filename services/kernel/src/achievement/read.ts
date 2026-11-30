@@ -8,6 +8,7 @@ import {
   AchievementConflict,
   AchievementNotFound,
   requiredContributions,
+  type AchievementActiveWindow,
   type AchievementAuthorization,
   type AchievementRequirement,
   type AchievementSource,
@@ -17,7 +18,7 @@ import { admitAchievementAccountWrites, defaultAchievementNode } from './account
 import { removedCorrectionReason } from './correction.ts';
 import type { AchievementPostPublication, AchievementPostPublicationLocator } from './post-observation.ts';
 import accountLock from './account-lock.sql';
-import evidencePrefix from './evidence-prefix.sql';
+import { achievementActiveWindow, readAchievementEvidencePrefix } from './evidence-window.ts';
 import memberPage from './member-page.sql';
 import memberProof from './member-proof.sql';
 import memberCorrections from './member-corrections.sql';
@@ -48,6 +49,7 @@ function achievementTimestamp(value: string | null): string {
 export type AchievementMemberRow = Omit<AchievementBadge, 'earnedAt'> & {
   version: number;
   hidden: boolean;
+  activeWindow?: AchievementActiveWindow;
   requirements: AchievementRequirement[];
   canShowProfile: boolean;
   canShowInbox: boolean;
@@ -76,32 +78,41 @@ export async function readMemberAchievements(pool: Pool, accountId: string, afte
         items: ACHIEVEMENT_PAGE_SIZE + 1,
       });
       const page = listed.slice(0, ACHIEVEMENT_PAGE_SIZE);
-      const counts = new Map<AchievementSource, number>();
-      if (page.some((row) => !row.earnedAt)) {
-        for (const source of ACHIEVEMENT_SOURCES) {
-          const evidence = await evidencePrefix.run(client, {
-            account_id: accountId,
-            source,
-            items: MAX_ACHIEVEMENT_REQUIREMENT,
-          });
-          counts.set(source, evidence.length);
-        }
-      }
+      const counts = new Map<string, number>();
       const rows: AchievementMemberRow[] = [];
       for (const row of page) {
         const { key, version, title, description, hidden, profile, inbox, earnedAt, revoked } = row;
-        const requirements = ACHIEVEMENT_SOURCES.flatMap((source) => {
+        const activeWindow = achievementActiveWindow(row);
+        const requirements: AchievementRequirement[] = [];
+        for (const source of ACHIEVEMENT_SOURCES) {
           const required = requiredContributions(row, source);
-          return required === 0
-            ? []
-            : [{ source, required, count: earnedAt ? required : Math.min(required, counts.get(source) ?? 0) }];
-        });
+          if (required === 0) continue;
+          let count = required;
+          if (!earnedAt) {
+            const scope = `${row.startsOn ?? ''}/${row.endsOn ?? ''}/${source}`;
+            let observed = counts.get(scope);
+            if (observed === undefined) {
+              const prefix = await readAchievementEvidencePrefix(
+                client,
+                accountId,
+                source,
+                MAX_ACHIEVEMENT_REQUIREMENT,
+                row,
+              );
+              observed = prefix.length;
+              counts.set(scope, observed);
+            }
+            count = Math.min(required, observed);
+          }
+          requirements.push({ source, required, count });
+        }
         const base = {
           key,
           version,
           title,
           description,
           hidden,
+          ...(activeWindow ? { activeWindow } : {}),
           profile,
           inbox,
           requirements,
