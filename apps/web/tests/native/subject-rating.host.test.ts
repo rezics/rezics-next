@@ -61,6 +61,13 @@ function idempotencyKey() {
 nativeTest('W30 saves, reloads and clears the signed-in reader’s Work rating', 300_000, rateSubject, lifecycle);
 
 nativeTest(
+  'the script-free Work form saves the signed-in reader’s exact rating',
+  300_000,
+  rateSubjectWithoutScript,
+  lifecycle,
+);
+
+nativeTest(
   'the anonymous Work page shows the Global figure at five votes and hides the mean below threshold',
   300_000,
   publishPublicFigure,
@@ -95,45 +102,56 @@ async function openWorkRating(page: Page) {
   return rating;
 }
 
-async function rateSubject() {
-  const label = 'Native personal rating journey Work';
+async function rateSubjectWithoutScript() {
+  const label = 'Native script-free rating journey Work';
   const { subjectId, pageUrl, votePath } = await createWork(label);
-  const browserReader = await auth.signIn('alice');
+  const browserReader = await auth.signIn('alice', { context: await auth.newContext('alice') });
   const noScriptBrowser = browserReader.context.browser()!;
   const noScriptContext = await noScriptBrowser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
     javaScriptEnabled: false,
   });
-  await noScriptContext.addCookies(await browserReader.context.cookies(pageUrl));
-  const noScriptPage = await noScriptContext.newPage();
-  const noScriptResponse = await noScriptPage.goto(pageUrl, { waitUntil: 'domcontentloaded' });
-  expect(noScriptResponse?.status()).toBe(200);
-  expect(noScriptPage.url()).toBe(pageUrl);
-  await noScriptPage.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  await stack.syncKernelRequests();
-  expect(
-    stack
-      .kernelRequests()
-      .some(
-        ({ fixtureRequest, method, url }) => !fixtureRequest && method === 'GET' && url === `/v1/subjects/${subjectId}`,
-      ),
-  ).toBe(true);
-  const noScriptForm = (await openWorkRating(noScriptPage)).locator('noscript form');
-  const noScriptSlider = noScriptForm.getByRole('slider');
-  await noScriptSlider.waitFor({ state: 'visible' });
-  await noScriptSlider.focus();
-  await noScriptSlider.press('ArrowRight');
-  await noScriptSlider.press('ArrowRight');
-  const noScriptNavigation = noScriptPage.waitForNavigation({ waitUntil: 'domcontentloaded' });
-  await noScriptForm.getByRole('button', { name: 'Save rating', exact: true }).click();
-  const noScriptReturn = await noScriptNavigation;
-  expect(noScriptReturn?.status()).toBe(200);
-  await noScriptContext.close();
+  try {
+    await noScriptContext.addCookies(await browserReader.context.cookies(pageUrl));
+    const noScriptPage = await noScriptContext.newPage();
+    const noScriptResponse = await noScriptPage.goto(pageUrl, { waitUntil: 'domcontentloaded' });
+    expect(noScriptResponse?.status()).toBe(200);
+    expect(noScriptPage.url()).toBe(pageUrl);
+    await noScriptPage.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
+    await stack.syncKernelRequests();
+    expect(
+      stack
+        .kernelRequests()
+        .some(
+          ({ fixtureRequest, method, url }) =>
+            !fixtureRequest && method === 'GET' && url === `/v1/subjects/${subjectId}`,
+        ),
+    ).toBe(true);
+    const rating = await openWorkRating(noScriptPage);
+    const noScriptForm = rating.locator('noscript form');
+    expect(await noScriptForm.count(), (await rating.innerText()).slice(0, 300)).toBe(1);
+    const noScriptSlider = noScriptForm.getByRole('slider');
+    await noScriptSlider.waitFor({ state: 'visible' });
+    await noScriptSlider.focus();
+    await noScriptSlider.press('ArrowRight');
+    await noScriptSlider.press('ArrowRight');
+    const noScriptReturn = noScriptPage.waitForNavigation({ waitUntil: 'domcontentloaded' });
+    await noScriptForm.getByRole('button', { name: 'Save rating', exact: true }).click();
+    expect((await noScriptReturn)?.status()).toBe(200);
+  } finally {
+    await noScriptContext.close();
+    await browserReader.context.close();
+  }
   const noScriptVote = await stack.kernel(votePath, undefined, 'alice');
   expect(noScriptVote.status, await noScriptVote.clone().text()).toBe(200);
   expect(await noScriptVote.json()).toMatchObject({ units: 12 });
+}
 
+async function rateSubject() {
+  const label = 'Native personal rating journey Work';
+  const { pageUrl, votePath } = await createWork(label);
+  const browserReader = await auth.signIn('alice');
   const page = browserReader.context.pages().at(-1)!;
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
