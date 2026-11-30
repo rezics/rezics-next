@@ -1,7 +1,8 @@
+import { parsePersonCapture, reviewCrossProviderNames, type PersonConflictRequest } from './cross-provider-conflict.ts';
 import { DumpInputError } from './dump-input.ts';
 import { OPEN_LIBRARY_EDITION_KEY } from './plan-comparison-diff.ts';
 import { reviewEditionPageCount } from './plan-edition-review.ts';
-import { PlanComparison, PlanComparisonFailure } from './plan-comparison.ts';
+import { compareEditionCandidates, PlanComparison, PlanComparisonFailure } from './plan-comparison.ts';
 import {
   ComparisonStoreFailure,
   DEFAULT_COMPARISON_PAGE,
@@ -21,9 +22,12 @@ const USAGE = [
   '       [--output-dir <path>] [--page only-left|only-right|changed|unchanged|skipped|unavailable]',
   '       [--limit 1..100] [--cursor <opaque-cursor>] [--record <native-record-key>] [--json]',
   '       rezics-import compare --comparison-dir <path> [--page ...] [--record ...] [--json]',
+  '       rezics-import compare --preview-dir <completed-openlibrary-preview> --record <edition-key> --with-edition <edition-key> [--json]',
   '       Add --state <sqlite-path> --api <https-origin> to review the public page count for one Open Library Edition --record.',
+  '       rezics-import compare --bangumi-person <source/generation/person:N> --vndb-person <source/generation/sN>',
+  '       --state <sqlite-path> --api <https-origin> [--json]',
   '       rezics-import compare --help',
-  'Pages default to 20 rows. Comparison is local and offline by default. Edition review uses public reads, never imports, and never writes import state.',
+  'Pages default to 20 rows. Preview comparison is offline by default. Public review modes leave catalogue and importer state unchanged.',
 ].join('\n');
 
 export type CompareCliResult = Readonly<{ code: number; stdout: string; stderr: string; openHandles: number }>;
@@ -43,6 +47,8 @@ export type ParsedCompareArgs = Readonly<{
   cursor?: string;
   record?: string;
   editionReview?: { state: string; api: string; record: string };
+  editionPair?: { previewDir: string; record: string; other: string };
+  personReview?: PersonConflictRequest;
   json: boolean;
 }>;
 
@@ -74,12 +80,16 @@ export function parseCompareArgs(argv: readonly string[]): ParsedCompareArgs | '
     '--right',
     '--output-dir',
     '--comparison-dir',
+    '--preview-dir',
     '--page',
     '--limit',
     '--cursor',
     '--record',
+    '--with-edition',
     '--state',
     '--api',
+    '--bangumi-person',
+    '--vndb-person',
   ]);
   let json = false;
   for (let index = 0; index < argv.length; index++) {
@@ -97,9 +107,30 @@ export function parseCompareArgs(argv: readonly string[]): ParsedCompareArgs | '
     values.set(flag, value);
   }
 
+  const previewDir = values.get('--preview-dir');
+  const otherEdition = values.get('--with-edition');
+  const record = values.get('--record');
+  if (previewDir !== undefined || otherEdition !== undefined) {
+    if (!previewDir?.trim() || previewDir === '-' || !record || !otherEdition || values.size !== 3)
+      throw new UsageFailure('Edition candidate comparison requires only --preview-dir, --record and --with-edition.');
+    return { json, editionPair: { previewDir, record, other: otherEdition } };
+  }
+
   const comparisonDir = values.get('--comparison-dir');
   const left = values.get('--left');
   const right = values.get('--right');
+  if (values.has('--bangumi-person') || values.has('--vndb-person')) {
+    const state = values.get('--state');
+    const api = values.get('--api');
+    const bangumi = parsePersonCapture('bangumi', values.get('--bangumi-person') ?? '');
+    const vndb = parsePersonCapture('vndb', values.get('--vndb-person') ?? '');
+    if (!state?.trim() || state === '-' || !api || !bangumi || !vndb || values.size !== 4)
+      throw new UsageFailure(
+        'Person comparison requires two exact source/generation/record addresses, an importer SQLite file and an API origin.',
+      );
+    return { json, personReview: { state, api, captures: [bangumi, vndb] } };
+  }
+
   if (comparisonDir) {
     if (left || right || values.has('--output-dir'))
       throw new UsageFailure(
@@ -131,7 +162,6 @@ export function parseCompareArgs(argv: readonly string[]): ParsedCompareArgs | '
   const cursor = values.get('--cursor');
   if (cursor !== undefined && page === undefined && values.get('--record') === undefined)
     throw new UsageFailure('--cursor requires --page or --record.');
-  const record = values.get('--record');
   if (record !== undefined) {
     try {
       validComparisonRecordKey(record);
@@ -323,6 +353,32 @@ function defaultKind(plan: ComparisonPlan): ComparisonKind | null {
   return null;
 }
 
+function renderEditionCandidates(review: Awaited<ReturnType<typeof compareEditionCandidates>>): string {
+  const listed = (items: readonly string[]) => items.map(terminalString).join(', ') || 'unavailable';
+  const lines = [
+    `Edition candidates in preview ${terminalString(review.previewId)} from ${terminalString(review.source)}`,
+    review.sameTitle ? 'The captured titles match.' : 'The captured titles differ.',
+  ];
+  for (const candidate of review.candidates) {
+    lines.push(
+      `  ${terminalString(candidate.recordKey)}  ${terminalString(candidate.title)}`,
+      `    ISBN-10: ${listed(candidate.isbn10)}`,
+      `    ISBN-13: ${listed(candidate.isbn13)}`,
+      `    Proposed catalogue ISBN: ${listed(candidate.mappedIsbns)}`,
+      `    Author identifiers: ${listed(candidate.authors)}`,
+      `    Publication year: ${candidate.publicationYear ?? 'unavailable'}`,
+      `    Provider publication date: ${candidate.publicationDate === null ? 'unavailable' : terminalString(candidate.publicationDate)}`,
+      `    Type: ${candidate.edition.type}  Pages: ${candidate.edition.pages ?? 'unavailable'}`,
+      `    Work identifiers: ${listed(candidate.edition.works)}`,
+      `    Publisher labels: ${listed(candidate.edition.publishers)}`,
+      `    Language identifiers: ${listed(candidate.edition.languages)}`,
+      `    Provider revision: ${candidate.recordRevision}  Converter: ${terminalString(candidate.converterRevision)}  Digest: ${candidate.digest}`,
+    );
+  }
+  lines.push('Each candidate retains its own exact Edition record key for review.');
+  return `${lines.join('\n')}\n`;
+}
+
 function documentFor(comparison: PlanComparison, parsed: ParsedCompareArgs): Record<string, unknown> {
   const plan = comparison.plan;
   const document: Record<string, unknown> = {
@@ -397,7 +453,37 @@ function requestedJson(argv: readonly string[]): boolean {
   return Array.isArray(argv) && argv.includes('--json');
 }
 
-/** Retained comparison with an optional public Edition read. */
+function renderPersonReview(review: Awaited<ReturnType<typeof reviewCrossProviderNames>>): string {
+  if (review.status === 'unavailable') return `Person name comparison unavailable. ${review.reason}\n`;
+  const lines = [
+    `Person ${terminalString(review.subject)}, release ${terminalString(review.release)}, revision ${review.revision}`,
+    'Provider observations for schema:name:',
+  ];
+  for (const { capture, names } of review.providers) {
+    lines.push(
+      `  ${terminalString(capture.source)} generation=${capture.generation} record=${terminalString(capture.record)} revision=${terminalString(capture.revision)} digest=${terminalString(capture.digest)} converter=${terminalString(capture.converter)}`,
+    );
+    for (const { language, text, candidate, citations } of names)
+      lines.push(
+        `    ${terminalString(language)} ${terminalString(text)} candidate=${terminalString(candidate)} citations=${jsonSafe(citations)}`,
+      );
+  }
+  lines.push('Different spellings in shared language slots:');
+  const disagreements = review.fields.filter(({ differs }) => differs);
+  lines.push(
+    disagreements.length ? `  ${disagreements.map(({ language }) => terminalString(language)).join(', ')}` : '  None observed.',
+  );
+  lines.push('Current Global selection:');
+  for (const { origin, rank, statement, value } of review.current) {
+    const displayed =
+      value.kind === 'value' ? `${terminalString(value.language)} ${terminalString(value.text)}` : value.kind;
+    lines.push(`  ${origin} ${rank} ${displayed} statement=${terminalString(statement)}`);
+  }
+  if (review.current.length === 0) lines.push('  No current name selection observed.');
+  return `${lines.join('\n')}\n`;
+}
+
+/** Retained comparison and bounded public review reads. */
 export async function runCompareCli(
   argv: readonly string[],
   options: CompareCliOptions = {},
@@ -426,7 +512,30 @@ export async function runCompareCli(
 
   let comparison: PlanComparison | undefined;
   try {
+    if (parsed.personReview) {
+      options.signal?.throwIfAborted();
+      const api = normalizeApiOrigin(parsed.personReview.api, options.testOrigin);
+      const review = await reviewCrossProviderNames({ ...parsed.personReview, api }, options);
+      return {
+        code: review.status === 'observed' ? 0 : 2,
+        stdout: parsed.json ? `${jsonSafe({ version: 1, personReview: review })}\n` : renderPersonReview(review),
+        stderr: '',
+        openHandles: 0,
+      };
+    }
     if (options.signal?.aborted) throw new PlanComparisonFailure('Comparison was cancelled.', 130);
+    if (parsed.editionPair) {
+      const review = await compareEditionCandidates({
+        ...parsed.editionPair,
+        ...(options.signal ? { signal: options.signal } : {}),
+      });
+      return {
+        code: 0,
+        stdout: parsed.json ? `${jsonSafe({ version: 1, editionComparison: review })}\n` : renderEditionCandidates(review),
+        stderr: '',
+        openHandles: 0,
+      };
+    }
     const api = parsed.editionReview ? normalizeApiOrigin(parsed.editionReview.api, options.testOrigin) : undefined;
     comparison = parsed.comparisonDir
       ? await PlanComparison.open(parsed.comparisonDir)

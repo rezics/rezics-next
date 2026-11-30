@@ -287,6 +287,104 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
+type CapturedEdition = Readonly<{
+  recordKey: string;
+  recordRevision: string;
+  digest: string;
+  converterRevision: string;
+  comparisonJson: string | null;
+  operationsJson: string | null;
+}>;
+
+function editionText(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 1500 || !value.isWellFormed() || !value.trim()) return null;
+  return value;
+}
+
+function editionTexts(value: unknown, read: (item: unknown) => string | null): string[] {
+  return (asArray(value) ?? []).slice(0, 64).flatMap((item) => {
+    const text = read(item);
+    return text === null ? [] : [text];
+  });
+}
+
+function editionKey(pattern: RegExp, value: unknown): string | null {
+  const key = asRecord(value)?.key;
+  return typeof key === 'string' && key.length <= 255 && pattern.exec(key)?.[0] === key ? key : null;
+}
+
+function capturedEditionValues(row: CapturedEdition) {
+  const parsed = row.operationsJson ? parseJsonField(row.operationsJson, 'Edition proposals') : null;
+  const operations = parsed?.ok ? asArray(parsed.value) : null;
+  const values = new Map<string, unknown[]>();
+  for (const operation of operations ?? []) {
+    const proposal = asRecord(operation);
+    if (
+      proposal?.operation !== 'propose' ||
+      proposal.recordRevision !== row.recordRevision ||
+      proposal.digest !== row.digest ||
+      proposal.converterRevision !== row.converterRevision
+    )
+      continue;
+    const property = propertyId(proposal.property);
+    const value = asRecord(proposal.value);
+    if ((property !== 'schema:datePublished' && property !== 'schema:isbn') || value?.type !== 'value') continue;
+    const previous = values.get(property);
+    if (previous) previous.push(value.content);
+    else values.set(property, [value.content]);
+  }
+  const time = asRecord(values.get('schema:datePublished')?.[0])?.time;
+  return {
+    publicationYear: typeof time === 'string' ? /^\+(\d{4})-/u.exec(time)?.[1] ?? null : null,
+    mappedIsbns: editionTexts(values.get('schema:isbn'), (value) =>
+      typeof value === 'string' && /^97[89][0-9]{10}$/u.test(value) ? value : null,
+    ),
+  };
+}
+
+export function editionCandidateEvidence(row: CapturedEdition) {
+  if (
+    !row.comparisonJson ||
+    !/^[1-9][0-9]{0,15}$/u.test(row.recordRevision) ||
+    !/^[0-9a-f]{64}$/u.test(row.digest) ||
+    !editionText(row.converterRevision)
+  )
+    return null;
+  const parsed = parseJsonField(row.comparisonJson, 'Edition candidate');
+  const pair = parsed.ok ? asArray(parsed.value) : null;
+  const record = asRecord(pair?.[1]);
+  if (
+    pair?.[0] !== 'openlibrary' ||
+    !record ||
+    record.key !== row.recordKey ||
+    asRecord(record.type)?.key !== '/type/edition'
+  )
+    return null;
+  const title = editionText(record.title);
+  if (title === null || record.revision !== Number(row.recordRevision)) return null;
+  const publicationDate = editionText(record.publish_date);
+  const pages = record.number_of_pages;
+  return {
+    recordKey: row.recordKey,
+    recordRevision: row.recordRevision,
+    digest: row.digest,
+    converterRevision: row.converterRevision,
+    title,
+    isbn10: editionTexts(record.isbn_10, editionText),
+    isbn13: editionTexts(record.isbn_13, editionText),
+    authors: editionTexts(record.authors, (item) => editionKey(/^\/authors\/OL[1-9][0-9]*A$/u, item)),
+    publicationDate,
+    ...capturedEditionValues(row),
+    edition: {
+      type: 'bf:Instance' as const,
+      works: editionTexts(record.works, (item) => editionKey(/^\/works\/OL[1-9][0-9]*W$/u, item)),
+      publishers: editionTexts(record.publishers, editionText),
+      languages: editionTexts(record.languages, (item) => editionKey(/^\/languages\/[^/]+$/u, item)),
+      pages: typeof pages === 'number' && Number.isSafeInteger(pages) && pages > 0 ? pages : null,
+    },
+  };
+}
+
 export function editionPageCountObservations(source: string, row: ComparisonRecordRow) {
   function observation(
     json: string | null,
