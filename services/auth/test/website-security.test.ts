@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomBytes } from 'node:crypto';
 import { createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { Pool } from 'pg';
+import { managementOperationProfile } from '@rezics/auth-contract';
 import { testDatabase } from '../scripts/database.ts';
 import {
   createAuthService,
@@ -102,19 +103,19 @@ async function login() {
   accounts.set(id, account);
   await service.internal.provisionPassword({ authorization: id, email: `${id}@example.test`, password });
   account.state = 'active';
+  return { id, cookie: await sessionCookie(id) };
+}
+async function sessionCookie(id: string, profile = { client_id: 'login', scope: ['media:read'] }) {
   const response = await fetch(`${issuer}/signin`, {
     method: 'POST',
     headers: { origin: issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({ email: `${id}@example.test`, password, client_id: 'login', scope: ['media:read'] }),
+    body: JSON.stringify({ email: `${id}@example.test`, password, ...profile }),
   });
   expect(response.status).toBe(200);
-  return {
-    id,
-    cookie: response.headers
-      .getSetCookie()
-      .map((c) => c.split(';')[0])
-      .join('; '),
-  };
+  return response.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ');
 }
 function authorization(cookie: string, overrides: Record<string, string | null> = {}) {
   const verifier = randomBytes(48).toString('base64url');
@@ -380,6 +381,80 @@ test('website refresh revocation validates its resource before invalidating the 
   ).toBe(200);
   expect(account.authnEpoch).toBeGreaterThan(epoch);
   expect((await refresh(issued.refresh_token)).status).toBe(400);
+});
+
+test('signing out other sessions preserves the current session and ends only the other sessions’ refresh authority', async () => {
+  const security = managementOperationProfile('security');
+  await service.internal.registerClient({ clientId: security.client_id, firstParty: true, scopes: security.scope });
+  const { id, cookie: otherCookie } = await login();
+  const staleCookie = await sessionCookie(id, security);
+  const foreign = await login();
+  const epoch = accounts.get(id)!.authnEpoch;
+  const foreignEpoch = accounts.get(foreign.id)!.authnEpoch;
+
+  async function sessions(cookie: string): Promise<{ id: string; current: boolean }[]> {
+    const response = await fetch(`${issuer}/sessions`, { headers: { cookie } });
+    expect(response.status).toBe(200);
+    return (await response.json()).sessions;
+  }
+  async function revokeOthers(cookie: string, currentSessionId: string) {
+    const response = await fetch(`${issuer}/sessions/revoke-others`, {
+      method: 'POST',
+      headers: { origin: issuer, cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ current_session_id: currentSessionId }),
+    });
+    return { status: response.status, body: await response.json(), cookies: response.headers.getSetCookie() };
+  }
+
+  // Fresh ordinary sign-in and stale Security sign-in both require step-up.
+  const otherId = (await sessions(otherCookie)).find((session) => session.current)!.id;
+  const staleId = (await sessions(staleCookie)).find((session) => session.current)!.id;
+  await pool.query('UPDATE session SET "authTime"=$2 WHERE id=$1', [staleId, Math.floor(Date.now() / 1000) - 601]);
+  const stepUp = { status: 401, body: { error: 'step_up_required', effect_status: 'not_applied' }, cookies: [] };
+  expect(await revokeOthers(otherCookie, otherId)).toEqual(stepUp);
+  expect(await revokeOthers(staleCookie, staleId)).toEqual(stepUp);
+
+  // Open three distinct Website families on independent native sessions. A refused review leaves all three intact.
+  const keptCookie = await sessionCookie(id, security);
+  const keptId = (await sessions(keptCookie)).find((session) => session.current)!.id;
+  const other = await issue(otherCookie);
+  const kept = await issue(keptCookie);
+  const unrelated = await issue(foreign.cookie);
+  expect(decodeJwt(other.id_token).sid).toBe(otherId);
+  expect(decodeJwt(kept.id_token).sid).toBe(keptId);
+  expect(decodeJwt(unrelated.id_token).sub).toBe(foreign.id);
+  const pending = await grant(otherCookie);
+  expect(await revokeOthers(keptCookie, staleId)).toEqual({
+    status: 409,
+    body: { error: 'authentication_denied', code: 'stale_review' },
+    cookies: [],
+  });
+  expect(new Set((await sessions(keptCookie)).map((session) => session.id))).toEqual(
+    new Set([keptId, otherId, staleId]),
+  );
+  const rotated = await refresh(other.refresh_token);
+  expect(rotated.status).toBe(200);
+  const { refresh_token: otherRefresh } = await rotated.json();
+
+  // Only the exact current session survives the owner-wide cut, without sending a replacement cookie.
+  expect(await revokeOthers(keptCookie, keptId)).toEqual({ status: 200, body: { revoked_count: 2 }, cookies: [] });
+  expect((await sessions(keptCookie)).map(({ id, current }) => ({ id, current }))).toEqual([
+    { id: keptId, current: true },
+  ]);
+  expect((await fetch(`${issuer}/session`, { headers: { cookie: otherCookie } })).status).toBe(401);
+  expect((await fetch(`${issuer}/session`, { headers: { cookie: staleCookie } })).status).toBe(401);
+  expect((await fetch(`${issuer}/session`, { headers: { cookie: foreign.cookie } })).status).toBe(200);
+  expect(accounts.get(id)!.authnEpoch).toBe(epoch);
+  expect(accounts.get(foreign.id)!.authnEpoch).toBe(foreignEpoch);
+
+  // The removed session cannot redeem an unspent code or its last valid refresh token.
+  const refusedRefresh = await refresh(otherRefresh);
+  expect([refusedRefresh.status, await refusedRefresh.json()]).toEqual([400, { error: 'invalid_grant' }]);
+  const refusedCode = await exchange(pending.code, pending.verifier);
+  expect([refusedCode.status, await refusedCode.json()]).toEqual([400, { error: 'invalid_grant' }]);
+  expect((await refresh(kept.refresh_token)).status).toBe(200);
+  expect((await refresh(unrelated.refresh_token)).status).toBe(200);
+  expect(await revokeOthers(keptCookie, keptId)).toEqual({ status: 200, body: { revoked_count: 0 }, cookies: [] });
 });
 
 test('browser confirmation uses the public alias and signed cookie before ending the native session', async () => {

@@ -1,5 +1,11 @@
-import { launchDiagnosticsPlugin, type LaunchIssue, type LaunchReport } from '@rezics/launcher-contract';
+import {
+  launchDiagnosticsPlugin,
+  type LaunchIssue,
+  type LaunchReport,
+  type LaunchSummary,
+} from '@rezics/launcher-contract';
 import type { ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { launchIssues, processLaunchIssue, safeLaunchFailure, visualNovelExecutableIssue } from '../launch-issues.ts';
@@ -9,6 +15,7 @@ import { crashExcerptLimit, observeMinecraftCrashes } from './minecraft-crash-re
 
 const outputLimit = 65_536;
 const outputDrainMs = 1_000;
+const terminalLimit = 2;
 type CrashObservation = Awaited<ReturnType<typeof observeMinecraftCrashes>>;
 
 class Recording {
@@ -182,8 +189,66 @@ function storedReport(value?: LaunchReport): LaunchReport | null {
   };
 }
 
+type Attempt = { recording: Recording; order: number; finishedAt?: number };
+type TerminalAttempt = LaunchSummary & { producer: string; order: number };
+type SavedReport = { report: LaunchReport; attempts: TerminalAttempt[] };
+
+function storedAttempts(value: unknown): TerminalAttempt[] {
+  if (!Array.isArray(value)) return [];
+  const attempts: TerminalAttempt[] = [];
+  for (const item of value.slice(0, terminalLimit)) {
+    if (!item || typeof item !== 'object') continue;
+    const { state, exitCode, finishedAt, order, producer, issue } = item as Partial<TerminalAttempt>;
+    if (
+      (state !== 'failed' && state !== 'exited') ||
+      (exitCode !== null && (typeof exitCode !== 'number' || !Number.isSafeInteger(exitCode))) ||
+      typeof finishedAt !== 'number' ||
+      !Number.isSafeInteger(finishedAt) ||
+      finishedAt < 0 ||
+      finishedAt > 8.64e15 ||
+      typeof order !== 'number' ||
+      !Number.isSafeInteger(order) ||
+      order < 1 ||
+      typeof producer !== 'string' ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u.test(producer)
+    )
+      continue;
+    attempts.push({
+      producer,
+      order,
+      finishedAt,
+      state,
+      exitCode,
+      ...(state === 'failed' && typeof issue === 'string' && Object.hasOwn(launchIssues, issue) && { issue }),
+    });
+  }
+  return attempts;
+}
+
+function remember(attempts: TerminalAttempt[], next: TerminalAttempt): TerminalAttempt[] {
+  // A process can exit before its output drains. A reopened host starts after every saved attempt.
+  const later = attempts.filter(({ producer, order }) => producer === next.producer && order > next.order);
+  const earlier = attempts.filter(({ producer, order }) => producer !== next.producer || order < next.order);
+  return [...later, next, ...earlier].slice(0, terminalLimit);
+}
+
+function reportWithSummaries(report: LaunchReport, attempts: TerminalAttempt[]): LaunchReport {
+  if (!attempts.length) return report;
+  return {
+    ...report,
+    terminalSummaries: attempts.map(({ finishedAt, state, exitCode, issue }) => ({
+      finishedAt,
+      state,
+      exitCode,
+      ...(issue && { issue }),
+    })),
+  };
+}
+
 class GameLogs {
-  private readonly live = new Map<string, Recording>();
+  private readonly producer = randomUUID();
+  private nextOrder = 0;
+  private readonly live = new Map<string, Attempt>();
   private readonly writes = new Locks();
   private readonly observers = new Set<(instanceId: string) => void>();
 
@@ -210,17 +275,40 @@ class GameLogs {
     return join(this.directory(id), 'last-launch.json');
   }
 
-  async read(id: string): Promise<LaunchReport | null> {
-    const live = this.live.get(id);
-    if (live) return live.view();
+  private async readSaved(id: string): Promise<SavedReport | null> {
     const path = this.path(id);
-    try {
-      const info = await fileInfo(path);
-      if (!info?.isFile() || info.size > 524_288) return null;
-      return storedReport(await readJson<LaunchReport>(path));
-    } catch {
-      throw new Error('The saved launch report could not be read.');
-    }
+    const info = await fileInfo(path);
+    if (!info?.isFile() || info.size > 524_288) return null;
+    const stored = await readJson<LaunchReport & { terminalAttempts?: unknown }>(path);
+    const report = storedReport(stored);
+    return report ? { report, attempts: storedAttempts(stored?.terminalAttempts) } : null;
+  }
+
+  private terminalAttempt(attempt: Attempt, report: LaunchReport): TerminalAttempt | undefined {
+    if (attempt.finishedAt === undefined || report.state === 'running') return;
+    return {
+      producer: this.producer,
+      order: attempt.order,
+      finishedAt: attempt.finishedAt,
+      state: report.state,
+      exitCode: report.exitCode,
+      ...(report.issue && { issue: report.issue.kind }),
+    };
+  }
+
+  async read(id: string): Promise<LaunchReport | null> {
+    return this.writes.run(id, async () => {
+      const saved = await this.readSaved(id).catch(() => {
+        if (!this.live.has(id)) throw new Error('The saved launch report could not be read.');
+        return null;
+      });
+      const live = this.live.get(id);
+      if (!live) return saved ? reportWithSummaries(saved.report, saved.attempts) : null;
+      const report = live.recording.view();
+      const terminal = this.terminalAttempt(live, report);
+      const attempts = saved?.attempts ?? [];
+      return reportWithSummaries(report, terminal ? remember(attempts, terminal) : attempts);
+    });
   }
 
   async copy(id: string, paths: readonly string[]) {
@@ -249,22 +337,33 @@ class GameLogs {
 
   begin(id: string, minecraft: boolean, startupIssue: LaunchIssue) {
     const recording = new Recording(minecraft, startupIssue);
+    const attempt: Attempt = { recording, order: ++this.nextOrder };
     let observeCrashes: CrashObservation;
-    this.live.set(id, recording);
-    const persist = () =>
-      this.writes.run(id, async () => {
-        if (this.live.get(id) !== recording) return;
+    this.live.set(id, attempt);
+    const persist = () => {
+      attempt.finishedAt ??= Date.now();
+      return this.writes.run(id, async () => {
+        const report = recording.view();
+        const terminal = this.terminalAttempt(attempt, report);
+        if (!terminal) return;
         let saved = false;
         try {
-          await writeJson(this.path(id), recording.view());
+          const previous = await this.readSaved(id).catch((error: unknown) => {
+            if (error instanceof SyntaxError) return null;
+            throw error;
+          });
+          const terminalAttempts = remember(previous?.attempts ?? [], terminal);
+          if (!terminalAttempts.includes(terminal)) return;
+          const latest = terminalAttempts[0] !== terminal && previous ? previous.report : report;
+          await writeJson(this.path(id), { ...latest, terminalAttempts });
           saved = true;
         } finally {
-          if (this.live.get(id) === recording) {
-            if (saved) this.live.delete(id);
-            this.publish(id);
-          }
+          const current = this.live.get(id) === attempt;
+          if (saved && current) this.live.delete(id);
+          if (saved || current) this.publish(id);
         }
       });
+    };
     return {
       async prepareMinecraftCrashReports(game: string) {
         observeCrashes = await observeMinecraftCrashes(game);

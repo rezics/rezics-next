@@ -18,6 +18,7 @@ export const viewerFactSchema = t.Object(
           incarnationId: t.Union([idSchema, t.Null()]),
           entryState: nullableStringSchema,
           revision: t.Integer({ minimum: 0 }),
+          bookCompleted: t.Optional(t.Literal(true)),
         },
         closed,
       ),

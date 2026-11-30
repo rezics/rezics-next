@@ -55,6 +55,7 @@ import {
   type StatementFeedback,
 } from './statement-validation-presentation';
 import { statementDraftChanged } from './statement-editor-navigation';
+import { duplicateReferenceGroups } from './reference-reuse';
 
 type StatementRemovalKind = 'qualifier' | 'reference' | 'part';
 const statementHolderKeys = new WeakMap<object, number>();
@@ -985,6 +986,8 @@ export function StatementFields({
     );
   }
   const definition = current.release.properties[draft.property.id];
+  const duplicateNotice = useId();
+  const duplicates = useMemo(() => duplicateReferenceGroups(draft, current.release), [draft, current.release]);
   const section = (name: string) => ({ id: feedback ? `${feedback.id}-${name}` : undefined, tabIndex: -1 });
   const scalarFeedback = (address: string, part?: SnakInput) =>
     feedback
@@ -1186,12 +1189,18 @@ export function StatementFields({
                 {m.facts_reuse_reference({}, o)}
               </Button>
             )}
+            {duplicates.has(index) && (
+              <p id={`${duplicateNotice}-${index}`} role="status" className="mb-2 text-sm text-muted-foreground">
+                {m.correction_duplicate_reference({ group: (duplicates.get(index) ?? 0) + 1 }, o)}
+              </p>
+            )}
             {identity(reference).added && (
               <>
                 <Button
                   className={actionClassName}
                   type="button"
                   variant="ghost"
+                  aria-describedby={duplicates.has(index) ? `${duplicateNotice}-${index}` : undefined}
                   onClick={(event) => remove(event.currentTarget, reference, 'reference')}
                 >
                   {m.correction_remove_reference({}, o)}

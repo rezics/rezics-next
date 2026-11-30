@@ -100,6 +100,16 @@ test('Buyer receipt meaning and usable benefit precede closed technical referenc
       m.benefit_open_reader(),
     ])
       expect(ordinary.textContent).toContain(fact);
+    const receiptRows = ordinary.querySelectorAll('h2#receipt-heading + dl > div');
+    expect(
+      [...receiptRows].map((row) => [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent]),
+    ).toEqual([
+      [m.order_currency(), 'USD'],
+      [m.order_recorded_price_exclusive(), '$12.00'],
+      [m.order_recorded_tax(), '$0.96'],
+      [m.order_paid_total(), '$12.96'],
+      [m.order_presentment_total(), m.order_presentment_unavailable()],
+    ]);
     expect(ordinary.querySelector(`a[href="/en/entitlements/${order.entitlementId}"]`)?.textContent).toBe(
       m.entitlements_detail_heading(),
     );

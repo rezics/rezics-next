@@ -57,7 +57,7 @@ const securityPage = object({
       object({ id, name: s(l.passkeyName), created_at: date, last_used_at: nullable(date), remove: advice }),
     ),
   ),
-  actions: object({ change_password: advice, register_passkey: advice }),
+  actions: object({ change_password: advice, register_passkey: advice, revoke_other_sessions: advice }),
 });
 const registrationPage = object({
   kind: s(17),

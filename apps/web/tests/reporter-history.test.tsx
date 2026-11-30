@@ -32,6 +32,10 @@ const page = {
 
 test('exact selection and concealed targets remain independent from sparse continuation', () => {
   expect(reporterHistoryPage(page, { cursor: 'original', reportId: id })).toEqual(page);
+  const withdrawn = { ...entry, outcome: 'withdrawn', resolvedAt: '2026-11-03T11:00:00.000000Z' };
+  expect(reporterHistoryPage({ ...page, entries: [withdrawn] }, { cursor: 'original', reportId: id }).entries).toEqual([
+    withdrawn,
+  ]);
   expect(
     reporterHistoryPage({ ...page, entries: [], selectedReportId: null }, { cursor: 'original', reportId: id })
       .nextCursor,

@@ -160,6 +160,12 @@ export const ReportInputSchema = t.Object(
     ],
   },
 );
+export const ReportOutcomeSchema = t.Union([
+  t.Literal('actioned'),
+  t.Literal('dismissed'),
+  t.Literal('withdrawn'),
+  t.Null(),
+]);
 export const ReportReceiptSchema = t.Object({ reportId: ContentIdSchema }, closed);
 const ModeratorReportResponseSchema = t.Object(
   {
@@ -173,7 +179,7 @@ const ModeratorReportResponseSchema = t.Object(
           reason: reportReason,
           evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
           reporterId: nullableId,
-          outcome: t.Union([t.Literal('actioned'), t.Literal('dismissed'), t.Null()]),
+          outcome: ReportOutcomeSchema,
           resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
           createdAt: t.String({ format: 'date-time' }),
           transactionId: t.String({ format: 'uuid' }),
@@ -193,7 +199,7 @@ const reporterReport = t.Unsafe<ReporterReportView>(
       reason: reportReason,
       evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
       reporterId: ContentIdSchema,
-      outcome: t.Union([t.Literal('actioned'), t.Literal('dismissed'), t.Null()]),
+      outcome: ReportOutcomeSchema,
       resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
       createdAt: t.String({ format: 'date-time' }),
       targetAvailability: t.Union([t.Literal('available'), t.Literal('unavailable')]),

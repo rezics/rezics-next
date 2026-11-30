@@ -1436,17 +1436,33 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         response: { 201: memberResponse, ...failures() },
         detail: detail('collection_member.create', 'collection:update'),
       },
-      async ({ params, body, headers, actor, admission, job, session, set }) => {
+      async ({ params, body, headers, request, actor, admission, job, session, set }) => {
         requireAccount(actor);
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const match = request.headers.get('if-match');
+        let privateCollectionRevision: number | undefined;
+        if (match !== null) {
+          const revision = /^"([1-9][0-9]{0,9})"$/.exec(match)?.[1];
+          if (!revision || Number(revision) > 2_147_483_647) throw new ProblemError('invalid_request');
+          privateCollectionRevision = Number(revision);
+        }
         const result = await admission.run('normal', job, () =>
-          mapped(() => write().addMember(actor, params.collectionId, body, key)),
+          mapped(() =>
+            write().addMember(
+              actor,
+              params.collectionId,
+              privateCollectionRevision === undefined ? body : { ...body, privateCollectionRevision },
+              key,
+            ),
+          ),
         );
         session.record({
           partition: result.partition,
           epoch: result.epoch,
           position: result.position,
         });
+        if (result.value.collectionRevision !== undefined)
+          set.headers['Library-Collection-Revision'] = String(result.value.collectionRevision);
         set.status = 201;
         return { member: memberView(result.value) };
       },

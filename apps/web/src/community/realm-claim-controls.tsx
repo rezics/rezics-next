@@ -3,7 +3,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
-import { getLocale, localizeHref } from '../paraglide/runtime.js';
+import { localizeHref } from '../paraglide/runtime.js';
 import {
   createRealmClaim,
   mayRequestRealmClaim,
@@ -17,22 +17,7 @@ import {
   type RealmClaimCallerLifetime,
 } from './realm-claim-caller-lifetime';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
-
-function OriginalDate({ value }: { value: string }) {
-  return (
-    <time dateTime={value} className="block min-w-0 [overflow-wrap:anywhere]">
-      <span className="block">
-        {new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(
-          new Date(value),
-        )}{' '}
-        UTC
-      </span>
-      <span dir="ltr" className="mt-1 block select-all font-mono text-xs text-muted-foreground">
-        {value}
-      </span>
-    </time>
-  );
-}
+import { RealmClaimDate } from './realm-claim-date';
 
 /** The same management region is mounted in Space/Realm home and Pattern stories. */
 export function RealmClaimControls(props: RealmClaimControlsProps) {
@@ -293,13 +278,13 @@ function RealmClaimControlsContent({
                 <div className="min-w-0 space-y-1">
                   <dt className="text-muted-foreground">{m.realm_claim_orphaned_at()}</dt>
                   <dd>
-                    <OriginalDate value={orphan.orphanedAt} />
+                    <RealmClaimDate value={orphan.orphanedAt} />
                   </dd>
                 </div>
                 <div className="min-w-0 space-y-1">
                   <dt className="text-muted-foreground">{m.realm_claim_eligible_at()}</dt>
                   <dd>
-                    <OriginalDate value={orphan.claimEligibleAt} />
+                    <RealmClaimDate value={orphan.claimEligibleAt} />
                   </dd>
                 </div>
               </dl>
@@ -393,20 +378,20 @@ function RealmClaimControlsContent({
               <div className="min-w-0">
                 <dt className="text-muted-foreground">{m.realm_claim_orphaned_at()}</dt>
                 <dd>
-                  <OriginalDate value={request.orphanedAt} />
+                  <RealmClaimDate value={request.orphanedAt} />
                 </dd>
               </div>
               <div className="min-w-0">
                 <dt className="text-muted-foreground">{m.realm_claim_requested_at()}</dt>
                 <dd>
-                  <OriginalDate value={request.requestedAt} />
+                  <RealmClaimDate value={request.requestedAt} />
                 </dd>
               </div>
               {'approvedAt' in request && request.approvedAt ? (
                 <div>
                   <dt className="text-muted-foreground">{m.realm_claim_status_approved_at()}</dt>
                   <dd>
-                    <OriginalDate value={request.approvedAt} />
+                    <RealmClaimDate value={request.approvedAt} />
                   </dd>
                 </div>
               ) : null}

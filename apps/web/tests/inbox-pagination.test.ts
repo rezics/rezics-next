@@ -119,6 +119,26 @@ test('a selection change restarts without a cursor and ignores a page for a diff
   expect(shown.selection).toBe('unread');
 });
 
+test('Mention continuation and Previous retain the kind, while changing either filter retires their cursor', () => {
+  const filtered = selectInboxPage(emptyInboxPagination, 'all', 'mention');
+  expect(receiveInboxPage(filtered, ready([item('reply')], null))).toBe(filtered);
+  const first = receiveInboxPage(filtered, readyInboxPage([], secondCursor, viewer, 'all', 'mention'));
+  const next = nextInboxPage(first);
+  expect(next).toMatchObject({ selection: 'all', kind: 'mention', cursor: secondCursor });
+  const last = receiveInboxPage(
+    next,
+    readyInboxPage([item('mention', { kind: 'mention' })], null, viewer, 'all', 'mention'),
+  );
+  expect(previousInboxPage(last)).toMatchObject({ selection: 'all', kind: 'mention', cursor: undefined });
+  expect(restartInboxPage(last)).toMatchObject({ selection: 'all', kind: 'mention', cursor: undefined });
+  const unread = selectInboxPage(last, 'unread', 'mention');
+  expect(unread).toMatchObject({ selection: 'unread', kind: 'mention', cursor: undefined });
+  const cleared = selectInboxPage(last, 'all');
+  expect(cleared.kind).toBeUndefined();
+  expect(cleared.cursor).toBeUndefined();
+  expect(readableInboxPage(cleared)).toBeNull();
+});
+
 test('signed-out, closed and non-transient native failures erase retained rows permanently until a fresh success', () => {
   const loaded = receiveInboxPage(emptyInboxPagination, ready([item('newest')], secondCursor));
   const failures: InboxPage[] = [

@@ -79,6 +79,83 @@ afterEach(async () => {
   await Promise.all(directories.splice(0).map((path) => rm(path, { force: true, recursive: true })));
 });
 
+test('previews required files from verified manifests and rejects an outdated pack comparison', async () => {
+  const { directory, instance, game, pack, responses, downloaded, put } = await setup();
+  const selection = { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.14' } as const;
+  const target = { instanceDir: instance, gameDir: game, selection };
+  const oldBytes = 'original artifact';
+  const newBytes = 'updated artifact!';
+  expect(Buffer.byteLength(newBytes)).toBe(Buffer.byteLength(oldBytes));
+  const additions = 'new download';
+  const removal = 'retired download';
+  const keep = resource('mods/keep.jar', 'same download');
+  const first = await archive(
+    directory,
+    'first',
+    [
+      keep,
+      resource('mods/changed.jar', oldBytes),
+      resource('mods/removed.jar', removal),
+      resource('mods/optional.jar', 'first optional', 'optional'),
+    ],
+    { 'overrides/config/fixture.txt': 'first default' },
+  );
+  const second = await archive(
+    directory,
+    'second',
+    [
+      resource('mods/added.jar', additions),
+      resource('mods/optional.jar', 'updated optional', 'optional'),
+      resource('mods/changed.jar', newBytes),
+      keep,
+    ],
+    { 'overrides/config/fixture.txt': 'updated default' },
+  );
+
+  expect((await pack.inspect(first)).preview.update).toBeUndefined();
+  const fresh = await pack.inspect(first, undefined, target);
+  expect(fresh.preview.update).toMatchObject({
+    installed: null,
+    added: [{ path: 'mods/changed.jar' }, { path: 'mods/keep.jar' }, { path: 'mods/removed.jar' }],
+    changed: [],
+    removed: [],
+  });
+  expect(downloaded).toEqual([]);
+
+  responses.set('keep.jar', 'same download');
+  responses.set('changed.jar', oldBytes);
+  responses.set('removed.jar', removal);
+  await pack.apply(instance, game, first, fresh.digest, selection, undefined, fresh.preview.update!.revision);
+  await put(game, 'saves/Existing/level.dat', 'my world');
+  await put(game, 'mods/independent.jar', 'my mod');
+  const previousDownloads = downloaded.length;
+
+  const next = await pack.inspect(second, undefined, target);
+  expect(next.preview.update).toMatchObject({
+    installed: { name: 'Fixture Pack', versionId: 'first' },
+    added: [{ path: 'mods/added.jar', bytes: Buffer.byteLength(additions) }],
+    changed: [
+      { path: 'mods/changed.jar', beforeBytes: Buffer.byteLength(oldBytes), bytes: Buffer.byteLength(newBytes) },
+    ],
+    removed: [{ path: 'mods/removed.jar', bytes: Buffer.byteLength(removal) }],
+    downloadBytes: Buffer.byteLength(additions) + Buffer.byteLength(newBytes),
+  });
+  expect(downloaded).toHaveLength(previousDownloads);
+
+  responses.set('changed.jar', newBytes);
+  responses.set('added.jar', additions);
+  await pack.apply(instance, game, second, next.digest, selection, undefined, next.preview.update!.revision);
+  expect(downloaded.slice(previousDownloads)).toEqual(['added.jar', 'changed.jar']);
+  expect(await contents(game, 'saves/Existing/level.dat')).toBe('my world');
+  expect(await contents(game, 'mods/independent.jar')).toBe('my mod');
+  expect(await contents(game, 'mods/changed.jar')).toBe(newBytes);
+  expect(await fileInfo(join(game, 'mods/removed.jar'))).toBeUndefined();
+  await expect(
+    pack.apply(instance, game, second, next.digest, selection, undefined, next.preview.update!.revision),
+  ).rejects.toThrow('Open its preview again');
+  expect(downloaded.slice(previousDownloads)).toEqual(['added.jar', 'changed.jar']);
+});
+
 test('installs, updates, and reproducibly exports a pack without touching a world or unmanaged mod', async () => {
   const { directory, instance, game, peer, peerGame, pack, put, responses, downloaded } = await setup();
   const [keep, old, add] = filenames as [string, string, string];

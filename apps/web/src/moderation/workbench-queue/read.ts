@@ -45,7 +45,7 @@ export type WorkbenchCase = {
   kind: 'report' | 'appeal';
   id: string;
   createdAt: string;
-  outcome: 'actioned' | 'dismissed' | null;
+  outcome: 'actioned' | 'dismissed' | 'withdrawn' | null;
   reason: string | null;
   evidence: string | null;
   statement: string | null;
