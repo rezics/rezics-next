@@ -68,6 +68,7 @@ export interface ReportDialogProps {
   verified: boolean;
   verification?: ReactNode;
   maxDetails?: number;
+  fixedReason?: ReportReason;
   labels?: Partial<ReportDialogLabels>;
   finalFocus?: ComponentProps<typeof DialogContent>['finalFocus'];
 }
@@ -91,12 +92,14 @@ export function ReportDialog({
   verified,
   verification,
   maxDetails = 2000,
+  fixedReason,
   labels: labelOverrides,
   finalFocus,
 }: ReportDialogProps) {
   const labels = { ...reportDialogLabels, ...labelOverrides };
   const detailsLimit = Number.isFinite(maxDetails) && maxDetails >= 0 ? Math.floor(maxDetails) : 2000;
-  const [reason, setReason] = useState<ReportReason | ''>('');
+  const [selectedReason, setSelectedReason] = useState<ReportReason | ''>('');
+  const reason = fixedReason ?? selectedReason;
   const [details, setDetails] = useState('');
   const [pending, setPending] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -134,7 +137,7 @@ export function ReportDialog({
     successRef.current = false;
 
     if (open) {
-      setReason('');
+      setSelectedReason('');
       setDetails('');
       setPending(false);
       setSuccess(false);
@@ -236,44 +239,46 @@ export function ReportDialog({
           </div>
         ) : (
           <form className="flex min-w-0 flex-col gap-5" onSubmit={submit}>
-            <div className="flex flex-col gap-3">
-              <p className="font-medium text-sm" id={reasonsLabelId}>
-                {labels.reasons}
-              </p>
-              <RadioGroup
-                aria-labelledby={reasonsLabelId}
-                className="gap-3"
-                disabled={pending}
-                name="report-reason"
-                onValueChange={(next) => {
-                  setReason(next as ReportReason);
-                  setFailure('');
-                }}
-                value={reason}
-              >
-                {reasons.map(({ value, label, description }) => {
-                  const radioId = `${id}-reason-${value}`;
-                  const descriptionId = `${radioId}-description`;
+            {fixedReason === undefined && (
+              <div className="flex flex-col gap-3">
+                <p className="font-medium text-sm" id={reasonsLabelId}>
+                  {labels.reasons}
+                </p>
+                <RadioGroup
+                  aria-labelledby={reasonsLabelId}
+                  className="gap-3"
+                  disabled={pending}
+                  name="report-reason"
+                  onValueChange={(next) => {
+                    setSelectedReason(next as ReportReason);
+                    setFailure('');
+                  }}
+                  value={selectedReason}
+                >
+                  {reasons.map(({ value, label, description }) => {
+                    const radioId = `${id}-reason-${value}`;
+                    const descriptionId = `${radioId}-description`;
 
-                  return (
-                    <Field key={value} orientation="horizontal">
-                      <RadioGroupItem
-                        aria-describedby={descriptionId}
-                        aria-labelledby={`${radioId}-label`}
-                        id={radioId}
-                        value={value}
-                      />
-                      <FieldContent className="min-w-0">
-                        <FieldLabel htmlFor={radioId} id={`${radioId}-label`}>
-                          {labels[label]}
-                        </FieldLabel>
-                        <FieldDescription id={descriptionId}>{labels[description]}</FieldDescription>
-                      </FieldContent>
-                    </Field>
-                  );
-                })}
-              </RadioGroup>
-            </div>
+                    return (
+                      <Field key={value} orientation="horizontal">
+                        <RadioGroupItem
+                          aria-describedby={descriptionId}
+                          aria-labelledby={`${radioId}-label`}
+                          id={radioId}
+                          value={value}
+                        />
+                        <FieldContent className="min-w-0">
+                          <FieldLabel htmlFor={radioId} id={`${radioId}-label`}>
+                            {labels[label]}
+                          </FieldLabel>
+                          <FieldDescription id={descriptionId}>{labels[description]}</FieldDescription>
+                        </FieldContent>
+                      </Field>
+                    );
+                  })}
+                </RadioGroup>
+              </div>
+            )}
 
             <div className="flex flex-col gap-2">
               <FieldLabel htmlFor={detailsId}>
