@@ -24,7 +24,7 @@ reader paths retires chapter/contents coordinates while preserving the independe
 reader route removes its session, page and route subscriptions and Router entry, so returning starts empty. Frozen
 release, occurrence, contents return and Back/Forward rereads keep their existing meaning.
 
-Existing [reader stories](../../stories/hosted-book-reader.stories.tsx) cover `MultipleContentsPages`,
+Existing [reader stories](../../stories/book/reader/hosted-book-reader.stories.tsx) cover `MultipleContentsPages`,
 `NestedLevelReturn`, `FailedPreviousRetry` and `RetiredReading`; these states need no additional variants for entry
 composition changes. The production route and subscription retirement witnesses remain in
 [hosted-book-reader.test.tsx](../../../tests/hosted-book-reader.test.tsx).

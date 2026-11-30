@@ -7,8 +7,8 @@ const exported = (source: string, name: string) =>
 test('Catalogue profile Loading stays creation; current-profile loading exports select existing subjects without creation controls', async () => {
   const [character, screen, people, addon] = await Promise.all([
     story('../src/stories/catalogue-character-profile.stories.tsx'),
-    story('../src/stories/catalogue-screen-profile.stories.tsx'),
-    story('../src/stories/catalogue-people-profile.stories.tsx'),
+    story('../src/stories/catalogue/screen-works/catalogue-screen-profile.stories.tsx'),
+    story('../src/stories/catalogue/people-and-organizations/catalogue-people-profile.stories.tsx'),
     story('../src/stories/catalogue-addon-profile.stories.tsx'),
   ]);
 
