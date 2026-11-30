@@ -20,7 +20,7 @@ async function eventually(probe: () => Promise<boolean>, timeout = 30_000) {
 // Native workflow scenario: delete one person's Auth data without deleting the surviving person's
 // related records. Exercise separate Auth/Kernel stores, interrupted progress, and the original consent cutoff.
 test('existing deletion caller drains real Auth stores before user deletion; default host resumes native progress and preserves the original consent cutoff without custody or ACK fabrication', async () => {
-  const f = await nativeFixture();
+  const f = await nativeFixture({ restartable: true });
   try {
     expect((await f.pool.query("SELECT to_regnamespace('access') AS namespace")).rows[0]!.namespace).toBeNull();
     expect((await f.kernel.query("SELECT to_regnamespace('access') AS namespace")).rows[0]!.namespace).not.toBeNull();
@@ -259,8 +259,7 @@ test('existing deletion caller drains real Auth stores before user deletion; def
     ).rows;
     expect(jobs.length).toBeGreaterThan(0);
     await DBOS.deleteWorkflows(jobs.map((row) => row.workflow_uuid));
-    await f.host.workflows.close();
-    await f.host.workflows.start();
+    await f.restart();
     expect((await f.pool.query('SELECT id FROM "user" WHERE id=$1', [owner])).rowCount).toBe(0);
     for (const [table, column] of [
       ['account', 'userId'],
