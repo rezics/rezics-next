@@ -5,7 +5,7 @@ import { SharedArray } from 'k6/data';
 import execution from 'k6/execution';
 import http from 'k6/http';
 import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
-import { hasCurrentSubjectEvidence, matchesPublicSearchOrder } from './search-evidence.js';
+import { checkPublicTypeLabels, hasCurrentSubjectEvidence, matchesPublicSearchOrder } from './search-evidence.js';
 import { arrivalBudget, offeredByOperation } from './arrival-budget.js';
 
 function positiveInteger(name, fallback) {
@@ -26,6 +26,31 @@ const accounts = new SharedArray('actors', () => {
 const rawCorpus = __ENV.MIXED_PUBLIC_READ_FIXTURE;
 const rankFixture = __ENV.MIXED_PUBLIC_RANK_FIXTURE;
 const detailFixture = __ENV.MIXED_PUBLIC_DETAIL_FIXTURE;
+const typeLabelFixture = __ENV.MIXED_PUBLIC_TYPE_LABEL_FIXTURE;
+if (typeLabelFixture && !rawCorpus)
+  throw new Error('MIXED_PUBLIC_TYPE_LABEL_FIXTURE requires the public Discovery workload');
+const typeLabels = typeLabelFixture
+  ? new SharedArray('public type labels', () => {
+      const text = open(typeLabelFixture);
+      const reference = JSON.parse(text);
+      if (!/^sha256:[0-9a-f]{64}$/.test(reference.release)) throw new Error('Invalid Definitions identity');
+      for (const languages of ['en', 'zh-Hant,en']) {
+        const types = reference.byLanguage?.[languages];
+        if (!types || typeof types !== 'object' || Array.isArray(types) || !Object.keys(types).length)
+          throw new Error('Missing public type label dictionary for ' + languages);
+        for (const labels of Object.values(types))
+          if (
+            !labels ||
+            typeof labels !== 'object' ||
+            Array.isArray(labels) ||
+            Object.keys(labels).length > 1 ||
+            Object.values(labels).some((label) => typeof label !== 'string')
+          )
+            throw new Error('Malformed type label');
+      }
+      return [{ ...reference, sha256: sha256(text, 'hex') }];
+    })[0]
+  : undefined;
 if (rankFixture && !rawCorpus) throw new Error('MIXED_PUBLIC_RANK_FIXTURE requires the original public catalogue');
 if (detailFixture && !rawCorpus) throw new Error('MIXED_PUBLIC_DETAIL_FIXTURE requires the original public catalogue');
 const subjects = new SharedArray('subjects', () => {
@@ -109,6 +134,8 @@ const operations = Object.fromEntries(
     },
   ]),
 );
+const checkedTypeLabels = typeLabels ? new Counter('mixed_public_type_labels_checked') : null;
+const wrongTypeLabels = typeLabels ? new Counter('mixed_public_type_label_pages_rejected') : null;
 const started = new Counter('mixed_started');
 const windowStart = new Gauge('mixed_window_start_ms');
 const settled = new Counter('mixed_settled');
@@ -290,11 +317,17 @@ function searchBody(subject, languages) {
   return { text: subject.text, filter: { type: { in: ['schema:Book'] } }, languages: ['en'], limit: 10 };
 }
 
-function containsSubject(response, subject, discovery, expectedOrder, requireEvidence) {
+function containsSubject(response, subject, discovery, expectedOrder, requireEvidence, labelLanguages) {
   if (response.status !== 200) return false;
   const page = value(response);
   if (discovery) {
     const hits = page?.hits;
+    if (typeLabels && labelLanguages) {
+      const check = checkPublicTypeLabels(hits, labelLanguages, typeLabels.byLanguage);
+      checkedTypeLabels.add(check.checked);
+      wrongTypeLabels.add(check.valid ? 0 : 1);
+      if (!check.valid) return false;
+    }
     return (
       Array.isArray(hits) &&
       (!expectedOrder || matchesPublicSearchOrder(hits, expectedOrder)) &&
@@ -334,6 +367,7 @@ function search(account, subject, limit = timeout, languages) {
       Boolean(languages),
       rankFixture ? subject.expectedOrder : undefined,
       false,
+      languages,
     ),
   };
 }
@@ -598,6 +632,14 @@ export function handleSummary({ metrics }) {
       ),
     }),
     searchOrderChecked: Boolean(rankFixture),
+    ...(typeLabels && {
+      publicTypeLabelCheck: {
+        release: typeLabels.release,
+        fixtureSha256: typeLabels.sha256,
+        matchedCurrentTypeTerms: values('mixed_public_type_labels_checked').count ?? 0,
+        rejectedPages: values('mixed_public_type_label_pages_rejected').count ?? 0,
+      },
+    }),
     ...(rankFixture && {
       searchOrderSha256: sha256(
         JSON.stringify(Array.from(subjects, ({ id, expectedOrder }) => [id, expectedOrder])),

@@ -49,3 +49,34 @@ export function hasCurrentSubjectEvidence(hit, id) {
     );
   });
 }
+
+/** Count current WorkContext terms that matched the released dictionary for this language order. */
+export function checkPublicTypeLabels(hits, languages, byLanguage) {
+  const expected = byLanguage[languages.join(',')];
+  if (!expected || !Array.isArray(hits)) return { valid: false, checked: 0 };
+  let checked = 0;
+  for (const hit of hits) {
+    const context = hit?.workContext;
+    if (context?.state !== 'current') continue;
+    const kind = hit.key?.kind;
+    const actual = context.type?.labels;
+    if (
+      hit.key?.owner !== 'semantic' ||
+      kind !== context.type?.id ||
+      !Object.hasOwn(expected, kind) ||
+      !actual ||
+      typeof actual !== 'object' ||
+      Array.isArray(actual)
+    )
+      return { valid: false, checked };
+    const labels = expected[kind];
+    const keys = Object.keys(labels);
+    if (
+      Object.keys(actual).length !== keys.length ||
+      keys.some((key) => !Object.hasOwn(actual, key) || actual[key] !== labels[key])
+    )
+      return { valid: false, checked };
+    checked++;
+  }
+  return { valid: true, checked };
+}
