@@ -149,7 +149,12 @@ export function COMMUNITY_EVENTS() {
             realmId: id,
             accountId: id,
             operationId: id,
-            kind: Type.Union([Type.Literal('join'), Type.Literal('leave'), Type.Literal('removal')]),
+            kind: Type.Union([
+              Type.Literal('join'),
+              Type.Literal('leave'),
+              Type.Literal('removal'),
+              Type.Literal('manager_removal'),
+            ]),
             at: instant,
             transactionId: id,
           },

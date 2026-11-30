@@ -1,3 +1,6 @@
+import type { CommandTransaction } from '../command/command.ts';
+import type { CommandHistoryKind, CommandHistoryScopes } from '../history/contract/index.ts';
+
 /** Community's cross-domain capabilities. Composition supplies the existing native values.
  * Type queries retain overloads, branded evidence and constructor identities without loading providers. */
 export type CommunityDomainPorts = Readonly<{
@@ -8,6 +11,11 @@ export type CommunityDomainPorts = Readonly<{
   deadlineClient: typeof import('../access/authenticate.ts').deadlineClient;
   within: typeof import('../access/authenticate.ts').within;
   PLATFORM_RESOURCE: typeof import('../access/bootstrap-governance.ts').PLATFORM_RESOURCE;
+  declareCommandHistory: (
+    tx: CommandTransaction,
+    kind: CommandHistoryKind,
+    scopes: CommandHistoryScopes,
+  ) => Promise<void>;
   accessCommandAttempt: typeof import('../access/command-admission.ts').accessCommandAttempt;
   commandAccessContext: typeof import('../access/command-admission.ts').commandAccessContext;
   captureDurableInitiator: typeof import('../access/durable-initiator-capture.ts').captureDurableInitiator;
@@ -92,6 +100,7 @@ export let readOrganizationRole: CommunityDomainPorts['readOrganizationRole'];
 export let deadlineClient: CommunityDomainPorts['deadlineClient'];
 export let within: CommunityDomainPorts['within'];
 export let PLATFORM_RESOURCE: CommunityDomainPorts['PLATFORM_RESOURCE'];
+export let declareCommandHistory: CommunityDomainPorts['declareCommandHistory'];
 export let accessCommandAttempt: CommunityDomainPorts['accessCommandAttempt'];
 export let commandAccessContext: CommunityDomainPorts['commandAccessContext'];
 export let captureDurableInitiator: CommunityDomainPorts['captureDurableInitiator'];
@@ -178,6 +187,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     deadlineClient,
     within,
     PLATFORM_RESOURCE,
+    declareCommandHistory,
     accessCommandAttempt,
     commandAccessContext,
     captureDurableInitiator,

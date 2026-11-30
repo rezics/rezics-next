@@ -9,6 +9,7 @@ import {
   lockRealmOwnership,
   REALM_OWNER_ROLE,
   accessCommandAuthorization,
+  declareCommandHistory,
   enqueueMembership,
 } from './domain-ports.ts';
 import type { DurableInitiatorRecord, DurableOperationAnchor } from '../access/durable-initiator.ts';
@@ -21,6 +22,7 @@ import {
   runCommand,
   type CommandAuthorization,
 } from '../command/command.ts';
+import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { seal, type KeyRing } from '../tokens/seal.ts';
@@ -237,6 +239,15 @@ async function acceptOperation(
         (await currentBan.run(tx, { route, realm_id: intent.realmId, account_id: intent.memberAccountId, at }))
       )
         throw new GrantDeniedError();
+      if (kind === 'manager_removal') {
+        const accountRoute = routeOf(intent.memberAccountId);
+        if (accountRoute === null) throw new GrantDeniedError();
+        const accounts = [{ accountId: intent.memberAccountId, accountRoute, roles: ACCOUNT_ROLE_BITS.member }];
+        await declareCommandHistory(tx, commandKind, {
+          response: { artifactType: 'command-receipt/v1', accounts },
+          events: [{ artifactType: 'outbox-event/v1', accounts }],
+        });
+      }
       const sourceDigest = membershipSourceDigest(operation, target, facts);
       const record: DurableInitiatorRecord = {
         operation,
