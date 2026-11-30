@@ -1175,7 +1175,9 @@ export function SubjectPage({
           {...(page.context?.id ? { context: page.context.id } : {})}
           {...(realm ? { realm } : {})}
           viewerKey={page.requestedReader ?? null}
-          {...(reader && reader !== defaultReader ? { readerSpoilerLevel: reader.spoilerLevel } : {})}
+          {...(reader && reader !== defaultReader
+            ? { readerSpoilerLevel: reader.spoilerLevel, suitability: reader.suitability }
+            : {})}
         />
       ) : null}
     </>

@@ -1,5 +1,7 @@
 import { useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
+import { Cover } from '@rezics/ui/cover';
+import { coverSrc } from '../../../media/cover-src';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { ContentItemHeading } from '@rezics/ui/content-item';
@@ -122,6 +124,7 @@ export function ScreenEpisodeList({
   origin,
   parentType,
   readerSpoilerLevel = 0,
+  suitability = 'blur',
   visitKey = '',
   link: Link = PlainLink,
 }: {
@@ -134,6 +137,7 @@ export function ScreenEpisodeList({
   origin: ScreenEpisodeOrigin;
   parentType?: string;
   readerSpoilerLevel?: number;
+  suitability?: 'blur' | 'show';
   visitKey?: string;
   link?: PageLink;
 }) {
@@ -241,26 +245,44 @@ export function ScreenEpisodeList({
                       </span>
                     </p>
                   ) : null}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div
-                      onClickCapture={(event) =>
-                        visit?.onEntryNavigate(href, event as unknown as MouseEvent<HTMLAnchorElement>)
-                      }
-                    >
-                      <Link
-                        href={href}
-                        {...(entry.language ? { lang: entry.language } : {})}
-                        className={cn(buttonVariants({ variant: 'link' }), actionClass, 'underline')}
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    {entry.cover ? (
+                      <Cover
+                        subject={{ id: entry.id, title: label, types: [entry.type] }}
+                        cover={entry.cover}
+                        size="xs"
+                        src={coverSrc}
+                        suitability={suitability}
+                        labels={{
+                          reveal: m.subject_cover_reveal({}, o),
+                          withheld: m.subject_cover_withheld({}, o),
+                          credit: m.subject_cover_credit({}, o),
+                          via: m.subject_cover_via({}, o),
+                        }}
+                        decorative
+                      />
+                    ) : null}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div
+                        onClickCapture={(event) =>
+                          visit?.onEntryNavigate(href, event as unknown as MouseEvent<HTMLAnchorElement>)
+                        }
                       >
-                        {label}
-                      </Link>
+                        <Link
+                          href={href}
+                          {...(entry.language ? { lang: entry.language } : {})}
+                          className={cn(buttonVariants({ variant: 'link' }), actionClass, 'underline')}
+                        >
+                          {label}
+                        </Link>
+                      </div>
+                      <p
+                        lang={entry.typeLabel.lang ?? undefined}
+                        className="text-sm text-muted-foreground [overflow-wrap:anywhere]"
+                      >
+                        {entry.typeLabel.text || fallback}
+                      </p>
                     </div>
-                    <p
-                      lang={entry.typeLabel.lang ?? undefined}
-                      className="text-sm text-muted-foreground [overflow-wrap:anywhere]"
-                    >
-                      {entry.typeLabel.text || fallback}
-                    </p>
                   </div>
                   <button
                     type="button"

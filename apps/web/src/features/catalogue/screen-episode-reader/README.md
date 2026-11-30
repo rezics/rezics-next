@@ -3,7 +3,8 @@
 `ScreenProfileOverview` is the ordinary Movie, TVSeries, TVSeason and Episode caller. It owns one current
 profile/native episode window; `visit/owner.ts` owns bounded navigation and keyboard return. The native
 `actions.ts` / `read.ts` operands are Subject, Type, locale, Context and opaque cursor. Display preferences
-do not authorize or parameterize a native read.
+do not authorize or parameterize a native read. An admitted membership can render the cover supplied on its exact
+native summary. The reader's suitability setting applies to the cover and adds no native read.
 
 Decision: keep the first actual spoiler preference outside native query and visit identity. An absent setting,
 including the Subject caller's shared `defaultReader` sentinel, renders at level zero. The first actual setting

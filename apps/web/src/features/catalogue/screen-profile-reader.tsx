@@ -269,6 +269,7 @@ export function ScreenProfileReader({
   onEpisodeRetry,
   episodeOrigin,
   readerSpoilerLevel = 0,
+  suitability = 'blur',
   episodeVisitKey,
   episodeVisit,
   currentVisit,
@@ -293,6 +294,7 @@ export function ScreenProfileReader({
   onEpisodeRetry?: () => void;
   episodeOrigin?: ScreenEpisodeOrigin;
   readerSpoilerLevel?: number;
+  suitability?: 'blur' | 'show';
   episodeVisitKey?: string;
   episodeVisit?: ScreenEpisodeVisit;
   currentVisit?: ScreenCurrentVisit;
@@ -453,6 +455,7 @@ export function ScreenProfileReader({
           {...(episodeVisit ? { visit: episodeVisit } : {})}
           origin={episodeOrigin ?? { pathname: '', searchStr: '' }}
           readerSpoilerLevel={readerSpoilerLevel}
+          suitability={suitability}
           {...(episodeVisitKey ? { visitKey: episodeVisitKey } : {})}
           link={link}
         />
@@ -502,6 +505,7 @@ export function ScreenProfileOverview({
   realm,
   viewerKey,
   readerSpoilerLevel,
+  suitability = 'blur',
 }: {
   locale: string;
   compact?: boolean;
@@ -512,6 +516,7 @@ export function ScreenProfileOverview({
   realm?: string;
   viewerKey?: string | null;
   readerSpoilerLevel?: number;
+  suitability?: 'blur' | 'show';
 }) {
   const location = useLocation();
   const { visitReturn } = useScreenReadingApplication();
@@ -768,6 +773,7 @@ export function ScreenProfileOverview({
       onEpisodeRetry={() => void query.refetch()}
       episodeOrigin={{ pathname: location.pathname, searchStr: location.searchStr, hash: location.hash }}
       readerSpoilerLevel={disclosure}
+      suitability={suitability}
       episodeVisitKey={`${episodeSourceKey}:${pageKey}:${settledKey}`}
       episodeVisit={episodeVisit}
       link={link}

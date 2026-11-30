@@ -14,6 +14,7 @@ const { ScreenEpisodeList } = await import('../src/features/catalogue/screen-epi
 const { screenEpisodeContinuationHref } = await import('../src/features/catalogue/screen-episode-reader/navigation');
 const { subjectVisitReturn } = await import('../src/features/pages/subject-visit-navigation');
 const { subjectHref } = await import('../src/subject/subject-href');
+const { m } = await import('../src/paraglide/messages.js');
 const { readScreenEpisodePage, SCREEN_EPISODE_PAGE_MAX_BYTES } =
   await import('../src/features/catalogue/screen-episode-reader/read');
 type ScreenEpisodeEntry = import('../src/features/catalogue/screen-episode-reader/read').ScreenEpisodeEntry;
@@ -113,7 +114,18 @@ test('screen episode windows retain ordered original memberships, disclosures, c
     queries,
   );
 
-  const read = await readScreenEpisodePage(client, profile.release, profile.public, 'en', realmId, 'opaque-page-two');
+  const membershipProperty = profile.release.properties['schema:isPartOf']!;
+  const release = {
+    ...profile.release,
+    properties: {
+      ...profile.release.properties,
+      'schema:isPartOf': {
+        ...membershipProperty,
+        qualifiers: membershipProperty.qualifiers.filter((property) => property !== 'schema:position'),
+      },
+    },
+  };
+  const read = await readScreenEpisodePage(client, release, profile.public, 'en', realmId, 'opaque-page-two');
   expect(queries).toEqual([
     {
       id: profile.public.subject.id,
@@ -162,7 +174,7 @@ test('screen episode windows retain ordered original memberships, disclosures, c
     hash: `#screen-episode-entry-${seasonMembership}`,
   };
   const html = renderToStaticMarkup(
-    bound(<ScreenEpisodeList locale="en" read={read} release={profile.release} origin={origin} />),
+    bound(<ScreenEpisodeList locale="en" read={read} release={release} origin={origin} />),
   );
   expect(html).toContain(`/en/subjects/${seasonId}/season-one`);
   expect(html).toContain(`/en/subjects/${episodeId}/the-special`);
@@ -185,6 +197,40 @@ test('screen episode windows retain ordered original memberships, disclosures, c
   expect(returned.searchParams.get('realm')).toBe(realmId);
   expect(returned.hash).toBe(`#screen-episode-entry-${episodeMembership}`);
   expect(screenEpisodeContinuationHref(origin, 'next-window')).not.toContain(`screenSelection=${seasonMembership}`);
+});
+
+test('a supplied episode cover uses current reader suitability without another native read', async () => {
+  const fixture = screenProfileFixture('ready', 'en', true, 'schema:TVSeries');
+  const profile = await fixture.transport.load();
+  if (!profile.ok || !profile.public) throw new Error('Expected a current Screen profile');
+  const membership = statement(episodeMembership, profile.public.subject.id);
+  const entry = link(episodeId, episodeMembership, 'The Special', 'schema:Episode', membership);
+  const cover = {
+    media: 'episode-cover',
+    width: 640,
+    height: 360,
+    placeholder: { color: '#465c72', thumbhash: '' },
+    variants: [{ format: 'webp', width: 640 }],
+    focalPoint: null,
+    credit: null,
+    withheld: 'suitability',
+  } satisfies NonNullable<ScreenEpisodeEntry['cover']>;
+  const queries: unknown[] = [];
+  const read = await readScreenEpisodePage(
+    clientFor(linkPage([{ ...entry, summary: { ...entry.summary, cover } }]), queries),
+    profile.release,
+    profile.public,
+    'en',
+  );
+  const origin = { pathname: '/en/subjects/example', searchStr: '' };
+  const render = (suitability: 'blur' | 'show') =>
+    renderToStaticMarkup(
+      bound(<ScreenEpisodeList locale="en" read={read} origin={origin} suitability={suitability} />),
+    );
+  expect(render('blur')).toContain('data-state="withheld"');
+  expect(render('blur')).not.toContain('/media/episode-cover/');
+  expect(render('show')).toContain('/media/episode-cover/webp-640');
+  expect(queries).toHaveLength(1);
 });
 
 test('installed release reads membership position without deriving it from the episode', async () => {
@@ -300,7 +346,7 @@ test('unknown totals keep a sparse disclosed window continuable and oversized ev
       />,
     ),
   );
-  expect(emptyHtml).toContain('This film or series has no admitted profile facts yet.');
+  expect(emptyHtml).toContain(m.screen_reader_empty({}, { locale: 'en' }));
 
   const terminalQueries: unknown[] = [];
   const terminalContinuation = await readScreenEpisodePage(

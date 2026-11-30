@@ -22,6 +22,7 @@ export type ScreenEpisodeEntry = {
   type: 'schema:Episode' | 'schema:TVSeason';
   label?: string;
   language?: string;
+  cover?: NonNullable<NonNullable<LinkRow['summary']>['cover']>;
   typeLabel: { text: string; lang: string | null };
   position?: string;
   statement?: MembershipStatement;
@@ -97,6 +98,7 @@ function rowEntries(
         type,
         ...(summary.label?.value ? { label: summary.label.value } : {}),
         ...(summary.label?.language ? { language: summary.label.language } : {}),
+        ...(summary.cover ? { cover: summary.cover } : {}),
         typeLabel: pickText(release.types[type]?.labels ?? {}, locale),
         ...(position === undefined ? {} : { position }),
         ...(statement ? { statement } : {}),
