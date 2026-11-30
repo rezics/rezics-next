@@ -445,15 +445,24 @@ test('Home uses actual FeedResults action slots, retains Continue and never inve
   });
   expect(button(m.report_action())).toBeNull();
   const trigger = button(m.report_more());
-  await click(trigger);
-  expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+  expect(trigger).not.toBeNull();
+  await act(async () => {
+    trigger!.focus();
+    trigger!.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  });
   const menu = () => [...browser.document.querySelectorAll('[role="menuitem"]')];
   for (let attempt = 0; attempt < 100 && !menu().length; attempt++) {
     await act(() => Bun.sleep(10));
   }
+  expect(trigger?.getAttribute('aria-expanded')).toBe('true');
   const menuItems = menu();
   expect(menuItems.some((node) => node.textContent?.includes(m.report_action()))).toBe(true);
-  await click(menuItems.find((node) => node.textContent?.includes(m.report_copy())) ?? null);
+  const copy = menuItems.find((node) => node.textContent?.includes(m.report_copy())) as HTMLElement | undefined;
+  expect(copy).toBeDefined();
+  await act(async () => {
+    copy!.focus();
+    copy!.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
   expect(copied).toHaveLength(1);
   expect(copied[0]).toContain('/en/threads/thread/');
   expect(copied[0]).not.toBe('https://site.test/en/');
