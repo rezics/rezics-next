@@ -14,6 +14,7 @@ import {
   type ModrinthPackInstallControl,
   type OpenSourceArtifact,
   type OpenSourceInstallation,
+  type PackageInstallControl,
   type VisualNovelInspection,
   type VisualNovelInspectionInput,
   type VisualNovelInstallation,
@@ -31,6 +32,7 @@ import {
   reclaimInstanceStages,
   type MigrationWorld,
 } from './instance-files.ts';
+import { reportPackageInstall } from './installed.ts';
 import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
 import { confirmMinecraftWorldCopy, minecraftWorldsSaveRoot } from './saved-worlds.ts';
 import {
@@ -405,13 +407,18 @@ export class Instances {
     return this.read(join(this.archive, id), id);
   }
 
-  private async mutate<T>(id: string, work: () => Promise<T>) {
+  private async mutate<T>(id: string, work: () => Promise<T>, signal?: AbortSignal) {
     const key = pathnameId(id);
     await this.recoverLifecycle();
-    return this.lifecycle.run(key, async () => {
-      await instanceFolder(this.root);
-      return work();
-    });
+    return this.lifecycle.run(
+      key,
+      async () => {
+        await instanceFolder(this.root);
+        signal?.throwIfAborted();
+        return work();
+      },
+      signal,
+    );
   }
 
   private recoverLifecycle() {
@@ -585,51 +592,60 @@ export class Instances {
     subjectId: string | undefined,
     openSource: ManagedGameRelease,
     populate: (executable: string) => Promise<void>,
-    signal?: AbortSignal,
+    control?: PackageInstallControl,
   ) {
-    return this.mutate(id, async () => {
-      const active = await this.read(this.directory(id), id);
-      if (
-        active?.kind === 'local' &&
-        active.openSource?.packageId === openSource.packageId &&
-        active.openSource.releaseId === openSource.releaseId
-      ) {
-        if (
-          active.openSource.artifact.sha256 !== openSource.artifact.sha256 ||
-          active.openSource.artifact.size !== openSource.artifact.size
-        ) {
-          throw new Error('The published build differs from the installed release.');
-        }
-        return instanceView(active);
-      }
-      if (active) throw new Error('An instance already uses this ID.');
-      if (await this.readArchive(id)) throw new Error('Restore this game from Archived instances.');
-      const executableName = openSource.artifact.platform === 'win32' ? 'play.exe' : 'play';
-      const workingDirectory = this.gamePath(id);
-      const record: LocalInstance = {
-        id,
-        name: humanText(name, 160, 'game name'),
-        kind: 'local',
-        ...(subjectId && { subjectId: parseSubjectId(subjectId) }),
-        openSource,
-        workingDirectory,
-        executable: join(workingDirectory, executableName),
-      };
-      await instanceFolder(this.openSourceStages, true);
-      const staging = join(this.openSourceStages, id);
-      await mkdir(staging);
-      try {
-        const game = join(staging, 'game');
-        await mkdir(game);
-        await populate(join(game, executableName));
-        await writeJson(join(staging, 'instance.json'), record);
+    const signal = control?.signal;
+    return this.mutate(
+      id,
+      async () => {
+        const active = await this.read(this.directory(id), id);
         signal?.throwIfAborted();
-        await this.move(staging, this.directory(id));
-        return instanceView(record);
-      } finally {
-        await rm(staging, { recursive: true, force: true });
-      }
-    });
+        if (
+          active?.kind === 'local' &&
+          active.openSource?.packageId === openSource.packageId &&
+          active.openSource.releaseId === openSource.releaseId
+        ) {
+          if (
+            active.openSource.artifact.sha256 !== openSource.artifact.sha256 ||
+            active.openSource.artifact.size !== openSource.artifact.size
+          ) {
+            throw new Error('The published build differs from the installed release.');
+          }
+          return instanceView(active);
+        }
+        if (active) throw new Error('An instance already uses this ID.');
+        if (await this.readArchive(id)) throw new Error('Restore this game from Archived instances.');
+        signal?.throwIfAborted();
+        const executableName = openSource.artifact.platform === 'win32' ? 'play.exe' : 'play';
+        const workingDirectory = this.gamePath(id);
+        const record: LocalInstance = {
+          id,
+          name: humanText(name, 160, 'game name'),
+          kind: 'local',
+          ...(subjectId && { subjectId: parseSubjectId(subjectId) }),
+          openSource,
+          workingDirectory,
+          executable: join(workingDirectory, executableName),
+        };
+        await instanceFolder(this.openSourceStages, true);
+        const staging = join(this.openSourceStages, id);
+        await mkdir(staging);
+        try {
+          const game = join(staging, 'game');
+          await mkdir(game);
+          await populate(join(game, executableName));
+          await writeJson(join(staging, 'instance.json'), record);
+          signal?.throwIfAborted();
+          control?.beginCommit?.();
+          reportPackageInstall(control, { phase: 'publishing' });
+          await this.move(staging, this.directory(id));
+          return instanceView(record);
+        } finally {
+          await rm(staging, { recursive: true, force: true });
+        }
+      },
+      signal,
+    );
   }
 
   minecraft(input: MinecraftInstanceInput, selection: MinecraftSelection) {
