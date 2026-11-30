@@ -8,6 +8,7 @@ import {
   openCrossHomePublicationIntent,
 } from '../../src/community/publication-intent.ts';
 import { observePublicationPlacement } from '../../src/community/publication-preparation.ts';
+import { readPublicationSubjectInventory } from '../../src/community/publication-subject-inventory.ts';
 import {
   beginPublicationSubjectRepair,
   repairPublicationSubjectPage,
@@ -698,6 +699,11 @@ test('two remote Realm placements keep independent current decisions and leave a
   const placement = (realmId: string) => observePublicationPlacement(deps(), realmId, subjectId, readContext(f.actor));
   const inventory = () => readPublicationBookHome(deps(), subjectId, readContext(f.actor));
   const sameHome = { state: 'ready', scope: 'same-home', allRealms: 'preparing', items: [] };
+  const privateDeps = {
+    ...deps(),
+    tokens: { current: 1, keys: new Map([[1, crypto.getRandomValues(new Uint8Array(32))]]) },
+  };
+  const coverage = { generation: randomUUID(), current: async () => true };
 
   const { deadline } = readContext(f.actor);
   const cut = await beginPublicationSubjectRepair(pool, left.home, deadline);
@@ -722,6 +728,14 @@ test('two remote Realm placements keep independent current decisions and leave a
   expect(observedLeft?.item).toEqual({ realmId: left.realmId, title: left.title, verdict: 'adopt' });
   expect(observedRight?.item).toEqual({ realmId: right.realmId, title: right.title, verdict: 'adopt' });
   expect(await inventory()).toEqual(sameHome);
+  expect(await readPublicationSubjectInventory(privateDeps, subjectId, readContext(f.actor), null)).toEqual({
+    kind: 'preparing',
+  });
+  expect(await readPublicationSubjectInventory(privateDeps, subjectId, readContext(f.actor), coverage)).toMatchObject({
+    kind: 'private-page',
+    items: expect.arrayContaining([observedLeft!.item, observedRight!.item]),
+    next: null,
+  });
 
   const withdrawn = await publication.withdraw(
     deps(),

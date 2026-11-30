@@ -2461,3 +2461,9 @@ advance if the source changes while Work commands run. Committed keys remain saf
 This repair reads the retained heads of one historical source. Normal event delivery continues to
 project concurrent publication decisions. Finishing the walk does not certify an event checkpoint,
 destination activation, or all-Realm inventory readiness. The cursor is private operator input.
+
+The private Subject inventory reader carries the bounded Realm candidate page and disclosure cursor.
+It needs an explicit, current coverage proof from the source owner before reading candidate keys.
+It checks each Realm with the current viewer and binds the cursor to that viewer, the Work home
+generation and the coverage generation. Hidden rows and raw lookahead do not appear in the page or
+the cursor. This reader is not mounted in the same-home endpoint or any other transport.
