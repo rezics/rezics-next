@@ -1469,6 +1469,8 @@
   "collection_reading_metadata": "제공된 메타데이터",
   "collection_reading_note": "큐레이터 메모",
   "collection_reading_note_available": "메모 있음",
+  "collection_reading_share_from_here": "이 항목부터 보는 컬렉션 링크 복사",
+  "collection_reading_share_from_here_failed": "컬렉션 링크를 복사하지 못했습니다. 다시 시도하세요.",
   "collection_reading_view_details": "이 컬렉션 보기 정보",
   "collection_review_add_help": "대상이 이미 구성원이더라도 컬렉션 끝에 별도 항목으로 추가합니다.",
   "collection_review_after": "변경 후",

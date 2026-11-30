@@ -1469,6 +1469,8 @@
   "collection_reading_metadata": "Métadonnées fournies",
   "collection_reading_note": "Note du curateur",
   "collection_reading_note_available": "Note fournie",
+  "collection_reading_share_from_here": "Copier le lien de la collection à partir de cet élément",
+  "collection_reading_share_from_here_failed": "Le lien de la collection n’a pas pu être copié. Réessayez.",
   "collection_reading_view_details": "À propos de cette vue de Collection",
   "collection_review_add_help": "Une occurrence distincte est ajoutée à la fin de la Collection, même si le sujet en fait déjà partie.",
   "collection_review_after": "Après",

@@ -1469,6 +1469,8 @@
   "collection_reading_metadata": "提供的元数据",
   "collection_reading_note": "策展人附注",
   "collection_reading_note_available": "有附注",
+  "collection_reading_share_from_here": "复制从此条目开始的收藏集链接",
+  "collection_reading_share_from_here_failed": "无法复制收藏集链接。请重试。",
   "collection_reading_view_details": "关于此 Collection 视图",
   "collection_review_add_help": "这会在收藏集末尾新增一个独立条目，即使该主题已是成员。",
   "collection_review_after": "更改后",
