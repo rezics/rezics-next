@@ -300,7 +300,6 @@ export function createCreditSearchSource(pool: Pool, routeKey?: Uint8Array): Cre
       if (!workIds.length || workIds.length > SEARCH_IDENTITY_WRITER_CHUNK || currentReadSnapshot(pool))
         return projections;
       return withIndependentReadSnapshots(
-        pool,
         () => emptyCreditObservations(pool, partition, workIds),
         async (initial) => {
           if (!initial.size) return projections;

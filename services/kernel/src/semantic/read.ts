@@ -12,11 +12,7 @@ import {
   throwAccessUnavailable,
 } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
-import {
-  withBoundedIndependentReads,
-  withBoundedReadConnection,
-  withBoundedReadOnlyTransaction,
-} from '../database/pool.ts';
+import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 
 export { CommandUnavailableError, requireAccessDeadline, throwAccessUnavailable };
@@ -132,21 +128,16 @@ export function withReadStatement<T>(
   );
 }
 
-/** Keep both native snapshots independent, including the original lifetime of each observation. */
-export function withIndependentReadSnapshots<A, T>(
-  pool: Pool,
+/** Release the opening checkout before checking current evidence within the remaining lifetime. */
+export async function withIndependentReadSnapshots<A, T>(
   initial: () => Promise<A>,
   recheck: (first: A) => Promise<T>,
 ): Promise<T> {
   const started = Date.now();
   const firstDeadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS, () => started);
   const pairDeadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS * 2, () => started);
-  return withBoundedIndependentReads(
-    pool,
-    pairDeadline,
-    async () => recheck(await withRequestDeadline(firstDeadline, initial)),
-    { ...readLifetimeOptions, checkoutDeadline: firstDeadline },
-  );
+  const first = await withRequestDeadline(firstDeadline, initial);
+  return withRequestDeadline(pairDeadline, () => recheck(first));
 }
 
 /** One physical-pool snapshot across independently bound logical partition reads. */
