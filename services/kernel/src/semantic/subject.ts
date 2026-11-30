@@ -508,10 +508,12 @@ export async function updateSubjectIdentity(
         throw new SubjectInputError([{ pointer: '/type', code: 'unsupported' }]);
       const facts = options.labels === undefined ? [] : itemFacts(options.subject, { labels: options.labels });
       const latest = listed(
-        (await readSubjectStatement.run(tx, { route, subject_id: options.subject, probe_global_properties: false })) as
-          | SubjectReadRow[]
-          | SubjectReadRow
-          | null,
+        (await readSubjectStatement.run(tx, {
+          route,
+          subject_id: options.subject,
+          probe_global_properties: false,
+          public_detail: false,
+        })) as SubjectReadRow[] | SubjectReadRow | null,
       );
       if (latest[0]?.redirect) throw new SubjectRedirectError(options.subject, latest[0].redirect);
       const state = await readIdentitySubject.run(tx, { route, subject_id: options.subject });

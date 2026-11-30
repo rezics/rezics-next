@@ -47,6 +47,7 @@ import { assertDiscoveryCapabilityBinding, DiscoveryProducerCoverageError } from
 import type { DiscoveryMetadataKind, DiscoveryMetadataProducers, DiscoveryOmittedKind } from './index.ts';
 import type { ReviewDiscoveryRefresh } from '../content/index.ts';
 import { assertCompleteSearch } from './complete-search.ts';
+import { batchCreditDependentLookups } from './credit-dependent-batch.ts';
 import type { SubjectSource } from './source.ts';
 
 const MAX_NATIVE_REVISION = 9_223_372_036_854_775_807n;
@@ -1044,7 +1045,7 @@ export function createDiscoveryProjection(options: {
    * Works whose indexed credited names cite one of these creators, in every partition of this family.
    * A creator's rename, merge or concealment re-projects these works; each returned key routes to its own partition.
    */
-  async function creditDependents(query: CreditDependentQuery): Promise<DiscoveryKey[]> {
+  async function readCreditDependents(query: CreditDependentQuery): Promise<DiscoveryKey[]> {
     const index = discoveryIndexName(target.prefix, target.generation);
     await (documentMapping ??= requireDiscoveryIndexFormat(search, index));
     const found = new Map<string, DiscoveryKey>();
@@ -1093,6 +1094,46 @@ export function createDiscoveryProjection(options: {
       }
     }
     return [...found.values()];
+  }
+  const creatorDependents = batchCreditDependentLookups(
+    (creators) => readCreditDependents({ creators }),
+    async (creators) => {
+      const index = discoveryIndexName(target.prefix, target.generation);
+      await (documentMapping ??= requireDiscoveryIndexFormat(search, index));
+      const result = await search.request<unknown>(
+        'POST',
+        `/${index}/_search`,
+        {
+          size: 1,
+          track_total_hits: false,
+          _source: false,
+          sort: ['_doc'],
+          query: {
+            bool: {
+              filter: [
+                { term: { document_format: DISCOVERY_DOCUMENT_FORMAT } },
+                creditDependentClause({ creators }, creators),
+              ],
+            },
+          },
+        },
+        { query: { allow_partial_search_results: false } },
+      );
+      if (result.status !== 200 || !record(result.body)) return false;
+      assertCompleteSearch(result.body);
+      const { _shards, hits } = result.body;
+      return (
+        record(_shards) &&
+        typeof _shards.total === 'number' &&
+        _shards.total > 0 &&
+        record(hits) &&
+        Array.isArray(hits.hits) &&
+        hits.hits.length === 0
+      );
+    },
+  );
+  function creditDependents(query: CreditDependentQuery) {
+    return 'creators' in query ? creatorDependents(query.creators) : readCreditDependents(query);
   }
   return {
     project,

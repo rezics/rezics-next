@@ -27,7 +27,12 @@ function correlate(statement: { sql: string; params: readonly string[] }, column
 
 export function termDetailSql() {
   return memoizedValue(termDetailSql, () => {
-    const terms = correlate(subjectTerms, { route: 'eligible.route', subject_id: 'eligible.subject_id' });
+    const terms = correlate(subjectTerms, {
+      route: 'eligible.route',
+      subject_id: 'eligible.subject_id',
+      probe_global_properties: 'false',
+      public_detail: 'false',
+    });
     const sources = correlate(detailSources, {
       route: 'k.route',
       subject_id: 'k.subject_id',
@@ -86,7 +91,7 @@ export async function readTermDetailSnapshot(
     until,
     (client) =>
       client.query<SubjectReadRow & { epoch: number; position: string; digest: string; supported: boolean }>({
-        name: 'subject-term-detail',
+        name: 'subject-term-detail-v2',
         text: termDetailSql(),
         values: [
           routeOf(actor.accountId),
