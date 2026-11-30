@@ -32,8 +32,25 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-rezics-bun
+      - name: Cache Bun downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 'package.json') }}
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
+      - name: Read Storybook build identity
+        id: storybook
+        shell: bash
+        run: |
+          identity="$(bun -e 'import { readStorybookArtifactIdentity } from "./apps/web/scripts/storybook-artifact.ts"; console.log(await readStorybookArtifactIdentity(process.cwd(), "full"));')"
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+          echo "toolchain=$(node --version)-$(bun --revision)" >> "$GITHUB_OUTPUT"
+      - name: Cache the Storybook build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .temp/storybook-artifacts/${{ steps.storybook.outputs.identity }}
+          key: storybook-${{ runner.os }}-${{ runner.arch }}-${{ steps.storybook.outputs.toolchain }}-${{ steps.storybook.outputs.identity }}
       - name: Validate deployment
         if: inputs.dry_run == true
         run: bun run --cwd apps/web storybook:deploy --local --dry-run
@@ -52,7 +69,7 @@ jobs:
             echo "::error::Set CLOUDFLARE_API_TOKEN in the storybook GitHub environment to publish."
             exit 1
           fi
-          bun run --cwd apps/web storybook:deploy --local
+          bun run --cwd apps/web storybook:deploy --local --keep-routing
           for index in index.json ui/index.json; do
             curl --fail --silent --show-error --max-time 30 "https://storybook.rezics.com/$index" |
               jq --exit-status '.entries | type == "object" and length > 0' > /dev/null

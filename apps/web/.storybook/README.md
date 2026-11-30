@@ -189,9 +189,10 @@ removes any leftover `apps/web/.cloudflare/output` directory.
 
 ## Publication and routing
 
-Each publication uploads a Worker version and assigns it 100 percent of traffic. The deploy script applies the
-`storybook.rezics.com` custom domain with `wrangler triggers deploy` and checks that its `build.json` reports the
-deployed commit. The Worker has version URLs disabled. Share review links on the custom domain.
+Each publication uploads a Worker version, assigns it 100 percent of traffic and checks that
+`https://storybook.rezics.com/build.json` reports the deployed commit. Manual publication applies the custom domain
+with `wrangler triggers deploy`. CI uses `--keep-routing` to publish to the existing domain. The Worker has version
+URLs disabled. Share review links on the custom domain.
 
 To validate the local build and Wrangler config without publishing or changing the domain, run:
 

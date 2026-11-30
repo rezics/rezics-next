@@ -836,3 +836,25 @@ test('deployment fails when the live domain serves a different commit', async ()
     ['triggers', 'deploy'],
   ]);
 });
+
+test('version-only deployment preserves routing and verifies the active commit', async () => {
+  const calls: string[] = [];
+  const commit = 'a'.repeat(40);
+  let liveReads = 0;
+  await runDeployment({
+    dryRun: false,
+    keepRouting: true,
+    commit,
+    build: async () => {},
+    smoke: async () => {},
+    wrangler: async (args) => {
+      calls.push(args.slice(0, 2).join(' '));
+      return args[1] === 'upload' ? 'Worker Version ID: ver-123' : 'deployed';
+    },
+    fetchBuild: async () => ({ commit: ++liveReads === 1 ? 'b'.repeat(40) : commit }),
+    isTreeClean: async () => [],
+    print: () => {},
+  });
+  expect(calls).toEqual(['versions upload', 'versions deploy']);
+  expect(liveReads).toBe(2);
+});
