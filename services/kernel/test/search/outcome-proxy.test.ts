@@ -52,13 +52,17 @@ async function reached(gate: { reached: Promise<void> }) {
 const action = (operation: 'index' | 'delete', index: string, subject: string) =>
   JSON.stringify({ [operation]: { _index: index, _id: subject } });
 
-function send(url: string, body: string, timeout = 2000) {
+function post(url: string, body: string, timeout = 2000) {
   return fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-ndjson' },
     body,
     signal: AbortSignal.timeout(timeout),
-  }).then((reply) => reply.text());
+  });
+}
+
+function send(url: string, body: string, timeout = 2000) {
+  return post(url, body, timeout).then((reply) => reply.text());
 }
 
 test.each(['index', 'delete'] as const)('bulk %s gates match the exact action in both phases', async (operation) => {
@@ -94,6 +98,111 @@ test.each(['index', 'delete'] as const)('bulk %s gates match the exact action in
 
     afterSend.release();
     expect(await delivery).toBe(target);
+  });
+});
+
+test('an exact pre-send breaker leaves the request barrier for the retry', async () => {
+  await withProxy(async (proxy, seen) => {
+    const selector = { path: bulkPath, bulkItem: { index: alias, id } };
+    const clearRejection = proxy.rejectBulkRequestOnce(selector);
+    const retryGate = proxy.barrier({ ...selector, method: 'POST', phase: 'request' });
+    const endpoint = proxy.url + bulkPath;
+    const differentId = action('delete', alias, otherId) + '\n';
+    const differentAlias = action('delete', 'different-write-alias', id) + '\n';
+    const target = action('index', alias, id) + '\n{"name":"old"}\n';
+    const replacement = action('index', alias, id) + '\n{"name":"replacement"}\n';
+
+    try {
+      expect(await send(endpoint, differentId)).toBe(differentId);
+      expect(await send(endpoint, differentAlias)).toBe(differentAlias);
+      const rejected = await post(endpoint, target);
+      expect(rejected.status).toBe(429);
+      expect(await rejected.json()).toMatchObject({
+        status: 429,
+        error: {
+          type: 'circuit_breaking_exception',
+          reason: expect.stringContaining('[in_flight_requests] Data too large, data for [<http_request>]'),
+        },
+      });
+      expect(seen).toEqual([differentId, differentAlias]);
+
+      const retry = request(endpoint, { method: 'POST', agent: false });
+      const failed = once(retry, 'error');
+      try {
+        retry.end(target);
+        await reached(retryGate);
+        expect(seen).toEqual([differentId, differentAlias]);
+        retry.destroy();
+        await reached({ reached: retryGate.disconnected });
+        await failed;
+      } finally {
+        retry.destroy();
+        retryGate.release();
+      }
+
+      proxy.rejectBulkRequestOnce(selector)();
+      expect(await send(endpoint, replacement)).toBe(replacement);
+      expect(seen).toEqual([differentId, differentAlias, replacement]);
+    } finally {
+      clearRejection();
+      retryGate.release();
+    }
+  });
+});
+
+test('discard closes an exact held bulk without forwarding it', async () => {
+  await withProxy(async (proxy, seen) => {
+    const gate = proxy.barrier({
+      path: bulkPath,
+      method: 'POST',
+      phase: 'request',
+      bulkItem: { index: alias, id },
+      repeat: true,
+    });
+    const endpoint = proxy.url + bulkPath;
+    const held = action('index', alias, id) + '\n{"name":"discarded"}\n';
+    const replacement = action('index', alias, id) + '\n{"name":"replacement"}\n';
+    const pending = request(endpoint, { method: 'POST', agent: false });
+    const failed = once(pending, 'error');
+    try {
+      pending.end(held);
+      await reached(gate);
+      gate.discard();
+      await reached({ reached: failed.then(() => {}) });
+      expect(await send(endpoint, replacement)).toBe(replacement);
+      expect(seen).toEqual([replacement]);
+    } finally {
+      pending.destroy();
+      gate.discard();
+    }
+  });
+});
+
+test('discard also excludes an exact bulk whose body is still being received', async () => {
+  await withProxy(async (proxy, seen) => {
+    const gate = proxy.barrier({ path: bulkPath, method: 'POST', phase: 'request', bulkItem: { index: alias, id } });
+    const body = action('index', alias, id) + '\n{"name":"buffered"}\n';
+    const endpoint = proxy.url + bulkPath;
+    const pending = request(endpoint, {
+      method: 'POST',
+      agent: false,
+      headers: { expect: '100-continue', 'content-length': Buffer.byteLength(body) },
+    });
+    const ready = once(pending, 'continue').then(() => {});
+    const failed = once(pending, 'error').then(() => {});
+    try {
+      pending.flushHeaders();
+      await reached({ reached: ready });
+      gate.discard();
+      pending.end(body);
+      await reached({ reached: failed });
+      const replacement = action('index', alias, id) + '\n{"name":"replacement"}\n';
+      expect(await send(endpoint, replacement)).toBe(replacement);
+      expect(seen).toEqual([replacement]);
+    } finally {
+      pending.destroy();
+      gate.discard();
+    }
   });
 });
 

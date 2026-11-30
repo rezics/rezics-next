@@ -11,7 +11,7 @@ import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-
 import { readSubjectIndexUuid, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectPartition } from '../../src/search/source.ts';
-import { subjectRelayIntent } from '../../src/search/subject-relay-recovery.ts';
+import { decodeSubjectRelayRetry, subjectRelayIntent } from '../../src/search/subject-relay-recovery.ts';
 import { createDriverClient, type DriverClient } from './support/driver-client.ts';
 import { searchProxy } from './support/outcome-proxy.ts';
 import type { ReleasedTransportBarrier } from './support/released-discovery-runtime.ts';
@@ -20,6 +20,8 @@ import { retainSubjectPublicationReceipt } from './support/subject-publication-r
 type Point = { epoch: number | null; position: string };
 type Birth = { epoch: number; position: string };
 type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
+type SearchProxyBarrier = ReturnType<Awaited<ReturnType<typeof searchProxy>>['barrier']>;
+type Interruption = 'lost bulk ACK' | 'claimed retry';
 type Writer = {
   incarnation: string;
   owner_epoch: number;
@@ -29,6 +31,7 @@ type Writer = {
   dispatch_state: string;
   relay_intent: string | null;
   relay_receipt: string | null;
+  relay_rejected_action: string | null;
   source_position: string | null;
   visible_transaction_id: string | null;
   visible_position: string | null;
@@ -160,7 +163,13 @@ async function publiclyVisible(driver: SearchDriver, book: Awaited<ReturnType<ty
   }
 }
 
-test('installed Subject publication recovers a lost bulk ACK while an independent home completes', async () => {
+test.each(['lost bulk ACK', 'claimed retry'] as const)(
+  'installed Subject publication recovers a %s while an independent home completes',
+  verifyInstalledSubjectRecovery,
+  360_000,
+);
+
+async function verifyInstalledSubjectRecovery(interruption: Interruption) {
   const fixtureStartedAtMs = performance.now();
   const endpoint = process.env.OPENSEARCH_URL;
   const databaseUrl = process.env.DATABASE_URL;
@@ -168,8 +177,10 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
   const proxy = await searchProxy(endpoint);
   let client: ReturnType<typeof createDriverClient> | undefined;
   let pool: pg.Pool | undefined;
-  let lostAck: ReleasedTransportBarrier | undefined;
-  let proof: ReleasedTransportBarrier | undefined;
+  let interruptedWire: SearchProxyBarrier | undefined;
+  let disarmRejection: (() => void) | undefined;
+  let proof: SearchProxyBarrier | undefined;
+  let replayResponse: ReleasedTransportBarrier | undefined;
   let nextSend: ReleasedTransportBarrier | undefined;
   try {
     const managed = (client = createDriverClient(proxy.url, { observeSubjectSchedule: true }));
@@ -228,7 +239,8 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       (
         await native.query<Writer>(
           `SELECT incarnation,owner_epoch,writer_token,writer_transaction_id,writer_position::text,dispatch_state,
-                relay_intent,relay_receipt,source_position::text,visible_transaction_id,visible_position::text,
+                relay_intent,relay_receipt,relay_rejected_action,source_position::text,
+                visible_transaction_id,visible_position::text,
                 settled_transaction_id,settled_position::text
          FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
           [book.home, index, book.id],
@@ -252,6 +264,7 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
         owner_epoch: born.epoch,
         dispatch_state: 'settled',
         writer_token: null,
+        relay_rejected_action: null,
         visible_transaction_id: expect.any(String),
       });
       expect(row!.visible_transaction_id).toBe(row!.settled_transaction_id);
@@ -291,16 +304,49 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       path: '/_bulk?require_alias=true&wait_for_active_shards=all&refresh=wait_for',
       bulkItem: { index: writeAlias, id: book.id },
     } as const;
+    const beforeEngine = interruption === 'claimed retry';
+    if (beforeEngine) {
+      disarmRejection = proxy.rejectBulkRequestOnce(bulk);
+      interruptedWire = proxy.barrier({ ...bulk, phase: 'request', repeat: true });
+    } else interruptedWire = proxy.barrier({ ...bulk, phase: 'response' });
+    await driver.indexing('running');
+    await reached(interruptedWire, 'Original Subject worker did not reach its interruption boundary');
+    let wireDisconnected = false;
+    void interruptedWire.disconnected.then(() => {
+      wireDisconnected = true;
+    });
+
     // Repeated attempts to prove the old dispatch stay gated while the other home runs.
-    proof = proxy.barrier({
+    const proofBoundary = {
       phase: 'request',
       method: 'POST',
       path: `/${index}/_search?allow_partial_search_results=false`,
       repeat: true,
+    } as const;
+    proof = proxy.barrier(proofBoundary);
+    const original = await writer(book);
+    expect(original).toMatchObject({
+      incarnation,
+      owner_epoch: published.epoch,
+      writer_token: expect.any(String),
+      writer_transaction_id: expect.any(String),
+      dispatch_state: 'dispatched',
+      relay_receipt: null,
+      relay_rejected_action: beforeEngine ? expect.any(String) : null,
+      settled_transaction_id: null,
+      visible_transaction_id: null,
     });
-    lostAck = proxy.barrier({ ...bulk, phase: 'response' });
-    await driver.indexing('running');
-    await reached(lostAck, 'Original Subject bulk did not return from OpenSearch');
+    if (!original) throw new Error('The interrupted Book lacks native writer custody');
+    const hitsAtCut = await visible(book);
+    expect(hitsAtCut).toHaveLength(beforeEngine ? 0 : 1);
+    let hit = hitsAtCut[0];
+    const originalAction = beforeEngine
+      ? decodeSubjectRelayRetry(original.relay_rejected_action!)
+      : { op: 'index' as const, id: book.id, version: BigInt(hit!._version), document: hit!._source };
+    expect(originalAction).toMatchObject({ id: book.id, document: { id: book.id, names: [book.title] } });
+    expect(original.relay_intent).toBe(subjectRelayIntent(originalAction));
+    expect(await checkpoint(book.home)).toEqual(before);
+
     const interruptedSchedule = await capturedSchedule(managed);
     const interruptedClaim = lastClaim(interruptedSchedule.events, consumer, book.home);
     if (!interruptedClaim) throw new Error('Original worker did not record the held Subject claim');
@@ -316,37 +362,35 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       ),
     ).toBe(true);
     expect(releasedClaim(interruptedSchedule.events, interruptedClaim)).toBeUndefined();
-    nextSend = proxy.barrier({ ...bulk, phase: 'request' });
+    if (beforeEngine) {
+      expect(
+        interruptedSchedule.events.some(
+          (event) =>
+            event.kind === 'release' &&
+            event.consumer === consumer &&
+            event.session === interruptedClaim.session &&
+            event.partition === book.home &&
+            event.sequence < interruptedClaim.sequence &&
+            event.outcome === 'failed',
+        ),
+      ).toBe(true);
+      replayResponse = proxy.barrier({ ...bulk, phase: 'response' });
+    } else nextSend = proxy.barrier({ ...bulk, phase: 'request' });
+    expect(wireDisconnected).toBe(false);
     const replacement = await managed.restartWorker({ interrupt: true });
     expect(replacement.interruptedWorker).toEqual({ pid, signal: 'SIGKILL' });
     const nextPid = replacement.resources.filter((item) => item.kind === 'worker_process').at(-1)?.pid;
     if (!nextPid || nextPid === pid) throw new Error('The installed Subject worker was not replaced');
 
-    const original = await writer(book);
-    const hits = await visible(book);
-    expect(hits).toHaveLength(1);
-    const hit = hits[0]!;
-    expect(hit).toMatchObject({ _index: index, _id: book.id, _source: { id: book.id, names: [book.title] } });
-    expect(Number.isSafeInteger(hit._version)).toBe(true);
-    expect(original).toMatchObject({
-      incarnation,
-      owner_epoch: published.epoch,
-      writer_token: expect.any(String),
-      writer_transaction_id: expect.any(String),
-      dispatch_state: 'dispatched',
-      relay_receipt: null,
-      settled_transaction_id: null,
-      visible_transaction_id: null,
-      relay_intent: subjectRelayIntent({
-        op: 'index',
-        id: book.id,
-        version: BigInt(hit._version),
-        document: hit._source,
-      }),
-    });
+    // Discard any older parked proof requests before accepting the replacement gate's receipt.
+    const replacementProof = proxy.barrier(proofBoundary);
+    proof.discard();
+    proof = replacementProof;
+    expect(await writer(book)).toEqual(original);
+    expect(await visible(book)).toEqual(hitsAtCut);
     expect(await checkpoint(book.home)).toEqual(before);
 
-    await reached(proof, 'Subject worker did not reach the proof boundary for the lost ACK');
+    await reached(proof, 'Replacement Subject worker did not reach the original dispatch proof');
     const recoveringSchedule = await capturedSchedule(managed);
     const recoveringClaim = lastClaim(recoveringSchedule.events, consumer, book.home);
     if (!recoveringClaim) throw new Error('Replacement worker did not record the Subject recovery claim');
@@ -363,7 +407,7 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     const independentSettlement = await observeSettled(independent, independentBirth);
     expect(await writer(book)).toEqual(original);
     expect(await checkpoint(book.home)).toEqual(before);
-    expect(await visible(book)).toEqual([hit]);
+    expect(await visible(book)).toEqual(hitsAtCut);
     const independentSchedule = await eventually(
       independentDeadline,
       'Replacement worker did not record a completed grant for the independent Subject home',
@@ -371,7 +415,33 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       ({ events }) => observedReadGrant(events, consumer, independent.home, recoveringSchedule.sampledAtMs),
     );
 
+    if (beforeEngine) {
+      interruptedWire.discard();
+      await expect(search.request('GET', `/${index}/_doc/${book.id}`)).rejects.toMatchObject({
+        status: 404,
+        body: { _index: index, _id: book.id, found: false },
+      });
+    }
     proof.release();
+    if (replayResponse) {
+      await reached(replayResponse, 'Replacement Subject worker did not replay the retained index action');
+      nextSend = proxy.barrier({ ...bulk, phase: 'request' });
+      const replayed = await visible(book);
+      expect(replayed).toHaveLength(1);
+      hit = replayed[0];
+      expect(hit).toMatchObject({
+        _index: index,
+        _id: book.id,
+        _version: Number(originalAction.version),
+      });
+      expect(hit?._source).toEqual(originalAction.document);
+      expect(await writer(book)).toEqual(original);
+      expect(await checkpoint(book.home)).toEqual(before);
+      replayResponse.release();
+    }
+    if (!hit || !nextSend) throw new Error('Missing the original physical Subject effect or successor barrier');
+    expect(hit).toMatchObject({ _index: index, _id: book.id, _source: { id: book.id, names: [book.title] } });
+    expect(Number.isSafeInteger(hit._version)).toBe(true);
     await reached(nextSend, 'Replacement Subject worker did not resume the current Source batch');
     const recovered = await writer(book);
     expect(recovered).toMatchObject({
@@ -381,6 +451,7 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       writer_transaction_id: expect.any(String),
       dispatch_state: 'dispatched',
       relay_receipt: null,
+      relay_rejected_action: null,
       source_position: String(hit._version),
       settled_transaction_id: expect.any(String),
     });
@@ -392,7 +463,7 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     expect(await visible(book)).toEqual([hit]);
     const originalSettlement = settlementEvidence(book, recovered!, hit._version);
 
-    lostAck.release();
+    interruptedWire.release();
     nextSend.release();
     const deadline = Date.now() + 60_000;
     const recoveredCheckpoint = await observeCheckpoint(
@@ -409,6 +480,7 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       writer_position: recovered!.writer_position,
       dispatch_state: 'settled',
       relay_receipt: null,
+      relay_rejected_action: null,
     });
     expect(settled!.visible_transaction_id).toBe(settled!.settled_transaction_id);
     expect(settled!.visible_position).toBe(settled!.settled_position);
@@ -463,7 +535,9 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       release: release.body,
       generation,
       interruption: {
+        kind: interruption,
         book: book.id,
+        engineHadOriginalAtCut: hitsAtCut.length === 1,
         predecessor: before,
         originalTransaction: original!.writer_transaction_id,
         originalIntent: original!.relay_intent,
@@ -486,8 +560,11 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       'replacement-subject-schedule': scheduleEvidence(nextPid, replacementSchedule),
     });
   } finally {
-    lostAck?.release();
-    proof?.release();
+    disarmRejection?.();
+    if (interruption === 'claimed retry') interruptedWire?.discard();
+    else interruptedWire?.release();
+    proof?.discard();
+    replayResponse?.release();
     nextSend?.release();
     try {
       await pool?.end();
@@ -499,4 +576,4 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       }
     }
   }
-}, 360_000);
+}
