@@ -125,6 +125,7 @@ export async function startSearchIndexing(options: {
   discoverMs?: number;
   concurrency?: number;
   maxSubjectTransportHomes?: number;
+  durableSubjectTransportReady?: true;
   observeSubjectSchedule?: (observation: RelayScheduleObservation) => void;
   retireAfterMs?: number;
   discovery?: {
@@ -288,6 +289,7 @@ export async function startSearchIndexing(options: {
                 listing: options.listing,
                 index: subjectIndexName(options.prefix, generation),
                 recoverRelayEnrollment: true,
+                ...(options.durableSubjectTransportReady && { retainRelayReady: true }),
               }),
             });
           }),

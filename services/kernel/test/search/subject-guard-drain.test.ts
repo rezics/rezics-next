@@ -18,6 +18,7 @@ import { subjectPartition } from '../../src/search/source.ts';
 import { withSubjectScheduleObservation } from '../../src/search/subject-schedule-observation.ts';
 import {
   decodeRejectedSubjectRelay,
+  decodeSubjectRelayReady,
   decodeSubjectRelayRetry,
   subjectRelayIntent,
 } from '../../src/search/subject-relay-recovery.ts';
@@ -803,15 +804,28 @@ async function sameHomeBookTarget() {
   throw new Error('Could not select two Books in one home');
 }
 
-function recoverableSubjectRelay(t: Awaited<ReturnType<typeof target>>, search = f.search) {
+function recoverableSubjectRelay(t: Awaited<ReturnType<typeof target>>, search = f.search, retainRelayReady?: true) {
   const options = { ...f.options(t.prefix, search), ...t };
   return createSubjectIndexer({
     ...options,
-    writer: createSearchWriterGuard({ ...options, recoverRelayEnrollment: true }),
+    writer: createSearchWriterGuard({
+      ...options,
+      recoverRelayEnrollment: true,
+      ...(retainRelayReady && { retainRelayReady }),
+    }),
   });
 }
 
-test('ordinary Subject replaces a known-not-sent index action after a durable terms revision', async () => {
+type UnsentSubject = 'qualified 429' | 'interrupted before ready claim';
+
+test.each(['qualified 429', 'interrupted before ready claim'] as const)(
+  'ordinary Subject replaces a known-not-sent index action after a durable terms revision (%s)',
+  verifyUnsentTermsRevision,
+  60_000,
+);
+
+async function verifyUnsentTermsRevision(reason: UnsentSubject) {
+  const retainRelayReady = reason === 'interrupted before ready claim' ? true : undefined;
   const key = crypto.randomUUID();
   const t = await target(subjectTarget(f.routeKey, f.accountId, key).id);
   const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(f.search, t.index);
@@ -852,16 +866,38 @@ test('ordinary Subject replaces a known-not-sent index action after a durable te
       reason: '[in_flight_requests] Data too large, data for [<http_request>]',
     },
   });
-  let rejectedWire: readonly unknown[] | undefined;
+  const interrupted = new Error('Injected interruption after durable Subject ready commit');
+  const interruptedReady: { row?: Awaited<ReturnType<typeof writer>> } = {};
+  const originalWire: (readonly unknown[])[] = [];
   await expect(
-    recoverableSubjectRelay(t, {
-      ...f.search,
-      async bulk(lines) {
-        rejectedWire = lines;
-        throw rejected;
+    recoverableSubjectRelay(
+      t,
+      {
+        ...f.search,
+        async request<T>(...args: Parameters<typeof f.search.request>) {
+          const [method, path, , options] = args;
+          if (
+            retainRelayReady &&
+            method === 'GET' &&
+            path === '/' + t.index &&
+            options?.query?.filter_path === '*.settings.index.uuid,*.aliases,error,status'
+          ) {
+            const row = await writer();
+            if (row?.relay_rejected_action && JSON.parse(row.relay_rejected_action).rejected === 'ready_to_send') {
+              interruptedReady.row = row;
+              throw interrupted;
+            }
+          }
+          return f.search.request<T>(...args);
+        },
+        async bulk(lines) {
+          originalWire.push(lines);
+          throw rejected;
+        },
       },
-    }).run(t.partition),
-  ).rejects.toBe(rejected);
+      retainRelayReady,
+    ).run(t.partition),
+  ).rejects.toBe(retainRelayReady ? interrupted : rejected);
   const originalWriter = await writer();
   expect(originalWriter).toMatchObject({
     incarnation,
@@ -874,13 +910,20 @@ test('ordinary Subject replaces a known-not-sent index action after a durable te
     settled_transaction_id: null,
     settled_position: null,
   });
-  expect(JSON.parse(originalWriter.relay_rejected_action!)).toMatchObject({
-    rejected: 'http_request',
-    proof: 'initial_index_not_sent',
-  });
-  const original = decodeRejectedSubjectRelay(originalWriter.relay_rejected_action!);
+  if (retainRelayReady) {
+    if (!interruptedReady.row) throw new Error('The allocation check did not see the committed Subject ready action');
+    expect(originalWriter).toEqual(interruptedReady.row);
+  } else {
+    expect(JSON.parse(originalWriter.relay_rejected_action!)).toMatchObject({
+      rejected: 'http_request',
+      proof: 'initial_index_not_sent',
+    });
+  }
+  const original = (retainRelayReady ? decodeSubjectRelayReady : decodeRejectedSubjectRelay)(
+    originalWriter.relay_rejected_action!,
+  );
   expect(original).toMatchObject({ op: 'index', id: t.id, document: { id: t.id, names: [title] } });
-  expect(rejectedWire).toEqual(bulkLines(writeAlias, [original]));
+  expect(originalWire).toEqual(retainRelayReady ? [] : [bulkLines(writeAlias, [original])]);
   expect(originalWriter.relay_intent).toBe(subjectRelayIntent(original));
   const documentPath = '/' + t.index + '/_doc/' + t.id;
   await expect(f.search.request('GET', documentPath)).rejects.toMatchObject({ status: 404 });
@@ -936,7 +979,7 @@ test('ordinary Subject replaces a known-not-sent index action after a durable te
   const searchPath = '/' + t.index + '/_search';
   const proofPaths = new Set([searchPath, '/' + t.index + '/_mget', documentPath]);
   const proofReads: string[] = [];
-  const result = await recoverableSubjectRelay(t, {
+  const recovery = {
     ...f.search,
     async request<T>(...args: Parameters<typeof f.search.request>) {
       if (proofPaths.has(args[1])) proofReads.push(args[1]);
@@ -978,7 +1021,8 @@ test('ordinary Subject replaces a known-not-sent index action after a durable te
       dispatch.sent = { writer: freshWriter, version: freshVersion, document };
       return f.search.bulk<T>(lines, options);
     },
-  }).run(t.partition);
+  };
+  const result = await recoverableSubjectRelay(t, recovery, retainRelayReady).run(t.partition);
   expect(proofReads).toEqual([]);
   if (!dispatch.sent || result.status !== 'read')
     throw new Error('The ordinary relay did not dispatch and checkpoint the revised Book');
@@ -1013,7 +1057,7 @@ test('ordinary Subject replaces a known-not-sent index action after a durable te
       _source: document,
     }),
   ]);
-}, 60_000);
+}
 
 test('ordinary Subject prepares the listing and native name key concurrently before dispatch', async () => {
   const key = crypto.randomUUID();
