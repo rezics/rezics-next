@@ -1,11 +1,14 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { listKeyFacts } from '../../../media/type-presentation';
 import type { RowValue } from '../overview';
 import type { LinkProps } from '../shared';
 import { relationTargetHref } from '../edition-work';
-import { catalogueText, type CatalogueContext } from './model';
+import { catalogueText, type PresentedCatalogueContext } from './model';
+
+/** Zone summaries can omit public comparison context. Explicit source states still belong to the row. */
+export const CatalogueContextExpected = createContext(true);
 
 /** Keep the original tab's native scope, opaque cursor, focus and scroll window available on return. */
 export function CatalogueTargetLink({ children, locale, ...props }: LinkProps & { locale?: string }) {
@@ -26,11 +29,13 @@ export function CatalogueSecondary({
   value,
   nativeFacts,
 }: {
-  context: CatalogueContext;
+  context: PresentedCatalogueContext;
   title: string;
   value: RowValue;
   nativeFacts: ReactNode;
 }) {
+  const expected = useContext(CatalogueContextExpected);
+  if (!expected && context.sourceOmitted) return <>{nativeFacts}</>;
   const o = { locale: value.locale as never };
   const text = (labels: Record<string, string>) => {
     const picked = pickText(labels, value.locale);

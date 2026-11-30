@@ -60,6 +60,42 @@ test('routed Zone TypeList keeps native order, one canonical card and Zone conti
   expect(html.match(new RegExp(subjectId, 'g'))?.length).toBeGreaterThan(0);
 });
 
+test('routed Zone TypeList distinguishes omitted comparison context from explicit source states', () => {
+  const fixture = composedZoneMembersFake;
+  const row = {
+    ...fixture.reads.r0.body.subjects[0]!,
+    facts: { 'schema:datePublished': [{ kind: 'time', year: 1998 }] },
+  };
+  const render = (catalogueContext?: unknown) => {
+    const subject = catalogueContext === undefined ? row : { ...row, catalogueContext };
+    const page = receiveZonePage({
+      ...fixture,
+      reads: { r0: { status: 200, body: { subjects: [subject], next: null } } },
+    })!;
+    return renderToStaticMarkup(
+      createElement(ZoneComposedPage, {
+        page,
+        visit: { locale: 'en', zoneId, target: { kind: 'route', route: '' } },
+      }),
+    );
+  };
+
+  const omitted = render();
+  expect(omitted).toContain('data-property="schema:datePublished">1998');
+  expect(omitted).toContain(`href="/en/zones/${zoneId}/subjects/${subjectId}"`);
+  expect(omitted).not.toContain('data-slot="catalogue-context"');
+
+  const withheld = { version: 1, state: 'withheld', subject: subjectId, target: null, observation: 'revision-8' };
+  const explicit = render(withheld);
+  expect(explicit).toContain('data-slot="catalogue-context" data-state="withheld"');
+  expect(explicit).not.toContain(`/subjects/${subjectId}`);
+  expect(explicit).not.toContain('data-property="schema:datePublished"');
+
+  const invalid = render({ ...withheld, target: { id: zoneId } });
+  expect(invalid).toContain('data-slot="catalogue-context" data-state="unavailable"');
+  expect(invalid).not.toContain(`/subjects/${subjectId}`);
+});
+
 test('routed Zone Members keep the first native occurrence and continue on the Zone URL', async () => {
   const client = createKernelClient('https://kernel.example.test', {
     fetch: createFakeKernelFetch(fixtures) as typeof fetch,
