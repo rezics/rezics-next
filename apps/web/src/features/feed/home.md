@@ -65,8 +65,9 @@ retains its composed authority, witness and indexed-cost obligations.
 
 Back/Forward and owner-destination return use the bounded same-origin descriptor defined by the
 [feed return contract](../../../../../docs/feeds.md#selection-and-native-summaries). It retains exact selector IDs and
-the opaque request frontier, never selected metadata, private rows or credentials. It does not add filters to the
-URL. The 32,768-character frontier cap, explicit restart on an oversized or expired frontier, and current Space and
+the opaque request frontier, never selected metadata, private rows or credentials. The router history allocates
+each entry's navigation index and key. Saving a reading entry leaves the current route mounted. An untouched
+entry already represents default Home, and filters stay out of the URL. The 32,768-character frontier cap, explicit restart on an oversized or expired frontier, and current Space and
 question point revalidation remain unchanged. Returning to a frozen Following document revalidates the exact selection
 before displaying private rows again. The ordinary same-page navigation shortcut still applies to an unchanged public
 Home selection.

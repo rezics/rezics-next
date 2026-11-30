@@ -22,6 +22,7 @@ import {
 } from '../src/kernel/fake/home-feed-stories';
 import { m } from '../src/paraglide/messages.js';
 import { locales, type Locale } from '../src/paraglide/runtime.js';
+import { createReadingHistory, saveReadingEntry } from '../src/shell/reading-history';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const { Window } = await import(
@@ -211,6 +212,37 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     },
   };
 }
+
+test('Home reading entries keep router history indexes without navigating the unchanged address', async () => {
+  const browser = new Window({ url: 'https://rezics.example/en/' });
+  const window = browser as unknown as globalThis.Window;
+  const history = createReadingHistory(window);
+  const events: string[] = [];
+  const stop = history.subscribe(({ action }) => events.push(action.type));
+  try {
+    const initial = history.location.state;
+    const next = homeFeedNavigationDescriptor({ stream: 'home', cursor: 'next' }, window.location, 'en');
+    saveReadingEntry(window, 'push', homeFeedHistoryState(initial, next));
+    expect(history.location.href).toBe('/en/');
+    expect(history.location.state.__TSR_index).toBe(initial.__TSR_index + 1);
+    expect(history.location.state.__TSR_key).not.toBe(initial.__TSR_key);
+    expect(window.history.state).toEqual(history.location.state);
+    expect(events).toEqual([]);
+
+    saveReadingEntry(window, 'replace', homeFeedHistoryState(window.history.state, next));
+    expect(history.location.state.__TSR_index).toBe(initial.__TSR_index + 1);
+    expect(events).toEqual([]);
+
+    history.push('/en/search');
+    history.flush();
+    expect(events).toEqual(['PUSH']);
+    expect(history.location.state.__TSR_index).toBe(initial.__TSR_index + 2);
+  } finally {
+    stop();
+    history.destroy();
+    await browser.happyDOM.close();
+  }
+});
 
 test('restoring a frozen Following document rereads the active selection without reloading public Home', async () => {
   const view = await surface('en');

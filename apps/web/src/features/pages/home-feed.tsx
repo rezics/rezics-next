@@ -1,3 +1,4 @@
+import { saveReadingEntry } from '../../shell/reading-history';
 import { websiteSignInHref } from '../../session/return-target';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -35,6 +36,7 @@ import type { ReactNode } from 'react';
 import {
   createHomeFeedWindow,
   HOME_FEED_HISTORY_CURSOR_LIMIT,
+  HOME_FEED_HISTORY_KEY,
   homeFeedHistoryState,
   homeFeedNavigationDescriptor,
   readHomeFeedNavigationDescriptor,
@@ -348,8 +350,7 @@ export function HomeFeedConsumer({
     const browser = globalThis.window;
     const descriptor = homeFeedNavigationDescriptor(input, browser.location, locale);
     const state = homeFeedHistoryState(browser.history.state, descriptor);
-    if (mode === 'push') browser.history.pushState(state, '', browser.location.href);
-    else browser.history.replaceState(state, '', browser.location.href);
+    saveReadingEntry(browser, mode, state);
   };
   // Store callbacks run after construction, when both independent selection stores exist.
   const questions = useState(() =>
@@ -594,7 +595,12 @@ export function HomeFeedConsumer({
       descriptor?.input && (signedIn || descriptor.input.stream !== 'following')
         ? descriptor.input
         : { stream: 'home' as const };
-    if (!descriptor || (!signedIn && descriptor.input.stream === 'following')) saveNavigation(input, 'replace');
+    if (
+      (!descriptor && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) ||
+      (!signedIn && descriptor?.input.stream === 'following')
+    ) {
+      saveNavigation(input, 'replace');
+    }
     const current = window.snapshot();
     if (
       force &&

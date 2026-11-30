@@ -7,6 +7,7 @@ import { createRouter } from '@tanstack/react-router';
 import { parseSearch, stringifySearch } from './router-search';
 import { anonymousReadMode } from './kernel/credential';
 import { createDefaultReaderQueryClient } from './shell/default-reader';
+import { createReadingHistory } from './shell/reading-history';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { ClosedErrorPage } from './shell/closed';
 import { NotFoundPage } from './shell/shell';
@@ -98,6 +99,7 @@ export function getRouter() {
   const cspNonce = nonce();
   const queryClient = createDefaultReaderQueryClient();
   const router = createRouter({
+    ...(typeof window === 'undefined' ? {} : { history: createReadingHistory(window) }),
     context: {
       queryClient,
       credentialMode: anonymousReadMode,
