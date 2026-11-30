@@ -5,4 +5,4 @@ ALTER TABLE access.lifecycle_fence_receipt ADD CONSTRAINT lifecycle_fence_barrie
     AND barrier_purpose IN ('consent-reduction','recovery','email-change')));
 
 -- migrate:down
-ALTER TABLE access.lifecycle_fence_receipt DROP COLUMN barrier_purpose;
+-- Forward only: discarding cutover purpose can release an applying email fence.
