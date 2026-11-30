@@ -2312,8 +2312,39 @@ nativeTest(
 
     if (discovery && exactReaderHref) {
       await journal.run('anonymous direct exact-reader address returns the selected control body', async () => {
-        const url = await readAnonymousChapter(exactReaderHref!, control!.chapter);
-        return { value: url, observation: `status=mounted visible-body=true exact-url=${url}` };
+        const { anonymous, catalogueId, occurrenceId, chapter } = control!;
+        const release = new URL(exactReaderHref!).searchParams.get('release');
+        if (!release) throw new Error('The exact reader address omitted its publication revision');
+        expect(release).toBe(currentReleaseRevisionId);
+        const metadata = await anonymous
+          .hostedCatalogues({ id: catalogueId })
+          .occurrences({ occurrenceId })
+          .metadata.get({
+            query: {
+              kind: 'publication',
+              revisionId: release,
+              targetPostId: chapter.postId,
+              targetRevisionId: chapter.revisionId,
+              targetSha256: chapter.sha256,
+            },
+            fetch: { redirect: 'manual' },
+          });
+        expect(metadata.status).toBe(200);
+        expect(metadata.data).toMatchObject({
+          catalogueId,
+          revisionId: release,
+          kind: 'publication',
+          occurrence: {
+            occurrenceId,
+            availability: 'available',
+            target: { postId: chapter.postId, revisionId: chapter.revisionId, sha256: chapter.sha256 },
+          },
+        });
+        const url = await readAnonymousChapter(exactReaderHref!, chapter);
+        return {
+          value: url,
+          observation: `status=mounted visible-body=true exact-url=${url} metadata=${metadata.status}`,
+        };
       });
 
       ownerPage = await ownerJourney.context.newPage();
