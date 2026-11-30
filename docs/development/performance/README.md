@@ -24,6 +24,12 @@ logical growth; its baseline counts are not current runtime measurements.
 | [Transactions and Web critical paths](transactions-and-web.md) | Identity-birth stripe collisions, commit amplification, synchronous writes on Home, navigation waterfalls |
 | [Indexing, relays and fanout](indexing-and-relays.md)          | Grant and connection occupancy, phantom pending work, cross-home bulk I/O, large reverse dependencies     |
 
+## Single-A qualification priority
+
+Correct ranked Search and durable Create take engineering priority. Full public Detail remains a regression requirement in the three-route run. The sealed A mix returned 202.15 exact Details, 11.90 correct Searches and 4.75 durable Creates per second. In a separate private run, the Detail candidate delivered 794.4 exact responses/s at 800 offered with a 170.9 ms all-offered p95. Its local capacity result and the A mixed counts have different denominators. [A mixed receipt](../../../.temp/latency-goal/strict-1000-full-detail/mixed-score.json) · [Complete public Detail](public-detail-batching.md)
+
+The integrated reader pair is `bb02b43c6d7` and `817ed3e906d`. Both release archives install from the same lockfile and pass the ordinary Subject recovery unit suite. Upgrading a copy of the original catalogue preserves every Subject and Fact row. Despite identical migration version sets, the upgraded catalogue and clean release differ in a PostgreSQL function definition because a newly added migration precedes an already-applied replacement. That fixture is excluded from release throughput claims. [Exact commits, native evidence and qualification decision](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/decision.md)
+
 ## Order of work
 
 1. Run independent investigations in parallel when they have distinct owners and measurable mechanisms. Do not
