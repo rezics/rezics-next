@@ -1092,6 +1092,31 @@ Decision: resource initialization records same-command `side='new'` provenance f
 slow-permit histories so `ANALYZE` measures the existing point keys at the original 32/256/2048 scales. Thread
 creation keeps its native creation event and separate opening-post publication event.
 
+### Public opening publication evidence
+
+The internal `readPublicOpeningPublication` reader accepts the committed publication locator
+`{partition, epoch, position, eventId}`. It selects the retained `com.rezics.content.post.published.v1`
+original and confirms the exact revision, native opening (`thread.first_post_id`), and author against
+the original account write basis. It returns only `{accountId, sourceEventId, postId, occurredAt}`,
+with the occurrence time from the native outbox. An eligible delegated publication is attributed to
+the same native author. Credential and delegation details stay in editorial provenance.
+
+The caller supplies the same Realm-aware Access used by mounted Content and worker authorization.
+The anonymous, metadata-only Post reader verifies the exact published revision and its current
+Post, Thread, Board, Realm and Access context. An ordinary edit preserves the original
+publication evidence while its exact revision remains publicly readable. Current takedown,
+withdrawal or erasure prevents a fresh positive result. Replies and nonpublic content are
+ineligible. Missing or minimized originals give no evidence. Native dependency, deadline and
+unstable positive observations are retryable failures. Consumers use the original locator and a
+fresh deadline before applying any newly admitted effect.
+
+The read examines only the selected outbox command position, bounded by the Core event limit,
+and the routed Thread, Post, revision and write-basis points. It repeats the original check with
+retained current Content admission, without loading document bytes. The private Incentive owner
+selects trial recipients and action policy. A null observation supplies no terminal mutation
+evidence. Linked compensation requires its own exact native withdrawal or moderation evidence
+and the original Progression grant.
+
 ## Notifications
 
 Content owns minimal in-app notices for `reply`, `mention`, `thread_watch`, `board_activity` and `moderation_decision`, using the names
