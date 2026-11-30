@@ -280,6 +280,16 @@ separately runs that suite and `tests/studio-workspace-language.test.tsx`, plus 
 keyboard, phone, themes and all eight locales. Tests, typing, builds, browser and capture remain unverified in this
 source attempt.
 
+## Revision conflict recovery
+
+A stale draft save leaves the working editor and its undo history available. **Review revision conflict** makes an
+authorized read of the current head for the same draft and compares changed text by stable block ID. The writer can
+copy an unsent passage, close the review, or continue editing. Closing the review leaves both bodies intact.
+
+The review owns its read lifetime. A canceled or retired review discards late results, and a comparison never
+advances the writer’s original save baseline. Reopening the draft through the existing Studio flow loads the
+current head after the writer has chosen how to keep their unsent changes.
+
 ## Saved-version language
 
 Decision: Book and column version comparison uses complete `studio_revision_*` messages in all eight launch locales,
