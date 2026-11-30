@@ -18,6 +18,7 @@
     "generate:routes": "node .storybook/generate-routes.ts",
     "test": "bun scripts/check-placement.ts -- bun scripts/isolated.ts bun test",
     "test:stories": "bun scripts/check.ts --stories --test-command 'bun run test'",
+    "test:visual:feed": "playwright test --config visual-tests/playwright.config.ts",
     "test:host": "bun scripts/check.ts --host"
   },
   "dependencies": {
