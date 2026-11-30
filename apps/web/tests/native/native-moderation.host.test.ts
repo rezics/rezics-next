@@ -610,6 +610,7 @@ nativeTest(
       evidence: reportEvidence,
     });
     if (!report) throw new Error('The native report queue omitted Alice’s report');
+    await alicePage.close();
 
     const ordinaryQueue = await current.stack.kernel(reportPath, {}, 'outsider');
     const anonymousQueue = await current.stack.kernel(reportPath);
@@ -657,8 +658,10 @@ nativeTest(
       'appeal-moderator',
     );
     expect(unrelatedDecision.status).toBe(403);
-    expect((await current.stack.kernel(`/v1/posts/${current.unrelatedPostId}`, {}, 'moderation-alice')).status).toBe(
-      200,
+    const unrelatedPost = await current.stack.kernel(`/v1/posts/${current.unrelatedPostId}`, {}, 'moderation-alice');
+    expect(unrelatedPost.status).toBe(200);
+    console.info(
+      `W32 sibling Board takedown HTTP ${unrelatedDecision.status}; reader Post HTTP ${unrelatedPost.status}`,
     );
 
     const outsiderJourney = await current.auth.signIn('outsider');
@@ -669,28 +672,31 @@ nativeTest(
     expect(await outsiderPage.getByText(reportEvidence, { exact: true }).count()).toBe(0);
     expect((await outsiderPage.locator('body').innerText()).toLowerCase()).not.toContain('personal information');
     expect(await outsiderPage.getByRole('button', { name: 'Review report', exact: true }).count()).toBe(0);
+    await outsiderPage.close();
     const anonymousPage = await (await current.auth.context('anonymous')).newPage();
     await visit(anonymousPage, servedPostReportsUrl);
     expect(await anonymousPage.getByText(reportEvidence, { exact: true }).count()).toBe(0);
+    await anonymousPage.close();
 
-    const moderator = await current.auth.signIn('moderator');
-    const moderatorPage = pageFor(moderator);
-    const appealModerator = await current.auth.signIn('appeal-moderator');
-    const appealModeratorPage = pageFor(appealModerator);
-    await visit(moderatorPage, servedPostReportsUrl);
-    await visit(appealModeratorPage, servedPostReportsUrl);
     const reportCard = (page: Page) =>
       page
         .getByRole('article', { name: 'Moderation reports', exact: true })
         .getByRole('article')
         .filter({ hasText: report.id });
-    const moderatorReport = reportCard(moderatorPage);
-    const appealModeratorReport = reportCard(appealModeratorPage);
-    for (const card of [moderatorReport, appealModeratorReport]) {
-      await card.getByText('Submitted evidence', { exact: true }).click();
-      await expect(card).toContainText(reportEvidence);
-    }
+    const appealModerator = await current.auth.signIn('appeal-moderator');
+    const appealModeratorReportPage = pageFor(appealModerator);
+    await visit(appealModeratorReportPage, servedPostReportsUrl);
+    const appealModeratorReport = reportCard(appealModeratorReportPage);
+    await appealModeratorReport.getByText('Submitted evidence', { exact: true }).click();
+    await expect(appealModeratorReport).toContainText(reportEvidence);
+    await appealModeratorReportPage.close();
 
+    const moderator = await current.auth.signIn('moderator');
+    const moderatorPage = pageFor(moderator);
+    await visit(moderatorPage, servedPostReportsUrl);
+    const moderatorReport = reportCard(moderatorPage);
+    await moderatorReport.getByText('Submitted evidence', { exact: true }).click();
+    await expect(moderatorReport).toContainText(reportEvidence);
     await openReportReview(moderatorPage, moderatorReport);
     const review = moderatorReport.getByRole('form', { name: 'Review report', exact: true });
     const nativeStart = current.stack.kernelRequests().length;
@@ -731,6 +737,7 @@ nativeTest(
     await waitForReportOutcome(current.postId, report.id, 'actioned');
     await reload(moderatorPage);
     await expect(moderatorReport).toContainText('Actioned');
+    await moderatorPage.close();
 
     const decisionId = await waitForDecisionId();
     const author = await current.auth.signIn('moderation-author');
@@ -774,8 +781,12 @@ nativeTest(
       JSON.stringify({ postId: current.postId, status: withheldPost.status }),
     );
     expect(withheldPost.status).not.toBe(200);
-    await reload(alicePage);
-    expect(await alicePage.locator('body').innerText()).not.toContain('A visible reply that Alice can report.');
+    const withheldReaderPage = await alice.context.newPage();
+    await visit(withheldReaderPage, threadUrl);
+    expect(await withheldReaderPage.locator('body').innerText()).not.toContain(
+      'A visible reply that Alice can report.',
+    );
+    await withheldReaderPage.close();
 
     const staleAuthorPage = await (await current.auth.context('moderation-author')).newPage();
     await visit(staleAuthorPage, decisionUrl);
@@ -795,6 +806,8 @@ nativeTest(
     await expect(staleAuthorPage.getByRole('alert')).toContainText(
       'The appeal was not accepted because it conflicts with the current decision or appeal.',
     );
+    await staleAuthorPage.close();
+    await authorPage.close();
     const pendingDecisionResponse = await current.stack.kernel(
       `/v1/moderation-decisions/${decisionId}`,
       {},
@@ -861,12 +874,15 @@ nativeTest(
       expect(unauthorizedAppealResolution.status).not.toBe(200);
       expect(await unauthorizedAppealResolution.text()).not.toContain(appealStatement);
     }
-    await visit(outsiderPage, `${servedReportsUrl}?tab=appeals`);
-    const outsiderAppealsText = await outsiderPage.locator('body').innerText();
+    const outsiderAppealsPage = await outsiderJourney.context.newPage();
+    await visit(outsiderAppealsPage, `${servedReportsUrl}?tab=appeals`);
+    const outsiderAppealsText = await outsiderAppealsPage.locator('body').innerText();
     expect(outsiderAppealsText).not.toContain(appealStatement);
     expect(outsiderAppealsText).not.toContain(decisionReason);
+    await outsiderAppealsPage.close();
 
     const appealsUrl = `${servedReportsUrl}?tab=appeals&post=${current.postId}`;
+    const appealModeratorPage = await appealModerator.context.newPage();
     await visit(appealModeratorPage, servedPostReportsUrl);
     await Promise.all([
       appealModeratorPage.waitForURL(appealsUrl),
@@ -881,9 +897,6 @@ nativeTest(
     const selectedAppeal = appealCard(appealModeratorPage);
     await expect(selectedAppeal).toContainText(appealStatement);
     await expect(selectedAppeal).toContainText(decisionReason);
-    const staleAppealPage = await (await current.auth.context('appeal-moderator')).newPage();
-    await visit(staleAppealPage, appealsUrl);
-
     const growth = [] as {
       unrelatedPosts: number;
       appealPageRequests: number;
@@ -916,6 +929,8 @@ nativeTest(
       { unrelatedPosts: 64, appealPageRequests: 1, targetReads: 0, decisionReads: 0 },
     ]);
 
+    const staleAppealPage = await appealModerator.context.newPage();
+    await visit(staleAppealPage, appealsUrl);
     await selectedAppeal.getByLabel('Statement to the author', { exact: true }).fill(resolutionStatement);
     const reverseDecision = selectedAppeal.getByRole('button', { name: 'Reverse', exact: true });
     await reverseDecision.focus();
@@ -925,12 +940,14 @@ nativeTest(
     await appealModeratorPage.getByRole('button', { name: 'Refresh current state', exact: true }).click();
     await expect(appealModeratorPage.locator('body')).toContainText('There are no appeals on this page.');
     await expect(appealModeratorPage.locator('body')).not.toContainText(appealStatement);
+    await appealModeratorPage.close();
     const staleAppeal = appealCard(staleAppealPage);
     await staleAppeal.getByLabel('Statement to the author', { exact: true }).fill('A second stale appeal resolution.');
     const staleReverse = staleAppeal.getByRole('button', { name: 'Reverse', exact: true });
     await staleReverse.click();
     await expect(staleAppeal.getByRole('alert')).toContainText('This appeal was already resolved.');
     expect(await staleReverse.count()).toBe(0);
+    await staleAppealPage.close();
     const resolvedResponse = await current.stack.kernel(
       `/v1/moderation-decisions/${decisionId}`,
       {},
@@ -954,14 +971,20 @@ nativeTest(
       outcome: 'reversed',
       statement: resolutionStatement,
     });
-    await reload(authorPage);
-    await expect(authorPage.locator('body')).toContainText('The decision was reversed.');
-    await expect(authorPage.locator('body')).toContainText(resolutionStatement);
+    const finalAuthorPage = await author.context.newPage();
+    await visit(finalAuthorPage, decisionUrl);
+    await expect(finalAuthorPage.locator('body')).toContainText('The decision was reversed.');
+    await expect(finalAuthorPage.locator('body')).toContainText(resolutionStatement);
+    await finalAuthorPage.close();
     const restoredPost = await current.stack.kernel(`/v1/posts/${current.postId}`, {}, 'moderation-alice');
     expect(restoredPost.status).toBe(200);
     expect(JSON.stringify(await restoredPost.json())).toContain('A visible reply that Alice can report.');
-    await reload(alicePage);
-    await expect(alicePage.locator(`#post-${current.postId}`)).toContainText('A visible reply that Alice can report.');
+    const restoredReaderPage = await alice.context.newPage();
+    await visit(restoredReaderPage, threadUrl);
+    await expect(restoredReaderPage.locator(`#post-${current.postId}`)).toContainText(
+      'A visible reply that Alice can report.',
+    );
+    await restoredReaderPage.close();
 
     const finalAppealsResponse = await current.stack.kernel(
       `/v1/boards/${current.boardId}/appeals?limit=20`,
