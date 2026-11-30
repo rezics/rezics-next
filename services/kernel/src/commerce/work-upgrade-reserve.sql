@@ -1,5 +1,6 @@
 WITH purchase AS MATERIALIZED (
-  SELECT o.route, o.order_id, o.buyer_account_id, o.creator_account_id, o.currency, o.money_unit
+  SELECT o.route, o.order_id, o.buyer_account_id, o.creator_account_id, o.currency, o.money_unit,
+         o.target_subject_id AS work_id
   FROM commerce.purchase_order o
   WHERE o.route = :route::integer AND o.order_id = :order_id::uuid AND o.buyer_account_id = :buyer_account_id::uuid
     AND o.creator_account_id = :creator_account_id::uuid AND o.target_subject_id = :work_id::uuid
@@ -15,7 +16,7 @@ WITH purchase AS MATERIALIZED (
     source_entitlement_revision integer, settlement_evidence_id text, chapter_binding_revision text, credit_minor bigint
   )
 ), admitted AS MATERIALIZED (
-  SELECT p.route, p.order_id, p.buyer_account_id, x.*
+  SELECT p.route, p.order_id, p.buyer_account_id, p.work_id, x.*
   FROM purchase p
   JOIN commerce.purchase_order s ON s.route = p.route
   JOIN proposed x ON s.order_id = x.source_order_id
@@ -37,7 +38,7 @@ INSERT INTO commerce.work_upgrade_credit (
   settlement_evidence_id, chapter_binding_revision, credit_minor, state
 )
 SELECT route, order_id, buyer_account_id, row_number() OVER (ORDER BY source_order_id),
-       source_order_id, :work_id::uuid, :programme_id::uuid, chapter_id,
+       source_order_id, work_id, :programme_id::uuid, chapter_id,
        source_order_revision, source_entitlement_id, source_entitlement_revision,
        settlement_evidence_id, chapter_binding_revision, credit_minor, 'reserved'
 FROM admitted
