@@ -16,19 +16,25 @@ const failed = id(15);
 const unlabelled = id(16);
 const avatar = { id: id(32), format: 'webp' as const, width: 32, height: 32 };
 
-test('a confirmed follow change refreshes every shell locale of the acting viewer', () => {
+test('a confirmed follow change refreshes shell and Work rating sources for the acting viewer', () => {
   const client = new QueryClient();
-  const acting = [
+  const shell = [
     ['en', 'current'],
     ['ja', 'current'],
   ].map(([locale, lifetime]) => [...shellFollowingQueryKey('acting'), locale, lifetime]);
-  const other = [...shellFollowingQueryKey('other'), 'en', 'other'];
-  const guest = ['shell-guest-zones', 'en'];
-  for (const key of [...acting, other, guest]) client.setQueryData(key, []);
+  const workRatings = (viewer: string | null, work: string, locale: string) =>
+    ['work-rating-sources', viewer, work, 'current', locale, 'screen', null] as const;
+  const acting = [...shell, workRatings('acting', id(1), 'en'), workRatings('acting', id(2), 'ja')];
+  const unchanged = [
+    [...shellFollowingQueryKey('other'), 'en', 'other'],
+    ['shell-guest-zones', 'en'],
+    workRatings('other', id(1), 'en'),
+    workRatings(null, id(1), 'en'),
+  ];
+  for (const key of [...acting, ...unchanged]) client.setQueryData(key, []);
   refreshFollowing(client, 'acting', true);
   for (const key of acting) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
-  expect(client.getQueryState(other)?.isInvalidated).toBe(false);
-  expect(client.getQueryState(guest)?.isInvalidated).toBe(false);
+  for (const key of unchanged) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
 });
 
 test('guest selection preserves ordered distinct native Zone IDs and caps fan-out at twelve', () => {
