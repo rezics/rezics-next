@@ -1,3 +1,4 @@
+import { bindWriterGenerationReader, readSearchWriterGenerationEvidence } from './fenced-writer-proof.ts';
 import { retainTypeCollectionRankActions, TypeCollectionRankReadbackRequired } from './type-collection-rank-intake.ts';
 import { createHash } from 'node:crypto';
 import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
@@ -1154,19 +1155,6 @@ export function bindSearchWriterPublicationReader(
   publicationReaders.set(guard, { read: reader, readSubject: subjectReader });
 }
 
-// Producer-private native readers retain the actual supplied Source/listing composition. This is
-// neither a generation registry nor caller evidence: only this factory installs a reader.
-const generationReaders = new WeakMap<
-  SearchWriterGuard,
-  (
-    partition: number,
-    ids: readonly string[],
-    obligation: bigint,
-    work?: () => SearchRequestWork,
-    retryHomeAdvance?: () => boolean,
-  ) => Promise<readonly IndexAction<SubjectDocument>[] | null>
->();
-
 /** Read current native projection bodies with the external versions actually settled by this writer.
  * A later writer-custody command advances the home head without changing those external versions.
  * Missing/uncertain custody returns null and cannot certify a generation.
@@ -1179,7 +1167,8 @@ export async function readSearchWriterGenerationActions(
   work?: () => SearchRequestWork,
   retryHomeAdvance?: () => boolean,
 ): Promise<readonly IndexAction<SubjectDocument>[] | null> {
-  return generationReaders.get(guard)?.(partition, ids, obligation, work, retryHomeAdvance) ?? null;
+  const evidence = await readSearchWriterGenerationEvidence(guard, partition, ids, obligation, work, retryHomeAdvance);
+  return evidence.status === 'settled' ? evidence.actions : null;
 }
 
 type GateRow = {
@@ -3438,7 +3427,7 @@ export function createSearchWriterGuard(options: {
       await release();
     },
   };
-  generationReaders.set(guard, async (partition, input, obligation, work, retryHomeAdvance) => {
+  bindWriterGenerationReader(guard, async (partition, input, obligation, work, retryHomeAdvance) => {
     const ids = keys(partition, input);
     // Name analysis can issue concurrent requests. Settle bytes in sequence when
     // this proof shares the validation turn's allowance.
@@ -3471,7 +3460,8 @@ export function createSearchWriterGuard(options: {
       const versions = await withReadTransaction(options.pool, async (tx) => {
         const owner = await readPartition(tx, partition);
         if (!owner || owner.writeState !== 'active' || owner.position < snapshot.position) return null;
-        if (owner.position > snapshot.position) return 'home-advanced' as const;
+        if (owner.position > snapshot.position)
+          return { status: 'home-advanced', epoch: owner.epoch, position: owner.position } as const;
         const rows = (
           await tx.query<CopyRow>(
             `SELECT original_id::text,incarnation,owner_epoch,writer_token,dispatch_state,
@@ -3498,16 +3488,15 @@ export function createSearchWriterGuard(options: {
           return null;
         return new Map(rows.map((row) => [row.original_id, BigInt(row.source_position!)]));
       });
-      if (versions === 'home-advanced' && attempt === 0 && retryHomeAdvance?.()) continue;
+      if (versions && !(versions instanceof Map) && attempt === 0 && retryHomeAdvance?.()) continue;
       const current = await readSearchWriterPhysicalTarget(transport, options.index);
-      if (
-        !versions ||
-        versions === 'home-advanced' ||
-        current.incarnation !== target.incarnation ||
-        current.writeAlias !== target.writeAlias
-      )
-        return null;
-      return actions.map((action) => ({ ...action, version: versions.get(action.id)! }));
+      if (!versions || current.incarnation !== target.incarnation || current.writeAlias !== target.writeAlias)
+        return { status: 'unavailable' };
+      if (!(versions instanceof Map)) return versions;
+      return {
+        status: 'settled',
+        actions: actions.map((action) => ({ ...action, version: versions.get(action.id)! })),
+      };
     }
   });
   return guard;

@@ -16,6 +16,8 @@ import {
   nativeSourceForHeldPublication,
   readSearchWriterGenerationActions,
 } from './writer-guard.ts';
+import { confirmWriterHomeAdvance, readSearchWriterGenerationEvidence } from './fenced-writer-proof.ts';
+import { readPartition } from '../partition/partition.ts';
 import {
   matchSparseSubjectKeys,
   readSparseSubjectCut,
@@ -204,6 +206,14 @@ const same = isDeepStrictEqual;
 class Pending extends Error {
   constructor(readonly reason: PublicFilterConsumerUnavailable['reason']) {
     super(reason);
+  }
+}
+class WriterProofHomeAdvanced extends Pending {
+  constructor(
+    readonly epoch: number,
+    readonly position: bigint,
+  ) {
+    super('source_pending');
   }
 }
 class ChangedSparseCut extends Pending {
@@ -1783,7 +1793,7 @@ export function createSearchGenerationPublication(
     position: bigint,
     meter: Meter,
     workContext?: PublicFilterConsumerContext,
-    scope: 'keys' | 'original' | 'home' = 'keys',
+    scope: 'keys' | 'original' | 'home' | 'reconcile' = 'keys',
   ): Promise<'matched' | 'writer-pending' | 'engine-mismatch'> {
     meter.inputKeys += ids.length * 3; // Publication inputs, current Source inputs and settled native copies.
     const wholeHome = scope === 'home';
@@ -1802,10 +1812,10 @@ export function createSearchGenerationPublication(
       return true;
     };
     const work = workContext && (() => validationWork(workContext, meter));
-    const actions =
+    const evidence =
       wholeHome && !ids.length
-        ? []
-        : await readSearchWriterGenerationActions(
+        ? { status: 'settled' as const, actions: [] }
+        : await readSearchWriterGenerationEvidence(
             writerGuard,
             partition,
             ids,
@@ -1813,9 +1823,16 @@ export function createSearchGenerationPublication(
             work,
             scope === 'original' ? retryHomeAdvance : undefined,
           );
-    if (!actions) {
-      return 'writer-pending';
-    }
+    if (
+      evidence.status === 'home-advanced' &&
+      job.family === 'subjects' &&
+      job.phase === 'subject' &&
+      job.fenced_pass &&
+      scope === 'reconcile'
+    )
+      throw new WriterProofHomeAdvanced(evidence.epoch, evidence.position);
+    if (evidence.status !== 'settled') return 'writer-pending';
+    const { actions } = evidence;
     if (wholeHome && actions.some(({ op }) => op !== 'index')) return 'engine-mismatch';
     if (workContext) meter.inputKeys += actions.length + Number(wholeHome);
     meter.engineSearches++;
@@ -1893,7 +1910,7 @@ export function createSearchGenerationPublication(
         position,
         meter,
         checkingEnrollment ? context : undefined,
-        checkingEnrollment ? 'original' : 'keys',
+        checkingEnrollment ? 'original' : 'reconcile',
       );
       if (verified === 'matched') return;
       try {
@@ -2400,7 +2417,23 @@ export function createSearchGenerationPublication(
 
           keys = ids.map((id) => ({ owner: 'accounts', kind: 'account', id, route: routeOf(id)! }));
         }
-        await reconcile(job, job.home, ids, keys, BigInt(before.position), context, meter, enrollment !== undefined);
+        try {
+          await reconcile(job, job.home, ids, keys, BigInt(before.position), context, meter, enrollment !== undefined);
+        } catch (error) {
+          if (
+            error instanceof WriterProofHomeAdvanced &&
+            (await confirmWriterHomeAdvance({ epoch: before.epoch, position: BigInt(before.position) }, error, () =>
+              withBoundedReadConnection(
+                pool,
+                context.deadline,
+                (connection) => readPartition(connection, before.partition),
+                publicationLifetime,
+              ),
+            ))
+          )
+            return rewindSubjectHome(job, before.partition, client, meter);
+          throw error;
+        }
         const observed = await head(job.home, context);
         if (!same(before, observed)) {
           if (advancedUnderSubjectFence(job, before, observed.epoch, BigInt(observed.position)))
