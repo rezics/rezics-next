@@ -6,8 +6,8 @@ import { useRouter } from '@tanstack/react-router';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-return';
 import { CalendarDayField } from '../library/calendar-day-field';
 import { m } from '../paraglide/messages.js';
+import { searchConditionEntities } from '../search/condition-entity';
 import type { CommunityVisitApplication } from './contract/visit';
-import { publicationSubjectSearch } from './publication-subject-picker';
 import { realmReadingReturn, realmReadingScheduleHeading } from './realm-reading-return';
 import { saveRealmReadingSchedule } from './reading-schedule-action';
 import {
@@ -55,21 +55,21 @@ export function ReadingScheduleView({
         </p>
       ) : (
         <ul className="divide-y">
-          {schedule.map(({ id, date, book, reading }) => (
+          {schedule.map(({ id, date, edition, reading }) => (
             <li key={id} className="grid min-w-0 gap-x-4 gap-y-1 py-3 sm:grid-cols-[11rem_1fr]">
               <time dateTime={date} className="text-sm font-medium">
                 {format.format(new Date(`${date}T00:00:00Z`))}
               </time>
               <div className="min-w-0 space-y-1">
-                {book ? (
+                {edition ? (
                   <a
                     className="font-medium text-primary underline underline-offset-4"
-                    href={subjectVisitReturnHref({ id: book.id, label: book.label ?? '' }, locale, returnHref)}
+                    href={subjectVisitReturnHref({ id: edition.id, label: edition.label ?? '' }, locale, returnHref)}
                   >
-                    {book.label || m.realm_reading_schedule_book()}
+                    {edition.label || m.realm_reading_schedule_edition()}
                   </a>
                 ) : (
-                  <span className="text-sm text-muted-foreground">{m.realm_reading_schedule_book_unavailable()}</span>
+                  <span className="text-sm text-muted-foreground">{m.realm_reading_schedule_edition_unavailable()}</span>
                 )}
                 {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
               </div>
@@ -85,19 +85,19 @@ type MeetingDraft = {
   id: string;
   date: string;
   reading: string;
-  book: EntityPickerSubject | null;
+  edition: EntityPickerSubject | null;
 };
 
-function meetingDraft({ id, date, book, reading }: ReadingScheduleEntry): MeetingDraft {
+function meetingDraft({ id, date, edition, reading }: ReadingScheduleEntry): MeetingDraft {
   return {
     id,
     date,
     reading,
-    book: book
+    edition: edition
       ? {
-          id: book.id,
-          title: book.label || m.realm_reading_schedule_book(),
-          types: ['schema:Book'],
+          id: edition.id,
+          title: edition.label || m.realm_reading_schedule_edition(),
+          types: ['bf:Instance'],
           typeLabel: '',
           cover: null,
         }
@@ -136,11 +136,13 @@ export function ReadingScheduleEditor({
   const mounted = useRef(false);
   const writing = useRef(false);
   const pending = useRef<ReadingScheduleCommand | null>(null);
-  const search = useMemo<EntityPickerSearch>(() => {
-    const searchSubjects = publicationSubjectSearch(locale);
-    return async (text, signal) =>
-      (await searchSubjects(text, signal)).filter((item) => item.types[0] === 'schema:Book');
-  }, [locale]);
+  const search = useMemo<EntityPickerSearch>(
+    () => async (text, signal) =>
+      (await searchConditionEntities(text, ['bf:Instance'], { locale, available: true }, signal)).filter(
+        (item) => item.types[0] === 'bf:Instance',
+      ),
+    [locale],
+  );
 
   useEffect(() => {
     mounted.current = true;
@@ -150,20 +152,20 @@ export function ReadingScheduleEditor({
   }, []);
 
   const locked = busy || result === 'conflict' || result === 'saved' || result === 'denied' || result === 'unavailable';
-  const ready = draft.every(({ date, book }) => date && book);
+  const ready = draft.every(({ date, edition }) => date && edition);
   const changed =
     draft.length !== schedule.length ||
-    draft.some(({ id, date, book, reading }, index) => {
+    draft.some(({ id, date, edition, reading }, index) => {
       const original = schedule[index];
       return (
         !original ||
         original.id !== id ||
         original.date !== date ||
-        original.book?.id !== book?.id ||
+        original.edition?.id !== edition?.id ||
         original.reading !== reading
       );
     });
-  function change(id: string, fields: Partial<Pick<MeetingDraft, 'date' | 'reading' | 'book'>>) {
+  function change(id: string, fields: Partial<Pick<MeetingDraft, 'date' | 'reading' | 'edition'>>) {
     setDraft((rows) => rows.map((row) => (row.id === id ? { ...row, ...fields } : row)));
     setResult(null);
   }
@@ -190,7 +192,7 @@ export function ReadingScheduleEditor({
         head,
         key: crypto.randomUUID(),
         subject,
-        readingSchedule: draft.map(({ id, date, reading, book }) => ({ id, date, reading, bookId: book!.id })),
+        readingSchedule: draft.map(({ id, date, reading, edition }) => ({ id, date, reading, editionId: edition!.id })),
       };
       pending.current = command;
     }
@@ -214,9 +216,9 @@ export function ReadingScheduleEditor({
   return (
     <form aria-labelledby={heading} className="min-w-0 space-y-4 rounded-xl border p-4 sm:p-5" onSubmit={save}>
       <h3 id={heading} className="font-semibold">{m.realm_reading_schedule_edit()}</h3>
-      {draft.map(({ id, date, reading, book }) => (
+      {draft.map(({ id, date, reading, edition }) => (
         <fieldset key={id} className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-2" disabled={locked}>
-          <legend className="px-1 text-sm">{book?.title || m.realm_reading_schedule_meeting()}</legend>
+          <legend className="px-1 text-sm">{edition?.title || m.realm_reading_schedule_meeting()}</legend>
           <CalendarDayField
             id={`${heading}-date-${id}`}
             label={m.realm_reading_schedule_date()}
@@ -229,10 +231,10 @@ export function ReadingScheduleEditor({
             label={m.realm_reading_schedule_choose()}
             search={search}
             src={application.coverSrc}
-            value={book ? [book] : []}
+            value={edition ? [edition] : []}
             preserveSelectionOnSearch
             disabled={locked}
-            onValueChange={(items) => change(id, { book: items[0] ?? null })}
+            onValueChange={(items) => change(id, { edition: items[0] ?? null })}
           />
           <label className="grid gap-1.5 text-sm sm:col-span-2">
             {m.realm_reading_schedule_reading()}
@@ -270,7 +272,7 @@ export function ReadingScheduleEditor({
               variant="outline"
               disabled={locked || draft.length >= maxReadingMeetings}
               onClick={() => {
-                const row = { id: crypto.randomUUID(), date: '', reading: '', book: null };
+                const row = { id: crypto.randomUUID(), date: '', reading: '', edition: null };
                 setDraft((rows) => [...rows, row]);
                 setResult(null);
               }}

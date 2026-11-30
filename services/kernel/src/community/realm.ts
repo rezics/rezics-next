@@ -45,7 +45,7 @@ import type { RealmVotes } from './realm-votes.ts';
 import type { SpaceDependencies, SpaceContext } from './space.ts';
 import { type CommunityAmbient } from './ambient.ts';
 import { emptyRealmPresentation, realmPresentation, type RealmPresentation } from './presentation.ts';
-import { realmReadingSchedule, requireReadingScheduleBooks, type RealmReadingScheduleEntry } from './reading-schedule.ts';
+import { realmReadingSchedule, requireReadingScheduleEditions, type RealmReadingScheduleEntry } from './reading-schedule.ts';
 import read from './realm-read.sql';
 import insert from './realm-insert.sql';
 import append from './realm-revision.sql';
@@ -398,7 +398,7 @@ export async function updateRealm(
           ...base,
           async prepare(attempt: Parameters<NonNullable<typeof base.prepare>>[0]) {
             const proof = await base.prepare!(attempt);
-            if (readingSchedule) await requireReadingScheduleBooks(deps, readingSchedule, context.deadline);
+            if (readingSchedule) await requireReadingScheduleEditions(deps, readingSchedule, context.deadline);
             if (presentation?.rules) {
               try {
                 await prepareRealmRulesSelection(deps, actor, body.realmId, presentation.rules, context);

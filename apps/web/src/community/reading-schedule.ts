@@ -20,14 +20,14 @@ const reading = v.pipe(
 );
 const identity = { id: uuid, date, reading };
 const choices = v.pipe(
-  v.array(v.strictObject({ ...identity, bookId: uuid })),
+  v.array(v.strictObject({ ...identity, editionId: uuid })),
   v.maxLength(maxReadingMeetings),
 );
 const entries = v.pipe(
   v.array(
     v.strictObject({
       ...identity,
-      book: v.nullable(v.strictObject({ id: uuid, label: v.nullable(v.string()) })),
+      edition: v.nullable(v.strictObject({ id: uuid, label: v.nullable(v.string()) })),
     }),
   ),
   v.maxLength(maxReadingMeetings),

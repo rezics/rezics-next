@@ -16,20 +16,20 @@ import { routeOf } from '../route/route.ts';
 const closed = { additionalProperties: false } as const;
 const maxMeetings = 12;
 const date = t.String({ pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' });
-const bookId = t.String({
+const editionId = t.String({
   format: 'uuid',
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 });
 const id = t.String({ format: 'uuid' });
 const reading = t.String({ maxLength: 300 });
-const entry = t.Object({ id, date, bookId, reading }, closed);
+const entry = t.Object({ id, date, editionId, reading }, closed);
 export const RealmReadingScheduleSchema = t.Array(entry, { maxItems: maxMeetings });
 const scheduleEntryView = t.Object(
   {
     id,
     date,
     reading,
-    book: t.Union([t.Object({ id: bookId, label: t.Union([t.String(), t.Null()]) }, closed), t.Null()]),
+    edition: t.Union([t.Object({ id: editionId, label: t.Union([t.String(), t.Null()]) }, closed), t.Null()]),
   },
   closed,
 );
@@ -40,28 +40,28 @@ export const RealmReadingScheduleViewSchema = t.Union([
 export type RealmReadingScheduleEntry = import('typebox').Static<typeof entry>;
 export type RealmReadingScheduleEntryView = import('typebox').Static<typeof scheduleEntryView>;
 const validator = Compile(RealmReadingScheduleSchema);
-const publicBookActor = { kind: 'anonymous' } as const;
+const publicEditionActor = { kind: 'anonymous' } as const;
 
 export function realmReadingSchedule(value: unknown): RealmReadingScheduleEntry[] {
   if (!validator.Check(value)) throw new RealmInputError();
   if (new Set(value.map(({ id }) => id)).size !== value.length) throw new RealmInputError();
-  const entries = value.map(({ id, date, bookId, reading }) => {
+  const entries = value.map(({ id, date, editionId, reading }) => {
     const year = Number(date.slice(0, 4));
     const month = Number(date.slice(5, 7));
     const day = Number(date.slice(8, 10));
     if (year === 0 || !isCalendarDate({ year, month, day }) || reading.includes('\0')) throw new RealmInputError();
-    return { id, date, bookId, reading: reading.trim() };
+    return { id, date, editionId, reading: reading.trim() };
   });
   return entries.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-async function isExactPublicBook(deps: RealmDependencies, id: string, deadline: number): Promise<boolean> {
+async function isExactPublicEdition(deps: RealmDependencies, id: string, deadline: number): Promise<boolean> {
   const route = routeOf(id);
   if (route === null) return false;
   const resource = { route, id };
   const check = await accessCheck(
     deps.access,
-    publicBookActor,
+    publicEditionActor,
     'subject:read',
     { ...resource, eligibility: subjectReadEligibility(resource) },
     { pool: deps.pool, deadline },
@@ -70,7 +70,7 @@ async function isExactPublicBook(deps: RealmDependencies, id: string, deadline: 
     const reference = await readSubjectReference(
       deps.pool,
       id,
-      async (client) => (await check(client)) && (await readItemTypes(client, [id])).get(id) === 'schema:Book',
+      async (client) => (await check(client)) && (await readItemTypes(client, [id])).get(id) === 'bf:Instance',
       deadline,
     );
     return reference?.id === id;
@@ -80,13 +80,13 @@ async function isExactPublicBook(deps: RealmDependencies, id: string, deadline: 
   }
 }
 
-export async function requireReadingScheduleBooks(
+export async function requireReadingScheduleEditions(
   deps: RealmDependencies,
   entries: readonly RealmReadingScheduleEntry[],
   deadline: number,
 ) {
-  for (const id of new Set(entries.map(({ bookId }) => bookId))) {
-    if (!(await isExactPublicBook(deps, id, deadline))) throw new RealmInputError();
+  for (const id of new Set(entries.map(({ editionId }) => editionId))) {
+    if (!(await isExactPublicEdition(deps, id, deadline))) throw new RealmInputError();
   }
 }
 
@@ -97,20 +97,20 @@ export async function presentRealmReadingSchedule(
   languages: readonly string[],
   deadline: number,
 ): Promise<RealmReadingScheduleEntryView[]> {
-  const ids = [...new Set(entries.map(({ bookId }) => bookId))];
-  const books = new Map<string, { id: string; label: string | null }>();
+  const ids = [...new Set(entries.map(({ editionId }) => editionId))];
+  const editions = new Map<string, { id: string; label: string | null }>();
   if (ids.length) {
     const summaries = await readSubjectSummaryObservation(
-      { ...deps, actor: publicBookActor, deadline },
+      { ...deps, actor: publicEditionActor, deadline },
       ids,
       { languages },
     );
     for (const id of ids) {
       const summary = summaries.summaries.get(id);
-      if (summary?.type === 'schema:Book' && (await isExactPublicBook(deps, id, deadline)))
-        books.set(id, { id, label: summary.label?.value ?? null });
+      if (summary?.type === 'bf:Instance' && (await isExactPublicEdition(deps, id, deadline)))
+        editions.set(id, { id, label: summary.label?.value ?? null });
     }
-    if (books.size && !(await summaries.current())) books.clear();
+    if (editions.size && !(await summaries.current())) editions.clear();
   }
-  return entries.map(({ id, date, bookId, reading }) => ({ id, date, reading, book: books.get(bookId) ?? null }));
+  return entries.map(({ id, date, editionId, reading }) => ({ id, date, reading, edition: editions.get(editionId) ?? null }));
 }
