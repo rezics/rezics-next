@@ -303,6 +303,22 @@ frontier counts only for complete fixed-roster cuts, while the raw receipt prese
 unresolved slots. The worker-clock enclosure still requires same-worker samples outside the cut brackets.
 `paced-writes` omits rates.
 
+The paced admission readout matches the ordered plan and actual offer ledger to the opening and terminal
+native rosters. `ordinarySubjectAdmission` reports planned and attempted writes, checked public acknowledgements,
+native admissions, skips and failures independently. A failed request can still have a durable birth. Retain
+the actual offsets and admitted home distribution when comparing two runs. Warm-up Books do not enter those
+counts. A failure without a retained response supplies no HTTP request or response timestamp for comparison.
+
+The raw paced schedule can contain a worker sample after the first interior native cut and another before
+the second. This places the worker-clock interval inside the time between the cuts without converting clocks.
+`ordinarySubjectBookBacklog` associates a waiting home with a Book only when the earlier cut already records
+its exact birth, the later cut still shows an uncovered checkpoint on the same lineage, and the scheduler
+scan covers that birth position. Separately report observed active-grant time and portions without a qualifying
+trace. Each histogram span contributes to one bucket for its known lower bound. A zero Book-backed bucket
+leaves other ready homes outside the evidence. A reset, missing edge or unbracketed interval cannot establish continuous evidence. These observations
+corroborate pending scheduler work. They do not prove that every waiting Book can pass its writer gates, that
+all worker slots were available, or that the load supported sustained capacity.
+
 To evaluate a worker change, first restore the same verified publication under the serving routing authority.
 Compare ordinary and ordinary-plus-rebuild windows on that input, then compare candidate and unchanged control
 within each mode. Keep foreground dispatch, ordinary workers, offered mix and durability fixed. Measure live

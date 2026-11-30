@@ -661,9 +661,12 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
         for (const offsetMs of [400, 800]) {
           const delayMs = originMs + offsetMs - performance.now();
           if (delayMs > 0) await Bun.sleep(delayMs);
+          const before = offsetMs === 800 ? (await inspectSchedule()).sample : undefined;
           const startedAtMs = performance.now();
           const cut = (await readCut()) ?? null;
-          samples.push({ offsetMs, observationBracketMs: [startedAtMs, performance.now()] as const, cut });
+          const observationBracketMs = [startedAtMs, performance.now()] as const;
+          const after = offsetMs === 400 && cut ? (await inspectSchedule()).sample : undefined;
+          samples.push({ offsetMs, observationBracketMs, cut, before, after });
         }
         return samples;
       };
@@ -706,6 +709,14 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       const samples = observations.value;
       const observedCuts = [opening, ...samples.flatMap(({ cut }) => (cut ? [cut] : [])), terminal];
       const cuts = finalizePlannedSubjectCohort(observedCuts);
+      const [earlier, later] = samples;
+      const bookBacklogEvidence =
+        earlier?.cut && earlier.after && later?.cut && later.before
+          ? {
+              before: { cut: earlier.cut, workerSample: earlier.after },
+              after: { cut: later.cut, workerSample: later.before },
+            }
+          : null;
       await retainSubjectPublicationReceipt({
         version: 1,
         fixture: 'installed-subject-paced-writes',
@@ -728,6 +739,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
           clock: 'worker-monotonic',
           workerPid: laterWorker.sample.pid,
           dropped: { before: earlierWorker.snapshot.dropped, after: laterWorker.snapshot.dropped },
+          bookBacklogEvidence,
           ordinarySubjectQueue: {
             consumer,
             incarnation,
