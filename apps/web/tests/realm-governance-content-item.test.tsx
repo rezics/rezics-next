@@ -401,6 +401,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
                   reason: input.reason,
                   actor: accountId,
                   at: approvedAt,
+                  expiresAt: input.expiresAt ?? null,
                   workflowId: 'membership-removal',
                 },
               };

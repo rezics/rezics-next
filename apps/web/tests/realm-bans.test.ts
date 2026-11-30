@@ -3,6 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RealmBanOutcome, RealmBansControl } from '../src/community/realm-bans-control';
+import { realmBanExpiryFromDraft } from '../src/community/realm-ban-expiry';
 import { loadRealmBans, writeRealmBan, type BanWriteInput } from '../src/community/realm-bans';
 
 const realmId = '01a17a3b-70ea-712a-9ff7-81fc6a9381b6';
@@ -18,6 +19,7 @@ const ban = {
   reason: 'Repeated disruption',
   actor: laterAccount,
   at: '2026-10-31T10:00:00Z',
+  expiresAt: null,
   workflowId: 'removal-pending',
 };
 const input: BanWriteInput = { realmId, accountId, action: 'ban', reason: ban.reason, idempotencyKey };
@@ -34,7 +36,7 @@ test('ban and unban show immediate admission denial, pending removal and later a
       if (next.method === 'GET') {
         expect(path.pathname).toBe(`/v1/realms/${realmId}/bans`);
         expect(path.searchParams.get('limit')).toBe('20');
-        const current = { accountId, reason: ban.reason, actor: ban.actor, at: ban.at };
+        const current = { accountId, reason: ban.reason, actor: ban.actor, at: ban.at, expiresAt: null };
         return Response.json(
           path.searchParams.has('cursor')
             ? { items: [{ ...current, accountId: laterAccount }], next: null }
@@ -89,6 +91,37 @@ test('ban and unban show immediate admission denial, pending removal and later a
   expect(admission).toContain('Existing removal may still be pending');
   expect(await loadRealmBans(client, request(), {}, { realmId })).toEqual(empty);
   expect(requests.map((item) => item.method)).toEqual(['GET', 'PUT', 'GET', 'GET', 'DELETE', 'GET']);
+});
+
+test('a finite Realm ban carries the exact UTC expiry through an ambiguous retry', async () => {
+  expect(realmBanExpiryFromDraft('')).toBeUndefined();
+  expect(realmBanExpiryFromDraft('2030-02-30T15:45')).toBeNull();
+  const expiresAt = realmBanExpiryFromDraft('2030-02-28T15:45')!;
+  expect(expiresAt).toBe('2030-02-28T15:45:00.000Z');
+  const received: { key: string | null; body: unknown }[] = [];
+  const receipt = { ...ban, expiresAt };
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: async (url, init) => {
+      const next = new Request(url, init);
+      received.push({ key: next.headers.get('idempotency-key'), body: await next.json() });
+      return received.length === 1 ? Response.json({}, { status: 503 }) : Response.json({ ban: receipt });
+    },
+  });
+  expect(await writeRealmBan(client, request('POST'), {}, { ...input, expiresAt: 'tomorrow' })).toEqual({
+    ok: false,
+    reason: 'invalid',
+  });
+  expect(await writeRealmBan(client, request('POST'), {}, { ...input, expiresAt })).toEqual({
+    ok: false,
+    reason: 'unavailable',
+  });
+  expect(await writeRealmBan(client, request('POST'), {}, { ...input, expiresAt })).toEqual({
+    ok: true,
+    action: 'ban',
+    ban: receipt,
+  });
+  const issued = { key: JSON.stringify(idempotencyKey), body: { reason: input.reason, expiresAt } };
+  expect(received).toEqual([issued, issued]);
 });
 
 test('current authority failures, role removal, cursor refusal and lost responses never become success or an invented empty list', async () => {
@@ -237,7 +270,7 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     if (next.method === 'GET') {
       expect(path.pathname).toBe(`/v1/realms/${realmId}/bans`);
       return Response.json({
-        items: banned ? [{ accountId, reason: ban.reason, actor: laterAccount, at: ban.at }] : [],
+        items: banned ? [{ accountId, reason: ban.reason, actor: laterAccount, at: ban.at, expiresAt: null }] : [],
         next: null,
       });
     }

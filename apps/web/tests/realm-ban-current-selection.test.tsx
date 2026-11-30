@@ -135,7 +135,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
       await tick();
     });
     await click(m.realm_bans_next());
-    const field = host.querySelectorAll('input')[1]!;
+    const field = host.querySelector<HTMLInputElement>('input[maxlength="36"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(field, accountId);
       field.dispatchEvent(new window.Event('input', { bubbles: true }));
@@ -254,7 +254,11 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     await click(m.realm_bans_confirm_ban());
     expect(lifted.isConnected).toBe(true);
     const at = '2026-11-04T12:00:00.000Z';
-    accepted = { ok: true, action: 'ban', ban: { ...ban, realmId, accountId, at, workflowId: 'pending-removal' } };
+    accepted = {
+      ok: true,
+      action: 'ban',
+      ban: { ...ban, realmId, accountId, at, expiresAt: null, workflowId: 'pending-removal' },
+    };
     await click(m.realm_bans_retry());
     expect(writes[2]).toEqual(writes[1]);
     expect(writes[0]?.idempotencyKey).not.toBe(writes[1]?.idempotencyKey);

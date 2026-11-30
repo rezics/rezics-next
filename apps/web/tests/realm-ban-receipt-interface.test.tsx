@@ -71,7 +71,7 @@ const target: RealmBanTarget = {
     operatorId: null,
   },
 };
-const row = { accountId: previousAccountId, reason: fullReason, actor, at: suppliedAt };
+const row = { accountId: previousAccountId, reason: fullReason, actor, at: suppliedAt, expiresAt: null };
 const success: BanWriteResult = {
   ok: true,
   action: 'ban',

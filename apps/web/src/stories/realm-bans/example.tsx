@@ -95,6 +95,7 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
           reason: input.reason,
           actor: existingAccount,
           at: existing.at,
+          expiresAt: input.expiresAt ?? null,
           workflowId: 'queued-removal',
         };
         items = [
@@ -104,6 +105,7 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
             reason: ban.reason,
             actor: ban.actor,
             at: ban.at,
+            expiresAt: ban.expiresAt,
           },
         ];
         return { ok: true, action: 'ban', ban };

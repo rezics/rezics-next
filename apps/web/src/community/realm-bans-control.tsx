@@ -26,6 +26,7 @@ import {
 } from './realm-ban-target';
 import type { BanReadState, BanWriteInput, BanWriteResult, RealmBanRow } from './realm-bans';
 import { RealmBanLifetime } from './realm-ban-lifetime';
+import { realmBanExpiryFromDraft } from './realm-ban-expiry';
 import { RealmBanCurrentControl } from './realm-ban-current-control';
 import {
   copyRealmBanEpisode,
@@ -37,6 +38,7 @@ import {
   realmBanActionClass,
   RealmBanEpisodeIdentity,
   RealmBanEpisodeView,
+  RealmBanExpiryTime,
   RealmBanNativeAdvice,
 } from './realm-ban-current-view';
 import { useCommunityManagementAdmission } from './community-management';
@@ -103,12 +105,54 @@ export function RealmBanOutcome({
                 </time>
               </dd>
             </div>
+            <BanExpiryDetail expiresAt={result.ban.expiresAt} />
           </>
         ) : null}
       </dl>
       <p>{m.realm_bans_receipt_previous()}</p>
       {result.action === 'ban' && result.ban.workflowId !== null ? <p>{m.realm_bans_removal_pending()}</p> : null}
     </ContentItemFrame>
+  );
+}
+
+function BanExpiryDetail({ expiresAt }: { expiresAt: string | null | undefined }) {
+  return (
+    <div>
+      <dt className="font-medium">{m.realm_bans_details_expiry()}</dt>
+      <dd>
+        <RealmBanExpiryTime expiresAt={expiresAt} />
+      </dd>
+    </div>
+  );
+}
+
+function BanExpiryField({
+  id,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{m.realm_bans_expiry_input()}</FieldLabel>
+      <Input
+        id={id}
+        type="datetime-local"
+        aria-describedby={`${id}-help`}
+        aria-invalid={realmBanExpiryFromDraft(value) === null}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <p id={`${id}-help`} className="text-sm text-muted-foreground">
+        {m.realm_bans_expiry_help()}
+      </p>
+    </Field>
   );
 }
 
@@ -204,6 +248,7 @@ const serverCurrent = () => false;
 
 type BanReviewIntent = {
   action: 'ban' | 'unban';
+  expiresAt?: string;
   target: string;
   trigger: HTMLButtonElement;
   token: number;
@@ -345,6 +390,7 @@ function RealmBansVisit({
     setSelectedReviewReason('');
   }, [setSelected, setBanConfirm, setSelectedReview, setSelectedReviewReason]);
   const [reason, setReason, reasonNow] = useBanDraftField('');
+  const [expiryDraft, setExpiryDraft, expiryNow] = useBanDraftField('');
   const [confirmedEpisode, setConfirmedEpisode] = useState<Readonly<RealmBanRow> | null>(null);
   const [confirm, setConfirm, confirmNow] = useBanDraftField<string | null>(null);
   const [result, setResult] = useState<BanWriteResult | null>(null);
@@ -486,10 +532,16 @@ function RealmBansVisit({
     boundary?.focus();
   }, [view, result, confirm, banConfirm, focusRevision, gate, realmId, id, selectedMember]);
 
-  function makeReview(action: BanReviewIntent['action'], target: string, trigger: HTMLButtonElement): BanReviewIntent {
+  function makeReview(
+    action: BanReviewIntent['action'],
+    target: string,
+    trigger: HTMLButtonElement,
+    expiresAt?: string,
+  ): BanReviewIntent {
     const review = {
       action,
       target,
+      ...(expiresAt === undefined ? {} : { expiresAt }),
       trigger,
       token: ++reviewSequence.current,
       realmId,
@@ -533,13 +585,24 @@ function RealmBansVisit({
       gate.current() &&
       (queryNow.current.length > 0 ||
         reasonNow.current.length > 0 ||
+        expiryNow.current.length > 0 ||
         selectedNow.current !== null ||
         banConfirmNow.current ||
         confirmNow.current !== null ||
         selectedReviewIntent.current !== null ||
         unresolved()),
     unresolved,
-    JSON.stringify([gate.id, query, reason, selected?.account.id, banConfirm, confirm, busy, retry?.idempotencyKey]),
+    JSON.stringify([
+      gate.id,
+      query,
+      reason,
+      expiryDraft,
+      selected?.account.id,
+      banConfirm,
+      confirm,
+      busy,
+      retry?.idempotencyKey,
+    ]),
     undefined,
     () => {
       // Retire admission and all local continuations before the router starts destination reads.
@@ -565,6 +628,7 @@ function RealmBansVisit({
       setConfirm(null);
       setQuery('');
       setReason('');
+      setExpiryDraft('');
       pageReady.current = false;
       generation.current++;
     },
@@ -629,6 +693,7 @@ function RealmBansVisit({
         setSelectedReviewReason('');
         setQuery('');
         setReason('');
+        setExpiryDraft('');
       }
     },
     [
@@ -639,6 +704,7 @@ function RealmBansVisit({
       setConfirm,
       setQuery,
       setReason,
+      setExpiryDraft,
       setSelectedReview,
       setSelectedReviewReason,
     ],
@@ -738,6 +804,7 @@ function RealmBansVisit({
         invalidateTarget();
         setQuery('');
         setReason('');
+        setExpiryDraft('');
       }
       operation.release();
       await refresh();
@@ -748,6 +815,7 @@ function RealmBansVisit({
       unbanReview.current = null;
       setQuery('');
       setReason('');
+      setExpiryDraft('');
       pageReady.current = false;
       setView({ state: next.reason });
       setConfirm(null);
@@ -808,6 +876,7 @@ function RealmBansVisit({
       setView({ state: 'signed-out' });
       setQuery('');
       setReason('');
+      setExpiryDraft('');
       setResult(null);
       setReceipts([]);
     }
@@ -831,6 +900,7 @@ function RealmBansVisit({
       realmId,
       accountId: reviewed.account.id,
       reason,
+      ...(review.expiresAt === undefined ? {} : { expiresAt: review.expiresAt }),
       action: 'ban' as const,
       idempotencyKey: crypto.randomUUID(),
     });
@@ -855,6 +925,7 @@ function RealmBansVisit({
           setView({ state: 'signed-out' });
           setQuery('');
           setReason('');
+          setExpiryDraft('');
           setResult(null);
           setReceipts([]);
         }
@@ -868,7 +939,24 @@ function RealmBansVisit({
     }
   }
 
+  function editBanDraft(update: () => void) {
+    if (!gate.current() || working.current || uncertain.current) return;
+    intent.current++;
+    reviewSequence.current++;
+    banReview.current = null;
+    unbanReview.current = null;
+    focusRecovery.current = null;
+    completedReview.current = null;
+    selectedReviewIntent.current = null;
+    selectedReviewCommand.current = null;
+    setSelectedReview(null);
+    setSelectedReviewReason('');
+    setBanConfirm(false);
+    update();
+  }
+
   const disabled = busy || retry !== null;
+  const validExpiryDraft = realmBanExpiryFromDraft(expiryDraft) !== null;
   if (!visible || !gate.current()) return null;
   return (
     <section
@@ -1092,7 +1180,9 @@ function RealmBansVisit({
                 className="min-w-0 max-w-xl space-y-4"
                 onSubmit={(event) => {
                   event.preventDefault();
+                  const expiresAt = realmBanExpiryFromDraft(expiryNow.current);
                   if (
+                    expiresAt !== null &&
                     gate.current() &&
                     !working.current &&
                     !uncertain.current &&
@@ -1101,7 +1191,7 @@ function RealmBansVisit({
                     banTrigger.current &&
                     !banConfirmNow.current
                   ) {
-                    makeReview('ban', selected.account.id, banTrigger.current);
+                    makeReview('ban', selected.account.id, banTrigger.current, expiresAt);
                     setBanConfirm(true);
                   }
                 }}
@@ -1177,28 +1267,20 @@ function RealmBansVisit({
                     maxLength={1024}
                     value={reason}
                     disabled={disabled}
-                    onChange={(event) => {
-                      if (!gate.current() || working.current || uncertain.current) return;
-                      intent.current++;
-                      reviewSequence.current++;
-                      banReview.current = null;
-                      unbanReview.current = null;
-                      focusRecovery.current = null;
-                      completedReview.current = null;
-                      selectedReviewIntent.current = null;
-                      selectedReviewCommand.current = null;
-                      setSelectedReview(null);
-                      setSelectedReviewReason('');
-                      setReason(event.target.value);
-                      setBanConfirm(false);
-                    }}
+                    onChange={(event) => editBanDraft(() => setReason(event.target.value))}
                   />
                 </Field>
+                <BanExpiryField
+                  id={`${id}-ban-expiry`}
+                  value={expiryDraft}
+                  disabled={disabled}
+                  onChange={(value) => editBanDraft(() => setExpiryDraft(value))}
+                />
                 <Button
                   ref={banTrigger}
                   type="submit"
                   className={realmBanActionClass}
-                  disabled={disabled || !selected || target.state !== 'ready'}
+                  disabled={disabled || !selected || target.state !== 'ready' || !validExpiryDraft}
                 >
                   {m.realm_bans_ban()}
                 </Button>
@@ -1225,6 +1307,9 @@ function RealmBansVisit({
                       </div>
                     </dl>
                     <p className="whitespace-pre-wrap wrap-anywhere text-sm">{reason || m.realm_bans_no_reason()}</p>
+                    <dl className="text-sm">
+                      <BanExpiryDetail expiresAt={banReview.current?.expiresAt} />
+                    </dl>
                     <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
@@ -1321,19 +1406,30 @@ function RealmBansVisit({
                 })}
               </p>
               {selectedMember.advice.ban === 'available' ? (
+                <BanExpiryField
+                  id={`${id}-selected-expiry`}
+                  value={expiryDraft}
+                  disabled={disabled}
+                  onChange={(value) => editBanDraft(() => setExpiryDraft(value))}
+                />
+              ) : null}
+              {selectedMember.advice.ban === 'available' ? (
                 <Button
                   type="button"
                   variant="outline"
                   className={realmBanActionClass}
-                  disabled={disabled}
+                  disabled={disabled || !validExpiryDraft}
                   onClick={(event) => {
                     if (!gate.current() || !selectedMember.current() || working.current || uncertain.current) return;
+                    const expiresAt = realmBanExpiryFromDraft(expiryNow.current);
+                    if (expiresAt === null) return;
                     intent.current++;
-                    const review = makeReview('ban', selectedMember.accountId, event.currentTarget);
+                    const review = makeReview('ban', selectedMember.accountId, event.currentTarget, expiresAt);
                     const input = Object.freeze({
                       realmId,
                       accountId: selectedMember.accountId,
                       reason: reasonNow.current,
+                      ...(expiresAt === undefined ? {} : { expiresAt }),
                       action: 'ban' as const,
                       idempotencyKey: crypto.randomUUID(),
                     });
@@ -1401,9 +1497,14 @@ function RealmBansVisit({
                     <bdi>{realmId}</bdi>
                   </p>
                   {selectedReview === 'ban' ? (
-                    <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
-                      {m.realm_bans_reason()}: {selectedReviewReason || '—'}
-                    </p>
+                    <>
+                      <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        {m.realm_bans_reason()}: {selectedReviewReason || '—'}
+                      </p>
+                      <dl className="text-sm">
+                        <BanExpiryDetail expiresAt={selectedReviewIntent.current?.expiresAt} />
+                      </dl>
+                    </>
                   ) : null}
                   {selectedReview === 'ban' ? <p className="text-sm">{m.realm_bans_help()}</p> : null}
                   <div className="flex flex-wrap gap-2">
@@ -1481,9 +1582,14 @@ function RealmBansVisit({
                   {m.realm_bans_details_account()}: <bdi>{retry.accountId}</bdi>
                 </p>
                 {retry.action === 'ban' ? (
-                  <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                    {m.realm_bans_reason()}: {retry.reason || m.realm_bans_no_reason()}
-                  </p>
+                  <>
+                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                      {m.realm_bans_reason()}: {retry.reason || m.realm_bans_no_reason()}
+                    </p>
+                    <dl>
+                      <BanExpiryDetail expiresAt={retry.expiresAt} />
+                    </dl>
+                  </>
                 ) : null}
               </div>
               <Button

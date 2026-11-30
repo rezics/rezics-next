@@ -53,6 +53,20 @@ export function RealmBanEpisodeIdentity({ ban }: { ban: Readonly<RealmBanRow> })
   return <RealmBanIdentity accountId={ban.accountId} identity={ban.account} />;
 }
 
+export function RealmBanExpiryTime({ expiresAt }: { expiresAt: string | null | undefined }) {
+  return expiresAt ? (
+    <time dateTime={expiresAt} dir="ltr" className="[overflow-wrap:anywhere]">
+      {expiresAt
+        .replace('T', ' ')
+        .replace(/\.000Z$/, '')
+        .replace(/Z$/, '')}{' '}
+      UTC
+    </time>
+  ) : (
+    m.realm_bans_no_expiry()
+  );
+}
+
 export function RealmBanEpisodeView({
   ban,
   includeAccount = true,
@@ -81,6 +95,9 @@ export function RealmBanEpisodeView({
         <time dateTime={ban.at} dir="ltr" className="[overflow-wrap:anywhere]">
           {ban.at.replace('T', ' ').replace(/Z$/, '')} UTC
         </time>
+      </ManagementField>
+      <ManagementField label={m.realm_bans_details_expiry()}>
+        <RealmBanExpiryTime expiresAt={ban.expiresAt} />
       </ManagementField>
     </dl>
   );

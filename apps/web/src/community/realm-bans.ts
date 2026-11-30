@@ -1,3 +1,4 @@
+import { isRealmBanExpiry } from './realm-ban-expiry';
 import { normalizeRealmBanTargetHandle, type BanTargetState } from './realm-ban-target';
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
@@ -25,6 +26,7 @@ export type BanWriteInput = {
   accountId: string;
   action: 'ban' | 'unban';
   reason: string;
+  expiresAt?: string;
   idempotencyKey: string;
 };
 export type BanWriteResult =
@@ -64,6 +66,7 @@ export function validBanWrite(input: BanWriteInput): boolean {
     typeof input.reason === 'string' &&
     input.reason.length <= 1024 &&
     !input.reason.includes('\0') &&
+    (input.expiresAt === undefined || (input.action === 'ban' && isRealmBanExpiry(input.expiresAt))) &&
     typeof input.idempotencyKey === 'string' &&
     uuid.test(input.idempotencyKey)
   );
@@ -76,6 +79,7 @@ export function validateBanWrite(input: BanWriteInput): BanWriteInput {
     accountId: input.accountId.toLowerCase(),
     action: input.action,
     reason: input.reason,
+    ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }),
     idempotencyKey: input.idempotencyKey,
   };
 }
@@ -110,6 +114,10 @@ export async function loadRealmBans(
       !result.data ||
       !Array.isArray(result.data.items) ||
       result.data.items.length > REALM_BANS_PAGE_LIMIT ||
+      result.data.items.some((item) => item.expiresAt !== null && !isRealmBanExpiry(item.expiresAt)) ||
+      (result.data.selected?.state === 'current' &&
+        result.data.selected.ban.expiresAt !== null &&
+        !isRealmBanExpiry(result.data.selected.ban.expiresAt)) ||
       (result.data.next !== null && typeof result.data.next !== 'string')
     )
       return { state: 'unavailable' };
@@ -136,7 +144,10 @@ export async function writeRealmBan(
     const target = client.realms({ realmId: input.realmId }).bans({ accountId: input.accountId });
     const result =
       input.action === 'ban'
-        ? await target.put({ reason: input.reason }, { headers })
+        ? await target.put(
+            { reason: input.reason, ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }) },
+            { headers },
+          )
         : await target.delete(undefined, { headers });
     const body = result.error?.value;
     if (isPlatformClosedProblem(result.status, body)) return { ok: false, reason: 'closed' };
@@ -164,6 +175,7 @@ export async function writeRealmBan(
       !('ban' in result.data) ||
       result.data.ban.accountId !== input.accountId ||
       result.data.ban.realmId !== input.realmId ||
+      (result.data.ban.expiresAt !== null && !isRealmBanExpiry(result.data.ban.expiresAt)) ||
       (result.data.ban.workflowId !== null && typeof result.data.ban.workflowId !== 'string')
     )
       return { ok: false, reason: 'unavailable' };

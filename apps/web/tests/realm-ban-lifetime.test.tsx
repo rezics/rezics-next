@@ -59,7 +59,13 @@ const account = {
   automated: false,
   operatorId: null,
 };
-const row = { accountId: account.id, reason: 'Private native ban reason', actor: id(1), at: '2026-10-31T10:00:00Z' };
+const row = {
+  accountId: account.id,
+  reason: 'Private native ban reason',
+  actor: id(1),
+  at: '2026-10-31T10:00:00Z',
+  expiresAt: null,
+};
 const receipt = { ...row, realmId, workflowId: 'removal-pending' };
 type Pending = ReturnType<typeof deferred<Response>> & { request: Request };
 const lists: Pending[] = [];
