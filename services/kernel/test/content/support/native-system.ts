@@ -194,17 +194,18 @@ async function createNativeContentSystemWithOptions(
     let nativeAuth: AuthService;
     let composedAccess: ReturnType<typeof createAccess> | undefined;
     let composedActions: ReturnType<typeof actionCatalogue> | undefined;
-    const createFreshAccess: ContentSystem['createFreshAccess'] = (observeJwks) => {
+    const createFreshAccess = (observeJwks?: Parameters<ContentSystem['createFreshAccess']>[0], accessPool = pool) => {
       let fresh: ReturnType<typeof createAccess>;
       let realmMembership: ReturnType<typeof createRealmMembership> | undefined;
+      const realmPorts = { deadlineNow: () => Date.now(), pool: accessPool, clock };
       const realmRoleReader: AccessRealmRoleReader = Object.assign(
         (client: Parameters<AccessRealmRoleReader>[0], input: Parameters<AccessRealmRoleReader>[1]) => {
-          realmMembership ??= createRealmMembership({ deadlineNow: () => Date.now(), pool, access: fresh, clock });
+          realmMembership ??= createRealmMembership({ ...realmPorts, access: fresh });
           return realmMembership.roleReader(client, input);
         },
         {
           batch: ((client, input) => {
-            realmMembership ??= createRealmMembership({ deadlineNow: () => Date.now(), pool, access: fresh, clock });
+            realmMembership ??= createRealmMembership({ ...realmPorts, access: fresh });
             return realmMembership.roleReader.batch!(client, input);
           }) as NonNullable<AccessRealmRoleReader['batch']>,
         },
@@ -212,13 +213,13 @@ async function createNativeContentSystemWithOptions(
       Object.defineProperties(realmRoleReader, {
         work: {
           get: () => {
-            realmMembership ??= createRealmMembership({ deadlineNow: () => Date.now(), pool, access: fresh, clock });
+            realmMembership ??= createRealmMembership({ ...realmPorts, access: fresh });
             return realmMembership.roleReader.work;
           },
         },
         batchWork: {
           get: () => {
-            realmMembership ??= createRealmMembership({ deadlineNow: () => Date.now(), pool, access: fresh, clock });
+            realmMembership ??= createRealmMembership({ ...realmPorts, access: fresh });
             return realmMembership.roleReader.batchWork;
           },
         },
@@ -230,7 +231,7 @@ async function createNativeContentSystemWithOptions(
       // or from the finished composition for a later cold verifier.
       if (composedActions === undefined) throw new NativeContentSystemUnfinishedError();
       fresh = createKernelAccessResolver({
-        pool,
+        pool: accessPool,
         tokens: tokenKeys,
         clock,
         deadlineNow: () => Date.now(),
@@ -277,7 +278,10 @@ async function createNativeContentSystemWithOptions(
       }),
       ratePeer: () => '127.0.0.1',
     });
-    const createKernelForPool: ContentSystem['createKernelForPool'] = (targetPool, targetAccess) =>
+    const createKernelForPool: ContentSystem['createKernelForPool'] = (
+      targetPool,
+      targetAccess = createFreshAccess(undefined, targetPool),
+    ) =>
       createKernel({
         receiptKeys: testReceiptKeys(),
         requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
