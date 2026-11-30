@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, request } from 'node:http';
 import { searchProxy } from './support/outcome-proxy.ts';
@@ -180,6 +181,7 @@ test('discard closes an exact held bulk without forwarding it', async () => {
 
 test('discard also excludes an exact bulk whose body is still being received', async () => {
   await withProxy(async (proxy, seen) => {
+    const witness = proxy.observeBulkWire({ path: bulkPath, bulkItem: { index: alias, id } });
     const gate = proxy.barrier({ path: bulkPath, method: 'POST', phase: 'request', bulkItem: { index: alias, id } });
     const body = action('index', alias, id) + '\n{"name":"buffered"}\n';
     const endpoint = proxy.url + bulkPath;
@@ -193,16 +195,107 @@ test('discard also excludes an exact bulk whose body is still being received', a
     try {
       pending.flushHeaders();
       await reached({ reached: ready });
+      expect(witness.snapshot()).toMatchObject({ pendingRequests: 1, actions: [] });
       gate.discard();
       pending.end(body);
       await reached({ reached: failed });
       const replacement = action('index', alias, id) + '\n{"name":"replacement"}\n';
       expect(await send(endpoint, replacement)).toBe(replacement);
       expect(seen).toEqual([replacement]);
+      expect(witness.snapshot()).toEqual({
+        actions: [
+          { op: 'index', version: null, intent: null, disposition: 'discarded' },
+          { op: 'index', version: null, intent: null, disposition: 'forwarded' },
+        ],
+        pendingRequests: 0,
+        dropped: 0,
+        unobservedRequests: 0,
+      });
     } finally {
       pending.destroy();
       gate.discard();
     }
+  });
+});
+
+test('wire evidence separates a rejected original, a parked retry and each actually forwarded action', async () => {
+  await withProxy(async (proxy, seen) => {
+    const selector = { path: bulkPath, bulkItem: { index: alias, id } };
+    const witness = proxy.observeBulkWire(selector);
+    const endpoint = proxy.url + bulkPath;
+    const metadata = (op: 'index' | 'delete', version: number) =>
+      JSON.stringify({ [op]: { _id: id, _index: alias, version, version_type: 'external' } }) + '\n';
+    const original = metadata('index', 23) + JSON.stringify({ names: ['Old Book'], id }) + '\n';
+    const revised = metadata('index', 42) + JSON.stringify({ names: ['New Book'], id }) + '\n';
+    const intent = (version: number, title: string) =>
+      `${version}:${createHash('sha256')
+        .update(JSON.stringify({ id, names: [title] }))
+        .digest('hex')}`;
+    const originalAction = { op: 'index', version: '23', intent: intent(23, 'Old Book') } as const;
+    const revisedAction = {
+      op: 'index',
+      version: '42',
+      intent: intent(42, 'New Book'),
+      disposition: 'forwarded',
+    } as const;
+    const gate = proxy.barrier({ ...selector, method: 'POST', phase: 'request' });
+    proxy.rejectBulkRequestOnce(selector);
+    const response = await post(endpoint, original);
+    expect(response.status).toBe(429);
+    await response.json();
+    expect(witness.snapshot().actions).toEqual([{ ...originalAction, disposition: 'rejected' }]);
+
+    const retry = request(endpoint, { method: 'POST', agent: false });
+    const failed = once(retry, 'error').then(() => {});
+    try {
+      retry.end(original);
+      await reached(gate);
+      expect(witness.snapshot().actions[1]).toEqual({ ...originalAction, disposition: 'pending' });
+      gate.discard();
+      await reached({ reached: failed });
+    } finally {
+      retry.destroy();
+      gate.discard();
+    }
+
+    const unrelated = action('delete', 'different-write-alias', id) + '\n';
+    const multiple = revised + revised + metadata('delete', 43);
+    expect(await send(endpoint, unrelated)).toBe(unrelated);
+    expect(await send(endpoint, multiple)).toBe(multiple);
+    expect(seen).toEqual([unrelated, multiple]);
+    const terminal = witness.snapshot();
+    expect(terminal).toEqual({
+      actions: [
+        { ...originalAction, disposition: 'rejected' },
+        { ...originalAction, disposition: 'discarded' },
+        revisedAction,
+        revisedAction,
+        { op: 'delete', version: '43', intent: '43:delete', disposition: 'forwarded' },
+      ],
+      pendingRequests: 0,
+      dropped: 0,
+      unobservedRequests: 0,
+    });
+    witness.stop();
+    expect(await send(endpoint, revised)).toBe(revised);
+    expect(witness.snapshot()).toEqual(terminal);
+  });
+});
+
+test('bounded wire evidence exposes dropped and unreadable matching-path requests', async () => {
+  await withProxy(async (proxy, seen) => {
+    const wire = proxy.observeBulkWire({ path: bulkPath, bulkItem: { index: alias, id } }, { maxActions: 1 });
+    const endpoint = proxy.url + bulkPath;
+    const body = action('delete', alias, id) + '\n';
+    expect(await send(endpoint, body + body)).toBe(body + body);
+    expect(await send(endpoint, 'unreadable')).toBe('unreadable');
+    expect(seen).toEqual([body + body, 'unreadable']);
+    expect(wire.snapshot()).toEqual({
+      actions: [{ op: 'delete', version: null, intent: null, disposition: 'forwarded' }],
+      pendingRequests: 0,
+      dropped: 1,
+      unobservedRequests: 1,
+    });
   });
 });
 

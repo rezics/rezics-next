@@ -30,7 +30,10 @@ import { CollectionDiscoveryReadinessError } from './collection-discovery.ts';
 import { resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches, readDiscoveryPhysicalIdentity } from './indices.ts';
 import type { PublicPreparation } from './public-preparation.ts';
-import { currentSubjectScheduleObservation } from './subject-schedule-observation.ts';
+import {
+  currentSubjectProjectionObservation,
+  currentSubjectScheduleObservation,
+} from './subject-schedule-observation.ts';
 import type { Pool, PoolClient } from 'pg';
 import { relayConcurrencyForPool, startRelays, type RelayScheduleObservation } from '../events/relays.ts';
 import {
@@ -143,6 +146,7 @@ export async function startSearchIndexing(options: {
     throw new RangeError('retireAfterMs must be a non-negative finite number');
   const lifetime = new AbortController();
   const observeSubjectSchedule = options.observeSubjectSchedule ?? currentSubjectScheduleObservation();
+  const observeSubjectProjection = currentSubjectProjectionObservation();
   const search = runnerSearch(options.search, lifetime.signal);
   const relayLifetime = new AbortController();
   const relaySearch = runnerSearch(options.search, relayLifetime.signal);
@@ -304,6 +308,7 @@ export async function startSearchIndexing(options: {
             paused,
             ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
             ...(observeSubjectSchedule ? { observeSchedule: observeSubjectSchedule } : {}),
+            ...(observeSubjectProjection ? { observeProjection: observeSubjectProjection } : {}),
             concurrency: options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES),
           }),
         );

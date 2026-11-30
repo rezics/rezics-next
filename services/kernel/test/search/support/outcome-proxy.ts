@@ -1,6 +1,8 @@
 import { once } from 'node:events';
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import type { SubjectDocument } from '../../../src/search/document.ts';
+import { subjectRelayIntent } from '../../../src/search/subject-relay-recovery.ts';
 import type { ReleasedTransportBoundary } from './released-discovery-runtime.ts';
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -10,6 +12,21 @@ function record(value: unknown): value is Record<string, unknown> {
 type BulkItem = { index: string; id: string };
 type BulkRequest = { path: string; bulkItem: BulkItem };
 type SearchProxyBoundary = ReleasedTransportBoundary & { bulkItem?: BulkItem; repeat?: true };
+type BulkOperation = 'index' | 'delete' | 'create' | 'update';
+type BulkWireAction = {
+  op: BulkOperation;
+  version: string | null;
+  intent: string | null;
+  disposition: 'pending' | 'rejected' | 'discarded' | 'forwarded';
+};
+type ParsedBulkAction = BulkItem & { op: BulkOperation; version: string | null; body: string | undefined };
+type BulkWireObserver = BulkRequest & {
+  maxActions: number;
+  actions: BulkWireAction[];
+  dropped: number;
+  unobservedRequests: number;
+  pendingRequests: number;
+};
 const MAX_GATE_BODY_BYTES = 1024 * 1024;
 const bulkPath = /^\/_bulk(?:\?|$)/;
 
@@ -29,34 +46,88 @@ async function readGateBody(incoming: IncomingMessage): Promise<{ bytes: Buffer;
   return { bytes: Buffer.concat(chunks, size) };
 }
 
-function ordinaryBulkItems(body: Buffer): BulkItem[] {
+function parseBulkActions(body: Buffer): ParsedBulkAction[] | undefined {
   const lines = body.toString().split('\n');
   if (lines.at(-1) === '') lines.pop();
-  const items: BulkItem[] = [];
+  const items: ParsedBulkAction[] = [];
   try {
     for (let line = 0; line < lines.length; line++) {
       const metadata: unknown = JSON.parse(lines[line]!);
-      if (!record(metadata)) return [];
+      if (!record(metadata)) return;
       const [operation, extra] = Object.keys(metadata);
-      if (!operation || extra || !['index', 'delete', 'create', 'update'].includes(operation)) return [];
+      if (
+        extra ||
+        (operation !== 'index' && operation !== 'delete' && operation !== 'create' && operation !== 'update')
+      )
+        return;
       const action = metadata[operation];
-      if (!record(action)) return [];
+      if (!record(action)) return;
+      let document: string | undefined;
       if (operation !== 'delete') {
         line++;
-        if (line === lines.length) return [];
+        if (line === lines.length) return;
+        document = lines[line];
       }
-      if (
-        (operation === 'index' || operation === 'delete') &&
-        typeof action._index === 'string' &&
-        typeof action._id === 'string'
-      )
-        items.push({ index: action._index, id: action._id });
+      if (typeof action._index === 'string' && typeof action._id === 'string') {
+        const { version, version_type } = action;
+        const external =
+          version_type === 'external' && typeof version === 'number' && Number.isSafeInteger(version) && version > 0;
+        items.push({
+          index: action._index,
+          id: action._id,
+          op: operation,
+          version: external ? String(version) : null,
+          body: document,
+        });
+      }
     }
   } catch {
     // Forward invalid NDJSON unchanged so the engine supplies its ordinary response.
-    return [];
+    return;
   }
   return items;
+}
+
+function observedIntent({ op, id, version, body }: ParsedBulkAction) {
+  if (version === null) return null;
+  if (op === 'delete') return subjectRelayIntent({ op, id, version: BigInt(version) });
+  if (op !== 'index' || body === undefined) return null;
+  try {
+    const document: unknown = JSON.parse(body);
+    if (record(document))
+      return subjectRelayIntent({ op, id, version: BigInt(version), document: document as SubjectDocument });
+  } catch {
+    // The upstream still receives the original bytes, including invalid documents.
+  }
+  return null;
+}
+
+function observeBulkActions(observers: readonly BulkWireObserver[], parsed: readonly ParsedBulkAction[] | undefined) {
+  const observations: BulkWireAction[] = [];
+  for (const observer of observers) {
+    observer.pendingRequests--;
+    if (!parsed) {
+      observer.unobservedRequests++;
+      continue;
+    }
+    const { index, id } = observer.bulkItem;
+    for (const action of parsed) {
+      if (action.index !== index || action.id !== id) continue;
+      if (observer.actions.length >= observer.maxActions) {
+        observer.dropped++;
+        continue;
+      }
+      const observation: BulkWireAction = {
+        op: action.op,
+        version: action.version,
+        intent: observedIntent(action),
+        disposition: 'pending',
+      };
+      observer.actions.push(observation);
+      observations.push(observation);
+    }
+  }
+  return observations;
 }
 
 /** The proxy retains a stable port across a genuine connectivity outage. */
@@ -75,6 +146,7 @@ export async function searchProxy(endpoint: string) {
   };
   const gates = new Set<Gate>();
   const bulkRejections = new Set<BulkRequest>();
+  const bulkObservers = new Set<BulkWireObserver>();
   let closed = false;
   let lostAlias: string | undefined;
   let lostAliasResponses = 0;
@@ -109,26 +181,44 @@ export async function searchProxy(endpoint: string) {
       const candidates = [...gates].filter((gate) => awaiting(gate, incoming));
       const rejections =
         incoming.method === 'POST' ? [...bulkRejections].filter(({ path }) => path === incoming.url) : [];
-      const inspectItems = rejections.length > 0 || candidates.some((gate) => gate.bulkItem);
+      const observers =
+        incoming.method === 'POST' ? [...bulkObservers].filter(({ path }) => path === incoming.url) : [];
+      for (const observer of observers) observer.pendingRequests++;
+      const inspectItems = rejections.length > 0 || observers.length > 0 || candidates.some((gate) => gate.bulkItem);
       // Copy each bounded body before a repeating request gate parks concurrent deliveries.
       const buffered =
         Number(incoming.headers['content-length'] ?? 0) <= MAX_GATE_BODY_BYTES &&
         (inspectItems || candidates.some((gate) => gate.repeat && gate.phase === 'request'))
-          ? await readGateBody(incoming)
+          ? await readGateBody(incoming).catch((error: unknown) => {
+              observeBulkActions(observers, undefined);
+              throw error;
+            })
           : undefined;
-      const items = inspectItems && buffered && !buffered.overflow ? ordinaryBulkItems(buffered.bytes) : [];
+      const parsed = inspectItems && buffered && !buffered.overflow ? parseBulkActions(buffered.bytes) : undefined;
+      const items = parsed?.filter(({ op }) => op === 'index' || op === 'delete') ?? [];
+      const observations = observeBulkActions(observers, parsed);
+      const mark = (disposition: Exclude<BulkWireAction['disposition'], 'pending'>) => {
+        for (const observation of observations) {
+          if (observation.disposition === 'pending') observation.disposition = disposition;
+        }
+        outgoing.off('close', disconnected);
+      };
+      const disconnected = () => mark('discarded');
+      if (observations.length) outgoing.once('close', disconnected);
       if (
         candidates.some(
           (gate) =>
             gate.discarded && gate.phase === 'request' && (!gate.bulkItem || includesBulkItem(items, gate.bulkItem)),
         )
       ) {
+        mark('discarded');
         outgoing.destroy();
         return;
       }
       const reject = rejections.find((rule) => bulkRejections.has(rule) && includesBulkItem(items, rule.bulkItem));
       if (reject && !incoming.aborted && !outgoing.destroyed) {
         bulkRejections.delete(reject);
+        mark('rejected');
         const error = {
           type: 'circuit_breaking_exception',
           reason:
@@ -140,7 +230,10 @@ export async function searchProxy(endpoint: string) {
         return;
       }
       await boundary('request', incoming, outgoing, items);
-      if (incoming.aborted || (!buffered && incoming.destroyed) || outgoing.destroyed) return;
+      if (incoming.aborted || (!buffered && incoming.destroyed) || outgoing.destroyed) {
+        mark('discarded');
+        return;
+      }
       const alias = incoming.method === 'POST' && incoming.url === '/_aliases' ? lostAlias : undefined;
       const aliasBody =
         alias === undefined
@@ -193,8 +286,10 @@ export async function searchProxy(endpoint: string) {
         outgoing.end();
       });
       outgoing.once('close', () => upstream.destroy());
-      if (buffered && !buffered.overflow) upstream.end(buffered.bytes);
-      else {
+      if (buffered && !buffered.overflow) {
+        upstream.end(buffered.bytes);
+        mark('forwarded');
+      } else {
         if (buffered?.overflow) {
           upstream.write(buffered.bytes);
           upstream.write(buffered.overflow);
@@ -230,6 +325,32 @@ export async function searchProxy(endpoint: string) {
     lostAliasResponses: () => lostAliasResponses,
     up,
     down,
+    observeBulkWire({ path, bulkItem }: BulkRequest, { maxActions = 64 }: { maxActions?: number } = {}) {
+      if (closed) throw new Error('Search proxy is closed');
+      if (!bulkPath.test(path) || !bulkItem.index || !bulkItem.id)
+        throw new Error('Bulk wire observation requires an exact bulk path, write alias and original ID');
+      if (!Number.isSafeInteger(maxActions) || maxActions < 1 || maxActions > 1024 || bulkObservers.size >= 16)
+        throw new Error('Search proxy bulk wire observation exceeds its bounds');
+      const observer: BulkWireObserver = {
+        path,
+        bulkItem: { ...bulkItem },
+        maxActions,
+        actions: [],
+        dropped: 0,
+        unobservedRequests: 0,
+        pendingRequests: 0,
+      };
+      bulkObservers.add(observer);
+      return {
+        snapshot: () => ({
+          actions: observer.actions.map((action) => ({ ...action })),
+          dropped: observer.dropped,
+          unobservedRequests: observer.unobservedRequests,
+          pendingRequests: observer.pendingRequests,
+        }),
+        stop: () => bulkObservers.delete(observer),
+      };
+    },
     rejectBulkRequestOnce({ path, bulkItem }: BulkRequest): () => void {
       if (closed) throw new Error('Search proxy is closed');
       if (!bulkPath.test(path) || !bulkItem.index || !bulkItem.id)
@@ -288,6 +409,7 @@ export async function searchProxy(endpoint: string) {
     async close() {
       closed = true;
       bulkRejections.clear();
+      bulkObservers.clear();
       for (const gate of gates) gate.release();
       await down();
     },

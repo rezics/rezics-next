@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import type { Pool } from 'pg';
-import type { RelayScheduleObservation } from '../../src/events/relays.ts';
+import type { RelayProjectionObservation, RelayScheduleObservation } from '../../src/events/relays.ts';
 
 const childFlag = 'REZICS_SUBJECT_SCHEDULE_OBSERVATION_CHILD';
 
@@ -42,6 +42,7 @@ async function observeSchedule() {
     [queued, third.position],
   ]);
   const events: RelayScheduleObservation[] = [];
+  const projections: RelayProjectionObservation[] = [];
   const starts: number[] = [];
   const active = new Set<number>();
   let peak = 0;
@@ -51,14 +52,16 @@ async function observeSchedule() {
     [
       {
         consumer,
-        async run(partition) {
+        async run(partition, trace) {
           expect(active.has(partition)).toBe(false);
           active.add(partition);
           starts.push(partition);
           peak = Math.max(peak, active.size);
+          trace?.({ phase: 'read' });
           try {
             await outcomes.get(partition)!.promise;
             if (partition === faulted) throw new Error('Injected Subject relay fault');
+            trace?.({ phase: 'checkpoint_advanced' });
             return { status: 'read', envelopes: 1, position: BigInt(heads.get(partition)!) };
           } finally {
             active.delete(partition);
@@ -66,7 +69,12 @@ async function observeSchedule() {
         },
       },
     ],
-    { intervalMs: 2, concurrency: 2, observeSchedule: (event) => events.push(event) },
+    {
+      intervalMs: 2,
+      concurrency: 2,
+      observeSchedule: (event) => events.push(event),
+      observeProjection: (event) => projections.push(event),
+    },
   );
   const released = (partition: number, outcome: 'read' | 'failed') =>
     events.some((event) => event.kind === 'release' && event.partition === partition && event.outcome === outcome);
@@ -123,6 +131,24 @@ async function observeSchedule() {
     expect(event).toMatchObject({ consumer, session: firstEvent.session, sequence: firstEvent.sequence + offset });
     expect(Number.isFinite(event.atMs)).toBe(true);
     if (offset) expect(event.atMs).toBeGreaterThanOrEqual(events[offset - 1]!.atMs);
+  }
+  expect(projections.map(({ partition, progress }) => [partition, progress.phase])).toEqual([
+    [faulted, 'read'],
+    [independent, 'read'],
+    [independent, 'checkpoint_advanced'],
+    [queued, 'read'],
+    [queued, 'checkpoint_advanced'],
+  ]);
+  for (const [sequence, event] of projections.entries()) {
+    const claim = events.find((edge) => edge.sequence === event.grantSequence);
+    const release = events.find(
+      (edge) => edge.kind === 'release' && edge.partition === event.partition && edge.sequence > event.grantSequence,
+    );
+    expect(event).toMatchObject({ consumer, session: firstEvent.session, sequence, batch: 0 });
+    expect(claim).toMatchObject({ kind: 'claim', partition: event.partition });
+    expect(release).toBeDefined();
+    expect(event.atMs).toBeGreaterThanOrEqual(claim!.atMs);
+    expect(event.atMs).toBeLessThanOrEqual(release!.atMs);
   }
 }
 

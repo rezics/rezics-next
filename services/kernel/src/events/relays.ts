@@ -1,14 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
 import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
-import type { BatchResult } from './log.ts';
+import type { BatchResult, ProjectionTrace } from './log.ts';
 import { withScheduledRelay } from './scheduled-checkpoints.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
 type RelayScan = { homes: readonly RelayHome[]; next: number };
 export type Relay = {
   consumer: string;
-  run(partition: number): Promise<BatchResult>;
+  run(partition: number, trace?: (progress: ProjectionTrace) => void): Promise<BatchResult>;
   scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
 };
 
@@ -20,6 +20,16 @@ type RelayScheduleEdge = { consumer: string } & (
   | { kind: 'reset' }
 );
 export type RelayScheduleObservation = RelayScheduleEdge & { session: string; sequence: number; atMs: number };
+export type RelayProjectionObservation = {
+  session: string;
+  sequence: number;
+  grantSequence: number;
+  batch: number;
+  consumer: string;
+  partition: number;
+  atMs: number;
+  progress: ProjectionTrace;
+};
 
 /** Default in-flight relay homes. A max-one pool shares its only connection; larger pools keep one slot free. */
 export function relayConcurrencyForPool(pool: Pool, ceiling = 4): number {
@@ -85,6 +95,8 @@ export function startRelays(
     paused?: boolean;
     /** Observe an ordinary scan and the lifetime of its scheduler grant. */
     observeSchedule?: (observation: RelayScheduleObservation) => void;
+    /** Observe native batch phases within recorded scheduler grants. */
+    observeProjection?: (observation: RelayProjectionObservation) => void;
   } = {},
 ) {
   const intervalMs = options.intervalMs ?? 100;
@@ -100,8 +112,10 @@ export function startRelays(
   const discover = createRelayDiscovery(pool);
   const slots = sharedRelaySlots(pool);
   let observeSchedule = options.observeSchedule;
+  let observeProjection = options.observeProjection;
   const session = observeSchedule ? crypto.randomUUID() : '';
   let sequence = 0;
+  let projectionSequence = 0;
   const observe = (edge: RelayScheduleEdge) => {
     try {
       observeSchedule?.({ ...edge, session, sequence: sequence++, atMs: performance.now() });
@@ -135,11 +149,37 @@ export function startRelays(
     inFlight.add(identity);
     active++;
     let outcome: RelayRelease = 'interrupted';
+    const grantSequence = sequence;
     if (observeSchedule) observe({ kind: 'claim', consumer: relay.consumer, partition, through: String(through) });
+    let nextBatch = 0;
     try {
       for (;;) {
         if (stopped || paused) return;
-        const result = await withScheduledRelay(pool, () => relay.run(partition));
+        let trace: ((progress: ProjectionTrace) => void) | undefined;
+        if (observeSchedule && observeProjection) {
+          const batch = nextBatch++;
+          trace = (progress) => {
+            if (!observeSchedule) return;
+            try {
+              observeProjection?.({
+                session,
+                sequence: projectionSequence++,
+                grantSequence,
+                batch,
+                consumer: relay.consumer,
+                partition,
+                atMs: performance.now(),
+                progress,
+              });
+            } catch {
+              // A failed phase sink must not interrupt a claimed batch.
+              observeProjection = undefined;
+            }
+          };
+        }
+        const result = await withScheduledRelay(pool, () =>
+          trace ? relay.run(partition, trace) : relay.run(partition),
+        );
         outcome = result.status;
         if (result.status === 'stopped') {
           if (stopPositions.get(identity) !== String(result.position)) {

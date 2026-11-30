@@ -1,10 +1,12 @@
-import type { RelayScheduleObservation } from '../../../src/events/relays.ts';
+import type { RelayProjectionObservation, RelayScheduleObservation } from '../../../src/events/relays.ts';
 
 export interface SubjectScheduleSample {
   events: RelayScheduleObservation[];
   dropped: number;
   /** Monotonic clock of the process that produced the events. */
   sampledAtMs: number;
+  /** Separate bounded projection stream on the same worker clock. */
+  projections?: { events: RelayProjectionObservation[]; dropped: number };
 }
 
 type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
@@ -82,14 +84,16 @@ export function observeIndependentSubjectGrant(
 const scanHomes = (event: RelayScheduleObservation) => (event.kind === 'scan' ? event.homes.length : 0);
 
 /** Keep a suffix of complete events in arrival order, including across runner sessions. */
-export function createSubjectScheduleCapture({ maxEvents = 2048, maxHomes = 8192 } = {}) {
-  if (!Number.isSafeInteger(maxEvents) || maxEvents < 1 || !Number.isSafeInteger(maxHomes) || maxHomes < 1)
+export function createSubjectScheduleCapture({ maxEvents = 2048, maxHomes = 8192, maxProjectionEvents = 1024 } = {}) {
+  if (![maxEvents, maxHomes, maxProjectionEvents].every((limit) => Number.isSafeInteger(limit) && limit > 0))
     throw new RangeError('Subject schedule limits must be positive integers');
   const retained = new Array<RelayScheduleObservation | undefined>(maxEvents);
+  const retainedProjections = new Array<RelayProjectionObservation | undefined>(maxProjectionEvents);
   let oldest = 0;
   let size = 0;
   let homes = 0;
   let dropped = 0;
+  let projectionCount = 0;
   return {
     observe(event: RelayScheduleObservation): void {
       const addedHomes = scanHomes(event);
@@ -108,10 +112,24 @@ export function createSubjectScheduleCapture({ maxEvents = 2048, maxHomes = 8192
       size++;
       homes += addedHomes;
     },
+    observeProjection(event: RelayProjectionObservation): void {
+      retainedProjections[projectionCount % maxProjectionEvents] = event;
+      projectionCount++;
+    },
     snapshot(): SubjectScheduleSample {
       const sampledAtMs = performance.now();
       const events = Array.from({ length: size }, (_, offset) => retained[(oldest + offset) % maxEvents]!);
-      return { events: structuredClone(events), dropped, sampledAtMs };
+      const sample: SubjectScheduleSample = { events: structuredClone(events), dropped, sampledAtMs };
+      if (projectionCount > 0) {
+        const retainedCount = Math.min(projectionCount, maxProjectionEvents);
+        const dropped = projectionCount - retainedCount;
+        const events = Array.from(
+          { length: retainedCount },
+          (_, offset) => retainedProjections[(dropped + offset) % maxProjectionEvents]!,
+        );
+        sample.projections = { events: structuredClone(events), dropped };
+      }
+      return sample;
     },
   };
 }

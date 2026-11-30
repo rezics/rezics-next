@@ -608,6 +608,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
           clock: 'worker-monotonic',
           workerPid: laterWorker.sample.pid,
           dropped: { before: earlierWorker.snapshot.dropped, after: laterWorker.snapshot.dropped },
+          projectionProgress: laterWorker.snapshot.projections ?? null,
           ordinarySubjectQueue: {
             consumer,
             incarnation,
@@ -740,6 +741,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
           workerPid: laterWorker.sample.pid,
           dropped: { before: earlierWorker.snapshot.dropped, after: laterWorker.snapshot.dropped },
           bookBacklogEvidence,
+          projectionProgress: laterWorker.snapshot.projections ?? null,
           ordinarySubjectQueue: {
             consumer,
             incarnation,
@@ -784,6 +786,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
     } as const;
     if (scenario === 'unclaimed rejection') {
       const preparation = { method: 'POST', path: `/${index}/_analyze`, phase: 'request' } as const;
+      const wire = proxy.observeBulkWire(bulk);
       proof = proxy.barrier(preparation);
       disarmRejection = proxy.rejectBulkRequestOnce(bulk);
       await driver.indexing('running');
@@ -813,6 +816,14 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       const action = decodeRejectedSubjectRelay(original.relay_rejected_action);
       expect(action).toMatchObject({ op: 'index', id: book.id, document: { names: [book.title] } });
       expect(original.relay_intent).toBe(subjectRelayIntent(action));
+      const rejectedWire = {
+        op: 'index',
+        version: String(action.version),
+        intent: subjectRelayIntent(action),
+        disposition: 'rejected',
+      } as const;
+      const intactWire = { dropped: 0, unobservedRequests: 0, pendingRequests: 0 };
+      expect(wire.snapshot()).toEqual({ ...intactWire, actions: [rejectedWire] });
       const documentPath = `/${index}/_doc/${book.id}`;
       await expect(search.request('GET', documentPath)).rejects.toMatchObject({ status: 404 });
       expect(await checkpoint(book.home)).toEqual(before);
@@ -843,10 +854,6 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       ]);
       proof.discard();
       proof = proxy.barrier({ ...bulk, phase: 'request', repeat: true });
-      let anotherSend = false;
-      void proof.reached.then(() => {
-        anotherSend = true;
-      });
       successorResponse = proxy.barrier({ ...bulk, phase: 'response' });
       const fresh = await writer(book);
       if (!fresh?.writer_position || !fresh.settled_position)
@@ -928,12 +935,18 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       });
       expect((await subjectGenerations(search, prefix)).active).toBe(generation);
       expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);
-      expect(anotherSend).toBe(false);
+      const wireEvidence = wire.snapshot();
+      expect(wireEvidence).toEqual({
+        ...intactWire,
+        actions: [rejectedWire, { op: 'index', version: String(first._version), intent, disposition: 'forwarded' }],
+      });
+      wire.stop();
       await retainSubjectPublicationReceipt({
         version: 1,
         fixture: 'installed-subject-unclaimed-rejection',
         release: release.body,
         generation,
+        wire: wireEvidence,
         interruption: {
           kind: scenario,
           book: book.id,
@@ -1299,6 +1312,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       clock: 'worker-monotonic',
       workerPid,
       dropped: snapshot.dropped,
+      projectionProgress: snapshot.projections ?? null,
       ordinarySubjectQueue: {
         ...scope,
         intervalMs: [0, snapshot.sampledAtMs],

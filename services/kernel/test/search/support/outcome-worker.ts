@@ -408,7 +408,7 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
                       const ordinal = ++serviceOrdinal;
                       phase(`service:start module=${module.name} service=${ordinal}`);
                       const service = await (capture
-                        ? withSubjectScheduleObservation(capture.observe, original)
+                        ? withSubjectScheduleObservation(capture.observe, original, capture.observeProjection)
                         : original());
                       observations.startedServices[module.name] = (observations.startedServices[module.name] ?? 0) + 1;
                       if (isRunner(service)) observations.searchStarterInvocations += 1;

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import type { RelayScheduleObservation } from '../../src/events/relays.ts';
+import type { RelayProjectionObservation, RelayScheduleObservation } from '../../src/events/relays.ts';
 import {
+  currentSubjectProjectionObservation,
   currentSubjectScheduleObservation,
   withSubjectScheduleObservation,
 } from '../../src/search/subject-schedule-observation.ts';
@@ -17,17 +18,25 @@ const scan = (sequence: number, homes: number): RelayScheduleObservation => ({
 test('the installed starter observation remains local to its asynchronous fixture', async () => {
   const first = createSubjectScheduleCapture();
   const second = createSubjectScheduleCapture();
+  const firstProjection = projection(0);
   const resumeFirst = Promise.withResolvers<void>();
-  const pending = withSubjectScheduleObservation(first.observe, async () => {
-    await resumeFirst.promise;
-    expect(currentSubjectScheduleObservation()).toBe(first.observe);
-    currentSubjectScheduleObservation()?.(reset(1));
-  });
+  const pending = withSubjectScheduleObservation(
+    first.observe,
+    async () => {
+      await resumeFirst.promise;
+      expect(currentSubjectScheduleObservation()).toBe(first.observe);
+      expect(currentSubjectProjectionObservation()).toBe(first.observeProjection);
+      currentSubjectScheduleObservation()?.(reset(1));
+      currentSubjectProjectionObservation()?.(firstProjection);
+    },
+    first.observeProjection,
+  );
   try {
     expect(currentSubjectScheduleObservation()).toBeUndefined();
     await withSubjectScheduleObservation(second.observe, async () => {
       await Promise.resolve();
       expect(currentSubjectScheduleObservation()).toBe(second.observe);
+      expect(currentSubjectProjectionObservation()).toBeUndefined();
       currentSubjectScheduleObservation()?.(reset(2));
     });
   } finally {
@@ -35,8 +44,11 @@ test('the installed starter observation remains local to its asynchronous fixtur
     await pending;
   }
   expect(currentSubjectScheduleObservation()).toBeUndefined();
+  expect(currentSubjectProjectionObservation()).toBeUndefined();
   expect(first.snapshot().events).toEqual([reset(1)]);
+  expect(first.snapshot().projections).toEqual({ events: [firstProjection], dropped: 0 });
   expect(second.snapshot().events).toEqual([reset(2)]);
+  expect(second.snapshot().projections).toBeUndefined();
 });
 
 test('Subject capture retains the most recent events in arrival order across runner sessions', () => {
@@ -78,6 +90,43 @@ test('Subject capture drops a whole prefix to stay under the total scan-home lim
   expect(capture.snapshot()).toMatchObject({ events: [], dropped: 4 });
   capture.observe(reset(4));
   expect(capture.snapshot()).toMatchObject({ events: [reset(4)], dropped: 4 });
+});
+
+function projection(sequence: number, session = 'runner'): RelayProjectionObservation {
+  return {
+    ...base(sequence),
+    session,
+    atMs: performance.now(),
+    grantSequence: 4,
+    batch: 1,
+    partition: 7,
+    progress: { phase: 'read' },
+  };
+}
+
+test('Subject capture retains projection phases independently on the worker clock', () => {
+  const capture = createSubjectScheduleCapture({ maxEvents: 2, maxHomes: 2, maxProjectionEvents: 2 });
+  capture.observe(reset(0));
+  capture.observe(scan(1, 2));
+  expect(capture.snapshot().projections).toBeUndefined();
+
+  capture.observeProjection(projection(0));
+  const retained = [projection(1), projection(0, 'replacement')];
+  for (const event of retained) capture.observeProjection(event);
+  const sampled = capture.snapshot();
+  expect(sampled.events).toEqual([reset(0), scan(1, 2)]);
+  expect(sampled.dropped).toBe(0);
+  expect(sampled.projections).toEqual({ events: retained, dropped: 1 });
+  expect(sampled.projections?.events.every(({ atMs }) => atMs <= sampled.sampledAtMs)).toBe(true);
+
+  capture.observe(scan(2, 3));
+  sampled.projections!.events.pop();
+  Reflect.set(sampled.projections!.events[0]!.progress, 'phase', 'mutated');
+  expect(capture.snapshot()).toMatchObject({
+    events: [],
+    dropped: 3,
+    projections: { events: retained, dropped: 1 },
+  });
 });
 
 const claim = (sequence: number, partition: number, through: string) =>
