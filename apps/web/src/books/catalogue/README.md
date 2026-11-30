@@ -79,7 +79,8 @@ The preview follows the entry's separate-tab links and GET forms in its mounted 
 [Book Library visit stories](../../stories/book-library-catalogue.stories.tsx)
 
 In **Discover → Search → Book Results**, `pages-books-catalogue--complete-book-list` opens the global Book results.
-`--empty`, `--sparse` and `--unavailable-recovery` cover Search recovery.
+`--empty`, `--sparse` and `--unavailable-recovery` cover Search recovery. `--large-book-list` supplies 240 Book
+results through the same exact-type Search route. Each cursor replaces a window of up to 20 results.
 [Book Search result stories](../../stories/discover/search/book-results.stories.tsx)
 
 The illustrated **Zones → Books → Index** opens at `pages-books-catalogue--anonymous-browse`.

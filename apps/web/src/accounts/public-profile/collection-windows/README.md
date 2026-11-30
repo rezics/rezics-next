@@ -16,9 +16,10 @@ existing destinations and collection.get exposure. Private reader preference ret
 
 Only admitted responses commit movement. Failure preserves the exact target and admitted coordinates; invalid cursors
 retain deliberate restart. Empty final windows retain backward controls. Direct entry invents no predecessor.
-First removes cursor fields only, preserving unrelated query bytes and hash. The route survives cursor replacement;
-account, view, locale, changed public profile projection, denial, exposure loss and disposal retire the visit, including
-A/B/A. Fresh equivalent public projection objects from deliberate rereads represent the same publication.
+First removes cursor fields only, preserving unrelated query bytes and hash. The shell withdraws the reading during
+navigation. Only the exact pending route address can carry coordinates across that unmount to the equivalent
+published profile. Account, view, locale, changed public profile projection, denial, exposure loss and disposal
+retire the visit, including A/B/A.
 Focus belongs to the activator until admission; user focus/input, failure and retirement cancel its handoff.
 
 Remaining gaps: integrated native/publication, browser and root acceptance belong to the controller. Other account

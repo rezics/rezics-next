@@ -1,9 +1,16 @@
 import type { BookContentsAddress, BookContentsPage, BookOccurrence, BookReadResult } from './source';
 
+export const BOOK_OUTLINE_WINDOW_SIZE = 20;
+
+function windowStart(index: number) {
+  return Math.floor(index / BOOK_OUTLINE_WINDOW_SIZE) * BOOK_OUTLINE_WINDOW_SIZE;
+}
+
 export type BookOutlineBranch = Readonly<{
   address: BookContentsAddress;
   expanded: boolean;
   rows: readonly BookOccurrence[];
+  visibleStart: number;
   page: BookContentsPage | null;
   state: 'idle' | 'loading' | BookReadResult['state'];
   /** The exact failed/in-flight operands, including their original selection. */
@@ -14,12 +21,11 @@ export type BookOutlineBranch = Readonly<{
 export function createBookOutline() {
   const branches = new Map<string | null, BookOutlineBranch>();
   const views = new Map<string | null, Readonly<{ branch: BookOutlineBranch }>>();
-  const identities = new Map<string, Set<string>>();
+  const positions = new Map<string | null, Map<string, number>>();
   const origins = new Map<string, BookContentsAddress>();
   const listeners = new Set<() => void>();
   let rootView: Readonly<{ root: string | null; opened: boolean }> = { root: null, opened: false };
   let snapshot = { ...rootView, version: 0 };
-  const key = (parent: string | null) => JSON.stringify(parent);
   const emit = () => {
     snapshot = { ...rootView, version: snapshot.version + 1 };
     for (const listener of [...listeners]) listener();
@@ -44,6 +50,7 @@ export function createBookOutline() {
       address,
       expanded: true,
       rows: [],
+      visibleStart: 0,
       page: null,
       state: 'idle',
       attempt: null,
@@ -56,20 +63,31 @@ export function createBookOutline() {
   const observe = (page: BookContentsPage, advance: boolean) => {
     const parent = page.address.parentOccurrenceId;
     const branch = ensure(page.address);
-    const seen = identities.get(key(parent)) ?? new Set<string>();
+    const indices = positions.get(parent) ?? new Map<string, number>();
     const added: BookOccurrence[] = [];
     for (const row of page.rows) {
-      if (seen.has(row.occurrenceId)) continue;
-      seen.add(row.occurrenceId);
+      if (indices.has(row.occurrenceId)) continue;
+      indices.set(row.occurrenceId, branch.rows.length + added.length);
       origins.set(row.occurrenceId, page.address);
       added.push(row);
     }
-    identities.set(key(parent), seen);
-    // Keep the first revealed order. A repeated/sparse page can advance only its native continuation.
+    positions.set(parent, indices);
+    const selectedId = page.address.selection?.occurrenceId;
+    const firstInPage = page.rows.find((row) => row.occurrenceId === selectedId) ?? page.rows[0];
+    const served = firstInPage && indices.get(firstInPage.occurrenceId);
+    const visibleStart = advance
+      ? added.length > 0 && branch.visibleStart + BOOK_OUTLINE_WINDOW_SIZE >= branch.rows.length
+        ? windowStart(branch.rows.length)
+        : branch.visibleStart
+      : served === undefined
+        ? branch.visibleStart
+        : windowStart(served);
+    // A sparse continuation changes the native cursor without displacing the visible rows.
     setBranch(parent, {
       ...branch,
       address: !advance && branch.page ? branch.address : page.address,
       rows: added.length ? [...branch.rows, ...added] : branch.rows,
+      visibleStart,
       page: !advance && branch.page ? branch.page : page,
       state: !advance && branch.page ? branch.state : 'ready',
       attempt: !advance && branch.page ? branch.attempt : null,
@@ -95,6 +113,11 @@ export function createBookOutline() {
       const branch = branches.get(parent);
       if (branch) update(parent, { ...branch, expanded: false });
     },
+    showWindow(parent: string | null, start: number) {
+      const branch = branches.get(parent);
+      if (branch?.expanded && start >= 0 && start < branch.rows.length && start !== branch.visibleStart)
+        update(parent, { ...branch, visibleStart: windowStart(start) });
+    },
     begin(address: BookContentsAddress, reveal?: 'branch' | 'root') {
       const branch = ensure(address);
       if (reveal === 'root') selectRoot(address);
@@ -113,6 +136,18 @@ export function createBookOutline() {
     show(page: BookContentsPage) {
       observe(page, false);
       selectRoot(page.address);
+      // Keep the exact returned branch within its ancestors' windows when those branches are open.
+      for (const id of [...page.ancestors.map((ancestor) => ancestor.occurrenceId), page.address.parentOccurrenceId]) {
+        if (id === null || id === rootView.root) continue;
+        const origin = origins.get(id);
+        if (!origin) continue;
+        const parent = origin.parentOccurrenceId;
+        const branch = branches.get(parent);
+        const index = positions.get(parent)?.get(id);
+        if (!branch?.expanded || index === undefined) continue;
+        const visibleStart = windowStart(index);
+        if (visibleStart !== branch.visibleStart) setBranch(parent, { ...branch, visibleStart });
+      }
       emit();
     },
     fail(address: BookContentsAddress, state: Exclude<BookReadResult['state'], 'ready'>) {
@@ -129,7 +164,7 @@ export function createBookOutline() {
     retire() {
       branches.clear();
       views.clear();
-      identities.clear();
+      positions.clear();
       origins.clear();
       // Closed roots may still show chapter context; repaint them when their authority ends.
       rootView = { root: null, opened: false };

@@ -1,5 +1,6 @@
 import { fromPlainText } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules.ts';
+import { INBOX_PAGE_SIZE } from '../../inbox/inbox-work';
 import type { ReporterStatus } from '../../moderation/reporter-status-model';
 import recordedThread from '../recorded/thread.json';
 
@@ -124,6 +125,31 @@ function composeNotice(
     },
   };
 }
+
+export const largeInboxNoticeCount = 247;
+const largeInboxKinds = ['reply', 'mention', 'thread_watch', 'board_activity'] as const;
+const largeInboxTitles = [
+  'Reading together',
+  'Translations we compared at the library',
+  'Notes from a winter reading group and the passages that changed when we read them aloud',
+  'New editions and their illustrations',
+];
+const largeInboxRows = Array.from(
+  { length: largeInboxNoticeCount },
+  (_, index): Parameters<typeof composeNotice>[0] => ({
+    id: `01a17a3b-0884-721b-91ef-${(20_000 + index).toString(16).padStart(12, '0')}`,
+    kind: largeInboxKinds[index % largeInboxKinds.length]!,
+    createdAt: new Date(Date.UTC(2026, 10, 30, 12) - index * 45 * 60_000).toISOString(),
+    actorId: index % 7 === 0 ? null : storyActor,
+    threadId: storyThread,
+    postId: index % largeInboxKinds.length === 3 ? null : storyPost,
+    decisionId: null,
+    reportId: null,
+    unread: index % 3 !== 2,
+    threadTitle: largeInboxTitles[index % largeInboxTitles.length]!,
+  }),
+);
+const largeInboxUnread = largeInboxRows.filter((row) => row.unread);
 
 const fixtureRows = {
   mixed: [
@@ -326,10 +352,15 @@ const list: FakeRoute = {
           retryable: true,
           request_id: 'story-inbox-count-observation',
         };
-      return fixture === 'many' || fixture === 'mixed'
+      return fixture === 'many' || fixture === 'mixed' || fixture === 'large-inbox'
         ? {
             status: 200,
-            count: fixture === 'mixed' ? fixtureRows.mixed.filter((item) => item.unread).length : 100,
+            count:
+              fixture === 'large-inbox'
+                ? largeInboxUnread.length
+                : fixture === 'mixed'
+                  ? fixtureRows.mixed.filter((item) => item.unread).length
+                  : 100,
             capped: false,
             basis: 'current-visible-unread',
             witness: { kind: 'current-disclosure', at: '2026-11-04T00:00:00.000Z' },
@@ -343,6 +374,17 @@ const list: FakeRoute = {
           });
     }
     const fixture = url.searchParams.get('fixture') ?? storyFixture(request);
+    if (fixture === 'large-inbox') {
+      const selection = url.searchParams.get('selection') === 'unread' ? 'unread' : 'all';
+      const rows = selection === 'unread' ? largeInboxUnread : largeInboxRows;
+      const cursor = url.searchParams.get('cursor');
+      const match = cursor && new RegExp(`^inbox/${selection}\\+([1-9][0-9]*)=$`).exec(cursor);
+      const offset = match ? Number(match[1]) : 0;
+      if (cursor !== null && (!match || offset % INBOX_PAGE_SIZE !== 0 || offset >= rows.length))
+        return { status: 400, code: 'invalid_cursor' };
+      const next = offset + INBOX_PAGE_SIZE;
+      return listPage(request, rows.slice(offset, next), next < rows.length ? `inbox/${selection}+${next}=` : null);
+    }
     if (fixture === 'seen-access-recovery') {
       inboxSeenAccessStory.pageReads++;
       if (inboxSeenAccessStory.pageReads === 2)

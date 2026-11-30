@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Award, ChevronDown, LockKeyhole } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -10,7 +10,7 @@ import { AchievementRequirements } from './requirements';
 export type AchievementsPageProps = Readonly<{
   rows: readonly AchievementMemberRow[];
   onSetVisibility: (input: AchievementVisibility) => Promise<void>;
-  onLoadMore?: () => Promise<void>;
+  navigation?: ReactNode;
 }>;
 
 function DisplaySettings({
@@ -174,24 +174,11 @@ function AchievementRow({
   );
 }
 
-export function AchievementsPage({ rows, onSetVisibility, onLoadMore }: AchievementsPageProps) {
+export function AchievementsPage({ rows, onSetVisibility, navigation }: AchievementsPageProps) {
   const headingId = useId();
-  const [loading, setLoading] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  async function loadMore() {
-    setLoading(true);
-    setLoadFailed(false);
-    try {
-      await onLoadMore?.();
-    } catch {
-      setLoadFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }
   return (
     <section aria-labelledby={headingId} className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-      <h1 className="text-3xl font-semibold tracking-tight" id={headingId}>
+      <h1 className="text-3xl font-semibold tracking-tight" id={headingId} tabIndex={-1}>
         Achievements
       </h1>
       {rows.length ? (
@@ -205,16 +192,7 @@ export function AchievementsPage({ rows, onSetVisibility, onLoadMore }: Achievem
           You have no achievements to view yet.
         </p>
       )}
-      {onLoadMore && (
-        <Button className="mt-4" disabled={loading} onClick={() => void loadMore()} variant="outline">
-          {loading ? 'Loading…' : 'Load more achievements'}
-        </Button>
-      )}
-      {loadFailed && (
-        <p className="mt-2 text-sm text-destructive" role="alert">
-          Couldn’t load more achievements. Try again.
-        </p>
-      )}
+      {navigation}
     </section>
   );
 }

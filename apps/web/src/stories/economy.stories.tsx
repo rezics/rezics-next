@@ -1,22 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import type {
-  EconomyAdmission,
-  ItemViewData,
-  PredictionViewData,
-  SpotViewData,
-  WalletViewData,
-} from '../economy/native';
+import type { EconomyAdmission, ItemViewData, PredictionViewData, SpotViewData } from '../economy/native';
 import { EconomyFrame, EconomyNotice } from '../economy/frame';
 import { SpotView } from '../economy/spot';
 import { SpotOrderForm } from '../economy/spot-order-form';
 import type { EconomyCommand } from '../economy/commands';
-import { WalletView } from '../economy/wallet';
 import { PredictionView } from '../economy/prediction';
 import { ItemView } from '../economy/items';
 import { formatEconomyAmount } from '../economy/amount';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import {
+  prepareWalletFixture,
+  walletFixtureLongAsset,
+  walletFixtureLongOperation,
+} from '../kernel/fake/economy-wallet';
+import { PageStory } from './page';
 
 const meta = {
   title: 'Commerce/Economy/Private Economy',
@@ -26,7 +25,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Fixture views for qualified private routes. The example uses synthetic assets, orders and statements.',
+          'Synthetic assets, orders and statements. Wallet mounts the private route with 241 assets and 257 entries in the large case, one asset and three entries in the sparse case, and an empty wallet.',
       },
     },
   },
@@ -43,48 +42,11 @@ const admission: EconomyAdmission = {
   place: true,
   cancel: true,
 };
-const balance = {
-  asset: { id: 'TEST-CREDIT', scale: 2, transferable: true },
-  available: '7125',
-  posted: '8850',
-  held: '1725',
-  restricted: '0',
-  pending: '0',
-};
 const posted = '2026-11-22T07:24:10Z';
-const wallet: WalletViewData = {
-  directory: { balances: [balance], next: null },
-  balance,
-  statement: {
-    entries: [
-      {
-        operationId: 'example-fill-quote',
-        position: '3',
-        kind: 'capture',
-        postedDelta: '-1150',
-        heldDelta: '-1150',
-        recordedAt: posted,
-      },
-      {
-        operationId: 'example-hold',
-        position: '2',
-        kind: 'reserve',
-        postedDelta: '0',
-        heldDelta: '2875',
-        recordedAt: posted,
-      },
-      {
-        operationId: 'example-award',
-        position: '1',
-        kind: 'issue',
-        postedDelta: '10000',
-        heldDelta: '0',
-        recordedAt: posted,
-      },
-    ],
-    next: null,
-  },
-};
+const walletPath = '/economy/wallet?asset=TEST-CREDIT';
+const largeWallet = prepareWalletFixture('large');
+const sparseWallet = prepareWalletFixture('sparse');
+const emptyWallet = prepareWalletFixture('empty');
 
 const instrument = {
   instrumentId: 'fixture-spot',
@@ -132,20 +94,71 @@ const spot: SpotViewData = {
 };
 
 export const Wallet: Story = {
+  name: 'Wallet with a large history',
+  render: () => <PageStory visitor="Signed In" path={walletPath} prepareFixture={largeWallet} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(walletFixtureLongOperation)).toBeVisible();
+    await expect(canvas.getByRole('link', { name: walletFixtureLongAsset })).toBeVisible();
+    for (const title of [m.economy_balances(), m.economy_statement_asset({ asset: 'TEST-CREDIT' })]) {
+      await expect(within(canvas.getByRole('region', { name: title })).getAllByRole('listitem')).toHaveLength(12);
+    }
+  },
+};
+
+export const WalletSparse: Story = {
   render: () => (
-    <EconomyFrame current="wallet" locale={getLocale()} admission={admission}>
-      <WalletView
-        data={wallet}
-        search={{ asset: 'TEST-CREDIT', operation: 'example-fill-quote' }}
-        locale={getLocale()}
-      />
-    </EconomyFrame>
+    <PageStory visitor="Signed In" path={`${walletPath}&operation=example-fill-quote`} prepareFixture={sparseWallet} />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(formatEconomyAmount(getLocale(), '7125', 2))).toBeVisible();
+    await expect(await canvas.findByText(formatEconomyAmount(getLocale(), '7125', 2))).toBeVisible();
     await expect(canvas.getByText(formatEconomyAmount(getLocale(), '1725', 2))).toBeVisible();
     await expect(canvas.getByText('example-fill-quote')).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.economy_next_page() })).toBeNull();
+  },
+};
+
+export const WalletEmpty: Story = {
+  render: () => <PageStory visitor="Signed In" path="/economy/wallet" prepareFixture={emptyWallet} />,
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByText(m.economy_no_balances())).toBeVisible();
+  },
+};
+
+export const WalletLastPages: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" path={`${walletPath}&after=TEST-CREDIT-238&before=6`} prepareFixture={largeWallet} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: 'TEST-CREDIT-239' })).toBeVisible();
+    await expect(canvas.getByText('fixture-operation-1')).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.economy_next_page() })).toBeNull();
+  },
+};
+
+export const WalletPagination: Story = {
+  tags: ['!dev'],
+  render: () => <PageStory visitor="Signed In" path={walletPath} prepareFixture={largeWallet} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const statementTitle = m.economy_statement_asset({ asset: 'TEST-CREDIT' });
+    const balancesTitle = m.economy_balances();
+    const move = (section: string, direction: string) =>
+      userEvent.click(within(canvas.getByRole('navigation', { name: section })).getByRole('link', { name: direction }));
+    await canvas.findByText(walletFixtureLongOperation);
+    await move(statementTitle, m.economy_next_page());
+    await expect(await canvas.findByText('fixture-operation-245')).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: statementTitle })).toHaveFocus();
+    await expect(canvas.queryByText(walletFixtureLongOperation)).toBeNull();
+    await move(balancesTitle, m.economy_next_page());
+    await expect(await canvas.findByRole('link', { name: 'TEST-CREDIT-011' })).toBeVisible();
+    await expect(canvas.getByText('fixture-operation-245')).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: balancesTitle })).toHaveFocus();
+    await move(statementTitle, m.economy_first_page());
+    await expect(await canvas.findByText(walletFixtureLongOperation)).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'TEST-CREDIT-011' })).toBeVisible();
   },
 };
 

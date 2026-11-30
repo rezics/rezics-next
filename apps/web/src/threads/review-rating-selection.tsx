@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { m } from '../paraglide/messages.js';
@@ -8,46 +8,22 @@ import { readCurrentReviewVote, readReviewRatingChoices, readReviewRatingQuestio
 import { STANDARD_QUESTION_ID, isCurrentReviewVoteUnavailable } from './review-vote';
 import type { VoteCitation } from './post-writes';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
+import { ReviewPageControls, useReviewPage } from './review-page';
 
 type Choice = { id: string; label: string; scale?: ReviewRatingQuestionChoice['scale']; realmId?: string };
 
 function useDirectory(source: 'realms' | 'questions', realmId: string, enabled: boolean) {
-  const [cursor, setCursor] = useState<string>();
-  const [page, setPage] = useState<{ rows: Choice[]; next: string | null } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!enabled) return;
-    const abort = new AbortController();
-    setFailed(false);
-    void readReviewRatingChoices({
-      data: { source, ...(realmId ? { realmId } : {}), ...(cursor ? { cursor } : {}) },
-      signal: abort.signal,
-    })
-      .then((reply) => {
-        if (!abort.signal.aborted)
-          setPage((previous) => ({
-            rows: [
-              ...new Map(
-                [...(cursor ? (previous?.rows ?? []) : []), ...reply.rows].map((row) => [row.id, row]),
-              ).values(),
-            ],
-            next: reply.next,
-          }));
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) setFailed(true);
-      });
-    return () => abort.abort();
-  }, [source, realmId, cursor, enabled, attempt]);
-  return {
-    page,
-    failed,
-    more: () => {
-      if (page?.next) setCursor(page.next);
-    },
-    retry: () => setAttempt((n) => n + 1),
-  };
+  return useReviewPage(
+    enabled,
+    useCallback(
+      (cursor, signal) =>
+        readReviewRatingChoices({
+          data: { source, ...(realmId ? { realmId } : {}), ...(cursor ? { cursor } : {}) },
+          signal,
+        }),
+      [source, realmId],
+    ),
+  );
 }
 
 type Props = {
@@ -64,6 +40,7 @@ type Props = {
 export function ReviewRatingSelection(props: Props) {
   const [open, setOpen] = useState(false);
   const [realm, setRealm] = useState(props.realmId ?? '');
+  const [chosenRealm, setChosenRealm] = useState<Choice>();
   const [labels, setLabels] = useState<Record<string, ReviewRatingQuestionChoice>>(() =>
     Object.fromEntries(props.initialQuestions?.map((q) => [q.id, q]) ?? []),
   );
@@ -88,6 +65,8 @@ export function ReviewRatingSelection(props: Props) {
   }, [selectedIds, props.disabled]);
 
   const scopes = useDirectory('realms', '', open && !props.disabled);
+  const realmOnPage = scopes.page?.rows.find((row) => row.id === realm);
+  const currentRealm = realmOnPage ?? chosenRealm;
   const visit = useThreadCreationVisit();
   const current = () => !props.disabled && visit.isEditable();
   const id = useId();
@@ -137,10 +116,20 @@ export function ReviewRatingSelection(props: Props) {
         <div id={id} className="space-y-3 border-s-2 ps-3">
           <label className="grid gap-1 text-sm">
             {m.review_rating_source()}
-            <NativeSelect value={realm} disabled={props.disabled} onChange={(event) => setRealm(event.target.value)}>
+            <NativeSelect
+              value={realm}
+              disabled={props.disabled}
+              onChange={(event) => {
+                const id = event.target.value;
+                setRealm(id);
+                setChosenRealm(scopes.page?.rows.find((row) => row.id === id));
+              }}
+            >
               <NativeSelectOption value="">{m.review_rating_global()}</NativeSelectOption>
-              {props.realmId && !scopes.page?.rows.some((row) => row.id === props.realmId) ? (
-                <NativeSelectOption value={props.realmId}>{m.review_rating_board_realm()}</NativeSelectOption>
+              {realm && !realmOnPage ? (
+                <NativeSelectOption value={realm}>
+                  {currentRealm?.label ?? m.review_rating_board_realm()}
+                </NativeSelectOption>
               ) : null}
               {scopes.page?.rows.map((row) => (
                 <NativeSelectOption key={row.id} value={row.id}>
@@ -149,21 +138,12 @@ export function ReviewRatingSelection(props: Props) {
               ))}
             </NativeSelect>
           </label>
-          {scopes.page?.next ? (
-            <Button variant="link" type="button" onClick={scopes.more}>
-              {m.review_rating_more()}
-            </Button>
-          ) : null}
-          {scopes.failed ? (
-            <Button variant="link" type="button" onClick={scopes.retry}>
-              {m.thread_review_vote_retry()}
-            </Button>
-          ) : null}
+          {props.disabled ? null : <ReviewPageControls {...scopes} label={m.review_rating_source()} />}
           <QuestionSelection
             key={realm}
             {...props}
             realm={realm}
-            realmLabel={scopes.page?.rows.find((row) => row.id === realm)?.label}
+            realmLabel={currentRealm?.label}
             onSelect={(vote, question) => {
               if (!current()) return;
               const existing = props.value.findIndex((item) => item.questionId === vote.questionId);
@@ -203,12 +183,13 @@ function QuestionSelection({
   onSelect: (vote: VoteCitation, question: ReviewRatingQuestionChoice) => void;
 }) {
   const options = useDirectory('questions', realm, !disabled);
-  const [questionId, setQuestionId] = useState('');
+  const [chosen, setChosen] = useState<Choice>();
   const [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<{ id: string; vote: VoteCitation | null; failed: boolean }>();
   const choices = options.page?.rows.filter((row) => !standardElsewhere || row.id !== STANDARD_QUESTION_ID) ?? [];
-  const fixed = realm && choices.length === 1 ? choices[0] : undefined;
-  const choice = fixed ?? choices.find((row) => row.id === questionId);
+  const fixed = realm && !options.first && !options.page?.next && choices.length === 1 ? choices[0] : undefined;
+  const choiceOnPage = choices.find((row) => row.id === chosen?.id);
+  const choice = fixed ?? choiceOnPage ?? chosen;
   useEffect(() => {
     if (!choice || disabled) return;
     const abort = new AbortController();
@@ -245,8 +226,13 @@ function QuestionSelection({
       ) : (
         <label className="grid gap-1 text-sm">
           {m.home_question_label()}
-          <NativeSelect value={questionId} disabled={disabled} onChange={(event) => setQuestionId(event.target.value)}>
+          <NativeSelect
+            value={chosen?.id ?? ''}
+            disabled={disabled}
+            onChange={(event) => setChosen(choices.find((row) => row.id === event.target.value))}
+          >
             <NativeSelectOption value="">{m.review_rating_choose()}</NativeSelectOption>
+            {chosen && !choiceOnPage ? <NativeSelectOption value={chosen.id}>{chosen.label}</NativeSelectOption> : null}
             {choices.map((row) => (
               <NativeSelectOption key={row.id} value={row.id}>
                 {row.label}
@@ -255,16 +241,7 @@ function QuestionSelection({
           </NativeSelect>
         </label>
       )}
-      {options.page?.next ? (
-        <Button variant="link" type="button" onClick={options.more}>
-          {m.review_rating_more()}
-        </Button>
-      ) : null}
-      {options.failed ? (
-        <Button type="button" variant="link" onClick={options.retry}>
-          {m.thread_review_vote_retry()}
-        </Button>
-      ) : null}
+      {disabled ? null : <ReviewPageControls {...options} label={m.home_question_label()} />}
       {current?.failed ? (
         <p role="alert">{m.thread_review_vote_read_failed()}</p>
       ) : current && !current.vote ? (

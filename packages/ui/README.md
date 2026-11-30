@@ -72,9 +72,10 @@ requested interface locale. No request leaves the application for a lookup, and 
 does not store any account preference or visit. Hosts receive only `{ kind: 'emoji', emoji }`.
 The normal platform emoji font renders the selection.
 
-`@rezics/ui/icon-picker` supplies `IconPicker` and `defineIconCatalogue`. Define a small
-catalogue of installed glyph components with stable, unique IDs, localized labels and optional
-keywords. The picker returns `{ kind: 'icon', id }` from that catalogue. Use the same catalogue's
+`@rezics/ui/icon-picker` supplies `IconPicker` and `defineIconCatalogue`. Define a catalogue of installed glyph
+components with stable, unique IDs, localized labels and optional keywords. Search ranks the complete local catalogue
+and mounts at most 24 options. Each page is replaceable and editing the query returns to the first page.
+The picker returns `{ kind: 'icon', id }` from that catalogue. Use the same catalogue's
 `resolve` at readback to reject unknown IDs; it never interprets an ID as CSS, HTML or a URL.
 Neither picker owns rendering of a stored avatar, document mutation, media, persistence,
 confirmation or authorization. Compose the existing host dialog/sheet and lifecycle for those.

@@ -30,6 +30,11 @@ export const Sparse: Story = {
   parameters: { __id: 'pages-books-catalogue--sparse' },
   render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario="sparse" />,
 };
+export const LargeBookList: Story = {
+  name: 'Book list with 240 results',
+  parameters: { __id: 'pages-books-catalogue--large-book-list' },
+  render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario="large" />,
+};
 export const UnavailableRecovery: Story = {
   parameters: { __id: 'pages-books-catalogue--unavailable-recovery' },
   render: () => (

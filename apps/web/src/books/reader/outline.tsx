@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { BookReader } from './reader-state';
 import type { BookDestination } from './hosted-book-reader';
+import { BOOK_OUTLINE_WINDOW_SIZE } from './outline-state';
 import { sameSelection, type BookContentsAddress, type BookPage, type BookSelection } from './source';
 import { useShellContextNavigationSelection } from '../../shell/contextual-navigation';
 
@@ -16,7 +17,7 @@ type OutlineProps = {
   destination: BookDestination;
   registerRow: (id: string, element: HTMLElement | null) => void;
 };
-type BranchAction = (parent: string | null, action: () => void, keyboard: boolean) => void;
+type BranchAction = (parent: string | null, action: () => void, keyboard: boolean, rowIndex?: number) => void;
 
 /** This content is placed in the existing main navigation by ShellContextNavigation. */
 export function BookOutlineView({ reader, locale, page, selection, destination, registerRow }: OutlineProps) {
@@ -44,10 +45,9 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
   const options = { locale: locale as never };
   const outlineId = useId();
   const regions = useRef(new Map<string | null, HTMLElement>());
-  const intent = useMemo<{ current: { owner: Element | null; parent: string | null; before: number } | null }>(
-    () => ({ current: null }),
-    [reader],
-  );
+  const intent = useMemo<{
+    current: { owner: Element | null; parent: string | null; before: number; start: number; keyboard: boolean } | null;
+  }>(() => ({ current: null }), [reader]);
   useEffect(() => {
     const cancel = () => {
       intent.current = null;
@@ -88,10 +88,15 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
         }
         const active = document.activeElement;
         if (active !== pending.owner && !(active === document.body && !pending.owner?.isConnected)) return;
-        const added = region.querySelectorAll<HTMLElement>(':scope > ol > li[data-occurrence]')[pending.before];
+        const offset = pending.before - branch.visibleStart;
+        const added = region.querySelectorAll<HTMLElement>(':scope > ol > li[data-occurrence]')[offset];
+        intent.current = null;
+        if (!pending.keyboard) {
+          if (branch.visibleStart !== pending.start) added?.scrollIntoView({ block: 'nearest' });
+          return;
+        }
         const target =
           added?.querySelector<HTMLElement>('a, button') ?? region.querySelector<HTMLElement>('[data-branch-result]');
-        intent.current = null;
         target?.focus();
       });
     };
@@ -102,11 +107,16 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
       cancel();
     };
   }, [reader, outline, intent]);
-  const request: BranchAction = (parent, action, keyboard) => {
+  const request: BranchAction = (parent, action, keyboard, rowIndex) => {
     if (!reader.current()) return;
-    intent.current = keyboard
-      ? { owner: document.activeElement, parent, before: outline.branch(parent)?.rows.length ?? 0 }
-      : null;
+    const branch = outline.branch(parent);
+    intent.current = {
+      owner: document.activeElement,
+      parent,
+      before: rowIndex ?? branch?.rows.length ?? 0,
+      start: branch?.visibleStart ?? 0,
+      keyboard,
+    };
     action();
   };
   if (!reader.canShow()) return null;
@@ -188,7 +198,13 @@ const OutlineBranch = memo(function BookOutlineBranchView({
   const busy = branch.state === 'loading';
   const failed = branch.state !== 'ready' && branch.state !== 'idle' && !busy;
   const more = branch.page?.continuation;
-  const retry = failed || more?.state === 'unavailable' || (branch.state === 'idle' && !!branch.attempt);
+  const { visibleStart } = branch;
+  const visibleEnd = visibleStart + BOOK_OUTLINE_WINDOW_SIZE;
+  const cachedNext = visibleEnd < branch.rows.length;
+  const retry =
+    !cachedNext && (failed || more?.state === 'unavailable' || (branch.state === 'idle' && !!branch.attempt));
+  const showWindow = (start: number, keyboard: boolean) =>
+    request(parent, () => outline.showWindow(parent, start), keyboard, start);
   const address = (value: BookContentsAddress): BookContentsAddress => ({ ...value, selection });
   return (
     <div
@@ -197,12 +213,12 @@ const OutlineBranch = memo(function BookOutlineBranchView({
       aria-busy={busy}
       data-branch={parent ?? ''}
     >
-      <ol className="grid min-w-0 divide-y">
-        {branch.rows.map((row, index) => {
+      <ol className="grid min-w-0 divide-y" start={visibleStart + 1}>
+        {branch.rows.slice(visibleStart, visibleEnd).map((row) => {
           const selected = 'chapter' in row && sameSelection(row.chapter.selection, selection);
           const nested = reader.outline.branch(row.occurrenceId);
           const expanded = nested?.expanded ?? false;
-          const childId = `${id}-${index}`;
+          const childId = `${id}-${row.occurrenceId}`;
           return (
             <li key={row.occurrenceId} data-occurrence={row.occurrenceId} className="grid min-w-0 py-1">
               <div className="grid min-w-0 gap-0.5">
@@ -287,26 +303,46 @@ const OutlineBranch = memo(function BookOutlineBranchView({
                   ? m.book_reader_not_found({}, options)
                   : m.book_reader_unavailable({}, options)}
           </p>
-          <Button
-            variant="outline"
-            className={control}
-            data-branch-result
-            onClick={(event) => request(parent, () => reader.retryBranch(parent), event.detail === 0)}
-          >
-            {m.book_reader_retry({}, options)}
-          </Button>
         </div>
-      ) : more?.state === 'more' ? (
-        <Button
-          variant="ghost"
-          className={`${control} justify-self-start`}
-          disabled={busy}
-          data-branch-result
-          onClick={(event) => request(parent, () => reader.moreBranch(parent), event.detail === 0)}
-        >
-          {m.book_reader_more({}, options)}
-        </Button>
-      ) : !busy && branch.page ? (
+      ) : null}
+      {visibleStart > 0 || retry || cachedNext || more?.state === 'more' ? (
+        <div className="flex flex-wrap gap-2">
+          {visibleStart > 0 ? (
+            <Button
+              variant="ghost"
+              className={control}
+              disabled={busy}
+              onClick={(event) => showWindow(visibleStart - BOOK_OUTLINE_WINDOW_SIZE, event.detail === 0)}
+            >
+              {m.book_reader_previous_page({}, options)}
+            </Button>
+          ) : null}
+          {retry ? (
+            <Button
+              variant="outline"
+              className={control}
+              data-branch-result
+              onClick={(event) => request(parent, () => reader.retryBranch(parent), event.detail === 0)}
+            >
+              {m.book_reader_retry({}, options)}
+            </Button>
+          ) : cachedNext || more?.state === 'more' ? (
+            <Button
+              variant="ghost"
+              className={control}
+              disabled={busy}
+              data-branch-result
+              onClick={(event) => {
+                if (cachedNext) showWindow(visibleEnd, event.detail === 0);
+                else request(parent, () => reader.moreBranch(parent), event.detail === 0);
+              }}
+            >
+              {m.book_reader_more({}, options)}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {!retry && !cachedNext && more?.state !== 'more' && !busy && branch.page ? (
         <p
           tabIndex={-1}
           data-branch-result

@@ -18,6 +18,7 @@ import { PUBLIC_RATING_SCALE } from '../../ratings/question-contract';
 import {
   bookReviewMembers,
   mediaReviewMembers,
+  reviewArchiveBooks,
   reviewBooks,
   reviewDate,
   reviewFacts,
@@ -44,7 +45,7 @@ export const collectionReviewIds = {
 export const collectionReviewCursor = 'collection review /+== native frontier : second';
 export const collectionReviewLastCursor = 'collection review /+== sparse frontier : final';
 export const bookReviewCursor = 'book catalogue /+== native frontier : second';
-export type BookListScenario = 'ready' | 'empty' | 'sparse' | 'unavailable';
+export type BookListScenario = 'ready' | 'empty' | 'sparse' | 'unavailable' | 'large';
 let activeBookList: BookListScenario | undefined;
 const failures = new Set<string>();
 
@@ -193,6 +194,7 @@ type SearchInput = {
   filter?: DiscoveryFilterDocument;
   sort?: string;
   cursor?: string;
+  limit?: number;
   scope?: { kind: string; id: string };
   languages?: string[];
   kindPage?: { cursor?: string };
@@ -200,7 +202,8 @@ type SearchInput = {
 };
 type CatalogueHit = Extract<DiscoveryHit, { summary: { kind: 'subject' } }>;
 function searchEntries(input: SearchInput) {
-  let entries = [...reviewBooks, ...reviewLiterary].filter((entry) => matches(entry, input.filter));
+  const large = activeBookList === 'large' ? reviewArchiveBooks : [];
+  let entries = [...reviewBooks, ...reviewLiterary, ...large].filter((entry) => matches(entry, input.filter));
   if (input.text?.trim()) {
     const text = input.text.trim().toLocaleLowerCase();
     entries = entries.filter((entry) =>
@@ -286,29 +289,57 @@ function directoryAnswer(input: SearchInput) {
 }
 const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
-  if (input.representation !== 'discovery-v1') return;
-  if (input.collectionDirectory) return directoryAnswer(input);
+  const discovery = input.representation === 'discovery-v1';
+  if (discovery && input.collectionDirectory) return directoryAnswer(input);
   if (!activeBookList) return;
+  const exactType = input.filter && 'type' in input.filter ? input.filter.type.in[0] : undefined;
+  if (
+    !discovery &&
+    (input.representation !== undefined ||
+      !exactType ||
+      !['schema:Book', 'schema:BookSeries', 'bf:Instance'].includes(exactType))
+  )
+    return;
   if (activeBookList === 'unavailable' && firstFailure(`search:${JSON.stringify(input)}`))
     return { status: 503, code: 'dependency_unavailable' };
-  if (input.cursor && ![bookReviewCursor, collectionReviewLastCursor].includes(input.cursor))
-    return { status: 409, code: 'search_restart_required' };
   const locale = input.languages?.[0] ?? localeOf(request);
   const rows = activeBookList === 'empty' ? [] : searchEntries(input);
-  const split = 6;
-  const selected =
-    activeBookList === 'sparse' && !input.cursor
-      ? rows.slice(0, 1)
-      : input.cursor
-        ? rows.slice(activeBookList === 'sparse' ? 1 : split)
-        : rows.slice(0, split);
+  let selected: ReviewItem[];
+  let next: string | null;
+  if (activeBookList === 'large') {
+    const limit = Math.min(input.limit ?? 20, 20);
+    const frontiers = Array.from(
+      { length: Math.max(0, Math.ceil(rows.length / limit) - 1) },
+      (_, index) => `book archive /+== native frontier : ${index + 2}`,
+    );
+    const frontier = input.cursor ? frontiers.indexOf(input.cursor) : -1;
+    if (input.cursor && frontier === -1) return { status: 409, code: 'search_restart_required' };
+    const start = (frontier + 1) * limit;
+    selected = rows.slice(start, start + limit);
+    next = frontiers[frontier + 1] ?? null;
+  } else {
+    if (input.cursor && ![bookReviewCursor, collectionReviewLastCursor].includes(input.cursor))
+      return { status: 409, code: 'search_restart_required' };
+    const split = activeBookList === 'sparse' ? 1 : 6;
+    selected = input.cursor ? rows.slice(split) : rows.slice(0, split);
+    next = !input.cursor && rows.length > selected.length ? bookReviewCursor : null;
+  }
+  const subject = (entry: ReviewItem) => ({
+    id: entry.id,
+    type: entry.type,
+    summary: reviewSummary(entry, locale),
+    labels: entry.labels,
+    descriptions: entry.description ? { en: entry.description } : {},
+    facts: reviewFacts(entry),
+  });
+  if (!discovery) return { status: 200, subjects: selected.map(subject), next, as_of: reviewDate };
   const page: DiscoveryPage = {
     hits: selected.map((entry) => ({
       key: { owner: 'semantic', kind: entry.type, route: 0, id: entry.id },
       matchEvidence: { state: 'unavailable' },
       summary: { kind: 'subject', value: reviewSummary(entry, locale) },
       labels: entry.labels,
-      descriptions: { en: entry.description },
+      descriptions: entry.description ? { en: entry.description } : {},
       facts: reviewFacts(entry),
       figure: rating(entry),
       listPresentation: definitions.release.types[entry.type].listPresentation as NonNullable<
@@ -323,7 +354,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       })),
       next: null,
     },
-    next: !input.cursor && rows.length > selected.length ? bookReviewCursor : null,
+    next,
     as_of: reviewDate,
   };
   return { status: 200, ...page };

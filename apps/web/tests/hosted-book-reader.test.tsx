@@ -9,6 +9,8 @@ import {
   createIllustrativeHostedBook,
   illustrativeBookCursor,
   illustrativeBookLastCursor,
+  illustrativeChapterCount,
+  illustrativeChapterTitle,
   illustrativeBookIds as ids,
   illustrativePublication,
 } from '../src/books/reader/illustrative-source';
@@ -2182,6 +2184,49 @@ test('branch More appends sparse pages and focuses only within its requester', a
   expect(document.activeElement?.hasAttribute('data-branch-result')).toBe(true);
   expect(document.activeElement).not.toBe(host.querySelector('h1'));
   expect(source.read).toHaveBeenCalledTimes(3);
+});
+
+test('a long branch mounts one window, returns locally, and retains a chapter’s exact cursor', async () => {
+  const book = createIllustrativeHostedBook('long-contents');
+  await book.ready;
+  const source = observed(book.source);
+  await mount(source, book.contents(ids.nested));
+  const branch = () => host.querySelector(`[data-branch="${ids.nested}"]`)!;
+  const rows = () => branch().querySelectorAll(':scope > ol > li[data-occurrence]');
+  const read = (label: string) =>
+    [...branch().querySelectorAll('button')].find((element) => element.textContent === label)!;
+
+  expect(rows()).toHaveLength(20);
+  expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(0));
+  await click(read(m.book_reader_more()));
+  expect(rows()).toHaveLength(20);
+  expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(20));
+  expect(document.activeElement?.textContent).toContain(illustrativeChapterTitle(20));
+
+  await click(read(m.book_reader_previous_page()));
+  expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(0));
+  await click(read(m.book_reader_more()));
+  expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(20));
+  expect(source.read).toHaveBeenCalledTimes(2);
+
+  for (let index = 40; index < illustrativeChapterCount; index += 20) {
+    await click(read(m.book_reader_more()));
+    expect(rows()).toHaveLength(Math.min(20, illustrativeChapterCount - index));
+    expect(rows()[0]?.textContent).toContain(illustrativeChapterTitle(index));
+  }
+  expect(read(m.book_reader_more())).toBeUndefined();
+  const title = illustrativeChapterTitle(illustrativeChapterCount - 1);
+  await click(rows()[2]!.querySelector('button')!);
+  await waitForChapter('The keeper opened the eastern shutters.');
+  await click(button(m.book_reader_contents()));
+  expect(rows()).toHaveLength(3);
+  const current = rows()[2]?.querySelector('[aria-current="location"]');
+  expect(current?.textContent).toContain(title);
+  expect(document.activeElement).toBe(current);
+  expect(source.read.mock.calls.at(-1)?.[0].address).toMatchObject({
+    kind: 'contents',
+    cursor: 'illustrative:long-contents/+page=13',
+  });
 });
 
 test('chapter return rereads the original sparse address and leaves a missing selected row honestly missing', async () => {
