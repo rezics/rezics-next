@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { replaceReadingFragment } from '../shell/reading-history';
 import { ConversationInspection } from './conversation-presentation';
 import { threadLocation } from './thread-href';
 import {
@@ -105,7 +106,7 @@ export function ConversationBranches({
     const view = listRef.current?.ownerDocument.defaultView;
     // replaceState preserves the current opaque cursor and route. Following a page relation
     // does not start a router page read or create an authoring-departure transition.
-    view?.history.replaceState(view.history.state, '', `#${row.anchorId}`);
+    if (view) replaceReadingFragment(view, `#${row.anchorId}`);
   };
   useLayoutEffect(() => {
     if (!ownsVisit() || !visit.focus) return;
@@ -115,7 +116,9 @@ export function ConversationBranches({
     if (!target) return;
     target.scrollIntoView?.({ block: 'start' });
     const origin = visit.focus.element;
-    if (origin?.isConnected && target.contains(origin)) origin.focus({ preventScroll: true });
+    // The ancestry controls and the Post share a row, but the controls sit outside the Post.
+    if (origin?.isConnected && target.closest('[data-conversation-row]')?.contains(origin))
+      origin.focus({ preventScroll: true });
     else target.focus({ preventScroll: true });
   }, [visit.focus, scope]);
   // External fragment navigation also opens a collapsed destination, without creating a

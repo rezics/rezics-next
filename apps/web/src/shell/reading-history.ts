@@ -1,7 +1,11 @@
 import { createBrowserHistory } from '@tanstack/react-router';
 
 type EntryMode = 'push' | 'replace';
-const readingWrites = new WeakMap<History, (mode: EntryMode, state: Record<string, unknown>) => void>();
+type Fragment = `#${string}`;
+const readingWrites = new WeakMap<
+  History,
+  (mode: EntryMode, state: Record<string, unknown>, fragment?: Fragment) => void
+>();
 
 /** A reading can add a Back/Forward entry without starting a route loader for its current address. */
 export function createReadingHistory(browser: Window) {
@@ -17,9 +21,14 @@ export function createReadingHistory(browser: Window) {
         return;
       listener(event);
     });
-  const writeEntry = (mode: EntryMode, state: Record<string, unknown>) => {
+  const writeEntry = (mode: EntryMode, state: Record<string, unknown>, fragment?: Fragment) => {
     writing = mode;
     try {
+      if (fragment !== undefined) {
+        // An in-page fragment preserves the current entry's navigation key and index.
+        browser.history.replaceState(state, '', fragment);
+        return;
+      }
       // The history owner assigns each entry its navigation key and index.
       history[mode](history.location.href, state, { ignoreBlocker: true });
       history.flush();
@@ -41,4 +50,11 @@ export function saveReadingEntry(browser: Window, mode: EntryMode, state: Record
   if (write) return write(mode, state);
   if (mode === 'push') browser.history.pushState(state, '', browser.location.href);
   else browser.history.replaceState(state, '', browser.location.href);
+}
+
+export function replaceReadingFragment(browser: Window, fragment: Fragment) {
+  const state = browser.history.state;
+  const write = readingWrites.get(browser.history);
+  if (write) return write('replace', state, fragment);
+  browser.history.replaceState(state, '', fragment);
 }
