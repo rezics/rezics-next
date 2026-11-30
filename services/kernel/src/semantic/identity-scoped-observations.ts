@@ -1286,6 +1286,7 @@ export function createIdentityScopedObservations(
               identity,
               frontier: row.frontier,
               limit: 1,
+              replayCommittedPage: true,
               allowance: captureAllowance,
               deadline,
             });
@@ -1302,9 +1303,20 @@ export function createIdentityScopedObservations(
             locked.state === 'retiring' ||
             locked.state === 'retired' ||
             locked.registration !== prior.registration ||
-            !same(locked.frontier ?? {}, prior.frontier ?? {})
+            !same(locked.source, prior.source)
           )
             throw unavailable();
+          if (captured.status === 'complete' && locked.scan_complete && locked.capture_id === captured.capture.captureId)
+            return noEffect(false);
+          if (!same(locked.frontier ?? {}, prior.frontier ?? {})) {
+            if (
+              captured.status === 'pending' &&
+              locked.capture_id === captured.frontier.captureId &&
+              same(locked.frontier, captured.frontier)
+            )
+              return noEffect(false);
+            throw unavailable();
+          }
           if (captured.status === 'pending') {
             const originals = [...new Set(captured.rows.flatMap((r) => (r.subjectId ? [r.subjectId] : [])))];
             await query(
@@ -1351,12 +1363,16 @@ export function createIdentityScopedObservations(
             );
           }
           return {
-            value: null,
+            value: true,
             events: [recordIdentityScopeNativeAssociation(tx, nativeAssociation2, key, 'capture')],
           };
         }),
       );
-      return { status: 'pending', progressTransaction: committed.transactionId, work: measured };
+      return {
+        status: 'pending',
+        ...(committed.value ? { progressTransaction: committed.transactionId } : {}),
+        work: measured,
+      };
     }
     const dep = await withReadTransaction(
       pool,

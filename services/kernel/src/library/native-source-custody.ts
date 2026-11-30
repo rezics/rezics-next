@@ -200,6 +200,7 @@ export interface NativeLibrarySourceCustody {
       identity: NativeSourceIdentity;
       frontier: NativeSourceFrontier | null;
       limit: number;
+      replayCommittedPage?: true;
     },
   ): Promise<
     | Unavailable
@@ -757,6 +758,7 @@ function nativeLibrarySourceCustody(
           const result = await transaction(input, work, operationUse!, async (run) => {
             const fences = await bindOwner(run, input.identity, true);
             let state: State;
+            let committedPage: State | undefined;
             if (input.frontier === null) {
               const captureId = crypto.randomUUID();
               await run(startQuery(), {
@@ -780,8 +782,16 @@ function nativeLibrarySourceCustody(
               };
             } else {
               state = await readState(run, input.identity, input.frontier.captureId);
-              if (!sameFrontier(state, input.frontier) || state.complete) throw new Refused('binding');
+              if (state.complete) throw new Refused('binding');
               compareFences(state, fences);
+              if (!sameFrontier(state, input.frontier)) {
+                if (!input.replayCommittedPage || state.version !== input.frontier.version + 1)
+                  throw new Refused('binding');
+                // The native page can commit before the consumer transfers its dependency rows.
+                // Reconstruct the same bounded page from the preceding cursor and current writer fences.
+                committedPage = state;
+                state = { ...state, ...frontier(input.frontier) };
+              }
             }
             let rows: NativeSourceDependency[] = [];
             if (state.driver !== 'done') {
@@ -829,17 +839,20 @@ function nativeLibrarySourceCustody(
                 };
               }
               if (state.driver === 'done') compareOutputCount(state, fences);
-              await run(advanceQuery(), {
-                ...parameters(input.identity),
-                capture_id: state.captureId,
-                driver: state.driver,
-                after: state.after,
-                tie: state.tie,
-                session_id: state.sessionId,
-                scanned: state.scanned,
-              });
               state = { ...state, version: state.version + 1 };
+              if (!committedPage) {
+                await run(advanceQuery(), {
+                  ...parameters(input.identity),
+                  capture_id: state.captureId,
+                  driver: state.driver,
+                  after: state.after,
+                  tie: state.tie,
+                  session_id: state.sessionId,
+                  scanned: state.scanned,
+                });
+              }
             }
+            if (committedPage && !sameFrontier(state, committedPage)) throw new Refused('binding');
             return { status: 'pending' as const, frontier: frontier(state), rows };
           });
           return { ...result, work: work.receipt() };
