@@ -107,7 +107,6 @@ export type Launcher = LauncherApi & {
   previewCatalogInstall(ref: ReleaseRef, instanceId?: string, signal?: AbortSignal): Promise<CatalogInstallPreview>;
   installReviewedCatalogPackage(ref: ReleaseRef, review: CatalogInstallReview, instanceId?: string): Promise<void>;
   reviewOpenSourceRelease(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview>;
-  installOpenSourceRelease(review: ReleaseRef & { revision: string }, signal?: AbortSignal): Promise<Instance>;
   repairOpenSourceGame(instanceId: string, signal?: AbortSignal): Promise<Instance>;
   listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
   repairOverlayExtension(id: string, revision: string, signal?: AbortSignal): Promise<void>;
@@ -1503,13 +1502,14 @@ export function createLauncher(options: LauncherOptions): Launcher {
       ),
     listPackages: (kind, q, cursor) => packages.catalog.list(kind, q, cursor),
     listReleases: (id, cursor) => packages.catalog.releases(id, cursor),
+    readInstalledOpenSourceRelease: (id, cursor) => openSource.readInstalledRelease(id, cursor),
     reviewOpenSourceRelease: (ref, signal?: AbortSignal) => openSource.review(ref, signal),
     async openOpenSourceCommit(ref) {
       const { release } = await openSource.confirm(ref);
       const { repository, commit } = release.provenance;
       await options.openExternal(`${repository}/commit/${commit}`);
     },
-    installOpenSourceRelease: (review, signal?: AbortSignal) => openSource.install(review, signal),
+    installOpenSourceRelease: (review, control) => openSource.install(review, control),
     repairOpenSourceGame(id, signal?: AbortSignal) {
       return locks.run(instanceLock(id), async () => {
         closed(id);
