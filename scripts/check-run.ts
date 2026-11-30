@@ -118,6 +118,7 @@ import {
   listCheckRunInvocationIds,
   releaseCheckRunSnapshot,
   retireHistoricalCheckRunSnapshot,
+  verifyHistoricalSnapshotRetirement,
   registerCheckRunInvocation,
   setCheckRunUnknown,
   checkRunPreparationIntentFile,
@@ -1055,9 +1056,11 @@ function sameCommitDiff(
   sourceRange: [base: string, tip: string],
   replayRange: [base: string, tip: string],
   sourceReplay = false,
+  paths: string[] = [],
 ): boolean {
   // Raw records bind every old/new mode, object and path, including deletions. Compare the full NUL stream.
   const args = [
+    '--literal-pathspecs',
     'diff-tree',
     '--no-commit-id',
     '--no-abbrev',
@@ -1068,8 +1071,8 @@ function sameCommitDiff(
     '-z',
   ];
   const environment = sourceReplay ? sourceReplayGitEnv : undefined;
-  const source = gitResult(workspace, [...args, ...sourceRange], environment);
-  const replay = gitResult(workspace, [...args, ...replayRange], environment);
+  const source = gitResult(workspace, [...args, ...sourceRange, '--', ...paths], environment);
+  const replay = gitResult(workspace, [...args, ...replayRange, '--', ...paths], environment);
   return (
     source.exitCode === 0 &&
     replay.exitCode === 0 &&
@@ -1413,6 +1416,160 @@ async function assertPublishedSnapshot(
     throw new CheckRunUnavailable('check-run: frozen snapshot is not exact source retained in origin/dev history');
 }
 
+const historicalOpenApi = 'contracts/openapi.json';
+
+async function assertUnproducedReturnSnapshot(
+  record: CheckRunInvocationRecord,
+  decision: CheckRunHistoricalSnapshotRetirement,
+): Promise<void> {
+  const proof = decision.unproducedReturns!;
+  const snapshot = record.snapshot!;
+  const { workspace } = snapshot;
+  const { sourceRevision, indexTree, sourceSha256 } = record.binding;
+  const declarations = record.returns.filter((path) => path !== KERNEL_CLIENT_OUTPUT.transport);
+  if (
+    !hasOutputTreeReturn(record.returns) ||
+    !declarations.includes(historicalOpenApi) ||
+    declarations.some(
+      (path) => path !== historicalOpenApi && !/^services\/kernel\/db\/[a-z-]+\/schema\.sql$/.test(path),
+    )
+  )
+    throw new CheckRunUnavailable('check-run: unproduced return proof requires the known Kernel contract output paths');
+
+  const original = callerReturnState(
+    { scratch: snapshot.scratch, sourceHash: sourceSha256 },
+    record.candidateWorkspace!,
+    record.returns,
+    decision.physical.run,
+    proof.callerState,
+  );
+  const retained = captureArtifactPublicationState(workspace, record.returns);
+  if (
+    original.some((entry, index) =>
+      entry.path === KERNEL_CLIENT_OUTPUT.transport
+        ? entry.source || entry.fingerprint !== null || entry.content !== null || retained[index]?.content !== null
+        : !entry.source ||
+          entry.fingerprint === null ||
+          entry.content === null ||
+          retained[index]?.content !== (entry.path === KERNEL_CLIENT_OUTPUT.root ? entry.content : null),
+    ) ||
+    readdirSync(snapshot.scratch).some((path) => path !== 'workspace' && path !== 'caller-return-state.json') ||
+    outputTreeInputExclusions(record.returns).some((path) => existsSync(safeOutputTreePath(workspace, path)))
+  )
+    throw new CheckRunUnavailable('check-run: declared returns were produced or original input custody differs');
+
+  const dev = ['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
+  const published = git(workspace, dev, sourceReplayGitEnv);
+  const history = (base: string, tip: string) =>
+    gitResult(workspace, ['merge-base', '--is-ancestor', base, tip], sourceReplayGitEnv).exitCode === 0;
+  const source = decision.sourceCoverage.commit;
+  const sourceParent = singleParent(workspace, source, sourceReplayGitEnv);
+  const base = git(workspace, ['merge-base', '--all', sourceRevision, published], sourceReplayGitEnv);
+  if (
+    !gitObjectId.test(base) ||
+    base === sourceRevision ||
+    !sourceParent ||
+    !history(base, sourceParent) ||
+    git(workspace, ['rev-parse', '--verify', `${proof.generatedCommit}^{commit}`], sourceReplayGitEnv) !==
+      proof.generatedCommit ||
+    !history(source, proof.generatedCommit) ||
+    !history(proof.generatedCommit, published)
+  )
+    throw new CheckRunUnavailable('check-run: authored and generated coverage must precede pinned published dev');
+  const paths = changedSourcePaths(workspace, base, sourceRevision);
+  const locales = paths.filter((path) => webLocaleCatalogue.test(path));
+  const nonLocales = paths.filter((path) => !webLocaleCatalogue.test(path));
+  if (paths.length === 0 || paths.length > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
+    throw new CheckRunUnavailable('check-run: authored return source path bound exceeded');
+  for (let revision = sourceRevision, count = 0; revision !== base; count++) {
+    const parent = singleParent(workspace, revision, sourceReplayGitEnv);
+    if (
+      !parent ||
+      count === CHECK_RUN_SOURCE_REPLAY_MAX_COMMITS ||
+      changedSourcePaths(workspace, parent, revision).some((path) => !paths.includes(path))
+    )
+      throw new CheckRunUnavailable('check-run: reviewed coverage omits part of the authored source history');
+    revision = parent;
+  }
+
+  const successor = proof.sourceSuccessor;
+  if (successor) {
+    const predecessor = singleParent(workspace, successor, sourceReplayGitEnv);
+    const predecessorBase = predecessor && singleParent(workspace, predecessor, sourceReplayGitEnv);
+    if (
+      !predecessor ||
+      !predecessorBase ||
+      singleParent(workspace, sourceRevision, sourceReplayGitEnv) !== base ||
+      !history(predecessorBase, published) ||
+      !sameCommitDiff(workspace, [base, sourceRevision], [predecessorBase, predecessor], true) ||
+      changedSourcePaths(workspace, predecessor, successor).some((path) => !nonLocales.includes(path))
+    )
+      throw new CheckRunUnavailable(
+        'check-run: selected source successor does not preserve the original authored paths',
+      );
+  }
+  const changedLocales = locales.filter((path) => !hasPublishedStagedPaths(workspace, sourceRevision, source, [path]));
+  if (
+    !hasPublishedStagedPaths(workspace, successor ?? sourceRevision, source, nonLocales) ||
+    (changedLocales.length > 0 &&
+      !sameCommitDiff(workspace, [base, sourceRevision], [sourceParent, source], true, changedLocales))
+  )
+    throw new CheckRunUnavailable('check-run: authored source differs from the reviewed published paths');
+
+  const generated = changedSourcePaths(workspace, source, proof.generatedCommit);
+  const files = gitResult(
+    workspace,
+    [...sourceReplayTree, proof.generatedCommit, '--', ...declarations],
+    sourceReplayGitEnv,
+  );
+  if (
+    !generated.includes(historicalOpenApi) ||
+    !generated.some((path) => path.startsWith(`${KERNEL_CLIENT_OUTPUT.root}/`)) ||
+    files.exitCode !== 0 ||
+    files.stdout.toString('utf8').split('\0').filter(Boolean).length !== declarations.length
+  )
+    throw new CheckRunUnavailable('check-run: published generated coverage is missing its separately reviewed outputs');
+
+  const assertFrozenIndex = () => {
+    const working = frozenWorkingSourcePaths(workspace, indexTree).filter((path) => !declarations.includes(path));
+    if (working.length > 0 && !statCandidatesMatchIndex(workspace, working))
+      throw new CheckRunUnavailable('check-run: frozen workspace has changes outside its declared absent outputs');
+  };
+  if (git(workspace, ['rev-parse', `${sourceRevision}^{tree}`], sourceReplayGitEnv) !== indexTree)
+    throw new CheckRunUnavailable('check-run: retired return source has a noncommitted registered index');
+  if ((await inputFingerprint(workspace, workspaceFiles(workspace), record.returns)) !== sourceSha256)
+    throw new CheckRunUnavailable(
+      'check-run: frozen return source fingerprint differs from its declaration-bound record',
+    );
+  assertFrozenIndex();
+  if (git(workspace, dev, sourceReplayGitEnv) !== published)
+    throw new CheckRunUnavailable('check-run: origin/dev changed during the unproduced return proof');
+}
+
+async function assertHistoricalSnapshotSource(
+  record: CheckRunInvocationRecord,
+  decision: CheckRunHistoricalSnapshotRetirement,
+) {
+  const snapshot = record.snapshot!;
+  const options = { allowMissingCandidate: decision.unproducedReturns !== undefined };
+  assertExactSnapshotWorktree(record, options);
+  if (decision.unproducedReturns) await assertUnproducedReturnSnapshot(record, decision);
+  else await assertPublishedSnapshot(record, decision.sourceCoverage);
+  assertExactSnapshotWorktree(record, options);
+  if (!decision.unpublishedGit && hasCheckGitPublicationJournals(snapshot.workspace))
+    throw new CheckRunUnavailable('check-run: frozen workspace still owns Git publication journals');
+}
+
+/** Verify the same retirement predicates without writing invocation state or removing a snapshot. */
+export async function verifyRegisteredHistoricalCheckRunSnapshot(
+  decision: CheckRunHistoricalSnapshotRetirement,
+  stateOptions: CheckRunStateOptions & { uploadTranscript?: Buffer; cancelledRunTranscript?: Buffer } = {},
+): Promise<void> {
+  const record = await getCheckRunStatus(decision.invocationId, stateOptions);
+  const approved = verifyHistoricalSnapshotRetirement(record, decision, stateOptions);
+  await assertHistoricalSnapshotSource(record, approved);
+}
+
 /** Apply one externally reviewed historical retirement through the original invocation fence. */
 export async function retireRegisteredHistoricalCheckRunSnapshot(
   decision: CheckRunHistoricalSnapshotRetirement,
@@ -1428,11 +1585,7 @@ export async function retireRegisteredHistoricalCheckRunSnapshot(
           throw new CheckRunUnavailable('check-run: retired snapshot still has a Git worktree registration');
         return;
       }
-      assertExactSnapshotWorktree(record);
-      await assertPublishedSnapshot(record, approved.sourceCoverage);
-      assertExactSnapshotWorktree(record);
-      if (!approved.unpublishedGit && hasCheckGitPublicationJournals(snapshot.workspace))
-        throw new CheckRunUnavailable('check-run: frozen workspace still owns Git publication journals');
+      await assertHistoricalSnapshotSource(record, approved);
       if (approved.unpublishedGit)
         await abandonUnpublishedCheckGit(
           snapshot.workspace,
@@ -1712,17 +1865,19 @@ function callerReturnState(
   root: string,
   declarations: readonly string[],
   physicalRunId: string,
+  unpublishedState?: string,
 ): ArtifactPublicationState[] {
   if (!declarations.length) return [];
-  const value = JSON.parse(
-    readOutputTreeFile(snapshot.scratch, 'caller-return-state.json', 64 * 1024).toString('utf8'),
-  );
+  const bytes = readOutputTreeFile(snapshot.scratch, 'caller-return-state.json', 64 * 1024);
+  const value = JSON.parse(bytes.toString('utf8'));
   const paths = hasOutputTreeReturn(declarations)
     ? [...new Set([...declarations, KERNEL_CLIENT_OUTPUT.root])]
     : [...declarations];
   const outputs = value.published?.physicalRunId === physicalRunId ? value.published.outputs : value.outputs;
   if (
     value.version !== 1 ||
+    (unpublishedState !== undefined &&
+      (!bytes.equals(Buffer.from(unpublishedState)) || value.published !== undefined)) ||
     value.root !== root ||
     value.sourceHash !== snapshot.sourceHash ||
     JSON.stringify(value.declarations) !== JSON.stringify(declarations) ||

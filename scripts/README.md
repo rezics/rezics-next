@@ -470,6 +470,18 @@ single-parent replay with byte-identical raw Git changes. The replay and the ori
 of the pinned `origin/dev` commit.
 Snapshot retirement preserves the original unknown result and local SSH identity.
 
+The same upload retirement operation can verify unproduced Kernel contract returns. Use `sourceCoverage.kind`
+`reviewed-return-source` with the published authored revision and describe the review in `evidence`. Add
+`unproducedReturns` containing the exact `caller-return-state.json` text as `callerState`, its `callerStateSha256`,
+and the published `generatedCommit` covering the Client and OpenAPI outputs. Any declared Kernel schema must also
+exist at that generated revision. Use `sourceSuccessor` only when an exact replay of the original authored commit
+has a one-commit follow-up confined to its existing non-locale paths. The published authored tree must match those
+final bytes, and Web locale changes must match their published blobs or complete keyed transitions.
+
+The frozen worktree must contain only the original inputs, with declared outputs absent and the prior Client inputs
+matching the caller receipt. A legacy slot diagnostic without an invocation ID needs the exact executor transcript
+and frozen source binding. The pinned retirement retains the original declarations, outcome and caller receipt.
+
 For a cancelled check whose command started but returned no native result, use
 `bun scripts/check-run-settlement.ts retire-interrupted-run-snapshot --decision <absolute-private-json> --transcript <absolute-private-file>`.
 The original executor must have exit 75 or exit 130 with a recorded SIGINT and a verified absent original

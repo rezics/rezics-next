@@ -23,7 +23,10 @@ import {
   reconcileCheckRunPreparationIntent,
   reconcileRegisteredCheckRun,
   reconcileCheckRunPhysicalCleanup,
+  retireRegisteredHistoricalCheckRunSnapshot,
+  verifyRegisteredHistoricalCheckRunSnapshot,
 } from './check-run.ts';
+import { KERNEL_CLIENT_OUTPUT } from './check-output-tree.ts';
 import {
   acceptCheckRunFinalSettlement,
   acceptCheckRunPhysicalCleanup,
@@ -1919,6 +1922,93 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   });
   expect(retire(decision).status).toBe(0);
 }
+
+test('historical transport retirement preserves declarations and the proof of unproduced returns', async () => {
+  const root = fixtureRoot();
+  const { candidate } = gitCandidate(root);
+  const options = { stateDirectory: privateDirectory(root, 'state') };
+  const openApi = 'contracts/openapi.json';
+  const declaration = `${KERNEL_CLIENT_OUTPUT.root}/example.d.ts`;
+  const returns = [KERNEL_CLIENT_OUTPUT.transport, openApi];
+  mkdirSync(join(candidate, 'contracts'), { recursive: true });
+  mkdirSync(join(candidate, KERNEL_CLIENT_OUTPUT.root), { recursive: true });
+  writeFileSync(join(candidate, openApi), '{}\n');
+  writeFileSync(join(candidate, declaration), 'export type Prior = string;\n');
+  git(candidate, ['add', '--all']);
+  git(candidate, ['commit', '-m', 'retain prior generated outputs']);
+  const base = git(candidate, ['rev-parse', 'HEAD']);
+  writeFileSync(join(candidate, 'source.txt'), 'authored native source\n');
+  git(candidate, ['commit', '-am', 'prepare authored source']);
+  const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
+  const frozen = await prepareCandidateSnapshot(candidate, sourceRevision, undefined, returns);
+  const snapshot = { ...frozen, sourceSha256: frozen.sourceHash };
+  const callerState = readFileSync(join(frozen.scratch, 'caller-return-state.json'), 'utf8');
+
+  const published = join(root, 'published');
+  git(candidate, ['worktree', 'add', '-b', 'published', published, base]);
+  git(published, ['commit', '--allow-empty', '-m', 'independent published base']);
+  git(published, ['cherry-pick', sourceRevision]);
+  const commit = git(published, ['rev-parse', 'HEAD']);
+  writeFileSync(join(published, openApi), '{"paths":{}}\n');
+  writeFileSync(join(published, declaration), 'export type Current = string;\n');
+  git(published, ['commit', '-am', 'publish authoritative generated closure']);
+  const generatedCommit = git(published, ['rev-parse', 'HEAD']);
+  git(published, ['update-ref', 'refs/remotes/origin/dev', generatedCommit]);
+
+  const { invocationId, nonce } = await registerCheckRunInvocation(
+    {
+      ...binding(),
+      sourceRevision,
+      indexTree: frozen.indexTree,
+      sourceSha256: frozen.sourceHash,
+      returnsSha256: digest(JSON.stringify(returns)),
+    },
+    { ...options, candidateWorkspace: candidate, snapshot, returns },
+  );
+  const physical = { host: 'a', run: 'original-run-1' };
+  await markCheckRunQueued(invocationId, nonce, options);
+  await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
+  const failure = 'remote-check: connection to a failed during base lookup before a result';
+  const record = await setCheckRunUnknown(invocationId, nonce, failure, options);
+  const observed = reconcileCheckRunPhysicalCleanup(physical, record, precommandCleanup(), 'unknown');
+  if (observed.disposition !== 'physical-cleanup') throw new Error('expected exact physical cleanup');
+  await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
+  const transcript = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
+  const decision: CheckRunHistoricalSnapshotRetirement = {
+    schema: 1,
+    invocationId,
+    nonce,
+    physical,
+    bindingSha256: checkRunBindingHash(record.binding),
+    sourceSha256: frozen.sourceHash,
+    executor: { threadId: randomUUID(), turnId: randomUUID(), itemId: `exec-${randomUUID()}`, exitCode: 75 },
+    sourceCoverage: {
+      kind: 'reviewed-return-source',
+      commit,
+      evidence: 'Authored paths and generated coverage reviewed.',
+    },
+    uploadTranscriptSha256: digest(transcript),
+    unproducedReturns: { callerStateSha256: digest(callerState), callerState, generatedCommit },
+  };
+  const evidence = { ...options, uploadTranscript: Buffer.from(transcript) };
+  const verify = () => verifyRegisteredHistoricalCheckRunSnapshot(decision, evidence);
+  writeFileSync(join(frozen.workspace, openApi), '{"unexpected":true}\n');
+  await expect(verify()).rejects.toThrow('declared returns were produced');
+  unlinkSync(join(frozen.workspace, openApi));
+  await verify();
+  expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();
+  const retired = await retireRegisteredHistoricalCheckRunSnapshot(decision, evidence);
+  expect(existsSync(frozen.workspace)).toBe(false);
+  expect(retired).toMatchObject({
+    phase: 'unknown',
+    snapshotCustody: 'removed',
+    failure,
+    returns,
+    native: null,
+    final: null,
+    historicalSnapshotRetirement: decision,
+  });
+});
 
 test.each(['gone-or-replaced', 'unknown'] as const)(
   'pre-PID slot-take failure retains verified physical cleanup separately from native outcome (original transport: %s)',

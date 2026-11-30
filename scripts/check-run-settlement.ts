@@ -283,10 +283,20 @@ export type CheckRunHistoricalSnapshotRetirement = {
   sourceSha256: string;
   executor: { threadId: string; turnId: string; itemId: string; exitCode: 75 | 129 | 130 | 143 };
   sourceCoverage:
-    | { kind: 'exact-history' | 'exact-cherry-pick' | 'reviewed-staged'; commit: string; evidence: string }
+    | {
+        kind: 'exact-history' | 'exact-cherry-pick' | 'reviewed-staged' | 'reviewed-return-source';
+        commit: string;
+        evidence: string;
+      }
     | { kind: 'reviewed-working'; commit: string; evidence: string; working: { commit: string; paths: string[] }[] };
   uploadTranscriptSha256?: string;
   cancelledRunTranscriptSha256?: string;
+  unproducedReturns?: {
+    callerStateSha256: string;
+    callerState: string;
+    generatedCommit: string;
+    sourceSuccessor?: string;
+  };
   unpublishedGit?: { ref: string; commit: string };
 };
 
@@ -517,7 +527,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
   const item = closedObjectWithOptional(
     value,
     ['schema', 'invocationId', 'nonce', 'physical', 'bindingSha256', 'sourceSha256', 'executor', 'sourceCoverage'],
-    ['unpublishedGit', 'uploadTranscriptSha256', 'cancelledRunTranscriptSha256'],
+    ['unpublishedGit', 'uploadTranscriptSha256', 'cancelledRunTranscriptSha256', 'unproducedReturns'],
     'historical snapshot retirement',
   );
   const executor = closedObject(item.executor, ['threadId', 'turnId', 'itemId', 'exitCode'], 'executor observation');
@@ -538,6 +548,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     item.cancelledRunTranscriptSha256 === undefined
       ? undefined
       : boundedHash(item.cancelledRunTranscriptSha256, 'historical cancelled run transcript hash');
+  const hasUnproducedReturns = item.unproducedReturns !== undefined;
   if (
     item.schema !== 1 ||
     typeof item.invocationId !== 'string' ||
@@ -550,6 +561,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     !itemId.startsWith('exec-') ||
     !UUID.test(itemId.slice(5)) ||
     (uploadTranscriptSha256 !== undefined && cancelledRunTranscriptSha256 !== undefined) ||
+    hasUnproducedReturns !== (kind === 'reviewed-return-source') ||
     (kind !== 'reviewed-working' && source.working !== undefined) ||
     (cancelledRunTranscriptSha256
       ? !(
@@ -557,7 +569,8 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
           (exitCode === 143 && kind === 'reviewed-working')
         )
       : uploadTranscriptSha256
-        ? exitCode !== REMOTE_TRANSPORT_FAILURE || (kind !== 'exact-history' && kind !== 'exact-cherry-pick')
+        ? exitCode !== REMOTE_TRANSPORT_FAILURE ||
+          (kind !== 'exact-history' && kind !== 'exact-cherry-pick' && kind !== 'reviewed-return-source')
         : (exitCode !== 129 && exitCode !== 130 && exitCode !== 143) ||
           (kind !== 'exact-history' && kind !== 'reviewed-staged')) ||
     typeof commit !== 'string' ||
@@ -565,6 +578,36 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     !evidence.trim()
   )
     throw new Error('check-run-settlement: invalid historical snapshot retirement');
+  let unproducedReturns: CheckRunHistoricalSnapshotRetirement['unproducedReturns'];
+  if (hasUnproducedReturns) {
+    const returns = closedObjectWithOptional(
+      item.unproducedReturns,
+      ['callerStateSha256', 'callerState', 'generatedCommit'],
+      ['sourceSuccessor'],
+      'historical unproduced returns',
+    );
+    const { generatedCommit, sourceSuccessor } = returns;
+    const callerState = boundedText(
+      returns.callerState,
+      'original caller return state',
+      CHECK_RUN_SETTLEMENT_MAX_BYTES,
+    );
+    const callerStateSha256 = boundedHash(returns.callerStateSha256, 'historical caller return state hash');
+    if (
+      !uploadTranscriptSha256 ||
+      createHash('sha256').update(callerState).digest('hex') !== callerStateSha256 ||
+      typeof generatedCommit !== 'string' ||
+      !REVISION.test(generatedCommit) ||
+      (sourceSuccessor !== undefined && (typeof sourceSuccessor !== 'string' || !REVISION.test(sourceSuccessor)))
+    )
+      throw new Error('check-run-settlement: invalid historical unproduced returns');
+    unproducedReturns = {
+      callerStateSha256,
+      callerState,
+      generatedCommit,
+      ...(sourceSuccessor === undefined ? {} : { sourceSuccessor }),
+    };
+  }
   let sourceCoverage: CheckRunHistoricalSnapshotRetirement['sourceCoverage'];
   if (kind === 'reviewed-working') {
     if (!Array.isArray(source.working) || source.working.length > 16)
@@ -610,6 +653,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     sourceCoverage,
     ...(uploadTranscriptSha256 ? { uploadTranscriptSha256 } : {}),
     ...(cancelledRunTranscriptSha256 ? { cancelledRunTranscriptSha256 } : {}),
+    ...(unproducedReturns ? { unproducedReturns } : {}),
     ...(unpublishedGit ? { unpublishedGit } : {}),
   };
 }
@@ -3216,6 +3260,71 @@ export async function discardCheckRunFailedSnapshot(
   });
 }
 
+type HistoricalTransportEvidence = { uploadTranscript?: Buffer; cancelledRunTranscript?: Buffer };
+
+/** Check the original invocation and transcript without changing the record. */
+export function verifyHistoricalSnapshotRetirement(
+  record: CheckRunInvocationRecord,
+  value: CheckRunHistoricalSnapshotRetirement,
+  options: HistoricalTransportEvidence = {},
+): CheckRunHistoricalSnapshotRetirement {
+  const decision = validateHistoricalSnapshotRetirement(value);
+  const prior = record.historicalSnapshotRetirement;
+  if (
+    record.invocationId !== decision.invocationId ||
+    record.nonce !== decision.nonce ||
+    record.physical?.host !== decision.physical.host ||
+    record.physical?.run !== decision.physical.run ||
+    checkRunBindingHash(record.binding) !== decision.bindingSha256 ||
+    record.binding.sourceSha256 !== decision.sourceSha256 ||
+    record.snapshot?.sourceSha256 !== decision.sourceSha256 ||
+    (prior && jsonSha256(prior) !== jsonSha256(decision))
+  )
+    throw new Error('check-run-settlement: historical retirement differs from the exact invocation or prior decision');
+  const upload = decision.uploadTranscriptSha256 !== undefined;
+  if (upload && !historicalPreCommandTransportFailureMatches(record, decision, options.uploadTranscript))
+    throw new Error(
+      'check-run-settlement: historical upload retirement needs the original pre-command transport transcript',
+    );
+  const cancelledRun = decision.cancelledRunTranscriptSha256 !== undefined;
+  if (cancelledRun && !historicalCancelledRunMatches(record, decision, options.cancelledRunTranscript))
+    throw new Error('check-run-settlement: historical cancellation needs the original command-start transcript');
+  if (prior && record.snapshotCustody === 'removed') return decision;
+  const cancellation = record.cancellation;
+  const cleanup = record.physicalCleanup;
+  const cleanupMatches = cancelledRun
+    ? cancellation.requested &&
+      cancellation.signal !== null &&
+      record.transportChild &&
+      cleanup?.transportChildReaped &&
+      (decision.executor.exitCode === REMOTE_TRANSPORT_FAILURE ||
+        (decision.executor.exitCode === 128 + cancellation.signal && cleanup.transportIdentity === 'gone-or-replaced'))
+    : !record.transportChild &&
+      (upload
+        ? !cancellation.requested && cancellation.signal === null
+        : cancellation.requested &&
+          cancellation.signal !== null &&
+          decision.executor.exitCode === 128 + cancellation.signal);
+  if (
+    record.phase !== 'unknown' ||
+    (record.snapshotCustody !== 'owned' && !(decision.unproducedReturns && record.snapshotCustody === null)) ||
+    !record.candidateWorkspace ||
+    !cleanupMatches ||
+    !cleanup?.reconciliationTransportChildReaped ||
+    record.cancelledBeforeCommand ||
+    record.native ||
+    record.final ||
+    record.finalCustody ||
+    record.failure === null ||
+    Boolean(record.returns.length) !== Boolean(decision.unproducedReturns) ||
+    record.binding.returnsSha256 !== jsonSha256(record.returns)
+  )
+    throw new Error(
+      'check-run-settlement: historical retirement needs the original artifact-free interruption and verified cleanup',
+    );
+  return decision;
+}
+
 /** Retire reviewed local source without accepting a native result or revising physical cleanup. */
 export async function retireHistoricalCheckRunSnapshot(
   value: CheckRunHistoricalSnapshotRetirement,
@@ -3224,66 +3333,12 @@ export async function retireHistoricalCheckRunSnapshot(
     approved: CheckRunHistoricalSnapshotRetirement,
     pin: () => Promise<void>,
   ) => Promise<void>,
-  options: CheckRunStateOptions & { uploadTranscript?: Buffer; cancelledRunTranscript?: Buffer } = {},
+  options: CheckRunStateOptions & HistoricalTransportEvidence = {},
 ): Promise<CheckRunInvocationRecord> {
   const decision = validateHistoricalSnapshotRetirement(value);
   return mutateRecord(decision.invocationId, options, async (directory, record) => {
-    const prior = record.historicalSnapshotRetirement;
-    if (
-      record.invocationId !== decision.invocationId ||
-      record.nonce !== decision.nonce ||
-      record.physical?.host !== decision.physical.host ||
-      record.physical?.run !== decision.physical.run ||
-      checkRunBindingHash(record.binding) !== decision.bindingSha256 ||
-      record.binding.sourceSha256 !== decision.sourceSha256 ||
-      record.snapshot?.sourceSha256 !== decision.sourceSha256 ||
-      (prior && jsonSha256(prior) !== jsonSha256(decision))
-    )
-      throw new Error(
-        'check-run-settlement: historical retirement differs from the exact invocation or prior decision',
-      );
-    const upload = decision.uploadTranscriptSha256 !== undefined;
-    if (upload && !historicalPreCommandTransportFailureMatches(record, decision, options.uploadTranscript))
-      throw new Error(
-        'check-run-settlement: historical upload retirement needs the original pre-command transport transcript',
-      );
-    const cancelledRun = decision.cancelledRunTranscriptSha256 !== undefined;
-    if (cancelledRun && !historicalCancelledRunMatches(record, decision, options.cancelledRunTranscript))
-      throw new Error('check-run-settlement: historical cancellation needs the original command-start transcript');
-    if (prior && record.snapshotCustody === 'removed') return record;
-    const cancellation = record.cancellation;
-    const cleanup = record.physicalCleanup;
-    const cleanupMatches = cancelledRun
-      ? cancellation.requested &&
-        cancellation.signal !== null &&
-        record.transportChild &&
-        cleanup?.transportChildReaped &&
-        (decision.executor.exitCode === REMOTE_TRANSPORT_FAILURE ||
-          (decision.executor.exitCode === 128 + cancellation.signal &&
-            cleanup.transportIdentity === 'gone-or-replaced'))
-      : !record.transportChild &&
-        (upload
-          ? !cancellation.requested && cancellation.signal === null
-          : cancellation.requested &&
-            cancellation.signal !== null &&
-            decision.executor.exitCode === 128 + cancellation.signal);
-    if (
-      record.phase !== 'unknown' ||
-      record.snapshotCustody !== 'owned' ||
-      !record.candidateWorkspace ||
-      !cleanupMatches ||
-      !cleanup?.reconciliationTransportChildReaped ||
-      record.cancelledBeforeCommand ||
-      record.native ||
-      record.final ||
-      record.finalCustody ||
-      record.failure === null ||
-      record.returns.length ||
-      record.binding.returnsSha256 !== jsonSha256([])
-    )
-      throw new Error(
-        'check-run-settlement: historical retirement needs the original artifact-free interruption and verified cleanup',
-      );
+    verifyHistoricalSnapshotRetirement(record, decision, options);
+    if (record.historicalSnapshotRetirement && record.snapshotCustody === 'removed') return record;
     await remove(record, decision, async () => {
       if (!record.historicalSnapshotRetirement)
         record = await updateRecord(directory, record, { historicalSnapshotRetirement: decision });
@@ -3295,7 +3350,11 @@ export async function retireHistoricalCheckRunSnapshot(
   });
 }
 
-function historicalSlotTakeTimeoutMatches(failure: string, decision: CheckRunHistoricalSnapshotRetirement): boolean {
+function historicalSlotTakeTimeoutMatches(
+  failure: string,
+  decision: CheckRunHistoricalSnapshotRetirement,
+  legacyInvocation: boolean,
+): boolean {
   const { host, run } = decision.physical;
   const prefix = `remote-check: connection to ${host} failed during slot take before a result; `;
   if (!failure.startsWith(prefix)) return false;
@@ -3320,7 +3379,7 @@ function historicalSlotTakeTimeoutMatches(failure: string, decision: CheckRunHis
     );
     return (
       diagnostic.kind === 'progress-timeout' &&
-      diagnostic.invocation === decision.invocationId &&
+      (diagnostic.invocation === decision.invocationId || (legacyInvocation && diagnostic.invocation === null)) &&
       diagnostic.physicalRun === null &&
       diagnostic.run === run &&
       diagnostic.connection === host &&
@@ -3353,7 +3412,13 @@ function historicalPreCommandTransportFailureMatches(
   const baseLookup =
     record.failure ===
     `remote-check: connection to ${decision.physical.host} failed during base lookup before a result`;
-  const slotTake = historicalSlotTakeTimeoutMatches(record.failure, decision);
+  const slotTake = historicalSlotTakeTimeoutMatches(
+    record.failure,
+    decision,
+    decision.unproducedReturns !== undefined &&
+      (record.snapshotCustody === null ||
+        (record.snapshotCustody === 'removed' && record.historicalSnapshotRetirement !== undefined)),
+  );
   if (!baseLookup && !slotTake && reaped?.[1] !== decision.physical.host) return false;
   if (createHash('sha256').update(transcript).digest('hex') !== decision.uploadTranscriptSha256) return false;
   const output = transcript.toString('utf8').split(/\r\n|\r|\n/);
