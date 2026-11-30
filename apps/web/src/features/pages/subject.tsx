@@ -111,6 +111,7 @@ import { mangaReaderAddress } from '../catalogue/manga-reader/navigation';
 import type { WorkFranchiseReadingProps, WorkFranchiseSelection } from './showcase-work';
 import { WorkFranchiseOverview } from './showcase-work/overview';
 import { LiteraryOverviewDestinations, LiteraryOverviewGaps } from '../catalogue/page-render-binding';
+import { editionTranslatorScope } from '../catalogue/credit-inspection/edition-translator';
 import { literaryWindows } from '../catalogue/page-data-binding';
 import {
   BookOverviewContext,
@@ -816,6 +817,10 @@ export function SubjectPage({
     };
   }, [link, locale, literaryReturn, mangaReturn, realm, visitReturn]);
   const releasedDefinitions = page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined;
+  const editionTranslator =
+    bookOverview && literarySubject && page.catalogue?.state === 'released'
+      ? editionTranslatorScope(literarySubject, page.catalogue, realm, page.context)
+      : undefined;
   const publicationReader = reader ?? defaultReader;
   const recipeReading =
     read && page.catalogue?.type === read.subject.type
@@ -1249,6 +1254,7 @@ export function SubjectPage({
                 propertyLabels={
                   page.catalogue?.state === 'released' ? page.catalogue.definitions?.properties : undefined
                 }
+                editionTranslator={editionTranslator}
                 locale={locale}
                 readingView={view}
                 subject={page.subject}
@@ -1665,6 +1671,7 @@ export function SubjectPage({
                             {literarySubject && (
                               <LiteraryOverviewDestinations
                                 anchor
+                                source={page}
                                 readingType={page.catalogue?.state === 'released' ? literarySubject.type : undefined}
                                 subject={literarySubject.id}
                                 locale={locale}
