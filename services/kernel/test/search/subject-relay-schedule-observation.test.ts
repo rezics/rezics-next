@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import type { Pool } from 'pg';
 import type { RelayProjectionObservation, RelayScheduleObservation } from '../../src/events/relays.ts';
+import type { SubjectDocument } from '../../src/search/document.ts';
 
 const childFlag = 'REZICS_SUBJECT_SCHEDULE_OBSERVATION_CHILD';
 
@@ -152,21 +153,280 @@ async function observeSchedule() {
   }
 }
 
-test('ordinary Subject schedule observations preserve independent progress and a two-slot bound', async () => {
-  if (process.env[childFlag] === '1') {
-    await observeSchedule();
-    return;
-  }
-  // Bun module mocks are process-wide. Keep the real relay modules visible to the other test files.
-  const child = spawnSync(process.execPath, ['--no-env-file', 'test', import.meta.path], {
-    env: { ...process.env, [childFlag]: '1' },
-    encoding: 'utf8',
-    timeout: 5_000,
+async function observeParkedTransport(control: 'pause' | 'stop') {
+  const first = { partition_no: 11, position: '7' };
+  const second = { partition_no: 22, position: '8' };
+  const third = { partition_no: 33, position: '9' };
+  const peers = [
+    { partition_no: 44, position: '10' },
+    { partition_no: 55, position: '11' },
+  ];
+  const consumer = 'search_test_subjects_g1';
+  const peerConsumer = 'search_test_subjects_g2';
+  const backlogs = new Map([
+    [consumer, [first, second, third]],
+    [peerConsumer, [peers[0]!]],
+  ]);
+  mock.module('../../src/events/relay-discovery.ts', () => ({
+    createRelayDiscovery: () => async (consumers: readonly string[]) =>
+      new Map(consumers.map((id) => [id, backlogs.get(id) ?? []])),
+  }));
+  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
+    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
+  }));
+
+  const { startRelays } = await import('../../src/events/relays.ts');
+  const { awaitRelayTransport } = await import('../../src/events/relay-transport.ts');
+  const { createOpenSearch, SearchUnavailableError } = await import('../../src/search/opensearch.ts');
+  const { submitSubjectRelay } = await import('../../src/search/subject-relay-recovery.ts');
+  const pool = { options: { max: 2 } } as Pool;
+  const admitted = Promise.withResolvers<void>();
+  const pendingReplies = new Map(
+    [first, second].map(({ partition_no }) => [partition_no, Promise.withResolvers<void>()]),
+  );
+  const peerReplies = new Map(peers.map(({ partition_no }) => [partition_no, Promise.withResolvers<void>()]));
+  const events: RelayScheduleObservation[] = [];
+  const projections: RelayProjectionObservation[] = [];
+  const started: number[] = [];
+  const sending: number[] = [];
+  const replied: number[] = [];
+  const checkpointed: number[] = [];
+  const failed: number[] = [];
+  const peerStarted: number[] = [];
+  const parked = (partition: number) =>
+    events.some((event) => event.kind === 'release' && event.partition === partition && event.outcome === 'parked');
+  const writeAlias = consumer + '-write';
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const { pathname, search } = new URL(request.url);
+      expect(request.method).toBe('POST');
+      expect(pathname + search).toBe('/_bulk?require_alias=true&wait_for_active_shards=all&refresh=wait_for');
+      const [metadata, source] = (await request.text()).split('\n');
+      const { index } = JSON.parse(metadata!);
+      const partition = Number(index._id);
+      expect(index).toMatchObject({ _index: writeAlias, version_type: 'external' });
+      expect(JSON.parse(source!)).toEqual({ id: index._id });
+      expect(parked(partition)).toBe(true);
+      sending.push(partition);
+      await pendingReplies.get(partition)!.promise;
+      if (control === 'stop' && partition === second.partition_no) {
+        return Response.json(
+          { error: { type: 'unavailable_shards_exception', reason: 'Injected transport failure' } },
+          { status: 503 },
+        );
+      }
+      return Response.json({
+        errors: false,
+        items: [
+          {
+            index: {
+              _index: consumer,
+              _id: index._id,
+              _version: index.version,
+              _seq_no: 0,
+              _primary_term: 1,
+              _shards: { total: 1, successful: 1, failed: 0 },
+              result: 'created',
+              status: 201,
+            },
+          },
+        ],
+      });
+    },
   });
-  if (child.status !== 0) {
-    throw new Error(
-      `Subject scheduler check failed: ${child.error ?? child.signal ?? child.status}\n${child.stdout}${child.stderr}`,
+  const search = createOpenSearch(server.url.href);
+  const scheduler = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        async run(partition, trace) {
+          started.push(partition);
+          trace?.({ phase: 'read' });
+          if (partition === first.partition_no) await admitted.promise;
+          if (pendingReplies.has(partition)) {
+            const id = String(partition);
+            try {
+              await awaitRelayTransport(pool, async () => {
+                try {
+                  const result = await submitSubjectRelay(search, consumer, writeAlias, [
+                    { op: 'index', id, version: 1n, document: { id } as SubjectDocument },
+                  ]);
+                  expect(result).toMatchObject({ kind: 'response', items: [expect.any(String)] });
+                } finally {
+                  replied.push(partition);
+                }
+              });
+            } catch (error) {
+              expect(error).toBeInstanceOf(SearchUnavailableError);
+              expect(error).toHaveProperty('message', 'OpenSearch is unavailable (HTTP 503)');
+              expect(events.findLast((edge) => edge.kind === 'claim' && edge.partition === partition)).toMatchObject({
+                resumed: true,
+              });
+              failed.push(partition);
+              throw error;
+            }
+          }
+          checkpointed.push(partition);
+          trace?.({ phase: 'checkpoint_advanced' });
+          const backlog = backlogs.get(consumer)!;
+          const home = backlog.find((entry) => entry.partition_no === partition)!;
+          backlogs.set(
+            consumer,
+            backlog.filter((entry) => entry.partition_no !== partition),
+          );
+          return { status: 'read', envelopes: 1, position: BigInt(home.position) };
+        },
+      },
+    ],
+    {
+      intervalMs: 2,
+      concurrency: 1,
+      maxTransportHomes: 2,
+      observeSchedule: (event) => events.push(event),
+      observeProjection: (event) => projections.push(event),
+    },
+  );
+  const peerEvents: RelayScheduleObservation[] = [];
+  const peer = startRelays(
+    pool,
+    [
+      {
+        consumer: peerConsumer,
+        async run(partition) {
+          backlogs.set(peerConsumer, []);
+          await awaitRelayTransport(pool, () => {
+            const grant = peerEvents.findLast((event) => event.kind === 'claim' && event.partition === partition);
+            expect(grant).toBeDefined();
+            expect(grant).not.toMatchObject({ resumed: true });
+            expect(
+              peerEvents.some(
+                (event) =>
+                  event.kind === 'release' && event.partition === partition && event.sequence > grant!.sequence,
+              ),
+            ).toBe(false);
+            peerStarted.push(partition);
+            return peerReplies.get(partition)!.promise;
+          });
+          return { status: 'read', envelopes: 1, position: 11n };
+        },
+      },
+    ],
+    { intervalMs: 2, concurrency: 1, observeSchedule: (event) => peerEvents.push(event) },
+  );
+  try {
+    await until(
+      () => started.length === 1 && peerEvents.some((event) => event.kind === 'scan'),
+      'The first home and competing shared grant did not become ready',
     );
+    expect(peerStarted).toEqual([]);
+    admitted.resolve();
+    await until(
+      () => sending.includes(first.partition_no) && peerStarted.includes(peers[0]!.partition_no),
+      'The first transport did not release its shared grant',
+    );
+    expect(parked(first.partition_no)).toBe(true);
+    expect(checkpointed).toEqual([]);
+
+    peerReplies.get(peers[0]!.partition_no)!.resolve();
+    await until(() => sending.length === 2, 'The second home did not park its transport');
+    backlogs.set(peerConsumer, [peers[1]!]);
+    await until(() => peerStarted.includes(peers[1]!.partition_no), 'The peer did not take the released grant');
+    expect(started).toEqual([first.partition_no, second.partition_no]);
+    expect(sending).toEqual(started);
+
+    pendingReplies.get(first.partition_no)!.resolve();
+    await until(() => replied.includes(first.partition_no), 'The first transport reply did not arrive');
+    expect(checkpointed).toEqual([]);
+    let drained = false;
+    const draining = scheduler[control]().then(() => {
+      drained = true;
+    });
+    expect(drained).toBe(false);
+    peerReplies.get(peers[1]!.partition_no)!.resolve();
+    await until(
+      () => checkpointed.includes(first.partition_no),
+      'An admitted completion could not reacquire during drain',
+    );
+    expect(drained).toBe(false);
+    expect(started).toEqual([first.partition_no, second.partition_no]);
+    pendingReplies.get(second.partition_no)!.resolve();
+    await draining;
+    expect(checkpointed).toEqual(
+      control === 'pause' ? [first.partition_no, second.partition_no] : [first.partition_no],
+    );
+    expect(failed).toEqual(control === 'stop' ? [second.partition_no] : []);
+
+    for (const home of [first, second]) {
+      const claims = events.filter((event) => event.kind === 'claim' && event.partition === home.partition_no);
+      expect(claims).toHaveLength(2);
+      expect(claims[1]).toMatchObject({ resumed: true, parkedGrantSequence: claims[0]!.sequence });
+      const read = projections.find(
+        (event) => event.partition === home.partition_no && event.progress.phase === 'read',
+      );
+      const checkpoint = projections.find(
+        (event) => event.partition === home.partition_no && event.progress.phase === 'checkpoint_advanced',
+      );
+      expect(read?.grantSequence).toBe(claims[0]!.sequence);
+      if (failed.includes(home.partition_no)) expect(checkpoint).toBeUndefined();
+      else expect(checkpoint?.grantSequence).toBe(claims[1]!.sequence);
+    }
+
+    scheduler.resume();
+    if (control === 'pause') {
+      await until(() => checkpointed.length === 3, 'Resuming did not admit the undrained home');
+      expect(checkpointed[2]).toBe(third.partition_no);
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(started).toEqual([first.partition_no, second.partition_no]);
+    }
+  } finally {
+    const drains = [scheduler.stop(), peer.stop()];
+    admitted.resolve();
+    for (const reply of pendingReplies.values()) reply.resolve();
+    for (const reply of peerReplies.values()) reply.resolve();
+    await Promise.all(drains);
+    await server.stop(true);
   }
-  expect(child.stderr).toContain('1 pass');
-}, 6_000);
+}
+
+function isolatedScheduleTest(name: string, exercise: () => Promise<void>) {
+  test(
+    name,
+    async () => {
+      if (process.env[childFlag] === '1') {
+        await exercise();
+        return;
+      }
+      // Bun module mocks are process-wide. Keep the real relay modules visible to the other test files.
+      const child = spawnSync(
+        process.execPath,
+        ['--no-env-file', 'test', import.meta.path, '--test-name-pattern', name],
+        {
+          env: { ...process.env, [childFlag]: '1' },
+          encoding: 'utf8',
+          timeout: 5_000,
+        },
+      );
+      if (child.status !== 0) {
+        throw new Error(
+          `Subject scheduler check failed: ${child.error ?? child.signal ?? child.status}\n${child.stdout}${child.stderr}`,
+        );
+      }
+      expect(child.stderr).toContain('1 pass');
+    },
+    6_000,
+  );
+}
+
+isolatedScheduleTest(
+  'ordinary Subject schedule observations preserve independent progress and a two-slot bound',
+  observeSchedule,
+);
+for (const control of ['pause', 'stop'] as const) {
+  isolatedScheduleTest(`ordinary Subject parked transport returns its grant and drains on ${control}`, () =>
+    observeParkedTransport(control),
+  );
+}

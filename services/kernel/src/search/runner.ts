@@ -124,6 +124,7 @@ export async function startSearchIndexing(options: {
   intervalMs?: number;
   discoverMs?: number;
   concurrency?: number;
+  maxSubjectTransportHomes?: number;
   observeSubjectSchedule?: (observation: RelayScheduleObservation) => void;
   retireAfterMs?: number;
   discovery?: {
@@ -309,6 +310,9 @@ export async function startSearchIndexing(options: {
             ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
             ...(observeSubjectSchedule ? { observeSchedule: observeSubjectSchedule } : {}),
             ...(observeSubjectProjection ? { observeProjection: observeSubjectProjection } : {}),
+            ...(options.maxSubjectTransportHomes === undefined
+              ? {}
+              : { maxTransportHomes: options.maxSubjectTransportHomes }),
             concurrency: options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES),
           }),
         );

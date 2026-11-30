@@ -160,6 +160,42 @@ test('an empty anchor roster still reports grants, and a release does not restor
   });
 });
 
+test('a parked home uses no active grant until its linked resumption', () => {
+  const result = reduce(
+    [
+      edge(0, 100, scan(home(7, '10'), home(8, '9'))),
+      edge(1, 104, claim(7, '10')),
+      edge(2, 108, release(7, 'parked')),
+      edge(3, 110, claim(8, '9')),
+      edge(4, 114, release(8)),
+      edge(5, 122, { ...claim(7, '10'), resumed: true, parkedGrantSequence: 1 }),
+      edge(6, 130, release(7)),
+    ],
+    [100, 130],
+    [
+      { home: 7, position: '10' },
+      { home: 8, position: '9' },
+    ],
+  );
+  assert.deepEqual(
+    result.ready,
+    readyEvidence(30, 0, 10, false, [
+      [0, 20],
+      [1, 6],
+      [2, 4],
+    ]),
+  );
+  assert.deepEqual(result.busy, {
+    observedMs: 30,
+    unobservedMs: 0,
+    exactMs: 30,
+    byGrantsAtLeast: [
+      { grantsAtLeast: 0, durationMs: 14 },
+      { grantsAtLeast: 1, durationMs: 16 },
+    ],
+  });
+});
+
 test('a retained suffix cannot establish zero busy grants before or after an isolated claim pair', () => {
   const result = reduce(
     [edge(7, 102, scan(home(7, '10'))), edge(8, 105, claim(7, '10')), edge(9, 108, release(7)), edge(10, 110, scan())],

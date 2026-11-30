@@ -1,5 +1,7 @@
+import { validSubjectParkFields } from './subject-schedule-observations.mjs';
+
 const kinds = new Set(['scan', 'claim', 'release', 'reset']);
-const outcomes = new Set(['read', 'busy', 'stopped', 'failed', 'interrupted']);
+const outcomes = new Set(['read', 'busy', 'stopped', 'failed', 'interrupted', 'parked']);
 const nativeMaximum = 9_223_372_036_854_775_807n;
 const isTime = (value) => Number.isFinite(value) && value >= 0;
 const isHome = (value) => Number.isInteger(value) && value >= 0 && value < 4096;
@@ -33,7 +35,8 @@ export function summarizeSubjectWorkerBacklog({ intervalMs, consumer, observatio
 
   const [start, end] = intervalMs;
   const duration = end - start;
-  const grants = new Set();
+  const grants = new Map();
+  const parked = new Map();
   const backedDurations = new Map();
   const grantDurations = new Map();
   let readyHeads;
@@ -91,6 +94,7 @@ export function summarizeSubjectWorkerBacklog({ intervalMs, consumer, observatio
       if (previous && edge.atMs > start && edge.atMs < end) brokenInWindow = true;
       readyHeads = undefined;
       grants.clear();
+      parked.clear();
       exactGrants = !sameSession && edge.sequence === 0;
     }
     previous = edge;
@@ -108,7 +112,12 @@ export function summarizeSubjectWorkerBacklog({ intervalMs, consumer, observatio
       const next = new Map();
       for (const home of edge.homes) {
         const through = typeof home?.through === 'string' ? position(home.through) : undefined;
-        if (!isHome(home?.partition) || through === undefined || grants.has(home.partition))
+        if (
+          !isHome(home?.partition) ||
+          through === undefined ||
+          grants.has(home.partition) ||
+          parked.has(home.partition)
+        )
           throw new Error('Invalid home in a Subject ready scan');
         const prior = next.get(home.partition);
         if (prior !== undefined && prior !== through)
@@ -121,14 +130,24 @@ export function summarizeSubjectWorkerBacklog({ intervalMs, consumer, observatio
         !isHome(edge.partition) ||
         typeof edge.through !== 'string' ||
         position(edge.through) === undefined ||
-        grants.has(edge.partition)
+        grants.has(edge.partition) ||
+        !validSubjectParkFields(edge)
       )
         throw new Error('Invalid or overlapping Subject scheduler claim');
-      grants.add(edge.partition);
+      const parkedGrant = parked.get(edge.partition);
+      if (
+        parked.has(edge.partition) &&
+        (!edge.resumed || (parkedGrant !== undefined && edge.parkedGrantSequence !== parkedGrant))
+      )
+        throw new Error('Subject scheduler claim conflicts with its parked home');
+      parked.delete(edge.partition);
+      grants.set(edge.partition, edge.sequence);
       readyHeads?.delete(edge.partition);
     } else {
       if (!isHome(edge.partition) || !outcomes.has(edge.outcome)) throw new Error('Invalid Subject scheduler release');
+      const grant = grants.get(edge.partition);
       if (!grants.delete(edge.partition) && exactGrants) throw new Error('Subject scheduler release lacks its claim');
+      if (edge.outcome === 'parked') parked.set(edge.partition, grant);
     }
   }
 

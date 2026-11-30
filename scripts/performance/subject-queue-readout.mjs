@@ -168,6 +168,7 @@ export function summarizeSubjectQueue(capture) {
     incarnation,
     books: bookResults,
     ...(schedule && { observedGrants: schedule.turns, observedReadyWaits: schedule.readyWaits }),
+    ...(schedule?.parkedWaits && { observedParkedWaits: schedule.parkedWaits }),
     readiness: {
       zeroMs,
       oneMs,

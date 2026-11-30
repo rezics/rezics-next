@@ -230,6 +230,9 @@ the field as `null`.
   new observation. A gap or scheduler replacement ends coverage. `reset` ends ready coverage while admitted grants
   can still drain. Use explicit `readiness` spans only for disjoint time coverage. A scan head or a successful
   grant does not establish an exact Book's enqueue, settlement, checkpoint, or retry deadline.
+  A `parked` release ends its active grant. A linked resumption starts a fresh grant without a ready wait.
+  `observedParkedWaits` retains complete off-grant spans whose home and grant sequence match. Any gap, reset,
+  or scheduler replacement across the span censors it. These spans can include time waiting to reacquire a grant.
   In the installed outcome fixture, enable `observeSubjectSchedule` and read `workerStats.subjectSchedule` as a
   bounded snapshot. Its `events` are the raw observations and `dropped` records evicted events. Keep each worker
   process in a separate capture window around a restart. Its `sampledAtMs` uses that process's local monotonic clock.

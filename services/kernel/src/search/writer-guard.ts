@@ -29,6 +29,7 @@ import {
   type CommandTransaction,
 } from '../command/command.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
+import { awaitRelayTransport } from '../events/relay-transport.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
@@ -3286,8 +3287,11 @@ export function createSearchWriterGuard(options: {
             ? {
                 ...options.search,
                 async bulk(lines, opts) {
-                  mayCancel = false;
-                  const response = await options.search.bulk(lines, opts);
+                  const send = () => {
+                    mayCancel = false;
+                    return options.search.bulk(lines, opts);
+                  };
+                  const response = relay ? await awaitRelayTransport(options.pool, send) : await send();
                   bulk = response;
                   return response as never;
                 },

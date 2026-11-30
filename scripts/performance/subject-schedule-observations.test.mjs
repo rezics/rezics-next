@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { summarizeSubjectQueue } from './subject-queue-readout.mjs';
 import { subjectScheduleReadout } from './subject-schedule-observations.mjs';
 
 const consumer = 'subject.fixture.active';
@@ -7,6 +8,11 @@ const other = 'subject.fixture.shadow';
 const through = '9007199254740993';
 const scan = (...partitions) => ({ kind: 'scan', homes: partitions.map((partition) => ({ partition, through })) });
 const claim = (partition, head = through) => ({ kind: 'claim', partition, through: head });
+const resume = (partition, parkedGrantSequence, head = through) => ({
+  ...claim(partition, head),
+  resumed: true,
+  parkedGrantSequence,
+});
 const release = (partition, outcome = 'read') => ({ kind: 'release', partition, outcome });
 const reset = { kind: 'reset' };
 const edge = (sequence, atMs, detail, observedConsumer = consumer, session = 'worker-a') => ({
@@ -123,6 +129,94 @@ test('ready waits match a continuous home head even when its grant does not rele
     result.turns.some(({ partition }) => partition === 8),
     false,
   );
+});
+
+test('parking reports separate complete waits and uses the latest previous grant on each resumption', () => {
+  const scheduleObservations = [
+    edge(0, 100, scan(7, 8)),
+    edge(1, 104, claim(7)),
+    edge(2, 108, release(7, 'parked')),
+    edge(3, 110, claim(8)),
+    edge(4, 114, release(8)),
+    edge(5, 120, resume(7, 1)),
+    edge(6, 123, release(7, 'parked')),
+    edge(7, 126, resume(7, 5)),
+    edge(8, 130, release(7)),
+  ];
+  const result = summarize(scheduleObservations);
+  assert.deepEqual(
+    result.readyWaits.map(({ partition, claimedAtMs }) => [partition, claimedAtMs]),
+    [
+      [7, 104],
+      [8, 110],
+    ],
+  );
+  assert.deepEqual(
+    result.turns.map(({ partition, outcome, resumed }) => [partition, outcome, resumed]),
+    [
+      [7, 'parked', undefined],
+      [8, 'read', undefined],
+      [7, 'parked', true],
+      [7, 'read', true],
+    ],
+  );
+  assert.deepEqual(result.parkedWaits, [
+    {
+      partition: 7,
+      through,
+      session: 'worker-a',
+      parkedGrantSequence: 1,
+      parkedSequence: 2,
+      resumedGrantSequence: 5,
+      parkedAtMs: 108,
+      resumedAtMs: 120,
+      observedParkedMs: 12,
+    },
+    {
+      partition: 7,
+      through,
+      session: 'worker-a',
+      parkedGrantSequence: 5,
+      parkedSequence: 6,
+      resumedGrantSequence: 7,
+      parkedAtMs: 123,
+      resumedAtMs: 126,
+      observedParkedMs: 3,
+    },
+  ]);
+  assert.deepEqual(
+    summarizeSubjectQueue({
+      intervalMs: [100, 140],
+      consumer,
+      incarnation: 'subject-physical-uuid',
+      books: [],
+      scheduleObservations,
+    }).observedParkedWaits,
+    result.parkedWaits,
+  );
+});
+
+test('a gap, reset, replacement, or truncated prefix censors parked waits', () => {
+  const beforePark = [edge(0, 100, claim(7)), edge(1, 104, release(7, 'parked'))];
+  for (const observations of [
+    [...beforePark, edge(3, 110, resume(7, 0))],
+    [...beforePark, edge(2, 108, reset), edge(3, 110, resume(7, 0))],
+    [...beforePark, edge(1, 110, resume(7, 0), consumer, 'worker-b')],
+    [edge(4, 106, scan(7)), edge(5, 110, resume(7, 0))],
+  ]) {
+    const result = summarize(observations);
+    assert.deepEqual(result.parkedWaits, []);
+    assert.deepEqual(result.readyWaits, []);
+  }
+  assert.deepEqual(summarize([...beforePark, edge(2, 110, resume(7, 0))], [105, 140]).parkedWaits, []);
+});
+
+test('a fully observed parking edge rejects a conflicting resumption or ready scan', () => {
+  const beforePark = [edge(0, 100, scan(7)), edge(1, 102, claim(7)), edge(2, 104, release(7, 'parked'))];
+  assert.throws(() => summarize([...beforePark, edge(3, 110, resume(7, 0))]), /conflicts/);
+  assert.throws(() => summarize([...beforePark, edge(3, 110, resume(7, 1, '1'))]), /conflicts/);
+  assert.throws(() => summarize([...beforePark, edge(3, 110, claim(7))]), /conflicts/);
+  assert.throws(() => summarize([...beforePark, edge(3, 110, scan(7))]), /ready homes/);
 });
 
 test('rejects retrograde trace and overlapping same-home work', () => {

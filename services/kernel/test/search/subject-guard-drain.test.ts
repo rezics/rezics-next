@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
-import type { RelayScheduleObservation } from '../../src/events/relays.ts';
+import type { RelayProjectionObservation, RelayScheduleObservation } from '../../src/events/relays.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -14,6 +15,7 @@ import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-
 import { OpenSearchError } from '../../src/search/opensearch.ts';
 import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
 import { subjectPartition } from '../../src/search/source.ts';
+import { withSubjectScheduleObservation } from '../../src/search/subject-schedule-observation.ts';
 import {
   decodeRejectedSubjectRelay,
   decodeSubjectRelayRetry,
@@ -2548,56 +2550,106 @@ test.each(['open', 'closed', 'previous writer', 'build after receipt', 'build du
   60_000,
 );
 
-test.each([false, true])(
-  'Subject runner drains an admitted bulk during shutdown with response lost=%s',
-  async (lost) => {
-    const t = await target();
+test.each([
+  [false, false],
+  [false, true],
+  [true, false],
+  [true, true],
+])(
+  'Subject runner drains an admitted bulk during shutdown with parked transport=%s and response lost=%s',
+  async (parked, lost) => {
+    const key = crypto.randomUUID();
+    const t = await target(subjectTarget(f.routeKey, f.accountId, key).id);
+    const baseline = recoverableSubjectRelay(t);
+    let warmed = await baseline.run(t.partition);
+    while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await baseline.run(t.partition);
+    expect(warmed.status).toBe('read');
+    expect((await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: t.id } }, key)).subject.id).toBe(t.id);
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    const row = async () =>
-      (
-        await f.admin.query(
-          `SELECT writer_token,dispatch_state,source_position,relay_receipt FROM search.identity_writer
-           WHERE partition_no=$1 AND physical_target=$2 AND original_id=$3`,
-          [t.partition, t.index, t.id],
-        )
-      ).rows[0];
-    let version: number | undefined;
+    const row = () => ordinaryRelayWriter(t);
+    let sent: { version: string; intent: string } | undefined;
     let writes = 0;
+    const lease = new AsyncLocalStorage<boolean>();
     const schedule: RelayScheduleObservation[] = [];
+    const projection: RelayProjectionObservation[] = [];
     let eventsBeforeBulk = 0;
-    const runner = await startSearchIndexing({
-      ...f.options(t.prefix, {
-        ...f.search,
-        async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]) {
-          const beforeSend = schedule.length;
-          const items = await f.search.bulk<{ items: { index?: { _id: string; _version: number } }[] }>(lines, options);
-          const item = items.items.find(({ index }) => index?._id === t.id)?.index;
-          if (item) {
-            writes++;
-            version = item._version;
-            eventsBeforeBulk = beforeSend;
-            entered.resolve();
-            await release.promise;
-            options?.signal?.throwIfAborted();
-            if (lost) throw new Error('Injected response loss after native bulk');
-          }
-          return items as T;
-        },
-      }),
-      concurrency: 1,
-      observeSubjectSchedule: (event) => schedule.push(event),
-    });
+    const transport = {
+      ...f.search,
+      async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]) {
+        const beforeSend = schedule.length;
+        const hasLease = lease.getStore() === true;
+        const items = await f.search.bulk<{ items: { index?: { _id: string; _version: number } }[] }>(lines, options);
+        const item = items.items.find(({ index }) => index?._id === t.id)?.index;
+        if (item) {
+          expect(hasLease).toBe(false);
+          expect(lines).toHaveLength(2);
+          const document = lines[1] as SubjectDocument | undefined;
+          if (document?.id !== t.id) throw new Error('The admitted Subject lacks its sent document');
+          writes++;
+          sent = {
+            version: String(item._version),
+            intent: subjectRelayIntent({ op: 'index', id: t.id, version: BigInt(item._version), document }),
+          };
+          eventsBeforeBulk = beforeSend;
+          entered.resolve();
+          await release.promise;
+          options?.signal?.throwIfAborted();
+          if (lost) throw new Error('Injected response loss after native bulk');
+        }
+        return items as T;
+      },
+    };
+    const runner = await withQueryAccounting(
+      { connection: (dispatch) => lease.run(true, dispatch), query: (_sql, _operands, dispatch) => dispatch() },
+      () =>
+        withSubjectScheduleObservation(
+          (event) => schedule.push(event),
+          () =>
+            startSearchIndexing({
+              ...f.options(t.prefix, transport),
+              concurrency: 1,
+              ...(parked ? { maxSubjectTransportHomes: 2 } : {}),
+            }),
+          (event) => projection.push(event),
+        ),
+    );
     const timer = setTimeout(() => entered.reject(new Error('Subject relay did not reach native bulk')), 20_000);
     try {
       await entered.promise;
+      if (!sent) throw new Error('The Subject engine did not acknowledge its original action');
       const dispatched = await row();
-      expect(dispatched).toMatchObject({ dispatch_state: 'dispatched', source_position: null, relay_receipt: null });
-      expect(dispatched.writer_token).toBeString();
+      expect(dispatched).toMatchObject({
+        dispatch_state: 'dispatched',
+        writer_token: expect.any(String),
+        relay_intent: sent.intent,
+        relay_receipt: null,
+        relay_rejected_action: null,
+        source_position: null,
+        visible_transaction_id: null,
+      });
       const before = await checkpoint(t);
       const prior = schedule.slice(0, eventsBeforeBulk).filter((event) => event.consumer === t.consumer);
       const claim = prior.findLast((event) => event.kind === 'claim' && event.partition === t.partition);
       if (claim?.kind !== 'claim') throw new Error('Subject home was not claimed before sending its bulk');
+      const applying = projection.findLast(
+        (event) =>
+          event.session === claim.session &&
+          event.consumer === t.consumer &&
+          event.partition === t.partition &&
+          event.grantSequence === claim.sequence &&
+          event.progress.phase === 'apply',
+      );
+      if (!applying) throw new Error('The transported Subject lacks its projection batch');
+      const afterApplyStarted = () =>
+        projection.filter(
+          (event) =>
+            event.session === applying.session &&
+            event.consumer === applying.consumer &&
+            event.partition === applying.partition &&
+            event.batch === applying.batch &&
+            event.sequence > applying.sequence,
+        );
       expect(BigInt(claim.through)).toBeGreaterThan(before);
       expect(
         prior.some(
@@ -2608,12 +2660,15 @@ test.each([false, true])(
             event.homes.some((home) => home.partition === t.partition && home.through === claim.through),
         ),
       ).toBe(true);
+      const sameTurn = (event: RelayScheduleObservation) =>
+        event.consumer === t.consumer && event.session === claim.session && event.sequence > claim.sequence;
       const released = (event: RelayScheduleObservation) =>
-        event.kind === 'release' &&
-        event.consumer === t.consumer &&
-        event.session === claim.session &&
-        event.partition === t.partition &&
-        event.sequence > claim.sequence;
+        event.kind === 'release' && sameTurn(event) && event.partition === t.partition;
+      const reclaimed = (event: RelayScheduleObservation) =>
+        event.kind === 'claim' && sameTurn(event) && event.partition === t.partition;
+      const earlyReleases = prior.filter(released);
+      expect(earlyReleases).toHaveLength(parked ? 1 : 0);
+      if (parked) expect(earlyReleases[0]).toMatchObject({ outcome: 'parked' });
       const beforeShutdown = schedule.length;
       const closing = observe(runner.stop());
       const reset = schedule
@@ -2625,25 +2680,51 @@ test.each([false, true])(
         events: [{ type: 'com.rezics.subject.created.v1', subject: t.id, data: { id: t.id } }],
       }));
       expect(await checkpoint(t)).toBe(before);
+      expect(await row()).toEqual(dispatched);
       expect(closing.state.settled).toBe(false);
-      expect(schedule.filter(released)).toHaveLength(0);
+      expect(schedule.filter(released)).toEqual(earlyReleases);
+      expect(schedule.filter(reclaimed)).toHaveLength(0);
+      expect(afterApplyStarted()).toHaveLength(0);
       release.resolve();
       expect(await closing.outcome).toEqual({ ok: true });
       expect(writes).toBe(1);
       const releases = schedule.filter(released);
-      expect(releases).toHaveLength(1);
-      expect(releases[0]).toMatchObject({ outcome: lost ? 'failed' : 'read' });
-      expect(releases[0]!.sequence).toBeGreaterThan(reset.sequence);
+      expect(releases).toHaveLength(parked ? 2 : 1);
+      const finalRelease = releases.at(-1)!;
+      expect(finalRelease).toMatchObject({ outcome: lost ? 'failed' : 'read' });
+      expect(finalRelease.sequence).toBeGreaterThan(reset.sequence);
+      const nextClaims = schedule.filter(reclaimed);
+      expect(nextClaims).toHaveLength(parked ? 1 : 0);
+      if (parked) {
+        const resumed = nextClaims[0]!;
+        expect(resumed).toMatchObject({ resumed: true, parkedGrantSequence: claim.sequence, through: claim.through });
+        expect(resumed.sequence).toBeGreaterThan(reset.sequence);
+        expect(resumed.sequence).toBeLessThan(finalRelease.sequence);
+      }
+      const completingGrant = nextClaims[0] ?? claim;
+      const phases = afterApplyStarted();
+      expect(phases.map(({ progress }) => progress.phase)).toEqual(
+        lost ? [] : ['apply_complete', 'checkpoint', 'checkpoint_advanced'],
+      );
+      expect(
+        phases.every((event) => event.grantSequence === completingGrant.sequence && event.atMs >= completingGrant.atMs),
+      ).toBe(true);
       if (lost) {
         expect(await row()).toEqual(dispatched);
         expect(await checkpoint(t)).toBe(before);
       } else {
-        expect(await row()).toEqual({
+        const settled = await row();
+        expect(settled).toMatchObject({
           writer_token: null,
           dispatch_state: 'settled',
-          source_position: String(version),
+          source_position: sent.version,
+          relay_intent: null,
           relay_receipt: null,
+          relay_rejected_action: null,
+          writer_transaction_id: dispatched?.writer_transaction_id,
+          visible_transaction_id: expect.any(String),
         });
+        expect(settled?.visible_transaction_id).toBe(settled?.settled_transaction_id);
         const after = await checkpoint(t);
         expect(after).toBeGreaterThan(before);
         expect(after).toBeLessThan(queued.position);
