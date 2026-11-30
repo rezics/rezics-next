@@ -149786,6 +149786,24 @@
                                 "format": "date-time",
                                 "type": "string"
                               },
+                              "statementOperations": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "base": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "quote": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "base",
+                                  "quote"
+                                ],
+                                "type": "object"
+                              },
                               "status": {
                                 "const": "settled",
                                 "type": "string"
@@ -149798,7 +149816,8 @@
                               "quoteUnits",
                               "quoteFeeUnits",
                               "status",
-                              "settledAt"
+                              "settledAt",
+                              "statementOperations"
                             ],
                             "type": "object"
                           }
@@ -154120,6 +154139,10 @@
                           },
                           "recordedAt": {
                             "format": "date-time",
+                            "type": "string"
+                          },
+                          "relatedOperationId": {
+                            "format": "uuid",
                             "type": "string"
                           }
                         },
