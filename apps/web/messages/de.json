@@ -707,6 +707,7 @@
   "book_reader_progress_review": "Lesefortschritt ansehen",
   "book_reader_progress_unavailable": "Der Fortschritt ist nicht verfügbar. Du kannst weiterlesen.",
   "book_reader_publication": "Veröffentlichtes Buch {number}",
+  "book_reader_epub_export": "EPUB herunterladen",
   "book_reader_offline_download": "Kapitel herunterladen",
   "book_reader_offline_saving": "Kapitel wird heruntergeladen …",
   "book_reader_offline_saved": "Kapitel auf diesem Gerät heruntergeladen.",
