@@ -1,0 +1,119 @@
+import type { Pool } from 'pg';
+import { Value } from 'typebox/value';
+import { CommandUnavailableError } from '../access/unavailable.ts';
+import { noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
+import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import type { Effect } from '../events/effects.ts';
+import { deadlineFor } from '../request/deadline.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
+import { COMMUNITY_PLATFORM_BASIS, COMMUNITY_WORKER_STEP_MS, isCommunityUuid } from './contract/index.ts';
+import { deadlineClient } from './domain-ports.ts';
+import { COMMUNITY_EVENTS } from './events.ts';
+
+const sourceTypes = [
+  'com.rezics.community.publication.adopted.v1',
+  'com.rezics.community.publication.withdrawn.v1',
+  'com.rezics.community.publication.rejected.v1',
+] as const;
+
+export async function insertPublicationSubjectCandidate(
+  tx: CommandTransaction,
+  route: number,
+  subjectId: string,
+  realmId: string,
+): Promise<boolean> {
+  const result = await tx.query(
+    `INSERT INTO community.publication_subject_candidate (route,subject_id,realm_id) VALUES ($1,$2,$3)
+     ON CONFLICT (route,subject_id,realm_id) DO NOTHING`,
+    [route, subjectId, realmId],
+  );
+  return result.rowCount === 1;
+}
+
+/** An outbox-backed Realm decision can seed the private inverse slot key. */
+export function createPublicationSubjectCandidateEffect(pool: Pool): Effect {
+  return {
+    name: 'community_publication_subject_candidate',
+    types: [...sourceTypes],
+    async run(event) {
+      const type = event.type as (typeof sourceTypes)[number];
+      if (!sourceTypes.includes(type) || !Value.Check(COMMUNITY_EVENTS()[type], event.data))
+        throw new TypeError('Invalid publication candidate event');
+      const decision = event.data as {
+        realmId: string;
+        subjectId: string;
+        publicationId: string;
+        verdict: string;
+      };
+      const realmRoute = routeOf(decision.realmId);
+      const subjectRoute = routeOf(decision.subjectId);
+      const source = /^urn:rezics:log:(\d+)\.([1-9][0-9]*)$/.exec(event.source);
+      const epoch = Number(source?.[2]);
+      if (
+        realmRoute === null ||
+        subjectRoute === null ||
+        routeOf(decision.publicationId) !== realmRoute ||
+        event.subject !== decision.realmId ||
+        !isCommunityUuid(event.id) ||
+        !source ||
+        Number(source[1]) !== partitionOf(realmRoute) ||
+        !Number.isSafeInteger(epoch) ||
+        epoch > 2147483647 ||
+        !/^\d{19}$/.test(event.sequence) ||
+        BigInt(event.sequence) < 1n ||
+        BigInt(event.sequence) > 9223372036854775807n
+      )
+        throw new TypeError('Invalid publication candidate event coordinate');
+
+      const realmHome = partitionOf(realmRoute);
+      const deadline = deadlineFor(COMMUNITY_WORKER_STEP_MS);
+      // Durable delivery can execute after the source home advances its epoch.
+      // The retained outbox row supplies the event epoch under the active Realm snapshot.
+      const sourceExists = await withBoundedReadOnlyTransaction(pool, deadline, async (connection) => {
+        const client = deadlineClient(connection, deadline);
+        const result = await client.query(
+          `SELECT 1 FROM core.partition p
+           JOIN core.outbox e ON (e.partition_no,e.position,e.epoch)=(p.partition_no,$3::bigint,$2)
+             AND e.id=$4 AND e.type=$5 AND e.subject=$6::uuid::text
+             AND e.payload_state='present' AND e.data=$7::jsonb
+           JOIN community.publication d ON (d.route,d.publication_id,d.realm_id,d.subject_id,d.verdict)=($8,$9,$6,$10,$11)
+           WHERE p.partition_no=$1 AND p.write_state='active' AND p.epoch >= $2 AND p.position >= $3::bigint`,
+          [
+            realmHome,
+            epoch,
+            event.sequence,
+            event.id,
+            type,
+            decision.realmId,
+            JSON.stringify(event.data),
+            realmRoute,
+            decision.publicationId,
+            decision.subjectId,
+            decision.verdict,
+          ],
+        );
+        return result.rowCount === 1;
+      });
+      if (!sourceExists) throw new CommandUnavailableError('contention', realmHome);
+
+      const { subjectId, realmId } = decision;
+      await runCommand(
+        pool,
+        { partition: partitionOf(subjectRoute), basis: COMMUNITY_PLATFORM_BASIS, deadline },
+        async (tx) => {
+          if (!(await insertPublicationSubjectCandidate(tx, subjectRoute, subjectId, realmId))) return noEffect(null);
+          return {
+            value: null,
+            events: [
+              {
+                type: 'com.rezics.community.publication-subject-candidate.projected.v1',
+                subject: subjectId,
+                data: { subjectId },
+              },
+            ],
+          };
+        },
+      );
+    },
+  };
+}

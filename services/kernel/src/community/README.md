@@ -2406,3 +2406,11 @@ authorization. Unknown commits remain uncertain. An abort or elapsed expiry leav
 custody outstanding. The stage is available on the bound internal application. Cross-home publication
 and custody release still require a Core movement guard or acknowledged transfer of outstanding
 custody, serialization against the Realm terminal decision, and an exact receiving settlement.
+
+The default Community worker also projects committed ordinary Realm adopt, withdraw and reject
+events. It checks the event ID, epoch, position and payload against the current Realm home outbox
+and the exact retained decision, then releases that connection before inserting the Work key.
+Retained decisions can replay after the source advances its epoch. Reordered and repeated
+decisions keep the first seek key. The candidate stores only the original
+Subject and Realm slot. Complete inventory reads still require installation of historical keys,
+acknowledged live coverage and current authorization for each selected Realm decision.

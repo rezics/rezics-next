@@ -1,16 +1,20 @@
 import { createKernel } from '../../src/http/kernel.ts';
 import { ensureCommunityApplication } from '../../src/community/adapters/runtime.ts';
+import { communityDeclaredEffects } from '../../src/community/adapters/effects.ts';
 import { readPublicationBookHome } from '../../src/community/publication-book-home.ts';
 import {
   abortCrossHomePublicationIntent,
   openCrossHomePublicationIntent,
 } from '../../src/community/publication-intent.ts';
 import { AuthenticationError } from '../../src/request/access.ts';
+import { setNativePartitionEpochForFixture } from '../semantic/support/public-filter-source.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { productionActions } from '../support/production-actions.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { createPool } from '../../src/database/pool.ts';
+import type { Effect } from '../../src/events/effects.ts';
+import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
 import { createAuthService } from '@rezics/auth';
 import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
@@ -401,6 +405,91 @@ test('the staged cross-home Work command retains atomic dispatch custody after t
   expect(await stage(request)).toEqual({ kind: 'recorded', receipt: { ...dispatched.receipt, replayed: true } });
   expect(await custody()).toEqual(retained);
   expect(await slot(realmId, subjectId)).toBeUndefined();
+}, 120_000);
+
+test('the default Community effect projects an exact native Realm slot into the Work home once', async () => {
+  const { realmId, route } = await createRealm();
+  const realmHome = partitionOf(route);
+  const workRoute = realmHome === partitionOf(0x4321) ? 0x4332 : 0x4321;
+  const subjectId = await insertSubject(workRoute);
+  const adopted = await publication.publish(deps(), f.actor, { realmId, subjectId }, context());
+  const withdrawn = await publication.withdraw(
+    deps(),
+    f.actor,
+    { realmId, subjectId, expectedHead: adopted.value.publicationId },
+    context(),
+  );
+  const rejected = await publication.reject(
+    deps(),
+    f.actor,
+    { realmId, subjectId, expectedHead: withdrawn.value.publicationId },
+    context(),
+  );
+
+  const effects = communityDeclaredEffects({ pool, clock: () => new Date(), client: undefined }) as readonly Effect[];
+  const effect = effects.find((item) => item.name === 'community_publication_subject_candidate');
+  if (!effect) throw new Error('The default worker does not own publication candidate projection');
+  const decisions: CloudEvent[] = [];
+  expect(
+    await projectBatch(pool, {
+      partition: realmHome,
+      consumer: 'publication_candidate_native_test',
+      async apply(envelopes) {
+        decisions.push(
+          ...envelopes.flatMap((entry) => entry.events).filter((event) => effect.types.includes(event.type)),
+        );
+      },
+    }),
+  ).toMatchObject({ status: 'read', position: rejected.position });
+  expect(decisions.map((event) => event.type)).toEqual([
+    'com.rezics.community.publication.adopted.v1',
+    'com.rezics.community.publication.withdrawn.v1',
+    'com.rezics.community.publication.rejected.v1',
+  ]);
+  const candidates = async () =>
+    (
+      await admin.query(
+        'SELECT realm_id,seek_key FROM community.publication_subject_candidate WHERE (route,subject_id)=($1,$2)',
+        [workRoute, subjectId],
+      )
+    ).rows;
+  const [adoptedEvent, withdrawnEvent, rejectedEvent] = decisions;
+  await expect(effect.run({ ...adoptedEvent!, sequence: withdrawnEvent!.sequence })).rejects.toMatchObject({
+    reason: 'contention',
+  });
+  await admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [realmHome]);
+  try {
+    await expect(effect.run(rejectedEvent!)).rejects.toMatchObject({ reason: 'contention' });
+    expect(await candidates()).toEqual([]);
+  } finally {
+    await admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [realmHome]);
+  }
+
+  await setNativePartitionEpochForFixture({ admin }, realmHome, rejected.epoch + 1);
+  try {
+    await effect.run(rejectedEvent!);
+    const retained = await candidates();
+    expect(retained).toEqual([{ realm_id: realmId, seek_key: expect.any(String) }]);
+    await effect.run(withdrawnEvent!);
+    await effect.run(adoptedEvent!);
+    await effect.run(rejectedEvent!);
+    expect(await candidates()).toEqual(retained);
+    expect(await slot(realmId, subjectId)).toMatchObject({
+      publication_id: rejected.value.publicationId,
+      verdict: 'reject',
+    });
+    expect(
+      (
+        await admin.query(
+          `SELECT subject,data FROM core.outbox WHERE partition_no=$1
+           AND type='com.rezics.community.publication-subject-candidate.projected.v1'`,
+          [partitionOf(workRoute)],
+        )
+      ).rows,
+    ).toEqual([{ subject: subjectId, data: { subjectId } }]);
+  } finally {
+    await setNativePartitionEpochForFixture({ admin }, realmHome, rejected.epoch);
+  }
 }, 120_000);
 
 test("a Realm moderator publishes an existing subject into the Realm's single slot for it, and withdraw or reject moves the same head", async () => {
