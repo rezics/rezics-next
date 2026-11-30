@@ -35,7 +35,7 @@ import {
 import { useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { getLocale, type Locale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import {
   AuthoringDepartureBoundary,
@@ -106,6 +106,7 @@ import { KnowledgeNavigationReturnLink } from './navigation-return-link';
 import { knowledgeNavigationBinding } from './navigation-return';
 import { KnowledgeHistoryPanel } from './history-panel';
 import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './history';
+import { knowledgeGlossaryCopy } from './glossary-copy';
 
 const controlClass = knowledgeControl;
 const inputClass = 'min-w-0 max-w-full text-foreground';
@@ -2043,6 +2044,13 @@ function PrivateKnowledgeEditor({
             onChange={setDraft}
             onPendingChange={setEditorPending}
             onSave={() => void submitRevision()}
+            glossaryPaste={
+              !formLocked &&
+              !readBusy &&
+              !publicationBusy &&
+              !requiresHeadReview &&
+              (!revisionReceipt || readbackState === 'ready')
+            }
             inspect={operations.inspectReference ? (input) => operations.inspectReference!(input, binding) : undefined}
             mediaSelection={knowledgePrivateMediaSelection(head)}
             uploadBinding={
@@ -2250,6 +2258,7 @@ function DocumentDraftFields({
   inspect,
   onPendingChange,
   onSave,
+  glossaryPaste,
   uploadBinding = null,
   mediaSelection = null,
 }: {
@@ -2263,6 +2272,7 @@ function DocumentDraftFields({
   inspect?: ReferenceInspector | undefined;
   onPendingChange: (pending: boolean) => void;
   onSave?: (() => void) | undefined;
+  glossaryPaste?: boolean;
   anchorSubjectId?: string;
 }) {
   const options = localeOptions(locale);
@@ -2325,6 +2335,14 @@ function DocumentDraftFields({
             updatePending('image', busy);
           }}
           {...(onSave ? { onSave } : {})}
+          {...(glossaryPaste
+            ? {
+                glossaryPaste: {
+                  labels: knowledgeGlossaryCopy[locale as Locale] ?? knowledgeGlossaryCopy.en,
+                  disabled: pendingSnapshot || referencePending || imageBusy,
+                },
+              }
+            : {})}
           {...(draft.language ? { lang: draft.language } : {})}
           toolbar="always"
           disabled={disabled || referencePending}

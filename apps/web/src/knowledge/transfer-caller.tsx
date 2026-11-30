@@ -14,6 +14,7 @@ import {
   readKnowledgeNavigationVisit,
 } from './private-server';
 import { KnowledgeTransferEntry } from './transfer-panel';
+import type { KnowledgePublicReusePreview } from './public-read';
 import type { KnowledgeTransferBinding, KnowledgeTransferSource } from './transfer';
 import type { KnowledgeTransferOperations } from './transfer-visit';
 
@@ -21,6 +22,7 @@ import type { KnowledgeTransferOperations } from './transfer-visit';
 export function KnowledgeTransferCaller({
   source,
   title,
+  publicPreview,
   locale,
   binding = null,
   blocked = false,
@@ -29,6 +31,7 @@ export function KnowledgeTransferCaller({
 }: {
   source: KnowledgeTransferSource;
   title: string;
+  publicPreview?: KnowledgePublicReusePreview | undefined;
   locale: string;
   binding?: KnowledgeTransferBinding | null;
   blocked?: boolean;
@@ -129,6 +132,7 @@ export function KnowledgeTransferCaller({
       key={owner}
       source={source}
       title={title}
+      publicPreview={publicPreview}
       locale={locale}
       operations={operations}
       binding={binding}
