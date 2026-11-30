@@ -714,6 +714,8 @@
   "book_reader_publication": "公開書籍 {number}",
   "book_reader_epub_export": "EPUBをダウンロード",
   "book_reader_offline_download": "章をダウンロード",
+  "book_reader_offline_downloads": "ダウンロードした章",
+  "book_reader_offline_empty": "この端末にダウンロードした章はありません。",
   "book_reader_offline_saving": "章をダウンロード中…",
   "book_reader_offline_saved": "この端末に章をダウンロードしました。",
   "book_reader_offline_missing": "この章はこの端末にダウンロードされていません。",
