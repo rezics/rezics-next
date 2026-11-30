@@ -6,6 +6,7 @@ import {
   type SourceId,
 } from '@rezics/conversion';
 import {
+  BATCH_LIMIT,
   BatchStatementSchema,
   FIELD_GROUPS,
   type BatchCommand,
@@ -2320,6 +2321,25 @@ export class RunStore<Projection = BatchStatement[]> {
       keys: JSON.parse(envelope.keys_json),
     }));
   }
+
+  /** Use completed-command state without rewriting the original sealed envelope. */
+  unresolvedCommandKeys(run: Run, recordKey: string, keys: string[]): ReadonlySet<string> {
+    this.generation(run);
+    keyId(recordKey);
+    if (!keys.length || keys.length > BATCH_LIMIT) fail();
+    const { placeholders, parameters } = commandKeyParams(keys);
+    return new Set(
+      this.all<{ command_key: string }>(
+        `SELECT command_key FROM run_commands
+        WHERE source=? AND run_id=? AND command_key IN (${placeholders}) AND record_key=? AND done=0`,
+        run.source,
+        run.id,
+        ...parameters,
+        recordKey,
+      ).map(({ command_key }) => command_key),
+    );
+  }
+
   pageVanished(run: Run, page: { after?: string; limit: number }): RecordRow[] {
     validateRun(run);
     exact(page, ['limit'], ['after']);

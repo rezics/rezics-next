@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
 import { parseResumeArgs, resumeUsage } from '../src/resume-cli.ts';
-import { Importer } from '../src/importer.ts';
+import { Importer, importRunTransportFailure } from '../src/importer.ts';
 import { ImportSession } from '../src/import-session.ts';
 import type { ImportProgressPhase } from '../src/import-contract.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { createSelectedFamilySourceRegistration, createSourceRegistration } from '../src/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { insertSourceDestination } from '../src/source-destination.ts';
 import entity from '../../../specs/fixtures/imports/wikidata/entity.json';
@@ -254,6 +254,74 @@ test('absent, staging, busy, missing database and incompatible conversion never 
       afterIncompatible.close();
     }
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('same-journal reopen delivers only unresolved proposals after a partial native deadline receipt', async () => {
+  const dir = directory();
+  const path = join(dir, 'state.sqlite');
+  const source = 'bangumi_cross_media';
+  const selected = createSelectedFamilySourceRegistration('bangumi', source);
+  async function* input() {
+    yield new TextEncoder().encode(
+      JSON.stringify({
+        id: 26,
+        type: 2,
+        name: 'Example anime',
+        name_cn: '動畫範例',
+        date: '2026-11-30',
+        summary: 'A sourced fixture description.',
+      }) + '\n',
+    );
+  }
+  const f = fake();
+  const proposals: BatchWriteRequest[] = [];
+  const problem = {
+    type: 'https://rezics.com/problems/deadline_exceeded',
+    title: 'Deadline exceeded',
+    status: 503,
+    code: 'deadline_exceeded',
+    retryable: true,
+    request_id: 'native-partial-receipt',
+  };
+  let reopen = false;
+  const transport = {
+    ...f.transport,
+    async batchWrite(request: BatchWriteRequest): Promise<BatchWriteResult> {
+      if (request.commands[0]?.op === 'create') return f.transport.batchWrite(request);
+      proposals.push(structuredClone(request));
+      if (reopen) return f.transport.batchWrite(request);
+      const [accepted, ...pending] = request.commands;
+      const result = await f.transport.batchWrite({ commands: [accepted!] });
+      return {
+        results: [...result.results, ...pending.map(({ key }) => ({ key, status: 503, problem }))],
+      };
+    },
+  };
+  let importer = new Importer({ path, transport, recordConcurrency: 1 });
+  try {
+    const first = await importer.runDump(selected, input());
+    expect(first.status).toBe('bulk-failed');
+    expect(importRunTransportFailure(first)?.correlationId).toBe(problem.request_id);
+    const sealed = importer.session.store.activeRun(source)!;
+    const envelope = importer.session.store.pagePending(sealed, { limit: 8 })[0]!;
+    const original = proposals[0]!;
+    expect(original.commands.length).toBeGreaterThan(1);
+    expect(envelope.bytes).toBe(JSON.stringify(original));
+    expect(f.receipts.has(original.commands[0]!.key)).toBe(true);
+    insertSourceDestination(importer.session.store.database, source, 'https://api.test', 'first-use');
+    await importer.close();
+
+    reopen = true;
+    importer = new Importer({ path, transport, recordConcurrency: 1 });
+    const resumed = await importer.resumeExisting(selected);
+    expect(resumed.status).toBe('committed');
+    expect(resumed.runId).toBe(sealed.id);
+    expect(proposals).toEqual([original, { commands: original.commands.slice(1) }]);
+    expect(f.receipts.size).toBe(original.commands.length + 1);
+  } finally {
+    await importer.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

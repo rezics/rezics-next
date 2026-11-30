@@ -748,7 +748,25 @@ export class Importer {
     }
   }
 
-  private async send(request: BatchWriteRequest, signal: AbortSignal, write: Write): Promise<BatchWriteResult> {
+  private async beforeBulkAcknowledgement(request: BatchWriteRequest, result: BatchWriteResult, signal: AbortSignal) {
+    if (signal.aborted) throw new Interrupted('Import was interrupted');
+    if (result.results.some(success)) {
+      try {
+        await this.options.afterBulkSuccess?.(request, result);
+      } catch {
+        this.runControllers.get(signal)?.abort();
+        throw new Interrupted('Interrupted after remote success before local acknowledgement');
+      }
+    }
+    if (signal.aborted) throw new Interrupted('Import was interrupted');
+  }
+
+  private async send(
+    request: BatchWriteRequest,
+    signal: AbortSignal,
+    write: Write,
+    retain?: (sent: BatchWriteRequest, result: BatchWriteResult) => void,
+  ): Promise<BatchWriteResult> {
     if (signal.aborted) throw new Interrupted('Import was interrupted');
     const text = JSON.stringify(request);
     if (checkBatch(request).length || Buffer.byteLength(text) > 65536) throw new Error('Invalid public envelope');
@@ -760,8 +778,18 @@ export class Importer {
         (entry) => entry.status === 503 && 'problem' in entry && entry.problem.retryable,
       );
       if (overloaded) {
+        if (retain) {
+          const accepted = result.results.filter(success);
+          if (accepted.length) {
+            await this.beforeBulkAcknowledgement(request, result, signal);
+            const keys = new Set(accepted.map(({ key }) => key));
+            retain({ commands: request.commands.filter(({ key }) => keys.has(key)) }, { results: accepted });
+            request = { commands: request.commands.filter(({ key }) => !keys.has(key)) };
+          }
+        }
         const problem = 'problem' in overloaded ? (overloaded.problem as Record<string, unknown>) : undefined;
         const code = problem?.code;
+        const correlationId = reviewedCatalogueProblem(problem).request_id;
         throw new ImportTransportError(
           overloaded.status,
           typeof problem?.type === 'string' ? problem.type : undefined,
@@ -774,21 +802,14 @@ export class Importer {
             ...(this.options.destination?.origin === undefined ? {} : { origin: this.options.destination.origin }),
             path: '/v1/subjects:batchWrite',
             phase: 'response',
+            ...(correlationId === undefined ? {} : { correlationId }),
           },
         );
       }
       return result;
     });
-    if (signal.aborted) throw new Interrupted('Import was interrupted');
-    if (response.results.some(success)) {
-      try {
-        await this.options.afterBulkSuccess?.(request, response);
-      } catch {
-        this.runControllers.get(signal)?.abort();
-        throw new Interrupted('Interrupted after remote success before local acknowledgement');
-      }
-    }
-    if (signal.aborted) throw new Interrupted('Import was interrupted');
+    await this.beforeBulkAcknowledgement(request, response, signal);
+    retain?.(request, response);
     return response;
   }
 
@@ -1119,31 +1140,32 @@ export class Importer {
     const omissions = await this.fences(owner, signal);
     // An empty commands argument augments only omission proof, retaining the
     // original immutable journal and each of its public operation bodies.
-    const { omissions: proved } = this.session.store.prepareWithOmissions(run, pending.recordKey, {
+    const store = this.session.store;
+    store.prepareWithOmissions(run, pending.recordKey, {
       commands: [],
       omissions,
     });
+    const pendingKeys = store.unresolvedCommandKeys(run, pending.recordKey, pending.keys);
     const original = JSON.parse(pending.bytes) as BatchWriteRequest;
-    const commands = original.commands.filter(
-      (command) => !proved.some((o) => o.field_group === command.source.field_group),
-    );
+    const commands = original.commands.filter(({ key }) => pendingKeys.has(key));
     if (!commands.length) return true;
     const request = { commands };
     this.atomic(() => {
       for (const command of commands)
         this.session.bindings.prepare(owner, hash(`${run.id}:${command.key}`), { commands: [command] });
     });
-    const result = await this.send(request, signal, write);
-    const refusal = result.results.find((entry) => 'problem' in entry);
-    if (refusal) this.retainCommandRefusal(signal, phase, refusal, request);
-    // Returned identities must be durable before RunStore can resolve a record.
-    const acknowledgedEffects = this.atomic(() => {
-      const count = this.acknowledge(owner, request, result);
-      this.session.store.acknowledge(run, result, { recordKey: pending.recordKey });
-      return count;
+    const result = await this.send(request, signal, write, (sent, receipt) => {
+      const refusal = receipt.results.find((entry) => 'problem' in entry);
+      if (refusal) this.retainCommandRefusal(signal, phase, refusal, sent);
+      // Returned identities must be durable before RunStore can resolve a record.
+      const acknowledgedEffects = this.atomic(() => {
+        const count = this.acknowledge(owner, sent, receipt);
+        store.acknowledge(run, receipt, { recordKey: pending.recordKey });
+        return count;
+      });
+      this.progress(signal)?.onAcknowledgedEffects?.(acknowledgedEffects);
     });
-    this.progress(signal)?.onAcknowledgedEffects?.(acknowledgedEffects);
-    if (this.session.store.key(run.source, pending.recordKey, run).acknowledged) this.acknowledged(pending.recordKey);
+    if (store.key(run.source, pending.recordKey, run).acknowledged) this.acknowledged(pending.recordKey);
     return result.results.every(success);
   }
 
