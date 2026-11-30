@@ -121,7 +121,7 @@ nativeTest(
     await auth.settlePageApp();
     expect(await kernelJson('/v1/achievements/notices', 200, 'alice')).toEqual([]);
     const beforeMemberInbox = (await stack.sampleKernelRequests()).length;
-    const actions: Promise<{ status: number; states: string[] }>[] = [];
+    const actions: Promise<{ status: number; states: string[]; stages: string[] }>[] = [];
     const observeAction = (response: BrowserResponse) => {
       if (!new URL(response.url()).pathname.startsWith('/_serverFn/')) return;
       actions.push(
@@ -129,8 +129,11 @@ nativeTest(
           (body) => ({
             status: response.status(),
             states: ['ready', 'denied', 'unavailable'].filter((state) => body.includes(JSON.stringify(state))),
+            stages: ['session', 'reader-origin', 'kernel-origin', 'kernel-request', 'member-page'].filter((stage) =>
+              body.includes(JSON.stringify(stage)),
+            ),
           }),
-          () => ({ status: response.status(), states: [] }),
+          () => ({ status: response.status(), states: [], stages: [] }),
         ),
       );
     };
@@ -142,15 +145,24 @@ nativeTest(
     } catch (error) {
       const requests = (await stack.sampleKernelRequests()).slice(beforeMemberInbox);
       const notices = requests.filter(({ url }) => url === '/v1/achievements/notices');
-      console.info('Achievement inbox routing observation', {
-        actions: await Promise.all(actions),
-        notices: notices.map((request) => ({
-          status: request.responseStatus,
-          authorized: !!request.authorization,
-          expectedActor: request.access?.actorId === memberId,
-        })),
-        ordinaryInboxReached: requests.some(({ url }) => url.includes('/inbox')),
-      });
+      console.info(
+        'Achievement inbox routing observation',
+        JSON.stringify({
+          actions: await Promise.all(actions),
+          notices: notices.map((request) => ({
+            status: request.responseStatus,
+            authorized: !!request.authorization,
+            expectedActor: request.access?.actorId === memberId,
+          })),
+          ordinaryInboxReached: requests.some(
+            (request) =>
+              !request.fixtureRequest &&
+              request.url.includes('/notifications') &&
+              request.responseStatus === 200 &&
+              !!request.authorization,
+          ),
+        }),
+      );
       throw error;
     } finally {
       member.off('response', observeAction);

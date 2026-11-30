@@ -1,36 +1,49 @@
+import type { KernelClient } from '@rezics/client';
 import { env } from 'cloudflare:workers';
-import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { configuredKernelOrigin } from '../../kernel/client';
+import { hasKernelOrigin, kernelClient } from '../../kernel/client';
+import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../../moderation/private-reader-origin';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
 
+type FailureStage = 'session' | 'reader-origin' | 'kernel-origin' | 'kernel-request' | 'member-page';
+
 export type AchievementReadResult<T> =
   | { state: 'ready'; origin: PrivateReaderOrigin; value: T }
-  | { state: 'denied' | 'unavailable' };
+  | { state: 'denied' | 'unavailable'; stage: FailureStage };
 
-export async function nativeAchievement<T>(path: string, body?: object): Promise<AchievementReadResult<T>> {
-  setResponseHeader('cache-control', 'private, no-store');
+type NativeAchievementOptions = {
+  headers: { authorization: string };
+  fetch: { signal: AbortSignal; redirect: 'error' };
+};
+
+export type NativeAchievementCall<T> = (
+  client: KernelClient,
+  options: NativeAchievementOptions,
+) => Promise<{ status: number; data: T | null; error?: unknown }>;
+
+export async function nativeAchievement<T>(
+  request: Request,
+  call: NativeAchievementCall<T>,
+): Promise<AchievementReadResult<T>> {
+  let stage: FailureStage = 'session';
   try {
-    const request = getRequest();
-    if (await prepareSession(request, env as Partial<SessionEnv>)) return { state: 'denied' };
+    if (await prepareSession(request, env as Partial<SessionEnv>)) return { state: 'denied', stage };
     const authorization = viewerCredential(request);
+    stage = 'reader-origin';
     const origin = await preparedPrivateReaderOrigin(request, authorization);
-    if (!authorization || !origin) return { state: 'denied' };
-    const kernel = configuredKernelOrigin();
-    if (!kernel) return { state: 'unavailable' };
-    const headers = { authorization, ...(body ? { 'content-type': 'application/json' } : {}) };
-    const response = await fetch(new URL(path, kernel), {
-      headers,
-      method: body ? 'POST' : 'GET',
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      redirect: 'error',
-      signal: request.signal,
+    if (!authorization || !origin) return { state: 'denied', stage };
+    stage = 'kernel-origin';
+    if (!hasKernelOrigin()) return { state: 'unavailable', stage };
+    stage = 'kernel-request';
+    const result = await call(kernelClient(), {
+      headers: { authorization },
+      fetch: { signal: request.signal, redirect: 'error' },
     });
-    if ([401, 403, 404].includes(response.status)) return { state: 'denied' };
-    if (!response.ok) return { state: 'unavailable' };
-    return { state: 'ready', origin, value: (await response.json()) as T };
-  } catch {
-    return { state: 'unavailable' };
+    if (result.status === 401 || result.status === 403 || result.status === 404) return { state: 'denied', stage };
+    if (result.error || result.status !== 200 || result.data === null) return { state: 'unavailable', stage };
+    return { state: 'ready', origin, value: result.data };
+  } catch (error) {
+    return { state: isPlatformClosedError(error) ? 'denied' : 'unavailable', stage };
   }
 }
