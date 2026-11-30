@@ -59,6 +59,7 @@ export declare const CANONICAL_SOURCE_SQL: Readonly<{
     retainedScopes: "SELECT source_fence FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 ORDER BY source_fence LIMIT 2";
     insertScope: "INSERT INTO library.canonical_source_scope(route,collection_id,source_fence,identity,logical_owner_id) VALUES($1,$2,$3,$4::jsonb,$5) ON CONFLICT DO NOTHING";
     updateScopeFrontier: "UPDATE library.canonical_source_scope SET frontier=$4::jsonb\n        WHERE route=$1 AND collection_id=$2 AND source_fence=$3 AND frontier IS NOT DISTINCT FROM $5::jsonb RETURNING collection_id";
+    restartScopeCapture: "WITH selected AS MATERIALIZED (\n    SELECT route,collection_id,source_fence FROM library.canonical_source_scope\n    WHERE route=$1 AND collection_id=$2 AND source_fence=$3 AND frontier=$4::jsonb\n      AND capture_id IS NULL AND committed_revision IS NULL FOR UPDATE\n  ), discarded AS (\n    DELETE FROM library.native_source_capture c USING selected s\n    WHERE c.route=s.route AND c.collection_id=s.collection_id AND c.capture_id=$5\n      AND c.effect_key='collection-source:' || s.source_fence AND NOT c.complete\n      AND NOT EXISTS (SELECT 1 FROM library.native_source_receipt r\n        WHERE r.route=c.route AND r.capture_id=c.capture_id)\n      AND NOT EXISTS (SELECT 1 FROM library.identity_scope_plan p\n        WHERE p.route=c.route AND p.capture_id=c.capture_id AND p.collection_id=c.collection_id)\n    RETURNING c.route,c.collection_id\n  )\n  UPDATE library.canonical_source_scope s SET frontier=NULL FROM discarded d\n  WHERE s.route=d.route AND s.collection_id=d.collection_id AND s.source_fence=$3\n  RETURNING s.collection_id";
 }>;
 export declare function CANONICAL_SOURCE_STATEMENTS(): Readonly<{
     scope: Readonly<{
@@ -242,6 +243,15 @@ export declare function CANONICAL_SOURCE_STATEMENTS(): Readonly<{
         bound: CanonicalSourceSqlBound;
     }>;
     updateScopeFrontier: Readonly<{
+        name: string;
+        sql: string;
+        requestBytes: number;
+        resultBytes: number;
+        rows: number;
+        raw: boolean;
+        bound: CanonicalSourceSqlBound;
+    }>;
+    restartScopeCapture: Readonly<{
         name: string;
         sql: string;
         requestBytes: number;
@@ -473,6 +483,15 @@ export declare function CANONICAL_SOURCE_DECLARATION(observations?: LibrarySeman
             bound: CanonicalSourceSqlBound;
         }>;
         updateScopeFrontier: Readonly<{
+            name: string;
+            sql: string;
+            requestBytes: number;
+            resultBytes: number;
+            rows: number;
+            raw: boolean;
+            bound: CanonicalSourceSqlBound;
+        }>;
+        restartScopeCapture: Readonly<{
             name: string;
             sql: string;
             requestBytes: number;
