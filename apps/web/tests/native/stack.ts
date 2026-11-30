@@ -94,6 +94,15 @@ export type NativeKernelRequest = {
   bookShelfEntries?: BookShelfEntryObservation[];
   /** Only the subject selector is retained for observed Hosted checkpoint saves. */
   hostedReadingSubjectId?: string;
+  threadCreation?: {
+    id?: string;
+    boardId?: string;
+    title?: string;
+    postId?: string;
+    revisionId?: string;
+    authorId?: string;
+    location: string | null;
+  };
   failure?: { status: number; body: string };
   authorizationDecision?: { status: number; body: string };
   /** Observed at the installed production Access methods, never inferred from HTTP success. */
@@ -141,6 +150,8 @@ export type NativeWebStackOptions = {
   observeBookSearchPreparation?: boolean;
   /** Observe Book shelf row coordinates and entry state updates. */
   observeBookLibraryState?: boolean;
+  /** Observe the exact Thread and opening identifiers returned to the native Web composer. */
+  observeThreadCreation?: boolean;
   /** Observe Entry upload and preview responses for the mounted Archive fixture. */
   observeArchiveEntry?: boolean;
   /** Observe Progress intake and the first retained evidence readers in the mounted Archive fixture. */
@@ -1443,6 +1454,7 @@ async function startStack(): Promise<
 
     const sourceApp = kernel!;
     const observeBookLibraryState = process.env.NATIVE_WEB_OBSERVE_BOOK_LIBRARY_STATE === '1';
+    const observeThreadCreation = process.env.NATIVE_WEB_OBSERVE_THREAD_CREATION === '1';
     const server = Bun.serve({
       hostname: '127.0.0.1',
       port: 0,
@@ -1516,6 +1528,34 @@ async function startStack(): Promise<
         }
         const handling = (async () => {
           const response = await accessRequest.run(observed, () => sourceApp.handle(request));
+          if (
+            observeThreadCreation &&
+            !observed.fixtureRequest &&
+            request.method === 'POST' &&
+            url.pathname === '/v1/threads' &&
+            response.status === 201
+          ) {
+            const { thread } = (await response
+              .clone()
+              .json()
+              .catch(() => ({}))) as {
+              thread?: {
+                id: string;
+                boardId: string;
+                title: string;
+                firstPost?: { id: string; revisionId: string; authorId: string };
+              };
+            };
+            observed.threadCreation = {
+              id: thread?.id,
+              boardId: thread?.boardId,
+              title: thread?.title,
+              postId: thread?.firstPost?.id,
+              revisionId: thread?.firstPost?.revisionId,
+              authorId: thread?.firstPost?.authorId,
+              location: response.headers.get('location'),
+            };
+          }
           observed.responseStatus = response.status;
           if (
             observeBookLibraryState &&
@@ -2052,6 +2092,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_EXTERNAL_CONSENT_CLIENT: JSON.stringify(options.externalConsentClient),
     NATIVE_BOOK_SEARCH_TIMING: options.observeBookSearchPreparation ? '1' : undefined,
     NATIVE_WEB_OBSERVE_BOOK_LIBRARY_STATE: options.observeBookLibraryState ? '1' : undefined,
+    NATIVE_WEB_OBSERVE_THREAD_CREATION: options.observeThreadCreation ? '1' : undefined,
     NATIVE_WEB_OBSERVE_ARCHIVE_ENTRY: options.observeArchiveEntry ? '1' : undefined,
     NATIVE_WEB_OBSERVE_ARCHIVE_PROGRESS: options.observeArchiveProgress ? '1' : undefined,
     WEB_VITE_CACHE_DIR: viteCache?.directory,

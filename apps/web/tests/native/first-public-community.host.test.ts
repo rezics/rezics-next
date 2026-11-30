@@ -148,7 +148,11 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
   source = await sourceRevision();
   await retain();
   try {
-    stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+    stack = await startNativeWebStack({
+      localShowcaseBoardCreation: true,
+      bundledClient: true,
+      observeThreadCreation: true,
+    });
     setup = 'native Auth Pages';
     auth = await startAuthStack(stack);
     origins = {
@@ -215,9 +219,46 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
 });
 nativeAfterAll(lifecycle, 240_000);
 
+async function prepareThreadCreation(boardId: string, title: string, authorId: string) {
+  const offset = (await stack.sampleKernelRequests()).length;
+  return async () => {
+    const deadline = performance.now() + 30_000;
+    do {
+      const requests = await settledWithin(stack.sampleKernelRequests(), 2_000);
+      const submissions = requests
+        ?.slice(offset)
+        .filter(({ fixtureRequest, method, url }) => !fixtureRequest && method === 'POST' && url === '/v1/threads');
+      const accepted = submissions?.filter(({ responseStatus }) => responseStatus === 201) ?? [];
+      if (accepted.length > 1) throw new Error('The mounted composer returned multiple native creations');
+      if (accepted.length === 1) {
+        const { authorization, threadCreation } = accepted[0]!;
+        const { id, postId, revisionId, location } = threadCreation ?? {};
+        if (
+          !authorization ||
+          !id ||
+          !postId ||
+          !revisionId ||
+          location !== `/v1/threads/${id}` ||
+          threadCreation?.boardId !== boardId ||
+          threadCreation?.title !== title ||
+          threadCreation?.authorId !== authorId
+        )
+          throw new Error('The accepted native Thread did not match the exact signed-in composer');
+        return { id, postId, revisionId };
+      }
+      const rejected = submissions?.find(({ responseStatus }) => responseStatus !== undefined);
+      if (rejected) throw new Error(`Kernel refused the mounted composer (HTTP ${rejected.responseStatus})`);
+      await Bun.sleep(250);
+    } while (performance.now() < deadline);
+    throw new Error('Kernel did not return an accepted Thread before the deadline');
+  };
+}
+
 for (const id of selected) {
   nativeTest(
-    id === 'W29' ? 'W29 creates and verifies the exact mounted reply' : 'W31 adds the exact Realm member',
+    id === 'W29'
+      ? 'W29 browses the Board directory, publishes a Thread and verifies its exact mounted reply'
+      : 'W31 adds the exact Realm member',
     300_000,
     async () => {
       const started = performance.now();
@@ -238,6 +279,7 @@ for (const id of selected) {
               return auth.newContext('alice');
             },
             submitOwnerSignIn: (page) => auth.submitSignIn(page, 'alice'),
+            prepareThreadCreation,
             async observeRosterRead(realmId) {
               if (
                 !(await settledWithin(
