@@ -427,7 +427,7 @@ test('native caught-up 4096-home observation shares two tagged statements and at
   }
 }, 600_000);
 
-test('narrowed privacy observations retain every changed reduction even when acknowledged during query', async () => {
+test('a later unrelated receiver position cannot hide an acknowledged matching reduction from FINAL', async () => {
   const { publicFilterSource } = await nativeProducer();
   const f = await fixture();
   let consumer: Consumer | undefined;
@@ -477,13 +477,50 @@ test('narrowed privacy observations retain every changed reduction even when ack
         20,
       );
       await independentFinal(source, irrelevant);
-      const relevant = await observedPage(f, consumer, initial, async (query) => {
+      await f.post(`/v1/subjects/${subject}/candidates/${language.candidate}:restore`, {
+        reason: 'Restore the unrelated candidate for a later same-home reduction',
+      });
+      const relevant = await observedPage(f, consumer, initial, async (query, context) => {
         expect(query.result.hits).toEqual([]);
-        const before = await head(source, home(subject));
+        const partition = home(subject);
+        const before = await head(source, partition);
         await f.post(`/v1/subjects/${subject}/candidates/${authorRecord.candidate}:hide`, {
           reason: 'Excluded NOT key removed during query',
         });
-        expect((await head(source, home(subject))).position > before.position).toBe(true);
+        await f.post(`/v1/subjects/${subject}/candidates/${language.candidate}:hide`, {
+          reason: 'Advance the same receiver home under a different compiler key',
+        });
+        const through = before.position + 2n;
+        expect(await head(source, partition)).toMatchObject({ epoch: before.epoch, position: through });
+
+        const readWindow = (after: bigint) =>
+          source.readPrivacyReductionPage({ context, partition, epoch: before.epoch, after, through, inputLimit: 1 });
+        const matching = await readWindow(before.position);
+        expect(matching).toMatchObject({
+          status: 'progress',
+          after: before.position + 1n,
+          entries: [
+            {
+              head: { partition, epoch: before.epoch, position: before.position + 1n },
+              cause: 'candidate',
+              affected: [{ kind: 'selection', subject, candidate: authorRecord.candidate }],
+              impacts: [{ kind: 'keys', subject, keys: [{ kind: 'property', property: 'schema:author' }] }],
+            },
+          ],
+        });
+        if (matching.status !== 'progress') throw new Error('Missing original matching receiver position');
+        expect(await readWindow(matching.after)).toMatchObject({
+          status: 'complete',
+          after: through,
+          entries: [
+            {
+              head: { partition, epoch: before.epoch, position: through },
+              cause: 'candidate',
+              affected: [{ kind: 'selection', subject, candidate: language.candidate }],
+              impacts: [{ kind: 'keys', subject, keys: [{ kind: 'property', property: 'schema:inLanguage' }] }],
+            },
+          ],
+        });
         await settleConsumer(consumer!, initial.repair);
         const fresh = await capturedConsumer(f, consumer!, plan, snapshot);
         const now = await consumer!.operations.query(fresh.queried, readContext());
