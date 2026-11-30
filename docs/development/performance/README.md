@@ -32,6 +32,8 @@ In a separate private run the Detail candidate delivered 794.4 exact responses/s
 
 The integrated reader pair is `bb02b43c6d7` and `817ed3e906d`. Both release archives install from the same lockfile and pass the ordinary Subject recovery unit suite. Upgrading a copy of the original catalogue preserves every Subject and Fact row. Despite identical migration version sets, the upgraded catalogue and clean release differ in a PostgreSQL function definition because a newly added migration precedes an already-applied replacement. That fixture is excluded from release throughput claims. [Exact commits, native evidence and qualification decision](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/decision.md)
 
+A prospective 20-second paired input now fixes all 20,000 arrival ordinals, including 2,000 distinct Book Create keys, their request bodies and actor indices. The 72 query oracles have 112 ordered occurrences and 111 distinct identities matching the 72 original and 39 additional Detail bodies. A complete run still needs identical restored state for the two arms, equivalent actor ordering and normal publisher readiness on that exact state. Actual dispatch times remain observations. [Input audit](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/p4-public-detail/input-manifest.json) · [Paired Create schedule](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/p4-public-detail/create-schedule/manifest.json)
+
 ## Order of work
 
 1. Run independent investigations in parallel when they have distinct owners and measurable mechanisms. Do not
