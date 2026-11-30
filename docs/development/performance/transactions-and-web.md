@@ -78,6 +78,20 @@ The warm final reference block was 4.19 ms against 4.46 and 4.38 ms in the two
 candidate blocks. Whole-request medians were 32.13 and 31.38 ms. The comparison
 did not establish a repeatable saving worth a trigger and schema migration.
 
+### Splitting only the Subject table does not isolate an entire Book creation
+
+Six concurrent pairs used the same twelve fixed ordinary request keys and bodies in three fresh local PostgreSQL fixtures with 861 migrations. Input generation used only request ordinals. The durable rows supplied the home and physical child after dispatch. All twelve original requests returned 201 in every arm. Exact same-key replays, one receipt and created event per original, revision one and native transaction identities passed the verifier. All six pairs used different logical homes and different identity-basis stripes. The earlier route-selected stock sample is excluded. [Paired native grade](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/physical-pair-design/independent-bundle-verdict.json)
+
+| Subject layout | Pairs on distinct physical children | Observed SQLSTATE 40001 | Original session-ms/Book, all 12 | First pair mean | Subsequent ten mean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Existing table | 0 / 6 | 10 | 281.438 | 1,423.078 | 53.110 |
+| Route split at 2,048 | 0 / 6 | 10 | 188.694 | 772.358 | 71.961 |
+| Route split at 32,768 | 2 / 6 | 11 | 189.249 | 841.229 | 58.853 |
+
+The two pairs physically separated by the balanced split each still raised two serialization failures. The baseline raised two for each of those same pairs. Ten and eleven are application-observed PostgreSQL errors over this fixed sample, with backend PIDs. They establish a counterexample to the claim that putting each side in a separate Subject child eliminates these retries. The first pair dominates the lease mean. Preserve the full cohort and its first-pair breakdown in comparisons. The local six-pair workload does not estimate steady 100/s capacity. [Per-pair input, attempts and native readback](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/physical-pair-design/bundle.json)
+
+An original touches the Subject, its revision, redirects and identity mapping, the per-home registration, its identity-basis stripe, the per-Subject publication record, the receipt and the outbox. The executor drains deferred constraints and then commits. One separated pair reported a failure during the keyed update of `semantic.subject_page_publication` and another during identity initialization. Those statement boundaries expose an SSI abort. They do not identify the relation or index page that created either dependency edge. To justify a wider physical change, capture backend transaction IDs, the first native error details, and relation/page/tuple predicate-lock observations at the existing read, identity and constraint boundaries on the same ordinary input rule. Then vary only the implicated physical structure, retaining identical durable 201s and replay, and count all attempts through commit. [Birth SQL](../../../services/kernel/db/semantic/migrations/20261122120000_certify_identity_birth_intervals.sql) · [Publication key](../../../services/kernel/src/semantic/subject-page-publication-publish.sql) · [Command commit](../../../services/kernel/src/command/command.ts) · [PostgreSQL serializable isolation](https://www.postgresql.org/docs/19/transaction-iso.html#XACT-SERIALIZABLE)
+
 ## A read path with synchronous write boundaries
 
 Retained Home Discovery uses opening and closing durable work. In 11 warm labelled traces the two synchronous
