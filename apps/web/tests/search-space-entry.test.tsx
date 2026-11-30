@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -208,14 +208,17 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
   let reads = 0,
     following = false,
     pending = deferred<FollowWriteResult>();
-  const writes: unknown[] = [];
   const late: ReturnType<typeof deferred<DiscoveryBoundPage>>[] = [];
   let delayRead = false;
+  const spaceServer = await import('../src/search/space-entry/server');
+  const sender = spyOn(spaceServer, 'writeSearchSpaceFollow').mockImplementation(
+    Object.assign(() => pending.promise, spaceServer.writeSearchSpaceFollow),
+  );
   function Live({ locale = 'en' }: { locale?: string }) {
     const personal = useDiscoveryPersonalResults({
       enabled: true,
       source,
-      request: { representation: 'discovery-v1', text: 'reading', limit: 100 },
+      request: { representation: 'discovery-v1', text: 'reading', limit: 100, languages: [locale] },
       locale,
       returnTo,
       read: async () => {
@@ -226,10 +229,6 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
           return request.promise;
         }
         return { state: { status: 'ready', page: fixture(following) }, capabilities };
-      },
-      writeSpaceFollow: async (command) => {
-        writes.push(command);
-        return pending.promise;
       },
     });
     return (
@@ -269,9 +268,12 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
     await act(async () => pending.resolve({ ok: true, following: true }));
     expect(reads).toBe(2);
     expect(follow().textContent).toContain('Unfollow');
-    expect(writes).toMatchObject([
-      { targetId: id, following: true, expectedReader: reader, expectedCredential: 'credential' },
-      { targetId: id, following: true },
+    expect(sender.mock.calls.map(([options]) => options)).toMatchObject([
+      {
+        data: { targetId: id, following: true, expectedReader: reader, expectedCredential: 'credential' },
+        headers: { 'X-CSRF-Token': 'credential' },
+      },
+      { data: { targetId: id, following: true }, headers: { 'X-CSRF-Token': 'credential' } },
     ]);
     pending = deferred();
     delayRead = true;
@@ -305,6 +307,7 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
     expect(host.querySelector(`a[href*="return_to=${encodeURIComponent(returnTo)}"]`)).not.toBeNull();
     expect(scroll).toBe(200);
   } finally {
+    sender.mockRestore();
     await act(async () => root.unmount());
     client.clear();
     window.happyDOM.abort();
