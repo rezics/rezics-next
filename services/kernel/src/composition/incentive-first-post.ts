@@ -203,6 +203,7 @@ export function createFirstPostTrialComposition(config: FirstPostTrialConfig) {
                   (await lockRecipient(tx, fact)) &&
                   (await lockFirstPostIssuance(tx, fact.accountId)) &&
                   (await achievementEligibility(tx, fact)),
+                config.credit.node,
               ),
             );
             return achievementAction(input, outcome);

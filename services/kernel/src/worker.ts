@@ -147,9 +147,19 @@ export async function startWorker(
   const community = composeCommunityApplication();
   installNativeHistory();
   installIdentityRatingRepairProducer();
-  const trial = config.firstPostTrial
-    ? (await import('./composition/incentive-first-post.ts')).createFirstPostTrialComposition(config.firstPostTrial)
-    : null;
+  const firstPost = config.firstPostTrial;
+  const trial = firstPost
+    ? await Promise.all([
+        import('./composition/incentive-first-post.ts'),
+        import('./achievement/post-observation-work.ts'),
+      ]).then(([incentive, achievement]) => [
+        incentive.createFirstPostTrialComposition(firstPost).work,
+        achievement.achievementPostWorkModule(
+          ({ pool }) => incentive.createFirstPostClaimReader(pool, firstPost),
+          firstPost.credit.node,
+        ),
+      ])
+    : [];
   const content = startContentApplication(config.clock ? { clock: config.clock } : undefined);
   const composed = () => {
     const ordinary = createKernelWorkModules(
@@ -167,7 +177,7 @@ export async function startWorker(
       config.sessionRevocation,
       config.realmConsent,
     );
-    return trial ? [...ordinary, trial.work] : ordinary;
+    return [...ordinary, ...trial];
   };
   const receiptKeys = readReceiptKeyRing(env, config.receiptKeys);
   initializeEventTypes();
