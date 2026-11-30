@@ -387,6 +387,10 @@ review and confirmed entry-state apply through existing native commands. Scores,
 fields remain visible private evidence; broader personal-list migration remains second scope. Upload/review records
 are bounded Library-owned data included in terminal erasure; cancellation never reverses acknowledged native facts.
 
+Personal VNDB, AniList, Bangumi and MyAnimeList uploads share one native file picker and drop area. A drop selects
+one file that matches the form's file types. Rejected drops explain the problem and preserve the current selection.
+The provider form reads the selected file when the user submits it and applies its own review and admission rules.
+
 For one account and stored subject there is at most one explicit exclusive entry state, independent labels, progress
 sessions and copies (holdings). These are separate private native facts; ratings remain with ratings. Profiles in
 immutable definitions releases supply state sets, progress modes/units, copy kinds/statuses and import mappings.
