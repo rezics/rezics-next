@@ -133,6 +133,14 @@ checks. The report records whether ordering was checked and the digest of the re
 visibility probe reports counts for exact-ID hits, HTTP 200 misses, 503s, rate limits, transport
 failures and other statuses separately.
 
+For an exhausted physical first page with every candidate eligible, the offline public reference verifier checks the matched rank producer's audit and order before emitting the k6 fixture. The external reference pins the original and destination catalogues, physical audit and order bytes. Its rows bind the ordinal, both IDs, scheduled languages and independently established present triples. Obtain those pins and eligible sets on the same frozen data and generation. Verify that the physical query covers the product scope and that the expected set applies to the scheduled actors. The driver uses one order per title. An actor-specific difference requires a reference that distinguishes those cases.
+
+```sh
+node scripts/performance/public-rank-reference.mjs original.json destination.json physical-audit.json physical-order.json reference.json > public-rank.json
+```
+
+The verifier accepts zero discarded physical hits and at most 20 returned keys on each query. For queries with excluded candidates or a nonexhausted first page, retain an independent reference that accounts for every predecessor that can affect the result. An older returned list used as an inclusion filter can silently omit a newly eligible higher-ranked work. [Historical producer, reference format and counterexample](../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/rank-reference-origin/release-verifier.md)
+
 In the default extended profile, every 20 scheduled arrivals contain eight public Subject reads, five authenticated unread counts, four authenticated searches, two unique Book creates and one exact receipt replay. Replay returns the original subject ID. Each VU reuses its last successful create. Before its first success it replays the selected actor's setup receipt. Setup creates or replays a stable Book receipt for every actor in batches of four before it checks Search readiness. `MIXED_REPLAY_FALLBACK=shared` sends every such fallback to the first actor's receipt for a hot-key comparison on the same prepared dataset. The report records the selected mode and the number of replay slots that used each receipt source. Failed requests have zero application retries. A separate VU creates a uniquely named Book and observes the time from its acknowledgement through the first Search result containing its exact ID. Probe requests and setup stay outside mixed traffic. `MIXED_FRESHNESS_MS` bounds each observation (default 30,000 ms); `MIXED_TIMEOUT_MS` bounds each HTTP call (default 5,000 ms). For a cold stack, set `MIXED_READY_MS` to a longer setup-only visibility window.
 
 The capacity profile qualifies both public search representations after the same Book acknowledgement.
