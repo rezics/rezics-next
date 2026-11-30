@@ -6,6 +6,7 @@ import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 
 import { chromium, type Browser, type Page, type Request as BrowserRequest } from 'playwright';
 import type { BoardPageResponse, KernelClient } from '@rezics/client';
+import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import { threadHref } from '../src/threads/thread-href';
 
 const app = join(import.meta.dir, '..');
@@ -115,6 +116,7 @@ let refusal: 403 | 422 | 429 | 503 | undefined;
 let closed = false;
 let scriptLoads = 0;
 let admitBoardReader: Promise<void> | undefined;
+let onBoardReaderRequest: (() => void) | undefined;
 function problem(status: 403 | 422 | 429 | 503 | 404): Problem {
   const code = (
     {
@@ -302,7 +304,10 @@ const fake = Bun.serve({
       if (url.pathname === `/v1/boards/${id(1)}`) return json(board);
       if (url.pathname === `/v1/boards/${id(1)}/page`) {
         const signedIn = request.headers.has('authorization');
-        if (signedIn) await admitBoardReader;
+        if (signedIn) {
+          onBoardReaderRequest?.();
+          await admitBoardReader;
+        }
         const page = {
           ...board,
           pinRevision: '0',
@@ -322,6 +327,12 @@ const fake = Bun.serve({
       }
       if (url.pathname === `/v1/threads/${current.thread.id}`) return json(current);
       if (url.pathname === `/v1/threads/${current.thread.id}/posts`) return json(posts);
+      if (url.pathname === `/v1/threads/${current.thread.id}/reading-page`) {
+        const page = authoredReadingPage(current.thread, posts.posts);
+        const viewer = accessSubjects.get(request.headers.get('authorization')?.slice('Bearer '.length) ?? '');
+        if (viewer) page.viewer = { kind: 'account', id: viewer };
+        return json(page);
+      }
       if (url.pathname === `/v1/reports/${id(500)}`) {
         const reporterId = accessSubjects.get(request.headers.get('authorization')?.slice('Bearer '.length) ?? '');
         if (reporterId !== id(90)) return json(problem(403), 403);
@@ -503,26 +514,33 @@ test(
   async () => {
     reset();
     const reader = Promise.withResolvers<void>();
+    const reading = Promise.withResolvers<void>();
     admitBoardReader = reader.promise;
+    onBoardReaderRequest = reading.resolve;
     let boardPage: Page | undefined;
+    const opening = open(`/en/boards/${id(1)}`, true, {
+      subject: id(90),
+      waitUntil: 'domcontentloaded',
+    });
     try {
-      const { page, access } = await open(`/en/boards/${id(1)}`, true, {
-        subject: id(90),
-        waitUntil: 'domcontentloaded',
-      });
+      await Promise.race([
+        reading.promise,
+        opening.then(() => {
+          throw new Error('Board opened without the current signed-in native read');
+        }),
+      ]);
+      expect(writes()).toHaveLength(0);
+      reader.resolve();
+      const { page, access } = await opening;
       boardPage = page;
       const actions = page.getByRole('button', { name: 'Board actions', exact: true });
-      await actions.waitFor();
-      expect(await actions.isDisabled()).toBe(true);
-      reader.resolve();
-
       const ready = actions.and(page.locator(':enabled'));
       await ready.waitFor();
       await ready.press('Enter');
       expect(await page.getByRole('menuitem', { name: 'Discussions', exact: true }).getAttribute('href')).toBe(
         `/en/boards/${id(1)}`,
       );
-      expect(await page.getByRole('menuitem', { name: 'Moderation reports', exact: true }).count()).toBe(0);
+      expect(await page.getByRole('menuitem', { name: 'Moderator workbench', exact: true }).count()).toBe(0);
       await page.getByRole('menuitem', { name: 'Report this board', exact: true }).press('Enter');
       const dialog = page.getByRole('dialog', { name: 'Report this board', exact: true });
       await dialog.getByRole('radio', { name: 'Spam', exact: true }).check();
@@ -552,7 +570,9 @@ test(
     } finally {
       reader.resolve();
       admitBoardReader = undefined;
-      await boardPage?.context().close();
+      onBoardReaderRequest = undefined;
+      const page = boardPage ?? (await opening.catch(() => undefined))?.page;
+      await page?.context().close();
     }
   },
   timeout,
@@ -569,9 +589,12 @@ test(
     try {
       const actions = page.getByRole('button', { name: 'Board actions', exact: true }).and(page.locator(':enabled'));
       await actions.click();
-      expect(await page.getByRole('menuitem', { name: 'Moderation reports', exact: true }).getAttribute('href')).toBe(
-        `/en/boards/${id(1)}/moderation`,
-      );
+      const href = await page.getByRole('menuitem', { name: 'Moderator workbench', exact: true }).getAttribute('href');
+      expect(href).toBeTruthy();
+      const queue = new URL(href!, page.url());
+      expect(queue.pathname).toBe('/en/moderation/workbench');
+      expect(queue.searchParams.get('queue')).toBe('reports');
+      expect(queue.searchParams.get('board')).toBe(id(1));
       const advice = calls.filter((call) => call.path === '/v1/viewerActions');
       expect(advice).toHaveLength(1);
       expect(advice[0]).toMatchObject({
