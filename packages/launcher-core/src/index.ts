@@ -98,6 +98,14 @@ export type LauncherOptions = {
 type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFailure: string | null };
 
 export type Launcher = LauncherApi & {
+  previewModrinthPackRollback(
+    instanceId: string,
+  ): Promise<{ current: ModrinthPackPreview; previous: ModrinthPackPreview; revision: string } | null>;
+  rollbackModrinthPack(
+    instanceId: string,
+    revision: string,
+    control?: ModrinthPackInstallControl,
+  ): Promise<ModrinthPackPreview>;
   visualNovelInstallations(): Promise<VisualNovelInstallation[]>;
   editVisualNovelSettings(
     instanceId: string,
@@ -1016,6 +1024,30 @@ export function createLauncher(options: LauncherOptions): Launcher {
           const instance = await requireMinecraft(id);
           await modStore(id).recover();
           return modrinthPacks.repair(instances.directory(id), instances.gamePath(id), instance.minecraft, control);
+        },
+        control?.signal,
+      );
+    },
+    previewModrinthPackRollback(id) {
+      return locks.run(instanceLock(id), async () => {
+        await requireMinecraft(id);
+        return modrinthPacks.previewRollback(instances.directory(id), instances.gamePath(id));
+      });
+    },
+    rollbackModrinthPack(id, revision, control) {
+      return locks.run(
+        instanceLock(id),
+        async () => {
+          closed(id);
+          const instance = await requireMinecraft(id);
+          await modStore(id).recover();
+          return modrinthPacks.restorePrevious(
+            instances.directory(id),
+            instances.gamePath(id),
+            instance.minecraft,
+            revision,
+            control,
+          );
         },
         control?.signal,
       );
