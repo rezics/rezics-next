@@ -33,7 +33,8 @@ export function registerCurrentResourceRolesWork(context: WorkContext): void {
         } catch (error) {
           console.error('Current action grant upkeep failed', error);
         }
-        if (!stopped) timer = setTimeout(tick, touched === 100 || advancedGrants === 64 ? 10 : 1000);
+        // A full inverse installation slice touches only 25 intervals, leaving room for current boundaries.
+        if (!stopped) timer = setTimeout(tick, touched >= 25 || advancedGrants === 64 ? 10 : 1000);
       })();
     };
     timer = setTimeout(tick, 0);
