@@ -11,7 +11,11 @@ import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-
 import { readSubjectIndexUuid, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectPartition } from '../../src/search/source.ts';
-import { decodeSubjectRelayRetry, subjectRelayIntent } from '../../src/search/subject-relay-recovery.ts';
+import {
+  decodeRejectedSubjectRelay,
+  decodeSubjectRelayRetry,
+  subjectRelayIntent,
+} from '../../src/search/subject-relay-recovery.ts';
 import { createDriverClient, type DriverClient } from './support/driver-client.ts';
 import { searchProxy } from './support/outcome-proxy.ts';
 import type { ReleasedTransportBarrier } from './support/released-discovery-runtime.ts';
@@ -29,7 +33,7 @@ type CheckpointLineage = {
 type CheckpointObservation = CheckpointLineage & { point: Point; startedAtMs: number };
 type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
 type SearchProxyBarrier = ReturnType<Awaited<ReturnType<typeof searchProxy>>['barrier']>;
-type Interruption = 'lost bulk ACK' | 'claimed retry';
+type Interruption = 'lost bulk ACK' | 'claimed retry' | 'unclaimed rejection';
 type Writer = {
   incarnation: string;
   owner_epoch: number;
@@ -233,6 +237,12 @@ test.each(['lost bulk ACK', 'claimed retry'] as const)(
   360_000,
 );
 
+test(
+  'installed Subject replaces an unclaimed rejection after a terms revision and worker interruption',
+  () => verifyInstalledSubjectRecovery('unclaimed rejection'),
+  360_000,
+);
+
 async function verifyInstalledSubjectRecovery(interruption: Interruption) {
   const fixtureStartedAtMs = performance.now();
   const endpoint = process.env.OPENSEARCH_URL;
@@ -298,6 +308,19 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       );
       expect(rows).toHaveLength(1);
       return rows[0]!;
+    };
+    const revise = async (book: Awaited<ReturnType<typeof publishBook>>, published: Birth) => {
+      const revised = await reviseBookTitle(driver, book);
+      const { rows } = await native.query<Birth & { event_seq: number }>(
+        `SELECT epoch,position::text,event_seq FROM core.outbox
+         WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.subject.revised.v1' AND data=$3::jsonb`,
+        [book.home, book.id, JSON.stringify({ id: book.id, revision: revised.revision, kind: 'terms' })],
+      );
+      expect(rows).toHaveLength(1);
+      const event = rows[0]!;
+      expect(event).toMatchObject({ epoch: published.epoch, event_seq: 0 });
+      expect(BigInt(event.position)).toBeGreaterThan(BigInt(published.position));
+      return { ...revised, event };
     };
     const covers = (current: Point, published: Point) =>
       current.epoch === published.epoch && BigInt(current.position) >= BigInt(published.position);
@@ -408,6 +431,183 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       path: '/_bulk?require_alias=true&wait_for_active_shards=all&refresh=wait_for',
       bulkItem: { index: writeAlias, id: book.id },
     } as const;
+    if (interruption === 'unclaimed rejection') {
+      const preparation = { method: 'POST', path: `/${index}/_analyze`, phase: 'request' } as const;
+      proof = proxy.barrier(preparation);
+      disarmRejection = proxy.rejectBulkRequestOnce(bulk);
+      await driver.indexing('running');
+      await reached(proof, 'Original Subject worker did not reach name preparation');
+      // Keep every retry preparation held until the killed worker can no longer claim the rejection.
+      interruptedWire = proxy.barrier({ ...preparation, repeat: true });
+      proof.release();
+      proof = undefined;
+      await reached(interruptedWire, 'Original Subject worker did not reach preparation before its retry claim');
+      const original = await writer(book);
+      if (!original?.relay_rejected_action) throw new Error('The rejected Subject lacks its unclaimed durable action');
+      expect(original).toMatchObject({
+        incarnation,
+        owner_epoch: published.epoch,
+        writer_token: expect.any(String),
+        writer_transaction_id: expect.any(String),
+        dispatch_state: 'dispatched',
+        relay_receipt: null,
+        source_position: null,
+        visible_transaction_id: null,
+        settled_transaction_id: null,
+      });
+      expect(JSON.parse(original.relay_rejected_action)).toMatchObject({
+        rejected: 'http_request',
+        proof: 'initial_index_not_sent',
+      });
+      const action = decodeRejectedSubjectRelay(original.relay_rejected_action);
+      expect(action).toMatchObject({ op: 'index', id: book.id, document: { names: [book.title] } });
+      expect(original.relay_intent).toBe(subjectRelayIntent(action));
+      const documentPath = `/${index}/_doc/${book.id}`;
+      await expect(search.request('GET', documentPath)).rejects.toMatchObject({ status: 404 });
+      expect(await checkpoint(book.home)).toEqual(before);
+
+      const successor = await revise(book, published);
+      expect(BigInt(successor.event.position)).toBeGreaterThan(action.version);
+      expect(await writer(book)).toEqual(original);
+      nextSend = proxy.barrier({ ...bulk, phase: 'request' });
+      const replacement = await managed.restartWorker({ interrupt: true });
+      expect(replacement.interruptedWorker).toEqual({ pid, signal: 'SIGKILL' });
+      const nextPid = replacement.resources.filter((item) => item.kind === 'worker_process').at(-1)?.pid;
+      if (!nextPid || nextPid === pid) throw new Error('The installed Subject worker was not replaced');
+      expect(await writer(book)).toEqual(original);
+      expect(await checkpoint(book.home)).toEqual(before);
+      proof = proxy.barrier({
+        method: 'GET',
+        path: documentPath + '?realtime=true&refresh=false&_source=false',
+        phase: 'request',
+      });
+      // Release a replacement analysis that may already be parked. The original process is gone.
+      interruptedWire.release();
+
+      await Promise.race([
+        reached(nextSend, 'Replacement Subject worker did not send a fresh terms action'),
+        proof.reached.then(() => {
+          throw new Error('The replacement probed a known-not-sent Subject action before fresh dispatch');
+        }),
+      ]);
+      proof.discard();
+      proof = proxy.barrier({ ...bulk, phase: 'request', repeat: true });
+      let anotherSend = false;
+      void proof.reached.then(() => {
+        anotherSend = true;
+      });
+      successorResponse = proxy.barrier({ ...bulk, phase: 'response' });
+      const fresh = await writer(book);
+      if (!fresh?.writer_position || !fresh.settled_position)
+        throw new Error('The fresh Subject action lacks its cancellation predecessor');
+      expect(fresh).toMatchObject({
+        incarnation,
+        owner_epoch: published.epoch,
+        writer_token: expect.any(String),
+        writer_transaction_id: expect.any(String),
+        dispatch_state: 'dispatched',
+        relay_receipt: null,
+        relay_rejected_action: null,
+        source_position: null,
+        visible_transaction_id: null,
+        settled_transaction_id: expect.any(String),
+      });
+      expect(fresh.writer_token).not.toBe(original.writer_token);
+      expect(fresh.writer_transaction_id).not.toBe(original.writer_transaction_id);
+      expect(fresh.settled_transaction_id).not.toBe(original.writer_transaction_id);
+      expect(fresh.settled_transaction_id).not.toBe(fresh.writer_transaction_id);
+      expect(BigInt(fresh.settled_position)).toBeGreaterThan(BigInt(successor.event.position));
+      expect(BigInt(fresh.writer_position)).toBeGreaterThan(BigInt(fresh.settled_position));
+      await expect(search.request('GET', documentPath)).rejects.toMatchObject({ status: 404 });
+      expect(await checkpoint(book.home)).toEqual(before);
+
+      nextSend.release();
+      await reached(successorResponse, 'The revised Subject bulk did not produce a physical effect');
+      const heldHits = await visible(book);
+      expect(heldHits).toHaveLength(1);
+      const first = heldHits[0]!;
+      expect(first).toMatchObject({
+        _index: index,
+        _id: book.id,
+        _source: { id: book.id, names: [successor.title] },
+      });
+      expect(Number.isSafeInteger(first._version)).toBe(true);
+      expect(BigInt(first._version)).toBeGreaterThan(action.version);
+      expect(BigInt(first._version)).toBeGreaterThanOrEqual(BigInt(fresh.writer_position));
+      const intent = subjectRelayIntent({
+        op: 'index',
+        id: book.id,
+        version: BigInt(first._version),
+        document: first._source,
+      });
+      expect(fresh.relay_intent).toBe(intent);
+      const negativeSettlement = performance.now();
+      expect(await writer(book)).toEqual(fresh);
+      const pending = await readCheckpoint(book.home);
+      expect(pending.point).toEqual(before);
+      successorResponse.release();
+      const deadline = Date.now() + 60_000;
+      const covered = await observeCheckpoint(
+        book.home,
+        successor.event,
+        deadline,
+        'The replacement Subject checkpoint did not cover the durable terms revision',
+        { anchor: checkpointAnchor, latest: pending },
+      );
+      const settled = await writer(book);
+      expect(settled).toMatchObject({
+        dispatch_state: 'settled',
+        writer_token: null,
+        writer_transaction_id: fresh.writer_transaction_id,
+        relay_intent: null,
+        relay_receipt: null,
+        relay_rejected_action: null,
+        source_position: String(first._version),
+        visible_transaction_id: expect.any(String),
+      });
+      expect(settled!.visible_transaction_id).toBe(settled!.settled_transaction_id);
+      expect(settled!.visible_transaction_id).not.toBe(fresh.settled_transaction_id);
+      expect(await visible(book)).toEqual(heldHits);
+      const settlement = settlementEvidence(book, settled!, first._version, negativeSettlement);
+      await publiclyVisible(driver, successor, deadline);
+      const publicVisibility = { timing: 'first-observed', atMs: performance.now() };
+      expect(await driver.request('anonymous', 'GET', '/v1/definitions/active')).toMatchObject({
+        status: 200,
+        body: release.body,
+      });
+      expect((await subjectGenerations(search, prefix)).active).toBe(generation);
+      expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);
+      expect(anotherSend).toBe(false);
+      await retainSubjectPublicationReceipt({
+        version: 1,
+        fixture: 'installed-subject-unclaimed-rejection',
+        release: release.body,
+        generation,
+        interruption: {
+          kind: interruption,
+          book: book.id,
+          originalWorkerPid: pid,
+          replacementWorkerPid: nextPid,
+          predecessor: before,
+          originalTransaction: original.writer_transaction_id,
+          originalIntent: original.relay_intent,
+          originalVersion: String(action.version),
+          cancellationTransaction: fresh.settled_transaction_id,
+          cancellationPosition: fresh.settled_position,
+        },
+        termsSuccessor: {
+          event: successor.event,
+          requestBracketMs: successor.requestBracketMs,
+          freshWriterTransaction: fresh.writer_transaction_id,
+          physicalVersion: String(first._version),
+          intent,
+          settlement,
+          checkpoint: covered,
+          publicVisibility,
+        },
+      });
+      return;
+    }
     const beforeEngine = interruption === 'claimed retry';
     if (beforeEngine) {
       disarmRejection = proxy.rejectBulkRequestOnce(bulk);
@@ -499,20 +699,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     const recoveringClaim = lastClaim(recoveringSchedule.events, consumer, book.home);
     if (!recoveringClaim) throw new Error('Replacement worker did not record the Subject recovery claim');
     expect(recoveringClaim.session).not.toBe(interruptedClaim.session);
-    let successor: (Awaited<ReturnType<typeof reviseBookTitle>> & { event: Birth & { event_seq: number } }) | undefined;
-    if (!beforeEngine) {
-      const revised = await reviseBookTitle(driver, book);
-      const { rows } = await native.query<Birth & { event_seq: number }>(
-        `SELECT epoch,position::text,event_seq FROM core.outbox
-         WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.subject.revised.v1' AND data=$3::jsonb`,
-        [book.home, book.id, JSON.stringify({ id: book.id, revision: revised.revision, kind: 'terms' })],
-      );
-      expect(rows).toHaveLength(1);
-      const event = rows[0]!;
-      expect(event).toMatchObject({ epoch: published.epoch, event_seq: 0 });
-      expect(BigInt(event.position)).toBeGreaterThan(BigInt(published.position));
-      successor = { ...revised, event };
-    }
+    const successor = beforeEngine ? undefined : await revise(book, published);
     const independent = await publishInAnotherHome(driver, book.home);
     const independentBirth = await birth(independent);
     const independentDeadline = Date.now() + 60_000;
