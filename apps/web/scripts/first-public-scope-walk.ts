@@ -268,6 +268,18 @@ type CommunityWalkContext = WalkContext<CommunityFixture> & {
     submitOwnerSignIn(page: Page): Promise<void>;
     freshOutsider(): Promise<{ accountId: string; bearer: string }>;
     observeRosterRead?(realmId: string): Promise<(number | null)[] | null>;
+    observeSelectedRoster?(
+      realmId: string,
+      accountId: string,
+    ): Promise<
+      | {
+          status: number;
+          state: 'ready' | 'preparing' | 'other';
+          exactAccount: boolean;
+          membership: 'member' | 'none' | 'other';
+        }
+      | undefined
+    >;
     prepareThreadCreation?(boardId: string, title: string, authorId: string): Promise<() => Promise<CreatedThread>>;
   };
 };
@@ -885,8 +897,16 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
     observed.membership = { state, since };
 
     enter('Confirm current membership on the owner’s roster');
-    await addition.getByRole('button', { name: 'Check member status', exact: true }).click();
-    await selected.getByText('Current member', { exact: true }).waitFor({ state: 'visible' });
+    try {
+      await addition.getByRole('button', { name: 'Check member status', exact: true }).click();
+      await selected.getByText('Current member', { exact: true }).waitFor({ state: 'visible' });
+    } catch (error) {
+      observed.nativeSelectedAfterStatus =
+        (await Promise.resolve()
+          .then(() => ctx.community?.observeSelectedRoster?.(realmId, outsider.accountId))
+          .catch(() => null)) ?? null;
+      throw error;
+    }
 
     enter('Read the protected roster boundary as the newly admitted member');
     const memberRoster = await readRoster();
