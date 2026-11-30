@@ -780,7 +780,7 @@ function SpaceHome({
           </p>
         ) : null}
         {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
-          <ReadingScheduleView schedule={readingSchedule} locale={locale} />
+          <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
         ) : null}
         {page.realm && !realmRemoved && readable ? (
           <CommunitySectionNavigation catalogueId={catalogueId} current={() => !lifetime || lifetime.current()} />

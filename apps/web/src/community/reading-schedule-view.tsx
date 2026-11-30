@@ -3,11 +3,12 @@ import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from 
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import { subjectVisitReturnHref } from '../features/pages/subject-visit-return';
 import { CalendarDayField } from '../library/calendar-day-field';
 import { m } from '../paraglide/messages.js';
-import { subjectHref } from '../subject/subject-href';
 import type { CommunityVisitApplication } from './contract/visit';
 import { publicationSubjectSearch } from './publication-subject-picker';
+import { realmReadingReturn, realmReadingScheduleHeading } from './realm-reading-return';
 import { saveRealmReadingSchedule } from './reading-schedule-action';
 import {
   maxReadingMeetings,
@@ -19,12 +20,33 @@ import {
 import { useSpacePageLifetime } from './space-page-lifetime';
 import { realmPageQuery, spaceQuery } from './space-queries';
 
-export function ReadingScheduleView({ schedule, locale }: { schedule: ReadingSchedule; locale: string }) {
-  const heading = useId();
+export function ReadingScheduleView({
+  schedule,
+  locale,
+  currentHref,
+}: {
+  schedule: ReadingSchedule;
+  locale: string;
+  currentHref: string;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const returnHref = `${currentHref.split(/[?#]/u, 1)[0]}#${realmReadingScheduleHeading}`;
+  const returnedToSchedule = realmReadingReturn(currentHref, locale) === returnHref;
+  useEffect(() => {
+    if (!returnedToSchedule) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'start' });
+  }, [returnedToSchedule]);
+
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
   return (
-    <section aria-labelledby={heading} className="min-w-0 space-y-3 rounded-xl border p-4 sm:p-5">
-      <h2 id={heading} className="text-lg font-semibold">
+    <section aria-labelledby={realmReadingScheduleHeading} className="min-w-0 space-y-3 rounded-xl border p-4 sm:p-5">
+      <h2
+        ref={heading}
+        id={realmReadingScheduleHeading}
+        tabIndex={-1}
+        className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      >
         {m.realm_reading_schedule_heading()}
       </h2>
       {schedule === null ? (
@@ -42,7 +64,7 @@ export function ReadingScheduleView({ schedule, locale }: { schedule: ReadingSch
                 {book ? (
                   <a
                     className="font-medium text-primary underline underline-offset-4"
-                    href={subjectHref({ id: book.id, label: book.label ?? '' }, locale).href}
+                    href={subjectVisitReturnHref({ id: book.id, label: book.label ?? '' }, locale, returnHref)}
                   >
                     {book.label || m.realm_reading_schedule_book()}
                   </a>
