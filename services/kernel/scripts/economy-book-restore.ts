@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { bookFixtureDatabase } from '../test/economy/fixtures/book-reconciliation-native.ts';
+import { prepareSpotRestore } from '../test/economy/fixtures/spot-restore-native.ts';
 import { createEconomyLedger } from '../src/economy/ledger.ts';
 import { marketTradeStatus } from '../src/economy/market/trade.ts';
 import { reconcileBook } from '../src/economy/storage/book-reconciliation.ts';
@@ -222,6 +223,7 @@ async function run(): Promise<void> {
     assert.ok(originalRepairClaim);
     assert.equal(originalRepairClaim.transactionId, repair.transactionId);
     assert.equal(originalRepairClaim.tradeId, repair.tradeId);
+    const recoverSpot = await prepareSpotRestore(source.pool, bookId);
     const before = await audit(source.pool, bookId);
 
     // Retire every source writer before export. The fixture's test provider remains the external witness.
@@ -263,6 +265,7 @@ async function run(): Promise<void> {
     );
     assert.deepEqual(await audit(restored.pool, bookId), before);
     assert.deepEqual(await escrow(restored.pool), beforeEscrow);
+    await recoverSpot(restored.pool);
 
     const restoredDatabase = bookFixtureDatabase(restored.pool);
     const restoredLedger = createEconomyLedger(restoredDatabase, bookId);
@@ -348,7 +351,7 @@ async function run(): Promise<void> {
       assert.equal(ok(await restoredLedger.readBalance({ accountId, assetId })).posted, posted);
     await audit(restored.pool, bookId);
     process.stdout.write(
-      `Economy restore proved one withdrawal, one named repair and one escrow delivery from ${backup.byteLength} native dump bytes.\n`,
+      `Economy restore proved one spot order, one withdrawal, one named repair and one escrow delivery from ${backup.byteLength} native dump bytes.\n`,
     );
   } catch (error) {
     originalFailure = error;
