@@ -282,6 +282,7 @@ export type CheckRunHistoricalSnapshotRetirement = {
   sourceSha256: string;
   executor: { threadId: string; turnId: string; itemId: string; exitCode: 129 | 130 | 143 };
   sourceCoverage: { kind: 'exact-history' | 'reviewed-staged'; commit: string; evidence: string };
+  unpublishedGit?: { ref: string; commit: string };
 };
 
 export type CheckRunInvocationPage = {
@@ -508,9 +509,10 @@ function validatePhysical(value: unknown): CheckRunPhysicalIdentity {
 }
 
 function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistoricalSnapshotRetirement {
-  const item = closedObject(
+  const item = closedObjectWithOptional(
     value,
     ['schema', 'invocationId', 'nonce', 'physical', 'bindingSha256', 'sourceSha256', 'executor', 'sourceCoverage'],
+    ['unpublishedGit'],
     'historical snapshot retirement',
   );
   const executor = closedObject(item.executor, ['threadId', 'turnId', 'itemId', 'exitCode'], 'executor observation');
@@ -536,6 +538,20 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     !evidence.trim()
   )
     throw new Error('check-run-settlement: invalid historical snapshot retirement');
+  let unpublishedGit: CheckRunHistoricalSnapshotRetirement['unpublishedGit'];
+  if (item.unpublishedGit !== undefined) {
+    const publication = closedObject(item.unpublishedGit, ['ref', 'commit'], 'historical unpublished Git journal');
+    const { ref, commit } = publication;
+    if (
+      typeof ref !== 'string' ||
+      !ref.startsWith('refs/checks/') ||
+      !UUID.test(ref.slice('refs/checks/'.length)) ||
+      typeof commit !== 'string' ||
+      !REVISION.test(commit)
+    )
+      throw new Error('check-run-settlement: invalid historical unpublished Git journal');
+    unpublishedGit = { ref, commit };
+  }
   return {
     schema: 1,
     invocationId: item.invocationId.toLowerCase(),
@@ -545,6 +561,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     sourceSha256: boundedHash(item.sourceSha256, 'historical retirement frozen source hash'),
     executor: { threadId, turnId, itemId, exitCode },
     sourceCoverage: { kind, commit, evidence },
+    ...(unpublishedGit ? { unpublishedGit } : {}),
   };
 }
 
@@ -3155,7 +3172,7 @@ export async function retireHistoricalCheckRunSnapshot(
   value: CheckRunHistoricalSnapshotRetirement,
   remove: (
     record: CheckRunInvocationRecord,
-    coverage: CheckRunHistoricalSnapshotRetirement['sourceCoverage'],
+    approved: CheckRunHistoricalSnapshotRetirement,
     pin: () => Promise<void>,
   ) => Promise<void>,
   options: CheckRunStateOptions = {},
@@ -3197,7 +3214,7 @@ export async function retireHistoricalCheckRunSnapshot(
       throw new Error(
         'check-run-settlement: historical retirement needs the original cancelled, artifact-free run and verified remote cleanup',
       );
-    await remove(record, decision.sourceCoverage, async () => {
+    await remove(record, decision, async () => {
       if (!record.historicalSnapshotRetirement)
         record = await updateRecord(directory, record, { historicalSnapshotRetirement: decision });
     });

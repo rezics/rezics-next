@@ -83,7 +83,7 @@ import {
   type OutputTreeBinding,
 } from './check-output-tree.ts';
 import { environmentCommandIsSafe, performanceHosts } from './check-placement.ts';
-import { hasCheckGitPublicationJournals } from './check-git.ts';
+import { abandonUnpublishedCheckGit, hasCheckGitPublicationJournals } from './check-git.ts';
 import { nativeUnitContext } from '../tools/goal/src/native-unit-context.ts';
 import { observeNativeUnitContext } from '../tools/goal/src/native-units.ts';
 import { recordNativeUnitSourceObservation } from '../tools/goal/src/native-unit-provenance.ts';
@@ -1006,7 +1006,7 @@ export async function retireRegisteredHistoricalCheckRunSnapshot(
 ): Promise<CheckRunInvocationRecord> {
   return retireHistoricalCheckRunSnapshot(
     decision,
-    async (record, coverage, pin) => {
+    async (record, approved, pin) => {
       const snapshot = record.snapshot!;
       if (record.historicalSnapshotRetirement && directoryIsAbsent(snapshot.scratch)) {
         const worktrees = git(dirname(dirname(snapshot.scratch)), ['worktree', 'list', '--porcelain', '-z']);
@@ -1015,10 +1015,16 @@ export async function retireRegisteredHistoricalCheckRunSnapshot(
         return;
       }
       assertExactSnapshotWorktree(record);
-      await assertPublishedCancelledSnapshot(record, coverage);
+      await assertPublishedCancelledSnapshot(record, approved.sourceCoverage);
       assertExactSnapshotWorktree(record);
-      if (hasCheckGitPublicationJournals(snapshot.workspace))
+      if (!approved.unpublishedGit && hasCheckGitPublicationJournals(snapshot.workspace))
         throw new CheckRunUnavailable('check-run: frozen workspace still owns Git publication journals');
+      if (approved.unpublishedGit)
+        await abandonUnpublishedCheckGit(
+          snapshot.workspace,
+          { ...approved.unpublishedGit, head: record.binding.sourceRevision, indexTree: record.binding.indexTree },
+          pin,
+        );
       await pin();
       cleanupWorktree(snapshot.workspace, snapshot.scratch);
       if (existsSync(snapshot.workspace) || existsSync(snapshot.scratch))

@@ -17,6 +17,7 @@ import {
   rmSync,
   statSync,
   writeFileSync,
+  type Stats,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { acquireDirectoryLease, acquireDirectoryLeaseWaiting } from '../tools/goal/src/lease.ts';
@@ -401,6 +402,57 @@ export async function releaseCheckGit(
     console.error(`check-git: ref cleanup deferred: ${transportDiagnostic(error)}`);
   } finally {
     lease?.release();
+  }
+}
+
+/** Dispose of one historical local journal after its owner has proven the original publisher exited. */
+export async function abandonUnpublishedCheckGit(
+  workspace: string,
+  expected: { ref: string; commit: string; head: string; indexTree: string },
+  pin: () => Promise<void>,
+): Promise<void> {
+  if (!CHECK_REF.test(expected.ref)) throw new Error('check-git: invalid historical publication ref');
+  const directory = publicationDirectory(workspace);
+  const deadlineMs = Date.now() + RELEASE_TIMEOUT_MS;
+  const path = publicationRecord(workspace, expected.ref);
+  const exists = (file: string) => lstatSync(file, { throwIfNoEntry: false });
+  const owned = (info: Stats) =>
+    (info.mode & 0o077) === 0 && (typeof process.getuid !== 'function' || info.uid === process.getuid());
+  const dir = exists(directory);
+  if (!dir) return;
+  if (!dir.isDirectory() || !owned(dir) || !isDirectory(dirname(directory)))
+    throw new Error('check-git: historical publication journal directory is unsafe');
+  const lease = acquireDirectoryLeaseWaiting(`${path}.release.lease`, Math.max(0, deadlineMs - Date.now()));
+  try {
+    const info = exists(path);
+    if (!info) return;
+    if (!info.isFile() || info.nlink !== 1 || info.size > 16_384 || !owned(info))
+      throw new Error('check-git: historical publication journal is unsafe');
+    const bytes = readFileSync(path);
+    const record = JSON.parse(bytes.toString('utf8')) as OwnedPublication;
+    const push = originUrl(workspace, 'push', deadlineMs - Date.now());
+    if (
+      record.format !== FORMAT ||
+      !(OBJECT_FORMATS as readonly string[]).includes(record.objectFormat) ||
+      !validObjectId(expected.commit, record.objectFormat) ||
+      record.head !== expected.head ||
+      record.indexTree !== expected.indexTree ||
+      record.remote?.ref !== expected.ref ||
+      record.remote.commit !== expected.commit ||
+      record.ownership?.state !== 'retained' ||
+      record.ownership.release ||
+      !push ||
+      record.ownership.origin !== originIdentity(push) ||
+      originUrl(workspace, 'fetch', deadlineMs - Date.now()) !== push
+    )
+      throw new Error('check-git: historical publication journal differs from the exact retained source and origin');
+    if ((await observeRemoteRef(workspace, expected.ref, deadlineMs)) !== null)
+      throw new Error('check-git: historical publication is still advertised by origin');
+    if (!readFileSync(path).equals(bytes)) throw new Error('check-git: historical publication journal changed');
+    await pin();
+    rmSync(path);
+  } finally {
+    lease.release();
   }
 }
 

@@ -1393,6 +1393,21 @@ test.each(['exact-history', 'reviewed-staged'] as const)(
     git(candidate, ['update-ref', 'refs/remotes/origin/dev', commit]);
     expect(retire({ ...decision, executor: { ...decision.executor, exitCode: 130 } }).status).not.toBe(0);
     expect(retire({ ...decision, sourceSha256: '1'.repeat(64) }).status).not.toBe(0);
+    if (kind === 'exact-history') {
+      const origin = join(root, 'origin.git');
+      git(candidate, ['init', '--bare', origin]);
+      git(candidate, ['remote', 'add', 'origin', origin]);
+      git(candidate, ['push', 'origin', 'HEAD:refs/heads/dev']);
+      writeFileSync(join(candidate, '.git/info/exclude'), '/.temp/\n');
+      const ref = `refs/checks/${randomUUID()}`;
+      await stageCheckGit(snapshot.workspace, join(root, 'git-stage'), { ref, retain: true });
+      const publication = git(origin, ['rev-parse', ref]);
+      decision.unpublishedGit = { ref, commit: publication };
+      expect(retire(decision).stderr).toContain('historical publication is still advertised by origin');
+      expect(git(origin, ['rev-parse', ref])).toBe(publication);
+      expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();
+      git(origin, ['update-ref', '-d', ref, publication]);
+    }
     expect(existsSync(snapshot.workspace)).toBe(true);
     const result = retire(decision);
     if (result.status !== 0) throw new Error(result.stderr);
