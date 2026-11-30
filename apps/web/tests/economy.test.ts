@@ -1,0 +1,198 @@
+import { createKernelClient } from '@rezics/client';
+import { expect, test } from 'bun:test';
+import { economyHref, marketSearch, walletSearch } from '../src/economy/address';
+import { formatEconomyAmount } from '../src/economy/amount';
+import { pendingCommand, type PlaceOrder } from '../src/economy/commands';
+import { readEconomy, runEconomyCommand } from '../src/economy/native';
+
+const subject = '0a300000-0000-4000-8000-000000000001';
+const other = '0a300000-0000-4000-8000-000000000002';
+const walletRequest = { kind: 'wallet', search: { asset: 'credit', before: '13' } } as const;
+
+function clientWith(handle: (request: Request) => Response | Promise<Response>) {
+  return createKernelClient('https://kernel.invalid', {
+    headers: { authorization: 'Bearer fixture' },
+    fetch: (async (input, init) => handle(new Request(input, init))) as typeof fetch,
+  });
+}
+
+function actionResponse(id: string, operations: string[]) {
+  return Response.json({
+    resources: [{ id, type: 'access.account', viewerActions: [{ action: 'wallet:read', operations }] }],
+  });
+}
+
+test('private wallet only reads the current scope, then forwards exact balance and statement units', async () => {
+  const calls: string[] = [];
+  const asset = { id: 'credit', scale: 2, transferable: true };
+  const balance = {
+    asset,
+    available: '9223372036854775802',
+    held: '5',
+    posted: '9223372036854775807',
+    restricted: '0',
+    pending: '0',
+  };
+  const statement = {
+    entries: [
+      {
+        position: '12',
+        kind: 'reserve',
+        operationId: 'the-hold',
+        postedDelta: '0',
+        heldDelta: '5',
+        recordedAt: '2026-11-21T10:00:00Z',
+      },
+    ],
+    next: '12',
+  };
+  const client = clientWith(async (request) => {
+    const url = new URL(request.url);
+    calls.push(url.pathname);
+    expect(request.headers.get('authorization')).toBe('Bearer fixture');
+    if (url.pathname === '/v1/viewerActions') {
+      expect(await request.json()).toEqual({ resources: [{ type: 'access.account', id: subject }] });
+      return actionResponse(subject, ['wallet.list']);
+    }
+    if (url.pathname === '/v1/economy/wallets') {
+      expect(url.searchParams.get('limit')).toBe('12');
+      return Response.json({ balances: [balance], next: null });
+    }
+    if (url.pathname === '/v1/economy/wallets/credit') return Response.json(balance);
+    if (url.pathname === '/v1/economy/wallets/credit/statement') {
+      expect(url.searchParams.get('before')).toBe('13');
+      return Response.json(statement);
+    }
+    throw new Error(`Unexpected call ${url.pathname}`);
+  });
+  const result = await readEconomy(client, subject, walletRequest);
+  expect(result).toMatchObject({
+    kind: 'wallet',
+    admission: {
+      wallet: true,
+      spot: false,
+      place: false,
+      cancel: false,
+      items: false,
+      buyItem: false,
+      prediction: false,
+    },
+    data: { directory: { balances: [balance] }, balance, statement },
+  });
+  expect(calls.length).toBe(4);
+});
+
+test('private data stays absent if discovery names another account or the grant is revoked during reads', async () => {
+  const calls: string[] = [];
+  const wrongViewer = clientWith((request) => {
+    calls.push(new URL(request.url).pathname);
+    return actionResponse(other, ['wallet.list']);
+  });
+  expect(await readEconomy(wrongViewer, subject, walletRequest)).toEqual({ kind: 'denied' });
+  expect(calls).toEqual(['/v1/viewerActions']);
+
+  const revoked = clientWith((request) =>
+    new URL(request.url).pathname === '/v1/viewerActions'
+      ? actionResponse(subject, ['wallet.list'])
+      : Response.json({ code: 'forbidden' }, { status: 403 }),
+  );
+  expect(await readEconomy(revoked, subject, walletRequest)).toEqual({ kind: 'denied' });
+});
+
+test('an interrupted order reload keeps the exact structured idempotency key and operands', async () => {
+  const command: PlaceOrder = {
+    kind: 'place',
+    instrument: 'credit-pair',
+    key: '80000000-0000-4000-8000-000000000001',
+    side: 'buy',
+    price: '3',
+    lots: '4',
+  };
+  const entries = new Map<string, string>();
+  const storage = {
+    get length() {
+      return entries.size;
+    },
+    clear() {
+      entries.clear();
+    },
+    key(index: number) {
+      return [...entries.keys()][index] ?? null;
+    },
+    getItem(key: string) {
+      return entries.get(key) ?? null;
+    },
+    setItem(key: string, value: string) {
+      entries.set(key, value);
+    },
+    removeItem(key: string) {
+      entries.delete(key);
+    },
+  };
+  expect(pendingCommand(subject, 'place', storage).retain(command)).toBe(true);
+  expect(pendingCommand(other, 'place', storage).read()).toBeNull();
+  const attempts: unknown[] = [];
+  const client = clientWith(async (request) => {
+    const path = new URL(request.url).pathname;
+    attempts.push([path, request.headers.get('idempotency-key'), await request.json()]);
+    if (attempts.length === 1) throw new Error('Connection closed after acceptance');
+    return Response.json({ orderId: 'native-order', sequence: '1' });
+  });
+  expect(await runEconomyCommand(client, command)).toEqual({ kind: 'uncertain' });
+  expect(pendingCommand(subject, 'place', storage).read()).toEqual(command);
+  expect(await runEconomyCommand(client, pendingCommand(subject, 'place', storage).read()!)).toEqual({
+    kind: 'accepted',
+    id: 'native-order',
+  });
+  expect(attempts).toEqual([
+    ['/v1/economy/spot/credit-pair/orders', JSON.stringify(command.key), { side: 'buy', price: '3', lots: '4' }],
+    ['/v1/economy/spot/credit-pair/orders', JSON.stringify(command.key), { side: 'buy', price: '3', lots: '4' }],
+  ]);
+  pendingCommand(subject, 'place', storage).accept(command);
+  expect(pendingCommand(subject, 'place', storage).read()).toBeNull();
+});
+
+test('ledger formatting and private addresses preserve exact decimal and opaque values', () => {
+  expect(formatEconomyAmount('en', '9223372036854775807', 2)).toBe('92,233,720,368,547,758.07');
+  expect(formatEconomyAmount('en', '-1', 2)).toBe('-0.01');
+  expect(walletSearch({ asset: 'credit', before: '9223372036854775807' })).toEqual({
+    asset: 'credit',
+    before: '9223372036854775807',
+  });
+  expect(marketSearch({ instrument: '../private', order: 'foreign' })).toEqual({});
+  expect(economyHref('en', { kind: 'wallet', search: { asset: 'credit', operation: 'fill:quote/2' } })).toBe(
+    '/en/economy/wallet?asset=credit&operation=fill%3Aquote%2F2',
+  );
+});
+
+test('item purchases retain the listing revision and use the private fixed-price command', async () => {
+  const listing = 'a'.repeat(64);
+  const tradeId = 'b'.repeat(64);
+  const key = '80000000-0000-4000-8000-000000000002';
+  const client = clientWith(async (request) => {
+    expect(new URL(request.url).pathname).toBe(`/v1/economy/market/listings/${listing}/purchases`);
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+    expect(await request.json()).toEqual({ revision: '2' });
+    return Response.json({ tradeId });
+  });
+  const outcome = await runEconomyCommand(client, { kind: 'buy-item', listing, revision: '2', key });
+  expect(outcome).toEqual({ kind: 'accepted', id: tradeId });
+  expect(marketSearch({ panel: 'items', receipt: tradeId })).toEqual({ panel: 'items', receipt: tradeId });
+  expect(marketSearch({ panel: 'items', receipt: 'foreign' })).toEqual({ panel: 'items' });
+});
+
+test('the binary market read requires the individually admitted native operation', async () => {
+  const market = { marketId: 'fixture-result' };
+  const destination = { kind: 'market', search: { panel: 'prediction', prediction: market.marketId } } as const;
+  const calls: string[] = [];
+  const allowed = clientWith((request) => {
+    const path = new URL(request.url).pathname;
+    calls.push(path);
+    if (path === '/v1/viewerActions') return actionResponse(subject, ['prediction.read_market']);
+    return Response.json(market);
+  });
+  expect(await readEconomy(allowed, subject, destination)).toMatchObject({ kind: 'prediction', data: market });
+  expect(calls).toEqual(['/v1/viewerActions', '/v1/economy/prediction/fixture-result']);
+  const noScope = clientWith(() => actionResponse(subject, ['spot.list_instruments']));
+  expect(await readEconomy(noScope, subject, destination)).toEqual({ kind: 'denied' });
+});

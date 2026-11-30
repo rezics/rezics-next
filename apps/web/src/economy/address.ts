@@ -1,0 +1,75 @@
+export type WalletSearch = { asset?: string; after?: string; before?: string; operation?: string };
+export type MarketSearch = {
+  panel?: 'items' | 'prediction';
+  prediction?: string;
+  instrument?: string;
+  order?: string;
+  instruments?: string;
+  orders?: string;
+  fills?: string;
+  trades?: string;
+  listings?: string;
+  receipts?: string;
+  receipt?: string;
+};
+export type EconomyDestination = { kind: 'wallet'; search: WalletSearch } | { kind: 'market'; search: MarketSearch };
+
+const assetId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const marketId = /^[a-f0-9]{64}$/;
+const spotId = /^[A-Za-z0-9_-]{1,64}$/;
+const positiveInteger = /^[1-9][0-9]{0,18}$/;
+const maximumUnits = (1n << 63n) - 1n;
+
+export function isPositiveUnits(value: unknown): value is string {
+  return typeof value === 'string' && positiveInteger.test(value) && BigInt(value) <= maximumUnits;
+}
+
+export function isSpotId(value: unknown): value is string {
+  return typeof value === 'string' && spotId.test(value);
+}
+
+export function isMarketId(value: unknown): value is string {
+  return typeof value === 'string' && marketId.test(value);
+}
+
+function cursor(value: unknown) {
+  return typeof value === 'string' && value.length > 0 && value.length <= 4096;
+}
+
+export function walletSearch(value: Record<string, unknown>): WalletSearch {
+  const { asset, after, before, operation } = value;
+  return {
+    ...(typeof asset === 'string' && assetId.test(asset) ? { asset } : {}),
+    ...(typeof after === 'string' && assetId.test(after) ? { after } : {}),
+    ...(isPositiveUnits(before) ? { before } : {}),
+    ...(typeof operation === 'string' && operation.length <= 255 && operation ? { operation } : {}),
+  };
+}
+
+export function marketSearch(value: Record<string, unknown>): MarketSearch {
+  const { panel, instrument, order } = value;
+  if (panel === 'prediction')
+    return {
+      panel,
+      ...(typeof value.prediction === 'string' && assetId.test(value.prediction)
+        ? { prediction: value.prediction }
+        : {}),
+    };
+  const search: MarketSearch = panel === 'items' ? { panel } : {};
+  if (isSpotId(instrument)) search.instrument = instrument;
+  if (search.instrument && isSpotId(order)) search.order = order;
+  if (panel === 'items' && isMarketId(value.receipt)) search.receipt = value.receipt;
+  for (const name of ['instruments', 'orders', 'fills', 'trades', 'listings', 'receipts'] as const) {
+    const position = value[name];
+    if (typeof position === 'string' && cursor(position)) search[name] = position;
+  }
+  return search;
+}
+
+export function economyHref<T extends EconomyDestination>(locale: string, destination: T): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(destination.search).sort(([left], [right]) => left.localeCompare(right))) {
+    if (value) params.set(key, value);
+  }
+  return `/${locale}/economy/${destination.kind}${params.size ? `?${params}` : ''}`;
+}
