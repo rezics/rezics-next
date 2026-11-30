@@ -372,7 +372,11 @@ function WindowNavigation({
   if (actions.length === 0) return null;
   return (
     <div className="space-y-2">
-      <nav aria-label={m.library_continue()} aria-busy={busy || undefined} className="flex flex-wrap gap-2">
+      <nav
+        aria-label={m.library_continue()}
+        aria-busy={busy || undefined}
+        className="flex flex-wrap gap-2 max-md:gap-6 max-md:p-3 pointer-coarse:gap-6 pointer-coarse:p-3"
+      >
         {actions.map((action) => (
           <a
             key={`${action.direction}:${action.target ?? 'first'}`}
@@ -437,7 +441,7 @@ function WindowNavigation({
             }}
             className={cn(
               buttonVariants({ variant: 'outline', size: 'sm' }),
-              'h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere aria-disabled:cursor-wait aria-disabled:opacity-60',
+              'h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere aria-disabled:cursor-wait aria-disabled:opacity-60 max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]',
             )}
           >
             {action.label}
