@@ -15,6 +15,8 @@ import { offlineBookHref } from './offline-source';
 import { HostedBookDiscussion } from './discussion';
 import { hostedBookAddressHref, hostedBookHref, hostedBookSubjectHref, type HostedBookSearch } from './address';
 import { HostedBookCheckpoint } from './checkpoint';
+import { AccountPassageBookmarks } from './account-passage-bookmarks';
+import { passageBookmarkChapterOf } from './passage-bookmarks';
 import type { NativeHostedBookAdmissionSource } from './native-source';
 import type { BookPage } from './source';
 import type { CheckpointPosition } from './checkpoint-position';
@@ -574,18 +576,33 @@ export function HostedBookVisitView({
           : {})}
         {...(subjectId && viewer.kind === 'session'
           ? {
-              renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => (
-                <HostedBookCheckpoint
-                  subjectId={subjectId}
-                  viewer={viewer.subject}
-                  page={page}
-                  position={position}
-                  locale={locale}
-                  isCurrent={isCurrent}
-                  reload={reload}
-                  navigate={navigate}
-                />
-              ),
+              renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => {
+                const chapter = page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
+                return (
+                  <>
+                    <HostedBookCheckpoint
+                      subjectId={subjectId}
+                      viewer={viewer.subject}
+                      page={page}
+                      position={position}
+                      locale={locale}
+                      isCurrent={isCurrent}
+                      reload={reload}
+                      navigate={navigate}
+                    />
+                    {chapter && (
+                      <AccountPassageBookmarks
+                        key={viewer.subject}
+                        chapter={chapter}
+                        viewer={viewer.subject}
+                        locale={locale}
+                        isCurrent={isCurrent}
+                        position={position}
+                      />
+                    )}
+                  </>
+                );
+              },
             }
           : {})}
       />

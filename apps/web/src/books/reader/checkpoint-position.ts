@@ -10,7 +10,7 @@ export type CheckpointPosition = {
   capture: (controls: HTMLElement | null) => DocumentPosition | null;
   restore: (checkpoint: CheckpointView, controls: HTMLElement | null) => void;
   hasAnchor: (position: DocumentPosition) => boolean;
-  reveal: (position: DocumentPosition, controls: HTMLElement | null) => boolean;
+  reveal: (position: DocumentPosition, controls: HTMLElement | null, options?: { focus: boolean }) => boolean;
 };
 
 export function matchesCheckpointChapter(address: CheckpointAddress, page: BookPage): boolean {
@@ -167,7 +167,7 @@ export function createCheckpointPosition(
       const body = currentArticle();
       return body !== null && visibleAnchor(body, checkpointAnchor(body, blockId));
     },
-    reveal({ blockId }, controls) {
+    reveal({ blockId }, controls, options) {
       const body = currentArticle();
       if (!body) return false;
       const anchor = checkpointAnchor(body, blockId);
@@ -176,6 +176,13 @@ export function createCheckpointPosition(
       if (frame !== null) body.ownerDocument.defaultView!.cancelAnimationFrame(frame);
       frame = null;
       revealAnchor(body, anchor, controls);
+      if (options?.focus) {
+        if (!anchor.hasAttribute('tabindex')) {
+          anchor.setAttribute('tabindex', '-1');
+          anchor.addEventListener('blur', () => anchor.removeAttribute('tabindex'), { once: true });
+        }
+        anchor.focus({ preventScroll: true });
+      }
       return true;
     },
     restore(checkpoint, controls) {
