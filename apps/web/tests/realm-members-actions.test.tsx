@@ -214,3 +214,55 @@ test('removal replays the reviewed episode and keeps its receipt through exact s
   ]);
   stop();
 });
+
+test('a new roster authority never proves a reviewed membership ended', async () => {
+  const intent: MemberRemovalIntent = {
+    realmId: 'realm',
+    accountId: 'member',
+    episode: 'old-epoch-episode',
+    authority: 'old-manager-authority',
+    idempotencyKey: 'command-key',
+  };
+  const { realmId, accountId, episode } = intent;
+  const identity = { accountId, reference: 'member', label: 'Realm Member' };
+  const receipt = { realmId, accountId, episode, workflowId: 'stable-native-workflow' };
+  let accepted = false;
+  let selectedReads = 0;
+  const visit = new RealmMembersVisit(realmId, {
+    pageBound: 20,
+    readPage: async () => ({
+      kind: 'ready',
+      page: {
+        realm: { id: realmId, label: 'Realm' },
+        rows: [{ kind: 'disclosed', identity, membershipInterval: episode, membership: 'current' }],
+        next: null,
+        authority: accepted ? 'new-manager-authority' : intent.authority,
+      },
+    }),
+    readSelected: async () => {
+      selectedReads++;
+      return {
+        kind: 'ready',
+        realmId,
+        authority: accepted ? 'new-manager-authority' : intent.authority,
+        identity,
+        membership: 'current',
+        membershipInterval: accepted ? 'new-epoch-episode' : episode,
+        membershipEpisode: accepted ? 'new-epoch-episode' : episode,
+        advice: { add: 'unavailable', ban: 'unavailable', unban: 'unavailable', remove: 'available' },
+      };
+    },
+    removeMember: async () => {
+      accepted = true;
+      return { kind: 'accepted', receipt };
+    },
+  });
+  const stop = visit.connect();
+  await Promise.resolve();
+  await visit.select(accountId);
+  expect(await visit.submitRemoval(intent)).toEqual({ kind: 'accepted', receipt });
+  await visit.checkRemoval();
+  expect(visit.snapshot().removal).toMatchObject({ receipt, status: 'unavailable' });
+  expect(selectedReads).toBe(1);
+  stop();
+});

@@ -208,7 +208,7 @@ export async function resolveRealmMemberRemoval(
   },
 ): Promise<MemberAnchor | null> {
   const partition = await readPartition(client, partitionOf(input.route));
-  if (!partition || partition.writeState !== 'active') return null;
+  if (!partition || partition.writeState !== 'active') throw new MemberPageUnavailableError();
   const binding = { ...input, epoch: partition.epoch };
   if (!sameRosterToken(realmMemberAuthorityToken(binding), input.authority)) return null;
   const members = await readCurrentMembers(client, { ...input, accountIds: [input.accountId] });

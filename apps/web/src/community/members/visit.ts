@@ -41,6 +41,7 @@ export type MembersSnapshot = {
     | {
         kind: 'accepted';
         receipt: MemberRemovalReceipt;
+        authority: string;
         status: 'pending' | 'checking' | 'ended' | 'unavailable';
       };
 };
@@ -495,7 +496,10 @@ export class RealmMembersVisit {
     } else if (result.kind === 'accepted' || result.kind === 'changed') {
       this.value = {
         ...this.value,
-        removal: result.kind === 'accepted' ? { ...result, status: 'pending' } : { kind: 'changed' },
+        removal:
+          result.kind === 'accepted'
+            ? { ...result, authority: intent.authority, status: 'pending' }
+            : { kind: 'changed' },
       };
       await this.refreshAfterRemoval();
     } else {
@@ -516,10 +520,18 @@ export class RealmMembersVisit {
       removal.status === 'ended'
     )
       return;
+    // A new partition/key epoch changes the opaque episode even if the native interval is still current.
+    if (read.page.authority !== removal.authority) {
+      if (removal.status !== 'unavailable') {
+        this.value = { ...this.value, removal: { ...removal, status: 'unavailable' } };
+        this.emit();
+      }
+      return;
+    }
     const address = {
       realmId: removal.receipt.realmId,
       accountId: removal.receipt.accountId,
-      authority: read.page.authority,
+      authority: removal.authority,
     };
     const checking = { ...removal, status: 'checking' } as const;
     this.value = { ...this.value, removal: checking };
