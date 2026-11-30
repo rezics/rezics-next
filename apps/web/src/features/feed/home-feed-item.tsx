@@ -5,6 +5,7 @@ import { progressView } from '../../library/progress-label';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { fullDateTime } from '../../threads/byline';
+import { PostImageGallery } from '../../threads/post-image-gallery';
 import { feedConversationActivity, formatConversationReplyCount } from '../../threads/activity';
 import { homeFeedDestination, homeFeedResume, homeFeedTitle } from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
@@ -110,6 +111,11 @@ export function homeFeedItemPresentation(
         ) : (
           <FeedCardPreview item={item} />
         )}
+        {href && 'photos' in summary && summary.photos?.length ? (
+          <div className="mt-2">
+            <PostImageGallery images={summary.photos} href={href} locale={locale} />
+          </div>
+        ) : null}
         <FeedCardParentContext key={parentKey} item={item} locale={locale} {...(origin ? { origin } : {})} />
       </>
     ),

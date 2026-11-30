@@ -19,6 +19,7 @@ import {
   staleFeedActivityThreads,
 } from '../feed-conversation-activity.ts';
 import { decodeFeedCursor, encodeFeedCursor, feedBinding, fingerprint } from '../feed-cursor.ts';
+import { readDocumentMediaPresentations } from '../media-presentation.ts';
 import { feedExcerpt, feedAuthor } from '../feed-summary.ts';
 import type { FeedContentContextReference } from '../feed-context.ts';
 import { projectFeedReactions } from '../feed-reactions.ts';
@@ -575,6 +576,17 @@ export function createNativeFeedPorts(
             contextReferences,
             { actor: live, deadline },
             languages,
+            {
+              readPhotos: (ids) => {
+                // Reserve the rest of the request for the required final content and disclosure reads.
+                const now = deps.deadlineNow();
+                const mediaDeadline = now + Math.max(0, Math.floor((deadline - now) / 2));
+                return readDocumentMediaPresentations(content, live, ids, {
+                  deadline: mediaDeadline,
+                  routeKey: deps.routeKey,
+                });
+              },
+            },
           );
           const composed = await composition.finish();
           const concealed = new Set<string>();
@@ -597,6 +609,8 @@ export function createNativeFeedPorts(
             const reviewContext = context.reviewContext;
             if (isDiscoveryReview(item)) {
               const summary = { ...item.summary };
+              if (context.photos) summary.photos = context.photos;
+              else delete summary.photos;
               summary.title = thread.title;
               if (excerpt) summary.excerpt = excerpt;
               else delete summary.excerpt;
@@ -618,6 +632,8 @@ export function createNativeFeedPorts(
               item.destination = { ...item.destination, title: thread.title };
             } else if (isFollowingThread(item)) {
               const summary = { ...item.summary };
+              if (context.photos) summary.photos = context.photos;
+              else delete summary.photos;
               summary.id = thread.id;
               summary.kind = thread.kind;
               summary.title = thread.title;
@@ -638,6 +654,8 @@ export function createNativeFeedPorts(
               }
               const postExcerpt = feedExcerpt(post);
               const summary = { ...item.summary };
+              if (context.photos) summary.photos = context.photos;
+              else delete summary.photos;
               summary.threadId = thread.id;
               summary.title = thread.title;
               summary.createdAt = post.createdAt;
