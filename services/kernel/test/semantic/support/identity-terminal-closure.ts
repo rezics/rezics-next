@@ -305,6 +305,7 @@ function homeOf(values: unknown[]): number {
 function homePolicy(key: string): string {
   // current_setting() in the policy itself is not a planner constant; the leakproof wrapper is.
   if (key === 'partition_no') return 'partition_no=semantic.terminal_test_home()';
+  if (key === 'shard') return "consumer='' AND shard=semantic.terminal_test_home()";
   return `route >= semantic.terminal_test_home() * 16 AND route < (semantic.terminal_test_home() + 1) * 16`;
 }
 
@@ -414,6 +415,10 @@ export async function isolatedDeployment() {
         `GRANT SELECT (partition_no, head), INSERT (partition_no, head), UPDATE (head)
          ON search.freshness_home TO ${role}`,
       );
+      await db.admin.query(
+        `GRANT SELECT (consumer, shard, positions), INSERT (consumer, shard, positions, pending),
+           UPDATE (positions, pending) ON search.freshness_positions TO ${role}`,
+      );
       const protectedTables = (
         await db.admin.query<{ schema: string; name: string; key: string }>(`
           SELECT n.nspname schema,c.relname name,
@@ -428,7 +433,10 @@ export async function isolatedDeployment() {
           ORDER BY n.nspname,c.relname
         `)
       ).rows;
-      protectedTables.push({ schema: 'search', name: 'freshness_home', key: 'partition_no' });
+      protectedTables.push(
+        { schema: 'search', name: 'freshness_home', key: 'partition_no' },
+        { schema: 'search', name: 'freshness_positions', key: 'shard' },
+      );
       if (ratingIdentityRepair) {
         // Semantic's hold binds the native role through the Rating writes and COMMIT.
         await db.admin.query(`GRANT USAGE ON SCHEMA rating TO ${role}`);
