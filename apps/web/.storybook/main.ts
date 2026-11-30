@@ -8,6 +8,7 @@ import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
+const testBuild = process.argv.includes('--test');
 const componentRefs =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
@@ -23,10 +24,10 @@ const config: StorybookConfig = {
     name: '@storybook/react-vite',
     options: { builder: { viteConfigPath: null } },
   },
-  // This alpha serves the dev JSON manifest only with builder-side docgen.
+  // Keep builder docgen while the workspace uses the TypeScript 7 beta.
   features: {
     viewportStoryGlobals: true,
-    componentsManifest: true,
+    componentsManifest: !testBuild,
     docgenServer: false,
   } as NonNullable<StorybookConfig['features']> & {
     viewportStoryGlobals: true;
@@ -91,7 +92,7 @@ const config: StorybookConfig = {
       ) ?? [];
     config.plugins = storyPlugins(config.plugins) ?? [];
     // The static build already extracts component props for its JSON manifest.
-    if (staticOutput) config.plugins.unshift(staticDocgen(staticOutput));
+    if (staticOutput && !testBuild) config.plugins.unshift(staticDocgen(staticOutput));
     // Run before React transforms; this allocates no Start/Cloudflare runtime or route watcher.
     config.plugins.unshift(await browserRoutes(app));
     config.server ??= {};

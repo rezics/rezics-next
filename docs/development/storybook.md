@@ -91,7 +91,6 @@ assigns source repair only when the program fails or its behavior must change. K
 time and retain its terminal result. Smoke, interaction and visual checks run independently after deployment;
 `bun apps/web/scripts/storybook-smoke.ts` runs the retained smoke scenarios. Tests do not block review publication.
 
-
 ## Agent access
 
 Start an isolated local catalogue from the worktree root with an unused exact loopback port:
@@ -122,9 +121,8 @@ components, props and canonical stories establishes manifest readiness. Then cal
 These tools
 read metadata; they do not require opening a preview or running browser story tests.
 
-Both configurations enable `componentsManifest` and `docgenServer: false`.
-This alpha deliberately returns 404 for the dev JSON manifest with server-side docgen. With that service off, the
-React manifest preset uses synchronous React docgen. The pinned renderer is patched to resolve JSX imports first,
+Web and UI enable `componentsManifest` and use `docgenServer: false` with an explicit `react-docgen` dependency.
+Storybook 11 no longer installs builder docgen by default. The pinned renderer is patched to resolve JSX imports first,
 then extract props only for the selected component and declared subcomponents. Other JSX imports remain available
 for source examples without generating unused API payloads. This retains the complete catalogue, source imports,
 stories and docs. The JSON manifest reports `meta.docgen: "react-docgen"`.
@@ -137,8 +135,8 @@ Do not enable `experimentalReactComponentMeta` with the pinned TypeScript 7 pack
 API (`ts.sys`) required by this alpha's component-meta generator, which otherwise returns component errors without
 props. Neither server-side docgen nor that experimental flag provides a working substitute with these pins.
 The static Web preview reuses those extracted props for its declared components rather than traversing all
-Vite modules with builder-side docgen. Development retains its existing docgen behavior. Builder-side docgen is
-deprecated for Storybook 12; revisit these flags when upgrading.
+Vite modules with builder-side docgen. The screenshot test build skips component manifests and prop extraction because
+it captures the rendered stories. Builder-side docgen is deprecated for Storybook 12; revisit these flags when upgrading.
 
 Keep one server per catalogue and one outstanding request per endpoint. Retain the owned server/request handles,
 logs, endpoint and terminal results under `.temp/`. If a read times out, inspect its terminal error and the existing
@@ -161,8 +159,9 @@ The focused provider regression composes the actual named stories with these def
 service: `bun test apps/web/tests/story-provider-composition.test.tsx`. This covers rendered local history and
 imported score content, independent story clients and preservation of story-owned clients.
 
-The pinned Vitest `5.1.0-beta.1` remains outside addon-vitest's declared peer range. Local MCP initialization and
-manifest reads do not establish compatibility of browser story tests; do not override the peer range or waive tests.
+Web, UI and Editor pin the same Storybook and addon release. They also pin Vitest and its Playwright provider
+to the same stable version within addon-vitest's peer range. Local MCP initialization and manifest reads do not
+establish compatibility of browser story tests.
 
 Storybook 11 is used for its agent interface. An agent developing interface work uses the local one: the Storybook
 dev server started from its own worktree serves the MCP endpoint (`@storybook/addon-mcp`, `/mcp`) and the component

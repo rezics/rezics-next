@@ -1,61 +1,60 @@
-# Storybook 11 alpha eagerly extracts props for every JSX import before choosing a component.
-# Defer React docgen to selected component/subcomponent payloads; retain all imports and stories.
-# Reproducer/acceptance: apps/web/tests/storybook-local-manifest.test.ts.
-# Remove when the upstream React manifest generator avoids incidental JSX prop extraction.
---- a/dist/_node-chunks/chunk-2ZVWQVNL.js
-+++ b/dist/_node-chunks/chunk-2ZVWQVNL.js
-@@ -16439,15 +16439,11 @@
-             importOverride
+# Retain targeted React docgen and canonical examples across matching story files.
+# Reproducer: apps/web/tests/storybook-local-manifest.test.ts.
+--- a/dist/_node-chunks/chunk-2I5WCK5H.js
++++ b/dist/_node-chunks/chunk-2I5WCK5H.js
+@@ -6143,15 +6143,12 @@
+             importOverride: componentJsDocTags?.import?.[0]?.trim()
            };
          }
 -        if (docgenEngine === "react-docgen") {
--          let reactDocgen = getReactDocgen(path2, componentWithPackage);
+-          let reactDocgenEngine = await loadReactDocgen(), reactDocgen = reactDocgenEngine ? reactDocgenEngine.getReactDocgen(docgenPath, docgenRef) : { type: "error", error: getDocgenPackageMissingError("react-docgen") };
 +        if (docgenEngine === "react-docgen")
            return {
              ...componentWithPackage,
--            path: path2,
+             path: path2,
 -            reactDocgen,
 -            importOverride: reactDocgen.type === "success" ? getImportTag(reactDocgen.data) : void 0
-+            path: path2
++            deferredReactDocgen: { path: docgenPath, ref: docgenRef }
            };
 -        }
          if (docgenEngine === "react-component-meta")
            return {
              ...componentWithPackage,
-@@ -16496,6 +16492,16 @@
-     name: declared.name,
-     component: findExactComponentMatch(allComponents, declared.componentName)
+@@ -6228,6 +6225,17 @@
+     name: subcomponent.name,
+     component: findExactComponentMatch(allComponents, subcomponent.componentName)
    }));
 +  if (docgenEngine === "react-docgen") {
-+    // Imports are needed for examples; props are needed only for the selected API payloads.
-+    let selected = new Set([component, ...subcomponents.map((sub) => sub.component)]);
-+    for (let candidate of selected) {
-+      if (!candidate?.path) continue;
-+      let result = getReactDocgen(candidate.path, candidate);
++    // Keep import references for snippets; extract props only for selected API payloads.
++    let engine = await loadReactDocgen();
++    for (let candidate of new Set([component, ...subcomponents.map((sub) => sub.component)])) {
++      if (!candidate?.deferredReactDocgen) continue;
++      let { path, ref } = candidate.deferredReactDocgen;
++      let result = engine ? engine.getReactDocgen(path, ref) : { type: "error", error: getDocgenPackageMissingError("react-docgen") };
 +      candidate.reactDocgen = result;
 +      candidate.importOverride = result.type === "success" ? getImportTag(result.data) : void 0;
 +    }
 +  }
    return { storyPath, storyFile, csf, componentName, allComponents, component, subcomponents };
  }
- function extractStorySnippets(csf, componentName, filterStoryIds, references) {
+ function extractStorySnippets(csf, componentName, filterStoryIds, references, withTemplate = !1) {
 --- a/dist/preset.js
 +++ b/dist/preset.js
-@@ -1579,6 +1579,7 @@
+@@ -147,6 +147,7 @@
  
  // src/componentManifest/generator.ts
  import {
 +  getComponentIdFromEntry as getManifestComponentId,
    getStoryImportPathFromEntry,
+   getTypeScriptSpecifierForDocgen,
    selectComponentEntriesByComponentId
- } from "storybook/internal/common";
-@@ -1664,6 +1665,27 @@
+@@ -216,6 +217,27 @@
        filterStoryIds: manifestEntryIds
      })
    ).filter((component) => component !== void 0);
-+  // A canonical component can have stories in several files. Reuse its chosen API payload,
-+  // but retain examples from every source file without extracting another set of props.
-+  let byId = new Map(components.map((component) => [component.id, component])), seenFiles = new Set(resolvedEntries.map(({ storyFilePath }) => storyFilePath));
++  // Keep every canonical story sharing the selected component's API payload.
++  let byId = new Map(components.map((component) => [component.id, component]));
++  let seenFiles = new Set(resolvedEntries.map(({ storyFilePath }) => storyFilePath));
 +  for (let entry of manifestEntries) {
 +    if (entry.type !== "story") continue;
 +    let storyFilePath = getStoryImportPathFromEntry(entry), component = byId.get(getManifestComponentId(entry));

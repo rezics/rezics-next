@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
+import webPackage from '../package.json';
 import { cleanupAll, ownNodeProcess, withCleanup, type ProcessCustody } from './support/server-custody.ts';
 
 const root = resolve(import.meta.dir, '../../..');
@@ -156,7 +157,10 @@ test('An own-worktree Storybook dev server supplies its real local MCP and compo
         },
         'initialize.txt',
       );
-      expect(initialized.serverInfo).toMatchObject({ name: '@storybook/addon-mcp', version: '11.0.0-alpha.8' });
+      expect(initialized.serverInfo).toMatchObject({
+        name: '@storybook/addon-mcp',
+        version: webPackage.devDependencies['@storybook/addon-mcp'],
+      });
       const { tools } = await rpc('tools/list', {}, 'tools.txt');
       for (const name of ['docs-list', 'docs-show', 'docs-show-story']) {
         const tool = tools?.find((candidate) => candidate.name === name);

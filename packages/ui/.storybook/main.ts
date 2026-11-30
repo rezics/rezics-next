@@ -24,7 +24,7 @@ const testPackage = process.env.REZICS_STORYBOOK_TEST_PACKAGE;
 
 const config: StorybookConfig = {
   framework: { name: '@storybook/react-vite', options: {} },
-  // Match Web's local JSON/MCP contract instead of the alpha's server-side docgen default.
+  // Match Web's builder docgen and local JSON/MCP configuration.
   features: {
     viewportStoryGlobals: true,
     componentsManifest: true,
