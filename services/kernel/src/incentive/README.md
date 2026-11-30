@@ -18,7 +18,7 @@ A verified account with current self and trial admission reads its own progress.
 
 Each account has one source record and three action records at most. A unique source-event index identifies resumed work and a primary key on `(account_id, kind)` selects at most three actions. Admission uses one account point read and one insert of up to four rows, plus one read on an admission race. Settlement uses one point read and up to three owner calls and three point updates. Retries keep three action IDs and at most three bounded owner receipt IDs. Index probes grow logarithmically with admitted accounts. The workflow input carries the source event address only.
 
-The exact `account_id` primary key is the owner locator for erasure. Removing the source row cascades to its three action rows. Native trial deployment requires deletion behind the Account participant's admission fence. Separate Progression, Achievement and Economy rows follow their owners' retention rules.
+The exact `account_id` primary key is the owner locator for erasure. The ordinary Worker subscribes to the retained native Account tombstone. It deletes the source, its three cascading action rows, and the version 1 Progression entries in the native relay admission transaction. The Account erasure frontier waits for that transaction through the effects checkpoint. Native correction holds the active Account fence on both writes. Achievement and Economy apply their own retention rules.
 
 ## Private trial process configuration
 
