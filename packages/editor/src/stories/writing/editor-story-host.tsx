@@ -1,0 +1,181 @@
+import {
+  checkDocument,
+  documentVersion,
+  fromMarkdown,
+  fromPlainText,
+  normalizeDocument,
+  withDocumentIds,
+  type DocumentSnapshot,
+} from '@rezics/document';
+import { useRef, useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import type { EditorPreferences } from '../../preferences.ts';
+import { RichTextEditor } from '../../components/rich-text-editor.tsx';
+import type { EditorPreset } from '../../components/editor-workbench.tsx';
+
+/** Contract-shaped synthetic chapter; not a recorded or native snapshot. */
+export const editorSampleChapter = fromMarkdown('# A voyage\n\nThe sea is quiet. The sea carries our story.', 'blocks');
+
+/** Contract-shaped synthetic compact reply. */
+const reply = fromPlainText('A compact reply for this visit.', 'text');
+
+/** Contract-shaped synthetic knowledge notes with blocks and a table. */
+const knowledgeNotes = normalizeDocument({
+  version: documentVersion,
+  profile: 'blocks',
+  doc: withDocumentIds({
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Harbour notes' }] },
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Block and table operations stay on this visit.' }],
+      },
+      {
+        type: 'bulletList',
+        content: [
+          {
+            type: 'listItem',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'First observation' }] }],
+          },
+          {
+            type: 'listItem',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Second observation' }] }],
+          },
+        ],
+      },
+      {
+        type: 'table',
+        content: [
+          {
+            type: 'tableRow',
+            content: [
+              {
+                type: 'tableHeader',
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Source' }] }],
+              },
+              {
+                type: 'tableHeader',
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Status' }] }],
+              },
+            ],
+          },
+          {
+            type: 'tableRow',
+            content: [
+              {
+                type: 'tableCell',
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Draft' }] }],
+              },
+              {
+                type: 'tableCell',
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Open' }] }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }),
+});
+
+function reviewDocument(preset: EditorPreset): DocumentSnapshot {
+  if (preset === 'knowledge') return knowledgeNotes;
+  if (preset === 'compact') return reply;
+  return editorSampleChapter;
+}
+
+function reviewLabel(preset: EditorPreset, readOnly: boolean): string {
+  if (readOnly) return 'Chapter draft';
+  if (preset === 'knowledge') return 'Knowledge notes';
+  if (preset === 'compact') return 'Reply';
+  return 'Chapter draft';
+}
+
+type EditorStoryHostProps = {
+  preset?: EditorPreset;
+  readOnly?: boolean;
+  initialDocument?: DocumentSnapshot;
+  initialPreferences?: EditorPreferences;
+  label?: string;
+  onShortcutSave?: (document: DocumentSnapshot) => void;
+};
+
+export function EditorStoryHost({
+  preset = 'writing',
+  readOnly = false,
+  initialDocument,
+  initialPreferences = {},
+  label = reviewLabel(preset, readOnly),
+  onShortcutSave,
+}: EditorStoryHostProps) {
+  const [document, setDocument] = useState(() => initialDocument ?? reviewDocument(preset));
+  const [preferences, setPreferences] = useState<EditorPreferences>(initialPreferences);
+  const [saves, setSaves] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const [saved, setSaved] = useState(document);
+  const current = useRef({ document, pending, invalid });
+  const save = (notify?: EditorStoryHostProps['onShortcutSave']) => {
+    const draft = current.current;
+    if (readOnly || draft.pending || draft.invalid || !checkDocument(draft.document)) return;
+    notify?.(draft.document);
+    setSaved(draft.document);
+    setSaves((count) => count + 1);
+  };
+  return (
+    <form
+      className="mx-auto flex w-full max-w-5xl flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <RichTextEditor
+        value={document}
+        onChange={(next) => {
+          current.current = { document: next, pending: false, invalid: false };
+          setDocument(next);
+          setPending(false);
+          setInvalid(false);
+        }}
+        onSnapshotPending={() => {
+          current.current.pending = true;
+          setPending(true);
+        }}
+        onSnapshotError={() => {
+          current.current.invalid = true;
+          setInvalid(true);
+        }}
+        label={label}
+        preset={preset}
+        readOnly={readOnly}
+        preferences={preferences}
+        onPreferencesChange={setPreferences}
+        preferencesScope="session"
+        onSave={() => save(onShortcutSave)}
+        actions={
+          <Button type="submit" disabled={pending || invalid || readOnly}>
+            Save draft
+          </Button>
+        }
+      />
+      {!readOnly ? (
+        <>
+          <p role="status" className="text-sm text-muted-foreground">
+            {invalid
+              ? 'Draft needs repair'
+              : pending
+                ? 'Preparing draft'
+                : document !== saved
+                  ? 'Unsaved changes'
+                  : 'Draft saved'}
+          </p>
+          <output className="sr-only" aria-label="Saved drafts">
+            {saves}
+          </output>
+        </>
+      ) : null}
+    </form>
+  );
+}

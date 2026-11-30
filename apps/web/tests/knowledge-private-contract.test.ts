@@ -18,7 +18,7 @@ import {
   knowledgeDocumentId,
   knowledgeRevisionId,
   knowledgeSubjectId,
-} from '../src/stories/knowledge-document-fixtures';
+} from '../src/stories/content/knowledge/knowledge-document-fixtures';
 
 const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000098';
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';

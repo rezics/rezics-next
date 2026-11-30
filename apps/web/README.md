@@ -491,24 +491,11 @@ Draft/withdrawn or malformed metadata stops after the first read; unconfigured
 delivery issues no native edition requests. Identity calls cannot authorize bytes. Native bounds remain owned by the source producer;
 there are no lists, page walks or per-reference fanouts. Local validation/rendering is linear in the one document.
 
-The reusable `stories/patterns/content-edition` folder and Page stories use the same served reading component and
-explicit constructed exact API responses inside AppShell for Pages. Web scheduled review and Commerce handoff IDs are:
-
-- `patterns-commerce-contenteditionreader--published`
-- `patterns-commerce-contenteditionreader--publishedimages`
-- `patterns-commerce-contenteditionreader--missingimage`
-- `patterns-commerce-contenteditionreader--longtext`
-- `patterns-commerce-contenteditionreader--loading`
-- `patterns-commerce-contenteditionreader--unavailable`
-- `patterns-commerce-contenteditionreader--refused`
-- `patterns-commerce-contenteditionreader--withdrawn`
-- `patterns-commerce-contenteditionreader--versionmismatch`
-- The same suffixes with prefix `pages-commerce-contenteditionreader--`.
-
-The new Page IDs are `pages-commerce-contenteditionreader--publishedimages` and
-`pages-commerce-contenteditionreader--missingimage`. Their source is
-`src/stories/content-edition.stories.tsx`, reusing
-`src/stories/patterns/content-edition/content-edition.stories.tsx` and `content-edition-fixtures.tsx` in that folder.
+Open **Content → Editions → Edition Reader** to review the actual route component in AppShell with constructed exact
+API responses. The continuing story IDs use the `pages-commerce-contenteditionreader--` prefix. The illustrated
+image and missing-image outcomes are `pages-commerce-contenteditionreader--publishedimages` and
+`pages-commerce-contenteditionreader--missingimage`. Their source and guide live in `src/stories/content/editions/`.
+Earlier reports can still open the shell-free URLs with prefix `patterns-commerce-contenteditionreader--`.
 Use Web's normal 390/1280 light/dark review with existing locale/theme/viewport globals; there are no new width,
 theme or locale story exports. Published checks fixed attribution and keyboard navigation; Publishedimages supplies
 an independent native-shaped image response and document illustration with actual 320/640 WebP fixture derivatives.
@@ -3519,30 +3506,9 @@ binding already calls real native operations when those resources are present; g
 isolated transport when delivered. Native refusal or missing original authorship remains a refusal. These interface
 fixtures do not prove native availability, disclosure, physical growth, publisher receipts or buyer delivery.
 
-The reusable EditionPublication Pattern and actual creator-route Pages expose these exact review IDs:
-
-- `patterns-content-editionpublication--selection`
-- `patterns-content-editionpublication--draft`
-- `patterns-content-editionpublication--published`
-- `patterns-content-editionpublication--refused`
-- `patterns-content-editionpublication--conflict`
-- `patterns-content-editionpublication--uncertain`
-- `patterns-content-editionpublication--resumed-draft`
-- `patterns-content-editionpublication--reloaded-published`
-- `patterns-content-editionpublication--resumed-conflict`
-- `patterns-content-editionpublication--uncertain-publish`
-- `patterns-content-editionpublication--image-preview-unavailable`
-- `pages-content-editionpublication--selection`
-- `pages-content-editionpublication--draft`
-- `pages-content-editionpublication--published`
-- `pages-content-editionpublication--refused`
-- `pages-content-editionpublication--conflict`
-- `pages-content-editionpublication--uncertain`
-- `pages-content-editionpublication--resumed-draft`
-- `pages-content-editionpublication--reloaded-published`
-- `pages-content-editionpublication--resumed-conflict`
-- `pages-content-editionpublication--uncertain-publish`
-- `pages-content-editionpublication--image-preview-unavailable`
+Open **Content → Editions → Edition Publication Page** for the creator route and its recovery states. The continuing
+story IDs use the `pages-content-editionpublication--` prefix. Earlier reports can still open the shell-free URLs
+with prefix `patterns-content-editionpublication--`. Source, fixtures and guidance live in `src/stories/content/editions/`.
 
 Selection and Uncertain retain their focused interaction cases. ResumedDraft reads a saved wire resource into a new
 controller and confirms publication of that same ID without source reconstruction. ReloadedPublished reads current

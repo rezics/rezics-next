@@ -16,7 +16,7 @@ import {
   knowledgeRevisionId as leftRevisionId,
   knowledgeOtherRevisionId as rightRevisionId,
   knowledgeSubjectId,
-} from '../src/stories/knowledge-document-fixtures';
+} from '../src/stories/content/knowledge/knowledge-document-fixtures';
 
 test('history and comparison require their own exact exposure admission', () => {
   for (const operation of ['knowledge_document.history', 'knowledge_document.compare'] as const) {
