@@ -2,11 +2,12 @@
 
 // Adapted from src/components/SlashDialogTrigger/RenderDialogUploadImage.tsx; see README.md and LICENSE.
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ImageUp } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import type { RichTextEditorLabels } from '../../editor-labels.ts';
+import { editorCommandLabel, type RichTextEditorLabels } from '../../editor-labels.ts';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 
 /** The product's upload/alt dialog hands the chosen file to the existing authorized attachment port. */
@@ -20,7 +21,7 @@ export function ImageUploadDialog({
   labels: RichTextEditorLabels;
   accept: string;
   isCurrent: () => boolean;
-  onInsert: (file: File, alt: string) => void;
+  onInsert: (file: File, alt: string | null) => void;
   onCancel: () => void;
 }) {
   const id = useId();
@@ -28,6 +29,7 @@ export function ImageUploadDialog({
   const composing = useRef(false);
   const [file, setFile] = useState<File | null>(null);
   const [alt, setAlt] = useState('');
+  const [decorative, setDecorative] = useState(false);
   return (
     <ResponsiveDialog
       open
@@ -44,7 +46,8 @@ export function ImageUploadDialog({
         onSubmit={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          if (isCurrent() && file && !composing.current) onInsert(file, alt);
+          if (isCurrent() && file && !composing.current)
+            onInsert(file, decorative ? '' : alt.trim() ? alt : null);
         }}
         onCompositionStart={() => {
           composing.current = true;
@@ -85,15 +88,28 @@ export function ImageUploadDialog({
             {file?.name}
           </p>
         </Field>
+        <Field orientation="horizontal" className="min-w-0">
+          <Checkbox
+            id={`${id}-decorative`}
+            checked={decorative}
+            onCheckedChange={(checked) => {
+              if (isCurrent()) setDecorative(checked === true);
+            }}
+          />
+          <FieldLabel htmlFor={`${id}-decorative`}>{editorCommandLabel(labels, 'imageDecorative')}</FieldLabel>
+        </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-alt`}>{labels.imageAlt}</FieldLabel>
-          <Input
+          <Textarea
             id={`${id}-alt`}
             value={alt}
+            disabled={decorative}
+            aria-describedby={`${id}-alt-help`}
             onChange={(event) => {
               if (isCurrent()) setAlt(event.target.value);
             }}
           />
+          <FieldDescription id={`${id}-alt-help`}>{editorCommandLabel(labels, 'imageAltHelp')}</FieldDescription>
         </Field>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
