@@ -7394,6 +7394,7 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                     query: {
                         limit?: string;
                         cursor?: string;
+                        primaryLanguage?: "de" | "en" | "es" | "fr" | "ja" | "ko" | "zh-Hans" | "zh-Hant";
                     };
                     headers: unknown;
                     response: {

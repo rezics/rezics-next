@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { m } from '../paraglide/messages.js';
 import { bookPosterSize } from './share-card';
 
-type BookShareProps = { href: string; poster: string; title: string };
+type BookShareProps = { href: string; poster?: string | undefined; title: string };
 type Poster = { kind: 'idle' | 'loading' | 'failed' } | { kind: 'ready'; url: string; file: File };
 
 export function BookShareDialog(props: BookShareProps) {
@@ -51,7 +51,7 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
   }
 
   async function createPoster() {
-    if (request.current) return;
+    if (!poster || request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setImage({ kind: 'loading' });
@@ -112,12 +112,12 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
               </Button>
             )}
           </>
-        ) : (
+        ) : poster ? (
           <Button type="button" disabled={image.kind === 'loading'} onClick={() => void createPoster()}>
             <ImageIcon data-icon="inline-start" />
             {image.kind === 'loading' ? m.book_share_pending() : m.book_share_create()}
           </Button>
-        )}
+        ) : null}
       </div>
       {copy === 'copied' && (
         <p role="status" className="text-muted-foreground">
