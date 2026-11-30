@@ -43,6 +43,7 @@ import {
   type BookNavigation,
   type HostedBookSource,
 } from './source';
+import { ChapterFind } from './chapter-find';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
 const readingControl = 'min-h-11 sm:min-h-8';
@@ -595,6 +596,14 @@ function BookReaderView({
                 />
               )}
             </div>
+            {state.state === 'ready' ? (
+              <ChapterFind
+                key={JSON.stringify(page.address)}
+                article={article}
+                current={isPageCurrent}
+                locale={locale}
+              />
+            ) : null}
             <article
               ref={article}
               {...bodyTouches}
