@@ -1469,6 +1469,8 @@
   "collection_reading_metadata": "Metadatos proporcionados",
   "collection_reading_note": "Nota del curador",
   "collection_reading_note_available": "Nota facilitada",
+  "collection_reading_share_from_here": "Copiar enlace de la colección desde este elemento",
+  "collection_reading_share_from_here_failed": "No se pudo copiar el enlace de la colección. Inténtalo de nuevo.",
   "collection_reading_view_details": "Acerca de esta vista de Collection",
   "collection_review_add_help": "Esto añade una entrada independiente al final de la colección, aunque el Sujeto ya sea miembro.",
   "collection_review_after": "Después",

@@ -1469,6 +1469,8 @@
   "collection_reading_metadata": "提供されたメタデータ",
   "collection_reading_note": "キュレーターのメモ",
   "collection_reading_note_available": "メモあり",
+  "collection_reading_share_from_here": "この項目から始まるコレクションのリンクをコピー",
+  "collection_reading_share_from_here_failed": "コレクションのリンクをコピーできませんでした。もう一度お試しください。",
   "collection_reading_view_details": "このコレクション表示について",
   "collection_review_add_help": "主題がすでにメンバーでも、コレクションの末尾に、別の出現項目として追加します。",
   "collection_review_after": "変更後",
