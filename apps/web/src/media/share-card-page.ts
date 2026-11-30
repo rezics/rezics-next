@@ -38,7 +38,8 @@ export function projectShareCardPage(loaded: SubjectPageLoad, target: ShareCardT
     kind: 'ready',
     page: { ...target, title, types: [read.subject.type], ...(cover ? { cover } : {}) },
   };
-  if (read.subject.type === 'schema:Book') {
+  const edition = read.subject.type === 'bf:Instance' || read.summary?.types?.includes('bf:Instance');
+  if (read.subject.type === 'schema:Book' || edition) {
     const names = publicPublicationStatements(read.subject, 'schema:author', undefined, target.locale)
       .slice(0, 3)
       .flatMap(({ value, property }) => {
@@ -54,6 +55,7 @@ export function projectShareCardPage(loaded: SubjectPageLoad, target: ShareCardT
     projection.page.book = {
       href: subjectHref({ id: target.id, label }, target.locale).href,
       ...(author ? { author } : {}),
+      ...(edition ? { edition: true as const } : {}),
     };
   }
   return projection;

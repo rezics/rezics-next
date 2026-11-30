@@ -275,7 +275,7 @@ export function SubjectOverview({
                       <BookShareDialog
                         key={`${share.id}/${share.locale}`}
                         href={new URL(share.book.href, pageHeadContext(share.book.href).origin).href}
-                        poster={shareCardPath(share, 'poster')}
+                        poster={share.book.edition ? undefined : shareCardPath(share, 'poster')}
                         title={share.title}
                       />
                     )}
