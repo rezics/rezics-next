@@ -25,8 +25,8 @@ export default {
       ASSETS: { type: 'assets' },
       SESSIONS: { type: 'durable-object', worker: 'rezics-web', exportName: 'SessionStore' },
       AUTH_ISSUER: fixtureBinding(process.env.AUTH_ISSUER ?? ''),
-      ...(process.env.AUTH_TEST_LOOPBACK_ORIGIN
-        ? { AUTH_TEST_LOOPBACK_ORIGIN: { type: 'text', value: process.env.AUTH_TEST_LOOPBACK_ORIGIN } }
+      ...(stagedRelease || process.env.AUTH_TEST_LOOPBACK_ORIGIN
+        ? { AUTH_TEST_LOOPBACK_ORIGIN: fixtureBinding(process.env.AUTH_TEST_LOOPBACK_ORIGIN ?? '') }
         : {}),
       ...(nativeSitemapExportToken
         ? { NATIVE_WEB_SITEMAP_EXPORT_TOKEN: { type: 'text', value: nativeSitemapExportToken } }
