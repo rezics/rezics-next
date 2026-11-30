@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { createAchievementDraft, publishAchievementDefinition } from '../../src/achievement/definitions.ts';
+import {
+  createAchievementDraft,
+  listAchievementDefinitions,
+  publishAchievementDefinition,
+} from '../../src/achievement/definitions.ts';
 import { createAchievementEffect } from '../../src/achievement/effect.ts';
 import { readAchievementProfile, readMemberAchievements } from '../../src/achievement/read.ts';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
@@ -95,6 +99,13 @@ test('the author earns one achievement for a published draft even when relay ack
         evidence: [{ source: 'approved-post', reference: post.id, occurredAt: expect.any(String) }],
         corrections: [],
       },
+    ]);
+    const replacement = { ...definition, version: 2, title: 'First published contribution' };
+    await createAchievementDraft(pool, replacement);
+    await publishAchievementDefinition(pool, { key: replacement.key, version: replacement.version });
+    expect((await listAchievementDefinitions(pool)).rows.filter(({ key }) => key === definition.key)).toMatchObject([
+      { version: 1, state: 'retired' },
+      { version: 2, state: 'published' },
     ]);
     await expect(interrupt()).rejects.toBe(interruption);
     expect(await checkpoint()).toBe(beforePublication);

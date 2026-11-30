@@ -17,6 +17,11 @@ Preview reports sample progress without writing. The next distinct applicable co
 award using previous trial evidence in its proof. Replaying a recorded contribution returns the original
 result even after publication, retirement or correction.
 
+Incentive settles the exact first opening that it claimed. The Achievement post receiver checks a retained
+Content publication for the same author, post, original event and time before recording any later opening
+or reply. An eligible opening with no first claim waits. Exact committed results are readable for recovery
+even when the original no longer qualifies under current Content disclosure.
+
 The native admission transaction serializes one account at a time and holds a shared definition policy lock.
 Evidence and all awards resulting from it commit together, ahead of relay acknowledgement. A replay after
 commit reads the existing award IDs for the triggering evidence. Evidence references stay with the awarded
