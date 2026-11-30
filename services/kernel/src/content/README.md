@@ -1316,6 +1316,14 @@ The page returns the current viewer, applied selection, applied kind when reques
 Bulk `markSeen.through` is a displayed notice identity. An unread continuation omits this global action. Any Mention
 page offers only individual acknowledgement because a global through mark could include other kinds.
 
+`GET` and `PUT /v1/accounts/{accountId}/notification-mutes/{threadId}` read and set the signed-in account's
+exact discussion mute. The current account and a readable thread with an available opening are required to
+read or set a mute. Clearing a choice after access changes updates only an existing own row. The recipient
+transaction serializes this point with optional delivery for the same thread. An unmute retains its cutoff
+through the notice redrive horizon. Later publications can deliver using normal preference and source checks.
+Compulsory moderation producers and existing Inbox rows are independent of this send gate. Indexed retention
+elects idle routes with expired cutoffs, and account erasure removes active and cleared rows in bounded pages.
+
 Each item contains its installed kind, a current actor projection, current board/thread labels where disclosed, an
 exact target action, a one-item seen action and `unread`. Current actor names come from bounded Accounts identity observations on this
 request; admitted avatar summaries come independently from Content Media; deleted or unavailable actors have the explicit `Former or unavailable account` form. Moderation notices use

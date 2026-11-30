@@ -15,6 +15,7 @@ import { createBrowserInboxAmbient } from '../src/inbox/adapters/ambient.ts';
 import { InboxAmbientProvider } from '../src/inbox/adapters/ambient-view.tsx';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient.ts';
 import { SettingsAmbientProvider } from '../src/settings/adapters/ambient-view.tsx';
+import type { NotificationPatch } from '../src/settings/preferences';
 
 const inboxAmbient = createBrowserInboxAmbient();
 const settingsAmbient = createBrowserSettingsAmbient();
@@ -104,6 +105,9 @@ spyOn(reads, 'markInboxSeen').mockImplementation(async ({ data }) => {
   return { signedIn: true } satisfies InboxSeenResult;
 });
 const { InboxPageView } = await import('../src/inbox/inbox-page');
+const { NotificationsCard } = await import('../src/settings/notifications');
+const { notificationPreferenceTarget } = await import('../src/settings/notification-target');
+const { settingsPreferencePage } = await import('../src/kernel/fake/settings-notifications');
 const { inboxContent } = await import('../src/inbox/adapters/presentation');
 const { UnreadBadge } = await import('../src/inbox/unread-badge');
 const { fetchInboxUnreadCount, inboxViewerQueryKey, unreadCountQueryFor } = await import('../src/inbox/inbox-query');
@@ -247,8 +251,35 @@ async function mountRouted(
     path: '/threads/$threadId',
     component: () => createElement('h1', null, 'Thread destination'),
   });
+  const preferenceWrites: NotificationPatch[] = [];
+  const originalPreferences = { reply: true, mention: true, thread_watch: true, board_activity: true };
+  const settingsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/en/settings',
+    component: () => {
+      const href = useRouterState({ select: (state) => state.location.href });
+      return createElement(NotificationsCard, {
+        initial: settingsPreferencePage(originalPreferences, 1),
+        version: 1,
+        csrfToken: 'original-token',
+        action: '/en/settings',
+        focusKind: notificationPreferenceTarget(href),
+        onVersionChange: () => undefined,
+        io: {
+          read: async () => {
+            throw new Error('Unexpected preference read');
+          },
+          save: async (change) => {
+            preferenceWrites.push(change.notifications);
+            const notifications = { ...originalPreferences, mention: false };
+            return { ok: true, notifications, version: 2, page: settingsPreferencePage(notifications, 2) };
+          },
+        },
+      });
+    },
+  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([inboxRoute, threadRoute]),
+    routeTree: rootRoute.addChildren([inboxRoute, threadRoute, settingsRoute]),
     history: createMemoryHistory({ initialEntries: ['/en/inbox'] }),
   });
   const host = document.createElement('div');
@@ -293,6 +324,7 @@ async function mountRouted(
     host,
     client,
     router,
+    preferenceWrites,
     click,
     settle,
     unmount: async () => {
@@ -739,6 +771,60 @@ test('Mention follows a sparse page and returns to the exact filtered cursor', a
       { selection: 'unread', kind: 'mention' },
       { selection: 'unread' },
     ]);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('a Mention reason opens its exact preference and returns to the fresh filtered row', async () => {
+  seenCommands.length = 0;
+  const queries: InboxPageQuery[] = [];
+  const acknowledgements: InboxNoticeSeenAttempt[] = [];
+  const view = await mountRouted(
+    async (query) => {
+      queries.push(query);
+      if (query.kind === undefined) return readyInboxPage([notice('ordinary-reply')], null, 'alice');
+      if (!query.cursor) return readyInboxPage([], 'mention-preferences', 'alice', query.selection, query.kind);
+      const chosen = { ...notice('selected-mention'), kind: 'mention' };
+      return readyInboxPage([chosen], null, 'alice', query.selection, query.kind);
+    },
+    async (attempt) => {
+      acknowledgements.push(attempt);
+    },
+  );
+  const preferenceLink = () =>
+    view.host.querySelector<HTMLAnchorElement>('[data-notice-id="selected-mention"] [data-inbox-notice-preference]');
+  try {
+    const selected = '/en/settings?notification=mention#notifications';
+    expect(notificationPreferenceTarget('/en/settings?notification=moderation_decision#notifications')).toBeUndefined();
+    expect(
+      notificationPreferenceTarget('/en/settings?notification=mention&notification=reply#notifications'),
+    ).toBeUndefined();
+    await view.settle(() => view.host.textContent?.includes('ordinary-reply') === true);
+    await view.click(m.inbox_kind_mention());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    await view.click(m.inbox_next_page());
+    await view.settle(() => preferenceLink() !== null);
+    expect(preferenceLink()?.getAttribute('href')).toBe(selected);
+    expect(view.host.textContent).toContain(m.inbox_notice_reason_mention());
+    await act(async () => {
+      preferenceLink()!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0 }));
+    });
+    await view.settle(() => view.router.state.location.href === selected);
+    const mention = getByRole(view.host, 'switch', { name: m.settings_notification_mention() });
+    expect(document.activeElement).toBe(mention);
+    await act(async () => mention.click());
+    await view.settle(() => view.preferenceWrites.length === 1);
+    expect(view.preferenceWrites).toEqual([{ mention: false }]);
+    expect(getByRole(view.host, 'switch', { name: m.settings_notification_reply() }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    await act(async () => view.router.history.back());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_return_notice_restored()) === true);
+    expect(document.activeElement).toBe(preferenceLink());
+    expect(queries.at(-1)).toEqual({ selection: 'all', kind: 'mention', cursor: 'mention-preferences' });
+    expect(acknowledgements).toEqual([]);
+    expect(seenCommands).toEqual([]);
   } finally {
     await view.unmount();
   }

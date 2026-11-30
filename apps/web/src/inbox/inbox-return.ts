@@ -22,6 +22,7 @@ export type InboxReturnReceipt = Readonly<{
   kind?: InboxKindFilter;
   cursor: string | undefined;
   noticeId: string;
+  source?: 'preferences';
   phase: 'armed' | 'departed' | 'arrived';
   focusVersion: number;
   owner: InboxReturnOwner;
