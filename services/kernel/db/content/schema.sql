@@ -1861,6 +1861,43 @@ END;
 $$;
 
 
+--
+-- Name: valid_review_citations(jsonb); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.valid_review_citations(stored jsonb) RETURNS boolean
+    LANGUAGE plpgsql IMMUTABLE STRICT
+    AS $_$
+DECLARE
+  citations jsonb := CASE WHEN jsonb_typeof(stored) = 'object' THEN jsonb_build_array(stored) ELSE stored END;
+  citation jsonb;
+  questions text[] := '{}';
+BEGIN
+  IF jsonb_typeof(citations) <> 'array' THEN RETURN false; END IF;
+  IF jsonb_array_length(citations) NOT BETWEEN 1 AND 5 THEN
+    RETURN false;
+  END IF;
+  FOR citation IN SELECT value FROM jsonb_array_elements(citations) LOOP
+    IF jsonb_typeof(citation) <> 'object' THEN RETURN false; END IF;
+    IF NOT citation ?& ARRAY['questionId','units','revision']
+       OR citation - ARRAY['questionId','units','revision'] <> '{}'::jsonb
+       OR jsonb_typeof(citation->'questionId') <> 'string'
+       OR citation->>'questionId' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+       OR citation->>'questionId' = ANY(questions)
+       OR jsonb_typeof(citation->'units') <> 'number' OR citation->>'units' !~ '^(0|[1-9][0-9]{0,3})$'
+       OR jsonb_typeof(citation->'revision') <> 'number' OR citation->>'revision' !~ '^[1-9][0-9]{0,9}$' THEN
+      RETURN false;
+    END IF;
+    IF (citation->>'units')::numeric > 4096 OR (citation->>'revision')::numeric > 2147483647 THEN
+      RETURN false;
+    END IF;
+    questions := array_append(questions, citation->>'questionId');
+  END LOOP;
+  RETURN true;
+END;
+$_$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -5389,7 +5426,7 @@ CREATE TABLE content.revision (
     CONSTRAINT revision_media_routes_check CHECK (content.media_routes_match(route, media_ids)),
     CONSTRAINT revision_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT revision_subject_ids_limit CHECK ((cardinality(subject_ids) <= 128)),
-    CONSTRAINT revision_vote_citation_check CHECK (((vote_citation IS NULL) OR ((jsonb_typeof(vote_citation) = 'object'::text) AND (vote_citation ?& ARRAY['questionId'::text, 'units'::text, 'revision'::text]) AND ((vote_citation - ARRAY['questionId'::text, 'units'::text, 'revision'::text]) = '{}'::jsonb) AND (jsonb_typeof((vote_citation -> 'questionId'::text)) = 'string'::text) AND ((vote_citation ->> 'questionId'::text) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text) AND (jsonb_typeof((vote_citation -> 'units'::text)) = 'number'::text) AND ((vote_citation ->> 'units'::text) ~ '^(0|[1-9][0-9]*)$'::text) AND ((((vote_citation ->> 'units'::text))::numeric >= (0)::numeric) AND (((vote_citation ->> 'units'::text))::numeric <= (4096)::numeric)) AND (jsonb_typeof((vote_citation -> 'revision'::text)) = 'number'::text) AND ((vote_citation ->> 'revision'::text) ~ '^[1-9][0-9]*$'::text) AND (((vote_citation ->> 'revision'::text))::numeric <= (2147483647)::numeric))))
+    CONSTRAINT revision_vote_citation_check CHECK (content.valid_review_citations(vote_citation))
 )
 WITH (fillfactor='50');
 ALTER TABLE ONLY content.revision ALTER COLUMN body SET COMPRESSION lz4;
