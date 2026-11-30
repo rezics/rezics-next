@@ -13517,5 +13517,13 @@
   "staff_tools_empty": "此账号没有可用的员工工具。",
   "staff_tools_loading": "正在检查可用的员工工具…",
   "staff_tools_title": "员工工具",
-  "staff_tools_unavailable": "暂时无法检查部分员工工具。"
+  "staff_tools_unavailable": "暂时无法检查部分员工工具。",
+  "work_rating_audience": "大众评分",
+  "work_rating_count": "{count} 个评分",
+  "work_rating_explore": "查看所有评分",
+  "work_rating_media": "媒体评分",
+  "work_rating_rate": "给这部作品打分",
+  "work_rating_rate_audience": "参与大众评分",
+  "work_rating_source": "评分来源",
+  "work_ratings_title": "评分与评论"
 }

@@ -122,10 +122,12 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(html).toContain(fixture.identity.title);
     expect(header).toBeGreaterThan(-1);
     expect(summary).toBeGreaterThan(header);
-    expect(reviews).toBeGreaterThan(summary);
+    const ratings = html.indexOf('data-slot="work-ratings"');
+    expect(ratings).toBeGreaterThan(summary);
+    expect(reviews).toBeGreaterThan(ratings);
     expect(tools).toBeGreaterThan(reviews);
     expect(html).toContain('data-slot="subject-library-actions"');
-    expect(html).toContain('data-slot="book-identity-ratings"');
+    expect(html.slice(header, summary).match(/href="#work-ratings"/g)).toHaveLength(1);
     expect(html).toContain('1,203');
     expect(html).toContain('A quiet story with a lasting afterglow');
     expect(html).toContain('A place I wanted to return to');
@@ -137,9 +139,9 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(html).not.toContain('data-slot="subject-list"');
     expect(subjectTabs(fixture.page).map(({ view }) => view)).toContain('relations');
     if (domain === 'book') {
-      expect(subjectTabs(fixture.page).map(({ view }) => view)).toEqual(
-        expect.arrayContaining(['contents', 'editions']),
-      );
+      const offered = subjectTabs(fixture.page).map(({ view }) => view);
+      expect(offered).toContain('editions');
+      expect(offered).not.toContain('contents');
       expect(html).toContain('data-slot="literary-overview-destinations"');
       expect(html).toContain(`href="${hostedBookSubjectHref(fixture.identity.id, 'en')}"`);
       expect(html).toContain('href="/en/library?type=schema%3ABook"');

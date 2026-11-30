@@ -13463,5 +13463,13 @@
   "staff_tools_empty": "Für dieses Konto sind keine Mitarbeiterwerkzeuge verfügbar.",
   "staff_tools_loading": "Verfügbare Mitarbeiterwerkzeuge werden geprüft…",
   "staff_tools_title": "Mitarbeiterwerkzeuge",
-  "staff_tools_unavailable": "Einige Mitarbeiterwerkzeuge konnten nicht geprüft werden."
+  "staff_tools_unavailable": "Einige Mitarbeiterwerkzeuge konnten nicht geprüft werden.",
+  "work_rating_audience": "Publikum",
+  "work_rating_count": "{count} Bewertungen",
+  "work_rating_explore": "Alle Bewertungen erkunden",
+  "work_rating_media": "Medienbewertung",
+  "work_rating_rate": "Werk bewerten",
+  "work_rating_rate_audience": "Als Zuschauer bewerten",
+  "work_rating_source": "Quelle der Bewertung",
+  "work_ratings_title": "Bewertungen und Rezensionen"
 }

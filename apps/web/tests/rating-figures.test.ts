@@ -12,8 +12,8 @@ import type { PublicFigure, RatingQuestion } from '../src/features/pages/subject
 import type { SubjectPersonalLease, SubjectRatingWriteOperation } from '../src/features/pages/subject-personal-reader';
 
 const { RatingControlView, applyOptimisticRatingChange } = await import('../src/features/pages/rating-control');
-const { RatingsView, BookOverviewRating, RatingsPreviewContext } =
-  await import('../src/features/pages/subject-ratings-view');
+const { RatingsView, RatingsPreviewContext } = await import('../src/features/pages/subject-ratings-view');
+const { WorkRatings } = await import('../src/features/pages/work-ratings');
 const { subjectHead } = await import('../src/features/pages/subject-head');
 const { subjectOwnRatingQuery, subjectRatingQuery } = await import('../src/features/pages/subject-queries');
 const { GLOBAL, QUESTION, preparedRatingReader, readRatings, readOwnRating, writeOwnRating } =
@@ -393,17 +393,22 @@ test('unpublished, ineligible, stale, threshold and absent distributions render 
   }
 });
 
-test('Book identity preserves absent, unavailable and unpublished public ratings instead of inventing a score', () => {
+test('the work overview preserves absent, unavailable and unpublished public ratings instead of inventing a score', async () => {
+  const { m } = await import('../src/paraglide/messages.js');
+  const options = { locale: 'en' } as const;
   const render = (data: import('../src/features/pages/subject-ratings').RatingSources | null | undefined) =>
     renderToStaticMarkup(
       createElement(
         RatingsPreviewContext.Provider,
         { value: data },
-        createElement(BookOverviewRating, { subject: subjectId, locale: 'en' }),
+        createElement(WorkRatings, { subjectId, locale: 'en', domain: 'book' }),
       ),
     );
   expect(render(undefined)).toBe('');
-  expect(render(null)).toContain('data-state="failed"');
+  const failed = render(null);
+  expect(failed).toContain(m.subject_ratings_figure_unavailable({}, options));
+  expect(failed).toContain(m.subject_section_retry({}, options));
+  expect(failed).not.toContain('data-slot="public-rating-figure"');
   const sources = { question: { kind: 'absent' }, global: { kind: 'absent' }, statistics: { kind: 'absent' } } as const;
   const unavailable = render({ ...sources, figure: { kind: 'unavailable' } });
   expect(unavailable).toContain('data-state="unavailable"');
@@ -412,6 +417,9 @@ test('Book identity preserves absent, unavailable and unpublished public ratings
     ...sources,
     figure: { kind: 'ready', value: { ...ready, count: 3, mean: null, score: null, state: 'insufficient_data' } },
   });
-  expect(unpublished).toContain('data-slot="public-rating-figure"');
+  expect(unpublished).toContain(m.work_rating_count({ count: '3' }, options));
+  expect(unpublished).toContain(m.rating_public_insufficient({}, options));
+  expect(unpublished).not.toContain('data-slot="public-rating-figure"');
+  expect(unpublished).not.toContain('data-slot="work-rating-distribution"');
   expect(unpublished).not.toContain('<strong');
 });

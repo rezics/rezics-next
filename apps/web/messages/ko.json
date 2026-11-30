@@ -13463,5 +13463,13 @@
   "staff_tools_empty": "이 계정에서 사용할 수 있는 운영진 도구가 없습니다.",
   "staff_tools_loading": "사용할 수 있는 운영진 도구를 확인하는 중…",
   "staff_tools_title": "운영진 도구",
-  "staff_tools_unavailable": "일부 운영진 도구를 확인할 수 없습니다."
+  "staff_tools_unavailable": "일부 운영진 도구를 확인할 수 없습니다.",
+  "work_rating_audience": "이용자 평가",
+  "work_rating_count": "평가 {count}개",
+  "work_rating_explore": "모든 평가 살펴보기",
+  "work_rating_media": "전문 매체 평가",
+  "work_rating_rate": "이 작품 평가하기",
+  "work_rating_rate_audience": "이용자로서 평가하기",
+  "work_rating_source": "평가 출처",
+  "work_ratings_title": "평점과 리뷰"
 }

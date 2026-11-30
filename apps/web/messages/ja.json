@@ -13463,5 +13463,13 @@
   "staff_tools_empty": "このアカウントで利用できるスタッフ用ツールはありません。",
   "staff_tools_loading": "利用できるスタッフ用ツールを確認しています…",
   "staff_tools_title": "スタッフ用ツール",
-  "staff_tools_unavailable": "一部のスタッフ用ツールを確認できませんでした。"
+  "staff_tools_unavailable": "一部のスタッフ用ツールを確認できませんでした。",
+  "work_rating_audience": "みんなの評価",
+  "work_rating_count": "{count}件の評価",
+  "work_rating_explore": "すべての評価を見る",
+  "work_rating_media": "メディア評価",
+  "work_rating_rate": "この作品を評価",
+  "work_rating_rate_audience": "自分の評価をつける",
+  "work_rating_source": "評価の出典",
+  "work_ratings_title": "評価とレビュー"
 }

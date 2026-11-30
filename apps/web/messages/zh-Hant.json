@@ -13517,5 +13517,13 @@
   "staff_tools_empty": "此帳號沒有可用的員工工具。",
   "staff_tools_loading": "正在檢查可用的員工工具…",
   "staff_tools_title": "員工工具",
-  "staff_tools_unavailable": "暫時無法檢查部分員工工具。"
+  "staff_tools_unavailable": "暫時無法檢查部分員工工具。",
+  "work_rating_audience": "大眾評分",
+  "work_rating_count": "{count} 個評分",
+  "work_rating_explore": "查看所有評分",
+  "work_rating_media": "媒體評分",
+  "work_rating_rate": "為這部作品評分",
+  "work_rating_rate_audience": "參與大眾評分",
+  "work_rating_source": "評分來源",
+  "work_ratings_title": "評分與評論"
 }

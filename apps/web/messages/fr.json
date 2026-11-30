@@ -13463,5 +13463,13 @@
   "staff_tools_empty": "Ce compte n’a accès à aucun outil de l’équipe.",
   "staff_tools_loading": "Vérification des outils disponibles…",
   "staff_tools_title": "Outils de l’équipe",
-  "staff_tools_unavailable": "Certains outils de l’équipe n’ont pas pu être vérifiés."
+  "staff_tools_unavailable": "Certains outils de l’équipe n’ont pas pu être vérifiés.",
+  "work_rating_audience": "Public",
+  "work_rating_count": "{count} notes",
+  "work_rating_explore": "Explorer toutes les notes",
+  "work_rating_media": "Note de la critique",
+  "work_rating_rate": "Noter cette œuvre",
+  "work_rating_rate_audience": "Donner ma note du public",
+  "work_rating_source": "Source de la note",
+  "work_ratings_title": "Notes et critiques"
 }

@@ -560,13 +560,16 @@ Details disclosure for Book, Game and Screen. `book-overview.tsx` retains the ex
 reads. Identity keeps native cover/media, creator and Library actions. The public figure retains its own count;
 imported scores and personal votes never substitute for an aggregate.
 
-Decision: mount the existing `BookOverviewRating` once after synopsis and domain facts and before reviews, under
-the same rating providers and native lifetime; give Library actions a full-width wrapping row before secondary
-reactions, Follow and overflow. The retained component/slot names also serve Game and Screen. Missing sources stay
-missing, unavailable sources retain their warnings, and public/question/private recovery remains independent.
-Presentation rerenders keep the current private draft; viewer or source retirement remains the native owner's
-decision. Both action rows wrap at phone and desktop widths, with currentness, permission and uncertain-outcome
-messages beside the affected controls. Existing copy supports all eight locales.
+`WorkRatingHeadline` links the admitted public figure to `WorkRatings` after the synopsis and domain facts.
+Audience, the configured media Realm and up to three admitted Realm choices show their own count and scale.
+Changing the selection updates the figure and distribution together. The expanded comparison and personal
+controls retain their existing rating providers, recovery and ownership.
+
+`WORK_RATING_SOURCES` is an optional Web binding. Its `press` object maps `book`, `screen` or `game` to a
+Realm UUID. Its `questions` object maps a Realm UUID to a question UUID; an unspecified Realm uses the standard
+Work question. Candidate sources come from the admitted route and a bounded Space subscription read. A candidate
+needs a current native question, Realm and aggregate response before it appears. Viewer replacement retires
+results and outstanding reads. Realm-only pages keep the audience figure and personal control out of that scope.
 
 | Actual shared consumer                                                                                                                                                                                          | Reading placement inherited                                   | Header geometry inherited                   |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------- |

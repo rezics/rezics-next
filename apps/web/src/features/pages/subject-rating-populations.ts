@@ -53,8 +53,30 @@ export async function readRatingPopulations(
   input: PopulationInput,
 ): Promise<PopulationEnvelope> {
   const signal = request.signal;
-  const fetch = { signal };
   let reader: string | null = null;
+  try {
+    signal.throwIfAborted();
+    await prepareSession(request, env);
+    signal.throwIfAborted();
+    const authorization = viewerCredential(request);
+    reader = await preparedRatingReader(request, authorization);
+    return await readPreparedRatingPopulations(client, request, input, reader, authorization);
+  } catch {
+    signal.throwIfAborted();
+    return { reader, subject: input.id, question: input.question, result: { kind: 'failed' } };
+  }
+}
+
+/** Read several questions in one work-page visit using the same prepared request credential. */
+export async function readPreparedRatingPopulations(
+  client: KernelClient,
+  request: Request,
+  input: PopulationInput,
+  reader: string | null,
+  authorization: string | null,
+): Promise<PopulationEnvelope> {
+  const signal = request.signal;
+  const fetch = { signal };
   const envelope = (result: RatingOutcome<PopulationResult>): PopulationEnvelope => ({
     reader,
     subject: input.id,
@@ -62,12 +84,6 @@ export async function readRatingPopulations(
     result,
   });
   try {
-    signal.throwIfAborted();
-    // Keep exactly this Request across preparation, credential extraction and provenance derivation.
-    await prepareSession(request, env);
-    signal.throwIfAborted();
-    const authorization = viewerCredential(request);
-    reader = await preparedRatingReader(request, authorization);
     signal.throwIfAborted();
     if (reader !== input.expectedReader) return envelope({ kind: 'unavailable' });
     const headers: Record<string, string> = authorization ? { authorization } : {};

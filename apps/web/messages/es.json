@@ -13463,5 +13463,13 @@
   "staff_tools_empty": "Esta cuenta no tiene herramientas de personal disponibles.",
   "staff_tools_loading": "Comprobando las herramientas disponibles…",
   "staff_tools_title": "Herramientas del personal",
-  "staff_tools_unavailable": "No se pudieron comprobar algunas herramientas del personal."
+  "staff_tools_unavailable": "No se pudieron comprobar algunas herramientas del personal.",
+  "work_rating_audience": "Público",
+  "work_rating_count": "{count} valoraciones",
+  "work_rating_explore": "Explorar todas las valoraciones",
+  "work_rating_media": "Valoración de la crítica",
+  "work_rating_rate": "Valorar esta obra",
+  "work_rating_rate_audience": "Valorar como público",
+  "work_rating_source": "Fuente de la valoración",
+  "work_ratings_title": "Valoraciones y reseñas"
 }

@@ -1,4 +1,5 @@
 import { ReadingDomainContext } from './reading-overview';
+import { WorkRatingHeadline } from './work-rating-headline';
 import { ReadingDate } from './reading-date';
 import { Members } from './member-list';
 import { ReactionSummary } from './reaction-summary';
@@ -345,6 +346,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
               ))}
             </p>
           )}
+          {options.subject === subject.id && <WorkRatingHeadline locale={options.locale} />}
         </div>
         <div
           data-slot="subject-primary-actions"

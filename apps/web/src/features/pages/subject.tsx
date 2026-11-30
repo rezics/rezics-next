@@ -63,7 +63,8 @@ import {
 } from '@rezics/composition';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
 import { DefaultReaderProvider } from '../../shell/current-reading';
-import { BookOverviewRating } from './subject-ratings-view';
+import { WorkRatings } from './work-ratings';
+import { WorkRatingSourcesProvider } from './work-rating-sources';
 import {
   useEffect,
   useLayoutEffect,
@@ -91,7 +92,7 @@ import {
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
 import { CompositionRender, type PageDocument } from './render';
 import { linkClass, linkColor, PlainLink, spoilerLevel, type PageLink } from './shared';
-import { ViewTabs, type ViewTabLabels } from './view-tabs';
+import { ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
   SubjectCommunityContext,
@@ -1058,25 +1059,24 @@ export function SubjectPage({
     );
   const jsonLd = overview ? subjectPageJsonLd(page, locale) : undefined;
   // TODO: Let readers customize the offered tabs here; retain canonical views and return addresses.
-  const bar =
-    tabs && tabLabels && tabs.length > 0 ? (
-      <ViewTabs
-        tabs={tabs}
-        active={view}
-        locale={locale}
-        base={
-          base ??
-          heading?.href ??
-          subjectHref(
-            { id: read?.subject.id ?? page.subject ?? '', label: read ? subjectPageTitle(page, locale) : '' },
-            locale,
-          ).href
+  const viewNavigation =
+    tabs?.length && tabLabels
+      ? {
+          tabs,
+          labels: tabLabels,
+          locale,
+          realm,
+          returnTo: visitReturn,
+          base:
+            base ??
+            heading?.href ??
+            subjectHref(
+              { id: read?.subject.id ?? page.subject ?? '', label: read ? subjectPageTitle(page, locale) : '' },
+              locale,
+            ).href,
         }
-        {...(realm !== undefined ? { realm } : {})}
-        {...(visitReturn ? { returnTo: visitReturn } : {})}
-        labels={tabLabels}
-      />
-    ) : null;
+      : undefined;
+  const bar = viewNavigation ? <ViewTabs {...viewNavigation} active={view} /> : null;
   const invite =
     overview && invitation && hasOnlyTitle(page) ? (
       <Empty data-slot="invitation" className="border p-6">
@@ -1626,7 +1626,26 @@ export function SubjectPage({
                               />
                             )}
                             {domainReading}
-                            {read && <BookOverviewRating subject={read.subject.id} locale={locale} />}
+                            {read && (
+                              <WorkRatingSourcesProvider
+                                subjectId={read.subject.id}
+                                locale={locale}
+                                domain={readingDomain}
+                                realm={realm}
+                              >
+                                <WorkRatings
+                                  key={JSON.stringify([read.subject.id, realm, locale])}
+                                  subjectId={read.subject.id}
+                                  domain={readingDomain}
+                                  locale={locale}
+                                  reviewsHref={
+                                    viewNavigation?.tabs.some(({ view }) => view === 'reviews')
+                                      ? viewNavigationHref(viewNavigation, 'reviews')
+                                      : undefined
+                                  }
+                                />
+                              </WorkRatingSourcesProvider>
+                            )}
                             <CompositionRender
                               document={readingParts.reviews}
                               definitions={pageDefinitions}

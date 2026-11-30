@@ -13517,5 +13517,13 @@
   "staff_tools_empty": "No staff tools are available for this account.",
   "staff_tools_loading": "Checking available staff tools…",
   "staff_tools_title": "Staff tools",
-  "staff_tools_unavailable": "Some staff tools could not be checked."
+  "staff_tools_unavailable": "Some staff tools could not be checked.",
+  "work_rating_audience": "Audience",
+  "work_rating_count": "{count} ratings",
+  "work_rating_explore": "Explore all ratings",
+  "work_rating_media": "Media rating",
+  "work_rating_rate": "Rate this work",
+  "work_rating_rate_audience": "Rate as an audience member",
+  "work_rating_source": "Rating source",
+  "work_ratings_title": "Ratings & reviews"
 }

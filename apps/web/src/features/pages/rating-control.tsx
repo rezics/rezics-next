@@ -95,6 +95,7 @@ export async function applyOptimisticRatingChange(input: {
     if (binding.isCurrent()) {
       void queryClient.invalidateQueries({ queryKey: ['personal-library-current'] });
       void queryClient.invalidateQueries({ queryKey: ['own-votes'] });
+      void queryClient.invalidateQueries({ queryKey: ['work-rating-sources', binding.reader, subjectId] });
       void queryClient.invalidateQueries({ queryKey: ['collection-page'] });
       // Public figures publish asynchronously; refresh them in the background after the vote succeeds.
       void queryClient.invalidateQueries({ queryKey: subjectRatingQuery(subjectId, locale).queryKey }).catch(() => {});
