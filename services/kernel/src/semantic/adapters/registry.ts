@@ -3,6 +3,15 @@ import type { NativeSemanticDomain } from './native-domain.ts';
 
 const installations = new WeakMap<Pool, NativeSemanticDomain>();
 
+const nativeBookWriters = new WeakSet<NativeSemanticDomain>();
+export function registerNativeBookWriter(domain: NativeSemanticDomain): NativeSemanticDomain {
+  nativeBookWriters.add(domain);
+  return domain;
+}
+export function isNativeBookWriter(domain: NativeSemanticDomain): boolean {
+  return nativeBookWriters.has(domain);
+}
+
 /** Trusted process composition only. There is no caller-selected domain or mutable setter. */
 export function registerSemanticDomain(pool: Pool, domain: NativeSemanticDomain | null): void {
   if (domain) installations.set(pool, domain);

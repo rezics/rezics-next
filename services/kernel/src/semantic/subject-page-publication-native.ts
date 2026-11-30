@@ -195,7 +195,7 @@ export async function recordSubjectPageDiff(
   before: PublicComponents,
   after: PublicComponents,
   outbox: CommandEvent[],
-  options?: { initialize: true },
+  options?: { initialize: true; oneBookLabel?: boolean },
 ) {
   const components: ComponentTransition[] = [];
   for (const key of new Set([...before.keys(), ...after.keys()])) {

@@ -190,6 +190,41 @@ export async function appendSemanticRecordSourceSet(
     });
 }
 
+/** Three ordered owner writes for the sole native English label of a fresh authored Book. */
+export async function appendInitialBookTerm(
+  tx: CommandTransaction,
+  sourceSet: SemanticRecordSourceSet,
+  subject: string,
+  fact: import('./write-facts.ts').StoredFact,
+): Promise<boolean> {
+  if (
+    fact.kind !== 'label' || fact.language !== 'en' || fact.operation !== 'assert' ||
+    fact.property !== null || fact.statement_id !== null || fact.release !== null ||
+    fact.relation !== false || typeof fact.body !== 'string' || /[\u0000\uD800-\uDFFF]/u.test(fact.body)
+  ) return false;
+  const state = building(tx, sourceSet);
+  if (state.sealed) throw new TypeError('Semantic source set is sealed');
+  if (sourceHome(subject) !== state.locator.partition)
+    throw new TypeError('Semantic term source is outside the native command home');
+  const input = locatorInput(state.locator);
+  const reference: TermReference = { kind: 'terms', subjectId: subject, revision: 1, field: 'labels', language: 'en' };
+  const members = [{
+    unit: JSON.stringify(['terms', subject, 'labels', 'en']),
+    key: termKey(reference),
+    kind: 'terms',
+    subject,
+    revision: 1,
+    field: 'labels',
+    language: 'en',
+  }];
+  await tx.query(
+    'SELECT semantic.append_initial_book_term($1::integer,$2::uuid,$3::integer,$4::jsonb,$5::integer,$6::uuid,$7::uuid,$8::integer,$9::text)',
+    [input.partition, input.transaction, input.revision, JSON.stringify(members),
+     routeOf(subject), subject, fact.slot_id, fact.log_seq, fact.body],
+  );
+  return true;
+}
+
 export async function sealSemanticRecordSourceSet(tx: CommandTransaction, set: SemanticRecordSourceSet): Promise<void> {
   const state = building(tx, set);
   if (state.sealed) throw new TypeError('Semantic source set is already sealed');
