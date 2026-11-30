@@ -74,11 +74,17 @@ nativeTest(
     const systemBrowser = await auth.newContext('anonymous');
     const app = await auth.newContext('anonymous');
     const browserPage = await systemBrowser.newPage();
+    const replayPage = await systemBrowser.newPage();
     const appPage = await app.newPage();
     await appPage.setViewportSize({ width: 390, height: 844 });
-    // The WebView keeps its ordinary Website document while the system browser handles sign-in.
-    const appDocument = await appPage.goto(target.href, { waitUntil: 'domcontentloaded' });
+    // Keep the mounted app document and a lightweight same-origin request page in separate cookie jars.
+    const [appDocument, replayDocument] = await Promise.all([
+      appPage.goto(target.href, { waitUntil: 'domcontentloaded' }),
+      replayPage.goto(new URL('/robots.txt', stack.web).href, { waitUntil: 'domcontentloaded' }),
+    ]);
     expect(appDocument?.status()).toBe(200);
+    expect(replayDocument?.status()).toBe(200);
+    expect(new URL(replayPage.url()).origin).toBe(stack.web);
     expect(await websiteSession(systemBrowser)).toBeNull();
     expect(await websiteSession(app)).toBeNull();
 
@@ -148,9 +154,8 @@ nativeTest(
     expect(await completion.headerValue('referrer-policy')).toBe('no-referrer');
     expect(await completion.headerValue('location')).toBe(exactHref);
 
-    // Test replay before loading the chapter can use up the handoff's short expiry window.
-    await browserPage.waitForURL((url) => url.origin === stack.web && url.pathname === appReturn);
-    expect(await refusedCompletion(browserPage, fields)).toBe(400);
+    // Exercise replay before the grant expires without waiting for a browser to render an OS-owned App Link.
+    expect(await refusedCompletion(replayPage, fields)).toBe(400);
     expect(await websiteSession(systemBrowser)).toBeNull();
 
     await appPage.waitForURL(target.href);
