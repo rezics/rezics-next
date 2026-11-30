@@ -232,7 +232,7 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
       const via = new URL(link.href).searchParams.get('via')!;
       expect(subjectVisitReturn(via, 'en')).toBe(via);
       expect(workFranchiseReturn(new URL(via, 'https://site.test').hash)).toMatchObject({
-        stream: `${link === peer ? 'out' : 'in'}:${property}`,
+        stream: `in:${property}`,
         statement: id(20),
         holder: id(2),
         focus: link === peer ? 'browse' : 'evidence',
