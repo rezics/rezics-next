@@ -15,6 +15,7 @@ import { decodeSubjectRelayRetry, subjectRelayIntent } from '../../src/search/su
 import { createDriverClient, type DriverClient } from './support/driver-client.ts';
 import { searchProxy } from './support/outcome-proxy.ts';
 import type { ReleasedTransportBarrier } from './support/released-discovery-runtime.ts';
+import { captureSubjectCohortCut } from './support/subject-cohort-capture.ts';
 import { retainSubjectPublicationReceipt } from './support/subject-publication-receipt.ts';
 
 type Point = { epoch: number | null; position: string };
@@ -532,6 +533,20 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       () => capturedSchedule(managed),
       ({ events }) => observedReadGrant(events, consumer, independent.home, recoveringSchedule.sampledAtMs),
     );
+    const cohortScope = {
+      runId: database.name,
+      workload: 'installed-subject-three-book-fault',
+      release: bundledDigest,
+      consumer,
+      incarnation,
+      index,
+    };
+    const cohortRoster = [
+      { id: normal.id, home: normal.home, epoch: normalBirth.epoch },
+      { id: book.id, home: book.home, epoch: published.epoch },
+      { id: independent.id, home: independent.home, epoch: independentBirth.epoch },
+    ];
+    const firstCohortCut = await captureSubjectCohortCut(native, search, cohortScope, cohortRoster);
 
     if (beforeEngine) {
       interruptedWire.discard();
@@ -691,6 +706,9 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     expect((await driver.request('anonymous', 'GET', '/v1/definitions/active')).body).toEqual(release.body);
     expect((await subjectGenerations(search, prefix)).active).toBe(generation);
     expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);
+    const lastCohortCut = firstCohortCut
+      ? await captureSubjectCohortCut(native, search, cohortScope, cohortRoster)
+      : undefined;
 
     const scope = { consumer, incarnation };
     const bookEvidence = (
@@ -741,6 +759,10 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       }),
       'installed-book-observations': {
         clock: 'fixture-monotonic',
+        ...(firstCohortCut &&
+          lastCohortCut && {
+            ordinarySubjectCohort: { mode: 'fault-injection', cuts: [firstCohortCut, lastCohortCut] },
+          }),
         ordinarySubjectQueue: {
           ...scope,
           intervalMs: [fixtureStartedAtMs, performance.now()],

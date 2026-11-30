@@ -237,9 +237,23 @@ the field as `null`.
 Only compare queue ages and rates for matched capture windows and workload. This optional readout reports observed
 intervals and custody frontiers. Sustained throughput still requires the comparable native workload.
 
+An optional `ordinarySubjectCohort` compares consecutive complete cuts of a fixed Book roster. Each cut carries the
+same run, clock, workload, release, consumer, physical incarnation and checkpoint reset revision. Every Book keeps
+its home and active epoch. Record unborn members explicitly and use null for a frontier whose absence was verified
+for that Book. An inconclusive read leaves the cut incomplete. Capture the read start and end with the same monotonic
+clock. For a common native cut, bind the roster to one PostgreSQL snapshot, verify exact visible physical versions,
+and require the relevant native rows to agree on both sides of that physical read.
+
+The summary counts newly born, newly settled and newly checkpoint-covered Book IDs independently. An edit or a
+later version of the same confirmed Book adds no new member. Fault-injection cuts report these deltas only. A steady
+window with comparable cuts can report bounded per-second rates by dividing each count by the longest and shortest
+possible elapsed time. A sustained-throughput result also requires comparable offered load and continuous eligible
+backlog over the measured interval.
+
 The installed recovery test returns a JSON receipt through the admitted check's artifact stage when that stage is
 available. Its three windows keep Book observations on the fixture clock and schedule observations on each worker's
-own clock. The fault-injected receipt records exact Book and recovery evidence alongside the observed timestamps.
+own clock. Its fault-injected cohort includes only the three named Books, with one cut while recovery is held and
+one after settlement. It records the evidence and timestamps for that roster without reporting a rate.
 
 ```sh
 node scripts/performance/search-worker-receipts.mjs <receipt.json> \
