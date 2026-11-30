@@ -12,6 +12,8 @@ import {
   type RecentHistory,
 } from '../src/search/recent-history';
 import { searchLoaderDeps, type SearchLoaderDeps } from '../src/search/search-params';
+import { parseSearch } from '../src/router-search';
+import { searchOverlayAt } from '../src/search/search-overlay-address';
 import { discoveryRequest } from '../src/search/search-request';
 import { searchRequiresCurrentReader } from '../src/search/scoped-search-lifetime';
 import { RecentHistoryView, type RecentItem } from '../src/search/recent';
@@ -31,13 +33,12 @@ function row(kind: 'realm' | 'collection' | 'library', languages?: string[]): Re
   };
 }
 const page = (item: RecentItem) => ({ recentSearches: [item], next: null, revision: 4 });
+function replayState(href: string) {
+  const url = new URL(href, 'https://site.test');
+  return searchLoaderDeps(parseSearch(searchOverlayAt(url.href)?.search ?? url.search));
+}
 function request(href: string) {
-  const params = new URL(href, 'https://site.test').searchParams;
-  const state = searchLoaderDeps({
-    q: params.get('q'),
-    filter: params.get('filter') ?? undefined,
-    ...(params.has('language') ? { language: params.getAll('language') } : {}),
-  });
+  const state = replayState(href);
   expect(state.invalidInput).toBeUndefined();
   expect(searchRequiresCurrentReader(state)).toBe(true);
   return discoveryRequest(state, ['fr']);
@@ -170,7 +171,7 @@ test('both mounted Recent interfaces expose the same scoped replay and prevent a
     await act(async () => {
       links[0]!.click();
     });
-    expect(remembered).toEqual([[text, history.entries[0]!.scope, ['ja', 'en']]]);
+    expect(remembered).toEqual([[text, history.entries[0]!.scope, ['ja', 'en'], undefined]]);
     current = false;
     for (const link of links) {
       const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
@@ -191,7 +192,14 @@ test('Library activation uses the installed session reader and HTTP result path;
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
+  const globals = {
+    window,
+    document: window.document,
+    HTMLElement: window.HTMLElement,
+    Element: window.Element,
+    Node: window.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, value });
@@ -299,7 +307,7 @@ test('Library activation uses the installed session reader and HTTP result path;
     const link = (event.target as HTMLElement).closest('a');
     if (!link) return;
     event.preventDefault();
-    selected = searchLoaderDeps(Object.fromEntries(new URL(link.href).searchParams));
+    selected = replayState(link.href);
     render();
   });
   try {

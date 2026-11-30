@@ -156,6 +156,7 @@ export function createRecentSearchSyncAdapter(options: RecentSearchSyncOptions):
       scope?.kind ?? null,
       scope ? (scope.kind === 'route' ? scope.route : scope.id.toLowerCase()) : null,
       entry.kind === 'query' ? (entry.languages ?? null) : null,
+      entry.kind === 'query' ? (entry.syntax ?? null) : null,
     ]);
   };
   const save = (document: RecentDocument, journal: RecentJournal) =>
