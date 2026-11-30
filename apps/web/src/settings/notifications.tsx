@@ -27,6 +27,7 @@ import { useSettingsNavigationDraft } from './reading-navigation';
 
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { useSettingsCurrent, useSettingsReadCurrent, useSettingsDisposal } from './settings-session-owner';
+import type { NotificationPreferenceKind } from './notification-target';
 
 const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-7';
 
@@ -115,6 +116,7 @@ export function NotificationsCard({
   csrfToken,
   action,
   initialFailed = false,
+  focusKind,
   onVersionChange,
   io,
 }: {
@@ -123,12 +125,14 @@ export function NotificationsCard({
   csrfToken: string | null;
   action: string;
   initialFailed?: boolean;
+  focusKind?: NotificationPreferenceKind | undefined;
   onVersionChange: (version: number) => void;
   io?: NotificationEditorIO;
 }) {
   const ids = useId();
   const nativeInputs = useRef(new Map<string, HTMLInputElement>());
   const focusRoot = useRef<HTMLDivElement>(null);
+  const linkedPreference = useRef<NotificationPreferenceKind | undefined>(undefined);
   const focusRequest = useRef<NotificationFocusRequest | null>(null);
   const [focusRevision, setFocusRevision] = useState(0);
   const [hydrated, setHydrated] = useState(false);
@@ -272,6 +276,18 @@ export function NotificationsCard({
   const catalogue = state.currentAdvice ?? state.known.page;
   const compulsory = catalogue.kinds.filter((entry) => !entry.optional);
   const waitDescription = waiting ? `${ids}-retry-wait` : undefined;
+  useLayoutEffect(() => {
+    if (focusKind === undefined) {
+      linkedPreference.current = undefined;
+      return;
+    }
+    if (!hydrated || linkedPreference.current === focusKind || !isCurrent()) return;
+    const id = `${ids}-${focusKind}`;
+    const target = document.getElementById(rowDisabled ? `${id}-form` : id);
+    if (!target || !focusRoot.current?.contains(target) || target.closest('[hidden], [inert]')) return;
+    target.focus();
+    if (document.activeElement === target) linkedPreference.current = focusKind;
+  }, [focusKind, hydrated, ids, isCurrent, rowDisabled]);
 
   return (
     <ContentSection className="min-w-0 max-w-full">
@@ -306,6 +322,7 @@ export function NotificationsCard({
                     method="post"
                     action={action}
                     className="m-0"
+                    tabIndex={focusKind === kind && rowDisabled ? -1 : undefined}
                     onSubmit={(event) => {
                       if (!hydrated) return;
                       event.preventDefault();

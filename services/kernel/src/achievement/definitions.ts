@@ -4,8 +4,10 @@ import {
   ACHIEVEMENT_SOURCES,
   AchievementConflict,
   AchievementNotFound,
+  InvalidAchievementActiveWindow,
   MAX_ACTIVE_ACHIEVEMENTS,
   requiredContributions,
+  validAchievementActiveWindow,
   type AchievementAuthorization,
   type AchievementDefinition,
   type AchievementRequirement,
@@ -19,7 +21,7 @@ import active from './definition-active.sql';
 import latestEffective from './definition-latest-effective.sql';
 import setState from './definition-set-state.sql';
 import page from './definition-page.sql';
-import evidencePrefix from './evidence-prefix.sql';
+import { achievementActiveWindow, readAchievementEvidencePrefix } from './evidence-window.ts';
 
 export async function createAchievementDraft(
   pool: Pool,
@@ -27,6 +29,10 @@ export async function createAchievementDraft(
   authorize?: AchievementAuthorization,
   deadline?: number,
 ): Promise<void> {
+  const { activeWindow, ...fields } = definition;
+  if (activeWindow && !validAchievementActiveWindow(activeWindow)) throw new InvalidAchievementActiveWindow();
+  const startsOn = activeWindow?.startsOn ?? null;
+  const endsOn = activeWindow?.endsOn ?? null;
   await achievementTransaction(
     pool,
     async (client) => {
@@ -40,11 +46,18 @@ export async function createAchievementDraft(
         inbox_eligible: definition.inboxEligible,
         approved_posts: definition.approvedPosts,
         adopted_corrections: definition.adoptedCorrections,
+        starts_on: startsOn,
+        ends_on: endsOn,
       });
       const stored = await definitionRead.run(client, { key: definition.key, version: definition.version });
       await authorize?.(client);
-      const fields = Object.keys(definition) as (keyof AchievementDefinition)[];
-      if (!stored || fields.some((field) => stored[field] !== definition[field])) {
+      const keys = Object.keys(fields) as (keyof typeof fields)[];
+      if (
+        !stored ||
+        stored.startsOn !== startsOn ||
+        stored.endsOn !== endsOn ||
+        keys.some((field) => stored[field] !== fields[field])
+      ) {
         throw new AchievementConflict('This definition version is immutable');
       }
     },
@@ -102,6 +115,15 @@ export async function retireAchievementDefinition(
   );
 }
 
+function definitionDisplay({
+  startsOn,
+  endsOn,
+  ...definition
+}: NonNullable<Awaited<ReturnType<typeof definitionRead.run>>>) {
+  const activeWindow = achievementActiveWindow({ startsOn, endsOn });
+  return { ...definition, ...(activeWindow ? { activeWindow } : {}) };
+}
+
 export async function compareAchievementDefinitions(
   pool: Pool,
   { key, fromVersion, toVersion }: { key: string; fromVersion: number; toVersion: number },
@@ -112,7 +134,7 @@ export async function compareAchievementDefinitions(
     async (client) => {
       const from = await definitionRead.run(client, { key, version: fromVersion });
       const to = await definitionRead.run(client, { key, version: toVersion });
-      return from && to ? { from, to } : null;
+      return from && to ? { from: definitionDisplay(from), to: definitionDisplay(to) } : null;
     },
     deadline,
   );
@@ -132,7 +154,7 @@ export async function previewAchievementDefinition(
       for (const source of ACHIEVEMENT_SOURCES) {
         const required = requiredContributions(target, source);
         if (required === 0) continue;
-        const evidence = await evidencePrefix.run(client, { account_id: accountId, source, items: required });
+        const evidence = await readAchievementEvidencePrefix(client, accountId, source, required, target);
         requirements.push({ source, required, count: evidence.length });
       }
       return requirements;
@@ -155,7 +177,7 @@ export async function listAchievementDefinitions(pool: Pool, after?: string) {
   const listed = await page.run(pool, { after_key: key, after_version: version, items: ACHIEVEMENT_PAGE_SIZE + 1 });
   const last = listed[ACHIEVEMENT_PAGE_SIZE - 1];
   return {
-    rows: listed.slice(0, ACHIEVEMENT_PAGE_SIZE),
+    rows: listed.slice(0, ACHIEVEMENT_PAGE_SIZE).map(definitionDisplay),
     next: last && listed.length > ACHIEVEMENT_PAGE_SIZE ? `${last.key}:${last.version}` : null,
   };
 }

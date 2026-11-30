@@ -187,6 +187,11 @@ export declare function ZoneCreateInputSchema(): import("typebox").TObject<{
     mounts: import("typebox").TArray<import("typebox").TString>;
     visibility: TUnion<[TLiteral<"private">, TLiteral<"unlisted">, TLiteral<"public">]>;
 }>;
+/** Duplication takes a new name. Only the source owner can supply the layout. */
+export declare function ZoneDuplicateInputSchema(): import("typebox").TObject<{
+    labels: import("typebox").TObject<OptionalLocaleProperties<readonly ["en", "zh-Hant", "zh-Hans", "ja", "ko", "de", "fr", "es"], import("typebox").TIntersect<[import("typebox").TString, import("typebox").TString]>>>;
+    primaryLanguage: TUnion<[TLiteral<"en">, TLiteral<"zh-Hant">, TLiteral<"zh-Hans">, TLiteral<"ja">, TLiteral<"ko">, TLiteral<"de">, TLiteral<"fr">, TLiteral<"es">]>;
+}>;
 /** Complete configure command input, before registry and saved-filter validation. */
 export declare function ZoneConfigureInputSchema(): import("typebox").TObject<{
     configuration: import("typebox").TUnsafe<ZoneConfiguration>;
@@ -196,6 +201,7 @@ export type ZonePublic = Static<ReturnType<typeof ZonePublicSchema>>;
 export type ZonePageRequest = Static<ReturnType<typeof ZonePageRequestSchema>>;
 export type ZonePageResponse = Static<ReturnType<typeof ZonePageResponseSchema>>;
 export type ZoneCreateInput = Static<ReturnType<typeof ZoneCreateInputSchema>>;
+export type ZoneDuplicateInput = Static<ReturnType<typeof ZoneDuplicateInputSchema>>;
 export type ZoneConfigureInput = Static<ReturnType<typeof ZoneConfigureInputSchema>>;
 export declare function ZoneOwnedSchema(): import("typebox").TObject<{
     id: import("typebox").TString;

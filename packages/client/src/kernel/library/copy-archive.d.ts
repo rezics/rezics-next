@@ -57,6 +57,7 @@ export type CopyArchiveProgressReview = {
         };
     };
     current: {
+        versionSubjectId?: string | null;
         profile: {
             kind: 'supported' | 'unsupported';
             subjectId: string;

@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { type KernelClock } from '../clock.ts';
-import type { Access, Actor } from '../request/access.ts';
+import type { Access, AccountActor, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { type HostedReadingAddress, type HostedReadingListQuery, type HostedReadingListView, type HostedReadingClearInput, type HostedReadingPort, type HostedReadingMetadataView, type HostedReadingSaveInput, type HostedReadingView } from './contract/hosted-reading.ts';
 export { addressFromRow, hostedReadingPositionFromRow, parseHostedReadingPosition, validateHostedReadingClear, validateHostedReadingSave, type HostedReadingRow, } from './hosted-reading-validate.ts';
@@ -11,6 +11,13 @@ export type HostedReadingDependencies = {
     clock?: KernelClock;
     content: HostedReadingPort;
 };
+type HostedReadingOwnerHome = Readonly<{
+    route: number;
+    epoch: number;
+}>;
+export declare function withHostedReadingOwnerHome<T>(dependencies: Pick<HostedReadingDependencies, 'pool'>, owner: AccountActor, deadline: number, action: (client: {
+    query: Pool['query'];
+}, home: HostedReadingOwnerHome) => Promise<T>, signal?: AbortSignal): Promise<T>;
 export declare function createHostedReadingReads(dependencies: HostedReadingDependencies): {
     list(actor: Actor, query: HostedReadingListQuery, deadline: number, signal?: AbortSignal): Promise<HostedReadingListView>;
     get(actor: Actor, subjectId: string, deadline: number, signal?: AbortSignal): Promise<HostedReadingView>;

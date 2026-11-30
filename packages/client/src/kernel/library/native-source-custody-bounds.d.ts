@@ -4,8 +4,8 @@ type Query = Readonly<{
     sql: string;
     params: readonly string[];
 }>;
-type StatementId = 'account' | 'advance' | 'ensure' | 'fences' | 'finish' | 'held' | 'hold' | 'identityCapture' | 'identityPartition' | 'output' | 'proof' | 'rawAssignment' | 'rawChange' | 'rawCopy' | 'rawEntry' | 'rawEntryDeleted' | 'rawExplicitOutput' | 'rawLabel' | 'rawMember' | 'rawOutput' | 'rawSession' | 'rawUnit' | 'retireActive' | 'retireCaptureRow' | 'retireChildren' | 'retireHolds' | 'retireProofRow' | 'retireReceipt' | 'retireSource' | 'identityRetention' | 'nextCapture' | 'read' | 'release' | 'retained' | 'source' | 'start' | 'terminalScope';
-type CustodyOperation = 'capturePage' | 'finishCapture' | 'readAndHold' | 'revalidateHold' | 'releaseHold' | 'retireCapture';
+type StatementId = 'account' | 'advance' | 'ensure' | 'fences' | 'finish' | 'held' | 'hold' | 'identityCapture' | 'identityPartition' | 'openCanonicalEverything' | 'output' | 'proof' | 'rawAssignment' | 'rawChange' | 'rawCopy' | 'rawEntry' | 'rawEntryDeleted' | 'rawExplicitOutput' | 'rawLabel' | 'rawMember' | 'rawOutput' | 'rawSession' | 'rawUnit' | 'retireActive' | 'retireCaptureRow' | 'retireChildren' | 'retireHolds' | 'retireProofRow' | 'retireReceipt' | 'retireSource' | 'identityRetention' | 'nextCapture' | 'read' | 'release' | 'retained' | 'source' | 'start' | 'terminalScope';
+type CustodyOperation = 'capturePage' | 'captureCanonicalEverythingFirstPage' | 'finishCapture' | 'readAndHold' | 'revalidateHold' | 'releaseHold' | 'retireCapture';
 /** Explicit Query names so the producer declaration does not leak pg protocol types. */
 type NativeSourceCustodyQueries = Readonly<{
     partition: Query;
@@ -16,6 +16,7 @@ type NativeSourceCustodyQueries = Readonly<{
     fences: Query;
     read: Query;
     start: Query;
+    openCanonicalEverything: Query;
     advance: Query;
     identityCapture: Query;
     proof: Query;
@@ -62,6 +63,29 @@ export declare function NATIVE_SOURCE_CUSTODY_OPERATION_PLAN(): Readonly<{
     owner: 'Library';
     operations: {
         capturePage: {
+            declaration: Readonly<{
+                bindings: readonly string[];
+                fixed: Readonly<Partial<Record<StatementId, number>>>;
+                optional: Readonly<Partial<Record<StatementId, number>>>;
+                choices: Readonly<Record<string, Readonly<{
+                    maximum: number;
+                    statements: StatementCounts;
+                }>>>;
+                controls: Readonly<Partial<Record<"BEGIN" | "COMMIT" | "ROLLBACK", number>>>;
+                checkout: number;
+                frontier?: Readonly<{
+                    minLimit: number;
+                    maxLimit: number;
+                    sessionLimit: number;
+                }>;
+            }>;
+            ceiling: Readonly<Record<"bytes" | "candidateKeys" | "emptySeeks" | "engineRequests" | "identityMetadataRows" | "nativePoints" | "nativeRows" | "statements" | "witnessKeys", number>>;
+            cost: Readonly<{
+                requestBytes: number;
+                projectionBytes: number;
+            }>;
+        };
+        captureCanonicalEverythingFirstPage: {
             declaration: Readonly<{
                 bindings: readonly string[];
                 fixed: Readonly<Partial<Record<StatementId, number>>>;
