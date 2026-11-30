@@ -291,6 +291,7 @@ export type SaveRestoreReview = { revision: string; choices?: VisualNovelRestore
 export type RestorePreview = {
   snapshot: Snapshot;
   targets: { path: string; files: number; bytes: number }[];
+  currentSaves: Partial<Record<string, { files: number; bytes: number }>>;
   review?: SaveRestoreReview;
   minecraftVersionRisk?: MinecraftRestoreVersionRisk;
   visualNovel?: {
@@ -348,6 +349,18 @@ export type OpenSourceReleaseReview = {
   release: OpenSourceRelease;
   artifact: OpenSourceArtifact;
 };
+
+export type OpenSourceArtifactIdentity = Omit<OpenSourceArtifact, 'url'>;
+export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance'> & {
+  publisher: CatalogPackage['publisher'];
+  artifact: OpenSourceArtifactIdentity;
+};
+export type InstalledOpenSourceRelease = {
+  installed: OpenSourceInstallation & { artifact: OpenSourceArtifactIdentity };
+} & (
+  | { status: 'published' | 'metadata-changed' | 'unknown' }
+  | { status: 'unavailable'; replacements: Page<OpenSourceReplacement> | null }
+);
 
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -667,9 +680,13 @@ export interface LauncherApi {
   ): Promise<void>;
   listPackages(kind: PackageKind, q?: string, cursor?: string): Promise<Page<CatalogPackage>>;
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
+  readInstalledOpenSourceRelease(instanceId: string, cursor?: string): Promise<InstalledOpenSourceRelease>;
   reviewOpenSourceRelease(ref: ReleaseRef): Promise<OpenSourceReleaseReview>;
   openOpenSourceCommit(review: ReleaseRef & { revision: string }): Promise<void>;
-  installOpenSourceRelease(review: ReleaseRef & { revision: string }): Promise<Instance>;
+  installOpenSourceRelease(
+    review: ReleaseRef & { revision: string },
+    control?: PackageInstallControl,
+  ): Promise<Instance>;
   repairOpenSourceGame(instanceId: string): Promise<Instance>;
   listInstalled(instanceId?: string): Promise<InstalledPackage[]>;
   installPackage(ref: ReleaseRef, instanceId?: string): Promise<void>;

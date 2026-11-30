@@ -40,7 +40,10 @@ export const catalogCommands = {
     async run(core, argument, signal) {
       const fields = record(argument);
       const revision = reviewRevision(fields.revision, 'open-source release');
-      const value = await core.installOpenSourceRelease({ ...releaseReference(fields), revision }, signal);
+      const value = await core.installOpenSourceRelease(
+        { ...releaseReference(fields), revision },
+        signal ? { signal } : undefined,
+      );
       return { value, installedChanged: true };
     },
   },
