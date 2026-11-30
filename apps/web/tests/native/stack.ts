@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { sampleNativeMemory, type NativeMemoryObservation } from './native-memory.ts';
 import { readBundledWebStages, webReadinessPath } from '../../scripts/bundled-web-startup.ts';
 import { nativeViteEnvironment } from './vite-environment.ts';
+import { testWorkerBindingsEnvName } from '../../src/test-runtime-binding-config.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -146,6 +147,8 @@ export type NativeWebStackOptions = {
   semanticFirstPublicEditor?: boolean;
   /** Restrict test-only native write-rate changes to an explicitly configured fixture stack. */
   writeRateOverrides?: string;
+  /** Public Turnstile bindings for a browser fixture's owned verification script. */
+  reportVerification?: { siteKey: string; scriptUrl: string };
   /** Collect elapsed spans from this isolated Book fixture's durable Search worker. */
   observeBookSearchPreparation?: boolean;
   /** Observe Book shelf row coordinates and entry state updates. */
@@ -2115,6 +2118,14 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
   // Rate changes apply only to this explicitly configured native fixture stack.
   if (options.writeRateOverrides) hostEnvironment.NATIVE_WEB_STACK_WRITE_RATE_OVERRIDES = options.writeRateOverrides;
   else delete hostEnvironment.NATIVE_WEB_STACK_WRITE_RATE_OVERRIDES;
+  if (options.reportVerification) {
+    const bindings = JSON.parse(hostEnvironment[testWorkerBindingsEnvName] ?? '{}') as Record<string, string>;
+    hostEnvironment[testWorkerBindingsEnvName] = JSON.stringify({
+      ...bindings,
+      TURNSTILE_SITE_KEY: options.reportVerification.siteKey,
+      TURNSTILE_SCRIPT_URL: options.reportVerification.scriptUrl,
+    });
+  }
   hostEnvironment.NATIVE_AUTH_TEST_ISSUER = options.issuerOrigin;
   hostEnvironment.NATIVE_WEB_TEST_HOST = options.webTls ? nativeWebsiteHost : undefined;
   hostEnvironment.NATIVE_WEB_TEST_TLS_CERT = options.webTls?.certificate;
