@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import type { EconomyResult } from '../contract.ts';
-import type { EconomyDatabase } from '../ledger.ts';
+import { createEconomyLedger, type EconomyDatabase } from '../ledger.ts';
 
 type CommerceEvidence = Readonly<{
   orderId: string;
@@ -70,4 +72,114 @@ export function registerCommerceEvidence(
     );
     return retained.rowCount ? { kind: 'ok', value: receipt } : { kind: 'operation_conflict' };
   });
+}
+
+export type TestCreatorAccrualApproval = Readonly<{
+  orderId: string;
+  movementId: string;
+  creatorId: string;
+  economicDigest: string;
+  units: string;
+  expenseReference: string;
+}>;
+
+type TestCreatorAccrualBinding = Readonly<{
+  bookId: string;
+  assetId: string;
+  namespace: string;
+  currency: string;
+  unit: Readonly<{ system: string; exponent: number; factsVersion: string }>;
+  approval: TestCreatorAccrualApproval;
+}>;
+
+type CreatorAccrualReceipt = Readonly<{
+  bookId: string;
+  assetId: string;
+  creatorId: string;
+  units: string;
+  providerNamespace: string;
+  providerMode: 'test';
+  orderId: string;
+  movementId: string;
+  commerceStatementId: string;
+  operationId: string;
+  transactionId: string;
+}>;
+
+export type TestCreatorAccrualResult =
+  | EconomyResult<CreatorAccrualReceipt>
+  | Readonly<{ kind: 'not_admitted' | 'unresolved' }>;
+
+const accrualSourceNamespace = 'commerce-test-accrual';
+
+/** Run on the book transaction after locking the approved creator's current admission. */
+export async function postApprovedCreatorAccrual(
+  tx: Pick<PoolClient, 'query'>,
+  { bookId, assetId, namespace, currency, unit, approval }: TestCreatorAccrualBinding,
+): Promise<TestCreatorAccrualResult> {
+  if (!bookId.startsWith('test:')) return { kind: 'invalid_operation' };
+  const { orderId, movementId, creatorId, economicDigest, units, expenseReference } = approval;
+  const {
+    rows: [evidence],
+  } = await tx.query<{ commerceStatementId: string; matches: boolean }>(
+    `SELECT statement_id::text AS "commerceStatementId",
+            (book_id = $3 AND order_id = $4 AND creator_id = $5 AND economic_digest = $6
+             AND currency = $7 AND unit = $8::jsonb AND movement_kind = 'charge' AND amount_minor > 0) AS matches
+       FROM economy.commerce_evidence_receipt
+       WHERE provider_namespace = $1 AND provider_mode = 'test' AND movement_id = $2`,
+    [namespace, movementId, bookId, orderId, creatorId, economicDigest, currency, JSON.stringify(unit)],
+  );
+  if (!evidence) return { kind: 'unresolved' };
+  if (!evidence.matches) return { kind: 'operation_conflict' };
+
+  const {
+    rows: [asset],
+  } = await tx.query<{ scale: number }>(
+    'SELECT scale FROM economy.asset WHERE book_id = $1 AND asset_id = $2',
+    [bookId, assetId],
+  );
+  if (!asset) return { kind: 'asset_missing' };
+  if (asset.scale !== unit.exponent) return { kind: 'operation_conflict' };
+
+  // A changed approval must meet the same native accrual identity and conflict.
+  const sourceId = createHash('sha256').update(JSON.stringify([namespace, 'test', movementId])).digest('hex');
+  const ledger = createEconomyLedger({ transaction: (run) => run(tx), read: (run) => run(tx) }, bookId);
+  const accrued = await ledger.creatorClearing.accrue({
+    creatorId,
+    assetId,
+    units,
+    expenseReference,
+    source: { namespace: accrualSourceNamespace, id: sourceId },
+  });
+  if (accrued.kind !== 'ok') return accrued;
+
+  const {
+    rows: [posting],
+  } = await tx.query<Pick<CreatorAccrualReceipt, 'operationId' | 'transactionId'>>(
+    `SELECT journal.operation_id AS "operationId", journal.transaction_id::text AS "transactionId"
+       FROM economy.creator_posting AS posting
+       JOIN economy.journal AS journal USING (book_id, asset_id, transaction_id)
+       JOIN economy.command_receipt AS receipt USING (book_id, origin_id, namespace, operation_id)
+       WHERE posting.source_namespace = $1 AND posting.source_mode = 'owner'
+         AND posting.source_kind = 'accrual' AND posting.source_id = $2
+         AND journal.book_id = $3 AND journal.asset_id = $4 AND journal.origin_id = $5
+         AND journal.namespace = 'owner' AND journal.kind = 'creator_accrual' AND receipt.outcome = 'ok'`,
+    [accrualSourceNamespace, sourceId, bookId, assetId, creatorId],
+  );
+  if (!posting) throw new Error('Approved creator accrual has no matching native posting and receipt');
+  return {
+    kind: 'ok',
+    value: {
+      bookId,
+      assetId,
+      creatorId,
+      units,
+      providerNamespace: namespace,
+      providerMode: 'test',
+      orderId,
+      movementId,
+      commerceStatementId: evidence.commerceStatementId,
+      ...posting,
+    },
+  };
 }
