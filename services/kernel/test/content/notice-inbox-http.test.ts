@@ -135,6 +135,72 @@ test('the Inbox and unread summary omit notices without a current disclosed sour
   });
 });
 
+test('Mention seeks across pages with current disclosure, filter-bound cursors and exact acknowledgement', async () => {
+  const unrelated = await seed(12);
+  const recipient = fixture.accountId;
+  const route = routeOf(recipient)!;
+  const older = await fixture.target();
+  const newer = await fixture.target();
+  for (const target of [older, newer]) {
+    await fixture.grant(target.board, ['board:read']);
+    await fixture.grant(target.thread, ['thread:read']);
+    await fixture.grant(target.post, ['post:read']);
+  }
+  const olderNotice = newId(route);
+  const newerNotice = newId(route);
+  await db.admin.query(
+    `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,actor_id,thread_id,post_id,created_at)
+     VALUES ($1,$2,$3,'mention',$4,$5,$6,$4,'2026-10-26T00:00:00Z'),
+            ($1,$2,$7,'mention',$8,$5,$9,$8,'2026-10-28T00:00:00Z')`,
+    [route, recipient, olderNotice, older.post, fixture.managerId, older.thread, newerNotice, newer.post, newer.thread],
+  );
+  const hiddenPosts = Array.from({ length: 4 }, () => newId(fixture.targetRoute));
+  await db.admin.query(
+    `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,thread_id,post_id,created_at)
+     SELECT $1,$2,n.id,'mention',p.id,$3,p.id,'2026-10-29T00:00:00Z'
+     FROM unnest($4::uuid[]) WITH ORDINALITY AS n(id,i)
+     JOIN unnest($5::uuid[]) WITH ORDINALITY AS p(id,i) USING (i)`,
+    [route, recipient, newId(fixture.targetRoute), hiddenPosts.map(() => newId(route)), hiddenPosts],
+  );
+
+  const base = `/v1/accounts/${recipient}/notifications`;
+  const scope = `${base}?limit=1&kind=mention`;
+  const first = await call(scope);
+  expect(first.response.status).toBe(200);
+  expect(first.value).toMatchObject({
+    items: [],
+    kind: 'mention',
+    selection: 'all',
+    next: expect.any(String),
+    actions: { markSeen: null },
+  });
+  for (const hiddenPost of hiddenPosts) expect(JSON.stringify(first.value)).not.toContain(hiddenPost);
+  const afterHidden = encodeURIComponent(first.value.next);
+  const otherScope = await call(`${base}?limit=1&cursor=${afterHidden}`);
+  expect(otherScope.response.status).toBe(400);
+  expect(otherScope.value.code).toBe('invalid_cursor');
+  expect((await call(`${scope}&selection=unread&cursor=${afterHidden}`)).response.status).toBe(400);
+  const unfiltered = await call(`${base}?limit=1`);
+  expect(unfiltered.value).not.toHaveProperty('kind');
+  expect((await call(`${scope}&cursor=${encodeURIComponent(unfiltered.value.next)}`)).response.status).toBe(400);
+
+  const second = await call(`${scope}&cursor=${afterHidden}`);
+  expect(second.value.items).toHaveLength(1);
+  expect(second.value.items[0]).toMatchObject({ id: newerNotice, kind: 'mention', unread: true });
+  expect(second.value.actions.markSeen).toBeNull();
+  const last = await call(`${scope}&cursor=${encodeURIComponent(second.value.next)}`);
+  expect(last.value.items).toHaveLength(1);
+  expect(last.value.items[0]).toMatchObject({ id: olderNotice, kind: 'mention', unread: true });
+  expect(last.value.next).toBeNull();
+  expect(last.value.actions.markSeen).toBeNull();
+
+  expect((await call(second.value.items[0].actions.markSeen.path, 'POST')).response.status).toBe(204);
+  const unread = await call(`${base}?limit=10&kind=mention&selection=unread`);
+  expect(unread.value.items.map((item: { id: string }) => item.id)).toEqual([olderNotice]);
+  expect(unread.value.actions.markSeen).toBeNull();
+  expect((await call(`${base}/count`)).value).toMatchObject({ count: unrelated.length + 1, capped: false });
+});
+
 test('mounted list and exact notice independently admit native actor avatars and the original target', async () => {
   await seed(0);
   const target = await fixture.target();

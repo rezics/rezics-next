@@ -7898,6 +7898,13 @@ CREATE INDEX notice_recipient_created_idx ON content.notice USING btree (route, 
 
 
 --
+-- Name: notice_recipient_mention_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_recipient_mention_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'mention'::text);
+
+
+--
 -- Name: notice_retention_due; Type: INDEX; Schema: content; Owner: -
 --
 
