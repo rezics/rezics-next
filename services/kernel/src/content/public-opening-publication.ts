@@ -5,7 +5,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 import type { AccessClient } from '../request/access.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
-import checkOpening from './check-opening-publication.sql';
+import checkPublication from './check-opening-publication.sql';
 import checkTakedown from './check-opening-takedown-decision.sql';
 import { CONTENT_EVENTS } from './events.ts';
 import { MODERATION_EVENTS } from './moderation-events.ts';
@@ -39,6 +39,8 @@ export type PublicOpeningPublication = Readonly<{
   postId: string;
   occurredAt: string;
 }>;
+
+export type PublicPostPublication = PublicOpeningPublication & Readonly<{ documentKind: 'opening' | 'reply' }>;
 
 function sameEvent(before: Event, after: Event | undefined): boolean {
   return (
@@ -95,7 +97,7 @@ function homeIncludes(home: Partition, eventKey: EventKey): boolean {
   return home.epoch > eventKey.epoch || (home.epoch === eventKey.epoch && home.position >= eventKey.position);
 }
 
-async function readOpeningOriginal(client: AccessClient, eventKey: EventKey, requirePublic: boolean) {
+async function readPostOriginal(client: AccessClient, eventKey: EventKey, requirePublic: boolean) {
   const events = await readEvent.run(client, eventKey);
   const event = events[0];
   if (
@@ -116,7 +118,7 @@ async function readOpeningOriginal(client: AccessClient, eventKey: EventKey, req
     event.subject !== itemId
   )
     return null;
-  const openingKey = {
+  const postKey = {
     route,
     thread_id: threadId,
     post_id: itemId,
@@ -125,17 +127,44 @@ async function readOpeningOriginal(client: AccessClient, eventKey: EventKey, req
     transaction_id: event.transaction_id,
     require_public: requirePublic,
   };
-  return (await checkOpening.run(client, openingKey))?.found === true
-    ? { event, openingKey, occurredAt: event.occurred_at }
+  const documentKind = (await checkPublication.run(client, postKey))?.document_kind;
+  return documentKind === 'opening' || documentKind === 'reply'
+    ? { event, postKey, occurredAt: event.occurred_at, documentKind }
     : null;
 }
 
-/** Resolve one committed publication using the native Realm-aware Content Access composition. */
+async function readOpeningOriginal(client: AccessClient, eventKey: EventKey, requirePublic: boolean) {
+  const original = await readPostOriginal(client, eventKey, requirePublic);
+  return original?.documentKind === 'opening' ? { openingKey: original.postKey } : null;
+}
+
+/** Resolve an opening while retaining the opening-only source contract. */
 export async function readPublicOpeningPublication(
   dependencies: ContentReadDependencies,
   locator: PublicOpeningPublicationLocator,
   context: Readonly<{ deadline: number }>,
 ): Promise<PublicOpeningPublication | null> {
+  const publication = await readPublicPublication(dependencies, locator, context, true);
+  if (!publication) return null;
+  const { accountId, sourceEventId, postId, occurredAt } = publication;
+  return { accountId, sourceEventId, postId, occurredAt };
+}
+
+/** Resolve the committed publication and current anonymous access to an opening or reply. */
+export function readPublicPostPublication(
+  dependencies: ContentReadDependencies,
+  locator: PublicOpeningPublicationLocator,
+  context: Readonly<{ deadline: number }>,
+): Promise<PublicPostPublication | null> {
+  return readPublicPublication(dependencies, locator, context, false);
+}
+
+async function readPublicPublication(
+  dependencies: ContentReadDependencies,
+  locator: PublicOpeningPublicationLocator,
+  context: Readonly<{ deadline: number }>,
+  openingOnly: boolean,
+): Promise<PublicPostPublication | null> {
   const eventKey = eventKeyFor(locator);
   if (!eventKey) return null;
   const { partition_no: partition, event_id: eventId } = eventKey;
@@ -148,16 +177,22 @@ export async function readPublicOpeningPublication(
     async (client) => {
       const home = await activeHome(client, partition);
       if (!homeIncludes(home, eventKey)) return null;
-      const original = await readOpeningOriginal(client, eventKey, true);
-      return original ? { ...original, home } : null;
+      const original = await readPostOriginal(client, eventKey, true);
+      return original && (!openingOnly || original.documentKind === 'opening') ? { ...original, home } : null;
     },
     { deadlineError: () => new AccessUnavailableError('deadline') },
   );
   if (!source) return null;
 
-  const { thread_id: threadId, post_id: postId, revision_id: revisionId, author_id: accountId } = source.openingKey;
+  const { thread_id: threadId, post_id: postId, revision_id: revisionId, author_id: accountId } = source.postKey;
+  const { documentKind } = source;
   const matches = (post: NativePostMetadata | null) =>
-    post?.documentKind === 'opening' && post.visibility === 'published' && post.authorId === accountId;
+    post?.documentKind === documentKind &&
+    post.id === postId &&
+    post.threadId === threadId &&
+    post.revisionId === revisionId &&
+    post.visibility === 'published' &&
+    post.authorId === accountId;
   let retain: Parameters<RetainContentRead<NativePostMetadata>>[0] | undefined;
   let sawDisclosure = false;
   try {
@@ -182,11 +217,11 @@ export async function readPublicOpeningPublication(
       originalCurrent =
         events.length === 1 &&
         sameEvent(source.event, events[0]) &&
-        (await checkOpening.run(client, source.openingKey))?.found === true;
+        (await checkPublication.run(client, source.postKey))?.document_kind === documentKind;
     });
     if (!originalCurrent || !matches(after.value) || !sameHome(before.anchor.partition, after.anchor.partition))
       throw new CommandUnavailableError('contention', partition);
-    return { accountId, sourceEventId: eventId, postId, occurredAt: source.occurredAt };
+    return { accountId, sourceEventId: eventId, postId, occurredAt: source.occurredAt, documentKind };
   } catch (error) {
     if (!concealed(error)) throw error;
     if (sawDisclosure) throw new CommandUnavailableError('contention', partition);

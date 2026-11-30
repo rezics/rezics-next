@@ -9,7 +9,7 @@ export type OpenedManuscript = LocalFile & {
 
 export type SaveManuscript =
   | { status: 'saved'; file: LocalFile }
-  | { status: 'conflict'; externalSource: string | null };
+  | { status: 'conflict'; externalSource: string | null; recoveryName?: string };
 
 export interface LocalFilePort {
   open(): Promise<OpenedManuscript | null>;

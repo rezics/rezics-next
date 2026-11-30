@@ -5,6 +5,7 @@ import { expect as ui } from 'playwright/test';
 import { catalogueEntries } from '../../src/features/catalogue/catalogue-entry.ts';
 import { parseDiscoveryPage } from '../../src/search/discovery.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
+import { problemCode } from './book-catalogue-browser.ts';
 import {
   startCatalogueClassificationFixture,
   type NativeClassificationFixture,
@@ -17,7 +18,7 @@ let fixture: NativeClassificationFixture;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
   await prepareNativeWebSearch('concept-explorer');
-  fixture = await startCatalogueClassificationFixture();
+  fixture = await startCatalogueClassificationFixture({ waitForConceptSuggestion: false });
 });
 
 nativeAfterAll(lifecycle, 180_000);
@@ -187,6 +188,7 @@ async function walkTaggedWorks() {
   const { conceptWorksLimit, conceptWorksRequest } =
     await import('../../src/features/catalogue/concept-works/index.ts');
   const { parseConceptVisitDescriptor } = await import('../../src/features/pages/source-concept-reading/navigation.ts');
+  if (!fixture.stack.searchWorker) throw new Error('Native Concept Works requires the configured Search worker');
   await openAdvancedSearch();
   const marker = crypto.randomUUID().slice(0, 8);
   const schemeLabel = `Tagged Works Scheme ${marker}`;
@@ -219,23 +221,41 @@ async function walkTaggedWorks() {
   );
   if (!search) throw new Error('Bundled definitions must admit filtered Book genre navigation');
   const searchPath = '/v1/subjects:search';
-  await ui
-    .poll(
-      async () => {
-        const response = await fixture.stack.kernel(searchPath, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(search),
-        });
-        const value: unknown = await response.json();
-        const page = response.ok ? parseDiscoveryPage(value) : undefined;
-        return (
-          !!page?.next && page.hits.length === conceptWorksLimit && page.hits.every(({ key }) => books.has(key.id))
-        );
-      },
-      { timeout: 120_000, message: 'Native Search published the exact filtered Book window' },
-    )
-    .toBe(true);
+  let lastObservation: Record<string, unknown> | undefined;
+  try {
+    await ui
+      .poll(
+        async () => {
+          const response = await fixture.stack.kernel(searchPath, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(search),
+          });
+          const responseInfo = { status: response.status, retryAfter: response.headers.get('retry-after') };
+          lastObservation = responseInfo;
+          const value: unknown = await response.json();
+          const page = response.ok ? parseDiscoveryPage(value) : undefined;
+          if (page) {
+            const matchingBooks = page.hits.filter(({ key }) => books.has(key.id)).length;
+            lastObservation = { ...responseInfo, hits: page.hits.length, matchingBooks, hasNext: !!page.next };
+            return !!page.next && page.hits.length === conceptWorksLimit && matchingBooks === conceptWorksLimit;
+          }
+          lastObservation = { ...responseInfo, code: problemCode(value) };
+          return false;
+        },
+        { timeout: 120_000, message: 'Native Search published the exact filtered Book window' },
+      )
+      .toBe(true);
+  } catch (error) {
+    const cutoff = await import('./subject-publication-observation.ts')
+      .then(({ readSubjectSearchCutoff }) => readSubjectSearchCutoff(fixture.stack, [...books.keys()]))
+      .catch(() => null);
+    throw new Error(
+      `Native Concept Works Search readiness: ${JSON.stringify(lastObservation ?? null)}\n` +
+        `Subject Search publication and alias: ${JSON.stringify(cutoff)}`,
+      { cause: error },
+    );
+  }
 
   const [originId, originLabel] = books.entries().next().value!;
   const origin = subjectHref({ id: originId, label: originLabel }, 'en').href;
