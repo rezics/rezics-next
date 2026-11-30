@@ -13,7 +13,7 @@ import {
   knowledgeRevisionId,
   knowledgeSubjectId,
   knowledgeTitle,
-} from '../src/stories/knowledge-document-fixtures';
+} from '../src/stories/content/knowledge/knowledge-document-fixtures';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);

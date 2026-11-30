@@ -1,4 +1,4 @@
-import { searchRetryAt } from '../../search/search-recovery-retry';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 
 /** Admit native Retry-After text. A minimum delay, never a schedule. */
 export function admitMemberRetryAfter(headers: unknown, now = Date.now()): string | undefined {
@@ -6,7 +6,7 @@ export function admitMemberRetryAfter(headers: unknown, now = Date.now()): strin
   try {
     const hint = new Headers(headers as HeadersInit).get('retry-after');
     if (hint === null) return;
-    return searchRetryAt(hint, now) === undefined ? undefined : hint;
+    return parseRetryAfterDeadline(hint, now) === undefined ? undefined : hint;
   } catch {
     return;
   }
@@ -14,7 +14,7 @@ export function admitMemberRetryAfter(headers: unknown, now = Date.now()): strin
 
 /** Capture one absolute deadline from admitted native Retry-After. Re-reads do not recapture. */
 export function memberRetryAt(retryAfter: string | undefined, now = Date.now()): number | undefined {
-  return searchRetryAt(retryAfter ?? null, now);
+  return parseRetryAfterDeadline(retryAfter ?? null, now);
 }
 
 /** Native Members retry is withheld until the captured deadline. */

@@ -7,7 +7,7 @@ import {
 import { operationKeyFor } from '../src/account-operations';
 import { m } from '../src/paraglide/messages.js';
 import { creationFixture, approval, button, fill, flush, open, send } from './creation-page-fixture';
-import { emptyInventory } from '../src/stories/accounts-operations/story';
+import { emptyInventory } from '../src/stories/support/auth-story';
 import type { AccountDeletionPage } from '../src/account-deletion-page';
 
 creationFixture();

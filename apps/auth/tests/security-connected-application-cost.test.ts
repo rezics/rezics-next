@@ -31,7 +31,7 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
 const { createRoot } = await import('react-dom/client');
 const { SecurityPage } = await import('../src/routes/security');
-const { button, waitFor } = await import('../src/stories/accounts-operations/story');
+const { button, waitFor } = await import('../src/stories/support/auth-story');
 const { m } = await import('../src/paraglide/messages.js');
 const { overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 overwriteGetLocale(() => 'en');

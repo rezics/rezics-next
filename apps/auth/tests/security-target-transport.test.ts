@@ -5,7 +5,7 @@ import {
   securityTargetBrowserTransport as transport,
   type SecurityActionResult,
 } from '../src/security-reconciliation';
-import { initial } from '../src/stories/accounts-security/security/security.stories';
+import { initial } from '../src/stories/account/security/fixtures';
 
 const target = {
   accountId: initial.kind === 'ready' ? initial.accountId : '',

@@ -87,8 +87,9 @@ test('empty variants render caller wording and actions', () => {
     expect(html).toContain('Next');
   }
 });
-test('shelf page stories pass accessible browser tests', async () => {
-  const run = Bun.spawn(['bun', 'x', 'vitest', 'run', 'src/components/shelf-page.stories.tsx'], {
+test('shelf controls have accessible standalone browser examples', async () => {
+  const stories = ['shelf-toolbar', 'shelf-tabs', 'shelf-type-chips', 'layout-select', 'shelf-column-picker'];
+  const run = Bun.spawn(['bun', 'x', 'vitest', 'run', ...stories.map((name) => `src/components/${name}.stories.tsx`)], {
     cwd: new URL('..', import.meta.url).pathname,
     stdout: 'pipe',
     stderr: 'pipe',

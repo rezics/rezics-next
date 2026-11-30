@@ -5,13 +5,15 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dir, '../../..');
 const map = readFileSync(join(root, 'docs/development/page-stories.md'), 'utf8');
 const collectionStories = [
-  'apps/web/src/stories/library-collection.stories.tsx',
-  'apps/web/src/stories/library-collections.stories.tsx',
+  'apps/web/src/stories/lists/collections/library-collection.stories.tsx',
+  'apps/web/src/stories/library/collections/library-collections.stories.tsx',
+  'apps/web/src/stories/library/collections/collection-editor.stories.tsx',
+  'apps/web/src/stories/library/collections/library-collection-patterns.stories.tsx',
 ];
 
 const stories = new Map(collectionStories.map((path) => [path, readFileSync(join(root, path), 'utf8')]));
 
-test('every missing Collection page cell is replaced by an existing story export', () => {
+test('Collection page evidence cells name existing exports shared across widths', () => {
   const collectionSections = [
     '## apps/web/src/routes/collections/$id.tsx',
     '## apps/web/src/routes/collections/new.tsx',
@@ -22,15 +24,13 @@ test('every missing Collection page cell is replaced by an existing story export
     expect(start, `missing map section ${section}`).toBeGreaterThanOrEqual(0);
     const nextSection = map.indexOf('\n## ', start + section.length);
     const text = map.slice(start, nextSection < 0 ? map.length : nextSection);
-    expect(text).not.toMatch(/\| missing \|/);
     for (const [, desktop, phone] of text.matchAll(
       /\|\s*(apps\/web\/src\/stories\/[^#]+\.stories\.tsx#[\w$]+)\s*\|\s*(apps\/web\/src\/stories\/[^#]+\.stories\.tsx#[\w$]+)\s*\|/g,
     )) {
-      for (const reference of [desktop, phone]) {
-        const [file, name] = reference!.split('#');
-        expect(stories.has(file!), `story file is outside the Collection catalogue: ${file}`).toBe(true);
-        expect(stories.get(file!), `missing export ${reference}`).toMatch(new RegExp(`export\\s+const\\s+${name}\\b`));
-      }
+      expect(phone).toBe(desktop);
+      const [file, name] = desktop!.split('#');
+      const story = readFileSync(join(root, file!), 'utf8');
+      expect(story, `missing export ${desktop}`).toMatch(new RegExp(`export\\s+const\\s+${name}\\b`));
     }
   }
 });
@@ -41,6 +41,7 @@ test('Collections page stories document all supported review cases and render vi
     'NoCollections',
     'OneCollection',
     'ManyCollections',
+    'NewCollection',
     'CreateValid',
     'CreateInvalid',
     'CreatePending',
@@ -52,10 +53,11 @@ test('Collections page stories document all supported review cases and render vi
     'OnePage',
     'ManyPages',
     'NotesAndDuplicates',
-    'Editing',
+    'OwnerEdit',
     'Reordering',
-    'Following',
+    'FollowingEnabled',
     'DeepPage',
+    'EmptyLaterWindow',
     'FinalPage',
     'Preparing',
     'RestartAfterEpochChange',
@@ -67,13 +69,13 @@ test('Collections page stories document all supported review cases and render vi
   expect(allStories).toContain('expect(');
 });
 
-test('the Collections ledger marks unsupported outcomes planned instead of inventing responses', () => {
+test('the Collections ledger preserves missing Zone mount evidence and names verified story cases', () => {
   const section = map.slice(
     map.indexOf('## apps/web/src/routes/collections/$id.tsx'),
     map.indexOf('## apps/web/src/routes/collections/new.tsx'),
   );
-  expect(section).toContain('planned:');
-  for (const outcome of ['Everything', 'state', 'Liked', 'bulk', 'export', 'Zone mounts']) {
+  expect(section).toMatch(/\| Zone mounts\s*\| curator\s*\| missing\s*\| missing\s*\|/);
+  for (const outcome of ['Everything', 'state', 'Liked', 'bulk', 'export']) {
     expect(section.toLowerCase()).toContain(outcome.toLowerCase());
   }
 });

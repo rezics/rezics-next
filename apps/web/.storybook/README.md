@@ -33,7 +33,7 @@ Run `task visual-review:gallery` to build and browse a snapshot of the full cata
 and illustrative states. The command prints a loopback URL. Choose another port with
 `task visual-review:gallery -- --port 6010`. For live component edits, run `task visual-review:all`.
 
-In **Site Shell → Navigation → Route Review**, enter an application path in Controls and choose a visitor.
+In **Site Shell → Review Tools → Route Review**, enter an application path in Controls and choose a visitor.
 For example, open `/orders` signed in to compare three payment states and follow an order to its receipt.
 A direct iframe link can also provide the URL-encoded application path in the `entry` query parameter.
 A route with no matching record shows its normal unavailable or empty state.
@@ -55,6 +55,7 @@ rendering and interaction contract apply, with the toolbar for viewport, theme a
 Give a host-owned interface a story named for its task, such as choosing a local file or recovering an
 installation. Its story can render the UI with fixtures for the host API. Use the host's own checks for the
 actual filesystem, window and system integration.
+Find the Launcher installation review under `Hosts/Launcher/Package Install Review`.
 [Storybook toolbars and globals](https://storybook.js.org/docs/11/essentials/toolbars-and-globals),
 [Storybook page stories](https://storybook.js.org/docs/11/writing-stories/build-pages-with-storybook).
 
@@ -64,6 +65,10 @@ Use `Area/Feature/Surface`. A feature folder collects pages, connected regions a
 for together. Name a leaf for what a person can inspect, such as `Collection Page` or `Collection Editor`.
 Name its stories for outcomes, such as `Signed Out`, `Empty` and `Unavailable`. A feature with several surfaces
 gives its landing page a leaf, as in `Library/Collections/My Collections`.
+
+Keep one source owner for each leaf and its component metadata ID. Put rendering helpers and data that serve
+several outcomes in ordinary modules. Check the application route and mounted component when a Storybook case
+exposes a defect. Fix it in the owning implementation and verify the same behavior through its normal entry.
 
 A concrete site uses `Realms/Realm - <public name>` or `Zones/<public name>`. Put its primary reader destination
 first. Use `Index` for a site that opens with a browseable catalogue and `Home` for the site landing page. Keep

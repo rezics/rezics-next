@@ -4,7 +4,8 @@ import {
   restoreSearchDestination,
   retireSearchDestination,
 } from '../src/search/search-destination-return';
-import { narrowSearchRetryAt, searchRetryAt } from '../src/search/search-recovery-retry';
+import { parseRetryAfterDeadline } from '../src/kernel/retry-after';
+import { narrowSearchRetryAt } from '../src/search/search-recovery';
 
 const memory = new Map<string, string>();
 Object.defineProperty(globalThis, 'sessionStorage', {
@@ -47,5 +48,5 @@ test('narrowed Retry-After keeps the later deadline so train conflict cannot sch
   expect(narrowSearchRetryAt(2000, 5000)).toBe(5000);
   expect(narrowSearchRetryAt(5000, 2000)).toBe(5000);
   expect(narrowSearchRetryAt(undefined, 2000)).toBe(2000);
-  expect(searchRetryAt('2', 1000)).toBe(3000);
+  expect(parseRetryAfterDeadline('2', 1000)).toBe(3000);
 });

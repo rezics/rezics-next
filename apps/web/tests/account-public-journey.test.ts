@@ -16,9 +16,9 @@ const { loadPublicAccountJourney, pageProfile } = await import('../src/accounts/
 const { readPublicRealms } = await import('../src/accounts/public-profile/read');
 const { PublicRealmsPage } = await import('../src/accounts/public-profile/view');
 const { PublicProfilePage } = await import('../src/accounts/public-profile/page');
-const { profilePage } = await import('../src/stories/pages/accounts-public-profile/fixtures');
+const { profilePage } = await import('../src/stories/account/profile/fixtures');
 const { contributionPage, clippedContributionPage, contributionLongTitle } =
-  await import('../src/stories/pages/accounts-public-profile/fixtures');
+  await import('../src/stories/account/profile/fixtures');
 const { continueAgentList } = await import('../src/features/pages/agent');
 const { threadHref } = await import('../src/threads/thread-href');
 const { isRecord } = await import('../src/features/pages/shared');
@@ -292,7 +292,7 @@ test('Default public identity and management presentation keeps long phone ident
 
   // Keep the original pattern on the established provider, with the same viewer as its reader.
   const story = await Bun.file(
-    new URL('../src/stories/patterns/managed-account-detail.stories.tsx', import.meta.url),
+    new URL('../src/stories/account/managed-accounts/managed-account-detail.stories.tsx', import.meta.url),
   ).text();
   expect(story).toMatch(
     /<PatternStory visitor="Signed In"[^>]*>\s*<ConnectedDetail \{\.\.\.props\} \/>\s*<\/PatternStory>/,

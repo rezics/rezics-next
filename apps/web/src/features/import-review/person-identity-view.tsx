@@ -45,6 +45,7 @@ export function ProviderPersonReview({
   // Uncertain delivery retains the original body, endpoints, key and transport until exact replay resolves it.
   const uncertain = !!intent && (!result || (!result.ok && result.reason === 'unavailable'));
   const locked = busy || uncertain || result?.ok === true;
+  const hasCitation = /^https?:\/\//i.test(citation) && URL.canParse(citation);
   function changed() {
     generation.current++;
     setPublication(undefined);
@@ -138,7 +139,12 @@ export function ProviderPersonReview({
                   </SharedSelect.Select>
                 </Field>
                 <label htmlFor={`${id}-${source}-subject`}>{m.person_review_original({}, o)}</label>
-                <Input id={`${id}-${source}-subject`} name={`${source}-subject`} required pattern="[0-9a-fA-F-]{36}" />
+                <Input
+                  id={`${id}-${source}-subject`}
+                  name={`${source}-subject`}
+                  required
+                  pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
+                />
                 <label htmlFor={`${id}-${source}-key`}>{m.person_review_source_key({}, o)}</label>
                 <Input
                   id={`${id}-${source}-key`}
@@ -212,7 +218,7 @@ export function ProviderPersonReview({
                 }}
               />
             </label>
-            {/^https?:\/\//.test(citation) && (
+            {hasCitation && (
               <a className="underline underline-offset-4" href={citation} target="_blank" rel="noreferrer">
                 {m.person_review_open_evidence({}, o)}
               </a>
@@ -221,7 +227,7 @@ export function ProviderPersonReview({
               <FieldLabel>
                 <Checkbox
                   checked={consent}
-                  disabled={locked || !comparison.merge || !canWrite || !/^https?:\/\//.test(citation)}
+                  disabled={locked || !comparison.merge || !canWrite || !hasCitation}
                   onCheckedChange={(value) => {
                     if (visit.live()) setConsent(value === true);
                   }}
@@ -231,9 +237,9 @@ export function ProviderPersonReview({
             </Field>
             <Button
               type="button"
-              disabled={locked || !comparison.merge || !canWrite || !consent}
+              disabled={locked || !comparison.merge || !canWrite || !hasCitation || !consent}
               onClick={() => {
-                if (!visit.live() || !comparison.merge || !consent || locked) return;
+                if (!visit.live() || !comparison.merge || !canWrite || !hasCitation || !consent || locked) return;
                 const command = { body: structuredClone(comparison.merge), key: crypto.randomUUID() };
                 setIntent(command);
                 void merge(command);

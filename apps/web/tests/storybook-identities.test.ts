@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadCsf } from 'storybook/internal/csf-tools';
@@ -7,21 +7,56 @@ const root = resolve(import.meta.dir, '../../..');
 const directories = ['apps/web/src', 'apps/auth/src', 'packages/ui/src', 'packages/editor/src'];
 const viewportIdentity =
   /(?:^|[-\s/])(?:phone|desktop|mobile|tablet|narrow)(?:[-\s/]|$)|(?:^|-)(?:320|360|390|768|1280|1440)(?:-|$)/i;
-const catalogues = directories.flatMap((directory) =>
-  [...new Bun.Glob('**/*.stories.tsx').scanSync(resolve(root, directory))].map((relative) => {
-    const file = `${directory}/${relative}`;
-    const source = readFileSync(resolve(root, file), 'utf8');
-    const csf = loadCsf(source, { fileName: file, makeTitle: (title) => title }).parse();
-    return { file, source, csf };
-  }),
-);
+function readCatalogues() {
+  return directories.flatMap((directory) =>
+    [...new Bun.Glob('**/*.stories.tsx').scanSync(resolve(root, directory))].map((relative) => {
+      const file = `${directory}/${relative}`;
+      const source = readFileSync(resolve(root, file), 'utf8');
+      const csf = loadCsf(source, { fileName: file, makeTitle: (title) => title }).parse();
+      return { file, source, csf };
+    }),
+  );
+}
+
+let catalogues: ReturnType<typeof readCatalogues>;
+beforeAll(() => {
+  catalogues = readCatalogues();
+}, 45_000);
+
+function webOutcome(id: string) {
+  for (const { file, source, csf } of catalogues) {
+    if (!file.startsWith('apps/')) continue;
+    for (const [key, story] of Object.entries(csf._stories)) {
+      if (story.id === id) return { file, source, key, story };
+    }
+  }
+  throw new Error(`Missing Web outcome ${id}`);
+}
+
+test('a catalogue leaf and its metadata ID each have one source owner', () => {
+  const namespaces = { web: new Map<string, string>(), ui: new Map<string, string>() };
+  for (const { file, csf } of catalogues) {
+    const owned = file.startsWith('packages/') ? namespaces.ui : namespaces.web;
+    for (const [kind, value] of [
+      ['title', csf._meta?.title],
+      ['id', csf._meta?.id],
+    ]) {
+      if (!value) continue;
+      const key = `${kind}:${value}`;
+      const previous = owned.get(key);
+      expect(previous, `${file} and ${previous ?? ''} share ${kind} ${value}`).toBeUndefined();
+      owned.set(key, file);
+    }
+  }
+});
 
 test('every published outcome has a viewport-independent identity, including hidden aliases', () => {
   const ids = { web: new Set<string>(), ui: new Set<string>() };
-  for (const { file, csf } of catalogues) {
+  for (const { file, source, csf } of catalogues) {
     const catalogue = file.startsWith('packages/') ? ids.ui : ids.web;
     for (const [key, story] of Object.entries(csf._stories)) {
-      expect(`${story.id} ${story.name}`, file).not.toMatch(viewportIdentity);
+      expect(story.name, file).not.toMatch(viewportIdentity);
+      if (viewportIdentity.test(story.id)) expect(source, file).toContain(`__id: '${story.id}'`);
       expect(key, file).not.toMatch(/Phone|Desktop|Mobile|Tablet|Narrow|(?:320|360|390|768|1280|1440)/);
       expect(catalogue.has(story.id), `${file}: ${story.id}`).toBe(false);
       catalogue.add(story.id);
@@ -62,15 +97,11 @@ const staticStorySource = /parameters:\s*\{\s*docs:\s*\{\s*codePanel:\s*true,\s*
 test('rich page Code panels use concise static source under shared preview defaults', () => {
   for (const preview of ['apps/web/.storybook/preview.tsx', 'packages/ui/.storybook/preview.tsx'])
     expect(readFileSync(resolve(root, preview), 'utf8')).toMatch(staticSourcePreview);
-  for (const [file, key, code] of [
-    ['apps/web/src/stories/literary-grain-visit.stories.tsx', 'RemovedVolumeOnReturn', '<Addressed args={args} />'],
-    [
-      'apps/web/src/stories/subject.stories.tsx',
-      'SignedIn',
-      '<PageStory visitor="Signed In" path={pagePaths.subject} />',
-    ],
+  for (const [id, code] of [
+    ['pages-subjects-literary-grain-visit--removed-volume-on-return', '<Addressed args={args} />'],
+    ['pages-subjects-subject--signed-in', '<PageStory visitor="Signed In" path={pagePaths.subject} />'],
   ] as const) {
-    const source = readFileSync(resolve(root, file), 'utf8');
+    const { source, key } = webOutcome(id);
     const story = source.split(`export const ${key}: Story = {`)[1]?.split('\n};')[0] ?? '';
     expect(story).toMatch(staticStorySource);
     expect(story).toContain(code);
@@ -79,28 +110,30 @@ test('rich page Code panels use concise static source under shared preview defau
 });
 
 test('semantic language, continuation and recovery outcomes retain separate canonical stories', () => {
-  for (const [file, keys] of [
+  for (const [prefix, variants] of [
     [
-      'writing-inspection',
+      'pages-community-writing-inspection',
       [
-        'NewThreadRepairReturn',
-        'NewThreadLongInspection',
-        'ReplyRepairReturn',
-        'ReplyLongInspection',
-        'EditRepairReturn',
-        'EditLongInspection',
+        'new-thread-repair-return',
+        'new-thread-long-inspection',
+        'reply-repair-return',
+        'reply-long-inspection',
+        'edit-repair-return',
+        'edit-long-inspection',
       ],
     ],
-    ['my-realms-continuation-interface', ['LongTextWithContinuation', 'LongTextLastPage']],
-    ['realm-rules-authoring', ['LongMultilingualTraditionalChinese', 'LongMultilingualEnglish']],
-    ['inbox-watch-triage', ['MixedWithPrevious', 'Mixed']],
-    ['entitlements', ['LongTitles', 'LongTitlesContinuation']],
-    ['library-selection-review', ['TraditionalChineseSelectionReview', 'JapaneseSelectionReview']],
+    ['pages-community-my-realms-continuation-interface', ['long-text-with-continuation', 'long-text-last-page']],
+    [
+      'patterns-community-realm-rules-authoring',
+      ['long-multilingual-traditional-chinese', 'long-multilingual-english'],
+    ],
+    ['pages-account-inbox-update-triage', ['mixed-with-previous', 'mixed']],
+    ['pages-commerce-entitlements', ['long-titles', 'long-titles-continuation']],
+    ['pages-library-selection-review', ['traditional-chinese-selection-review', 'japanese-selection-review']],
   ] as const) {
-    const fixture = catalogues.find((entry) => entry.file === `apps/web/src/stories/${file}.stories.tsx`)!;
-    for (const key of keys) {
-      expect(fixture.csf._stories[key], `${file}: ${key}`).toBeDefined();
-      expect(fixture.csf._stories[key]!.tags ?? [], `${file}: ${key}`).not.toContain('!dev');
+    for (const variant of variants) {
+      const id = `${prefix}--${variant}`;
+      expect(webOutcome(id).story.tags ?? [], id).not.toContain('!dev');
     }
   }
 });

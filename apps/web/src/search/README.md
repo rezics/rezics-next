@@ -61,6 +61,12 @@ so a repeated query repeats that display, and each delivered `{query, display}` 
 Response admission copies that escaping and the 256 UTF-8-byte label bound on the closed `{trendingSearches, next:null}`
 envelope; it does not reimplement parseText, and a malformed page is unavailable as a whole.
 
+Search result rows keep their matching evidence in the same list item as the title. Search uses the shared
+`EmptyState` for empty results and recovery. The explanation is the live region, and retry, restart and sign-in
+are independent controls. Search keeps the executed query and the availability and focus rules for those controls.
+The Web [Retry-After parser](../kernel/retry-after.ts) and [wait hook](../kernel/use-retry-wait.ts) share the
+minimum-delay behavior with other page reads.
+
 ## Page presets
 
 The current admitted page can register a header search preset with its display scope, local Search action and

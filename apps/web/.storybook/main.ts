@@ -82,6 +82,7 @@ const config: StorybookConfig = {
         'Content',
         'Moderation',
         'Site Shell',
+        'Hosts',
         '*',
       ],
     },

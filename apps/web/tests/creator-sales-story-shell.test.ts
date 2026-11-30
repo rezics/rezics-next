@@ -22,14 +22,14 @@ const composedStates = {
 } as const;
 
 test('Creator Sales Pages stories compose named constructed states in AppShell and keep actual unavailable on the served path', () => {
-  const story = source('../src/stories/creator-sales.stories.tsx');
+  const story = source('../src/stories/commerce/creator-earnings/sales-history.stories.tsx');
   const page = source('../src/checkout/creator-sales-page.tsx');
   const shell = source('../src/shell/shell.tsx');
   const sidebar = source('../../../packages/ui/src/shadcn/sidebar.tsx');
 
-  expect(story).toContain("title: 'Commerce/Creator Earnings/Creator Sales'");
-  expect(story).toContain("import { AppShell } from '../shell/shell'");
-  expect(story).toContain("import { PageStory, PatternStory, pageReady } from './page'");
+  expect(story).toContain("title: 'Commerce/Creator Earnings/Sales History'");
+  expect(story).toContain("import { AppShell } from '../../../shell/shell'");
+  expect(story).toContain("import { PageStory, PatternStory, pageReady } from '../../page'");
   expect(story).toMatch(/<PatternStory visitor="Signed In" path="\/creator\/sales">\s*<AppShell>\s*<CreatorSalesPage/);
   expect(shell).toMatch(/<SidebarInset\s+id="main-content"/);
   expect(sidebar).toMatch(/function SidebarInset\b[\s\S]*?return\s*\(\s*<main\b/);
@@ -55,7 +55,7 @@ test('Creator Sales Pages stories compose named constructed states in AppShell a
     'UnknownUnit',
     'LongTitle',
   ]) {
-    expect(scenarios[name]).toContain("findByRole('main')");
+    expect(scenarios[name]).toContain('salesMain(canvasElement)');
   }
   expect(scenarios.History).toContain("getByRole('heading', { level: 1, name: m.creator_sales_heading() })");
   expect(scenarios.History).toContain('canvasElement.querySelector(\'a[href*="/orders/"]\')');

@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
 import type { KnowledgeTransferOperations } from '../src/knowledge/transfer-visit';
 import type { KnowledgeCopyReadback } from '../src/knowledge/transfer';
-import { knowledgeReadyDocument } from '../src/stories/knowledge-document-fixtures';
+import { knowledgeReadyDocument } from '../src/stories/content/knowledge/knowledge-document-fixtures';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);

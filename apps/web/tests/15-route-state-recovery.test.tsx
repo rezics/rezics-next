@@ -43,7 +43,7 @@ test('safe route metadata selects bounded, localized and reduced-motion skeleton
         expect(html).not.toContain(privateText);
       }
       for (const kind of ['missing', 'closed', 'error'] as const) {
-        const html = renderToStaticMarkup(<RouteState kind={kind} />);
+        const html = renderToStaticMarkup(<RouteState kind={kind} locale={language} />);
         expect(html.match(/<h1\b/g)).toHaveLength(1);
         expect(html).toContain(`href="/${language}"`);
         expect(html).toContain(`href="/${language}/search"`);
@@ -107,6 +107,7 @@ test('original loaders recover once per explicit retry, retire old visits/reader
       ].map((key) => [key, Reflect.get(window, key)]),
     ),
     getComputedStyle: window.getComputedStyle.bind(window),
+    scrollTo: window.scrollTo.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));

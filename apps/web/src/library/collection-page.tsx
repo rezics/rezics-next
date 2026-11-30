@@ -52,6 +52,7 @@ import { Cover } from '@rezics/ui/cover';
 import { CoverGrid } from '@rezics/ui/cover-card';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { MemberReadingItem, MemberReadingDetail } from '@rezics/ui/list-presentation';
+import { EmptyState } from '@rezics/ui/empty-state';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -222,16 +223,24 @@ export function CollectionMembersStatus({
   if (state === 'ready') return null;
   return (
     <div className="space-y-3" aria-busy={retrying}>
-      <p role={state === 'preparing' ? 'status' : 'alert'}>
-        {state === 'preparing'
-          ? m.library_dynamic_preparing()
-          : state === 'unavailable'
-            ? m.library_dynamic_unavailable()
-            : m.error_message()}
-      </p>
-      <Button type="button" variant="outline" disabled={disabled || retrying} onClick={onRetry}>
-        {m.library_collection_reload()}
-      </Button>
+      <EmptyState
+        title={
+          state === 'preparing'
+            ? m.library_dynamic_preparing()
+            : state === 'unavailable'
+              ? m.library_dynamic_unavailable()
+              : m.error_message()
+        }
+        density="compact"
+        headingLevel={3}
+        role={state === 'preparing' ? 'status' : 'alert'}
+        tone={state === 'preparing' ? 'default' : 'attention'}
+        actions={
+          <Button type="button" variant="outline" disabled={disabled || retrying} onClick={onRetry}>
+            {m.library_collection_reload()}
+          </Button>
+        }
+      />
     </div>
   );
 }
@@ -1551,6 +1560,9 @@ function CollectionPageLifetime({
   });
   const readPageReady = (page.memberState ?? 'ready') === 'ready';
   const readMembers = readPageReady ? (page.filteredMembers ?? page.members) : [];
+  const laterMembersPage = cursor !== undefined || page.cursor !== undefined || !page.firstPage;
+  const emptyMembersWindow = !editing && (laterMembersPage || page.next !== null);
+  const mayContinueMembers = !editing && readPageReady && !page.filterStatus && !page.filterIgnored?.length;
   const readPositionScope = collectionPositionScope(
     { firstPage: page.firstPage, cursor: cursor ?? page.cursor },
     collectionPageIsFiltered(page, search),
@@ -1871,10 +1883,8 @@ function CollectionPageLifetime({
           {...(page.filterIgnored === undefined ? {} : { ignored: page.filterIgnored })}
           {...(page.filterStatus === undefined ? {} : { status: page.filterStatus })}
           {...(page.filterType === undefined ? {} : { filterType: page.filterType })}
-          empty={
-            (editing ? members : (page.filteredMembers ?? page.members)).length === 0 &&
-            (page.memberState ?? 'ready') === 'ready'
-          }
+          empty={readPageReady && (editing ? members : readMembers).length === 0}
+          emptyWindow={emptyMembersWindow}
           unavailable={page.memberState === 'unavailable'}
           emptyLabel={m.library_collection_empty()}
         />
@@ -2538,11 +2548,18 @@ function CollectionPageLifetime({
             recoverCurrent={false}
           />
         ) : null}
-        {page.next && !editing ? (
-          <nav aria-label={m.library_collection_members()}>
-            <a href={collectionViewAddress(page.id, layout, page.next, search)} className={buttonClass}>
-              {m.library_collection_more()}
-            </a>
+        {mayContinueMembers && (laterMembersPage || page.next) ? (
+          <nav aria-label={m.library_collection_members()} className="flex min-w-0 flex-wrap gap-2">
+            {laterMembersPage ? (
+              <a href={collectionViewAddress(page.id, layout, undefined, search)} className={buttonClass}>
+                {m.library_dynamic_page_reader_first_page()}
+              </a>
+            ) : null}
+            {page.next ? (
+              <a href={collectionViewAddress(page.id, layout, page.next, search)} className={buttonClass}>
+                {m.library_collection_more()}
+              </a>
+            ) : null}
           </nav>
         ) : null}
         {!editing ? (
@@ -2830,6 +2847,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     }
   };
 
+  if (!items.length && !missingOccurrence) return null;
+
   return (
     <section aria-label={m.library_collection_members()} data-slot="collection-reading-region" className="space-y-3">
       {missingOccurrence ? (
@@ -2837,10 +2856,12 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           {m.library_collection_return_missing_occurrence()}
         </p>
       ) : null}
-      <p data-slot="collection-reading-position-scope" className="text-sm text-muted-foreground">
-        {collectionPositionScopeMessage(positionScope)}
-      </p>
-      {layout === 'grid' ? (
+      {items.length ? (
+        <p data-slot="collection-reading-position-scope" className="text-sm text-muted-foreground">
+          {collectionPositionScopeMessage(positionScope)}
+        </p>
+      ) : null}
+      {items.length === 0 ? null : layout === 'grid' ? (
         <div
           role="list"
           className="min-w-0"

@@ -397,7 +397,7 @@ test('Reports and Appeals compose complete, independently labelled case frames a
 
 test('report and appeal sparse, loading, denied, stale, unavailable and closed states disclose no case content', async () => {
   await withDom(async ({ cache }) => {
-    const { BoardReportQueue } = await import('../src/stories/patterns/board-report-queue/board-report-queue');
+    const { BoardReportQueue } = await import('../src/moderation/board-report-queue');
     const { ModerationAppealsView } = await import('../src/moderation/appeals-tab');
     const renderStatic = (node: ReactNode) =>
       renderToStaticMarkup(createElement(QueryClientProvider, { client: cache, children: node }));
@@ -490,7 +490,7 @@ test('report and appeal sparse, loading, denied, stale, unavailable and closed s
 
 test('loaded bulk reports keep the page bound, restore review and cancel focus, and retry only the exact uncertain item', async () => {
   await withDom(async ({ host, render, flush, window }) => {
-    const { BoardReportQueue } = await import('../src/stories/patterns/board-report-queue/board-report-queue');
+    const { BoardReportQueue } = await import('../src/moderation/board-report-queue');
     const rows = Array.from({ length: 22 }, (_, index): Report => ({
       ...reportRows[0]!,
       id: reportId(300 + index),
@@ -606,7 +606,7 @@ test('moderation queue mount, subscriptions and cleanup plateau across 1, 10 and
     notifications++;
     originalNotify.call(this);
   };
-  const { BoardReportQueue } = await import('../src/stories/patterns/board-report-queue/board-report-queue');
+  const { BoardReportQueue } = await import('../src/moderation/board-report-queue');
   const onAction: ReportQueueAction = async () => ({ ok: true });
   try {
     for (const cycles of [1, 10, 50]) {

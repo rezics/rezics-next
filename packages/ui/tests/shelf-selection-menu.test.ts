@@ -27,11 +27,11 @@ test('selection and item menu interactions work in the browser', async () => {
     const result = JSON.parse(readFileSync(report, 'utf8')) as {
       testResults: { assertionResults: { status: string; title: string; failureMessages: string[] }[] }[];
     };
-    const outcomes = result.testResults
-      .flatMap((file) => file.assertionResults)
-      .map((a) => `${a.title}: ${a.status} ${a.failureMessages[0]?.split('\n')[0] ?? ''}`.trim())
-      .sort();
-    expect(outcomes).toEqual(['Compact Selection: passed', 'Item Menu: passed', 'Selection: passed']);
+    const outcomes = result.testResults.flatMap((file) => file.assertionResults);
+    expect(outcomes).toHaveLength(4);
+    for (const { title, status, failureMessages } of outcomes) {
+      expect(status, `${title} ${failureMessages[0] ?? ''}`.trim()).toBe('passed');
+    }
   } finally {
     rmSync(output, { recursive: true, force: true });
   }

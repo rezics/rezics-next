@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { act, createElement } from 'react';
 import type { DecisionAppealIntent } from '../src/moderation/command-intent';
 import type { AppealSubmission } from '../src/moderation/appeal';
-import { openDecision, pendingDecision, decisionNow } from '../src/stories/patterns/moderation-decision/fixtures';
+import { openDecision, pendingDecision, decisionNow } from '../src/stories/moderation/decisions/fixtures';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

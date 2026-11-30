@@ -189,7 +189,7 @@ test('Named semantic Subject cover lists across preview and full views', async (
     for (const preview of [false, true]) {
       for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 900 });
-        // A fresh mount also resets each responsive copy's spoiler state.
+        // A fresh mount also resets the preview's spoiler state.
         await mount(page, [], preview);
         await mount(page, ordinary, preview);
         const list = page.getByRole('list', { name: label, exact: true });
@@ -234,15 +234,17 @@ test('Named semantic Subject cover lists across preview and full views', async (
         expect(await page.getByRole('link', { name: 'Hidden performer' }).count()).toBe(0);
         expect(await page.getByText('Secret note', { exact: true }).count()).toBe(0);
 
-        const layout = preview && width === 390 ? 'cover-row' : 'cover-grid';
-        expect(await list.getAttribute('data-layout')).toBe(layout);
-        const container = list.locator(`[data-slot="${layout}"]`);
+        const layout = preview ? 'cover-preview' : 'cover-grid';
+        expect(await list.getAttribute(preview ? 'data-slot' : 'data-layout')).toBe(layout);
+        const container = preview ? list : list.locator('[data-slot="cover-grid"]');
+        const scrollable = preview && width === 390;
         expect(await container.locator(':scope > [role="listitem"]').count()).toBe(ordinary.length);
+        expect(await page.locator('#app [role="listitem"]').count()).toBe(ordinary.length);
         expect(await container.evaluate((element) => getComputedStyle(element).display)).toBe(
-          layout === 'cover-row' ? 'flex' : 'grid',
+          scrollable ? 'flex' : 'grid',
         );
-        if (layout === 'cover-row') {
-          expect(await container.getAttribute('tabindex')).toBe('0');
+        expect(await container.getAttribute('tabindex')).toBe(scrollable ? '0' : null);
+        if (scrollable) {
           expect(await container.evaluate((element) => getComputedStyle(element).scrollSnapType)).toBe('x mandatory');
           expect(await rows.first().evaluate((element) => getComputedStyle(element).scrollSnapAlign)).toBe('start');
           expect(await rows.first().evaluate((element) => getComputedStyle(element).flexShrink)).toBe('0');
@@ -252,7 +254,7 @@ test('Named semantic Subject cover lists across preview and full views', async (
             ),
           ).toBeLessThan(1);
         }
-        // Traverse the actual tab order: neither hidden responsive links nor their scroll region can be reached.
+        // Traverse the named list in native order and reach each link once.
         await page.locator('#start').focus();
         const visited: (string | null)[] = [];
         let reachedEnd = false;
@@ -260,7 +262,9 @@ test('Named semantic Subject cover lists across preview and full views', async (
           await page.keyboard.press('Tab');
           const focused = await page.evaluate(() => ({
             end: document.activeElement?.id === 'end',
-            layout: document.activeElement?.closest('[data-layout]')?.getAttribute('data-layout'),
+            layout:
+              document.activeElement?.closest('[data-slot="cover-preview"]')?.getAttribute('data-slot') ??
+              document.activeElement?.closest('[data-layout]')?.getAttribute('data-layout'),
             href: document.activeElement?.matches('[data-slot="cover-card-title"]')
               ? document.activeElement.getAttribute('href')
               : undefined,

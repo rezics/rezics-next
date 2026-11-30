@@ -411,6 +411,14 @@ const list: FakeRoute = {
         url.searchParams.has('cursor') ? fixtureRows.mixed : [],
         url.searchParams.has('cursor') ? null : 'story-sparse-unread',
       );
+    if (fixture === 'all-read')
+      return listPage(
+        request,
+        url.searchParams.get('selection') === 'unread'
+          ? []
+          : fixtureRows.mixed.map((notice) => ({ ...notice, unread: false })),
+        null,
+      );
     if (fixture?.startsWith('seen-'))
       return url.searchParams.has('cursor')
         ? listPage(request, fixtureRows.unavailable, null)

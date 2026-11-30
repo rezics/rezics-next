@@ -60,7 +60,7 @@ test('An own-worktree Storybook dev server supplies its real local MCP and compo
     {
       workspace: 'apps/web',
       title: 'Discover/Search/Search Refinement',
-      source: '/stories/search-refinement.stories.tsx',
+      source: '/stories/discover/search/search-refinement.stories.tsx',
       port: await unusedPort(),
     },
   ]) {

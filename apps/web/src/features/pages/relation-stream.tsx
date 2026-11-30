@@ -6,7 +6,7 @@ import { isView } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { subjectViewHref } from '../../subject/subject-href';
 import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigation';
 import { sessionQuery } from '../../session/query';
@@ -407,7 +407,7 @@ function StreamState({
   const visiblePending = currentSession && pending;
   const visibleError = currentSession ? (error ?? (malformedPage ? {} : undefined)) : undefined;
   const visibleCompletion = currentSession ? completion : undefined;
-  const retryWait = useSearchRetryWait(currentSession ? error?.retryAt : undefined);
+  const retryWait = useRetryWait(currentSession ? error?.retryAt : undefined);
   const currentCreditVisit = visiblePage ? creditVisit(value, node, visiblePage, view) : undefined;
   const castWindowReady =
     workCast &&

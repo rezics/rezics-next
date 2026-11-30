@@ -10,13 +10,13 @@ import { createReportsBulkAction, type BulkItemState } from '../src/moderation/r
 import type { ReportQueueAction } from '../src/moderation/reports-view-action';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
-import { moderationQueueFixture, postReport } from '../src/stories/patterns/board-report-queue/fixture';
+import { moderationQueueFixture, postReport } from '../src/stories/moderation/queues/fixtures';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 afterAll(() => mock.restore());
-const { BoardReportQueue } = await import('../src/stories/patterns/board-report-queue/board-report-queue');
+const { BoardReportQueue } = await import('../src/moderation/board-report-queue');
 const { ModerationReportsView } = await import('../src/moderation/reports-page');
 const reports = [...moderationQueueFixture.reports, { ...postReport, id: 'PRIVATE_THIRD_REPORT' }];
 type Props = ComponentProps<typeof ReportsBulkControls>;

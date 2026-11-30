@@ -96,6 +96,17 @@ export const AdmittedPreview: Story = {
   },
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
+    const main = within(within(canvasElement).getByRole('main'));
+    await expect(await main.findByRole('heading', { name: 'Video games', level: 2 })).toBeVisible();
+    await expect(main.getByText(/Development preview, deferred/)).toBeVisible();
+  },
+};
+
+export const GatedSourceJourney: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => page(previewPath),
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
     const canvas = within(canvasElement);
     const mainElement = () => canvas.getByRole('main');
     const main = () => within(mainElement());

@@ -15,7 +15,7 @@ import { useListReaderAdmission, type ListReaderSession } from './list-reader-ad
 import { admitMemberPage, admitMemberSection } from './member-page-admission';
 import { createMemberPageProgress, memberPageCursor } from './member-page-progress';
 import { admitMemberRetry, memberRetryAt } from './member-retry-admission';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 
 const emptySection: Section = { ok: false };
 const memberWindowSize = 24;
@@ -344,7 +344,7 @@ export function MemberList({
   const progress = useRef(createMemberPageProgress(reading.cursor));
   const [error, setError] = useState<Section>();
   const [retryAt, setRetryAt] = useState(() => (section.ok ? undefined : memberRetryAt(section.retryAfter)));
-  const waiting = useSearchRetryWait(retryAt);
+  const waiting = useRetryWait(retryAt);
   const [pending, setPending] = useState(false);
   const [completion, setCompletion] = useState<{
     generation: number;

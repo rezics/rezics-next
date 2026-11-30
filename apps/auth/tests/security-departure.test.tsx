@@ -23,8 +23,8 @@ Object.defineProperty(globalThis, 'scrollTo', { value: () => {}, configurable: t
 const { createBrowserHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
 const { SecurityPage } = await import('../src/routes/security');
-const { initial } = await import('../src/stories/accounts-security/security/security.stories');
-const { populatedInventory } = await import('../src/stories/accounts-operations/story');
+const { initial } = await import('../src/stories/account/security/fixtures');
+const { populatedInventory } = await import('../src/stories/support/auth-story');
 let destroyHistory: (() => void) | undefined;
 afterEach(() => {
   destroyHistory?.();

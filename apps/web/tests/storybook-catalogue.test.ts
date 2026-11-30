@@ -29,6 +29,7 @@ const productAreas = [
   'Content',
   'Moderation',
   'Site Shell',
+  'Hosts',
 ];
 
 function hasCatalogueTitle(title: string): boolean {
@@ -512,7 +513,7 @@ describe('Storybook catalogue', () => {
         type: 'story',
         title: 'Library/Collections/Collection Editor',
       });
-      expect(index.entries[id]!.importPath).toEndWith('src/stories/library-collection-editor.stories.tsx');
+      expect(index.entries[id]!.importPath).toEndWith('src/stories/library/collections/collection-editor.stories.tsx');
       expect(index.entries[id]!.tags).toContain('dev');
     }
   });

@@ -1,4 +1,4 @@
-import { searchRetryAt } from '../../search/search-recovery-retry';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 
 export type ConfiguredListRetryAdmission = { retryAt: number };
 
@@ -9,7 +9,7 @@ export function configuredListRetryAdmission(
   now = Date.now(),
 ): ConfiguredListRetryAdmission | undefined {
   if (status === 200 || headers === undefined) return;
-  const retryAt = searchRetryAt(new Headers(headers).get('retry-after'), now);
+  const retryAt = parseRetryAfterDeadline(new Headers(headers).get('retry-after'), now);
   return retryAt === undefined ? undefined : { retryAt };
 }
 

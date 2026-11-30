@@ -7,6 +7,7 @@ import {
   finalizeCrossHomePublicationIntent,
   openCrossHomePublicationIntent,
 } from '../../src/community/publication-intent.ts';
+import { observePublicationPlacement } from '../../src/community/publication-preparation.ts';
 import { AuthenticationError } from '../../src/request/access.ts';
 import { setNativePartitionEpochForFixture } from '../semantic/support/public-filter-source.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
@@ -24,7 +25,7 @@ import { createAccess } from '../../src/access/index.ts';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { type AccountActor } from '../../src/request/access.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { trustedAccessPorts } from '../support/trusted-access.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
@@ -625,6 +626,98 @@ test('the default Community effect projects an exact native Realm slot into the 
   } finally {
     await setNativePartitionEpochForFixture({ admin }, realmHome, rejected.epoch);
   }
+}, 120_000);
+
+test('two remote Realm placements keep independent current decisions and leave all-Realm inventory preparing', async () => {
+  const workRoute = 0x4321;
+  const subjectId = await insertSubject(workRoute);
+  await f.grant(f.actor.accountId, { route: workRoute, id: subjectId }, 'subject:read');
+  await f.grant(f.actor.accountId, root, 'realm:create');
+  const usedHomes = new Set([partitionOf(workRoute)]);
+
+  async function createRemoteRealm(title: string) {
+    for (let candidate = 0; candidate < 64; candidate++) {
+      const request = context(`inventory:${title}:${candidate}`);
+      const route = anchorRoute(routeKey, `${f.actor.accountId}\ncommunity.space.create\n${request.idempotencyKey}`);
+      const home = partitionOf(route);
+      if (usedHomes.has(home)) continue;
+      usedHomes.add(home);
+      const spaceId = (await space.createSpace(deps(), f.actor, { title: `${title} Host` }, request)).value.spaceId;
+      const { value } = await realm.createRealm(deps(), f.actor, { ...input, title, spaceId }, context());
+      expect(routeOf(value.realmId)).toBe(route);
+      await f.grant(f.actor.accountId, { route, id: spaceId }, 'space:read');
+      await f.grant(f.actor.accountId, { route, id: value.realmId }, 'realm:publish');
+      await f.grant(f.actor.accountId, { route, id: value.realmId }, 'realm:read');
+      return { realmId: value.realmId, title, home };
+    }
+    throw new Error('Could not choose a distinct native Realm home');
+  }
+
+  const left = await createRemoteRealm('First inventory Realm');
+  const right = await createRemoteRealm('Second inventory Realm');
+  const consumer = 'publication_two_realm_placements_test';
+  await admin.query(
+    `INSERT INTO core.consumer_checkpoint (partition_no, consumer, epoch, position)
+     SELECT partition_no, $1, epoch, position FROM core.partition WHERE partition_no = ANY($2::integer[])`,
+    [consumer, [left.home, right.home]],
+  );
+  const first = await publication.publish(deps(), f.actor, { realmId: left.realmId, subjectId }, context());
+  const second = await publication.publish(deps(), f.actor, { realmId: right.realmId, subjectId }, context());
+  expect([first.partition, second.partition]).toEqual([left.home, right.home]);
+
+  const effects = communityDeclaredEffects({ pool, clock: () => new Date(), client: undefined }) as readonly Effect[];
+  const effect = effects.find((entry) => entry.name === 'community_publication_subject_candidate');
+  if (!effect) throw new Error('Expected the mounted Community publication relay');
+  const deliver = async (receipt: { partition: number; position: bigint }) => {
+    expect(
+      await projectBatch(pool, {
+        consumer,
+        partition: receipt.partition,
+        async apply(envelopes) {
+          const event = envelopes.find(({ position }) => position === receipt.position)?.events[0];
+          if (!event || !effect.types.includes(event.type)) throw new Error('Expected the exact Realm decision');
+          await effect.run(event);
+        },
+      }),
+    ).toMatchObject({ status: 'read', position: receipt.position });
+  };
+  const candidates = async () =>
+    (
+      await admin.query<{ realm_id: string; seek_key: string }>(
+        'SELECT realm_id,seek_key FROM community.publication_subject_candidate WHERE (route,subject_id)=($1,$2) ORDER BY realm_id',
+        [workRoute, subjectId],
+      )
+    ).rows;
+  const placement = (realmId: string) => observePublicationPlacement(deps(), realmId, subjectId, readContext(f.actor));
+  const inventory = () => readPublicationBookHome(deps(), subjectId, readContext(f.actor));
+  const sameHome = { state: 'ready', scope: 'same-home', allRealms: 'preparing', items: [] };
+
+  await deliver(first);
+  expect((await candidates()).map((row) => row.realm_id)).toEqual([left.realmId]);
+  expect(await inventory()).toEqual(sameHome);
+
+  await deliver(second);
+  const retained = await candidates();
+  expect(retained.map((row) => row.realm_id)).toEqual([left.realmId, right.realmId].sort());
+  expect(new Set(retained.map((row) => row.seek_key)).size).toBe(2);
+  const observedLeft = await placement(left.realmId);
+  const observedRight = await placement(right.realmId);
+  expect(observedLeft?.item).toEqual({ realmId: left.realmId, title: left.title, verdict: 'adopt' });
+  expect(observedRight?.item).toEqual({ realmId: right.realmId, title: right.title, verdict: 'adopt' });
+  expect(await inventory()).toEqual(sameHome);
+
+  const withdrawn = await publication.withdraw(
+    deps(),
+    f.actor,
+    { realmId: right.realmId, subjectId, expectedHead: second.value.publicationId },
+    context(),
+  );
+  await deliver(withdrawn);
+  expect(await observedLeft?.current()).toBe(true);
+  expect(await observedRight?.current()).toBe(false);
+  expect((await placement(right.realmId))?.item.verdict).toBe('withdraw');
+  expect(await candidates()).toEqual(retained);
+  expect(await inventory()).toEqual(sameHome);
 }, 120_000);
 
 test("a Realm moderator publishes an existing subject into the Realm's single slot for it, and withdraw or reject moves the same head", async () => {

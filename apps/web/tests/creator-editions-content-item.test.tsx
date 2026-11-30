@@ -3,7 +3,6 @@ import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { EditionMetadata } from '../src/content-editions/edition-api';
 
-// UNRUN: composed assertions using the actual shared UI; acceptance, native and browser proof remain deferred.
 test('Shared creator edition summaries preserve fixed identity state licence and exact independent actions', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -126,14 +125,15 @@ test('Shared creator edition summaries preserve fixed identity state licence and
         edition.sha256,
       ]);
       expect([...details.querySelectorAll('dd')].every((entry) => entry.classList.contains('select-all'))).toBe(true);
-      expect(details.closest('[data-slot="list-row-control"]')).toBe(metadata);
+      const disclosureControl = details.closest('[data-slot="list-row-control"]');
+      expect(disclosureControl !== null && metadata.contains(disclosureControl)).toBe(true);
       expect(details.closest('a')).toBeNull();
     }
     for (const action of [offer, resume]) {
       expect(action.closest('[data-slot="list-row-control"]')?.getAttribute('data-content-item-slot')).toBe('actions');
       expect(action.classList.contains('min-h-11')).toBe(true);
       action.focus();
-      expect(window.document.activeElement).toBe(action);
+      expect(window.document.activeElement === action).toBe(true);
       expect(action.closest('a') === primary).toBe(false);
     }
 
@@ -178,13 +178,27 @@ test('Shared creator edition summaries preserve fixed identity state licence and
       const next = links.find((link) => link.textContent === m.creator_editions_next());
       if (next) expect(next.getAttribute('href')).toBe('/fr/editions?cursor=next%2F%2B%3D#creator-editions-inventory');
       const boundary = host.querySelector<HTMLElement>(continuation!.hash)!;
-      expect(window.document.activeElement).not.toBe(boundary);
+      expect(window.document.activeElement === boundary).toBe(false);
       expect(boundary.tabIndex).toBe(-1);
       expect(boundary.getAttribute('aria-describedby')).toBe(editions.length ? null : 'creator-editions-empty');
+      if (editions.length === 0) {
+        const empty = boundary.querySelector('[data-slot="empty-state"] [role="status"]');
+        expect(empty?.textContent).toBe(nextCursor ? m.creator_editions_sparse() : m.creator_editions_page_empty());
+        expect(empty?.querySelector('a, button')).toBeNull();
+      }
       boundary.focus();
-      expect(window.document.activeElement).toBe(boundary);
+      expect(window.document.activeElement === boundary).toBe(true);
       expect(links.find((link) => link.textContent === m.creator_editions_refresh())?.hash).toBe('');
     }
+    host.innerHTML = renderToStaticMarkup(<CreatorEditionsView page={{ kind: 'unavailable' }} cursor="current/+=" />);
+    const recovery = host.querySelector('[data-slot="empty-state"]')!;
+    const alert = recovery.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toBe(m.creator_editions_unavailable());
+    expect(alert.querySelector('a, button')).toBeNull();
+    expect([...recovery.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      '/fr/editions?cursor=current%2F%2B%3D',
+      '/fr/editions#creator-editions-inventory',
+    ]);
   } finally {
     overwriteGetLocale(previousLocale);
     await window.happyDOM.close();

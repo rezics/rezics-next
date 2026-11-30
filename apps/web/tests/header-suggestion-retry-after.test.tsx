@@ -6,7 +6,7 @@ import type { KernelClient } from '@rezics/client';
 import { MediaProblem } from '../src/media/kernel';
 import { suggestionResponse, readSubjectSuggestions } from '../src/search/suggestions';
 import { loadGlobalHeaderSuggestions, type HeaderSuggestionLoader } from '../src/search/header-search/suggestions';
-import { searchRetryAt } from '../src/search/search-recovery-retry';
+import { parseRetryAfterDeadline } from '../src/kernel/retry-after';
 import type { SuggestionResult } from '../src/search/suggestions';
 import { m } from '../src/paraglide/messages.js';
 
@@ -67,7 +67,7 @@ test('native suggestion Retry-After survives both transports and parses numeric,
       const mediaFailure = failure as MediaProblem;
       expect(mediaFailure.problem).toMatchObject({ status: 503, code: 'dependency_unavailable' });
       expect(new Headers(mediaFailure.headers).get('retry-after')).toBe(retryAfter ?? null);
-      const retryAt = searchRetryAt(retryAfter ?? null, Date.now());
+      const retryAt = parseRetryAfterDeadline(retryAfter ?? null, Date.now());
       if (retryAfter === '5') expect(retryAt).toBeDefined();
       else if (retryAfter === date) expect(retryAt).toBe(Date.parse(date));
       else expect(retryAt).toBeUndefined();

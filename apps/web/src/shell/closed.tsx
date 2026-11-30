@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import { pageHead, type HeadContext } from './head.ts';
@@ -10,7 +10,12 @@ import { sessionQuery } from '../session/query';
 import { isDependencyUnavailableError, isSessionUnavailableError, isPreparingReadError } from '../session/unavailable';
 import { SessionUnavailablePrompt } from '../session/private-page';
 import { DependencyUnavailablePage } from './dependency-recovery/page';
-import { pendingRouteRetries, recoveryOwnerIsCurrent, type RecoveryOwner } from './dependency-recovery/retry-owner';
+import {
+  pendingRouteRetries,
+  recoveryOwnerIsCurrent,
+  routeRetryFailure,
+  type RecoveryOwner,
+} from './dependency-recovery/retry-owner';
 
 export function closedPageHead(context: HeadContext) {
   return pageHead({ robots: 'noindex' }, context);
@@ -26,7 +31,12 @@ export function ClosedErrorPage({ error, reset }: { error: unknown; reset?: () =
   const active = useRef(false);
   const mounted = useRef(true);
   const [retrying, setRetrying] = useState(false);
-  const [retryFailed, setRetryFailed] = useState(false);
+  const failure = routeRetryFailure(router);
+  const retryFailed = useSyncExternalStore(
+    failure.subscribe,
+    () => failure.matches(error),
+    () => false,
+  );
   const policy = useMemo(() => routeRetry(error), [error]);
   const [releasedFor, setReleasedFor] = useState<unknown>();
   const waiting = policy.delay > 0 && releasedFor !== error;
@@ -66,7 +76,7 @@ export function ClosedErrorPage({ error, reset }: { error: unknown; reset?: () =
       document.querySelector<HTMLElement>('[data-route-state]')?.contains(document.activeElement),
     );
     setRetrying(true);
-    setRetryFailed(false);
+    failure.publish();
     const pending = { current, content: errorContent(error, { onRetry: retry, retrying: true }) };
     try {
       if (isSessionUnavailableError(error)) {
@@ -79,15 +89,16 @@ export function ClosedErrorPage({ error, reset }: { error: unknown; reset?: () =
       pendingRouteRetries.set(router, pending);
       await router.invalidate({ sync: true });
       if (!current()) return;
-      if (router.state.matches.some((match) => match.status === 'error' || match.status === 'notFound')) {
-        if (mounted.current) setRetryFailed(true);
+      const failedMatch = router.state.matches.find((match) => match.status === 'error' || match.status === 'notFound');
+      if (failedMatch) {
+        failure.publish({ visit: owner.visit, error: failedMatch.error, current });
       } else {
         if (mounted.current) reset?.();
         if (hadPageFocus && (mounted.current || document.activeElement === document.body))
           document.getElementById('main-content')?.focus({ preventScroll: true });
       }
     } catch {
-      if (current() && mounted.current) setRetryFailed(true);
+      if (current()) failure.publish({ visit: owner.visit, error, current });
     } finally {
       stopNavigation();
       if (pendingRouteRetries.get(router) === pending) pendingRouteRetries.delete(router);

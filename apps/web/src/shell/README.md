@@ -2,6 +2,21 @@
 
 Every route uses `AppShell` from the root route. The root mounts Library's installed application boundary around the reader host, shell and route content, so the shell's current-reader consumer and route error or closed states use the same capabilities. Library owns this consumer composition; Session retains its installed reader and admission producers. The top bar keeps the existing header search, logo, shared Create actions, notifications and account controls. Account display controls use the existing theme, contrast and locale protocols; the shell keeps system preference listeners mounted while the menu is closed. The phone navigation and navigation drawer use the shared responsive Menu.
 
+## Storybook review
+
+Browse Site Shell → Errors and Recovery → Route Errors for [unavailable](https://storybook.rezics.com/?path=/story/pages-shell-errors--unavailable),
+[closed](https://storybook.rezics.com/?path=/story/pages-shell-errors--closed) and
+[missing](https://storybook.rezics.com/?path=/story/pages-shell-errors--not-found) route outcomes.
+Prepared Route States has the loading layouts. Site Shell → Review Tools → Route Review opens
+an application path and visitor selected in Controls with local fixtures.
+[Route Review](https://storybook.rezics.com/?path=/story/route-review--application-route).
+
+The historical [failed retry](https://storybook.rezics.com/?path=/story/pages-shell-route-recovery--failed-retry),
+[closed](https://storybook.rezics.com/?path=/story/pages-shell-route-recovery--closed), and
+[missing](https://storybook.rezics.com/?path=/story/pages-shell-route-recovery--missing) links remain available.
+The [old CSP canvas](https://storybook.rezics.com/?path=/story/patterns-app-shell-csp-rendering--navigation)
+remains available. Review current shell navigation in [App Shell](https://storybook.rezics.com/?path=/story/patterns-app-shell--signed-out).
+
 ## Global sidebar
 
 Decision: desktop, script-free fallback and phone drawer share the `global-sidebar` placement policy.

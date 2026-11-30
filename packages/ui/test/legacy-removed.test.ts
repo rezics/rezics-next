@@ -128,7 +128,6 @@ afterAll(() => rmSync(probe, { recursive: true, force: true }));
 const uiCompositions: Record<string, { file: string; title?: string }> = {
   'content-section': { file: 'content-section.stories.tsx', title: 'Default' },
   'cover-viewer': { file: 'cover.stories.tsx', title: 'Credit Viewer' },
-  'layout-select': { file: 'shelf-page.stories.tsx', title: 'Overview' },
   'menu-dropdown-panel': { file: 'menu.stories.tsx', title: 'Plain Entries' },
   'menu-entry-label': { file: 'menu.stories.tsx', title: 'Plain Entries' },
   'menu-sheet-panel': { file: 'menu.stories.tsx', title: 'Shelf Toolbar View Forms' },
@@ -136,7 +135,7 @@ const uiCompositions: Record<string, { file: string; title?: string }> = {
   toaster: { file: 'shadcn-toast.stories.tsx', title: 'Same Manager' },
 };
 // EmptyState is mounted by FeedEmptyState in the Web catalogue.
-const emptyStateStory = 'apps/web/src/stories/14-feed-empty-recovery.stories.tsx';
+const emptyStateStory = 'apps/web/src/stories/feeds/home/feed-recovery.stories.tsx';
 const storyOwners = moduleNames(components)
   .filter((name) => existsSync(join(components, `${name}.tsx`)) && name !== 'avatar-initials' && name !== 'empty-state')
   .sort()

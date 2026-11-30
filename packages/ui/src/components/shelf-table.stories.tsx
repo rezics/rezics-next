@@ -6,6 +6,7 @@ import { Button } from '../shadcn/button.tsx';
 import { Field, FieldLabel } from '../shadcn/field.tsx';
 import { NativeSelect, NativeSelectOption } from '../shadcn/native-select.tsx';
 import { Textarea } from '../shadcn/textarea.tsx';
+import { ProgressRow } from './progress-row.tsx';
 import {
   ShelfColumnPicker,
   ShelfTable,
@@ -30,21 +31,23 @@ const labels: Record<ShelfColumnId, string> = {
   lastActivity: 'Last activity',
 };
 const meta = {
-  title: 'Data Display/Shelf Table',
+  title: 'Data Display/Shelves/Table',
+  id: 'data-display-shelf-table',
   component: ShelfTable,
   parameters: {
     docs: {
       description: {
-        component:
-          'Illustrative supplied shelf records and local interactions; native and visual acceptance is separate.',
+        component: 'Table presentation for supplied shelf entries, with sortable columns and optional row selection.',
       },
     },
   },
   decorators: [withSurface],
+  tags: ['autodocs'],
 } satisfies Meta<typeof ShelfTable>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Editable: Story = {
+  name: 'Sortable entries',
   args: { rows: [], columns: [], onSort: () => {} },
   render: () => <Example />,
   async play({ canvasElement }) {
@@ -71,9 +74,7 @@ export const Editable: Story = {
     checkbox.focus();
     await userEvent.keyboard(' ');
     await expect(checkbox).not.toBeChecked();
-    await userEvent.click(canvas.getAllByRole('button', { name: 'Show' })[0]!);
-    await expect(canvas.getByRole('columnheader', { name: 'Creator' })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Move down Creator' }));
+    await expect(canvas.getByText('Chapter 3 of 12')).toBeVisible();
   },
 };
 
@@ -246,10 +247,6 @@ function ConnectedShelfJourney() {
         if (anchor?.hash === '#cancelled-status') event.preventDefault();
       }}
     >
-      <header>
-        <p className="text-sm text-muted-foreground">Your collection</p>
-        <h1 className="text-2xl font-semibold">Connected shelf workflow</h1>
-      </header>
       <ShelfTabs
         tabs={[
           { value: 'all', label: 'All', count: 10, shown: 4, href: '#all-status' },
@@ -261,7 +258,7 @@ function ConnectedShelfJourney() {
         value={status}
         onValueChange={setStatus}
       />
-      <output aria-label="Current shelf status" data-testid="shelf-status">
+      <output hidden data-testid="shelf-status">
         {status}
       </output>
       <ShelfTypeChips
@@ -274,7 +271,7 @@ function ConnectedShelfJourney() {
         value={type}
         onValueChange={setType}
       />
-      <output aria-label="Current shelf type" data-testid="shelf-type">
+      <output hidden data-testid="shelf-type">
         {type}
       </output>
       <ShelfToolbar
@@ -319,7 +316,7 @@ function ConnectedShelfJourney() {
         onSelect={() => setSelected((value) => !value)}
         count={4}
       />
-      <div className="flex min-w-0 flex-wrap gap-3" aria-label="Controlled shelf state">
+      <div hidden>
         <output data-testid="toolbar-sort">
           {sort}:{direction}
         </output>
@@ -378,6 +375,7 @@ function ConnectedShelfJourney() {
 }
 
 export const ConnectedShelfConfigurationJourney: Story = {
+  tags: ['!dev', '!autodocs'],
   args: { rows: [], columns: [], onSort: () => {} },
   render: () => <ConnectedShelfJourney />,
   async play({ canvasElement }) {
@@ -431,6 +429,18 @@ export const ConnectedShelfConfigurationJourney: Story = {
       await expect(canvas.getByTestId('toolbar-layout')).toHaveTextContent('list');
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog', { name: workflowLabels.view })).not.toBeInTheDocument());
+      await expect(workflow.scrollWidth).toBeLessThanOrEqual(workflow.clientWidth);
+      return;
+    }
+
+    if (browser.matchMedia('(width < 768px)').matches) {
+      const layout = canvas.getByRole('combobox', { name: workflowLabels.layout });
+      await userEvent.click(layout);
+      await expect(await screen.findByRole('option', { name: workflowLabels.list })).toBeVisible();
+      await expect(screen.queryByRole('option', { name: workflowLabels.table })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('option', { name: workflowLabels.list }));
+      await expect(canvas.getByTestId('toolbar-layout')).toHaveTextContent('list');
+      await expect(workflow.scrollWidth).toBeLessThanOrEqual(workflow.clientWidth);
       return;
     }
 
@@ -462,11 +472,15 @@ export const ConnectedShelfConfigurationJourney: Story = {
     await userEvent.click(
       await screen.findByRole('option', { name: 'Alphabetical title order for every collection item' }),
     );
+    await waitFor(() => expect(sortControl).toHaveFocus());
     const directionControl = within(sortPanel).getByRole('combobox', { name: workflowLabels.direction });
     directionControl.focus();
     await userEvent.keyboard('{Enter}');
-    await screen.findByRole('option', { name: workflowLabels.ascending });
-    await userEvent.keyboard('{Home}{Enter}');
+    const descending = await screen.findByRole('option', { name: workflowLabels.descending });
+    await waitFor(() => expect(descending).toHaveFocus());
+    await userEvent.keyboard('{Home}');
+    await waitFor(() => expect(screen.getByRole('option', { name: workflowLabels.ascending })).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
     await expect(canvas.getByTestId('toolbar-sort')).toHaveTextContent('title:asc');
     await waitFor(() => expect(directionControl).toHaveFocus());
     await userEvent.keyboard('{Escape}');
@@ -482,10 +496,13 @@ export const ConnectedShelfConfigurationJourney: Story = {
       await userEvent.click(await screen.findByRole('option', { name: label }));
       await expect(canvas.getByTestId('toolbar-layout')).toHaveTextContent(layout);
     }
-    layoutControl.focus();
+    await waitFor(() => expect(layoutControl).toHaveFocus());
     await userEvent.keyboard('{Enter}');
-    await screen.findByRole('listbox');
-    await userEvent.keyboard('{End}{Enter}');
+    const grid = await screen.findByRole('option', { name: workflowLabels.grid });
+    await waitFor(() => expect(grid).toHaveFocus());
+    await userEvent.keyboard('{End}');
+    await waitFor(() => expect(screen.getByRole('option', { name: workflowLabels.table })).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
     await expect(canvas.getByTestId('toolbar-layout')).toHaveTextContent('table');
     const table = canvas.getByRole('table');
     await expect(within(table).getByRole('columnheader', { name: 'Title' })).toBeVisible();
@@ -756,7 +773,6 @@ export const ConnectedShelfConfigurationJourney: Story = {
       await expect(Number(canvas.getByTestId('main-column-writes').textContent)).toBe(beforeUnmount + 1);
 
       await expect(workflow.scrollWidth).toBeLessThanOrEqual(workflow.clientWidth);
-      await expect(browser.innerWidth).toBeGreaterThanOrEqual(768);
     } finally {
       if (captureDescriptor) Object.defineProperty(pointerPrototype, 'setPointerCapture', captureDescriptor);
       else Reflect.deleteProperty(pointerPrototype, 'setPointerCapture');
@@ -768,48 +784,31 @@ export const ConnectedShelfConfigurationJourney: Story = {
   },
 };
 function Example() {
-  const [columns, setColumns] = useState<ShelfColumn[]>(
-    defaultShelfColumns.map((c) => ({ ...c, label: labels[c.id] })),
-  );
   const [selected, setSelected] = useState(false);
   const [sort, setSort] = useState<{ field: ShelfColumnId; direction: 'asc' | 'desc' }>();
   return (
-    <div className="space-y-6">
-      <ShelfTable
-        columns={columns}
-        sort={sort}
-        onSort={(field, direction) => setSort({ field, direction })}
-        rows={[
-          {
-            id: 'book',
-            href: '/book',
-            title: subject.title,
-            cover: { subject, cover: null, src: () => '' },
-            creator: 'A. Author',
-            type: 'Book',
-            status: <button type="button">Reading</button>,
-            progress: <button type="button">Ep 3/12</button>,
-            rating: <button type="button">★★★★☆</button>,
-            lastActivity: 'Yesterday',
-            selectable: true,
-            selected,
-            onSelectedChange: setSelected,
-            selectLabel: 'Select book',
-          },
-        ]}
-      />
-      <ShelfColumnPicker
-        columns={columns}
-        onColumnsChange={setColumns}
-        labels={{
-          visible: 'Visible columns',
-          hidden: 'Hidden columns',
-          show: 'Show',
-          hide: 'Hide',
-          moveUp: 'Move up',
-          moveDown: 'Move down',
-        }}
-      />
-    </div>
+    <ShelfTable
+      columns={defaultShelfColumns.map((column) => ({ ...column, label: labels[column.id] }))}
+      sort={sort}
+      onSort={(field, direction) => setSort({ field, direction })}
+      rows={[
+        {
+          id: 'book',
+          href: '#book',
+          title: subject.title,
+          cover: { subject, cover: null, src: () => '' },
+          creator: 'A. Author',
+          type: 'Book',
+          status: 'Reading',
+          progress: <ProgressRow value={0.25} label="Chapter 3 of 12" />,
+          rating: '4 / 5',
+          lastActivity: 'Yesterday',
+          selectable: true,
+          selected,
+          onSelectedChange: setSelected,
+          selectLabel: 'Select book',
+        },
+      ]}
+    />
   );
 }

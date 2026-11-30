@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../.storybook/kernel-origin';
+import { littlePrinceRealm, littlePrinceSpace } from '../kernel/fake/little-prince-readers';
 import { interfaceRealmHome } from '../kernel/fake/realm-home-interface';
-import recordedRealm from '../kernel/recorded/realm.json';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageStory, pageReady } from './page';
@@ -34,10 +34,10 @@ const quietRealm = {
   avatar: null,
 };
 const activeRealm = {
-  realmId: recordedRealm.realm.realmId,
-  spaceId: recordedRealm.realm.spaceId,
-  name: recordedRealm.realm.title,
-  description: recordedRealm.realm.summary,
+  realmId: littlePrinceRealm.realmId,
+  spaceId: littlePrinceRealm.spaceId,
+  name: littlePrinceRealm.title,
+  description: littlePrinceRealm.summary,
   avatar: null,
 };
 
@@ -121,11 +121,6 @@ const prepareLarge = prepareDirectory(
   },
 );
 
-export const LargeDirectory: Story = {
-  name: 'Directory with 240 Realms',
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareLarge} />,
-};
-
 const prepareBrowse = prepareDirectory((query) => {
   if (query.get('sort') === 'all' && !query.has('cursor'))
     return Response.json({ realms: [quietRealm, activeRealm], next: null });
@@ -137,11 +132,28 @@ const prepareBrowse = prepareDirectory((query) => {
   return Response.json({ code: 'invalid_cursor' }, { status: 400 });
 });
 
-export const SparseDirectory: Story = {
+export const Home: Story = {
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} />,
 };
 
+export const LargeDirectory: Story = {
+  name: 'Directory with 240 Realms',
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareLarge} />,
+};
+
+export const SparseDirectory: Story = {
+  name: 'Popular · sparse first page',
+  render: () => <PageStory visitor="Signed Out" path={`${path}?sort=popular`} prepareFixture={prepareBrowse} />,
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(await within(context.canvasElement).findByRole('main'));
+    await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
+    await expect(view.getByRole('button', { name: m.realm_discovery_continue() })).toBeVisible();
+  },
+};
+
 export const BrowseAndEnter: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} />,
   play: async (context) => {
     await pageReady(context);
@@ -163,12 +175,9 @@ export const BrowseAndEnter: Story = {
     await expect(view.queryByRole('link', { name: quietRealm.name })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
 
-    await userEvent.click(sort.getByRole('button', { name: m.realm_directory_all() }));
-    const link = await view.findByRole('link', { name: quietRealm.name });
-    await expect(link).toHaveAttribute('href', `/${getLocale()}/realms/${quietRealm.realmId}`);
-    await userEvent.click(link);
+    await userEvent.click(rankedLink);
     const destination = within(await within(context.canvasElement).findByRole('main'));
-    await expect(await destination.findByRole('heading', { level: 2, name: quietRealm.name })).toBeVisible();
+    await expect(await destination.findByRole('heading', { level: 1, name: littlePrinceSpace.title })).toBeVisible();
   },
 };
 
@@ -179,6 +188,17 @@ const prepareClosed = prepareDirectory((query) =>
 );
 
 export const Closed: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={path}
+      prepareFixture={prepareDirectory(() => Response.json({ code: 'platform_closed' }, { status: 403 }))}
+    />
+  ),
+};
+
+export const ContinuationCloses: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareClosed} />,
   play: async (context) => {
     await pageReady(context);

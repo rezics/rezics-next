@@ -8,7 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { PageHeading } from './page-heading';
 
 export type RouteStateKind = 'missing' | 'closed' | 'error' | 'unavailable';
-export const routeStateControl = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-center';
+export const routeStateControl = 'h-auto min-h-11 max-w-full whitespace-normal break-words text-center';
 
 /** Route content uses the shared Empty slots; AppShell owns main, skip navigation and providers. */
 export function RouteState({

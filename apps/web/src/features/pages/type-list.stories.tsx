@@ -43,9 +43,17 @@ const first = {
   summary: null,
 };
 const last = { ...first, id: '018f0000-0000-7000-8000-00a000000002', labels: { en: 'Winter Chronicle' } };
+const previewRows = [
+  first,
+  ...['These Quiet Years', 'Through the Valley', 'Under the Orchard', 'When the Tide Returns'].map((title, index) => ({
+    ...first,
+    id: `018f0000-0000-7000-8000-00a00000000${index + 3}`,
+    labels: { en: title },
+  })),
+];
 
-function State({ state }: { state: 'preview' | 'continued' | 'unavailable' }) {
-  const continuation = state === 'continued' ? { node, cursor: 'native-page-two' } : undefined;
+function State({ state }: { state: 'preview' | 'continued' | 'sparse' | 'unavailable' }) {
+  const continuation = state === 'continued' || state === 'sparse' ? { node, cursor: 'native-page-two' } : undefined;
   const plan = planReads(platformRegistry, document, { subject: null, ...(continuation ? { continuation } : {}) });
   const page = {
     subject: null,
@@ -59,8 +67,8 @@ function State({ state }: { state: 'preview' | 'continued' | 'unavailable' }) {
           : {
               status: 200,
               body: {
-                subjects: [state === 'continued' ? last : first],
-                next: state === 'continued' ? null : 'native-page-two',
+                subjects: state === 'continued' ? [last] : state === 'sparse' ? [] : previewRows,
+                next: state === 'continued' ? null : state === 'sparse' ? 'native-page-three' : 'native-page-two',
                 as_of: '2026-10-31T00:00:00.000Z',
               },
             },
@@ -86,6 +94,14 @@ const meta = {
   title: 'Lists/Type Lists/Configured Preview and Continuation',
   id: 'discovery-browse-lists-configured-type-list',
   component: State,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'The configured Type List renders prepared native search windows using the same preview and continuation components as composed pages and Zones. Each supplied card mounts once across viewport changes.',
+      },
+    },
+  },
 } satisfies Meta<typeof State>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -94,7 +110,13 @@ export const FilteredPreview: Story = {
   args: { state: 'preview' },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await view.findAllByRole('link', { name: 'The Long Journey' });
+    const list = await view.findByRole('list');
+    await expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('h3')?.textContent),
+    ).toEqual(previewRows.map((row) => row.labels.en));
+    await expect(canvasElement.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(previewRows.length);
     const more = await view.findByRole('link', { name: m.library_more() });
     const url = new URL(more.getAttribute('href')!, 'https://rezics.com');
     await expect(url.pathname.endsWith('/search/list')).toBe(true);
@@ -109,7 +131,10 @@ export const ContinuedFullList: Story = {
   args: { state: 'continued' },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await view.findByRole('heading', { level: 1 });
+    const heading = await view.findByRole('heading', { level: 1 });
+    const region = view.getByRole('region', { name: heading.textContent ?? '' });
+    await expect(region).toHaveAttribute('data-slot', 'type-list');
+    await expect(region).toHaveAttribute('tabindex', '-1');
     await view.findByRole('link', { name: 'Winter Chronicle' });
     await expect(view.queryByRole('link', { name: m.library_more() })).toBeNull();
   },
@@ -122,5 +147,17 @@ export const Unavailable: Story = {
     await view.findByRole('alert');
     await view.findByRole('link', { name: m.subject_section_retry() });
     await expect(view.queryByText(m.search_no_results())).toBeNull();
+  },
+};
+
+export const SparseContinuation: Story = {
+  args: { state: 'sparse' },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(await view.findByRole('status')).toHaveTextContent(m.public_read_sparse());
+    await expect(view.queryByText(m.search_no_results())).toBeNull();
+    const more = await view.findByRole('link', { name: m.library_more() });
+    const url = new URL(more.getAttribute('href')!, 'https://rezics.com');
+    await expect(url.searchParams.get('cursor')).toBe('native-page-three');
   },
 };

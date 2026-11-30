@@ -160,7 +160,7 @@ export function FeedResults<T>({
       ) : null}
       {result.state === 'ready' ? (
         <>
-          <ItemList aria-label={regionLabel} className={listClassName} data-feed-has-next={result.hasNext}>
+          <ItemList role="list" aria-label={regionLabel} className={listClassName} data-feed-has-next={result.hasNext}>
             {result.items.map((item) => (
               <ContentItem key={getItemKey(item)} {...itemPresentation(item)} headingLevel={itemHeadingLevel} />
             ))}

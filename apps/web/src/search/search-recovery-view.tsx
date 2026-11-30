@@ -1,10 +1,10 @@
 import { type Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Empty, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import type { SearchRecoveryState } from './search-recovery';
-import { useSearchRetryWait } from './search-recovery-retry';
+import { useRetryWait } from '../kernel/use-retry-wait';
 
 type MessageOptions = { locale: (typeof locales)[number] };
 
@@ -63,65 +63,73 @@ export function SearchRecovery({
   onRetryFocus?: ((source: HTMLButtonElement) => void) | undefined;
 }) {
   const retryAt = 'retryAt' in state ? state.retryAt : undefined;
-  const waiting = useSearchRetryWait(retryAt);
+  const waiting = useRetryWait(retryAt);
   if (state.status === 'ready') return null;
   const options = locale === undefined ? undefined : messageOptions(locale);
   const retry = ['index-not-ready', 'source-not-ready', 'unavailable'].includes(state.status);
   const restart = ['restart', 'invalid-cursor', 'sparse', 'exhausted'].includes(state.status);
+  const description =
+    waiting && retry
+      ? m.search_recovery_wait({}, options)
+      : state.status === 'invalid'
+        ? m.search_recovery_edit({}, options)
+        : undefined;
+  let action;
+  if (retry) {
+    action = onRetry ? (
+      <Button
+        ref={retryRef}
+        type="button"
+        variant="outline"
+        disabled={waiting}
+        onClick={(event) => {
+          onRetryFocus?.(event.currentTarget);
+          onRetry();
+        }}
+      >
+        {m.search_facet_retry({}, options)}
+      </Button>
+    ) : (
+      <a
+        href={retryHref}
+        aria-disabled={waiting || undefined}
+        tabIndex={waiting ? -1 : undefined}
+        onClick={(event) => {
+          if (waiting) event.preventDefault();
+        }}
+        className={buttonVariants({ variant: 'outline' })}
+      >
+        {m.search_facet_retry({}, options)}
+      </a>
+    );
+  } else if (restart) {
+    action = (
+      <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
+        {m.discovery_restart_action({}, options)}
+      </a>
+    );
+  } else if (state.status === 'session') {
+    action = (
+      <a
+        href={`/auth/sign-in?return_to=${encodeURIComponent(retryHref)}`}
+        className={buttonVariants({ variant: 'outline' })}
+      >
+        {m.account_sign_in({}, options)}
+      </a>
+    );
+  }
   return (
-    <Empty
-      className="border"
-      role={state.status === 'loading' || retry ? 'status' : 'alert'}
-      aria-busy={state.status === 'loading'}
-      data-search-recovery={state.status}
-    >
-      <EmptyHeader>
-        <EmptyTitle className="text-base font-normal">{searchRecoveryMessage(state, locale)}</EmptyTitle>
-      </EmptyHeader>
-      {waiting && retry && <p className="text-sm text-muted-foreground">{m.search_recovery_wait({}, options)}</p>}
-      {retry &&
-        (onRetry ? (
-          <Button
-            ref={retryRef}
-            type="button"
-            variant="outline"
-            disabled={waiting}
-            onClick={(event) => {
-              onRetryFocus?.(event.currentTarget);
-              onRetry();
-            }}
-          >
-            {m.search_facet_retry({}, options)}
-          </Button>
-        ) : (
-          <a
-            href={retryHref}
-            aria-disabled={waiting || undefined}
-            tabIndex={waiting ? -1 : undefined}
-            onClick={(event) => {
-              if (waiting) event.preventDefault();
-            }}
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            {m.search_facet_retry({}, options)}
-          </a>
-        ))}
-      {restart && (
-        <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
-          {m.discovery_restart_action({}, options)}
-        </a>
-      )}
-      {state.status === 'invalid' && (
-        <p className="text-sm text-muted-foreground">{m.search_recovery_edit({}, options)}</p>
-      )}
-      {state.status === 'session' && (
-        <a
-          href={`/auth/sign-in?return_to=${encodeURIComponent(retryHref)}`}
-          className={buttonVariants({ variant: 'outline' })}
-        >
-          {m.account_sign_in({}, options)}
-        </a>
-      )}
-    </Empty>
+    <div data-search-recovery={state.status}>
+      <EmptyState
+        title={searchRecoveryMessage(state, locale)}
+        description={description}
+        actions={action}
+        headingLevel={3}
+        density="compact"
+        role={state.status === 'loading' || retry ? 'status' : 'alert'}
+        busy={state.status === 'loading'}
+        className="border"
+      />
+    </div>
   );
 }
