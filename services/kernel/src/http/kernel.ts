@@ -70,6 +70,9 @@ import { followingSpaceTargets } from '../community/following-space-targets.ts';
 import { accessRoutes } from '../access/routes.ts';
 import { erasureStatusRoutes } from '../access/erasure-status-route.ts';
 import { exposureRoutes } from '../access/gates/routes.ts';
+import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
+import { readPublicIdentityObservations } from '../access/account-data.ts';
+import { achievementRoutes } from '../achievement/routes.ts';
 import { createRealmMembership } from '../community/membership.ts';
 type RealmParticipationCheck = ReturnType<CommunityDeclaration['createParticipation']>;
 import { realmReadEligibility } from '../community/access-capabilities.ts';
@@ -678,6 +681,19 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       pool: dependencies.pool,
       testFunding: dependencies.economyTestFunding,
     });
+  achievementRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    async isProfileVisible(client, accountId) {
+      const [identity] = await readPublicIdentityObservations(client, [accountId]);
+      return (
+        identity?.state === 'active' &&
+        identity.kind === 'actor' &&
+        identity.nativeState === 'active' &&
+        !identity.authnFenced &&
+        (await readExplicitExposureGrant(client, 'achievements', accountId))
+      );
+    },
+  });
   let progress: ReturnType<typeof progressRoutes>;
   progress = progressRoutes(commercial as unknown as ReturnType<typeof definitionRoutes>, {
     routeKey: dependencies.routeKey,
@@ -1266,6 +1282,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof economyMarketRoutes> &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
+  ReturnType<typeof achievementRoutes> &
   ReturnType<typeof progressRoutes> &
   ReturnType<typeof readingInsightsRoutes> &
   ReturnType<typeof yearlyCompletionGoalRoutes> &
