@@ -1110,6 +1110,13 @@ ineligible. Missing or minimized originals give no evidence. Native dependency, 
 unstable positive observations are retryable failures. Consumers use the original locator and a
 fresh deadline before applying any newly admitted effect.
 
+`readPublicPostPublication` accepts the same locator and returns the same four fields plus
+`documentKind`. It uses the Thread's first Post pointer to distinguish an opening from a reply.
+A top-level reply can have no parent and can have a different author from the Thread. The exact
+reply revision and its own editorial account basis determine attribution. Current anonymous
+ancestor disclosure applies to the reply in both observations. The opening reader continues
+to accept openings only.
+
 The read examines only the selected outbox command position, bounded by the Core event limit,
 and the routed Thread, Post, revision and write-basis points. It repeats the original check with
 retained current Content admission, without loading document bytes. The private Incentive owner

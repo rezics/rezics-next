@@ -1,11 +1,14 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import {
   readOpeningPublicationTakedown,
   readPublicOpeningPublication,
+  readPublicPostPublication,
   type OpeningPublicationTakedown,
   type PublicOpeningPublicationLocator,
+  type PublicPostPublication,
 } from '../../src/content/public-opening-publication.ts';
 import { realmAwareContentAccess } from '../../src/http/kernel.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -46,6 +49,10 @@ test('current public opening evidence retains the authentic first publication an
     const read = (locator: PublicOpeningPublicationLocator, deadline = Date.now() + 30_000) =>
       readPublicOpeningPublication(dependencies, locator, { deadline });
 
+    const readPost = (locator: PublicOpeningPublicationLocator) =>
+      readPublicPostPublication(dependencies, locator, { deadline: Date.now() + 30_000 });
+    const readAnonymous = (postId: string) => f.call('GET', `/v1/posts/${postId}`, undefined, { anonymous: true });
+
     const draft = await f.thread('draft');
     const published = await f.revise(draft.firstPost, { visibility: 'published' });
     expect(published.status).toBe(200);
@@ -57,18 +64,67 @@ test('current public opening evidence retains the authentic first publication an
       occurredAt,
     };
     expect(await read(locator)).toEqual(expected);
+    expect(await readPost(locator)).toEqual({ ...expected, documentKind: 'opening' });
     expect(await read({ ...locator, epoch: locator.epoch + 1 })).toBeNull();
     expect(await read({ ...locator, position: String(BigInt(locator.position) + 1n) })).toBeNull();
     const revision = await event(draft.firstPost.id, 'com.rezics.content.revision.created.v1');
     expect(await read(revision.locator)).toBeNull();
-    const reply = await f.reply(draft.id);
-    expect(await read((await event(reply.id)).locator)).toBeNull();
+    // A top-level reply has no parent ID and has its own author and publication.
+    const other = f.system.actors.other;
+    await grantAccountActions(
+      f.system.kernel,
+      nativeGrantor(f.system),
+      { route: routeOf(draft.id)!, id: draft.id },
+      other.actor.accountId,
+      ['post:create'],
+    );
+    const created = await f.call(
+      'POST',
+      `/v1/threads/${draft.id}/posts`,
+      { body: fromPlainText('Another author contributes a top-level reply.'), licence: 'MIT', visibility: 'published' },
+      { other: true },
+    );
+    expect(created.status, JSON.stringify(created.value)).toBe(201);
+    const reply = created.value.post;
+    expect(reply).toMatchObject({ authorId: other.actor.accountId, parentId: null, visibility: 'published' });
+    expect(reply.authorId).not.toBe(expected.accountId);
+    expect((await readAnonymous(reply.id)).status).toBe(200);
+    const originalReply = await event(reply.id);
+    const replyEvidence = {
+      accountId: other.actor.accountId,
+      sourceEventId: originalReply.locator.eventId,
+      postId: reply.id,
+      occurredAt: originalReply.occurredAt,
+      documentKind: 'reply',
+    } satisfies PublicPostPublication;
+    expect(await readPost(originalReply.locator)).toEqual(replyEvidence);
+    expect(await read(originalReply.locator)).toBeNull();
+
+    const editedReply = await f.revise(reply, {}, { other: true });
+    expect(editedReply.status, JSON.stringify(editedReply.value)).toBe(200);
+    expect(editedReply.value.post.revisionId).not.toBe(reply.revisionId);
+    expect(await event(reply.id)).toEqual(originalReply);
+    expect(await readPost(originalReply.locator)).toEqual(replyEvidence);
     await expect(read(locator, Date.now() - 1)).rejects.toBeInstanceOf(AccessUnavailableError);
 
     const updated = await f.revise(published.value.post, {});
     expect(updated.status).toBe(200);
     expect(updated.value.post.revisionId).not.toBe(published.value.post.revisionId);
     expect(await read(locator)).toEqual(expected);
+
+    // Native takedown conceals a parent while the child's own publication remains current.
+    const parent = await f.reply(draft.id, 'published');
+    const child = await f.reply(draft.id, 'published', parent.id);
+    const childEvent = await event(child.id);
+    expect((await readAnonymous(child.id)).status).toBe(200);
+    expect(await readPost(childEvent.locator)).toMatchObject({ postId: child.id, documentKind: 'reply' });
+    await f.command(`/v1/posts/${parent.id}:takeDown`, { reason: 'Hide this reply ancestor' }, 200);
+    expect((await readAnonymous(parent.id)).status).toBe(404);
+    expect((await readAnonymous(child.id)).status).toBe(404);
+    expect(await f.state(child.id)).toMatchObject({ visibility: 'published', thread_visibility: 'published' });
+    expect(await event(child.id)).toEqual(childEvent);
+    expect(await readPost(childEvent.locator)).toBeNull();
+    expect(await readPost(originalReply.locator)).toEqual(replyEvidence);
 
     const realmPath = `/v1/realms/${f.realm.realmId}`;
     const { realm: currentRealm } = await f.command(realmPath, undefined, 200, 'GET');
