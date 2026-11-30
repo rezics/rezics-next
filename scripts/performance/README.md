@@ -195,6 +195,28 @@ A routing-authority/certificate mismatch makes an absent visible result unsuitab
 The diagnostic does not accept freshness: the route-level aggregate lacks individual exact subject IDs, complete
 route observations, and the serving authority's qualification.
 
+An ordinary Subject capture can supply an `ordinarySubjectQueue` object alongside those aggregates. Use one clock,
+one `consumer` and one physical `incarnation` per `intervalMs` window. Captures without these observations report
+the field as `null`.
+
+- `books` identifies each original by `id`, `home`, and `birth` (`epoch` and decimal-string `position`). Include
+  `durableAtMs` only when the durable enqueue boundary is observed. `core.outbox.recorded_at` records transaction
+  start, and a client ACK can arrive after commit.
+- For `settlement`, supply `atMs`, `id`, `home`, `incarnation`, `epoch`, decimal-string `sourcePosition` and
+  `physicalVersion`, and the exact native `visibleTransactionId` and `settledTransactionId`. The capture must verify
+  the original intent with a matching physical readback. For `checkpoint`, independently supply `atMs`, `consumer`,
+  `home`, `epoch`, and decimal-string `position`. Each output frontier can remain unknown independently.
+- A Book's `phases` can include `{ state, intervalMs }` spans for `ready` (eligible and unclaimed), `backoff`
+  (an observed off-grant wait with a definite retry boundary), and `processing` (after actual grant). Leave gaps
+  when polling or clock alignment prevents classification. Overlapping recorded spans fail validation. A censored
+  Book retains its observed phase times and has no full lifecycle age.
+- `readiness` contains `{ intervalMs, homes }` spans with continuous evidence of the distinct ready, unclaimed homes.
+  Include `homes: []` for an observed empty queue. The readout allocates time to zero, one, two, three or more, and
+  unobserved homes over the full capture window. Isolated scan snapshots do not establish an occupancy span.
+
+Only compare queue ages and rates for matched capture windows and workload. This optional readout reports observed
+intervals and custody frontiers. Sustained throughput still requires the comparable native workload.
+
 To evaluate a worker change, first restore the same verified publication under the serving routing authority.
 Compare ordinary and ordinary-plus-rebuild windows on that input, then compare candidate and unchanged control
 within each mode. Keep foreground dispatch, ordinary workers, offered mix and durability fixed. Measure live

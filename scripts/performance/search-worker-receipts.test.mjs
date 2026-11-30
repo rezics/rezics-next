@@ -38,6 +38,23 @@ test('reports active settlement separately from high shadow progress and acknowl
   assert.equal(summary.other[0].settlements, 1650);
   assert.equal(summary.observedVisibility.notObservedAfterAck, 1);
   assert.equal(summary.freshnessAcceptance, 'not-evaluated');
+  assert.equal(summary.ordinarySubjectQueue, null);
+});
+
+test('an ordinary Subject capture preserves missing readiness separately from the route aggregate', () => {
+  const window = sample();
+  window.ordinarySubjectQueue = {
+    intervalMs: [0, 100],
+    consumer: 'subject.fixture.current',
+    incarnation: 'subject-physical-uuid',
+    books: [],
+    readiness: [{ intervalMs: [40, 60], homes: [7, 8] }],
+  };
+  const summary = summarizeSearchWorkerWindow(window);
+  assert.equal(summary.live.settlements, 170);
+  assert.equal(summary.ordinarySubjectQueue.readiness.twoMs, 20);
+  assert.equal(summary.ordinarySubjectQueue.readiness.unobservedMs, 80);
+  assert.equal(summary.freshnessAcceptance, 'not-evaluated');
 });
 
 test('a cutover does not credit either generation as continuously live', () => {

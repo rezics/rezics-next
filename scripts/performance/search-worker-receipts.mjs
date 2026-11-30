@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { summarizeSubjectQueue } from './subject-queue-readout.mjs';
 
 // Offline diagnostics for the registered route-level capture. A settlement is not an HTTP visibility proof.
 export function summarizeSearchWorkerWindow(window) {
@@ -33,6 +34,8 @@ export function summarizeSearchWorkerWindow(window) {
           latencyByRouteMs: probe.observedLatencyMs,
         }
       : null,
+    ordinarySubjectQueue:
+      window.ordinarySubjectQueue == null ? null : summarizeSubjectQueue(window.ordinarySubjectQueue),
     // This input does not bind owner certificate, exact created title, expected ID or each public route.
     // Missing or late visibility is not necessarily relay lag; observed visibility cannot qualify release here.
     freshnessAcceptance: 'not-evaluated',
