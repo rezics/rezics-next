@@ -430,10 +430,33 @@ async function readStructure(client: KernelClient, catalogueId: string) {
 
 async function pickDraft(page: Page, title: string) {
   await page.getByRole('button', { name: 'Open a saved account draft', exact: true }).click();
-  await page
-    .getByRole('region', { name: 'Server-saved drafts', exact: true })
-    .getByRole('button', { name: title, exact: true })
-    .click();
+  const picker = page.getByRole('region', { name: 'Server-saved drafts', exact: true });
+  const loaded = picker.and(page.locator('[aria-busy="false"]'));
+  const draft = picker.getByRole('button', { name: title, exact: true });
+  const preparing = picker.getByText(
+    'This list is still being prepared. An empty page does not mean there are no drafts.',
+    {
+      exact: true,
+    },
+  );
+  const restart = picker.getByRole('button', { name: 'Restart list', exact: true });
+  const deadline = performance.now() + 30_000;
+  const remaining = () => {
+    const timeout = Math.ceil(deadline - performance.now());
+    if (timeout <= 0) throw new Error(`Server-saved drafts did not show ${title} within 30 seconds`);
+    return timeout;
+  };
+
+  for (;;) {
+    await loaded.waitFor({ state: 'visible', timeout: remaining() });
+    if ((await draft.isVisible()) || !(await preparing.isVisible())) {
+      await draft.click({ timeout: remaining() });
+      return;
+    }
+    // The settled response describes one snapshot. Use the visible action to request a fresh page.
+    await Bun.sleep(Math.min(1_000, remaining()));
+    await restart.click({ timeout: remaining() });
+  }
 }
 
 async function associateChapterLanguage(
@@ -1617,6 +1640,12 @@ nativeTest(
               item.kind === 'chapter' && item.title === title && item.target?.revisionId === pointRevision!.revisionId,
           );
           if (!placement) throw new Error('Current Book draft omitted the exact later chapter occurrence');
+          expect(placement.target).toMatchObject({
+            threadId: control!.chapter.threadId,
+            postId: pointRevision!.id,
+            revisionId: pointRevision!.revisionId,
+            sha256: pointRevision!.sha256,
+          });
           pointOccurrenceId = placement.occurrenceId;
           return {
             value: placement,
