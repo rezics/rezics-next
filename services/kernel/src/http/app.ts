@@ -57,6 +57,7 @@ export function createApp({
   healthPool = pool,
   requestDeadlineMs = REQUEST_DEADLINE_MS(),
   admission = new Admission(),
+  httpProcesses = 1,
   access = createAccess,
   tokens,
   writeRate = createWriteRateLimiter(),
@@ -68,6 +69,7 @@ export function createApp({
   healthPool?: Pool;
   requestDeadlineMs?: number;
   admission?: Admission;
+  httpProcesses?: number;
   access?: Access | AccessFactory;
   tokens?: KeyRing;
   writeRate?: WriteRateLimiter;
@@ -403,9 +405,8 @@ export function createApp({
       if (verb !== undefined) verbs.add(verb);
       largest = Math.max(largest, bodyLimitOf(route.hooks?.detail as Record<string, unknown> | undefined));
     }
-    bodyBudget ??= new IngressBodyBudget(
-      (ADMISSION_LIMITS.permits + ADMISSION_LIMITS.queue) * DEFAULT_BODY_LIMIT + 2 * largest,
-    );
+    const totalBodyBytes = (ADMISSION_LIMITS.permits + ADMISSION_LIMITS.queue) * DEFAULT_BODY_LIMIT + 2 * largest;
+    bodyBudget ??= new IngressBodyBudget(Math.max(largest, Math.floor(totalBodyBytes / httpProcesses)));
     function handleTimedRequest(request: Request) {
       return withCommandTiming(() =>
         // The outer envelope is wall time. deadlineFor would inherit a leaked ALS
