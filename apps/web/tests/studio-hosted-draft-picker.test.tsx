@@ -6,16 +6,17 @@ import type { OwnDraftPageData, OwnDraftReader } from '../src/threads/own-drafts
 import type { HistoricalReaderObservation, HistoricalReaderSource } from '../src/threads/historical-reader-provenance';
 import { accountId, row, selected } from './own-drafts-fixture';
 import { installPostReadingDom } from './post-reading-dom';
-import { chooseSelect, selectTrigger } from './support/select';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
 const { getByRole } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { StudioController } = await import('../src/studio/controller');
 const { HostedDraftPicker } = await import('../src/studio/hosted-draft-picker');
 const { HostedDraftPickerView } = await import('../src/studio/hosted-draft-picker-view');
 const { BookOrganizer } = await import('../src/studio/book-organizer');
+const { BookOrganizationCanvas, useBookOrganization } = await import('../src/studio/book-organization-canvas');
 const { openHostedStudio } = await import('../src/studio/hosted-workspace');
 afterAll(() => dom.restore());
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
@@ -177,6 +178,7 @@ async function mount(f: Awaited<ReturnType<typeof fixture>>) {
   let opening: Promise<boolean> | undefined;
   function View() {
     const state = useSyncExternalStore(f.controller.subscribe, f.controller.snapshot);
+    const organization = useBookOrganization(f.controller, state);
     const disabled = Boolean(
       state.busy || state.selected?.dirty || state.selected?.snapshotPending || state.selected?.uploading,
     );
@@ -193,7 +195,13 @@ async function mount(f: Awaited<ReturnType<typeof fixture>>) {
           controller={f.controller}
           state={state}
           onOpen={(post) => void f.controller.open(post)}
-          onOrganize={() => {}}
+          onOrganize={organization.open}
+        />
+        <BookOrganizationCanvas
+          organization={organization}
+          active
+          disabled={Boolean(state.busy) || f.controller.hasUnresolvedCommand()}
+          onCancel={organization.discard}
         />
       </>
     );
@@ -219,6 +227,7 @@ test('mounted picker opens an independently saved exact draft; only explicit nes
   const f = await fixture(),
     ui = await mount(f);
   const before = structuredClone(f.book());
+  const user = userEvent.setup({ document });
   try {
     expect(f.reader.list).not.toHaveBeenCalled();
     await ui.click('Open a saved account draft');
@@ -235,17 +244,14 @@ test('mounted picker opens an independently saved exact draft; only explicit nes
     expect(f.book()).toEqual(before);
     expect(f.writes).toEqual([]);
     expect(f.controller.snapshot().currentBookPublication).toBeNull();
-    const disclosure = ui.host.querySelector<HTMLDetailsElement>('.studio-placement-form')!;
-    disclosure.open = true;
-    const form = disclosure.querySelector('form')!;
+    await ui.click('Add part or chapter');
+    const form = getByRole(ui.host, 'form', { name: 'Add part or chapter', exact: true });
     expect(form.textContent).toContain('Independent chapter');
-    await chooseSelect(selectTrigger(form, 1), partId);
-    await act(async () => {
-      const title = form.querySelector<HTMLInputElement>('input[required]')!;
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(title, 'Chapter One');
-      title.dispatchEvent(new window.Event('input', { bubbles: true }));
-    });
-    await ui.click('Add chapter');
+    await act(async () => user.click(getByRole(form, 'combobox', { name: 'Place inside', exact: true })));
+    await act(async () => user.click(getByRole(document.body, 'option', { name: 'Part One', exact: true })));
+    const title = getByRole(form, 'textbox', { name: 'Placement title', exact: true });
+    await act(async () => user.type(title, 'Chapter One'));
+    await act(async () => user.click(getByRole(form, 'button', { name: 'Add chapter', exact: true })));
     expect(f.writes).toHaveLength(1);
     expect(f.writes[0]).toMatchObject({
       expectedRevisionId: before.revision.revisionId,
@@ -281,13 +287,16 @@ test('one replacing picker page preserves sparse continuation and exact retry, r
   };
   try {
     await ui.click('Open a saved account draft');
-    expect(ui.host.textContent).toContain('still preparing');
+    expect(getByRole(ui.host, 'status').textContent).toBe(
+      'This list is still being prepared. An empty page does not mean there are no drafts.',
+    );
     await ui.click('Next drafts');
     expect(ui.host.textContent).not.toContain('Independent chapter');
     await ui.click('Retry this page');
     expect(calls).toEqual([undefined, 'opaque+/=', 'opaque+/=']);
     expect(ui.host.textContent).toContain('Independent chapter');
-    await ui.click('Restart inventory');
+    await ui.click('Restart list');
+    expect(calls).toEqual([undefined, 'opaque+/=', 'opaque+/=', undefined]);
     expect(ui.host.textContent).not.toContain('Independent chapter');
     await ui.click('Cancel');
     expect(document.activeElement).toBe(ui.button('Open a saved account draft'));
