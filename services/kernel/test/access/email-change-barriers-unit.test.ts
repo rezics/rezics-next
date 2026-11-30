@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
-import { createEmailChangeBarrierCapabilities } from '../../src/access/email-change-barriers.ts';
+import { createEmailChangeBarrierCapabilities as createNativeBarriers } from '../../src/access/email-change-barriers.ts';
 import { LifecycleDeniedError } from '../../src/access/contract/errors.ts';
 import type { EmailChangeBarrierProof, EmailChangeCompletionProof, EmailChangeProofPort } from '@rezics/auth-contract';
 import { newId } from '../../src/route/route.ts';
+
+const createEmailChangeBarrierCapabilities = (config: Omit<Parameters<typeof createNativeBarriers>[0], 'management'>) =>
+  createNativeBarriers({ ...config, management: () => ({ prepare: async () => ({}), authorize: async () => {} }) });
 
 type Lifecycle = Parameters<typeof createEmailChangeBarrierCapabilities>[0]['lifecycle'];
 function fixture() {
@@ -13,6 +16,7 @@ function fixture() {
   let proof: EmailChangeBarrierProof | null = {
     ...input,
     purpose: 'email-change',
+    principal: { accountId, clientId: 'security', scopes: ['account:manage'], requestedBy: null, authnEpoch: 1 },
     digest: 'b'.repeat(64),
     expiresAt: '2020-01-01T00:00:00.000Z',
   };

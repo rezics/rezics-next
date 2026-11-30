@@ -2,6 +2,8 @@ import { afterAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import type { EmailChangeBarrierProof, EmailChangeCompletionProof, EmailChangeProofPort } from '@rezics/auth-contract';
 import { createEmailChangeBarrierCapabilities } from '../../src/access/email-change-barriers.ts';
+import { createEmailChangeManagement } from '../../src/access/email-change-management.ts';
+import { createAccess as createPermissionAccess } from '../../src/access/permission.ts';
 import { createLifecycleInternals } from '../../src/access/lifecycle.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -10,13 +12,26 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 configureTestReceiptKeys(pool);
 afterAll(() => pool.end());
 
-async function fixture() {
+const actions = new Map([
+  ['account:manage', { anonymous: false }],
+  ['gate:any', { anonymous: false }],
+]);
+const mounted = createPermissionAccess({ actions, accountEvidence: () => undefined });
+const management = createEmailChangeManagement({ pool, access: mounted, actions });
+
+async function fixture(options: { grant?: boolean; scopes?: string[] } = {}) {
   const accountId = newId(915);
   await pool.query(
     `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
     VALUES ($1,$2,'actor','active',$2)`,
     [routeOf(accountId), accountId],
   );
+  if (options.grant !== false)
+    await pool.query(
+      `INSERT INTO access.resource_grant
+    (route,resource_id,subject_id,action,valid,transaction_id) VALUES ($1,$2,$2,'account:manage','(,)',$2)`,
+      [routeOf(accountId), accountId],
+    );
   let now = new Date();
   const lifecycle = createLifecycleInternals({
     pool,
@@ -29,6 +44,13 @@ async function fixture() {
   let barrier: EmailChangeBarrierProof | null = {
     ...request,
     purpose: 'email-change',
+    principal: {
+      accountId,
+      clientId: 'security',
+      scopes: options.scopes ?? ['account:manage'],
+      requestedBy: null,
+      authnEpoch: 1,
+    },
     digest: 'b'.repeat(64),
     expiresAt: new Date(now.getTime() + 60_000).toISOString(),
   };
@@ -46,13 +68,14 @@ async function fixture() {
       return applied;
     },
   };
-  const access = createEmailChangeBarrierCapabilities({ lifecycle, proofs });
+  const access = createEmailChangeBarrierCapabilities({ lifecycle, proofs, management });
   return {
     accountId,
     request,
     lifecycle,
     access,
     proofs,
+    management,
     reads: () => reads,
     expire() {
       now = new Date(now.getTime() + 120_000);
@@ -122,6 +145,7 @@ test('expired, missing, mismatched and changing Auth claims never start a native
   let calls = 0;
   const changing = createEmailChangeBarrierCapabilities({
     lifecycle: f.lifecycle,
+    management,
     proofs: {
       ...f.proofs,
       async verifyBarrier() {
@@ -133,6 +157,7 @@ test('expired, missing, mismatched and changing Auth claims never start a native
   const failure = new Error('Auth claim storage unavailable');
   const unavailable = createEmailChangeBarrierCapabilities({
     lifecycle: f.lifecycle,
+    management,
     proofs: {
       ...f.proofs,
       async verifyBarrier() {
@@ -151,6 +176,7 @@ test('concurrent email attempts have one native winner and exact replay never su
   const second = { ...f.request, operationKey: `second:${f.accountId}`, proofReference: 'd'.repeat(64) };
   const secondAccess = createEmailChangeBarrierCapabilities({
     lifecycle: f.lifecycle,
+    management,
     proofs: {
       ...f.proofs,
       async verifyBarrier(input) {
@@ -299,4 +325,47 @@ test('email and proven recovery competing from an active human share one native 
   expect(competing.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
   expect(competing.filter((result) => result.status === 'rejected')).toHaveLength(1);
   expect(await floor(f)).toMatchObject({ minimumAuthnEpoch: '2', fenced: true });
+});
+
+test('an Auth claim and account:manage scope do not replace a native account management grant', async () => {
+  const noGrant = await fixture({ grant: false });
+  await expect(noGrant.access.authorizeEmailChange(noGrant.request)).rejects.toThrow();
+  expect(await floor(noGrant)).toMatchObject({ minimumAuthnEpoch: '1', fenced: false });
+  const noScope = await fixture({ scopes: [] });
+  await expect(noScope.access.authorizeEmailChange(noScope.request)).rejects.toThrow();
+  expect(await floor(noScope)).toMatchObject({ minimumAuthnEpoch: '1', fenced: false });
+});
+
+test('native explicit denial and grant revocation after preparation refuse email floor advancement', async () => {
+  const denied = await fixture();
+  await pool.query(
+    `INSERT INTO access.resource_denial
+    (route,resource_id,subject_id,action,reason,valid,transaction_id)
+    VALUES ($1,$2,$2,'account:manage','resource','(,)',$2)`,
+    [routeOf(denied.accountId), denied.accountId],
+  );
+  await expect(denied.access.authorizeEmailChange(denied.request)).rejects.toThrow();
+  expect(await floor(denied)).toMatchObject({ minimumAuthnEpoch: '1', fenced: false });
+  const revoked = await fixture();
+  const raced = createEmailChangeBarrierCapabilities({
+    lifecycle: revoked.lifecycle,
+    proofs: revoked.proofs,
+    management(proof) {
+      const native = management(proof);
+      return {
+        async prepare(attempt) {
+          const prepared = await native.prepare(attempt);
+          await pool.query(
+            `DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2
+            AND subject_id=$2 AND action='account:manage'`,
+            [routeOf(revoked.accountId), revoked.accountId],
+          );
+          return prepared;
+        },
+        authorize: native.authorize,
+      };
+    },
+  });
+  await expect(raced.authorizeEmailChange(revoked.request)).rejects.toThrow();
+  expect(await floor(revoked)).toMatchObject({ minimumAuthnEpoch: '1', fenced: false });
 });

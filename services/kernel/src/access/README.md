@@ -1207,7 +1207,17 @@ Committed receipt and current account state are read back before returning to Au
 Login/recovery email replacement has its own trusted capability,
 `createEmailChangeBarrierCapabilities({lifecycle, proofs})`, installed only when the Auth host supplies
 `NativeAccountBindingProofs.emailChange`. `EmailChangeProofPort` resolves the exact committed applying claim
-and, separately, the applied address compare-and-set. Mailbox challenges, normalized addresses, address
+and, separately, the applied address compare-and-set. The immutable claim includes the final reviewed native
+principal (self human, client, exact scopes, no requested-by principal and original epoch), covered by Auth's
+claim digest. First execution uses `createEmailChangeManagement` to prepare the existing `account:manage`
+evaluator over that principal and the current native human, then runs its final check inside the account-locked
+command. Missing actor grant, client scope, explicit denial or invalidated evidence refuses before advancing.
+Scope alone is never a native action decision. A differently mounted role catalogue is unavailable; missing
+Realm-role evidence denies as in the existing own-credential boundary. Preparation releases its source connections
+before the account lock. Exact committed replay does not ask for a new management grant or current session:
+only the original purpose/key/digest/floor/receipt can resume the already admitted cutover.
+
+Mailbox challenges, normalized addresses, address
 reservations, delivery and address-generation checks remain Auth-owned. No mailbox token or address enters
 Kernel receipts. A missing verifier leaves the capability absent; consent/recovery proof purposes cannot replace it.
 
@@ -1228,8 +1238,8 @@ Access acknowledgement recoverable without allowing an expired claim to start a 
 email fence under the account lock. No session is established or preserved: sign-in must use the new address.
 Completion replay retrieves only its exact native result. Auth expiry never expires an already committed apply.
 
-Each barrier attempt uses two bounded Auth claim reads (initial and native preparation), one native account
-lock, one optional exact fence-purpose point read, and the existing one-row floor update/receipt insertion.
+Each barrier attempt uses two bounded Auth claim reads (initial and native preparation), the existing bounded permission preparation/final-check costs for the selected principal/resource on first
+execution, one native account lock, one optional exact fence-purpose point read, and the existing one-row floor update/receipt insertion.
 Returning an advance adds its exact receipt/account reads. Confirmation uses the original receipt join and one
 current-account/receipt point read. Completion uses the initial and native-preparation applied-CAS reads, original
 receipt join, account lock, exact purpose point read and one conditional fence clear. Native receipt replay and
