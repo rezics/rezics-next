@@ -1,3 +1,4 @@
+import { Type } from 'typebox';
 import { CONTENT_EVENTS } from './events.ts';
 import { HOSTED_CHAPTER_EVENTS } from './hosted-chapters-events.ts';
 import { REPORT_LOCATOR_EVENTS } from './report-locator-events.ts';
@@ -11,5 +12,6 @@ export function contentDeclaredEvents() {
     ...HOSTED_CHAPTER_EVENTS,
     ...REPORT_LOCATOR_EVENTS,
     ...REVISION_DISCLOSURE_EVENTS,
+    'com.rezics.content.thread.accepted-answer.changed.v1': Type.Object({}, { additionalProperties: false }),
   });
 }

@@ -26,6 +26,7 @@ import {
 } from './reads.ts';
 import type { ContentReadDependencies, PostEntry, ThreadView, ViewerReactionKind } from './reads.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
+import type { ContentRuntime } from './runtime.ts';
 import type { ViewerActionResources } from '../access/viewer-actions.ts';
 import { ItemViewSchema, ErasedPlaceholderSchema, ThreadViewSchema } from './schemas.ts';
 import { routeOf } from '../route/route.ts';
@@ -34,6 +35,7 @@ import { ReadingPageActivitySchema, selectReadingPageActivity } from './reading-
 import { prepareReadingPageReviewContext, ReadingPageReviewContextSchema } from './reading-page-context.ts';
 import { readReadingPageDocumentMedia, ReadingPageDocumentMediaSchema } from './reading-page-documents.ts';
 import { readReadingPageMentions, ReadingPageMentionsSchema } from './reading-page-mentions.ts';
+import { readAcceptedAnswerPreview } from './accepted-answer.ts';
 
 const closed = { additionalProperties: false } as const;
 export const READING_PAGE_REPLY_LIMIT = 20;
@@ -240,6 +242,16 @@ export function ReadingPageResponseSchema() {
         ),
         reactionsAsOf: ReactionFreshnessSchema,
         reviewContext: t.Optional(ReadingPageReviewContextSchema()),
+        acceptedAnswer: t.Optional(
+          t.Object(
+            {
+              postId: t.String({ format: 'uuid' }),
+              revisionId: t.String({ format: 'uuid' }),
+              excerpt: t.Union([t.String({ maxLength: 320 }), t.Null()]),
+            },
+            closed,
+          ),
+        ),
         authorErasure: t.Optional(t.Object({ authorId: t.String({ format: 'uuid' }), mayErase: t.Boolean() }, closed)),
       },
       closed,
@@ -255,6 +267,7 @@ export type ReadingPageViewerActionRuntime = Readonly<{
   clock: () => Date;
 }>;
 export type ReadingPageDependencies = ContentReadDependencies &
+  Pick<ContentRuntime, 'acceptedAnswerBoardId'> &
   Readonly<{
     routeKey: Uint8Array;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
@@ -1623,6 +1636,15 @@ export async function readContentReadingPage(
     replyState = 'unavailable';
   }
 
+  const answer = await readAcceptedAnswerPreview(dependencies, finalThread.value, actor, deadline).catch((error) => {
+    if (
+      error instanceof ContentNotFoundError ||
+      (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) ||
+      selectedCardUnavailable(error)
+    )
+      return null;
+    throw error;
+  });
   const output: Static<ReturnType<typeof ReadingPageResponseSchema>> = {
     target: { threadId, boardId: thread.boardId, boardSecurityRevision: finalBoard.value.securityRevision },
     viewer:
@@ -1652,6 +1674,7 @@ export async function readContentReadingPage(
       slowMode: slowMode.state,
     },
     reactionsAsOf,
+    ...(answer ? { acceptedAnswer: answer.value } : {}),
     ...(reviewContext ? { reviewContext } : {}),
     ...(erasure ? { authorErasure: { authorId: erasure.authorId, mayErase: erasure.mayErase } } : {}),
   };
@@ -1663,6 +1686,7 @@ export async function readContentReadingPage(
       finalSelection.page.anchor,
       finalBoard.anchor,
       ...confirmedActivity.anchors,
+      ...(answer ? [answer.anchor] : []),
       ...(watchAnchor ? [watchAnchor] : []),
     ],
   };

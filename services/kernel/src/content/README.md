@@ -1946,6 +1946,19 @@ command check cannot race a purpose change. Thread insert and update triggers ne
 listings and the subject thread index receive reviews through the same projections as discussion threads whose
 boards live in other partitions.
 
+### Accepted answers on the configured Board
+
+The Kernel HTTP configuration can name one discussion Board by its routed UUID in
+`CONTENT_ACCEPTED_ANSWER_BOARD_ID`. With the setting absent, the accepted-answer endpoint returns 404 and the
+ordinary reading page does not look up a selection. The command and both reads bind the exact Board on the
+native Thread. The ordinary Board, Thread and reply disclosure rules still apply.
+
+An author with current revise authority on the opening Post or a moderator with current takedown authority on
+the Board's Realm or Global Board can choose one exact current reply revision or clear the observed selection.
+Each change checks the selection ID and a successful withdrawal retains a new selection ID. The reading page
+shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
+reader links to the exact revision. Votes and ratings are independent.
+
 ### Public review discovery
 
 `createReviewDiscoverySource` exports the Search producer contract: `ReviewDiscoverySource`, `IndexedReview`,

@@ -36,6 +36,7 @@ type PageInput = { id: string; cursor?: string; post?: string; expectedReaderSub
 type CanonicalPageInput = PageInput & { expectedSlug: string };
 
 export type ThreadSlugRedirect = { redirect: { id: string; title: string | null } };
+export type AcceptedAnswerPreview = Readonly<{ postId: string; revisionId: string; excerpt: string | null }>;
 
 export type LoadedThreadPage = {
   thread: Thread['thread'];
@@ -45,6 +46,7 @@ export type LoadedThreadPage = {
   /** Present only on the installed composed current-page read. */
   composed?: ThreadPageObservation;
   conversationActivity?: ConversationActivityDisplay;
+  acceptedAnswer?: AcceptedAnswerPreview;
   authors: import('../identity/read').PageAuthors;
   mentions: DocumentMentions;
   mentionProjection?: ReadingPage['mentions'];
@@ -56,6 +58,34 @@ export type LoadedThreadPage = {
   verification: VerificationConfig;
   linkedPostUnavailable?: boolean;
 };
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Admit only the exact answer projection supplied by the native reading page. */
+function receiveAcceptedAnswer(page: ReadingPage): AcceptedAnswerPreview | null {
+  if (
+    page.thread.kind !== 'discussion' ||
+    page.thread.firstPost.availability !== 'available' ||
+    !('acceptedAnswer' in page)
+  )
+    return null;
+  const value = page.acceptedAnswer;
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('postId' in value) ||
+    typeof value.postId !== 'string' ||
+    !uuid.test(value.postId) ||
+    value.postId === page.thread.firstPost.id ||
+    !('revisionId' in value) ||
+    typeof value.revisionId !== 'string' ||
+    !uuid.test(value.revisionId) ||
+    !('excerpt' in value) ||
+    (value.excerpt !== null && (typeof value.excerpt !== 'string' || value.excerpt.length > 320))
+  )
+    return null;
+  return { postId: value.postId, revisionId: value.revisionId, excerpt: value.excerpt };
+}
 
 function checkRead<T>(result: { error?: unknown; status?: number; data?: T | null }, resource: string): NonNullable<T> {
   if (result.error) {
@@ -203,6 +233,7 @@ export async function loadThreadPage(
           readingPage.authors.items.filter((author) => disclosed.has(author.id)).map((author) => [author.id, author]),
         )
       : null;
+  const acceptedAnswer = receiveAcceptedAnswer(readingPage);
   const { target, viewer, query, actions, watch, slowMode, currentness, reactionsAsOf } = readingPage;
   return {
     authors,
@@ -218,6 +249,7 @@ export async function loadThreadPage(
       ...(reviewContext ? { reviewContext } : {}),
     },
     conversationActivity: readingConversationActivity(readingPage),
+    ...(acceptedAnswer ? { acceptedAnswer } : {}),
     mentions,
     mentionProjection,
     documentMentions,

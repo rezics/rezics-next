@@ -868,6 +868,9 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     tokens,
     ...(dependencies.content?.readConsent === undefined ? {} : { readConsent: dependencies.content.readConsent }),
     ...(dependencies.content?.fetchConfig === undefined ? {} : { fetchConfig: dependencies.content.fetchConfig }),
+    ...(dependencies.content?.acceptedAnswerBoardId === undefined
+      ? {}
+      : { acceptedAnswerBoardId: dependencies.content.acceptedAnswerBoardId }),
     ...(dependencies.content?.workflows === undefined ? {} : { workflows: dependencies.content.workflows }),
     ...(dependencies.content?.disclosureBarrier === undefined
       ? {}
