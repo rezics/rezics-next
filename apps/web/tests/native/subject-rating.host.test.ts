@@ -127,9 +127,9 @@ async function rateSubjectWithoutScript() {
     const publicQuestionReads = documentRequests.filter(
       ({ url }) => url === `/v1/rating-questions/${standardQuestion}`,
     );
-    expect(publicQuestionReads.map(({ authorization, responseStatus }) => [authorization, responseStatus])).toEqual([
-      [null, 200],
-    ]);
+    expect(
+      publicQuestionReads.map(({ authorization, responseStatus }) => [Boolean(authorization), responseStatus]),
+    ).toEqual([[false, 200]]);
     expect(documentRequests.some(({ url }) => url === votePath)).toBe(false);
     const rating = await openWorkRating(noScriptPage);
     const noScriptForm = rating.locator('noscript form');
