@@ -15,7 +15,7 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
 nativeAfterAll(lifecycle, 180_000);
 
 nativeTest(
-  'the Web reader downloads, reopens offline and removes exactly one explicitly offered CC0 chapter',
+  'the Web reader lists, reopens and removes an explicitly downloaded CC0 chapter',
   240_000,
   async () => {
     const fixture = await createHostedBookOfflineFixture(stack);
@@ -31,7 +31,7 @@ nativeTest(
         bridgeCalls.push({ input, operation });
       });
       await context.addInitScript(
-        ({ href }) => {
+        ({ href, publicationTitle, chapterTitle }) => {
           let stored: unknown;
           const observe = (
             globalThis as unknown as {
@@ -39,6 +39,10 @@ nativeTest(
             }
           ).observeOfflineChapterBridge;
           const bridge = {
+            async listExactChapters() {
+              await observe('', 'list');
+              return { chapters: stored ? [{ href, publicationTitle, chapterTitle }] : [] };
+            },
             async storeExactChapter(input: { href: string; manifest: unknown }) {
               if (input.href !== href) throw new Error('Unexpected fixture chapter');
               await observe(input.href, 'store');
@@ -60,7 +64,11 @@ nativeTest(
             configurable: true,
           });
         },
-        { href: fixture.href },
+        {
+          href: fixture.href,
+          publicationTitle: fixture.manifest.publicationTitle,
+          chapterTitle: fixture.chapterTitle,
+        },
       );
 
       const page = await context.newPage();
@@ -72,8 +80,20 @@ nativeTest(
       await body.waitFor({ state: 'visible' });
       expect(await page.locator('[data-slot="downloaded-book-chapter"]').count()).toBe(0);
       expect(bridgeCalls).toEqual([]);
+      const library = page.locator('[data-slot="downloaded-chapters"]');
+      const summary = library.locator('summary', { hasText: 'Downloaded chapters' });
+      const empty = library.getByText('No chapters downloaded on this device.', { exact: true });
+      const openLibrary = async () => {
+        await summary.waitFor({ state: 'visible' });
+        if ((await library.getAttribute('open')) === null) await summary.click();
+      };
+      await openLibrary();
+      await empty.waitFor();
       await page.getByRole('button', { name: 'Download chapter', exact: true }).click();
       await page.getByText('Chapter downloaded on this device.', { exact: true }).waitFor();
+      await library.getByText(fixture.manifest.publicationTitle, { exact: true }).waitFor();
+      const localChapter = library.getByRole('link', { name: fixture.chapterTitle, exact: true });
+      expect(await localChapter.getAttribute('href')).toBe(fixture.href);
 
       const reader = page.locator('[data-slot="hosted-book-reader"]');
       await reader.getByRole('button', { name: 'Contents', exact: true }).first().click();
@@ -91,7 +111,8 @@ nativeTest(
 
       await context.setOffline(true);
       expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-      await chapter.click();
+      await openLibrary();
+      await localChapter.click();
       const downloaded = page.locator('[data-slot="downloaded-book-chapter"]');
       await downloaded.getByRole('heading', { name: fixture.chapterTitle, exact: true }).waitFor();
       await downloaded
@@ -104,10 +125,14 @@ nativeTest(
       for (const [key, value] of expected.searchParams) expect(url.searchParams.get(key)).toBe(value);
 
       expect(await downloaded.getByRole('button', { name: 'Contents', exact: true }).count()).toBe(0);
-      await downloaded.getByRole('button', { name: 'Remove download' }).click();
+      await openLibrary();
+      await localChapter.waitFor();
+      await library.getByRole('button', { name: 'Remove download' }).click();
+      await empty.waitFor();
       await page.getByText('This chapter is not downloaded on this device.', { exact: true }).waitFor();
       await body.waitFor({ state: 'detached' });
-      expect(bridgeCalls).toEqual([
+      expect(bridgeCalls.filter(({ operation }) => operation === 'list').length).toBeGreaterThanOrEqual(3);
+      expect(bridgeCalls.filter(({ operation }) => operation !== 'list')).toEqual([
         { input: fixture.href, operation: 'store' },
         { input: fixture.href, operation: 'read' },
         { input: fixture.href, operation: 'remove' },
@@ -120,6 +145,18 @@ nativeTest(
       ).toBe(onlineHostedReads);
     } finally {
       await context.close();
+    }
+
+    const browserOnly = await browser.browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en' });
+    try {
+      const page = await browserOnly.newPage();
+      const response = await page.goto(new URL(fixture.href, stack.web).href, { waitUntil: 'domcontentloaded' });
+      expect(response?.ok()).toBe(true);
+      await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+      await page.locator('article.book-reading-display').getByText(fixture.chapterText, { exact: true }).waitFor();
+      expect(await page.locator('[data-slot="downloaded-chapters"]').count()).toBe(0);
+    } finally {
+      await browserOnly.close();
     }
   },
 );

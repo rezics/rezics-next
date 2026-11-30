@@ -714,6 +714,8 @@
   "book_reader_publication": "Libro publicado {number}",
   "book_reader_epub_export": "Descargar EPUB",
   "book_reader_offline_download": "Descargar capítulo",
+  "book_reader_offline_downloads": "Capítulos descargados",
+  "book_reader_offline_empty": "No hay capítulos descargados en este dispositivo.",
   "book_reader_offline_saving": "Descargando el capítulo…",
   "book_reader_offline_saved": "Capítulo descargado en este dispositivo.",
   "book_reader_offline_missing": "Este capítulo no está descargado en este dispositivo.",
