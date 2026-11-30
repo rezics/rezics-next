@@ -46,7 +46,8 @@ applies. A Space claim also checks current authority to read the exact Realm's c
 The first Global task recognizes a sourced catalogue proposal independently adopted into the current Global
 selection. The Space task recognizes an independently adopted proposal in the chosen Space's Realm Context when
 that Realm also independently published the same Subject at or after the adoption. Each exact Space decides its
-own Subject publication, including when it uses a shared Context. One candidate may receive independent awards in
+own Subject publication, including when it uses a shared Context. Space qualification requires a publication with
+the native direct-account command witness introduced with Check-in. One candidate may receive independent awards in
 Global and in a Space that separately qualified it. A members-only decision remains in its Space. The contributor
 pastes a Subject link or ID on Check-in. Kernel identifies the eligible adoption and candidate from native
 records for the authenticated author. Raw publication, votes, attendance, self-approval and a replayed candidate
