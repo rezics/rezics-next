@@ -1,13 +1,17 @@
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
-import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import authMessages from '../../auth/project.inlang/paraglide.config.ts';
+import webMessages from '../project.inlang/paraglide.config.ts';
+import { appMessagePlugin } from '../scripts/paraglide-vite.ts';
 import { browserRoutes } from './browser-routes.ts';
 import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
+const auth = resolve(app, '../auth');
 const testBuild = process.argv.includes('--test');
 const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 const componentRefs =
@@ -128,16 +132,19 @@ const config: StorybookConfig = {
       '@tanstack/react-start': fileURLToPath(new URL('./react-start.ts', import.meta.url)),
     };
     config.plugins ??= [];
-    config.plugins.push(paraglideVitePlugin({ project: './project.inlang' }), tailwindcss());
-    config.plugins.push(
-      paraglideVitePlugin({
-        project: '../auth/project.inlang',
-        outdir: '../auth/src/paraglide',
-        emitTsDeclarations: true,
-        strategy: ['cookie', 'custom-accept-language', 'baseLocale'],
-        cookieName: 'rezics_locale',
-      }),
-    );
+    for (const [root, options] of [
+      [app, webMessages],
+      [auth, authMessages],
+    ] as const) {
+      config.plugins.push(
+        ...appMessagePlugin(root, {
+          ...options,
+          project: resolve(root, 'project.inlang'),
+          outdir: resolve(root, options.outdir),
+        }),
+      );
+    }
+    config.plugins.push(tailwindcss());
     config.optimizeDeps ??= {};
     // Discover dependencies as scoped stories load, without scanning the generated route tree at startup.
     if (zonesReview) config.optimizeDeps.entries = [];
