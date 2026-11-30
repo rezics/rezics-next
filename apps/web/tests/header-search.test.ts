@@ -132,6 +132,22 @@ test('the expanded panel provides the visible query focus state', () => {
   expect(input).toContain('aria-invalid:ring-0');
 });
 
+test('closing the search panel keeps an overlong draft and hides its layout-changing feedback', () => {
+  const query = 'x'.repeat(513);
+  const open = reduceHeaderSearchState(initialHeaderSearchState(undefined, query), { type: 'focus' });
+  const render = (state: typeof open) =>
+    renderToStaticMarkup(
+      createElement(HeaderSearchView, { id: 'desktop', state, locale: 'en', region: null, queryLimitError: true }),
+    );
+  const expanded = render(open);
+  const collapsed = render(reduceHeaderSearchState(open, { type: 'escape' }));
+  expect(expanded).toContain(m.search_query_limit_error());
+  expect(expanded).toContain('aria-invalid="true"');
+  expect(collapsed).toContain(`value="${query}"`);
+  expect(collapsed).not.toContain(m.search_query_limit_error());
+  expect(collapsed).not.toContain('aria-invalid="true"');
+});
+
 function renderConnected(node: ReactNode) {
   return renderToStaticMarkup(
     createElement(QueryClientProvider, { client: new QueryClient() }, createElement(RecentSearchBinding, null, node)),

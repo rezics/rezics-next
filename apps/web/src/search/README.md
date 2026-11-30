@@ -15,6 +15,8 @@ unmount, owner change, or a reader who has moved. Official Mira tokens and dange
 
 The results panel and phone composer contain focus, return it on dismissal and lock background scrolling.
 Safe-area padding and the active visual viewport bound the surface while its discovery/results region scrolls.
+The background scroll lock preserves the page's scrollbar space and releases the viewport sizing before the
+collapsed field is painted. Query feedback lives inside the open panel so the collapsed header keeps its height.
 Viewport listeners exist only for the active search owner, with cleanup on dismissal; no result gains requests
 or listeners. Crossing the compact breakpoint while editing preserves the input and query. The mounted header
 keeps numeric result scroll offsets for the most recent twelve history entries, keyed by entry and reader.

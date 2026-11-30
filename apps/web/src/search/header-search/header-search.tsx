@@ -308,7 +308,7 @@ export function HeaderSearchView({
   const shortcutLabel = 'Ctrl/⌘ K';
   const triggerName = keyboardShortcut ? `${triggerLabel} ${shortcutLabel}` : triggerLabel;
   const byteLimit = usesSearchQueryLimit ?? !scope;
-  const showQueryLimitError = byteLimit && queryLimitError;
+  const showQueryLimitError = expanded && byteLimit && queryLimitError;
   const status = !action
     ? hasLocalPages
       ? pages.length
@@ -1172,15 +1172,21 @@ function HeaderSearchController({
     compact.addEventListener('change', sync);
     return () => compact.removeEventListener('change', sync);
   }, [state.expanded, presentation]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!state.phoneSheet && !overlayOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const viewport = window.visualViewport;
     const surface = overlayOpen ? panel.current : form.current;
+    if (!surface) return;
+    const { body, defaultView: view, documentElement: root } = surface.ownerDocument;
+    if (!view) return;
+    const previousOverflow = body.style.overflow;
+    const previousGutter = root.style.scrollbarGutter;
+    const reserveGutter = view.innerWidth > root.clientWidth && view.getComputedStyle(root).scrollbarGutter === 'auto';
+    if (reserveGutter) root.style.scrollbarGutter = 'stable';
+    body.style.overflow = 'hidden';
+    const viewport = view.visualViewport;
     // Mobile keyboards can shrink the visual viewport without changing dvh.
     const fit = () => {
-      if (!viewport || !surface) return;
+      if (!viewport) return;
       surface.style.height = `${viewport.height}px`;
       surface.style.top = `${viewport.offsetTop}px`;
     };
@@ -1188,11 +1194,12 @@ function HeaderSearchController({
     viewport?.addEventListener('resize', fit);
     viewport?.addEventListener('scroll', fit);
     return () => {
-      document.body.style.overflow = previous;
       viewport?.removeEventListener('resize', fit);
       viewport?.removeEventListener('scroll', fit);
-      surface?.style.removeProperty('height');
-      surface?.style.removeProperty('top');
+      surface.style.removeProperty('height');
+      surface.style.removeProperty('top');
+      body.style.overflow = previousOverflow;
+      if (reserveGutter) root.style.scrollbarGutter = previousGutter;
     };
   }, [state.phoneSheet, overlayOpen]);
   useEffect(() => {
