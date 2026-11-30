@@ -1,4 +1,4 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
@@ -56,14 +56,13 @@ export function EconomyFrame({
 
 function PageLink({ current, href, children }: { current: boolean; href: string; children: ReactNode }) {
   return (
-    <Button
-      size="sm"
-      variant={current ? 'secondary' : 'ghost'}
-      nativeButton={false}
-      render={<a href={href} aria-current={current ? 'page' : undefined} />}
+    <a
+      className={buttonVariants({ size: 'sm', variant: current ? 'secondary' : 'ghost' })}
+      href={href}
+      aria-current={current ? 'page' : undefined}
     >
       {children}
-    </Button>
+    </a>
   );
 }
 
