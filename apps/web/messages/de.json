@@ -13419,5 +13419,12 @@
   "zones_owner_unlisted": "Nicht gelistet",
   "zones_owner_unnamed": "Unbenannte Zone",
   "zones_owner_views": "Zone-Listen",
-  "zones_owner_working": "Wird gespeichert…"
+  "zones_owner_working": "Wird gespeichert…",
+  "thread_reading_position_clear": "Leseposition löschen",
+  "thread_reading_position_cleared": "Leseposition gelöscht",
+  "thread_reading_position_restart": "Von vorn lesen",
+  "thread_reading_position_resume": "Weiterlesen",
+  "thread_reading_position_save": "Leseposition speichern",
+  "thread_reading_position_saved": "Leseposition gespeichert",
+  "thread_reading_position_unavailable": "Leseposition nicht verfügbar"
 }

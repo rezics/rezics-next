@@ -13419,5 +13419,12 @@
   "zones_owner_unlisted": "Non répertoriée",
   "zones_owner_unnamed": "Zone sans nom",
   "zones_owner_views": "Listes des Zones",
-  "zones_owner_working": "Enregistrement…"
+  "zones_owner_working": "Enregistrement…",
+  "thread_reading_position_clear": "Effacer la position de lecture",
+  "thread_reading_position_cleared": "Position de lecture effacée",
+  "thread_reading_position_restart": "Lire depuis le début",
+  "thread_reading_position_resume": "Reprendre la lecture",
+  "thread_reading_position_save": "Enregistrer la position de lecture",
+  "thread_reading_position_saved": "Position de lecture enregistrée",
+  "thread_reading_position_unavailable": "Position de lecture indisponible"
 }

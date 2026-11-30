@@ -10,10 +10,15 @@ function watchReceipts() {
   return [
     ['content.board.watch', COMMAND_HISTORY_KINDS['content.board.watch']],
     ['content.watch.remove', COMMAND_HISTORY_KINDS['content.watch.remove']],
+    ['content.thread.reading_position.set', COMMAND_HISTORY_KINDS['content.thread.reading_position.set']],
   ] as const;
 }
 
-const WATCH_EVENTS = ['com.rezics.content.board.watch.changed.v1', 'com.rezics.content.watch.removed.v1'] as const;
+const WATCH_EVENTS = [
+  'com.rezics.content.board.watch.changed.v1',
+  'com.rezics.content.watch.removed.v1',
+  'com.rezics.content.thread.reading-position.changed.v1',
+] as const;
 
 /** These copies have no durable response, projection, or work consumer. The minimizers still
  * require the exact source and association, this account's committed barrier, and (for events)

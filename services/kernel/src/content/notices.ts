@@ -329,7 +329,7 @@ export type NoticeErasureCursor = string;
 type NoticeErasurePageCursor = {
   version: 1;
   accountId: string;
-  stage: 'notices' | 'finalizations' | 'watches' | 'board-watches';
+  stage: 'notices' | 'finalizations' | 'watches' | 'board-watches' | 'discussion-positions';
   noticeAfter: { createdAt: string; noticeId: string } | null;
   finalizationAfter: { createdAt: string; kind: string; sourceId: string } | null;
 };
@@ -374,7 +374,8 @@ function readNoticeErasureCursor(value: string | null, accountId: string): Notic
     (parsed.stage !== 'notices' &&
       parsed.stage !== 'finalizations' &&
       parsed.stage !== 'watches' &&
-      parsed.stage !== 'board-watches') ||
+      parsed.stage !== 'board-watches' &&
+      parsed.stage !== 'discussion-positions') ||
     !('noticeAfter' in parsed) ||
     !('finalizationAfter' in parsed)
   )
@@ -411,7 +412,7 @@ function readNoticeErasureCursor(value: string | null, accountId: string): Notic
   if (
     (parsed.stage === 'notices' && parsed.finalizationAfter !== null) ||
     (parsed.stage === 'finalizations' && parsed.noticeAfter !== null) ||
-    ((parsed.stage === 'watches' || parsed.stage === 'board-watches') &&
+    ((parsed.stage === 'watches' || parsed.stage === 'board-watches' || parsed.stage === 'discussion-positions') &&
       (parsed.noticeAfter !== null || parsed.finalizationAfter !== null))
   )
     throw new TypeError('Invalid notice erasure cursor');
@@ -427,9 +428,26 @@ export async function eraseAccountNoticesPage(
   const route = requiredRoute(accountId, 'notice account');
   const cursor = readNoticeErasureCursor(after, accountId);
   return withWritableNoticeRoute(deps.pool, route, async (client) => {
+    if (cursor.stage === 'discussion-positions') {
+      const result = await client.query(
+        `WITH page AS MATERIALIZED (
+          SELECT thread_id FROM content.thread_reading_position
+          WHERE route=$1 AND account_id=$2 ORDER BY thread_id LIMIT 50 FOR UPDATE
+        )
+        DELETE FROM content.thread_reading_position AS position USING page
+        WHERE position.route=$1 AND position.account_id=$2 AND position.thread_id=page.thread_id`,
+        [route, accountId],
+      );
+      const found = result.rowCount ?? 0;
+      return { found, pending: found === 50 ? 1 : 0, next: found === 50 ? JSON.stringify(cursor) : null };
+    }
     if (cursor.stage === 'board-watches') {
       const found = await deleteBoardWatchPage(client, route, accountId, 50);
-      return { found, pending: found === 50 ? 1 : 0, next: found === 50 ? JSON.stringify(cursor) : null };
+      return {
+        found,
+        pending: 1,
+        next: JSON.stringify(found === 50 ? cursor : { ...cursor, stage: 'discussion-positions' }),
+      };
     }
     const page = (await eraseAccountNoticePageSql.run(client, {
       route,

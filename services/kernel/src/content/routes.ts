@@ -82,6 +82,7 @@ import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
 import { clearReaction, setReaction, type ReactionKind } from './reactions.ts';
 import { readThreadWatchState, unwatchThread, watchThread } from './watch.ts';
 import { watchRoutes } from './watch-routes.ts';
+import { readThreadReadingPosition, setThreadReadingPosition } from './thread-reading-position.ts';
 import type { ContentRuntime } from './runtime.ts';
 import {
   readContentReadingPage,
@@ -2104,6 +2105,67 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
     );
 
   return routes
+    .get(
+      '/v1/threads/:id/reading-position',
+      {
+        params,
+        response: {
+          200: withHeaders(
+            t.Union([
+              t.Object({ state: t.Literal('none') }, { additionalProperties: false }),
+              t.Object({ state: t.Literal('restart') }, { additionalProperties: false }),
+              t.Object({ state: t.Literal('saved'), postId: t.String() }, { additionalProperties: false }),
+            ]),
+            sessionHeader(),
+          ),
+          ...readFailures(),
+        },
+        detail: {
+          operationId: 'thread.reading_position',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await admission.run('normal', job, () =>
+          readThreadReadingPosition(dependencies, actor, id, job.deadline),
+        );
+        session.record(sessionComponent(result.anchor));
+        return result.value;
+      },
+    )
+    .put(
+      '/v1/threads/:id/reading-position',
+      {
+        params,
+        headers: commandHeaders(),
+        body: strictContentSchema(
+          t.Object({ postId: t.Union([t.String(), t.Null()]) }, { additionalProperties: false }),
+        ),
+        response: { 204: withHeaders(t.Void(), sessionHeader()), ...writeFailures() },
+        detail: {
+          operationId: 'thread.set_reading_position',
+          'x-exposure': 'public',
+          'x-action': 'account:update',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, body, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await admission.run('normal', job, () =>
+          setThreadReadingPosition(dependencies, actor, id, body.postId, {
+            idempotencyKey: idempotencyKeyOf(request.headers.get(IDEMPOTENCY_HEADER)),
+            deadline: job.deadline,
+            requestId: dependencies.id(),
+          }),
+        );
+        session.record(result);
+        set.status = 204;
+      },
+    )
     .get(
       '/v1/threads/:id/watch',
       {

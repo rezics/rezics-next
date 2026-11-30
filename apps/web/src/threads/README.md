@@ -329,6 +329,16 @@ guidance and never auto-submits. Decision: Send and Retry stay explicitly usable
 native permission. The [slow-mode contract](slow-mode.md) records units, eligibility display, private caller
 retirement, native refusal recovery and the remaining `boards({ id }).slowMode` producer binding.
 
+## Private discussion position
+
+A signed-in reader can save a currently readable post, resume from that point and clear the saved position.
+Content owns one point record per account and thread. An explicit save, including an intentional rewind, replaces
+the previous position in commit order. Reads and writes use current thread and post disclosure. If the anchor is
+withheld or removed, the reader can restart at the admitted thread opening. Reading or saving never changes
+notification state, watches, follows, public activity or Library progress. The record is private and follows
+account erasure. A single position read or update uses one account/thread key and bounded existing disclosure
+of the selected post and its ancestry.
+
 ## Thread watch
 
 A signed-in reader can watch one currently readable thread for preference-governed in-app activity. Watching grants no

@@ -13419,5 +13419,12 @@
   "zones_owner_unlisted": "일부 공개",
   "zones_owner_unnamed": "이름 없는 Zone",
   "zones_owner_views": "Zone 목록",
-  "zones_owner_working": "저장 중…"
+  "zones_owner_working": "저장 중…",
+  "thread_reading_position_clear": "읽은 위치 삭제",
+  "thread_reading_position_cleared": "읽은 위치를 삭제했습니다",
+  "thread_reading_position_restart": "처음부터 읽기",
+  "thread_reading_position_resume": "이어서 읽기",
+  "thread_reading_position_save": "읽은 위치 저장",
+  "thread_reading_position_saved": "읽은 위치를 저장했습니다",
+  "thread_reading_position_unavailable": "읽은 위치를 불러올 수 없습니다"
 }

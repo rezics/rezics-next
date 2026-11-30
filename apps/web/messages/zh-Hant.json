@@ -13473,5 +13473,12 @@
   "footprint_lookup_steam": "查詢 Steam 遊戲時長",
   "footprint_steam_unavailable": "Steam 暫未提供此帳號與遊戲的時長。",
   "footprint_usage": "使用足跡",
-  "footprint_filters": "篩選條件"
+  "footprint_filters": "篩選條件",
+  "thread_reading_position_clear": "清除閱讀位置",
+  "thread_reading_position_cleared": "已清除閱讀位置",
+  "thread_reading_position_restart": "從頭閱讀",
+  "thread_reading_position_resume": "繼續閱讀",
+  "thread_reading_position_save": "儲存閱讀位置",
+  "thread_reading_position_saved": "已儲存閱讀位置",
+  "thread_reading_position_unavailable": "暫時無法取得閱讀位置"
 }

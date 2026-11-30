@@ -163,6 +163,7 @@ function personal(...roles: AccountRole[]): EventClassification {
 export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.board.watch.changed.v1': personal('actor'),
   'com.rezics.content.watch.removed.v1': personal('actor'),
+  'com.rezics.content.thread.reading-position.changed.v1': personal('owner'),
   'com.rezics.access.account-display-name-changed.v1': personal('subject'),
   'com.rezics.access.account-handle-published.v1': personal('subject'),
   'com.rezics.access.account-tombstoned.v1': personal('subject', 'operator'),

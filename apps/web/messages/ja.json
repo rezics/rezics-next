@@ -13419,5 +13419,12 @@
   "zones_owner_unlisted": "限定公開",
   "zones_owner_unnamed": "名前のない Zone",
   "zones_owner_views": "Zone の一覧",
-  "zones_owner_working": "保存中…"
+  "zones_owner_working": "保存中…",
+  "thread_reading_position_clear": "読書位置を消去",
+  "thread_reading_position_cleared": "読書位置を消去しました",
+  "thread_reading_position_restart": "最初から読む",
+  "thread_reading_position_resume": "続きを読む",
+  "thread_reading_position_save": "読書位置を保存",
+  "thread_reading_position_saved": "読書位置を保存しました",
+  "thread_reading_position_unavailable": "読書位置を取得できません"
 }

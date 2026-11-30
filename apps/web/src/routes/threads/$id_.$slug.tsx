@@ -54,6 +54,11 @@ import {
 import { BoardContext } from '../../threads/thread-context';
 import { ThreadSubjects } from '../../threads/thread-subjects';
 import { ThreadReading, type ThreadReadingPage } from '../../threads/thread-reading';
+import {
+  DiscussionPositionEntry,
+  DiscussionPositionProvider,
+  SaveDiscussionPosition,
+} from '../../threads/thread-reading-position';
 import { threadPageOperation, threadPageViewerMatches } from '../../threads/thread-page-advice';
 import type { ThreadPageObservation } from '../../threads/thread-page';
 import { ClosedErrorPage } from '../../shell/closed';
@@ -258,6 +263,7 @@ export function ThreadReadingHeader({
             {watch}
           </div>
         ) : null}
+        <DiscussionPositionEntry thread={{ id: page.thread.id, title }} boardReturn={origin} />
       </div>
       <div data-slot="conversation-subject-context" className="min-w-0 space-y-3">
         <ThreadSubjects subjects={page.subjects} />
@@ -675,65 +681,80 @@ function ThreadPage() {
           <Button onClick={() => void refreshThreadPage(true).catch(() => {})}>{m.thread_post_refresh()}</Button>
         </div>
       ) : null}
-      <ThreadReading
-        key={id}
-        page={page}
-        readAuthority={readScope}
-        historyReadAuthority={historyReadAuthority}
-        preserveHistoryOnConnect={preserveHistoryOnConnect}
-        activityQueryKey={activeAdmission.queryKey}
-        readerSubject={subject}
-        Post={ThreadReadingPost}
-        signedOut={<SignInPrompt returnTo={returnTo} label={m.threads_sign_in_to_reply()} />}
-        personal={personal}
-        session={session}
-        pageCurrent={!currentPageUnavailable}
-        pageCallbackRevision={callbackRevision}
-        isPageCallbackCurrent={isCallbackCurrent}
-        returnTo={returnTo}
-        renderHeader={(title, visiblePage) => (
-          <ThreadReadingHeader
-            page={visiblePage}
-            title={title}
-            boardReturn={boardReturn}
-            boardReturnCurrent={!currentPageUnavailable}
-            watch={
-              <ThreadWatch
-                key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
-                threadId={visiblePage.thread.id}
-                session={session}
-                sessionKnown={session !== 'unknown'}
-                viewerId={subject ?? undefined}
-                sessionStamp={callbackRevision}
-                readAuthority={readScope}
-                admitted={
-                  binding.current &&
-                  !currentPageUnavailable &&
-                  (session !== 'signed-in' ||
-                    (!!caller && caller.personalSessionReady() && caller.isConnectedCurrent()))
-                }
-                {...(visiblePage.composed && threadPageViewerMatches(visiblePage.composed, subject)
-                  ? {
-                      observation: visiblePage.composed,
-                      ...(visiblePage.composed.currentness.watch === 'current' &&
-                      visiblePage.composed.watch.state === 'current'
-                        ? { initialWatching: visiblePage.composed.watch.watching }
-                        : {}),
-                    }
-                  : {})}
-                returnTo={returnTo}
-                isCurrent={isCallbackCurrent}
-                refreshAdvice={async () => {
-                  await refreshThreadPage();
-                }}
-              />
-            }
-          />
-        )}
-        onMutation={refreshThreadQueries}
-        onPageRefresh={refreshThreadPage}
-        onPostIdsChange={setPostIds}
-      />
+      <DiscussionPositionProvider
+        threadId={id}
+        viewerId={subject}
+        admitted={
+          binding.current &&
+          !currentPageUnavailable &&
+          session === 'signed-in' &&
+          !!caller &&
+          caller.personalSessionReady() &&
+          caller.isConnectedCurrent()
+        }
+        visitKey={callbackRevision}
+        isCurrent={isCallbackCurrent}
+      >
+        <ThreadReading
+          key={id}
+          page={page}
+          readAuthority={readScope}
+          historyReadAuthority={historyReadAuthority}
+          preserveHistoryOnConnect={preserveHistoryOnConnect}
+          activityQueryKey={activeAdmission.queryKey}
+          readerSubject={subject}
+          Post={ThreadReadingPost}
+          signedOut={<SignInPrompt returnTo={returnTo} label={m.threads_sign_in_to_reply()} />}
+          personal={personal}
+          session={session}
+          pageCurrent={!currentPageUnavailable}
+          pageCallbackRevision={callbackRevision}
+          isPageCallbackCurrent={isCallbackCurrent}
+          returnTo={returnTo}
+          renderHeader={(title, visiblePage) => (
+            <ThreadReadingHeader
+              page={visiblePage}
+              title={title}
+              boardReturn={boardReturn}
+              boardReturnCurrent={!currentPageUnavailable}
+              watch={
+                <ThreadWatch
+                  key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
+                  threadId={visiblePage.thread.id}
+                  session={session}
+                  sessionKnown={session !== 'unknown'}
+                  viewerId={subject ?? undefined}
+                  sessionStamp={callbackRevision}
+                  readAuthority={readScope}
+                  admitted={
+                    binding.current &&
+                    !currentPageUnavailable &&
+                    (session !== 'signed-in' ||
+                      (!!caller && caller.personalSessionReady() && caller.isConnectedCurrent()))
+                  }
+                  {...(visiblePage.composed && threadPageViewerMatches(visiblePage.composed, subject)
+                    ? {
+                        observation: visiblePage.composed,
+                        ...(visiblePage.composed.currentness.watch === 'current' &&
+                        visiblePage.composed.watch.state === 'current'
+                          ? { initialWatching: visiblePage.composed.watch.watching }
+                          : {}),
+                      }
+                    : {})}
+                  returnTo={returnTo}
+                  isCurrent={isCallbackCurrent}
+                  refreshAdvice={async () => {
+                    await refreshThreadPage();
+                  }}
+                />
+              }
+            />
+          )}
+          onMutation={refreshThreadQueries}
+          onPageRefresh={refreshThreadPage}
+          onPostIdsChange={setPostIds}
+        />
+      </DiscussionPositionProvider>
     </AuthoringDepartureProvider>
   );
 }
@@ -1332,7 +1353,9 @@ export function ThreadReadingPost({
               />
             )
           }
-        />
+        >
+          {editing ? null : <SaveDiscussionPosition postId={post.id} />}
+        </FeedActionBar>
       }
       context={
         <ReplyContext parentId={post.parentId} parents={replyParents} authors={authors} reader={replyParentReader} />

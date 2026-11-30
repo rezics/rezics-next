@@ -1,25 +1,20 @@
-import { afterAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fromPlainText } from '@rezics/document';
 import type { Locator, Page } from 'playwright';
 import { newId, routeOf } from '../../../../services/kernel/src/route/route.ts';
-import { startAuthStack } from './auth-stack.ts';
+import { threadLocation } from '../../src/threads/thread-href';
+import { prepareNativeAuthMessages, startAuthStack } from './auth-stack.ts';
+import { nativeTest } from './lifecycle.ts';
 import { createNativeDiscussionFixture } from './native-discussion-fixture.ts';
+import { createPublishAttachmentWorkBoard } from './publish-attachment-reply-fixture.ts';
 import { startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 
 const timeout = 900_000;
 let stack: NativeWebStack | undefined;
 let auth: Awaited<ReturnType<typeof startAuthStack>> | undefined;
-
-afterAll(async () => {
-  try {
-    await auth?.stop();
-  } finally {
-    await stack?.stop();
-  }
-}, 240_000);
 
 async function responseJson<T>(response: Response, status = 200): Promise<T> {
   const body = await response
@@ -106,8 +101,80 @@ function documentText(value: unknown): string {
   return text.join('');
 }
 
-test(
+nativeTest('a second signed-in browser resumes and clears the exact private discussion position', timeout, async () => {
+  await prepareNativeAuthMessages();
+  const positionStack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  const positionAuth = await startAuthStack(positionStack, { preparedMessages: true, useHeadlessShell: true });
+  const { boardId } = await createPublishAttachmentWorkBoard(positionStack);
+  const replyText = 'A reply to continue reading on another device';
+  const send = (path: string, value: object) =>
+    positionStack.kernel(
+      path,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': JSON.stringify(crypto.randomUUID()),
+        },
+        body: JSON.stringify({ licence: 'CC-BY-4.0', subjectIds: [], ...value }),
+      },
+      'alice',
+    );
+  const { thread } = await responseJson<{ thread: { id: string; title: string } }>(
+    await send('/v1/threads', {
+      boardId,
+      title: 'Resume a discussion',
+      body: fromPlainText('Opening a discussion'),
+      visibility: 'published',
+    }),
+    201,
+  );
+  const { post } = await responseJson<{ post: { id: string } }>(
+    await send(`/v1/threads/${thread.id}/posts`, { body: fromPlainText(replyText) }),
+    201,
+  );
+  const returnTo = threadLocation('en', thread);
+  const api = `/v1/threads/${thread.id}/reading-position`;
+  const firstSession = await positionAuth.signIn('alice', { returnTo });
+  const firstVisit = firstSession.context.pages().at(-1)!;
+  try {
+    await firstVisit.waitForURL((url) => url.pathname === returnTo);
+    const reply = firstVisit.locator(`#post-${post.id}`);
+    await reply.getByText(replyText, { exact: true }).waitFor();
+    await reply.getByRole('button', { name: 'Save reading position', exact: true }).click();
+    await firstVisit.getByRole('status').filter({ hasText: 'Reading position saved' }).waitFor();
+  } catch (cause) {
+    await positionStack.syncKernelRequests();
+    const requests = positionStack.kernelRequests().flatMap(({ method, url, responseStatus, authorization }) => {
+      const path = new URL(url, positionStack.web).pathname;
+      return path.startsWith(`/v1/threads/${thread.id}`)
+        ? [{ method, path, responseStatus, authenticated: !!authorization }]
+        : [];
+    });
+    throw new Error(
+      `Discussion position was not saved at ${new URL(firstVisit.url()).pathname}: ${JSON.stringify(requests.slice(-12))}`,
+      { cause },
+    );
+  }
+
+  const secondDevice = await positionAuth.newContext('alice');
+  try {
+    const secondSession = await positionAuth.signIn('alice', { context: secondDevice, returnTo });
+    const secondVisit = secondSession.context.pages().at(-1)!;
+    await secondVisit.getByRole('link', { name: 'Resume reading', exact: true }).click();
+    await secondVisit.waitForURL((url) => url.searchParams.get('post') === post.id);
+    await secondVisit.locator(`#post-${post.id}`).getByText(replyText, { exact: true }).waitFor();
+    await secondVisit.getByRole('button', { name: 'Clear reading position', exact: true }).click();
+    await secondVisit.getByRole('status').filter({ hasText: 'Reading position cleared' }).waitFor();
+    expect(await responseJson(await positionStack.kernel(api, undefined, 'alice'))).toEqual({ state: 'none' });
+  } finally {
+    await secondDevice.close();
+  }
+});
+
+nativeTest(
   'native public and protected discussion journeys use real sessions, bounded native pages, and current access',
+  timeout,
   async () => {
     const priorPrivacyContact = process.env.PRIVACY_CONTACT_URL;
     process.env.PRIVACY_CONTACT_URL = 'mailto:privacy@example.test';
@@ -614,5 +681,4 @@ test(
       `native-discussion-receipt: dev-revision=${developmentRevision} requests=${finalRequests.length} observed-failures=${personResponses.map(({ method, url, failure }) => `${method} ${url} -> ${failure!.status}`).join('; ')}`,
     );
   },
-  timeout,
 );

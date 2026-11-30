@@ -5476,6 +5476,20 @@ CREATE TABLE content.thread (
 
 
 --
+-- Name: thread_reading_position; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.thread_reading_position (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    CONSTRAINT thread_reading_position_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT thread_reading_position_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2)))
+);
+
+
+--
 -- Name: thread_watch; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -7017,6 +7031,14 @@ ALTER TABLE ONLY content.subject_thread
 
 ALTER TABLE ONLY content.thread
     ADD CONSTRAINT thread_pkey PRIMARY KEY (route, thread_id);
+
+
+--
+-- Name: thread_reading_position thread_reading_position_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.thread_reading_position
+    ADD CONSTRAINT thread_reading_position_pkey PRIMARY KEY (route, account_id, thread_id);
 
 
 --

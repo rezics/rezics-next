@@ -51,6 +51,7 @@ export function CONTENT_EVENTS() {
           { accountId: UUID, kind: Type.Union([Type.Literal('thread'), Type.Literal('board')]), watchId: UUID },
           { additionalProperties: false },
         ),
+        'com.rezics.content.thread.reading-position.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.own-drafts.repaired.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.board.slow-mode.changed.v1': Type.Object(

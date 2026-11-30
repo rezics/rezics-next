@@ -1,0 +1,224 @@
+import { QueryClientContext } from '@tanstack/react-query';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { postCommandSessionSource } from './post-command-lifetime';
+import { threadLocation } from './thread-href';
+import type { DiscussionPosition, PositionIntent, PositionResult } from './thread-reading-position-request';
+
+type State =
+  | { kind: 'ready'; position: DiscussionPosition; confirmed?: 'saved' | 'cleared' }
+  | { kind: 'loading' | 'denied' | 'unavailable' }
+  | { kind: 'uncertain'; intent: PositionIntent };
+type Controls = Readonly<{
+  state: State;
+  isCurrent(): boolean;
+  save(postId: string): void;
+  clear(): void;
+  retry(): void;
+}>;
+
+const PositionContext = createContext<Controls | null>(null);
+
+export function DiscussionPositionProvider({
+  threadId,
+  viewerId,
+  admitted,
+  visitKey,
+  isCurrent,
+  children,
+}: {
+  threadId: string;
+  viewerId: string | null | undefined;
+  admitted: boolean;
+  visitKey: string;
+  isCurrent(): boolean;
+  children: ReactNode;
+}) {
+  const queryClient = useContext(QueryClientContext);
+  const source = postCommandSessionSource(queryClient);
+  const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
+  const session = source.read();
+  const csrfToken = session?.csrfToken;
+  const ready = admitted && viewerId && session?.state === 'signed-in' && session.subject === viewerId && csrfToken;
+  const owner = useMemo(
+    () => (ready && viewerId && csrfToken ? { threadId, viewerId, csrfToken } : null),
+    [ready, threadId, viewerId, csrfToken, revision, visitKey, source],
+  );
+  const [observation, setObservation] = useState<{ owner: typeof owner; state: State }>();
+  const state: State = observation && observation.owner === owner ? observation.state : { kind: 'loading' };
+  const currentOwner = useRef(owner);
+  currentOwner.current = owner;
+  const current = useRef(isCurrent);
+  current.current = isCurrent;
+  const active = useRef<object | null>(null);
+  const mounted = useRef(false);
+
+  // Old callbacks may not dispatch with replaced credentials or restore retired results.
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      active.current = null;
+    };
+  }, [owner]);
+
+  useEffect(() => {
+    void load();
+  }, [owner]);
+
+  function usable() {
+    return mounted.current && owner === currentOwner.current && revision === source.snapshot() && current.current();
+  }
+
+  async function load(intent?: PositionIntent) {
+    if (!owner || active.current || !usable()) return;
+    const { threadId, viewerId, csrfToken } = owner;
+    const attempt = {};
+    active.current = attempt;
+    const setState = (state: State) => setObservation({ owner, state });
+    setState({ kind: 'loading' });
+    const stillCurrent = () => active.current === attempt && usable();
+
+    async function request(operation?: PositionIntent): Promise<PositionResult> {
+      try {
+        const { accessDiscussionPosition } = await import('./thread-reading-position-transport');
+        if (!stillCurrent()) return { kind: 'denied' };
+        return await accessDiscussionPosition({
+          data: { threadId, viewerId, ...(operation ? { intent: operation } : {}) },
+          headers: { 'X-CSRF-Token': csrfToken },
+        });
+      } catch {
+        return { kind: operation ? 'uncertain' : 'unavailable' };
+      }
+    }
+
+    try {
+      let result = await request(intent);
+      if (!stillCurrent()) return;
+      const confirmed = intent && result.kind === 'confirmed' ? (intent.postId ? 'saved' : 'cleared') : undefined;
+      if (confirmed) result = await request();
+      if (!stillCurrent()) return;
+      if (result.kind === 'ready') {
+        setState({ kind: 'ready', position: result.position, ...(confirmed ? { confirmed } : {}) });
+      } else if (result.kind === 'uncertain' && intent) {
+        setState({ kind: 'uncertain', intent });
+      } else {
+        setState({ kind: result.kind === 'denied' ? 'denied' : 'unavailable' });
+      }
+    } finally {
+      if (active.current === attempt) active.current = null;
+    }
+  }
+
+  function write(postId: string | null) {
+    if (state.kind !== 'ready') return;
+    void load({ postId, idempotencyKey: crypto.randomUUID() });
+  }
+
+  return (
+    <PositionContext.Provider
+      value={
+        owner
+          ? {
+              state,
+              isCurrent: usable,
+              save: write,
+              clear: () => write(null),
+              retry: () => void load(state.kind === 'uncertain' ? state.intent : undefined),
+            }
+          : null
+      }
+    >
+      {children}
+    </PositionContext.Provider>
+  );
+}
+
+export function SaveDiscussionPosition({ postId }: { postId: string }) {
+  const position = useContext(PositionContext);
+  if (!position || position.state.kind === 'denied') return null;
+  const saved =
+    position.state.kind === 'ready' &&
+    position.state.position.state === 'saved' &&
+    position.state.position.postId === postId;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      disabled={position.state.kind !== 'ready' || saved}
+      onClick={() => position.save(postId)}
+    >
+      {m.thread_reading_position_save()}
+    </Button>
+  );
+}
+
+export function DiscussionPositionEntry({
+  thread,
+  boardReturn,
+}: {
+  thread: { id: string; title: string | null };
+  boardReturn: string | undefined;
+}) {
+  const position = useContext(PositionContext);
+  if (!position || position.state.kind === 'denied') return null;
+  const state = position.state;
+  const saved = state.kind === 'ready' && state.position.state !== 'none' ? state.position : null;
+  const confirmed = state.kind === 'ready' ? state.confirmed : undefined;
+  const unsettled = state.kind === 'uncertain' || state.kind === 'unavailable';
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-slot="discussion-position">
+      {saved ? (
+        <>
+          <a
+            className="inline-flex rounded-sm px-2 py-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            href={threadLocation(
+              getLocale(),
+              thread,
+              undefined,
+              saved.state === 'saved' ? saved.postId : undefined,
+              undefined,
+              boardReturn,
+            )}
+            onClick={(event) => {
+              if (!position.isCurrent()) event.preventDefault();
+            }}
+          >
+            {saved.state === 'saved' ? m.thread_reading_position_resume() : m.thread_reading_position_restart()}
+          </a>
+          <Button type="button" variant="ghost" size="sm" onClick={position.clear}>
+            {m.thread_reading_position_clear()}
+          </Button>
+        </>
+      ) : null}
+      {unsettled ? (
+        <>
+          <span role="status" className="text-sm">
+            {m.thread_reading_position_unavailable()}
+          </span>
+          <Button type="button" variant="ghost" size="sm" onClick={position.retry}>
+            {state.kind === 'uncertain' ? m.thread_watch_retry_exact() : m.changes_retry()}
+          </Button>
+        </>
+      ) : null}
+      {confirmed ? (
+        <span role="status" className="text-sm">
+          {confirmed === 'saved' ? m.thread_reading_position_saved() : m.thread_reading_position_cleared()}
+        </span>
+      ) : null}
+    </div>
+  );
+}

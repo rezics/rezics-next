@@ -13473,5 +13473,12 @@
   "footprint_lookup_steam": "Look up Steam playtime",
   "footprint_steam_unavailable": "Steam did not provide playtime for this account and app.",
   "footprint_usage": "Usage footprints",
-  "footprint_filters": "Filters"
+  "footprint_filters": "Filters",
+  "thread_reading_position_clear": "Clear reading position",
+  "thread_reading_position_cleared": "Reading position cleared",
+  "thread_reading_position_restart": "Read from the beginning",
+  "thread_reading_position_resume": "Resume reading",
+  "thread_reading_position_save": "Save reading position",
+  "thread_reading_position_saved": "Reading position saved",
+  "thread_reading_position_unavailable": "Reading position unavailable"
 }

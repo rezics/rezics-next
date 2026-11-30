@@ -36,6 +36,11 @@ export const RECEIPT_OWNER_DISPOSITIONS = Object.freeze({
   // independent of their account-erasure owner registration; record source locks still apply.
   'content.board.watch': Object.freeze({ commandKindId: 8, minimizerVersion: 1, barrierCompletesResult: true }),
   'content.watch.remove': Object.freeze({ commandKindId: 9, minimizerVersion: 1, barrierCompletesResult: true }),
+  'content.thread.reading_position.set': Object.freeze({
+    commandKindId: 10,
+    minimizerVersion: 1,
+    barrierCompletesResult: true,
+  }),
 });
 export type PreferenceHistoryCode = 'more' | 'covered-pending';
 type Job = {
