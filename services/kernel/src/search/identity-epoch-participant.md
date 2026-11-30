@@ -93,6 +93,10 @@ winner, or elapsed time leaves the dispatch unresolved. The
 specifies the native replacement and retirement path for unresolved dispatches. The original UUID, token,
 checkpoint and last-visible state stay intact until authorized native reconciliation.
 
+If that visibility read fails, the relay can still settle independently retained bulk receipts that need
+no body readback. Those receipts must pass the current allocation, native custody and rank admission checks.
+The failed read supplies no proof or replay candidates, and the batch keeps its previous checkpoint.
+
 Native confirmed settlement retains the copy
 locator and visible native receipt; a later pre-dispatch cancellation preserves them. Copy minimization/reopening
 requires actual receiving custody and is deliberately unavailable here. Retained keys and closes are charged

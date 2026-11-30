@@ -2293,10 +2293,10 @@ export function createSearchWriterGuard(options: {
           expected.set(action.id, subjectRelayIntent({ ...action, version }));
         }
       }
-      let hasDirectReceipts = false;
+      const directReceipts: string[] = [];
       for (const row of dispatched) {
         if (row.relay_receipt !== null && !row.needs_rank_readback) {
-          hasDirectReceipts = true;
+          directReceipts.push(row.original_id);
           continue;
         }
         if (row.relay_intent === null) {
@@ -2312,15 +2312,29 @@ export function createSearchWriterGuard(options: {
         if (!unconfirmedDelete && !/^[1-9]\d{0,15}:[a-f0-9]{64}$/.test(row.relay_intent)) throw pending;
         expected.set(row.original_id, row.relay_intent);
       }
-      const { actions, missingIds, unconfirmedDeleteIds } = expected.size
-        ? await proveSubjectRelayDispatch(options.search, options.index, expected)
-        : { actions: new Map<string, IndexAction>(), missingIds: [], unconfirmedDeleteIds: [] };
+      let visibility: Awaited<ReturnType<typeof proveSubjectRelayDispatch>> | undefined;
+      let proofFailure: { error: unknown } | undefined;
+      if (expected.size) {
+        try {
+          visibility = await proveSubjectRelayDispatch(options.search, options.index, expected);
+        } catch (error) {
+          if (!directReceipts.length) throw error;
+          // All hits from the failed read are unusable, but independent bulk receipts still supply evidence.
+          proofFailure = { error };
+        }
+      }
       const proven = new Map<string, VisibleRelayAction>();
       for (const { relay_receipt, needs_rank_readback: _rankReadback, ...row } of dispatched) {
-        const action = actions.get(row.original_id);
+        const action = visibility?.actions.get(row.original_id);
         if (action) proven.set(row.original_id, { row, retained: relay_receipt, action });
       }
-      return { proven, missingIds, unconfirmedDeleteIds, hasDirectReceipts };
+      return {
+        proven,
+        missingIds: visibility?.missingIds ?? [],
+        unconfirmedDeleteIds: visibility?.unconfirmedDeleteIds ?? [],
+        directReceipts,
+        proofFailure,
+      };
     };
     const settleRelay = async (
       ownToken: string | null,
@@ -2328,12 +2342,13 @@ export function createSearchWriterGuard(options: {
       submitted: readonly IndexAction[] = [],
     ) => {
       const ownActions = new Map(submitted.map((action) => [action.id, action]));
-      const { proven, missingIds, unconfirmedDeleteIds, hasDirectReceipts } = ownToken
+      const { proven, missingIds, unconfirmedDeleteIds, directReceipts, proofFailure } = ownToken
         ? {
             proven: new Map<string, VisibleRelayAction>(),
             missingIds: [],
             unconfirmedDeleteIds: [],
-            hasDirectReceipts: false,
+            directReceipts: [],
+            proofFailure: undefined,
           }
         : await recoverVisibleActions(evidence);
       const pendingProof =
@@ -2345,7 +2360,8 @@ export function createSearchWriterGuard(options: {
               missingIds,
             )
           : null;
-      if (pendingProof && !proven.size && !hasDirectReceipts) throw pendingProof;
+      if (pendingProof && !proven.size && !directReceipts.length) throw pendingProof;
+      const settlementIds = proofFailure ? directReceipts : ids;
       // First prove the original allocation is still addressed by the retained write alias.
       await checkAllocation();
       const result = await runCommand(options.pool, commandOptions, async (tx, context) => {
@@ -2373,7 +2389,16 @@ export function createSearchWriterGuard(options: {
              AND (relay_receipt IS NOT NULL OR original_id=ANY($7::uuid[]))
              AND NOT (original_id=ANY($8::uuid[]))
            ORDER BY original_id FOR UPDATE`,
-          [partition, options.index, incarnation, completion.epoch, ids, ownToken, [...proven.keys()], missingIds],
+          [
+            partition,
+            options.index,
+            incarnation,
+            completion.epoch,
+            settlementIds,
+            ownToken,
+            [...proven.keys()],
+            missingIds,
+          ],
         );
         if (ownToken && rows.length !== ids.length) throw unavailable('Search relay lost its original bulk receipt');
         if (!rows.length) return noEffect(false);
@@ -2479,6 +2504,7 @@ export function createSearchWriterGuard(options: {
         return { value: true, events: changed() };
       });
       // Record exact effects before requesting a replay, but keep batch completion behind the unresolved IDs.
+      if (proofFailure) throw proofFailure.error;
       if (pendingProof) throw pendingProof;
       return result.value;
     };

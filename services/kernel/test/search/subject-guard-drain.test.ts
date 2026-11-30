@@ -2196,6 +2196,57 @@ test('an acknowledged mixed Subject bulk retains the successful original and rep
   expect(await checkpoint(t)).toBe(previous);
   expect(await visible()).toEqual(new Map([[applied, original.version]]));
 
+  const incompleteProofs: unknown[] = [];
+  const forbiddenRequests: string[] = [];
+  await expect(
+    recoverableSubjectRelay(t, {
+      ...f.search,
+      async request<T>(...args: Parameters<typeof f.search.request>) {
+        const [method, path, body, options] = args;
+        if (method === 'POST' && path === searchPath) {
+          incompleteProofs.push(body);
+          expect(options?.query?.allow_partial_search_results).toBe(false);
+          return {
+            status: 200,
+            body: {
+              timed_out: false,
+              _shards: { total: 2, successful: 1, skipped: 0, failed: 1 },
+              hits: {
+                hits: [
+                  { _index: t.index, _id: missing, _version: original.version, _source: original.missingLines[1] },
+                ],
+              },
+            } as T,
+          };
+        }
+        if (path.startsWith('/' + t.index + '/_doc/') || path === '/' + t.index + '/_mget') {
+          forbiddenRequests.push(path);
+          throw new Error('An incomplete Subject proof cannot authorize realtime replay');
+        }
+        return f.search.request<T>(...args);
+      },
+      async bulk() {
+        forbiddenRequests.push('/_bulk');
+        throw new Error('An incomplete Subject proof cannot authorize bulk');
+      },
+    }).run(t.partition),
+  ).rejects.toThrow('shard completion');
+  expect(incompleteProofs).toEqual([expect.objectContaining({ query: { ids: { values: [missing] } } })]);
+  expect(forbiddenRequests).toEqual([]);
+  const [confirmedAfterFailure, outstandingAfterFailure] = await readWriters();
+  expect(confirmedAfterFailure).toMatchObject({
+    original_id: applied,
+    dispatch_state: 'settled',
+    writer_token: null,
+    relay_receipt: null,
+    source_position: String(original.version),
+    visible_transaction_id: expect.any(String),
+  });
+  expect(confirmedAfterFailure!.visible_transaction_id).toBe(confirmedAfterFailure!.settled_transaction_id);
+  expect(outstandingAfterFailure).toEqual(dispatched[1]);
+  expect(await checkpoint(t)).toBe(previous);
+  expect(await visible()).toEqual(new Map([[applied, original.version]]));
+
   const proofs: unknown[] = [];
   const lookups: string[] = [];
   const replayed: string[][] = [];
@@ -2213,15 +2264,7 @@ test('an acknowledged mixed Subject bulk retains the successful original and rep
       if (!replayed.length) {
         expect(lines).toEqual(original.missingLines);
         const [confirmed, outstanding] = await readWriters();
-        expect(confirmed).toMatchObject({
-          original_id: applied,
-          dispatch_state: 'settled',
-          writer_token: null,
-          relay_receipt: null,
-          source_position: String(original.version),
-          visible_transaction_id: expect.any(String),
-        });
-        expect(confirmed!.visible_transaction_id).toBe(confirmed!.settled_transaction_id);
+        expect(confirmed).toEqual(confirmedAfterFailure);
         expect(outstanding).toEqual(dispatched[1]);
       } else {
         for (const row of await readWriters()) {
