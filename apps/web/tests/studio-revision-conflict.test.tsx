@@ -102,8 +102,10 @@ test('a concurrent save compares the same paragraph and Cancel keeps the live ed
         ),
       ).toBe(true);
     });
-    await waitFor(() =>
-      expect(controller.snapshot().selected?.body.doc.content?.[0]?.content?.[0]?.text).toBe(workingText),
+    await act(async () =>
+      waitFor(() =>
+        expect(controller.snapshot().selected?.body.doc.content?.[0]?.content?.[0]?.text).toBe(workingText),
+      ),
     );
     const working = controller.snapshot().selected!.body;
     expect(working.doc.content![0]!.attrs?.id).toBe('same-paragraph');
@@ -111,7 +113,7 @@ test('a concurrent save compares the same paragraph and Cancel keeps the live ed
 
     serverHead = server;
     await click(m.studio_workspace_save());
-    await waitFor(() => expect(controller.snapshot().selected?.conflicted).toBe(true));
+    await act(async () => waitFor(() => expect(controller.snapshot().selected?.conflicted).toBe(true)));
     expect(saveDraft.mock.calls[0]?.[0].expectedRevisionId).toBe(original.revision.exact.revisionId);
     expect(readCurrentDraft).not.toHaveBeenCalled();
 
@@ -146,8 +148,10 @@ test('a concurrent save compares the same paragraph and Cancel keeps the live ed
     expect(queryByRole(host, 'region', { name: labels.review })).toBeNull();
 
     await click(m.editor_undo());
-    await waitFor(() =>
-      expect(serializeDocument(controller.snapshot().selected!.body)).toBe(serializeDocument(initialBody)),
+    await act(async () =>
+      waitFor(() =>
+        expect(serializeDocument(controller.snapshot().selected!.body)).toBe(serializeDocument(initialBody)),
+      ),
     );
     expect(serverHead).toBe(server);
     expect(saveDraft).toHaveBeenCalledTimes(1);
