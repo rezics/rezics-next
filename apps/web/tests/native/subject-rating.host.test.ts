@@ -3,7 +3,7 @@ import type { Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { bundledWebFixtureTimeoutMs, startNativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('native Subject rating');
 let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
@@ -11,7 +11,7 @@ let auth: Awaited<ReturnType<typeof startAuthStack>>;
 const standardQuestion = '00000000-0000-7000-8000-000000000001';
 const globalPopulation = '00000000-0000-8000-8000-000000000000';
 
-nativeBeforeAll(lifecycle, 300_000, async () => {
+nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
   stack = await startNativeWebStack();
   auth = await startAuthStack(stack);
   const openedLibrary = await stack.kernel(
