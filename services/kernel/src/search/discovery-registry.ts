@@ -38,6 +38,9 @@ const UNAVAILABLE_OWNER_ADAPTERS: DiscoveryOwnerAdapterSlots = Object.freeze({
   space: Object.freeze({ readiness: 'unavailable' }),
 });
 
+// Native registrations share a domain array for every kind in each owner class.
+const nativeDomainGroups = new WeakMap<DiscoveryRegistry, readonly (readonly DiscoveryDomain[])[]>();
+
 function metadata(id: string, labels: Record<string, string>, icon: string) {
   if (
     !id ||
@@ -144,7 +147,7 @@ export function createDiscoveryRegistry(options: DiscoveryRegistryOptions): Disc
     if (!entry) throw new RangeError('Unregistered discovery kind');
     return entry;
   };
-  return Object.freeze({
+  const registry: DiscoveryRegistry & DiscoveryOwnerRegistry = Object.freeze({
     entries: Object.freeze([...byKind.values()]),
     omittedKinds: Object.freeze(
       (options.omittedKinds ?? []).map((kind) =>
@@ -191,6 +194,12 @@ export function createDiscoveryRegistry(options: DiscoveryRegistryOptions): Disc
           : { owner: 'content', kind: 'space', route, id: value.id };
     },
   });
+  nativeDomainGroups.set(registry, [
+    ACCOUNT_DOMAINS,
+    ...(types.length ? [SUBJECT_DOMAINS] : []),
+    ...Array.from(ownerByKind.values(), (entry) => entry.domains),
+  ]);
+  return registry;
 }
 
 /** The executable kind directory includes only owner adapters with a delivered current reader. */
@@ -223,17 +232,22 @@ export function discoveryFilterApplicability(
   selectedKinds?: readonly string[] | null,
 ): DiscoveryFilterApplicability {
   if (selectedKinds === null) return { type: 'unknown', statement: 'unknown' };
-  let kinds: readonly string[];
+  const groups = selectedKinds === undefined ? nativeDomainGroups.get(registry) : undefined;
+  let kinds: readonly string[] = [];
   try {
-    kinds = selectedKinds ?? discoveryKindDirectory(registry).map(({ kind }) => kind);
-    for (const kind of kinds) registeredDomains(registry, kind);
+    if (!groups) {
+      kinds = selectedKinds ?? discoveryKindDirectory(registry).map(({ kind }) => kind);
+      for (const kind of kinds) registeredDomains(registry, kind);
+    }
   } catch {
     return { type: 'unknown', statement: 'unknown' };
   }
   const coverage = (domain: 'type' | 'statement') => {
-    if (!kinds.length) return 'none' as const;
-    const matching = kinds.filter((kind) => registeredDomains(registry, kind).includes(domain)).length;
-    return matching === 0 ? 'none' : matching === kinds.length ? 'all' : 'partial';
+    const size = groups?.length ?? kinds.length;
+    const matching = groups
+      ? groups.filter((domains) => domains.includes(domain)).length
+      : kinds.filter((kind) => registeredDomains(registry, kind).includes(domain)).length;
+    return matching === 0 ? 'none' : matching === size ? 'all' : 'partial';
   };
   return { type: coverage('type'), statement: coverage('statement') };
 }
