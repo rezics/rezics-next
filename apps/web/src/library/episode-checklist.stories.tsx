@@ -187,7 +187,7 @@ export const LargeChecklistPagination: Story = {
     await expect(canvas.queryByText('Recorded episode 1', { exact: true })).toBeNull();
     for (let episode = 41; episode <= 241; episode += EPISODE_RETAINED_PAGE) {
       await next();
-      await canvas.findByText(`Recorded episode ${episode}`, { exact: true });
+      await canvas.findByText(new RegExp(`^Recorded episode ${episode}(?:$| ·)`));
     }
     await expect(await canvas.findByText('Recorded episode 243', { exact: true })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.library_progress_episodes_continue() })).toBeNull();
