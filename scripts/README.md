@@ -472,8 +472,9 @@ Snapshot retirement preserves the original unknown result and local SSH identity
 
 For a cancelled check whose command started but returned no native result, use
 `bun scripts/check-run-settlement.ts retire-interrupted-run-snapshot --decision <absolute-private-json> --transcript <absolute-private-file>`.
-The original executor must have exit 75, and the transcript must show command start on the recorded host
-before the exact frozen source notice. Provide its digest as `cancelledRunTranscriptSha256`.
+The original executor must have exit 75 or exit 130 with a recorded SIGINT and a verified absent original
+transport identity. The transcript must show command start on the recorded host before the exact frozen
+source notice. Provide its digest as `cancelledRunTranscriptSha256`.
 Both the original transport and the reconciliation transport must be verified reaped. The exact frozen
 commit must be in published history, with empty returns and no pending publication journal.
 The operation removes only frozen source and preserves the unknown original result.

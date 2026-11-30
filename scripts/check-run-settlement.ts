@@ -553,7 +553,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     (kind !== 'reviewed-working' && source.working !== undefined) ||
     (cancelledRunTranscriptSha256
       ? !(
-          (exitCode === REMOTE_TRANSPORT_FAILURE && kind === 'exact-history') ||
+          ((exitCode === REMOTE_TRANSPORT_FAILURE || exitCode === 130) && kind === 'exact-history') ||
           (exitCode === 143 && kind === 'reviewed-working')
         )
       : uploadTranscriptSha256
@@ -3253,19 +3253,20 @@ export async function retireHistoricalCheckRunSnapshot(
     if (prior && record.snapshotCustody === 'removed') return record;
     const cancellation = record.cancellation;
     const cleanup = record.physicalCleanup;
-    const reviewedWorking = decision.sourceCoverage.kind === 'reviewed-working';
     const cleanupMatches = cancelledRun
       ? cancellation.requested &&
         cancellation.signal !== null &&
         record.transportChild &&
         cleanup?.transportChildReaped &&
-        (!reviewedWorking ||
+        (decision.executor.exitCode === REMOTE_TRANSPORT_FAILURE ||
           (decision.executor.exitCode === 128 + cancellation.signal &&
             cleanup.transportIdentity === 'gone-or-replaced'))
       : !record.transportChild &&
         (upload
           ? !cancellation.requested && cancellation.signal === null
-          : cancellation.requested && cancellation.signal !== null && decision.executor.exitCode === 128 + cancellation.signal);
+          : cancellation.requested &&
+            cancellation.signal !== null &&
+            decision.executor.exitCode === 128 + cancellation.signal);
     if (
       record.phase !== 'unknown' ||
       record.snapshotCustody !== 'owned' ||

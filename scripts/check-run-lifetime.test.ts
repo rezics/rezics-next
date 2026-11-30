@@ -1613,6 +1613,7 @@ const historicalTransportScenarios = [
   'earlier replay',
   'base lookup',
   'interrupted run',
+  'interrupted SIGINT',
   'reviewed working',
   'slot take',
   'slot take with mismatched run',
@@ -1626,7 +1627,9 @@ test.each(historicalTransportScenarios)(
 async function testHistoricalUploadRetirement(step: (typeof historicalTransportScenarios)[number]) {
   const earlierReplay = step === 'earlier replay';
   const reviewedWorking = step === 'reviewed working';
-  const cancelledRun = step === 'interrupted run' || reviewedWorking;
+  const interruptedSigint = step === 'interrupted SIGINT';
+  const cancellationSignal = interruptedSigint ? 2 : 15;
+  const cancelledRun = step === 'interrupted run' || interruptedSigint || reviewedWorking;
   const slotTake = step === 'slot take' || step === 'slot take with mismatched run';
   const root = fixtureRoot();
   const { candidate, sourceRevision: base } = gitCandidate(root);
@@ -1655,7 +1658,7 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   git(candidate, ['add', 'unrelated.txt']);
   git(candidate, ['commit', '-m', 'unrelated published change']);
   const unrelated = git(candidate, ['rev-parse', 'HEAD']);
-  if (step === 'interrupted run' || slotTake)
+  if ((cancelledRun && !reviewedWorking) || slotTake)
     git(candidate, ['merge', '--no-ff', '-m', 'retain the exact frozen source', sourceRevision]);
   else git(candidate, ['cherry-pick', sourceRevision]);
   const commit = git(candidate, ['rev-parse', 'HEAD']);
@@ -1699,6 +1702,7 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     'base lookup': 'remote-check: connection to a failed during base lookup before a result',
     'earlier replay': watchdogFailure,
     'interrupted run': '',
+    'interrupted SIGINT': '',
     'reviewed working': '',
     'slot take': slotFailure,
     'slot take with mismatched run': slotFailure,
@@ -1725,7 +1729,7 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
       options,
       () => transportChild,
     );
-    await cancelCheckRunInvocation(invocationId, nonce, 15, options);
+    await cancelCheckRunInvocation(invocationId, nonce, cancellationSignal, options);
   }
   const before = await setCheckRunUnknown(invocationId, nonce, failure, options);
   const observed = reconcileCheckRunPhysicalCleanup(
@@ -1750,7 +1754,7 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
       threadId: randomUUID(),
       turnId: randomUUID(),
       itemId: `exec-${randomUUID()}`,
-      exitCode: reviewedWorking ? 143 : 75,
+      exitCode: interruptedSigint ? 130 : reviewedWorking ? 143 : 75,
     },
     sourceCoverage: reviewedWorking
       ? {
@@ -1792,9 +1796,12 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     const noStart = transcript.replace('remote-check: running on a\n', '');
     expect(retire({ ...decision, cancelledRunTranscriptSha256: digest(noStart) }, noStart).status).not.toBe(0);
   }
-  expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(
-    0,
-  );
+  if (step === 'interrupted run') {
+    expect(retire({ ...decision, executor: { ...decision.executor, exitCode: 130 } }).stderr).toContain(
+      'original artifact-free interruption and verified cleanup',
+    );
+  }
+  expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(0);
   if (step === 'base lookup' || slotTake) {
     const afterLaunch = `remote-check: running on a\n${transcript}`;
     expect(retire({ ...decision, uploadTranscriptSha256: digest(afterLaunch) }, afterLaunch).status).not.toBe(0);
@@ -1820,9 +1827,9 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
       'outside published dev history',
     );
     const wrongPaths = [{ commit: unrelated, paths: ['source.txt', addedFile] }];
-    expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, working: wrongPaths } }).stderr).toContain(
-      'published commit does not cover its reviewed working paths',
-    );
+    expect(
+      retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, working: wrongPaths } }).stderr,
+    ).toContain('published commit does not cover its reviewed working paths');
     const workingPath = join(frozen.workspace, 'source.txt');
     writeFileSync(workingPath, 'source changed after freeze\n');
     expect(retire(decision).stderr).toContain('reviewed working source or published dev changed during proof');
@@ -1846,7 +1853,7 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     native: null,
     final: null,
     physicalCleanup: cleaned.physicalCleanup,
-    cancellation: cancelledRun ? { requested: true, signal: 15 } : { requested: false, signal: null },
+    cancellation: cancelledRun ? { requested: true, signal: cancellationSignal } : { requested: false, signal: null },
     historicalSnapshotRetirement: decision,
   });
   expect(retire(decision).status).toBe(0);
