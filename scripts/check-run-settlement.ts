@@ -884,7 +884,7 @@ function validateStringList(value: unknown, label: string): string[] {
   return value.map((item) => boundedText(item, label));
 }
 
-function parseUniqueJson(raw: string): unknown {
+export function parseUniqueJson(raw: string): unknown {
   const source = raw;
   let index = 0;
   let nodes = 0;

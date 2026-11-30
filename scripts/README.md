@@ -442,7 +442,15 @@ Use `bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--
 
 Before Git worktree removal, `--apply` verifies the real repository `.temp/check-run-*` scratch directory, exact `workspace` child, shared Git repository identity, frozen revision and absence of pending Git publication journals. The recorded candidate must match when present or when the run had declared returns. The pass uses existing records and local Git state. A successful command with returned files stays held even after delivery, preserving its possible repair source. Every record, source digest, final result and existing failure detail remains durable after removal.
 
-For one verified `cancelled-before-command` snapshot with a staged or working overlay, select its page with `--limit 1` and supply `--published-replay-base <full-commit-id>`. This commit must be the last published replay of the frozen commit sequence, before publication of the overlay. Maintenance matches at most 16 single-parent commits by their complete raw path, mode and object records. The original common base must be an ancestor of the replay base. Up to 128 literal overlay paths must match the current `origin/dev` tree. Staged paths use exact Git tree entries. Working paths support deletions and regular files with exact Git modes and unfiltered bytes. The index and whole-source fingerprint must match the registered snapshot, and the proof refuses untracked source or hidden index entries.
+For one verified `cancelled-before-command` snapshot, select its page with `--limit 1` and supply
+`--published-replay-base <full-commit-id>`. This must be the last published replay of the frozen commit sequence,
+before publication of any overlay. Maintenance matches at most 16 single-parent commits by their complete raw path,
+mode and object records. For the eight Web message catalogues, modified regular files may carry independent JSON keys
+when every added, removed or changed key has the same old and new value. The original common base must be an ancestor
+of the replay base. Up to 128 literal overlay paths must match the current `origin/dev` tree. Staged paths use exact
+Git tree entries. Working paths support deletions and regular files with exact Git modes and unfiltered bytes. With no
+overlay, uncached index stat entries must match their original Git objects and modes. The index and whole-source
+fingerprint must match the registered snapshot, and the proof refuses untracked source or hidden index entries.
 
 For an older allocated cancellation with verified remote cleanup and no recorded local PID, the maintainer can retire the local source after independently reviewing the original executor's terminal command item and transcript. The transcript must tie the frozen path and digest to cancellation before command launch. The executor exit must match the original cancellation signal. Run `bun scripts/check-run-settlement.ts retire-cancelled-snapshot --decision <absolute-private-json>` under the existing invocation state directory or supply `--state-dir` explicitly. This operation accepts no native result or FD 3 message.
 

@@ -108,6 +108,7 @@ import {
   markCheckRunPreparedSnapshotCustody,
   markCheckRunFinalSettlementDelivery,
   markCheckRunNativeTerminal,
+  parseUniqueJson,
   persistCheckRunPreparedInvocation,
   readCheckRunPreparedDescriptor,
   readCheckRunPreparedDescriptorReference,
@@ -984,7 +985,72 @@ function singleParent(workspace: string, commit: string, environment?: NodeJS.Pr
   return gitObjectId.test(parent) ? parent : undefined;
 }
 
-function sameRawCommitDiff(
+const webLocaleCatalogue = /^apps\/web\/messages\/(?:de|en|es|fr|ja|ko|zh-Hans|zh-Hant)\.json$/;
+const localeBlobChange = /^:100644 100644 ([a-f0-9]+) ([a-f0-9]+) M$/;
+
+function readWebLocaleBlob(workspace: string, object: string): Map<string, string> | undefined {
+  if (!gitObjectId.test(object)) return undefined;
+  const blob = gitResult(workspace, ['cat-file', 'blob', object], sourceReplayGitEnv);
+  const decoded = blob.stdout.toString('utf8');
+  if (blob.exitCode !== 0 || !Buffer.from(decoded).equals(blob.stdout)) return undefined;
+  try {
+    const value = parseUniqueJson(decoded);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    const entries = Object.entries(value);
+    return entries.every((entry): entry is [string, string] => typeof entry[1] === 'string')
+      ? new Map(entries)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function webLocaleTransitions(workspace: string, header: string) {
+  const ids = localeBlobChange.exec(header);
+  if (!ids) return undefined;
+  const before = readWebLocaleBlob(workspace, ids[1]!);
+  const after = readWebLocaleBlob(workspace, ids[2]!);
+  if (!before || !after) return undefined;
+  const changes = new Map<string, [string | undefined, string | undefined]>();
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    const previous = before.get(key);
+    const next = after.get(key);
+    if (previous !== next) changes.set(key, [previous, next]);
+  }
+  return changes;
+}
+
+function sameWebLocaleCommitDiff(workspace: string, source: Buffer, replay: Buffer): boolean {
+  const fields = (raw: Buffer) => {
+    const decoded = raw.toString('utf8');
+    return decoded.endsWith('\0') && Buffer.from(decoded).equals(raw) ? decoded.slice(0, -1).split('\0') : [];
+  };
+  const original = fields(source);
+  const published = fields(replay);
+  if (original.length === 0 || original.length % 2 !== 0 || original.length !== published.length) return false;
+  for (let index = 0; index < original.length; index += 2) {
+    const path = original[index + 1]!;
+    if (path !== published[index + 1]) return false;
+    if (original[index] === published[index]) continue;
+    if (!webLocaleCatalogue.test(path)) return false;
+    const originalChanges = webLocaleTransitions(workspace, original[index]!);
+    const replayedChanges = webLocaleTransitions(workspace, published[index]!);
+    if (
+      !originalChanges ||
+      !replayedChanges ||
+      originalChanges.size === 0 ||
+      originalChanges.size !== replayedChanges.size
+    )
+      return false;
+    for (const [key, [old, next]] of originalChanges) {
+      const replayed = replayedChanges.get(key);
+      if (!replayed || old !== replayed[0] || next !== replayed[1]) return false;
+    }
+  }
+  return true;
+}
+
+function sameCommitDiff(
   workspace: string,
   sourceRange: [base: string, tip: string],
   replayRange: [base: string, tip: string],
@@ -1008,7 +1074,8 @@ function sameRawCommitDiff(
     source.exitCode === 0 &&
     replay.exitCode === 0 &&
     source.stdout.length > 0 &&
-    Buffer.compare(source.stdout, replay.stdout) === 0
+    (source.stdout.equals(replay.stdout) ||
+      (sourceReplay && sameWebLocaleCommitDiff(workspace, source.stdout, replay.stdout)))
   );
 }
 
@@ -1019,7 +1086,7 @@ function isExactPublishedCherryPick(workspace: string, original: string, coverin
     originalBase !== undefined &&
     coveringBase !== undefined &&
     gitResult(workspace, ['merge-base', '--is-ancestor', originalBase, published]).exitCode === 0 &&
-    sameRawCommitDiff(workspace, [originalBase, original], [coveringBase, covering])
+    sameCommitDiff(workspace, [originalBase, original], [coveringBase, covering])
   );
 }
 
@@ -1042,7 +1109,7 @@ function hasExactPublishedReplay(workspace: string, original: string, replay: st
     if (
       originalParent === undefined ||
       replayParent === undefined ||
-      !sameRawCommitDiff(workspace, [originalParent, original], [replayParent, replay], true)
+      !sameCommitDiff(workspace, [originalParent, original], [replayParent, replay], true)
     )
       return false;
     original = originalParent;
@@ -1138,12 +1205,48 @@ function hasPublishedWorkingPaths(workspace: string, published: string, paths: s
   });
 }
 
+function statCandidatesMatchIndex(workspace: string, paths: string[]): boolean {
+  const remaining = new Set(paths);
+  const files: { path: string; object: string }[] = [];
+  for (const entry of sourceReplayPaths(workspace, ['ls-files', '--stage', '-z'])) {
+    const tab = entry.indexOf('\t');
+    const path = entry.slice(tab + 1);
+    if (!remaining.delete(path)) continue;
+    const [mode, object, stage] = entry.slice(0, tab).split(' ');
+    if (stage !== '0' || !gitObjectId.test(object ?? '')) return false;
+    const absolute = resolve(workspace, path);
+    const stat = lstatSync(absolute, { throwIfNoEntry: false });
+    if (!stat || realpathSync(dirname(absolute)) !== dirname(absolute)) return false;
+    if (mode === '120000' && stat.isSymbolicLink()) {
+      const target = readlinkSync(absolute, { encoding: 'buffer' });
+      const algorithm = object!.length === 40 ? 'sha1' : 'sha256';
+      const hash = createHash(algorithm).update(`blob ${target.length}\0`).update(target).digest('hex');
+      if (hash !== object) return false;
+      continue;
+    }
+    const fileMode = (stat.mode & 0o100) === 0 ? '100644' : '100755';
+    if (!stat.isFile() || mode !== fileMode || /[\r\n]/.test(path) || path.startsWith('"')) return false;
+    files.push({ path, object: object! });
+  }
+  if (remaining.size > 0) return false;
+  if (files.length === 0) return true;
+  const hashed = Bun.spawnSync(['git', '-C', workspace, 'hash-object', '--no-filters', '--stdin-paths'], {
+    cwd: workspace,
+    env: { ...process.env, ...sourceReplayGitEnv },
+    stdin: Buffer.from(files.map((file) => `${file.path}\n`).join('')),
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: 30_000,
+  });
+  return hashed.exitCode === 0 && hashed.stdout.equals(Buffer.from(files.map((file) => `${file.object}\n`).join('')));
+}
+
 async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, replay: string): Promise<void> {
   const workspace = record.snapshot!.workspace;
   const { sourceRevision, indexTree, sourceSha256 } = record.binding;
   const dev = ['--no-replace-objects', 'rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
   const published = git(workspace, dev);
-  const working = frozenWorkingSourcePaths(workspace, indexTree);
+  const workingCandidates = frozenWorkingSourcePaths(workspace, indexTree);
   if (
     git(workspace, ['--no-replace-objects', 'rev-parse', '--verify', `${replay}^{commit}`]) !== replay ||
     gitResult(workspace, ['--no-replace-objects', 'merge-base', '--is-ancestor', replay, published]).exitCode !== 0 ||
@@ -1151,19 +1254,24 @@ async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, rep
   )
     throw new CheckRunUnavailable('check-run: published replay does not match the exact frozen commit sequence');
   const staged = changedSourcePaths(workspace, sourceRevision, indexTree);
-  const changes = new Set([...staged, ...working]).size;
-  if (changes === 0 || changes > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
-    throw new CheckRunUnavailable('check-run: frozen source path count is outside the published replay bound');
   if ((await inputFingerprint(workspace, workspaceFiles(workspace))) !== sourceSha256)
     throw new CheckRunUnavailable('check-run: frozen source identity or published dev changed during replay proof');
+  // A frozen index can have uncached stat data for every path. Only raw identity proves a clean overlay.
+  const working =
+    staged.length === 0 && workingCandidates.length > 0 && statCandidatesMatchIndex(workspace, workingCandidates)
+      ? []
+      : workingCandidates;
+  const changes = new Set([...staged, ...working]).size;
+  if (changes > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
+    throw new CheckRunUnavailable('check-run: frozen source path count is outside the published replay bound');
   if (!hasPublishedStagedPaths(workspace, indexTree, published, staged))
     throw new CheckRunUnavailable('check-run: staged source paths differ from the published dev tree');
   if (!hasPublishedWorkingPaths(workspace, published, working))
     throw new CheckRunUnavailable('check-run: working source paths differ from the published dev tree');
   const currentWorking = frozenWorkingSourcePaths(workspace, indexTree);
   if (
-    currentWorking.length !== working.length ||
-    currentWorking.some((path, index) => path !== working[index]) ||
+    currentWorking.length !== workingCandidates.length ||
+    currentWorking.some((path, index) => path !== workingCandidates[index]) ||
     git(workspace, dev) !== published
   )
     throw new CheckRunUnavailable('check-run: frozen source identity or published dev changed during replay proof');

@@ -1459,6 +1459,69 @@ test('maintenance releases cancelled checks only after exact published replay an
   });
 });
 
+test('maintenance verifies clean replay with exact Web locale transitions', async () => {
+  const root = fixtureRoot();
+  const { candidate } = gitCandidate(root);
+  const options = { stateDirectory: privateDirectory(root, 'state'), readIoPressure: () => 0 };
+  const localePath = 'apps/web/messages/en.json';
+  const writeCatalogue = (workspace: string, messages: Record<string, string>) =>
+    writeFileSync(join(workspace, localePath), `${JSON.stringify(messages)}\n`);
+  mkdirSync(join(candidate, 'apps/web/messages'), { recursive: true });
+  writeCatalogue(candidate, { changed: 'old', removed: 'retired', independent: 'old context' });
+  for (let index = 0; index < 129; index++)
+    writeFileSync(join(candidate, `stable-${index}.txt`), 'unchanged\n');
+  git(candidate, ['add', '--all']);
+  git(candidate, ['commit', '-m', 'register the catalogue and clean fixture files']);
+  const base = git(candidate, ['rev-parse', 'HEAD']);
+  writeCatalogue(candidate, { changed: 'new', added: 'added', independent: 'old context' });
+  writeFileSync(join(candidate, 'source.txt'), 'authored non-locale bytes\n');
+  git(candidate, ['commit', '-am', 'author the exact source and locale changes']);
+  const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
+  const frozen = await prepareCandidateSnapshot(candidate, sourceRevision);
+  git(frozen.workspace, ['read-tree', '--empty']);
+  git(frozen.workspace, ['read-tree', frozen.indexTree]);
+  expect(git(frozen.workspace, ['diff-files', '--name-only']).split('\n').length).toBeGreaterThan(128);
+
+  const published = join(root, 'published');
+  git(candidate, ['worktree', 'add', '-b', 'published', published, base]);
+  writeCatalogue(published, { changed: 'old', removed: 'retired', independent: 'published context' });
+  git(published, ['commit', '-am', 'publish the unrelated locale key']);
+  writeCatalogue(published, { changed: 'wrong', added: 'added', independent: 'published context' });
+  writeFileSync(join(published, 'source.txt'), 'authored non-locale bytes\n');
+  git(published, ['commit', '-am', 'attempt the replay with a wrong translation']);
+  const wrong = git(published, ['rev-parse', 'HEAD']);
+  git(published, ['update-ref', 'refs/remotes/origin/dev', wrong]);
+
+  const snapshot = { ...frozen, sourceSha256: frozen.sourceHash };
+  const { invocationId, nonce } = await registerCheckRunInvocation(
+    { ...binding(), sourceRevision, indexTree: frozen.indexTree, sourceSha256: frozen.sourceHash },
+    { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
+  );
+  const physical = { host: 'a', run: 'original-run-1' };
+  await markCheckRunQueued(invocationId, nonce, options);
+  await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
+  await cancelCheckRunInvocation(invocationId, nonce, 15, options);
+  const original = await setCheckRunUnknown(invocationId, nonce, 'original cancellation', {
+    ...options,
+    preCommandPhysical: physical,
+  });
+  const observed = reconcileCheckRunPhysicalCleanup(physical, original, precommandCleanup(), 'unknown');
+  if (observed.disposition !== 'physical-cleanup') throw new Error('expected the bound cleanup of the fixture');
+  await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
+
+  const report = (publishedReplayBase: string) => maintainCheckRunSnapshots({ ...options, limit: 1, publishedReplayBase });
+  expect((await report(wrong)).items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: 'check-run: published replay does not match the exact frozen commit sequence',
+  });
+  writeCatalogue(published, { changed: 'new', added: 'added', independent: 'published context' });
+  git(published, ['commit', '--amend', '-am', 'replay the exact locale transition']);
+  const replay = git(published, ['rev-parse', 'HEAD']);
+  git(published, ['update-ref', 'refs/remotes/origin/dev', replay]);
+  expect((await report(replay)).items[0]).toMatchObject({ disposition: 'ready', releaseKind: 'cancelled-before-command' });
+  expect(existsSync(snapshot.workspace)).toBe(true);
+});
+
 test.each(['exact-history', 'reviewed-staged'] as const)(
   'historical retirement applies only an exact independently reviewed cancellation (%s)',
   async (kind) => {
