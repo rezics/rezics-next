@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { browserPublicOrigin } from '../../../shell/origin';
 import { editionCitation, type EditionCitationInput } from './edition-citation';
+import { literaryGrain } from './model';
 import { literaryAddress } from './navigation';
 
 export function EditionCitationExport({
@@ -16,20 +17,34 @@ export function EditionCitationExport({
   context: SelectedContext | null | undefined;
   realm: string | undefined;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState<'copied' | 'copy-failed' | 'download-failed' | null>(null);
   const { subject, locale } = reading;
   if (context && context.id !== subject.context) return null;
   const citation = editionCitation(reading);
   if (!citation) return null;
+  const isEdition = literaryGrain(subject.type, reading.definitions) === 'edition';
+
+  const serializeCitation = () => {
+    const href = literaryAddress({ id: subject.id, label: routeLabel, locale, view: 'overview', context, realm });
+    const url = new URL(href, browserPublicOrigin());
+    url.hash = '';
+    return JSON.stringify([{ ...citation, URL: url.href }], null, 2);
+  };
+
+  const copy = async () => {
+    setStatus(null);
+    try {
+      await navigator.clipboard.writeText(serializeCitation());
+      setStatus('copied');
+    } catch {
+      setStatus('copy-failed');
+    }
+  };
 
   const download = () => {
-    setFailed(false);
+    setStatus(null);
     try {
-      const href = literaryAddress({ id: subject.id, label: routeLabel, locale, view: 'overview', context, realm });
-      const url = new URL(href, browserPublicOrigin());
-      url.hash = '';
-      const json = JSON.stringify([{ ...citation, URL: url.href }], null, 2);
-      const file = new Blob([json, '\n'], { type: 'application/json' });
+      const file = new Blob([serializeCitation(), '\n'], { type: 'application/json' });
       const link = document.createElement('a');
       const objectUrl = URL.createObjectURL(file);
       try {
@@ -42,21 +57,28 @@ export function EditionCitationExport({
         setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       }
     } catch {
-      setFailed(true);
+      setStatus('download-failed');
     }
   };
 
   const options = { locale: locale as never };
   return (
     <div className="space-y-1">
-      <Button type="button" size="sm" variant="outline" onClick={download}>
-        {m.literary_reader_citation_download({}, options)}
-      </Button>
-      {failed && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.literary_reader_citation_download_failed({}, options)}
-        </p>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {isEdition && (
+          <Button type="button" size="sm" variant="outline" onClick={copy}>
+            {m.literary_reader_citation_copy_zotero({}, options)}
+          </Button>
+        )}
+        <Button type="button" size="sm" variant="outline" onClick={download}>
+          {m.literary_reader_citation_download({}, options)}
+        </Button>
+      </div>
+      <div role="status" className="text-sm text-muted-foreground">
+        {status === 'copied' && m.literary_reader_citation_copied_zotero({}, options)}
+        {status === 'copy-failed' && m.literary_reader_citation_copy_failed({}, options)}
+        {status === 'download-failed' && m.literary_reader_citation_download_failed({}, options)}
+      </div>
     </div>
   );
 }
