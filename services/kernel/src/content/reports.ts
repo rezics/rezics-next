@@ -39,10 +39,12 @@ import subjectFacts from './read-report-subject.sql';
 import cataloguePage from './catalogue-report-page.sql';
 import catalogueKindPage from './report-catalogue-kind-page.sql';
 import insert from './insert-report.sql';
+import relatedCasesPage from './page-related-report-cases.sql';
 import page from './page-target-reports.sql';
 import boardPage from './board-report-page.sql';
 import { reportBoardPlacement } from './board-report-candidates.ts';
 import read from './read-report.sql';
+import readRelatedCase from './read-related-report-case.sql';
 import reporterHistoryCases from './reporter-history-cases.sql';
 import readReportBoard from './read-report-board.sql';
 import readReportPost from './read-report-post.sql';
@@ -63,6 +65,7 @@ export type ReportTarget =
   | Readonly<{ kind: 'realm'; id: string }>;
 type ReportScope = ReportTarget | Readonly<{ kind: 'catalogue'; id: string }>;
 export const CATALOGUE_REPORT_PAGE_LIMIT = 50;
+export const RELATED_REPORT_CASE_LIMIT = 10;
 // Four independently current inspections per candidate, each with Global and Subject snapshots, plus report fill.
 export const SUBJECT_REPORT_INSPECTIONS_PER_CANDIDATE = 4;
 export const CATALOGUE_REPORT_SNAPSHOT_CEILING =
@@ -92,6 +95,7 @@ export type ReportView = Readonly<{
   transactionId: string;
   reporterId: string | null;
 }>;
+export type RelatedReportCase = Pick<ReportView, 'id' | 'outcome' | 'createdAt' | 'resolvedAt'>;
 /** The reporter's submitted record, without moderator-only storage metadata. */
 export type ReporterReportView = Pick<
   ReportView,
@@ -843,6 +847,67 @@ async function moderationReportParentAllowed(
   return snapshot(dependencies, target.id, context.deadline, async (client) => !!check && (await check(client))).then(
     ({ value }) => value,
   );
+}
+
+/** Read the newest independent cases on the selected report's exact readable target. */
+export async function readRelatedReportCases(
+  dependencies: ReportDependencies,
+  reportId: ReportId,
+  context: ReportReadContext,
+): Promise<readonly RelatedReportCase[]> {
+  if (context.actor.kind !== 'account') return [];
+  const selected = await loadReport(dependencies, reportId, context, false);
+  if (!selected.value) return [];
+  const target: ReportTarget = { kind: selected.value.target_kind, id: selected.value.target_id };
+  const initial = await inspect(dependencies, target, context);
+  if (!initial.value || (await targetAvailability(dependencies, target, context)) !== 'available') return [];
+
+  const candidates = await snapshot(dependencies, target.id, context.deadline, async (client) => {
+    const parameters = {
+      route: route(target.id),
+      target_kind: target.kind,
+      target_id: target.id,
+      selected_report_id: reportId,
+      limit: RELATED_REPORT_CASE_LIMIT,
+    };
+    const { rows } = await client.query<{ report_route: number; report_id: ReportId; created_at: string }>(
+      relatedCasesPage.sql,
+      relatedCasesPage.params.map((name) => parameters[name as keyof typeof parameters]),
+    );
+    return rows;
+  });
+  if (candidates.anchor.epoch !== initial.anchor.epoch) return [];
+
+  const related: RelatedReportCase[] = [];
+  for (const candidate of candidates.value) {
+    if (routeOf(candidate.report_id) !== candidate.report_route) continue;
+    const result = await snapshot(dependencies, candidate.report_id, context.deadline, async (client) => {
+      const parameters = {
+        route: candidate.report_route,
+        report_id: candidate.report_id,
+        target_kind: target.kind,
+        target_id: target.id,
+        created_at: candidate.created_at,
+      };
+      const { rows } = await client.query<RelatedReportCase>(
+        readRelatedCase.sql,
+        readRelatedCase.params.map((name) => parameters[name as keyof typeof parameters]),
+      );
+      return rows[0] ?? null;
+    });
+    if (result.value) related.push(result.value);
+  }
+
+  const finalSelected = await loadReport(dependencies, reportId, context, false);
+  if (
+    !finalSelected.value ||
+    finalSelected.anchor.epoch !== selected.anchor.epoch ||
+    !sameReportReference(selected.value, finalSelected.value) ||
+    (await targetAvailability(dependencies, target, context)) !== 'available'
+  )
+    return [];
+  const final = await inspect(dependencies, target, context);
+  return final.value && final.anchor.epoch === candidates.anchor.epoch ? related : [];
 }
 
 export type ReportTargetInspection = Readonly<{
