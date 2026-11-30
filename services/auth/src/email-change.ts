@@ -400,8 +400,9 @@ export function createEmailChangeStore(database: Pool, issuerSecret: string) {
         )
           return null;
 
+        const confirmed = input.purpose === 'current' ? row.currentConfirmed : row.newConfirmed;
         const expected = input.purpose === 'current' ? row.currentTokenHash : row.newTokenHash;
-        if (!expected || !timingSafeEqual(hash(input.token), expected)) return null;
+        if (confirmed || !expected || !timingSafeEqual(hash(input.token), expected)) return null;
         const column = input.purpose === 'current' ? 'current_confirmed' : 'new_confirmed';
         const updated = (
           await active.query<AttemptRow>(

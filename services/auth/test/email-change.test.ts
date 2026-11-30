@@ -380,6 +380,14 @@ test('verified email cutover binds the reviewed cookie and both mailboxes, then 
     proof: newChallenge.token,
   });
   expect([confirmedNew.status, await confirmedNew.json()]).toEqual([200, { ...pending, new_confirmed: true }]);
+  const reused = await change('prove', accountId, reviewed, {
+    ...operation,
+    purpose: 'new',
+    proof: newChallenge.token,
+  });
+  expect([reused.status, await reused.json()]).toEqual([400, { error: 'authentication_denied' }]);
+  const afterReuse = await change('status', accountId, reviewed);
+  expect([afterReuse.status, await afterReuse.json()]).toEqual([200, { ...pending, new_confirmed: true }]);
   expect((await change('apply', accountId, reviewed, operation)).status).toBe(409);
   expect(admissions.size).toBe(0);
   expect(subject.authnEpoch).toBe(previousEpoch);
