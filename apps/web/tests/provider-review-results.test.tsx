@@ -41,7 +41,8 @@ test('Provider results show only attempts that still need attention without chan
   let root: import('react-dom/client').Root | undefined;
   try {
     const { createRoot } = await import('react-dom/client');
-    const { userEvent, waitFor, within } = await import('storybook/test');
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const { waitFor, within } = await import('@testing-library/dom');
     const { ProviderReviewActions } = await import('../src/features/import-review/provider-review-actions-view');
     const { providerReviewFixture } = await import('../src/kernel/fake/provider-review-actions');
     const { m } = await import('../src/paraglide/messages.js');
