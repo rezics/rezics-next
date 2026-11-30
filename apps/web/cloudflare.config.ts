@@ -22,6 +22,7 @@ export default {
     // Declaring the class with SQLite storage provisions its initial migration.
     exports: { SessionStore: { type: 'durable-object', storage: 'sqlite' } },
     env: {
+      ASSETS: { type: 'assets' },
       SESSIONS: { type: 'durable-object', worker: 'rezics-web', exportName: 'SessionStore' },
       AUTH_ISSUER: fixtureBinding(process.env.AUTH_ISSUER ?? ''),
       ...(process.env.AUTH_TEST_LOOPBACK_ORIGIN

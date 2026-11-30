@@ -53,12 +53,12 @@ afterEach(() => {
   selection = undefined;
 });
 
-test('the genuine current public cover keeps its largest variant, dimensions and localized alternative', () => {
+test('the book link uses the composed landscape preview; the current cover stays preloaded for the page', () => {
   const page = pageWithCover(cover);
   const result = head(page);
-  expect(tag(result, 'og:image')).toBe(`${origin}/media/current-public-cover/webp-1200`);
+  expect(tag(result, 'og:image')).toBe(`${origin}/en/cards/${id}.png`);
   expect(tag(result, 'og:image:width')).toBe('1200');
-  expect(tag(result, 'og:image:height')).toBe('1800');
+  expect(tag(result, 'og:image:height')).toBe('630');
   expect(tag(result, 'og:image:alt')).toBe(subjectBody(page)!.subject.labels.en);
   expect(result.links.find((link) => link.rel === 'preload')?.imagesrcset).toContain('webp-1200');
 });

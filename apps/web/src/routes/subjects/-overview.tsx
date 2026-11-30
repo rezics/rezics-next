@@ -30,6 +30,9 @@ import {
 import { SubjectLibrarySlot } from '../../library/subject-slot-view';
 import { ClassificationAssessmentProviders } from '../../features/pages/subject-classification-assessment-view';
 import { useClassificationAssessmentVisit } from '../../features/pages/subject-classification-assessment-live';
+import { BookShareDialog } from '../../media/book-share-dialog';
+import { shareCardPath } from '../../media/share-card';
+import { pageHeadContext } from '../../shell/head-context';
 import { useSession } from '../../session/query';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -113,6 +116,7 @@ export function SubjectOverview({
   const returnTo = contextHref(currentHref.split(/[?#]/, 1)[0]!, realm);
   const router = useRouter();
   const nonce = router.options.ssr?.nonce;
+  const share = data.shareCard?.kind === 'ready' ? data.shareCard.page : undefined;
   const assessment = useClassificationAssessmentVisit({
     identity: null,
     locale,
@@ -267,6 +271,14 @@ export function SubjectOverview({
                       }
                       {...(library && undoKey ? { data: { ...library, labelUndoKey: undoKey } } : {})}
                     />
+                    {share?.book && (
+                      <BookShareDialog
+                        key={`${share.id}/${share.locale}`}
+                        href={new URL(share.book.href, pageHeadContext(share.book.href).origin).href}
+                        poster={shareCardPath(share, 'poster')}
+                        title={share.title}
+                      />
+                    )}
                   </SubjectHeaderActions>
                 )}
               />

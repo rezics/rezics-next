@@ -16,6 +16,7 @@ import { bundledWebStartupPlugin, catalogueWebOutputEnv, releaseWebOutput } from
 import { ensureMessagesReady } from './scripts/messages-ready.ts';
 import { messageImports } from './scripts/message-imports.ts';
 import { generatedMessageSourceMaps } from './scripts/generated-message-source-maps.ts';
+import { shareCardFontAssets } from './scripts/share-card-font-assets.ts';
 import {
   appMessagePlugin,
   catalogueLocaleModules,
@@ -610,6 +611,7 @@ export default defineConfig((context) => {
       ...(testRuntime || compactMessages ? [] : [appMessagePlugin(appRoot, paraglide)]),
       compactMessages ? catalogueParaglideImports(appRoot) : messageImports(appRoot),
       generatedMessageSourceMaps(appRoot, compactMessages ? catalogueParaglideRuntime : undefined),
+      shareCardFontAssets(),
       // The generated client route tree references every route. Split loaders and page components so their feature
       // graphs load with the visited route instead of blocking the root shell.
       tanstackStart({

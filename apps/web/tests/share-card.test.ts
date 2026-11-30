@@ -8,6 +8,7 @@ import { projectShareCardPage, readShareCardPage } from '../src/media/share-card
 import { createShareCardRenderer } from '../src/media/share-card-renderer';
 import {
   shareCardResponse,
+  shareCardPath,
   shareCardTarget,
   shareCardTitle,
   shareCardTitleLimit,
@@ -31,19 +32,39 @@ function pageFixture(title?: string): SubjectPageData {
   return page;
 }
 
-async function renderer() {
+let preparedRenderer: ReturnType<typeof prepareRenderer> | undefined;
+
+function renderer() {
+  return (preparedRenderer ??= prepareRenderer());
+}
+
+async function prepareRenderer() {
   const [layout, raster, data] = await Promise.all([
-    Bun.file(import.meta.resolve('satori/layout.wasm'))
+    Bun.file(new URL(import.meta.resolve('satori/yoga.wasm')))
       .arrayBuffer()
       .then(WebAssembly.compile),
-    Bun.file(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm'))
+    Bun.file(new URL(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm')))
       .arrayBuffer()
       .then(WebAssembly.compile),
     Bun.file(
-      import.meta.resolve('@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff'),
+      new URL(import.meta.resolve('@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff')),
     ).arrayBuffer(),
   ]);
-  return createShareCardRenderer({ layout, raster, fonts: () => [{ name: 'Share Serif', data, weight: 600 }] });
+  const render = createShareCardRenderer({ layout, raster });
+  return (
+    page: Parameters<typeof render>[0],
+    format: Parameters<typeof render>[1]['format'],
+    canonical?: string,
+    han?: ArrayBuffer,
+  ) =>
+    render(page, {
+      format,
+      canonical,
+      fonts: [
+        { name: 'Share Serif', data, weight: 600 },
+        ...(han ? [{ name: 'Share Serif SC', data: han, weight: 600 as const }] : []),
+      ],
+    });
 }
 
 test('current anonymous-readable page data produces a bounded typographic PNG placeholder while missing or withdrawn targets never leak text', async () => {
@@ -68,9 +89,9 @@ test('current anonymous-readable page data produces a bounded typographic PNG pl
   const raster = await renderer();
   const source = {
     read: (current: ShareCardTarget) => readShareCardPage(client, current),
-    render: async (current: Parameters<typeof raster>[0]) => {
+    render: async (current: Parameters<typeof raster>[0], format: Parameters<typeof raster>[1]) => {
       renders++;
-      return raster(current);
+      return raster(current, format);
     },
   };
   const first = await shareCardResponse(
@@ -125,6 +146,54 @@ test('concealed embedded reads, missing projections and redirects never manufact
   });
 });
 
+test('a current public book produces a portrait PNG; HEAD, non-books and withdrawal skip rendering', async () => {
+  const projected = projectShareCardPage({ kind: 'page', page: pageFixture('Public book') }, target);
+  if (projected.kind !== 'ready' || !projected.page.book) throw new Error('Expected a ready book');
+  expect(projected.page.book.href).toBe(`/en/subjects/${id}/public-book`);
+  const address = new URL(shareCardPath(target, 'poster'), url).href;
+  let current: ShareCardProjection = projected;
+  let renders = 0;
+  const raster = await renderer();
+  const source = {
+    read: async () => current,
+    render: async (page: typeof projected.page, format: 'link' | 'poster') => {
+      renders++;
+      expect(format).toBe('poster');
+      return raster(page, format, new URL(page.book!.href, url).href);
+    },
+  };
+  const head = await shareCardResponse(new Request(address, { method: 'HEAD' }), source);
+  expect(head.status).toBe(200);
+  expect(head.body).toBeNull();
+  const poster = await shareCardResponse(new Request(`${address}?text=PRIVATE&cover=foreign`), source);
+  expect(poster.status).toBe(200);
+  expect(poster.headers.get('x-robots-tag')).toBe('noindex');
+  const image = new DataView(await poster.arrayBuffer());
+  expect([image.getUint32(16), image.getUint32(20)]).toEqual([1080, 1350]);
+  const { book: _book, ...otherTitle } = projected.page;
+  current = { kind: 'ready', page: otherTitle };
+  expect((await shareCardResponse(new Request(address), source)).status).toBe(404);
+  current = { kind: 'missing' };
+  expect((await shareCardResponse(new Request(address, { headers: { 'if-none-match': '*' } }), source)).status).toBe(
+    404,
+  );
+  expect(renders).toBe(1);
+});
+
+test('mixed-script cards use distinct Han glyphs when the Latin face has no matching characters', async () => {
+  const han = await Bun.file(
+    new URL(import.meta.resolve('@fontsource/noto-serif-sc/files/noto-serif-sc-chinese-simplified-400-normal.woff')),
+  ).arrayBuffer();
+  const raster = await renderer();
+  const images = [];
+  for (const title of ['书籍 · Atlas', '海报 · Atlas']) {
+    const page = projectShareCardPage({ kind: 'page', page: pageFixture(title) }, { ...target, locale: 'zh-Hans' });
+    if (page.kind !== 'ready') throw new Error('Expected a current book');
+    images.push(await raster(page.page, 'link', undefined, han));
+  }
+  expect(images[0]).not.toEqual(images[1]);
+});
+
 test('unready or failed source and renderer return genuine no-store 503 without old text', async () => {
   const ready = projectShareCardPage({ kind: 'page', page: pageFixture() }, target);
   for (const read of [
@@ -152,7 +221,8 @@ test('unready or failed source and renderer return genuine no-store 503 without 
 });
 
 test('identity, locale, bounded Unicode text and methods have fixed public inputs', async () => {
-  expect(shareCardTarget(new Request(url))).toEqual(target);
+  expect(shareCardTarget(new Request(url))).toEqual({ ...target, format: 'link' });
+  expect(shareCardTarget(new Request(url.replace('.png', '.poster.png')))).toEqual({ ...target, format: 'poster' });
   expect(shareCardTarget(new Request(url.replace('/en/', '/xx/')))).toBeUndefined();
   expect(shareCardTarget(new Request(url.replace(id, 'a-title')))).toBeUndefined();
   const title = shareCardTitle('漢😀'.repeat(1000));
@@ -172,7 +242,7 @@ test('identity, locale, bounded Unicode text and methods have fixed public input
   expect(reads).toBe(0);
 });
 
-test('optional head integration retains genuine covers and only selects a generated placeholder for a ready anonymous page', () => {
+test('only a ready projection selects book compositions or other public cover variants', () => {
   const projection = projectShareCardPage({ kind: 'page', page: pageFixture() }, target);
   if (projection.kind !== 'ready') throw new Error('Expected current anonymous page projection');
   const { cover: _cover, ...withoutCover } = projection.page;
@@ -195,7 +265,9 @@ test('optional head integration retains genuine covers and only selects a genera
     focalPoint: null,
     credit: null,
   };
-  expect(shareCardImage({ ...projection, page: { ...projection.page, cover } }).url).toContain('/media/');
+  expect(shareCardImage({ ...projection, page: { ...projection.page, cover } }).url).toBe(`/en/cards/${id}.png`);
+  const { book: _book, ...otherPage } = projection.page;
+  expect(shareCardImage({ kind: 'ready', page: { ...otherPage, cover } }).url).toContain('/media/');
   expect(
     shareCardImage({ ...projection, page: { ...projection.page, cover: { ...cover, withheld: 'suitability' } } }).url,
   ).toBe(`/en/cards/${id}.png`);
