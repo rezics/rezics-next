@@ -3,6 +3,7 @@ import { appendDiscoveryStart } from './discovery.ts';
 import readDiscoveryBoard from './discovery-board.sql';
 import { createHash, createHmac } from 'node:crypto';
 import canonicalize from 'canonicalize';
+import { documentPhotoAlts, parseStoredDocument } from '@rezics/document';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import {
@@ -49,6 +50,7 @@ import {
 } from './media-parent.ts';
 import type {
   ContentCommandValue,
+  PostBlockRevisionInput,
   PostInput,
   RequestContext,
   RevisionInput,
@@ -58,6 +60,7 @@ import type {
 import readBoard from './read-board.sql';
 import readThread from './read-thread.sql';
 import readPost from './read-post.sql';
+import readRevision from './read-revision.sql';
 import insertThread from './create-thread.sql';
 import insertPost from './create-post.sql';
 import insertRevision from './create-revision.sql';
@@ -1134,14 +1137,66 @@ export async function createPost(
   }
 }
 
+/** The ordinary Post command already admits the owning draft and its container.
+ * Resolve all three exact bodies in that command's serializable snapshot. */
+async function reapplySelectedBlock(
+  tx: CommandTransaction,
+  input: PostBlockRevisionInput,
+  headRevisionId: string,
+  mediaIds: readonly string[],
+) {
+  const { threadId, itemId } = input;
+  const { baseRevisionId, sourceRevisionId, blockId } = input.block;
+  const r = route(threadId);
+  async function readBody(revisionId: string) {
+    if (routeOf(revisionId) !== r) throw new ContentNotFoundError();
+    const [row] = await readRevision.run(tx, {
+      route: r,
+      thread_id: threadId,
+      post_id: itemId,
+      revision_id: revisionId,
+    });
+    if (row?.availability !== 'available' || !row.body || row.revision_restriction !== null)
+      throw new ContentNotFoundError();
+    const body = parseStoredDocument(row.body.toString('utf8'));
+    if (!body) throw new ContentNotFoundError();
+    return body;
+  }
+
+  const base = await readBody(baseRevisionId);
+  const source = baseRevisionId === sourceRevisionId ? base : await readBody(sourceRevisionId);
+  const current =
+    headRevisionId === baseRevisionId
+      ? base
+      : headRevisionId === sourceRevisionId
+        ? source
+        : await readBody(headRevisionId);
+  const original = base.doc.content?.find((block) => block.attrs?.id === blockId);
+  const replacement = source.doc.content?.find((block) => block.attrs?.id === blockId);
+  const currentBlocks = current.doc.content ?? [];
+  const index = currentBlocks.findIndex((block) => block.attrs?.id === blockId);
+  if (!original || !replacement || index < 0) throw new RevisionPreconditionError();
+  const expected = canonicalize(original);
+  if (canonicalize(currentBlocks[index]) !== expected || canonicalize(replacement) === expected)
+    throw new RevisionPreconditionError();
+  // A body-only revision cannot bring back an attachment absent from the current draft.
+  for (const mediaId of documentPhotoAlts(replacement, true).keys())
+    if (!mediaIds.includes(mediaId)) throw new MediaUnavailableError();
+
+  const content = currentBlocks.slice();
+  content[index] = replacement;
+  return { ...current, doc: { ...current.doc, content } };
+}
+
 export async function revisePost(
   dependencies: ContentCommandDependencies,
   actor: Actor,
-  input: RevisionInput,
+  input: RevisionInput | PostBlockRevisionInput,
   context: RequestContext,
 ): Promise<CommandOutcome<ContentCommandValue>> {
   const author = account(actor);
-  const body = request({ ...input, expectedRevisionId: input.expectedRevisionId ?? null });
+  const body = request('block' in input ? input : { ...input, expectedRevisionId: input.expectedRevisionId ?? null });
+  const revision: Omit<RevisionInput, 'threadId' | 'itemId' | 'body'> = 'block' in body ? {} : body;
   const r = route(body.threadId);
   const value = { threadId: body.threadId, itemId: body.itemId, revisionId: newId(r) };
   const commandOptions = options(dependencies, actor, r, REVISE_POST, body, context);
@@ -1166,7 +1221,7 @@ export async function revisePost(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
-    const citations = proposedReviewCitations(body);
+    const citations = proposedReviewCitations(revision);
     await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
       container.slow.assertAllowed(command.time);
@@ -1176,33 +1231,35 @@ export async function revisePost(
       // A fresh key cannot revise an erased post or any erased ancestor. Replay
       // never enters this body. updateHead also refuses to advance an erased head.
       if (container.current.posts.some((row) => erasedRow(row))) throw new ContentNotFoundError();
-      if (body.visibility !== undefined && body.visibility !== 'published' && body.visibility !== 'draft')
+      if ('block' in body && previous.visibility !== 'draft') throw new RevisionPreconditionError();
+      if (revision.visibility !== undefined && revision.visibility !== 'published' && revision.visibility !== 'draft')
         throw new InvalidDocumentError();
-      const visibility = body.visibility ?? previous.visibility;
+      const visibility = revision.visibility ?? previous.visibility;
       if (visibility !== previous.visibility && !(previous.visibility === 'draft' && visibility === 'published'))
         throw new InvalidDocumentError('Only draft-to-published visibility changes are allowed');
       const firstPublication = previous.visibility === 'draft' && visibility === 'published';
-      if (body.expectedRevisionId !== null && body.expectedRevisionId !== previous.head_revision_id)
+      const expectedRevisionId = revision.expectedRevisionId ?? null;
+      if (expectedRevisionId !== null && expectedRevisionId !== previous.head_revision_id)
         throw new RevisionPreconditionError();
-      if (body.boardId !== undefined && body.boardId !== container.current.thread.board_id)
+      if (revision.boardId !== undefined && revision.boardId !== container.current.thread.board_id)
         throw new InvalidDocumentError('Board mismatch');
-      const mediaIds = mediaReferences(body.mediaIds === undefined ? previous.media_ids : body.mediaIds, r);
+      const mediaIds = mediaReferences(revision.mediaIds === undefined ? previous.media_ids : revision.mediaIds, r);
       const isFirstPost = value.itemId === container.current.thread.first_post_id;
       if (
-        body.title !== undefined &&
+        revision.title !== undefined &&
         (container.current.thread.kind !== 'review' ||
           !isFirstPost ||
-          typeof body.title !== 'string' ||
-          body.title.trim().length === 0 ||
-          [...body.title].length > 1024)
+          typeof revision.title !== 'string' ||
+          revision.title.trim().length === 0 ||
+          [...revision.title].length > 1024)
       )
         throw new InvalidDocumentError('Only a review opening revision may change its title');
       if (
-        (body.voteCitation !== undefined || body.voteCitations !== undefined) &&
+        (revision.voteCitation !== undefined || revision.voteCitations !== undefined) &&
         (container.current.thread.kind !== 'review' || !isFirstPost)
       )
         throw new InvalidDocumentError();
-      const revisedSubjectIdsInput = body.subjectIds === undefined ? previous.subject_ids : body.subjectIds;
+      const revisedSubjectIdsInput = revision.subjectIds === undefined ? previous.subject_ids : revision.subjectIds;
       if (
         container.current.thread.kind === 'review' &&
         isFirstPost &&
@@ -1212,7 +1269,7 @@ export async function revisePost(
         throw new InvalidDocumentError('A review must retain exactly its target subject');
       const previousCitations = previous.vote_citation as StoredReviewCitations;
       let currentCitation = previousCitations;
-      if (body.voteCitation !== undefined || body.voteCitations !== undefined) {
+      if (revision.voteCitation !== undefined || revision.voteCitations !== undefined) {
         if (previous.author_account_id !== author.accountId)
           throw new InvalidDocumentError('Only the author can select review ratings');
         currentCitation = await currentReviewCitations(
@@ -1223,11 +1280,17 @@ export async function revisePost(
           Array.isArray(previousCitations) ? previousCitations : previousCitations ? [previousCitations] : [],
         );
       }
+      const revisedBody =
+        'block' in body ? await reapplySelectedBlock(tx, body, previous.head_revision_id, mediaIds) : body.body;
       const revisedSubjectIds = await appendRevision(
         tx,
         value,
-        document(body.body, body.licence === undefined ? previous.licence : body.licence, revisedSubjectIdsInput),
-        body.boardId === undefined ? previous.board_id : body.boardId,
+        document(
+          revisedBody,
+          revision.licence === undefined ? previous.licence : revision.licence,
+          revisedSubjectIdsInput,
+        ),
+        revision.boardId === undefined ? previous.board_id : revision.boardId,
         mediaIds,
         command.transactionId,
         command.time,
@@ -1263,7 +1326,7 @@ export async function revisePost(
           itemId: value.itemId,
           revisionId: value.revisionId,
         });
-      if (body.title !== undefined) {
+      if (revision.title !== undefined) {
         const title = await tx.query(
           `UPDATE content.thread SET title=$6,security_revision=security_revision+1
            WHERE route=$1 AND thread_id=$2 AND first_post_id=$3 AND author_account_id=$4
@@ -1275,7 +1338,7 @@ export async function revisePost(
             value.itemId,
             author.accountId,
             (BigInt(threadSecurityRevision) + (firstPublication ? 1n : 0n)).toString(),
-            body.title,
+            revision.title,
           ],
         );
         if (title.rowCount !== 1) throw new ContentNotFoundError();

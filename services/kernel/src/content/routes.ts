@@ -257,6 +257,20 @@ function postInput() {
 function revisionInput() {
   return memoizedValue(revisionInput, () => strictContentSchema(RevisionInputSchema()));
 }
+function blockRevisionInput() {
+  return memoizedValue(blockRevisionInput, () =>
+    strictContentSchema(
+      t.Object(
+        {
+          baseRevisionId: t.String({ format: 'uuid' }),
+          sourceRevisionId: t.String({ format: 'uuid' }),
+          blockId: t.String({ minLength: 1, maxLength: 256 }),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  );
+}
 function threadResponse() {
   return memoizedValue(threadResponse, () => strictContentSchema(ThreadResponseSchema()));
 }
@@ -1429,6 +1443,55 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               },
               context,
             );
+            applied();
+            const post = await exactPost(
+              result.value.threadId,
+              result.value.itemId,
+              readContext,
+              result.value.revisionId,
+              result.replayed ? result.value.revisionId : undefined,
+            );
+            session.record(result);
+            session.record(sessionComponent(post.anchor));
+            return { post: post.value };
+          }),
+        );
+      },
+    )
+    .post(
+      customMethod('/v1/posts/:id', 'reapplyBlock'),
+      {
+        params,
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        headers: commandHeaders(),
+        body: blockRevisionInput(),
+        response: {
+          200: withHeaders(postResponse(), sessionHeader()),
+          ...writeFailures(),
+          409: problemSchema('media_unavailable'),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          operationId: 'post.reapply_block',
+          description: 'Reapply an exact saved top-level block to the owning draft if that block is unchanged.',
+          'x-resource-types': ['content.post'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'post:revise',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, body, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const context = requestContext(request, job.deadline, dependencies);
+        return contentOperation((applied) =>
+          admission.run('normal', job, async () => {
+            const readContext = { actor, deadline: job.deadline };
+            const threadId = await containingThread(id, readContext);
+            const result = await revisePost(dependencies, actor, { threadId, itemId: id, block: body }, context);
             applied();
             const post = await exactPost(
               result.value.threadId,
