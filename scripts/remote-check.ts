@@ -7788,7 +7788,7 @@ type FinishedRsync = { code: number; bytesSent?: number; vanishedFiles: number }
 
 function rsyncProgressBytes(line: string): number | undefined {
   const match = line.match(
-    /^\s*((?:\d+|\d{1,3}(?:,\d{3})+))\s+(100|[1-9]?\d)%(?:\s+(?:(?:\d+(?:\.\d+)?|--\.-)\s*[kMGT]?B\/s\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s+\(xfr#\d+,\s+(?:to-chk|ir-chk)=\d+\/\d+\))?))?\s*$/,
+    /^\s*((?:\d+|\d{1,3}(?:,\d{3})+))B?\s+(100|[1-9]?\d)%(?:\s+(?:(?:\d+(?:\.\d+)?|--\.-)\s*[kMGT]?B\/s\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s+\(xfr#\d+,\s+(?:to-chk|ir-chk)=\d+\/\d+\))?))?\s*$/,
   );
   if (!match) return undefined;
   const bytes = Number(match[1]!.replaceAll(',', ''));

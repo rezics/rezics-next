@@ -1252,9 +1252,9 @@ recordRsync(input.split('\\0').filter(Boolean));
 const writeProgress = async (value, tick) => {
   const record = String(value) + ' 10%';
   if (progressMode === 'fragmented') {
-    process.stdout.write(record.slice(0, Math.min(2, record.length)));
+    process.stdout.write(value.toLocaleString('en-US'));
     await Bun.sleep(1);
-    process.stdout.write(record.slice(Math.min(2, record.length)) + (tick % 2 === 0 ? '\\r' : '\\n'));
+    process.stdout.write('B   7%   12.34MB/s    0:00:12' + (tick % 2 === 0 ? '\\r' : '\\n'));
   } else if (progressMode === 'malformed') {
     process.stdout.write('bytes=' + record + '\\r');
   } else if (progressMode === 'diagnostic-only') {
@@ -1272,7 +1272,7 @@ if (progressMode === 'progress-then-stall') {
 }
 const slowFor = isBack ? (config.slowReturnsMs ?? 0) : (config.slowUploadMs ?? 0);
 const started = Date.now();
-let bytes = 0;
+let bytes = progressMode === 'fragmented' ? 24_736_404 - 1024 : 0;
 let tick = 0;
 while (Date.now() - started < slowFor) {
   tick += 1;
@@ -6709,19 +6709,19 @@ test('transfer progress from rsync stdout keeps uploads and returns alive beyond
   const fixture = scenario({
     a: {
       available: 8e9,
-      slowUploadMs: 230,
-      slowReturnsMs: 230,
+      slowUploadMs: 450,
+      slowReturnsMs: 450,
       uploadProgressMode: 'fragmented',
       returnsProgressMode: 'fragmented',
       present: ['.temp/output'],
     },
   });
-  fixture.env.REMOTE_CHECK_TRANSFER_TIMEOUT_MS = '50';
+  fixture.env.REMOTE_CHECK_TRANSFER_TIMEOUT_MS = '150';
   const directory = workspace();
   const result = await remote(fixture.env, directory, ['true'], ['--returns', '.temp/output']);
 
   expect(result.code, result.stderr).toBe(0);
-  expect(result.stdout).toContain('10%');
+  expect(result.stdout).toContain('24,736,404B   7%');
   expect(result.stderr).toContain('1234 bytes sent');
   expect(result.stderr).not.toContain('retrying transport failure');
   expect(readFileSync(join(directory, '.temp/output'), 'utf8')).toBe('fake returned artifact\n');
