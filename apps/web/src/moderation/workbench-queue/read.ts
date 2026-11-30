@@ -24,6 +24,7 @@ import {
 } from '../reports-read';
 import { historySource, readWorkbenchHistory, type HistoryRead, type HistorySource } from '../workbench-history/read';
 import { nativeModerationDirectory } from './native-directory';
+import { relatedReportsOnPage } from './related-reports';
 import {
   moderationDirectoryPage,
   nativeModerationDirectoryUnavailable,
@@ -50,6 +51,7 @@ export type WorkbenchCase = {
   evidence: string | null;
   statement: string | null;
   decisionId: string | null;
+  reporterId?: string;
   target: Report['target'] | { kind: 'subject'; id: string };
 };
 export type WorkbenchDirectoryItem = { id: string; title: string | null };
@@ -81,6 +83,12 @@ export type WorkbenchRead = PrivateReaderRead & {
 };
 export type WorkbenchReader = (search: WorkbenchSearch, signal?: AbortSignal) => Promise<WorkbenchRead>;
 
+type ScopedReportPage = {
+  reports: Report[];
+  next: string | null;
+  reporters?: ReadonlyMap<string, string | null>;
+};
+
 export type WorkbenchNativeSource = {
   history?: HistorySource;
   directory?: ModerationDirectorySource;
@@ -95,13 +103,13 @@ export type WorkbenchNativeSource = {
       targetKind: WorkbenchSearch['targetKind'];
       order: WorkbenchSearch['order'];
     },
-  ) => Promise<{ reports: Report[]; next: string | null }>;
+  ) => Promise<ScopedReportPage>;
   boardAppeals: (boardId: string, cursor?: string, inspect?: string) => Promise<AppealPage>;
   containerReports?: (
     target: CommunityReportTarget,
     cursor: string | undefined,
     selection: { status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
-  ) => Promise<{ reports: Report[]; next: string | null }>;
+  ) => Promise<ScopedReportPage>;
   catalogueReports: (
     cursor: string | undefined,
     selection: { status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
@@ -169,6 +177,19 @@ function reportCase(
     decisionId: null,
     target: report.target,
   };
+}
+
+function scopedReportCases(reports: Report[], reporters: ScopedReportPage['reporters']): WorkbenchCase[] {
+  const cases = reports.map(reportCase);
+  if (reporters) {
+    for (const group of relatedReportsOnPage(cases).values()) {
+      for (const item of group) {
+        const reporterId = reporters.get(item.id);
+        if (typeof reporterId === 'string' && reporterId) item.reporterId = reporterId;
+      }
+    }
+  }
+  return cases;
 }
 
 function appealCase(appeal: Appeal): WorkbenchCase | null {
@@ -260,7 +281,7 @@ export async function readWorkbench(
       ...identity,
       state: 'ready',
       ...idle,
-      cases: reports.map(reportCase),
+      cases: scopedReportCases(reports, page.reporters),
       next: boundedQueueContinuation(page.next),
     };
   }
@@ -292,7 +313,7 @@ export async function readWorkbench(
     ...identity,
     state: 'ready',
     ...idle,
-    cases: reports.map(reportCase),
+    cases: scopedReportCases(reports, page.reporters),
     reports,
     next: page.next,
   };
@@ -328,7 +349,11 @@ function nativeSource(
         },
         { boardId, status: selection.status, targetKind: selection.targetKind, order: selection.order },
       );
-      return { ...page, next: boundedQueueContinuation(page.next) };
+      return {
+        ...page,
+        reporters: new Map(result.data.reports.map(({ id, reporterId }) => [id, reporterId])),
+        next: boundedQueueContinuation(page.next),
+      };
     },
     async containerReports(target, cursor, selection) {
       const options = {
@@ -352,6 +377,7 @@ function nativeSource(
           const { id, revisionId, reason, evidence, createdAt, outcome, resolvedAt } = row;
           return { id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt };
         }),
+        reporters: new Map(result.data.reports.map(({ id, reporterId }) => [id, reporterId])),
         next: result.data.next,
       };
     },
