@@ -5,7 +5,7 @@ import { GLOBAL_CONTEXT } from '../../../services/importer/src/ordinary-owner-gr
 import { checkpointWebFixturePersonas, seedCommunityEntities } from '../scripts/first-public-scope-fixture.ts';
 import { selectFirstPublicPaths } from '../scripts/first-public-scope-walk.ts';
 import type { KernelCall } from '../scripts/semantic-first-public-native.ts';
-import { FIRST_PUBLIC_SCOPE_PATHS } from '../scripts/first-public-scope-paths.ts';
+import { FIRST_PUBLIC_SCOPE_PATHS, firstPublicAcceptanceCommand } from '../scripts/first-public-scope-paths.ts';
 
 const capabilities = resolve(import.meta.dir, '../../../docs/goals/web.capabilities.md');
 const stackHost = resolve(import.meta.dir, './native/stack.host.test.ts');
@@ -78,6 +78,18 @@ test('external paths retain their exact native/browser suites without claiming a
       expect(source).toContain('nativeBeforeAll(');
     }
   }
+  const w17 = FIRST_PUBLIC_SCOPE_PATHS.find((path) => path.id === 'W17')!;
+  expect(firstPublicAcceptanceCommand(w17)).toEqual([
+    'env',
+    'NATIVE_WEB_COLLECTION_FILTERS=1',
+    'NATIVE_WEB_BUNDLED_CLIENT=prebuild',
+    'bun',
+    'apps/web/scripts/check.ts',
+    '--host',
+    '--test-name-pattern',
+    '^W17',
+    'tests/native/first-public-personal.host.test.ts',
+  ]);
   const walk = readFileSync(resolve(import.meta.dir, '../scripts/first-public-scope-walk.ts'), 'utf8');
   expect(walk).toContain("if ('nativeHost' in path)");
   expect(walk).toContain('acceptanceCommand');
