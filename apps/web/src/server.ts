@@ -36,6 +36,8 @@ import { identityIntakeResponse } from './features/catalogue/identity-intake-ser
 import { offlineBookOfferPath, offlineBookOfferResponse } from './books/reader/offline-offer.server';
 import { hostedEpubPath, type HostedEpubBinding } from './books/reader/epub-offer';
 import { hostedBookEpubResponse } from './books/reader/epub.server';
+import { chapterPrintPath, type ChapterPrintBinding } from './books/reader/chapter-print-offer';
+import { chapterPrintResponse } from './books/reader/chapter-print.server';
 import { boardAtomId, boardAtomResponse } from './threads/board-atom.server.ts';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
 import { orderStatusResponse } from './checkout/order.server.ts';
@@ -453,6 +455,14 @@ async function fetchRequest(request: Request): Promise<Response> {
       (locale, signal) =>
         configuredKernelOrigin() ? createHostedCatalogueApi(kernelClient(locale), null, signal) : undefined,
     );
+  }
+  if (url.pathname === chapterPrintPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `book-chapter-print:${readLimitKey(request)}`,
+    );
+    return refused ?? chapterPrintResponse(request, env as Partial<SessionEnv> & ChapterPrintBinding);
   }
   if (url.pathname === nativeHandoffCompletePath) {
     const refused = await limitRead(

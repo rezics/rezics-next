@@ -519,11 +519,18 @@ export function HostedBookVisitView({
       {downloadHref && visit.address.kind === 'chapter' && offlineBookHref(visit.address, locale) === downloadHref ? (
         <NativeBookDownload key={downloadHref} href={downloadHref} locale={locale} />
       ) : null}
-      {visit.epubExportHref ? (
-        <div className="mx-auto max-w-[52rem] px-4 pt-4 sm:px-8">
-          <a className={buttonVariants({ variant: 'outline' })} href={visit.epubExportHref} download>
-            {m.book_reader_epub_export({}, options)}
-          </a>
+      {visit.epubExportHref || visit.printHref ? (
+        <div className="mx-auto flex max-w-[52rem] flex-wrap gap-2 px-4 pt-4 sm:px-8">
+          {visit.epubExportHref ? (
+            <a className={buttonVariants({ variant: 'outline' })} href={visit.epubExportHref} download>
+              {m.book_reader_epub_export({}, options)}
+            </a>
+          ) : null}
+          {visit.printHref ? (
+            <a className={buttonVariants({ variant: 'outline' })} href={visit.printHref}>
+              {m.book_reader_print_view({}, options)}
+            </a>
+          ) : null}
         </div>
       ) : null}
       {catalogueReturnLink ? (

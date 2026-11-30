@@ -11,6 +11,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../../session/
 import { readHostedDiscovery } from './discovery';
 import { hostedBookVisitSchema } from './address';
 import { createHostedCatalogueApi } from './native-api';
+import type { ChapterPrintBinding } from './chapter-print-offer';
 import { hostedEpubHref, hostedEpubOffer, type HostedEpubBinding } from './epub-offer';
 import { observeHostedBookVisit, type HostedBookVisit } from './visit';
 
@@ -43,6 +44,7 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
       data,
       subject ? { kind: 'session', subject } : { kind: 'anonymous' },
       m.book_reader_title({}, { locale: data.locale }),
+      (env as ChapterPrintBinding).HOSTED_BOOK_PRINT_OFFER,
     );
     if (visit.state !== 'ready' || !subject) return visit;
     const release = visit.address.publication.releaseRevisionId;

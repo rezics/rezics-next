@@ -718,6 +718,8 @@
   "book_reader_offline_missing": "This chapter is not downloaded on this device.",
   "book_reader_offline_remove": "Remove download",
   "book_reader_retry": "Retry this reading",
+  "book_reader_print_instruction": "Use your browser’s Print command.",
+  "book_reader_print_view": "Print view",
   "book_reader_return_chapter": "Return to selected chapter",
   "book_reader_root": "All contents",
   "book_reader_selected": "Selected chapter",

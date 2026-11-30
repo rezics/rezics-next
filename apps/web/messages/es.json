@@ -718,6 +718,8 @@
   "book_reader_offline_missing": "Este capítulo no está descargado en este dispositivo.",
   "book_reader_offline_remove": "Eliminar descarga",
   "book_reader_retry": "Reintentar esta lectura",
+  "book_reader_print_instruction": "Usa la opción Imprimir de tu navegador.",
+  "book_reader_print_view": "Vista de impresión",
   "book_reader_return_chapter": "Volver al capítulo seleccionado",
   "book_reader_root": "Todo el contenido",
   "book_reader_selected": "Capítulo seleccionado",

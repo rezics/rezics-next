@@ -42,6 +42,9 @@ export default {
       ...(process.env.HOSTED_BOOK_EPUB_OFFER
         ? { HOSTED_BOOK_EPUB_OFFER: fixtureBinding(process.env.HOSTED_BOOK_EPUB_OFFER) }
         : {}),
+      ...(process.env.HOSTED_BOOK_PRINT_OFFER
+        ? { HOSTED_BOOK_PRINT_OFFER: fixtureBinding(process.env.HOSTED_BOOK_PRINT_OFFER) }
+        : {}),
       API_RESOURCE: fixtureBinding(process.env.API_RESOURCE ?? ''),
       WEBSITE_SCOPES: stagedRelease ? { type: 'secret' } : { type: 'text', value: websiteWorkerScopes(process.env) },
       WEBSITE_CLIENT_ID: fixtureBinding(process.env.WEBSITE_CLIENT_ID ?? ''),

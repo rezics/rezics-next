@@ -718,6 +718,8 @@
   "book_reader_offline_missing": "この章はこの端末にダウンロードされていません。",
   "book_reader_offline_remove": "ダウンロードを削除",
   "book_reader_retry": "閲覧を再試行",
+  "book_reader_print_instruction": "ブラウザーの印刷機能を使ってください。",
+  "book_reader_print_view": "印刷用表示",
   "book_reader_return_chapter": "選択した章に戻る",
   "book_reader_root": "目次全体",
   "book_reader_selected": "選択中の章",
