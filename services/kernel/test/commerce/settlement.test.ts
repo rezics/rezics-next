@@ -6,7 +6,12 @@ import type {
   SettlementState,
   StripeTransaction,
 } from '../../src/commerce/model.ts';
-import { CheckoutMismatchError, decideCheckout, MovementIntegrityError } from '../../src/commerce/settlement.ts';
+import {
+  CheckoutMismatchError,
+  decideCheckout,
+  decideCheckoutWithPaidDisposition,
+  MovementIntegrityError,
+} from '../../src/commerce/settlement.ts';
 
 const time = (second: number) => `2026-10-25T00:00:${String(second).padStart(2, '0')}.000Z`;
 
@@ -321,6 +326,45 @@ test('a refund before the first paid snapshot never grants', () => {
   );
   expect(decision).toMatchObject({ settlement: 'paid', entitlement: { kind: 'none' } });
   expect(apply(initial(), decision).entitlement).toBeNull();
+});
+
+test('verified paid disposition remains available without a benefit change', () => {
+  const state = paid();
+  expect(decideCheckoutWithPaidDisposition(state, snapshot({ observedAt: time(2) }))).toEqual({
+    decision: { changed: false },
+    paidDisposition: 'confirmed',
+  });
+  expect(
+    decideCheckoutWithPaidDisposition(
+      state,
+      snapshot({ observedAt: time(2), status: 'expired', paymentStatus: 'unpaid' }),
+    ).paidDisposition,
+  ).toBeNull();
+});
+
+test('the complete paid disposition preserves refund precedence and the admitted refresh fence', () => {
+  const state = paid();
+  const activeDispute = { id: 'du_one', status: 'under_review', amountMinor: 1100 };
+  const adverse = snapshot({
+    observedAt: time(0),
+    refunds: [{ id: 're_one', status: 'pending', amountMinor: 1100 }],
+    disputes: [activeDispute],
+  });
+  expect(decideCheckoutWithPaidDisposition(state, adverse)).toEqual({
+    decision: { changed: false },
+    paidDisposition: null,
+  });
+  expect(decideCheckoutWithPaidDisposition(state, adverse, 'admitted-revision').paidDisposition).toBe('refund');
+  expect(
+    decideCheckoutWithPaidDisposition(state, { ...adverse, observedAt: time(2), refunds: [] }).paidDisposition,
+  ).toBe('dispute');
+  expect(() =>
+    decideCheckoutWithPaidDisposition(state, {
+      ...adverse,
+      observedAt: time(2),
+      disputes: [{ ...activeDispute, status: 'new_provider_status' }],
+    }),
+  ).toThrow(StripeUnavailableError);
 });
 
 const disputeCases = [

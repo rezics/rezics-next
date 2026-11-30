@@ -1,7 +1,16 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :settlement::text AS next_settlement, :time::timestamptz AS written_at,
          :observed_at::timestamptz AS observation_at, :transaction_id::uuid AS receipt_id,
-         :record_first_paid::boolean AS record_first_paid
+         :record_first_paid::boolean AS record_first_paid,
+         NULLIF(:paid_disposition::text, '') AS disposition, :claimed_refresh::boolean AS claimed_refresh
+), disposition AS NOT MATERIALIZED (
+  SELECT o.route, o.order_id, o.revision,
+         input.disposition IS NOT NULL AND input.next_settlement = 'paid'
+           AND (o.first_paid_at IS NOT NULL OR (input.record_first_paid AND o.settlement <> 'paid'))
+           AND (input.claimed_refresh OR o.paid_disposition_at IS NULL
+                OR input.observation_at >= o.paid_disposition_at) AS applies
+  FROM commerce.purchase_order o CROSS JOIN input
+  WHERE o.route = :route::integer AND o.order_id = :id::uuid AND o.revision = :revision::integer
 ), applied AS (
   UPDATE commerce.purchase_order AS o SET settlement = input.next_settlement,
     payment_intent_id = NULLIF(:payment_intent_id::text, ''),
@@ -11,10 +20,12 @@ WITH input AS NOT MATERIALIZED (
       AND input.next_settlement = 'paid' THEN input.observation_at ELSE o.first_paid_at END,
     first_paid_transaction_id = CASE WHEN input.record_first_paid AND o.settlement <> 'paid'
       AND input.next_settlement = 'paid' THEN input.receipt_id ELSE o.first_paid_transaction_id END,
+    paid_disposition = CASE WHEN disposition.applies THEN input.disposition ELSE o.paid_disposition END,
+    paid_disposition_at = CASE WHEN disposition.applies THEN input.observation_at ELSE o.paid_disposition_at END,
     observed_at = input.observation_at, revision = o.revision + 1,
     updated_at = input.written_at, transaction_id = input.receipt_id
-  FROM input
-  WHERE o.route = :route::integer AND o.order_id = :id::uuid AND o.revision = :revision::integer
+  FROM input CROSS JOIN disposition
+  WHERE (o.route, o.order_id, o.revision) = (disposition.route, disposition.order_id, disposition.revision)
   RETURNING o.*
 )
 SELECT order_id AS id, buyer_account_id AS "buyerAccountId", offer_id AS "offerId",

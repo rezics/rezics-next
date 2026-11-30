@@ -48,7 +48,12 @@ import transactionsInsert from './store-transactions-insert.sql';
 import transactionsCount from './store-transactions-count.sql';
 import transactionsProbe from './store-transactions-probe.sql';
 import transactionsNamed from './store-transactions-named.sql';
-import { assertTransactionBound, CheckoutMismatchError, MovementIntegrityError } from './settlement.ts';
+import {
+  assertTransactionBound,
+  CheckoutMismatchError,
+  MovementIntegrityError,
+  type PaidDisposition,
+} from './settlement.ts';
 import { interpretedTransactions } from './money-observation.ts';
 import { MAX_ORDER_TRANSACTIONS } from './model.ts';
 import { decodeWorkBuyoutTerms } from './work-buyout.ts';
@@ -275,17 +280,32 @@ export async function readOrder(client: Client, route: number, id: string): Prom
   return asOrder(order);
 }
 
-/** Historical settlement evidence. The caller owns current buyer admission and benefit-specific payment status. */
+type OrderPaymentBinding = Readonly<{
+  orderId: string;
+  buyerAccountId: string;
+  creatorAccountId: string;
+  offerId: string;
+  offerRevision: number;
+}>;
+
+/** Historical settlement evidence. The caller owns current buyer admission. */
 export async function readOrderFirstPaid(
   client: Client,
-  input: Readonly<{
-    orderId: string;
-    buyerAccountId: string;
-    creatorAccountId: string;
-    offerId: string;
-    offerRevision: number;
-  }>,
+  input: OrderPaymentBinding,
 ): Promise<Readonly<{ firstPaidAt: string; transactionId: string }> | null> {
+  const receipt = await readOrderPaidDisposition(client, input);
+  return receipt ? { firstPaidAt: receipt.firstPaidAt, transactionId: receipt.transactionId } : null;
+}
+
+/** Buyer-home payment evidence. It cannot replace current admission or a benefit-specific grant. */
+export async function readOrderPaidDisposition(
+  client: Client,
+  input: OrderPaymentBinding,
+): Promise<Readonly<{
+  firstPaidAt: string;
+  transactionId: string;
+  disposition: Readonly<{ state: PaidDisposition; observedAt: string }> | null;
+}> | null> {
   const route = routeOf(input.buyerAccountId);
   const sellerRoute = routeOf(input.creatorAccountId);
   if (
@@ -307,7 +327,13 @@ export async function readOrderFirstPaid(
     offer_revision: input.offerRevision,
   });
   if (!row?.firstPaidAt || !row.transactionId) return null;
-  return { firstPaidAt: iso(row.firstPaidAt), transactionId: row.transactionId };
+  const state = row.paidDisposition;
+  const observedAt = row.dispositionAt;
+  const disposition =
+    observedAt && (state === 'confirmed' || state === 'refund' || state === 'dispute')
+      ? { state, observedAt: iso(observedAt) }
+      : null;
+  return { firstPaidAt: iso(row.firstPaidAt), transactionId: row.transactionId, disposition };
 }
 
 /** One order anchor plus two exact Session/context seeks, each capped at one row. */
@@ -590,7 +616,13 @@ export async function applyCheckoutDecision(
   route: number,
   state: SettlementState,
   decision: CheckoutDecision,
-  context: WriteContext & { newEntitlementId: string; amountTaxMinor?: number | null; recordFirstPaid?: boolean },
+  context: WriteContext & {
+    newEntitlementId: string;
+    amountTaxMinor?: number | null;
+    recordFirstPaid?: boolean;
+    paidDisposition?: PaidDisposition | null;
+    claimedRefresh?: boolean;
+  },
 ): Promise<AppliedCheckoutDecision> {
   if (!decision.changed) return { changed: false };
   if (context.amountTaxMinor != null && (!Number.isSafeInteger(context.amountTaxMinor) || context.amountTaxMinor < 0))
@@ -630,6 +662,8 @@ export async function applyCheckoutDecision(
         observed_at: decision.observedAt,
         amount_tax_minor: decision.settlement === 'paid' ? (context.amountTaxMinor ?? -1) : -1,
         record_first_paid: context.recordFirstPaid === true,
+        paid_disposition: context.paidDisposition ?? '',
+        claimed_refresh: context.claimedRefresh === true,
         ...write(context),
       }),
     ),
