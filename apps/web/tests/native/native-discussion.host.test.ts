@@ -160,6 +160,8 @@ nativeTest('a second signed-in browser resumes and clears the exact private disc
   const secondDevice = await positionAuth.newContext('alice');
   try {
     const secondSession = await positionAuth.signIn('alice', { context: secondDevice, returnTo });
+    expect((await secondSession.response()).status()).toBe(200);
+    expect(secondSession.url).toBe(new URL(returnTo, positionStack.web).href);
     const secondVisit = secondSession.context.pages().at(-1)!;
     await secondVisit.getByRole('link', { name: 'Resume reading', exact: true }).click();
     await secondVisit.waitForURL((url) => url.searchParams.get('post') === post.id);
