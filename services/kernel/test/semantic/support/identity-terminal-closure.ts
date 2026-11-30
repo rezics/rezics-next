@@ -408,6 +408,12 @@ export async function isolatedDeployment() {
         `GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA semantic,core,access,editorial,library TO ${role}`,
       );
       await db.admin.query(`GRANT EXECUTE ON FUNCTION semantic.terminal_test_home() TO ${role}`);
+      // Advancing the native command head also advances Search's same-home freshness row.
+      await db.admin.query(`GRANT USAGE ON SCHEMA search TO ${role}`);
+      await db.admin.query(
+        `GRANT SELECT (partition_no, head), INSERT (partition_no, head), UPDATE (head)
+         ON search.freshness_home TO ${role}`,
+      );
       const protectedTables = (
         await db.admin.query<{ schema: string; name: string; key: string }>(`
           SELECT n.nspname schema,c.relname name,
@@ -422,6 +428,7 @@ export async function isolatedDeployment() {
           ORDER BY n.nspname,c.relname
         `)
       ).rows;
+      protectedTables.push({ schema: 'search', name: 'freshness_home', key: 'partition_no' });
       if (ratingIdentityRepair) {
         // Semantic's hold binds the native role through the Rating writes and COMMIT.
         await db.admin.query(`GRANT USAGE ON SCHEMA rating TO ${role}`);
