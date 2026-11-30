@@ -58,6 +58,47 @@ nativeTest(
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
     const article = page.locator('article.book-reading-display');
     const panel = page.locator('[data-slot="reading-position"]');
+    const selectedBlock = await article
+      .getByText(paragraphs[25]!, { exact: true })
+      .evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
+    if (!selectedBlock) throw new Error('The second quotation needs a stable reading block');
+    const admittedHref = page.url();
+    const deviceSummary = panel.locator('summary').filter({ hasText: /^Saved on this device\.$/ });
+    const device = deviceSummary.locator('xpath=..');
+    await deviceSummary.click();
+    await device.getByRole('textbox', { name: 'Bookmark name' }).fill('Original evening quote');
+    await device.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
+    await device.getByRole('button', { name: 'Find matches' }).click();
+    const choices = device.getByRole('button', { name: 'Save this occurrence' });
+    await choices.nth(1).waitFor();
+    expect(await choices.count()).toBe(2);
+    await choices.nth(1).click();
+    const savedQuotation = device.getByRole('button', { name: 'Original evening quote', exact: true });
+    await savedQuotation.waitFor();
+    await page.evaluate(() => document.getSelection()?.removeAllRanges());
+    await savedQuotation.click();
+    await page.waitForFunction(
+      ({ blockId, text }) => {
+        const selection = document.getSelection();
+        return (
+          selection?.toString() === text &&
+          selection.anchorNode?.parentElement?.closest('[data-block-id]')?.getAttribute('data-block-id') === blockId
+        );
+      },
+      { blockId: selectedBlock, text: quotation },
+    );
+    expect(page.url()).toBe(admittedHref);
+    console.info('hosted Book passages: selected device quotation reopened the second rendered occurrence');
+
+    const query = new URLSearchParams({
+      catalogueId: exact.catalogueId,
+      publicationRevisionId: exact.publicationRevisionId,
+    });
+    const path = `/v1/libraryPassageBookmarks?${query}`;
+    const initial = await stack.kernel(path, {}, 'bob');
+    expect(initial.status, 'Installed Library list for the signed-in fixture member').toBe(200);
+    expect(await initial.json()).toEqual({ state: 'ready', rows: [] });
+
     const summary = panel.locator('summary').filter({ hasText: /^Passage bookmarks$/ });
     const account = summary.locator('xpath=..');
     const name = account.getByRole('textbox', { name: 'Bookmark name' });
@@ -66,7 +107,28 @@ nativeTest(
 
     async function openAccount() {
       if (!(await account.evaluate((details) => (details as HTMLDetailsElement).open))) await summary.click();
-      await name.waitFor();
+      try {
+        await name.waitFor({ timeout: 12_000 });
+      } catch (cause) {
+        await stack.syncKernelRequests();
+        const mounted = stack
+          .kernelRequests()
+          .filter(({ fixtureRequest, url }) => !fixtureRequest && url.startsWith('/v1/libraryPassageBookmarks?'))
+          .slice(-3)
+          .map(({ responseStatus, access }) => ({
+            status: responseStatus,
+            authenticated: access?.authenticated,
+            authorized: access?.authorized,
+          }));
+        const observed = await account.evaluate((element) => ({
+          open: (element as HTMLDetailsElement).open,
+          busy: element.querySelector('[aria-busy]')?.getAttribute('aria-busy'),
+          status: element.querySelector('[role="status"]')?.textContent?.trim() ?? null,
+        }));
+        throw new Error(`Mounted account passage list unavailable: ${JSON.stringify({ mounted, observed })}`, {
+          cause,
+        });
+      }
     }
 
     await openAccount();
@@ -105,11 +167,6 @@ nativeTest(
       stored.push({ name: label, blockId });
     }
     expect(stored[0]!.blockId).not.toBe(stored[1]!.blockId);
-    const query = new URLSearchParams({
-      catalogueId: exact.catalogueId,
-      publicationRevisionId: exact.publicationRevisionId,
-    });
-    const path = `/v1/libraryPassageBookmarks?${query}`;
     const owner = await stack.kernel(path, {}, 'bob');
     const other = await stack.kernel(path, {}, 'alice');
     expect(owner.status).toBe(200);
@@ -135,32 +192,5 @@ nativeTest(
       );
       expect(new URL(page.url()).searchParams.get('bodyRevision')).toBe(exact.targetRevisionId);
     }
-
-    const admittedHref = page.url();
-    const deviceSummary = panel.locator('summary').filter({ hasText: /^Saved on this device\.$/ });
-    const device = deviceSummary.locator('xpath=..');
-    await deviceSummary.click();
-    await device.getByRole('textbox', { name: 'Bookmark name' }).fill('Original evening quote');
-    await device.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
-    await device.getByRole('button', { name: 'Find matches' }).click();
-    const choices = device.getByRole('button', { name: 'Save this occurrence' });
-    await choices.nth(1).waitFor();
-    expect(await choices.count()).toBe(2);
-    await choices.nth(1).click();
-    const savedQuotation = device.getByRole('button', { name: 'Original evening quote', exact: true });
-    await savedQuotation.waitFor();
-    await page.evaluate(() => document.getSelection()?.removeAllRanges());
-    await savedQuotation.click();
-    await page.waitForFunction(
-      ({ blockId, text }) => {
-        const selection = document.getSelection();
-        return (
-          selection?.toString() === text &&
-          selection.anchorNode?.parentElement?.closest('[data-block-id]')?.getAttribute('data-block-id') === blockId
-        );
-      },
-      { blockId: stored[1]!.blockId, text: quotation },
-    );
-    expect(page.url()).toBe(admittedHref);
   },
 );
