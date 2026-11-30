@@ -1,3 +1,4 @@
+import { contextId } from './directory-input';
 import type { KernelClient } from '@rezics/client';
 import { checkSubjectStructure } from '@rezics/definitions/validate';
 import { settingsId } from './settings';
@@ -7,7 +8,7 @@ export type ContextDto = NonNullable<
 >['context'];
 export type DirectoryPage = NonNullable<Awaited<ReturnType<KernelClient['contexts']['get']>>['data']>;
 export type ContextDirectoryEntry = DirectoryPage['contexts'][number];
-export type DirectoryInput = { query?: string; cursor?: string; deleted: boolean; limit: number };
+export { directoryInput, type DirectoryInput } from './directory-input';
 export type Failure = {
   kind: 'signed-out' | 'denied' | 'missing' | 'invalid' | 'conflict' | 'stale' | 'unavailable' | 'unknown';
   session?: string;
@@ -37,16 +38,8 @@ export type MutationResult =
       created?: ContextDto;
       session?: string;
     };
-export const contextId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export { contextId } from './directory-input';
 export const unavailable = { kind: 'unavailable' } as const;
-export function directoryInput(input: Record<string, unknown>): DirectoryInput {
-  return {
-    deleted: input.deleted === true || input.deleted === 'true',
-    limit: 20,
-    ...(typeof input.query === 'string' && input.query.trim() ? { query: input.query.trim() } : {}),
-    ...(typeof input.cursor === 'string' && input.cursor ? { cursor: input.cursor } : {}),
-  };
-}
 export function parseAddress(value: unknown): { id: string; session?: string } {
   const input = record(value);
   if (typeof input.id !== 'string' || !contextId.test(input.id)) throw new Error('Invalid Context address');

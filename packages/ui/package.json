@@ -11,6 +11,7 @@
     "./hooks/*": "./src/hooks/*.tsx",
     "./lib/*": "./src/lib/*.tsx",
     "./list-row": "./src/components/list-row.tsx",
+    "./reaction-kinds": "./src/components/reaction-kinds.ts",
     "./*": "./src/components/*.tsx",
     ".": "./src/index.ts"
   },

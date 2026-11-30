@@ -133,7 +133,7 @@ test('mention labels exist natively in every supported locale and the composer a
   }
   const composer = readFileSync(new URL('../src/threads/composer.tsx', import.meta.url), 'utf8');
   expect(composer).toContain('lookupMention=');
-  const route = readFileSync(new URL('../src/routes/threads/$id_.$slug.tsx', import.meta.url), 'utf8');
+  const route = readFileSync(new URL('../src/threads/thread-reading-parts.tsx', import.meta.url), 'utf8');
   expect(route).toContain('mentions={mentions}');
   expect(route).toContain('locale={getLocale()}');
 });

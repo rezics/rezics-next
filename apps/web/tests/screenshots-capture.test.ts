@@ -1,8 +1,12 @@
+import { observeStorybook } from '../scripts/storybook-outcome.ts';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const source = readFileSync(join(import.meta.dir, '../scripts/screenshots.ts'), 'utf8');
+const source = readFileSync(join(import.meta.dir, '../scripts/screenshots.ts'), 'utf8').replace(
+  /^export (?=(?:async )?function )/gm,
+  '',
+);
 
 function extracted<T>(
   startName: string,
@@ -42,10 +46,11 @@ function storybook(id = 'components-example--ready') {
   };
   const listeners = new Map<string, ((data: unknown) => void)[]>();
   const microtasks: (() => void)[] = [];
-  const observe = extracted<() => void>('observeStorybook', 'settle', '\nreturn observeStorybook;', {
-    globalThis: global,
-    queueMicrotask: (callback: () => void) => microtasks.push(callback),
-  });
+  const observe = Function(
+    'globalThis',
+    'queueMicrotask',
+    `return (${observeStorybook.toString()});`,
+  )(global, (callback: () => void) => microtasks.push(callback));
   observe();
   global.__STORYBOOK_ADDONS_CHANNEL__ = {
     on: (event: string, listener: (data: unknown) => void) =>
@@ -178,6 +183,7 @@ test('a Storybook finished render with error outcome is reported as a failed rev
       '\nreturn captureOne;',
       {
         join,
+        waitForRetirement: (operation: Promise<unknown>) => operation,
         screenshotFilename: (job: Job) => `${job.id}.${job.locale}.${job.theme}.png`,
         navigateStory: async () => {
           if (job.id === 'failed-play')

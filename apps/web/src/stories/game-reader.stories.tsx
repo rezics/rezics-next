@@ -51,7 +51,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Work and exact release retains its original story ID and mounts the ordinary Game Subject through PageStory, including the admitted identity, cover, synopsis and actions before compact facts. Open Editions deliberately to browse exact releases and their native comparison/evidence. Harbour Lights is the existing synthetic CC0 fixture family, not a provider recording or native acceptance. Explicitly named Reader entries isolate bundled vocabulary and typed response examples. Use phone390/desktop1280, either theme and each existing locale; execution and visual review remain with the verifier.',
+          'Work and exact release retains its original story ID and mounts the ordinary Game Subject through PageStory, including the admitted identity, cover, synopsis and actions before compact facts. Open a release by its title or expand its details to inspect the comparison and evidence. Harbour Lights is the existing synthetic CC0 fixture family, not a provider recording or native acceptance. Explicitly named Reader entries isolate bundled vocabulary and typed response examples. Use phone390/desktop1280, either theme and each existing locale; execution and visual review remain with the verifier.',
       },
     },
   },

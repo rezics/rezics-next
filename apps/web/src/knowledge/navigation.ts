@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { NotebookPen } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { NavigationContribution } from '../shell/navigation';
-import { isKnowledgeId } from './private-knowledge';
+import { isKnowledgeId } from './knowledge-id';
 
 export const knowledgeNavigation = {
   id: 'knowledge.owned',

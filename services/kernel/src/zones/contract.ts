@@ -238,6 +238,24 @@ export function ZoneListSchema() {
     t.Object({ zones: t.Array(ZoneOwnedSchema(), { maxItems: 100 }), next: t.Union([t.String(), t.Null()]) }, closed),
   );
 }
+function ZoneDirectoryEntrySchema() {
+  return memoizedValue(ZoneDirectoryEntrySchema, () => {
+    const { id, labels, primaryLanguage } = ZonePublicSchema().properties;
+    return t.Object({ id, labels, primaryLanguage }, closed);
+  });
+}
+export function ZoneDirectorySchema() {
+  return memoizedValue(ZoneDirectorySchema, () =>
+    t.Object(
+      {
+        zones: t.Array(ZoneDirectoryEntrySchema(), { maxItems: 24 }),
+        next: t.Union([t.String(), t.Null()]),
+      },
+      closed,
+    ),
+  );
+}
+export type ZoneDirectoryPage = Static<ReturnType<typeof ZoneDirectorySchema>>;
 export const ZonePublishInputSchema = t.Object({ visibility: visibilitySchema }, closed);
 /** Takedown and its release name 1-16 exact RFC 6901 pointers into the Zone configuration or its mounts. */
 const takedownPointerSchema = t.String({ maxLength: 512, pattern: '^(?:/(?:[^/~]|~[01])*)+$' });

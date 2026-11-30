@@ -6,7 +6,6 @@ import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/
 import { partitionOf, routeOf } from '../route/route.ts';
 import { publicFigureState, type Queryable } from './public-figure.ts';
 import readViews from './public-figure-views.sql';
-import questionRead from './question-read.sql';
 import { withSourceRatingReadConnection } from './source-rating-read-connection.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
@@ -29,7 +28,7 @@ export const PublicFigureSchema = t.Object(
 
 export type PublicFigureView = Static<typeof PublicFigureSchema>;
 
-/** Two Global-only point reads within the caller's REPEATABLE READ READ ONLY snapshot; no transaction control. */
+/** One statement observes the standard question and every requested Global figure on the same snapshot. */
 export async function readPublicFigureViews(
   client: Queryable,
   subjectIds: readonly string[],
@@ -43,27 +42,35 @@ export async function readPublicFigureViews(
   });
   const result = new Map<string, Readonly<{ figure: PublicFigureView; revision: string }>>();
   if (subjects.length === 0) return result;
-  const question = await questionRead.run(client, { question_id: STANDARD_QUESTION_ID });
   const rows = await readViews.run(client, {
     subjects,
     question_id: STANDARD_QUESTION_ID,
     population_id: GLOBAL_CONTEXT.id,
   });
-  if (!question) return null;
+  if (!rows.length) return null;
   const bySubject = new Map(rows.map((row) => [row.subjectId, row]));
   for (const { subject_id } of subjects) {
     const row = bySubject.get(subject_id);
-    const published = row && row.revision !== '0' ? row : undefined;
+    if (!row) throw new Error('Missing requested public figure key');
+    if (
+      row.grain === null ||
+      row.minimumUnits === null ||
+      row.maximumUnits === null ||
+      row.stepUnits === null ||
+      row.pending === null
+    )
+      throw new Error('Incomplete public figure question or publication state');
+    const published = row.revision !== null && row.revision !== '0' ? row : undefined;
     const count = Number(published?.count ?? 0);
     if (!Number.isSafeInteger(count) || count < 0)
       throw new Error('Public rating figure count is outside the safe range');
-    const state = publicFigureState({ count }, question.grain, row?.pending ?? false);
+    const state = publicFigureState({ count }, row.grain, row.pending);
     result.set(subject_id, {
       revision: published?.revision ?? '0',
       figure: {
-        questionId: question.id,
+        questionId: STANDARD_QUESTION_ID,
         populationId: GLOBAL_CONTEXT.id,
-        scale: { min: question.minimumUnits, max: question.maximumUnits, displayStep: question.stepUnits },
+        scale: { min: row.minimumUnits, max: row.maximumUnits, displayStep: row.stepUnits },
         count,
         state,
         mean: state === 'ready' && published?.mean != null ? Number(published.mean) : null,
@@ -81,13 +88,8 @@ export async function readPublicFigureViews(
 export async function readSubjectPublicFigure(pool: Pool, subjectId: string, deadline: number) {
   if (routeOf(subjectId) === null) throw new TypeError('Invalid subject figure address');
   remaining(deadline);
-  return withSourceRatingReadConnection(
-    pool,
-    deadline,
-    async (client) => {
-      const views = await readPublicFigureViews(client as Queryable, [subjectId]);
-      return views?.get(subjectId) ?? null;
-    },
-    { repeatableRead: true },
-  );
+  return withSourceRatingReadConnection(pool, deadline, async (client) => {
+    const views = await readPublicFigureViews(client as Queryable, [subjectId]);
+    return views?.get(subjectId) ?? null;
+  });
 }

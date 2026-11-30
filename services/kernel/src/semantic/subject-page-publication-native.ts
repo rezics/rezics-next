@@ -5,7 +5,7 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { isRelationProperty, type FactRow } from './item.ts';
 import { slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
-import { loadRelated } from './related-subject-read.ts';
+import { readRelatedVisibility, type RelatedVisibility } from './related-subject-read.ts';
 import { candidateSources, sourceTuple, fenceKey, fencedIds } from './fences.ts';
 import readTermSupport from './terms-read-support.sql';
 import type { Source } from '@rezics/definitions/bulk';
@@ -35,7 +35,7 @@ export async function subjectPageSlot(
   routeKey?: Uint8Array,
 ): Promise<PublicComponents> {
   return withPublicStatementReader(async () => {
-    const original = (await loadRelated(tx, [subject])).get(subject);
+    const original = (await readRelatedVisibility(tx, [subject])).get(subject);
     if (!original || original.visibility !== 'visible' || original.redirect) return new Map();
     const view = await slotView(tx, subject, property, GLOBAL_CONTEXT, {}, slot);
     return subjectPageFacts(tx, subject, view.facts, release, routeKey);
@@ -64,13 +64,13 @@ export async function subjectPageFacts(
       }),
     ),
   ];
-  const owners = new Map<string, Awaited<ReturnType<typeof loadRelated>> extends Map<string, infer R> ? R : never>();
+  const owners = new Map<string, RelatedVisibility>();
   for (let offset = 0; offset < targets.length; offset += 256)
-    for (const [id, state] of await loadRelated(tx, targets.slice(offset, offset + 256)))
+    for (const [id, state] of await readRelatedVisibility(tx, targets.slice(offset, offset + 256)))
       owners.set(id, state);
   const redirected = [...new Set([...owners.values()].flatMap((owner) => (owner.redirect ? [owner.redirect] : [])))];
   for (let offset = 0; offset < redirected.length; offset += 256)
-    for (const [id, state] of await loadRelated(tx, redirected.slice(offset, offset + 256)))
+    for (const [id, state] of await readRelatedVisibility(tx, redirected.slice(offset, offset + 256)))
       owners.set(id, state);
   const labelLanguages = facts.filter((fact) => fact.kind === 'label').map((fact) => fact.language!);
   const supportRows =

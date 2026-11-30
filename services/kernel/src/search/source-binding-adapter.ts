@@ -1,6 +1,3 @@
-import { readTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
-import { readTerminalSubjectWindow } from './terminal-subject-window.ts';
-import { readTerminalDiscoveryRows } from './terminal-discovery-window.ts';
 import { treeByteLength } from './public-filter-codec.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { admitFilter, walkFilter } from '@rezics/filter';
@@ -25,6 +22,10 @@ import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
 import { compileText } from './text.ts';
 import { hasExactPublicFilterMeaning } from './public-filter-meaning.ts';
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
+
+import { readTerminalDiscoveryRows } from './terminal-discovery-window.ts';
+import { readTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
+import { readTerminalSubjectWindow } from './terminal-subject-window.ts';
 
 function captureKeys(
   meaning: PublicFilterProjectionMeaning,

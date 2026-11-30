@@ -10,7 +10,7 @@ const requireFromAuth = createRequire(import.meta.url);
 function migrateKernel(url: string): void {
   (requireFromAuth(resolve(directory, '../kernel/scripts/database.ts')) as { migrate(url: string): void }).migrate(url);
 }
-export const POSTGRES_IMAGE = 'postgres:19rc1@sha256:b3cb7405059fd06f9ebae4aad4780b3788dfdd2acef1ac248ad9d56ced8abb06';
+export const POSTGRES_IMAGE = 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e';
 
 export const TEMPLATE_DATABASE = 'rezics_auth_test';
 /** Kernel schema template for native fixtures; migrated once per check beside the Auth template. */

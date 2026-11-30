@@ -98,8 +98,11 @@ function retainQuery(lifetime: QueryLifetime, query: Promise<unknown>) {
 function observeQueryLifetimes(pool: Pool) {
   if (queryPools.has(pool)) return;
   queryPools.add(pool);
-  pool.on('acquire', (client: PoolClient) => {
-    if (queryClients.has(client)) return;
+  // The collection accountant installs its query wrapper when connect delivers the
+  // client. pg emits acquire earlier, before that wrapper can settle dispatched work.
+  const connect = pool.connect.bind(pool);
+  const bind = (client: PoolClient) => {
+    if (queryClients.has(client)) return client;
     queryClients.add(client);
     const query = client.query;
     let writing: QueryLifetime | undefined;
@@ -178,7 +181,12 @@ function observeQueryLifetimes(pool: Pool) {
       retainQuery(lifetime, result as Promise<unknown>);
       return result;
     } as PoolClient['query'];
-  });
+    return client;
+  };
+  pool.connect = ((callback?: Parameters<Pool['connect']>[0]) => {
+    if (!callback) return connect().then(bind);
+    return connect((error, client, release) => callback(error, client && bind(client), release));
+  }) as Pool['connect'];
 }
 
 /** Observe the configured Pool itself. This adds no client, home or alternate checkout and is
@@ -263,8 +271,21 @@ export function receivingWorkDeclaration(
       ];
     }),
   ) as Partial<Record<SearchReceivingOperation, { allowance: NativeStepWork; outsideSql: WorkDimensions }>>;
+  // The read executor can send these two controls in one PostgreSQL message.
+  // Charge both declared statements, including any operation-specific surcharges.
+  const begin = statements.get('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  const timeout = statements.get("SET LOCAL statement_timeout = '<remaining>ms'");
+  let timedBegin: WorkDimensions | undefined;
+  if (begin && timeout) {
+    const combined = { ...begin };
+    for (const axis of axes) combined[axis] += timeout[axis];
+    if (!valid(combined, axes)) throw new TypeError('Invalid combined read opening declaration');
+    timedBegin = Object.freeze(combined);
+  }
   return Object.freeze({
     footprint: (sql: string, values?: readonly unknown[]): WorkDimensions | undefined => {
+      if (/^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/.test(sql))
+        return timedBegin;
       // The executor's sole dynamic literal is a positive integral remaining timeout. This template
       // is separately declared; arbitrary SET statements do not inherit its cost.
       const key = /^SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/.test(sql)

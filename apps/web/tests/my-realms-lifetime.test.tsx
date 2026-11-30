@@ -895,7 +895,10 @@ test('rapid navigation is serialized and focus follows Previous only while the r
     window.document.body.append(elsewhere);
     elsewhere.focus();
     response.resolve(page('First reread', 'second'));
-    await until(() => surface.router.state.status === 'idle', 'Previous admission');
+    await until(
+      () => surface.router.state.status === 'idle' && visiblePrivateNames(surface).includes('First reread'),
+      'Previous page rendered',
+    );
     expect(readCalls).toEqual([{}, { cursor: 'second' }, {}]);
     expect(window.document.activeElement).toBe(elsewhere);
     elsewhere.remove();

@@ -1,5 +1,5 @@
 import { parseListPresentation, type ListPresentation } from '@rezics/ui/cover';
-import { pickText } from '@rezics/composition';
+import { pickText } from '@rezics/composition/display';
 import type { Fact } from '../search/results';
 import { releaseDateText } from '../search/release-search-date';
 

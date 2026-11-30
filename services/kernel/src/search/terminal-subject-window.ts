@@ -10,7 +10,7 @@ import { assertCompleteSearch } from './complete-search.ts';
 import { admitHitPayload } from './query-payload.ts';
 import { compileFilter } from './filter.ts';
 import type { SearchHit } from './query.ts';
-import { measurePublicFilterIteratorSteps } from './public-filter-consumer.ts';
+import { measurePublicFilterIteratorSteps } from './public-filter-query-profile.ts';
 
 const actual = new WeakMap<
   object,

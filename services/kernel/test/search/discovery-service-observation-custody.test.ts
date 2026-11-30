@@ -1,5 +1,5 @@
 import canonicalize from 'canonicalize';
-import { createHash } from 'node:crypto';
+import { discoveryDirectoryDigest } from '../../src/search/discovery-registry.ts';
 import { expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
@@ -72,26 +72,15 @@ async function fixture(captureStatus: 'captured' | 'preparing' = 'captured', clo
     snapshot: { kind: 'pit', observation: 'observation-2', pit: 'pit-2' },
   };
   const repair: PublicFilterConsumerJob = { consumer: newConsumer, job: 'repair-2' };
-  const request = { representation: 'discovery-v1' as const, limit: 1, kindPage: { limit: 1 } };
+  const request = { representation: 'discovery-v1' as const, languages: ['en'], limit: 1, kindPage: { limit: 1 } };
   const admitted = admitDiscoveryRequest(request, registry, bundledRelease);
-  const registryDigest = createHash('sha256')
-    .update(
-      canonicalize(
-        registry.entries.map((entry) => ({
-          owner: entry.owner,
-          kind: entry.kind,
-          domains: entry.domains,
-          metadata: entry.metadata,
-        })),
-      )!,
-    )
-    .digest('hex');
+  const registryDigest = discoveryDirectoryDigest(registry);
   const cursor = await encodeSearchCursor(
     keys,
     {
       operation: 'subjects.search.discovery-v1.kinds',
       principal: 'anonymous',
-      request: admitted.bindingRequest,
+      request: { ...admitted.bindingRequest, spaceObservation: null },
     },
     {
       generation: 1,

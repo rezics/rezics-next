@@ -9,6 +9,7 @@ import {
   unknownSession,
 } from './browser-state';
 import { AnonymousSessionContext, sessionCsrfToken, sessionQuery } from './query';
+import { RECENT_FRESH_CREDENTIAL_HEADER } from '../search/recent-contract';
 import {
   RecentSearchHostBoundary,
   recentSearchSessionKey,
@@ -30,15 +31,26 @@ const serverView: RecentSessionView = {
 /** Installed native Recent transport: BFF session preparation and CSRF stay at dispatch. */
 export function createRecentNativeTransport(): RecentSearchTransport {
   return {
-    async read(cursor, signal) {
+    async read(cursor, signal, freshOnly) {
       const { readRecent } = await import('../search/recent');
       signal.throwIfAborted();
-      return readRecent({ data: cursor, signal });
+      return readRecent({
+        data: cursor,
+        signal,
+        ...(freshOnly ? { headers: { [RECENT_FRESH_CREDENTIAL_HEADER]: '1' } } : {}),
+      });
     },
-    async write(input, signal) {
+    async write(input, signal, freshOnly) {
       const { writeRecent } = await import('../search/recent');
       signal.throwIfAborted();
-      return writeRecent({ data: input, signal, headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' } });
+      return writeRecent({
+        data: input,
+        signal,
+        headers: {
+          'X-CSRF-Token': sessionCsrfToken() ?? '',
+          ...(freshOnly ? { [RECENT_FRESH_CREDENTIAL_HEADER]: '1' } : {}),
+        },
+      });
     },
   };
 }

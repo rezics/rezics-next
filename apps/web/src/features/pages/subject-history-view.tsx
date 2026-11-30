@@ -12,7 +12,7 @@ import {
 } from './subject-history';
 
 const actionClass =
-  'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'max-w-full whitespace-normal [overflow-wrap:anywhere] text-center focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export type RelationHistoryRevision = { revision: number; kind: string };
 

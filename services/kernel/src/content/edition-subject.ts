@@ -77,31 +77,26 @@ export async function prepareEditionSubjectIdentities(
     withReadTransaction(
       deps.pool,
       async (client) => {
-        const partitions = [...new Set(keys.map((id) => partitionOf(routeOf(id)!)))];
+        const routes = keys.map((id) => routeOf(id)!);
+        const partitions = routes.map(partitionOf);
         await partitionReadClients(client, partitions);
         const result = new Map<string, EditionSubjectIdentity>();
-        for (const partition of partitions) {
-          const group = keys.filter((id) => partitionOf(routeOf(id)!) === partition);
-          const labels = await readLabels.run(client, {
-            partition_no: partition,
-            routes: group.map((id) => routeOf(id)!),
-            subject_ids: group,
-          });
-          const found = new Map(labels.map((row) => [row.id, row]));
-          for (const id of group) {
-            if (
-              !(await checks.get(id)!(client)) ||
-              found.get(id)?.redirect ||
-              found.get(id)?.visibility !== 'visible'
-            ) {
-              result.set(id, { id, kind: 'withheld', label: null });
-              continue;
-            }
-            const row = found.get(id);
-            const label = row ? chooseLabel(row.labels as Record<string, string>, []) : null;
-            // The original target stays pinned, including when a redirect exists.
-            result.set(id, { id, kind: label ? 'available' : 'missing', label });
+        if (!keys.length) return result;
+        const labels = await readLabels.run(client, { partitions, routes, subject_ids: keys });
+        const found = new Map(labels.map((row) => [row.id, row]));
+        for (const id of keys) {
+          if (
+            !(await checks.get(id)!(client)) ||
+            found.get(id)?.redirect ||
+            found.get(id)?.visibility !== 'visible'
+          ) {
+            result.set(id, { id, kind: 'withheld', label: null });
+            continue;
           }
+          const row = found.get(id);
+          const label = row ? chooseLabel(row.labels as Record<string, string>, []) : null;
+          // The original target stays pinned, including when a redirect exists.
+          result.set(id, { id, kind: label ? 'available' : 'missing', label });
         }
         return result;
       },

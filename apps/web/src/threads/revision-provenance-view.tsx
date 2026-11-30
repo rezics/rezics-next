@@ -1,6 +1,7 @@
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
+import { citationLabel, citationScore } from './review-rating-display';
 import type { VoteCitation } from './post-writes';
 import { differingReviewVote } from './revision-provenance';
 import { subjectTitle, type ThreadSubject } from './subjects';
@@ -11,34 +12,53 @@ export function RevisionProvenance({
   revision,
   subjects,
   currentVote,
+  currentVotes,
   review = false,
   showLicence = true,
   publishedCitation,
+  publishedCitations,
   reviewTarget,
 }: {
-  revision: { licence: string; subjectIds: readonly string[]; voteCitation?: VoteCitation | null };
+  revision: {
+    revisionId?: string;
+    licence: string;
+    subjectIds: readonly string[];
+    voteCitation?: VoteCitation | null;
+    voteCitations?: readonly VoteCitation[];
+  };
   subjects: readonly ThreadSubject[];
   /** Only supplied from an author-private read while the author is still signed in. */
   currentVote?: VoteCitation | null;
+  currentVotes?: Record<string, VoteCitation> | undefined;
   review?: boolean;
   /** False when the reader already displays this revision's licence beside its disclosure control. */
   showLicence?: boolean;
   /** The mounted page supplies recorded units separately from unavailable historical question metadata. */
   publishedCitation?: ThreadPublishedCitation | undefined;
+  publishedCitations?: readonly ThreadPublishedCitation[] | undefined;
   reviewTarget?: ThreadReviewContext['target'] | undefined;
 }) {
   const locale = getLocale();
-  const citation = publishedCitation
-    ? publishedCitation.state === 'available'
-      ? {
-          questionId: publishedCitation.questionId,
-          units: publishedCitation.units,
-          revision: publishedCitation.voteRevision,
-        }
-      : null
-    : revision.voteCitation;
+  const published = publishedCitations ?? (publishedCitation ? [publishedCitation] : undefined);
+  const citations = published
+    ? published.flatMap((item) =>
+        item.state === 'available'
+          ? [{ questionId: item.questionId, units: item.units, revision: item.voteRevision }]
+          : [],
+      )
+    : (revision.voteCitations ?? (revision.voteCitation ? [revision.voteCitation] : []));
+  const citation = citations[0];
+  const labels = new Map(
+    published?.flatMap((row) =>
+      row.state === 'available' && row.currentQuestion ? [[row.questionId, row.currentQuestion] as const] : [],
+    ),
+  );
   const citationWithheld = publishedCitation?.state === 'withheld';
-  const comparison = differingReviewVote(citation, currentVote);
+  const comparisons = citations.flatMap((item) => {
+    const current = revision.revisionId ? currentVotes?.[`${revision.revisionId}/${item.questionId}`] : undefined;
+    const changed = differingReviewVote(item, current ?? currentVote);
+    return changed ? [changed] : [];
+  });
   const formatNumber = (value: number) => new Intl.NumberFormat(locale).format(value);
   const formatVoteCitation = (vote: VoteCitation) =>
     m.thread_provenance_vote({
@@ -101,12 +121,34 @@ export function RevisionProvenance({
         <dl className="space-y-2 [overflow-wrap:anywhere]">
           <div>
             <dt className="font-medium">{m.thread_provenance_rating()}</dt>
-            <dd>{m.discussion_provenance_details_rating_units({ units: formatNumber(citation.units) })}</dd>
+            {citations.map((item) => (
+              <dd key={item.questionId}>
+                {labels.has(item.questionId) || citations.length > 1 ? (
+                  <>
+                    {citationLabel(
+                      labels.get(item.questionId),
+                      item.questionId === '00000000-0000-7000-8000-000000000001'
+                        ? m.review_rating_global()
+                        : m.thread_provenance_rating(),
+                    )}{' '}
+                    ·{' '}
+                  </>
+                ) : null}
+                {citationScore(item, labels.get(item.questionId), locale) ??
+                  m.discussion_provenance_details_rating_units({ units: formatNumber(item.units) })}
+              </dd>
+            ))}
           </div>
-          {comparison ? (
+          {comparisons.length ? (
             <div>
               <dt className="font-medium">{m.thread_provenance_current_vote()}</dt>
-              <dd>{m.discussion_provenance_details_rating_units({ units: formatNumber(comparison.units) })}</dd>
+              {comparisons.map((vote) => (
+                <dd key={vote.questionId}>
+                  {labels.get(vote.questionId)?.label}{' '}
+                  {citationScore(vote, labels.get(vote.questionId), locale) ??
+                    m.discussion_provenance_details_rating_units({ units: formatNumber(vote.units) })}
+                </dd>
+              ))}
             </div>
           ) : null}
         </dl>
@@ -133,13 +175,17 @@ export function RevisionProvenance({
             {citation ? (
               <div>
                 <dt className="font-medium">{m.thread_provenance_rating()}</dt>
-                <dd>{formatVoteCitation(citation)}</dd>
+                {citations.map((item) => (
+                  <dd key={item.questionId}>{formatVoteCitation(item)}</dd>
+                ))}
               </div>
             ) : null}
-            {comparison ? (
+            {comparisons.length ? (
               <div>
                 <dt className="font-medium">{m.discussion_provenance_details_current_vote()}</dt>
-                <dd>{formatVoteCitation(comparison)}</dd>
+                {comparisons.map((vote) => (
+                  <dd key={vote.questionId}>{formatVoteCitation(vote)}</dd>
+                ))}
               </div>
             ) : null}
           </dl>

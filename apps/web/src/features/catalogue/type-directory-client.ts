@@ -28,7 +28,8 @@ export type CurrentTypeRead =
 type ApiResult<T> = { data?: T; error?: unknown };
 type DefinitionTypesApi = {
   get(input: {
-    query: { locale: string; query?: string; typeId?: string; cursor?: string; limit: number };
+    query: { locale: string; query?: string; typeId?: string; typeIds?: string[]; cursor?: string; limit: number };
+    fetch?: RequestInit;
   }): Promise<ApiResult<{ types: TypeDirectorySummary[]; next: string | null }>>;
   (input: { typeId: string }): {
     get(input: { query: { locale: string }; fetch?: RequestInit }): Promise<ApiResult<TypeDirectoryDescriptor>>;
@@ -43,6 +44,52 @@ export function httpStatus(error: unknown): number | undefined {
 /** One adapter for the delivered directory while KernelClient's generated surface catches up. */
 export function definitionTypes(client: KernelClient): DefinitionTypesApi {
   return (client as unknown as { definitionTypes: DefinitionTypesApi }).definitionTypes;
+}
+
+type SummaryRead = { ok: true; summary: TypeDirectorySummary } | { ok: false; reason: 'missing' | 'unavailable' };
+
+/** Return one result per requested ID from one authorized catalogue snapshot. */
+export async function readTypeSummaries(
+  client: KernelClient,
+  typeIds: readonly string[],
+  locale: string,
+  signal: AbortSignal,
+): Promise<SummaryRead[]> {
+  signal.throwIfAborted();
+  const ids = [...new Set(typeIds)];
+  if (!ids.length) return [];
+  if (ids.length > 20) throw new RangeError('At most 20 Type summaries can be read together');
+  const failure = (reason: 'missing' | 'unavailable'): SummaryRead[] => typeIds.map(() => ({ ok: false, reason }));
+  try {
+    const { data, error } = await definitionTypes(client).get({
+      query: { ...(ids.length === 1 ? { typeId: ids[0]! } : { typeIds: ids }), locale, limit: ids.length },
+      fetch: { signal, cache: 'no-store', redirect: 'manual' },
+    });
+    signal.throwIfAborted();
+    if (error) return failure(httpStatus(error) === 404 ? 'missing' : 'unavailable');
+    if (!data || data.next !== null || !Array.isArray(data.types)) return failure('unavailable');
+    const found = new Map<string, TypeDirectorySummary>();
+    for (const summary of data.types) {
+      if (
+        !summary ||
+        !ids.includes(summary.typeId) ||
+        found.has(summary.typeId) ||
+        typeof summary.label !== 'string' ||
+        (summary.language !== null && typeof summary.language !== 'string') ||
+        (summary.description !== null && typeof summary.description !== 'string') ||
+        (summary.descriptionLanguage !== null && typeof summary.descriptionLanguage !== 'string')
+      )
+        return failure('unavailable');
+      found.set(summary.typeId, summary);
+    }
+    return typeIds.map((id) => {
+      const summary = found.get(id);
+      return summary ? { ok: true, summary } : { ok: false, reason: 'missing' };
+    });
+  } catch {
+    signal.throwIfAborted();
+    return failure('unavailable');
+  }
 }
 
 /** Fresh caller-aware metadata: no descriptor outlives an authority or catalogue change. */

@@ -24,6 +24,18 @@ CREATE SCHEMA access;
 
 
 --
+-- Name: account_discovery_additions_visible(pg_snapshot); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.account_discovery_additions_visible(original pg_snapshot) RETURNS boolean
+    LANGUAGE sql STABLE STRICT
+    AS $$
+  SELECT count(*)=4 AND bool_and(native_transaction IS NULL OR pg_visible_in_snapshot(native_transaction,original))
+  FROM access.account_discovery_addition
+$$;
+
+
+--
 -- Name: account_discovery_after(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -42,8 +54,20 @@ BEGIN
     r := OLD.route; a := OLD.account_id; v := nextval('access.account_discovery_revision');
   END IF;
   UPDATE access.account_discovery_population SET population = population + delta, revision = v WHERE partition_no = r >> 4;
-  PERFORM semantic.enqueue_account_public_filter(partition_no,revision,claim_revision)
-    FROM access.account_discovery_population WHERE partition_no=r >> 4;
+  -- The original public Account domain excludes missing, non-active and fenced rows.
+  -- A claim-cursor redrive changes only the writer revision. The exact claim trigger
+  -- already classifies and retains any reduction in its original claim home.
+  IF TG_OP='INSERT' OR (TG_OP='UPDATE' AND (OLD.state<>'active' OR OLD.authn_fenced OR
+      (pg_trigger_depth()=1 AND
+       (to_jsonb(OLD)-'discovery_revision')=(to_jsonb(NEW)-'discovery_revision') AND EXISTS (
+         SELECT FROM access.account_discovery_claim_cursor c
+         WHERE (c.route,c.account_id)=(r,a) AND c.xmin=pg_current_xact_id()::xid
+       )))) THEN
+    PERFORM access.record_account_discovery_addition(r >> 4);
+  ELSE
+    PERFORM semantic.enqueue_account_public_filter(partition_no,revision,claim_revision)
+      FROM access.account_discovery_population WHERE partition_no=r >> 4;
+  END IF;
   IF TG_OP <> 'UPDATE' OR NOT access.native_terminal_account_ready(OLD) THEN
     INSERT INTO access.account_discovery_intent VALUES (r, a, v)
       ON CONFLICT (route, account_id) DO UPDATE SET revision = EXCLUDED.revision;
@@ -95,8 +119,14 @@ BEGIN
   IF TG_OP = 'DELETE' THEN r := OLD.route; v := nextval('access.account_discovery_revision');
   ELSE r := NEW.route; v := NEW.discovery_revision; END IF;
   UPDATE access.account_discovery_population SET claim_revision = v WHERE partition_no = r >> 4;
-  PERFORM semantic.enqueue_account_public_filter(partition_no,revision,claim_revision)
-    FROM access.account_discovery_population WHERE partition_no=r >> 4;
+  -- Only an exact active claim could have contributed text or a navigation target.
+  -- Losing or transferring that claim retains the ordinary whole-population barrier.
+  IF TG_OP='INSERT' OR (TG_OP='UPDATE' AND OLD.state<>'active') THEN
+    PERFORM access.record_account_discovery_addition(r >> 4);
+  ELSE
+    PERFORM semantic.enqueue_account_public_filter(partition_no,revision,claim_revision)
+      FROM access.account_discovery_population WHERE partition_no=r >> 4;
+  END IF;
   IF TG_OP <> 'INSERT' AND OLD.account_id IS NOT NULL THEN
     INSERT INTO access.account_discovery_claim_intent VALUES (r, OLD.account_id, v)
       ON CONFLICT (route, account_id) DO UPDATE SET revision = EXCLUDED.revision;
@@ -930,13 +960,11 @@ CREATE FUNCTION access.capture_current_resource_role() RETURNS trigger
 BEGIN
   IF TG_OP <> 'INSERT' THEN
     -- Even deletion of the final source row advances the native resource version.
-    INSERT INTO access.current_resource_role_frontier(route,resource_id,processed_at)
-    SELECT OLD.route,OLD.resource_id,initialized_at FROM access.current_resource_role_install WHERE singleton
-    ON CONFLICT DO NOTHING;
-    UPDATE access.current_resource_role_frontier SET version=version+1
-    WHERE route=OLD.route AND resource_id=OLD.resource_id;
-    DELETE FROM access.current_resource_role_key WHERE interval_key=OLD.erasure_key;
-    DELETE FROM access.current_resource_role_due WHERE interval_key=OLD.erasure_key;
+    INSERT INTO access.current_resource_role_frontier AS frontier(route,resource_id,processed_at,version)
+    SELECT OLD.route,OLD.resource_id,initialized_at,1 FROM access.current_resource_role_install WHERE singleton
+    ON CONFLICT (route,resource_id) DO UPDATE SET version=frontier.version+1;
+    DELETE FROM access.current_resource_role_key WHERE route=OLD.route AND interval_key=OLD.erasure_key;
+    DELETE FROM access.current_resource_role_due WHERE route=OLD.route AND interval_key=OLD.erasure_key;
   END IF;
   -- A new interval key has no dependent rows. An update already removed its old keys above.
   IF TG_OP <> 'DELETE' THEN PERFORM access.index_current_resource_role(NEW, false); END IF;
@@ -950,6 +978,7 @@ END; $$;
 
 CREATE FUNCTION access.capture_resource_role_provenance() RETURNS trigger
     LANGUAGE plpgsql
+    SET enable_seqscan TO 'off'
     AS $$
 DECLARE r access.resource_role_grant; i access.resource_initialization; native_tx uuid;
 BEGIN
@@ -1190,6 +1219,28 @@ BEGIN
  IF k<>cardinality(inv.expected_event_types) THEN
    RAISE EXCEPTION 'identity retention original outbox incomplete' USING ERRCODE='23514'; END IF;
  PERFORM access.check_agent_identity_recovery_retention(i,p_role,b,erased);
+END $$;
+
+
+--
+-- Name: check_public_filter_additions(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.check_public_filter_additions() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE original uuid;
+BEGIN
+  IF TG_TABLE_SCHEMA='semantic' THEN original:=NEW.bootstrap;
+  ELSE
+    SELECT s.bootstrap INTO original FROM semantic.public_filter_population_start s
+      WHERE (s.partition_no,s.id,s.observation)=(NEW.partition_no,NEW.id,NEW.observation);
+  END IF;
+  IF EXISTS (SELECT FROM semantic.public_filter_bootstrap b
+      JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(b.partition_no,b.read_definition)
+      WHERE (b.partition_no,b.bootstrap)=(NEW.partition_no,original) AND '["domain","accounts"]'=ANY(d.coverage_keys)
+        AND NOT access.account_discovery_additions_visible(b.native_snapshot)) THEN RETURN NULL; END IF;
+  RETURN NEW;
 END $$;
 
 
@@ -1974,14 +2025,13 @@ CREATE FUNCTION access.index_current_resource_role(source access.resource_role_g
     AS $$
 DECLARE anchor timestamptz;
 BEGIN
-  INSERT INTO access.current_resource_role_frontier(route,resource_id,processed_at)
-  SELECT source.route,source.resource_id,initialized_at FROM access.current_resource_role_install WHERE singleton
-  ON CONFLICT DO NOTHING;
-  UPDATE access.current_resource_role_frontier SET version=version+1
-  WHERE route=source.route AND resource_id=source.resource_id RETURNING processed_at INTO STRICT anchor;
+  INSERT INTO access.current_resource_role_frontier AS frontier(route,resource_id,processed_at,version)
+  SELECT source.route,source.resource_id,initialized_at,1 FROM access.current_resource_role_install WHERE singleton
+  ON CONFLICT (route,resource_id) DO UPDATE SET version=frontier.version+1
+  RETURNING processed_at INTO STRICT anchor;
   IF replace_existing THEN
-    DELETE FROM access.current_resource_role_key WHERE interval_key=source.erasure_key;
-    DELETE FROM access.current_resource_role_due WHERE interval_key=source.erasure_key;
+    DELETE FROM access.current_resource_role_key WHERE route=source.route AND interval_key=source.erasure_key;
+    DELETE FROM access.current_resource_role_due WHERE route=source.route AND interval_key=source.erasure_key;
   END IF;
   IF source.valid @> anchor THEN
     INSERT INTO access.current_resource_role_key VALUES
@@ -2232,7 +2282,7 @@ BEGIN
  IF p_route IS NULL OR p_route NOT BETWEEN 0 AND 65535 OR p_occurrence IS NULL OR p_occurrence<=0 THEN
    RAISE EXCEPTION 'Invalid native role occurrence key' USING ERRCODE='22023';
  END IF;
- PERFORM 1 FROM core.partition WHERE partition_no=p_route/16 AND write_state='active' FOR UPDATE;
+ PERFORM 1 FROM core.partition WHERE partition_no=p_route/16 AND write_state='active' FOR NO KEY UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Native Context home unavailable' USING ERRCODE='40001'; END IF;
  SELECT * INTO source FROM access.resource_role_provenance
    WHERE route=p_route AND occurrence=p_occurrence FOR UPDATE;
@@ -2409,6 +2459,20 @@ BEGIN
    AND (NEW.partition_no,NEW.account_id)=(OLD.partition_no,OLD.account_id) THEN RETURN NEW; END IF;
  RAISE EXCEPTION 'Live copy account seal is permanent' USING ERRCODE='23514';
 END; $$;
+
+
+--
+-- Name: record_account_discovery_addition(integer); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.record_account_discovery_addition(home integer) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE access.account_discovery_addition SET native_transaction=pg_current_xact_id()
+    WHERE lane=home%4;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Missing Account discovery addition lane' USING ERRCODE='40001'; END IF;
+END $$;
 
 
 --
@@ -2749,6 +2813,17 @@ BEGIN
   RAISE EXCEPTION 'Workflow approvals are immutable';
 END;
 $$;
+
+
+--
+-- Name: account_discovery_addition; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.account_discovery_addition (
+    lane integer NOT NULL,
+    native_transaction xid8,
+    CONSTRAINT account_discovery_addition_lane_check CHECK (((lane >= 0) AND (lane <= 3)))
+);
 
 
 --
@@ -4476,6 +4551,14 @@ CREATE UNLOGGED TABLE access.write_rate_counter (
     CONSTRAINT write_rate_counter_identity_digest_check CHECK ((identity_digest ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT write_rate_counter_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
+
+
+--
+-- Name: account_discovery_addition account_discovery_addition_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.account_discovery_addition
+    ADD CONSTRAINT account_discovery_addition_pkey PRIMARY KEY (lane);
 
 
 --

@@ -1,19 +1,14 @@
-import { loadRoutePage } from './route';
+import { loadRoutePage } from './route-page-read';
 import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/release-contract';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../../session/request';
 import { kernelClient } from '../../kernel/client';
 import { requestLanguages } from '../../kernel/languages';
-import {
-  readDiscovery,
-  readDiscoveryKinds,
-  type DiscoveryRequest,
-  type DiscoveryKindsState,
-} from '../../search/discovery';
-import { readDirectoryDescriptor } from '../catalogue/type-directory-client';
+import { readDiscoveryKindDirectory } from '../../search/discovery';
+import { readTypeSummaries } from '../catalogue/type-directory-client';
 import {
   homeFeedId,
   homeSpaceAddress,
@@ -21,7 +16,8 @@ import {
   type HomeSpaceRequest,
   type HomeSpaceResult,
 } from './home-feed-spaces';
-import { homeFeedKind } from './home-feed-kinds';
+import { homeFeedKind, type HomeKindResult } from './home-feed-kinds';
+import { homeKindDescriptions } from './home-kind-descriptions';
 import {
   homeQuestionId,
   readHomeQuestionPage,
@@ -148,49 +144,35 @@ export const readHomeKinds = createServerFn({ method: 'GET', strict: false })
       throw new Error('Invalid kind cursor');
     return input;
   })
-  .handler(async ({ data }): Promise<DiscoveryKindsState> => {
+  .handler(async ({ data }): Promise<HomeKindResult> => {
     const client = kernelClient(data.locale);
     const { signal } = getRequest();
-    const request: DiscoveryRequest = {
-      representation: 'discovery-v1',
-      languages: requestLanguages(data.locale),
-      limit: 1,
-      kindPage: { limit: 8 },
-    };
-    const send = (body: DiscoveryRequest) =>
-      client.subjects.$search.post(body, { fetch: { signal, cache: 'no-store', redirect: 'manual' } });
-    const result =
-      data.cursor !== undefined
-        ? await readDiscoveryKinds(request, data.cursor, send)
-        : await readDiscovery(request, send).then(({ discovery }) =>
-            discovery.status === 'ready'
-              ? { status: 'ready' as const, kinds: discovery.page.kinds, asOf: discovery.page.as_of }
-              : discovery,
-          );
+    const result = await readDiscoveryKindDirectory(requestLanguages(data.locale), data.cursor, (body) =>
+      client.subjects.$search.post(body, { fetch: { signal, cache: 'no-store', redirect: 'manual' } }),
+    );
     if (result.status === 'ready') {
       try {
         for (const kind of result.kinds.values) homeFeedKind(kind.id);
+        return { ...result, kinds: homeKindDescriptions(result.kinds) };
       } catch {
         return { status: 'unavailable' };
       }
     }
     if (result.status !== 'closed') return result;
     if (data.cursor !== undefined) return { status: 'restart' };
-    const reads = await Promise.all(
-      BOOK_CATALOGUE_TYPES.map((id) => readDirectoryDescriptor(client, id, data.locale, signal)),
-    );
-    const descriptors = reads.flatMap((read) => (read.ok ? [read.descriptor] : []));
-    if (descriptors.length !== BOOK_CATALOGUE_TYPES.length) return { status: 'unavailable' };
+    const reads = await readTypeSummaries(client, BOOK_CATALOGUE_TYPES, data.locale, signal);
+    const summaries = reads.flatMap((read) => (read.ok ? [read.summary] : []));
+    if (summaries.length !== BOOK_CATALOGUE_TYPES.length) return { status: 'unavailable' };
     return {
       status: 'ready',
-      kinds: {
-        values: descriptors.map(({ typeId, label, language }) => ({
+      kinds: homeKindDescriptions({
+        values: summaries.map(({ typeId, label, language }) => ({
           id: typeId,
           labels: { [language ?? 'und']: label },
           icon: 'file-text',
         })),
         next: null,
-      },
+      }),
       asOf: new Date().toISOString(),
     };
   });

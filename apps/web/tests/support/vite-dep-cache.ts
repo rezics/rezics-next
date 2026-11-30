@@ -284,6 +284,8 @@ export const webViteWorkerSsrOptimizeDeps = {
     'react-dom',
     'react-dom/server',
     'react-dom/server.edge',
+    // Keep the root provider and the renderer on the same optimized React singleton across Worker updates.
+    '@tanstack/react-query',
     // Worker export inspection imports the UI barrel before listen. Bundle its high-fan-out packages
     // once instead of transforming thousands of icon and primitive modules through the SSR runner.
     'lucide-react',

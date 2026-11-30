@@ -67,6 +67,15 @@ async function entryAt(client: PoolClient, catalogue: string, idKey: string): Pr
   ).rows[0];
 }
 
+async function entriesAt(client: PoolClient, catalogue: string, keys: readonly string[]) {
+  const { rows } = await client.query<Entry>(
+    `SELECT id,id_key,release_digest,body FROM semantic.definition_type_entry
+     WHERE route=0 AND catalogue=$1 AND id_key=ANY($2::text[])`,
+    [catalogue, keys],
+  );
+  return new Map(rows.map((entry) => [entry.id_key, entry]));
+}
+
 /** Seek a prefix in the trie, then walk only successor edges. No registry scan or sort. */
 async function pageKeys(
   client: PoolClient,
@@ -93,6 +102,7 @@ async function pageKeys(
     let cursor = lower,
       inclusive = true;
     while (keys.length < limit) {
+      const remaining = limit - keys.length;
       const rows = await children(parent, cursor, inclusive);
       if (!rows.length) return;
       for (const row of rows) {
@@ -103,6 +113,7 @@ async function pageKeys(
         } else await walk(row.node_key, depth + row.chunk.length, equalBoundary);
         if (keys.length === limit) return;
       }
+      if (rows.length < remaining) return;
       cursor = rows.at(-1)!.chunk;
       inclusive = false;
     }
@@ -129,7 +140,7 @@ export function createTypeDirectory(dependencies: { pool: Pool; tokens: KeyRing;
   }
   return {
     async list(
-      input: { query?: string; typeId?: string; locale?: string; limit?: number; cursor?: string },
+      input: { query?: string; typeId?: string; typeIds?: string[]; locale?: string; limit?: number; cursor?: string },
       authorize: (client: PoolClient) => Promise<boolean>,
       deadline: number,
     ) {
@@ -141,7 +152,14 @@ export function createTypeDirectory(dependencies: { pool: Pool; tokens: KeyRing;
         limit < 1 ||
         limit > 20 ||
         query.length > 512 ||
-        (input.typeId !== undefined && query)
+        (input.typeId !== undefined && query) ||
+        (input.typeIds !== undefined &&
+          (input.typeId !== undefined ||
+            input.query !== undefined ||
+            input.cursor !== undefined ||
+            !input.typeIds.length ||
+            input.typeIds.length > limit ||
+            new Set(input.typeIds).size !== input.typeIds.length))
       )
         throw new ProblemError('invalid_request');
       const binding = {
@@ -164,6 +182,16 @@ export function createTypeDirectory(dependencies: { pool: Pool; tokens: KeyRing;
           throw new ProblemError('stale_cursor');
         if (!head) return { types: [], next: null };
         if (!(await typeDirectoryReady(client, head.catalogue))) throw new ProblemError('semantic_not_ready');
+        const ids = input.typeIds;
+        if (ids) {
+          const keys = ids.map(key);
+          const entries = await entriesAt(client, head.catalogue, keys);
+          const types = keys.flatMap((hash, i) => {
+            const entry = entries.get(hash);
+            return entry && entry.id === ids[i] ? [summary(entry, locale)] : [];
+          });
+          return { types, next: null };
+        }
         if (input.typeId !== undefined) {
           const entry = await entryAt(client, head.catalogue, key(input.typeId));
           return { types: entry?.id === input.typeId ? [summary(entry, locale)] : [], next: null };
@@ -177,11 +205,15 @@ export function createTypeDirectory(dependencies: { pool: Pool; tokens: KeyRing;
         }
         const prefix = typeDirectorySort(query).subarray(0, query.length * 3);
         const keys = await pageKeys(client, head.catalogue, locale, prefix, after, limit + 1);
-        const entries = await Promise.all(
-          keys.slice(0, limit).map(async (id) => (await entryAt(client, head.catalogue, id))!),
-        );
+        const page = keys.slice(0, limit);
+        if (page.length === 0) return { types: [], next: null };
+        const entries = await entriesAt(client, head.catalogue, page);
         return {
-          types: entries.map((entry) => summary(entry, locale)),
+          types: page.map((id) => {
+            const entry = entries.get(id);
+            if (!entry) throw new ProblemError('semantic_not_ready');
+            return summary(entry, locale);
+          }),
           next:
             keys.length > limit
               ? encodeCursor(

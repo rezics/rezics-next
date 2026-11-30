@@ -7,7 +7,8 @@ import { routeOf } from '../route/route.ts';
 import type { WorkClient, WorkIntent } from '../work/client.ts';
 import {
   DEFAULT_REQUEST_DEADLINE_MS,
-  mintReadTime,
+  initializeCommandTime,
+  prepareCommandTime,
   releaseOperationalTime,
   withOperationalAttempt,
   type AuthoritativeTime,
@@ -195,21 +196,13 @@ export async function runOperationalTransaction<T>(
       const gate = await enterCommandGate(pool, partition, deadline);
       if (gate.status !== 'acquired') throw unavailable(gate.status);
       try {
-        // Mint once before Access preparation, holding no connection during preparation.
-        time = await withConnection(pool, async (client) => {
-          await client.query('BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY');
-          try {
-            await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
-            const minted = await mintReadTime(client, options.clock);
-            await client.query('COMMIT');
-            return minted;
-          } catch (error) {
-            await client.query('ROLLBACK').catch((failure: Error) => discardConnection(client, failure));
-            throw error;
-          }
-        });
-        const attempt: CommandAttempt = Object.freeze({ partition, basis, time });
-        const evidence = await authorization?.prepare?.(attempt);
+        let prepared: { attempt: CommandAttempt; evidence: unknown } | undefined;
+        if (authorization?.prepare) {
+          // The database time is one statement. Release its backend before foreign Access preparation.
+          time = await prepareCommandTime(pool, partition, deadline, options.clock);
+          const attempt = Object.freeze({ partition, basis, time });
+          prepared = { attempt, evidence: await authorization.prepare(attempt) };
+        }
         if (Date.now() >= deadline) throw unavailable('deadline');
         return await withConnection(pool, async (client) => {
           let active = true;
@@ -225,10 +218,18 @@ export async function runOperationalTransaction<T>(
           const tx = (selected ? Object.freeze({ query }) : { query }) as OperationalTransaction;
           await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
           try {
-            return await withOperationalAttempt(tx, attempt, async () => {
+            let attempt: CommandAttempt;
+            if (prepared) {
+              attempt = prepared.attempt;
               await client.query("SET LOCAL lock_timeout = '200ms'");
               await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
-              if (authorization && (await authorization.authorize(tx, attempt, evidence)) !== 'execute')
+            } else {
+              // Work steps and requests without foreign preparation need only their serializable transaction.
+              time = await initializeCommandTime(client, options.clock, remaining(deadline));
+              attempt = Object.freeze({ partition, basis, time });
+            }
+            return await withOperationalAttempt(tx, attempt, async () => {
+              if (authorization && (await authorization.authorize(tx, attempt, prepared?.evidence)) !== 'execute')
                 throw authorization.denied();
               if (!(await fence.run(tx, { partition_no: partition }))) throw unavailable('fenced');
               if (Date.now() >= deadline) throw unavailable('deadline');
@@ -251,7 +252,7 @@ export async function runOperationalTransaction<T>(
               for (const id of accounts) await fenceOperationalAccount(tx, id);
               selected?.guardBody();
               const value = await body(tx);
-              await authorization?.finalize?.(tx, attempt, evidence);
+              await authorization?.finalize?.(tx, attempt, prepared?.evidence);
               if (Date.now() >= deadline) throw unavailable('deadline');
               if (selected) await selected.hold(tx, client);
               await execution.history.finalize(tx);

@@ -14,7 +14,7 @@ test('dense observations follow committed points, removed envelopes and a replac
   const late = '2025-02-01T00:00:00.000Z';
   const observed = createFreshness(pool, consumer);
   const statements: { text: string; operands: readonly unknown[] }[] = [];
-  const check = async (count: number, oldest: string) => {
+  const check = async (count: number, oldest: string, reader = observed) => {
     statements.length = 0;
     const current = await withQueryAccounting(
       {
@@ -24,7 +24,7 @@ test('dense observations follow committed points, removed envelopes and a replac
         },
         connection: (dispatch) => dispatch(),
       },
-      () => observed.current(),
+      () => reader.current(),
     );
     expect(current).toEqual(await readFreshness(pool, consumer));
     expect(current.behind).toBe(count);
@@ -53,6 +53,8 @@ test('dense observations follow committed points, removed envelopes and a replac
       SELECT partition_no,$1,epoch,position FROM core.partition WHERE position>0`,
       [consumer],
     );
+    await writer.query('COMMIT');
+    await writer.query('BEGIN');
     await writer.query('UPDATE core.partition SET position=1 WHERE partition_no=ANY($1)', [homes]);
     const append = (selected: number[], earliest: number) =>
       writer.query(
@@ -63,9 +65,20 @@ test('dense observations follow committed points, removed envelopes and a replac
         [selected, earliest, first, second],
       );
     await append(homes, homes[0]!);
+    // This backend sees an empty cut while all 160 new heads are still uncommitted.
+    // Their transaction will fall below the next snapshot's upper bound.
+    await pool.query('SELECT pg_current_xact_id()');
+    const fromEmpty = createFreshness(pool, consumer);
+    const empty = await fromEmpty.current();
+    expect(empty).toMatchObject({ behind: 0, catchingUp: false });
+    const stillEmpty = await fromEmpty.current();
+    expect(stillEmpty.behind).toBe(0);
+    expect(stillEmpty.asOf.getTime()).toBeGreaterThanOrEqual(empty.asOf.getTime());
     await writer.query('COMMIT');
+    await check(160, first, fromEmpty);
+    expect(hasPrior()).toBe(true);
     await check(160, first);
-    expect(statements[0]!.text).not.toContain('pg_current_snapshot()');
+    expect(statements[0]!.text).toContain('search.freshness_groups');
 
     await writer.query('BEGIN');
     await writer.query('SAVEPOINT inner_change');

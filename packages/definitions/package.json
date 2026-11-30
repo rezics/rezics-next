@@ -8,6 +8,9 @@
       "browser": "./src/browser.ts",
       "default": "./src/index.ts"
     },
+    "./release-contract": "./src/release-contract.ts",
+    "./bundled-display": "./src/bundled-display.ts",
+    "./catalogue/digest": "./src/catalogue-digest.ts",
     "./contract": "./src/browser.ts",
     "./schema/release.json": "./schema/release.json",
     "./extension": "./src/extension.ts",

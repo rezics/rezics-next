@@ -284,7 +284,7 @@ test.serial(
 );
 
 test.serial(
-  'on a phone the header has menu, logo, Create and one marked search pill, with account and display controls in You and every destination in the navigation sheet',
+  'on a phone the header has the menu, Create and a wide search pill, with account and display controls in You',
   async () => {
     const session = await signedInState();
     for (const locale of ['en', 'ja'] as const) {
@@ -293,16 +293,13 @@ test.serial(
         const where = `${locale} ${signed ? 'signed in' : 'signed out'}`;
         const page = await open(pages(locale)[0]!, { viewport: phone, ...(signed ? { storageState: session } : {}) });
         const header = page.getByRole('banner');
-        expect(
-          await header.getByRole('link', { name: 'REZICS', exact: true }).isVisible(),
-          `${where} standalone logo`,
-        ).toBe(true);
+        expect(await header.getByRole('link', { name: 'REZICS', exact: true }).count(), where).toBe(0);
         expect(await visible(page, own.shell_language!), `${where} header language`).toBe(false);
         expect(await visible(page, own.shell_theme!), `${where} header theme`).toBe(false);
         expect(await visible(page, own.account_menu!), `${where} header account`).toBe(false);
-        const pill = header.getByRole('button', { name: own.search_label!, exact: true });
+        const pill = header.getByRole('button', { name: own.header_search_global! });
         expect(await pill.isVisible(), `${where} wide search pill`).toBe(true);
-        expect(await pill.locator('svg').count(), `${where} embedded mark`).toBe(1);
+        expect(await pill.locator('svg').count(), `${where} search icon`).toBe(1);
         const pillBox = await pill.boundingBox();
         expect(pillBox?.width ?? 0, `${where} search width`).toBeGreaterThan(250);
         const tabs = page.getByRole('navigation', { name: own.shell_phone_tabs!, exact: true });
@@ -327,11 +324,13 @@ test.serial(
         await page.getByRole('dialog').waitFor();
         const bar = page.getByRole('navigation', { name: own.shell_navigation!, exact: true }).locator('a');
         const names = await bar.evaluateAll((anchors) => anchors.map((a) => (a.textContent ?? '').trim()));
-        expect(names, where).toEqual(
-          signed
-            ? [own.nav_home, own.nav_search, own.nav_library, own.library_nav_collections]
-            : [own.nav_home, own.nav_search],
-        );
+        expect(names.slice(0, 4), where).toEqual([
+          own.nav_home,
+          own.nav_books,
+          own.nav_screen_catalogue,
+          own.nav_game_catalogue,
+        ]);
+        expect(names).not.toContain(own.nav_search);
         await page.context().close();
       }
     }
@@ -349,7 +348,10 @@ test.serial(
       const header = page.getByRole('banner');
       expect(await header.locator(`input[aria-label="${own.search_label}"]`).isVisible(), locale).toBe(true);
       expect(await header.getByText(own.account_menu!, { exact: true }).isVisible(), locale).toBe(true);
-      expect(await visible(page, own.shell_collapse_navigation!), locale).toBe(true);
+      const rail = page.getByRole('navigation', { name: own.shell_navigation!, exact: true });
+      expect(await rail.getByRole('button', { name: own.shell_collapse_navigation!, exact: true }).isVisible()).toBe(
+        true,
+      );
       const widths = await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth,
         inner: window.innerWidth,

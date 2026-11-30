@@ -1,28 +1,21 @@
+import { RefreshCw } from 'lucide-react';
 import { websiteSignInHref } from '../../session/return-target';
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { saveReadingEntry } from '../../shell/reading-history';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { FeedResults, type FeedResultsResult } from '../feed/feed-results';
 import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-empty-state';
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
-import { HomeFeedActions } from '../feed/action-bar';
-import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
-import { HomeOwnerFollows } from '../feed/home-public-owner/follows';
-import type {
-  HomeWorkLibraryLease,
-  HomeWorkLibraryProjection,
-  HomeWorkLibraryScope,
-} from '../feed/home-work-library/contract';
+import type { HomeWorkLibraryProjection } from '../feed/home-work-library/contract';
+import { HomeFeedCard, HomeFeedWindowRows } from './home-feed-window-rows';
+import { useHomeFeedPaging } from './home-feed-paging';
 import { HomeReactionRecovery, useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
-import { homeFeedDestination } from './home-feed-destination';
 import { useHomeReactionCurrentness } from '../feed/home-reaction-currentness';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindsReader } from './home-feed-kinds';
 import { createHomeSpaceSelection, type HomeSpaceReader } from './home-feed-spaces';
-import { HomeFeedSpaceControl } from './home-feed-space-control';
-import { HomeFeedKindControl } from './home-feed-kind-control';
-import { HomeFeedQuestionControl } from './home-feed-question-control';
 import { HomeFeedControls } from './home-feed-controls';
 import type { HomeFeedFilterSummary } from './home-feed-filter-summary';
 import {
@@ -35,6 +28,7 @@ import type { ReactNode } from 'react';
 import {
   createHomeFeedWindow,
   HOME_FEED_HISTORY_CURSOR_LIMIT,
+  HOME_FEED_HISTORY_KEY,
   homeFeedHistoryState,
   homeFeedNavigationDescriptor,
   readHomeFeedNavigationDescriptor,
@@ -43,6 +37,16 @@ import {
   type FeedStream,
   type HomeFeedResult,
 } from './home-feed-read';
+
+const HomeFeedSpaceControl = lazy(async () => ({
+  default: (await import('./home-feed-space-control')).HomeFeedSpaceControl,
+}));
+const HomeFeedKindControl = lazy(async () => ({
+  default: (await import('./home-feed-kind-control')).HomeFeedKindControl,
+}));
+const HomeFeedQuestionControl = lazy(async () => ({
+  default: (await import('./home-feed-question-control')).HomeFeedQuestionControl,
+}));
 
 function requestIdentity({ stream, cursor, kind, spaceId, ratingQuestionId }: FeedInput) {
   return JSON.stringify([stream, cursor ?? null, kind ?? null, spaceId ?? null, ratingQuestionId ?? null]);
@@ -73,6 +77,15 @@ export function HomeFeed({
   onRetry,
   onNext,
   onRestart,
+  onRefresh,
+  refreshPending = false,
+  nextPending = false,
+  refreshed,
+  autoNext = false,
+  pagingProblem,
+  refreshProblem,
+  onReviewOccurrence,
+  renderWindows,
 }: {
   result: HomeFeedResult;
   locale: string;
@@ -97,25 +110,41 @@ export function HomeFeed({
   onRetry?: () => void;
   onNext?: (cursor: string) => void;
   onRestart?: () => void;
+  onRefresh?: () => void;
+  refreshPending?: boolean;
+  nextPending?: boolean;
+  refreshed?: 'added' | 'empty' | undefined;
+  autoNext?: boolean;
+  pagingProblem?: ReactNode;
+  refreshProblem?: ReactNode;
+  onReviewOccurrence?: (occurrence: string) => void;
+  renderWindows?: (recovery: ReturnType<typeof useHomeReactionRecovery>) => ReactNode;
 }) {
   const options = { locale: locale as Locale };
   const [mounted, setMounted] = useState(false);
   const filterId = useId();
+  const root = useRef<HTMLElement>(null);
   const boundary = useRef<HTMLElement>(null);
-  const advancing = useRef<{ request: string | null } | null>(null);
+  const advancing = useRef<{ request: string | null; from?: string | null; trigger?: HTMLButtonElement } | null>(null);
   const requestKey = input ? requestIdentity(input) : null;
   useEffect(() => {
     if (!advancing.current) return;
+    if (busy && advancing.current.trigger && advancing.current.from === requestKey) return;
     if (requestKey !== null && advancing.current.request !== requestKey) {
       advancing.current = null;
       return;
     }
     if (busy) return;
+    const { trigger } = advancing.current;
     advancing.current = null;
+    // Appended rows keep their reader in place. Hand off focus only when their More control disappeared.
+    if (trigger && (trigger.isConnected || trigger.ownerDocument.activeElement !== trigger.ownerDocument.body)) return;
     boundary.current?.focus({ preventScroll: true });
     boundary.current?.scrollIntoView?.({ block: 'start' });
   }, [busy, result, requestKey]);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterPanelState, setFilterPanelState] = useState<'unopened' | 'open' | 'closed'>('unopened');
+  const filtersOpen = filterPanelState === 'open';
+  const setFiltersOpen = (open: boolean) => setFilterPanelState(open ? 'open' : 'closed');
   const filterPanel = useRef<HTMLDivElement>(null);
   const focusFirstFilter = () =>
     filterPanel.current
@@ -123,8 +152,15 @@ export function HomeFeed({
       ?.focus();
   useEffect(() => setMounted(true), []);
   const page = result.state === 'ready' ? result.page : undefined;
-  const reactions = useHomeReactionCurrentness(result, input, stream, signedIn, busy);
-  const recovery = useHomeReactionRecovery(onRetry);
+  const reactions = useHomeReactionCurrentness(
+    renderWindows ? { state: 'loading', code: 'loading' } : result,
+    input,
+    stream,
+    signedIn,
+    busy,
+  );
+  const recovery = useHomeReactionRecovery(onReviewOccurrence ?? onRetry);
+  const { more, pull } = useHomeFeedPaging(root, page?.next, autoNext && !busy, onNext, onRefresh);
   const hasPreparing = page ? Object.values(page.sources).includes('preparing') : false;
   const hasUnavailable = page ? Object.values(page.sources).includes('unavailable') : false;
   const results: FeedResultsResult<FeedItem> =
@@ -152,6 +188,9 @@ export function HomeFeed({
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
   return (
     <Root
+      ref={(node) => {
+        root.current = node;
+      }}
       className="mx-auto w-full min-w-0 max-w-[50rem] space-y-4 text-foreground sm:space-y-5"
       aria-busy={busy || result.state === 'loading'}
       data-home-feed-mounted={mounted ? 'true' : 'false'}
@@ -180,13 +219,56 @@ export function HomeFeed({
           selections={filterSelections}
           onClear={onClearFilters}
           legacySummary={activeFilters}
+          refreshAction={
+            onRefresh ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                disabled={busy}
+                aria-label={m.home_feed_refresh({}, options)}
+                title={m.home_feed_refresh({}, options)}
+                onClick={onRefresh}
+              >
+                <RefreshCw className={refreshPending ? 'motion-safe:animate-spin' : undefined} aria-hidden="true" />
+              </Button>
+            ) : null
+          }
         >
-          {kindControl}
-          {spaceControl}
-          {questionControl}
+          {filterPanelState !== 'unopened' && (
+            <Suspense
+              fallback={
+                <p role="status" data-home-filter-loading>
+                  {m.candidate_loading({}, options)}
+                </p>
+              }
+            >
+              {kindControl}
+              {spaceControl}
+              {questionControl}
+            </Suspense>
+          )}
         </HomeFeedControls>
       </header>
-      <div className="min-w-0 space-y-4">
+      {onRefresh ? (
+        <p role="status" className={refreshed ? 'text-sm text-muted-foreground' : 'sr-only'}>
+          {refreshed === 'added'
+            ? m.home_feed_refresh_added({}, options)
+            : refreshed === 'empty'
+              ? m.home_feed_refresh_empty({}, options)
+              : null}
+        </p>
+      ) : null}
+      {refreshProblem}
+      <div className="relative min-w-0 space-y-4">
+        {pull ? (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center" aria-hidden="true">
+            <span className="flex items-center gap-2 rounded-full border bg-popover px-3 py-2 text-sm font-medium text-popover-foreground shadow-sm">
+              <RefreshCw className="size-4" />
+              {pull === 'ready' ? m.home_feed_release({}, options) : m.home_feed_pull({}, options)}
+            </span>
+          </div>
+        ) : null}
         <HomeReactionRecovery scope={recovery} locale={locale} onRefresh={onRetry} />
         {signedIn ? <h2 className="sr-only">{feedHeading}</h2> : null}
         <FeedResults
@@ -195,7 +277,7 @@ export function HomeFeed({
           itemHeadingLevel={3}
           emptyHeadingLevel={3}
           listAs="ol"
-          listClassName="list-none space-y-1"
+          listClassName="list-none divide-y divide-border/60"
           result={results}
           busy={busy}
           messages={resultMessages}
@@ -211,38 +293,29 @@ export function HomeFeed({
             ),
           }}
           getItemKey={(item) => item.id}
-          itemPresentation={(item) => {
-            const presentation = homeFeedItemPresentation(item, locale, reactions.origin);
-            return {
-              ...presentation,
-              actions: (
-                <HomeFeedActions
-                  key={item.id}
-                  item={item}
-                  commandRecovery={{
-                    ...recovery.recovery.port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`),
-                    start(command) {
-                      recovery.recovery
-                        .port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`)
-                        .start(command);
-                      reactions.retire();
-                    },
-                  }}
-                  reactionPending={recovery.recovery.pending(item.id)}
-                  locale={locale}
-                  signedIn={signedIn}
-                  verification={verification}
-                  origin={reactions.origin}
-                  onRetry={onRetry}
-                  busy={busy}
-                  reactionsAsOf={page?.reactionsAsOf}
-                  hasReactionFreshness={page !== undefined && Object.hasOwn(page, 'reactionsAsOf')}
-                >
-                  {presentation.actions}
-                </HomeFeedActions>
-              ),
-            };
-          }}
+          itemPresentation={(item) =>
+            homeFeedItemPresentation(
+              item,
+              locale,
+              reactions.origin,
+              stream === 'following' ? 'following' : !signedIn ? 'discovery' : undefined,
+            )
+          }
+          renderItems={renderWindows?.(recovery)}
+          renderItem={(item, presentation) => (
+            <HomeFeedCard
+              item={item}
+              presentation={presentation}
+              reactions={reactions}
+              recovery={recovery}
+              locale={locale}
+              signedIn={signedIn}
+              verification={verification}
+              page={page}
+              busy={busy}
+              onRetry={onRetry}
+            />
+          )}
           onRetry={onRetry}
           onRestart={onRestart}
           suppressResultMessage={suppressResultMessage}
@@ -250,14 +323,22 @@ export function HomeFeed({
             page?.next && onNext ? (
               <Button
                 variant="outline"
-                disabled={busy || !page.next}
-                onClick={() => {
+                disabled={busy || !page.next || Boolean(pagingProblem)}
+                onClick={(event) => {
                   if (busy || advancing.current || !page.next) return;
-                  advancing.current = { request: input ? requestIdentity({ ...input, cursor: page.next }) : null };
+                  const trigger = event.currentTarget;
+                  if (!renderWindows || trigger.ownerDocument.activeElement === trigger) {
+                    advancing.current = {
+                      request: input ? requestIdentity({ ...input, cursor: page.next }) : null,
+                      ...(renderWindows ? { trigger, from: requestKey } : {}),
+                    };
+                  }
                   onNext(page.next);
                 }}
               >
-                {busy && advancing.current ? m.home_feed_loading({}, options) : m.library_next_page({}, options)}
+                {nextPending || (busy && advancing.current)
+                  ? m.home_feed_loading({}, options)
+                  : m.library_next_page({}, options)}
               </Button>
             ) : undefined
           }
@@ -295,6 +376,8 @@ export function HomeFeed({
             </>
           }
         />
+        {pagingProblem}
+        {page?.next && onNext ? <div ref={more} className="h-px" aria-hidden="true" data-feed-next-sentinel /> : null}
       </div>
       {stream === 'home' && (!page || page.sources.discovery !== 'ready') ? catalogue : null}
     </Root>
@@ -348,8 +431,7 @@ export function HomeFeedConsumer({
     const browser = globalThis.window;
     const descriptor = homeFeedNavigationDescriptor(input, browser.location, locale);
     const state = homeFeedHistoryState(browser.history.state, descriptor);
-    if (mode === 'push') browser.history.pushState(state, '', browser.location.href);
-    else browser.history.replaceState(state, '', browser.location.href);
+    saveReadingEntry(browser, mode, state);
   };
   // Store callbacks run after construction, when both independent selection stores exist.
   const questions = useState(() =>
@@ -427,21 +509,12 @@ export function HomeFeedConsumer({
     ) {
       if (questions.snapshot().selected?.id === window.snapshot().input.ratingQuestionId) void questions.refresh();
       else void restoreSelection(window.snapshot().input);
-    } else void window.load(window.snapshot().input);
+    } else void window.retry();
   };
   const questionSnapshot = useSyncExternalStore(questions.subscribe, questions.snapshot, questions.snapshot);
   const spaceSnapshot = useSyncExternalStore(spaces.subscribe, spaces.snapshot, spaces.snapshot);
   const kinds = useSyncExternalStore(choices.subscribe, choices.snapshot, choices.snapshot);
   const snapshot = useSyncExternalStore(window.subscribe, window.snapshot, window.snapshot);
-  // Each window snapshot is one source lifetime: replacing, clearing or reloading it retires its personal facts.
-  const feedLease = useMemo<HomeWorkLibraryLease>(
-    () => ({
-      isCurrent: () => window.snapshot() === snapshot,
-      snapshot: () => (window.snapshot() === snapshot ? 1 : 0),
-      subscribe: (listener) => window.subscribe(listener),
-    }),
-    [window, snapshot],
-  );
   useEffect(
     () => () => {
       choices.retire();
@@ -594,11 +667,20 @@ export function HomeFeedConsumer({
       descriptor?.input && (signedIn || descriptor.input.stream !== 'following')
         ? descriptor.input
         : { stream: 'home' as const };
-    if (!descriptor || (!signedIn && descriptor.input.stream === 'following')) saveNavigation(input, 'replace');
+    // A fresh history entry already represents unfiltered Home. A redundant replace starts another router load.
+    if (
+      (!descriptor && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) ||
+      (!signedIn && descriptor?.input.stream === 'following')
+    ) {
+      saveNavigation(input, 'replace');
+    }
     const current = window.snapshot();
     if (
       force &&
       (requestIdentity(current.input) === requestIdentity(input) ||
+        (!input.cursor &&
+          !descriptor?.frontierUnavailable &&
+          selectionIdentity(current.input) === selectionIdentity(input)) ||
         (descriptor?.frontierUnavailable === true &&
           typeof current.input.cursor === 'string' &&
           current.input.cursor.length > HOME_FEED_HISTORY_CURSOR_LIMIT &&
@@ -643,34 +725,81 @@ export function HomeFeedConsumer({
       window.clear();
     };
   }, [window, signedIn, locale]);
-  const privateObservation =
-    snapshot.result.state === 'ready'
-      ? JSON.stringify([
-          snapshot.result.page.asOf,
-          snapshot.result.page.feedItems.map((item) => [
-            item.id,
-            item.source,
-            item.key,
-            item.destination,
-            'id' in item.summary ? item.summary.id : null,
-            'creativeWork' in item.summary ? item.summary.creativeWork : null,
-          ]),
-          catalogueObservation ?? 'unavailable',
-        ])
-      : JSON.stringify([snapshot.result.state, snapshot.result.code, catalogueObservation ?? 'unavailable']);
-  const homeWorkLibraryScope: HomeWorkLibraryScope = {
-    reader: reader ?? '',
-    credentialEpoch: credentialEpoch ?? '',
-    source: JSON.stringify(snapshot.input),
-    observation: privateObservation,
-    locale,
-    route: '/',
+  const visibleResult = useMemo<HomeFeedResult>(() => {
+    if (snapshot.result.state !== 'ready') return snapshot.result;
+    return {
+      state: 'ready',
+      page: {
+        ...snapshot.result.page,
+        feedItems: snapshot.pages.flatMap(({ result, itemIds }) =>
+          result.page.feedItems.filter((item) => itemIds.has(item.id)),
+        ),
+        next: snapshot.next,
+      },
+    };
+  }, [snapshot]);
+  const refresh = () => {
+    const current = window.snapshot();
+    if (current.busy || loadRefusal(current.input)) return;
+    void window.refresh();
   };
-  // The installed page supplies personal facts for its own rows; the provider maps them under this window's lease.
-  const personal = snapshot.result.state === 'ready' ? snapshot.result.page.viewerPersonalActions : undefined;
-  const feed = (
+  const problem = snapshot.problem;
+  const problemView = problem ? (
+    <div className="flex flex-wrap items-center gap-2 text-sm" role="status" data-feed-paging-problem>
+      <span>
+        {
+          homeFeedRecoveryMessages(locale, 'discovery').failure[
+            problem.failure.state === 'loading' ? 'unavailable' : problem.failure.state
+          ]
+        }
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={snapshot.busy}
+        onClick={() => {
+          if (problem.failure.state === 'cursor') {
+            const { cursor: _cursor, ...input } = snapshot.input;
+            loadSelection(input, 'replace');
+          } else retry();
+        }}
+      >
+        {problem.failure.state === 'cursor' ? m.home_feed_restart({}, options) : m.editorial_retry({}, options)}
+      </Button>
+    </div>
+  ) : null;
+  return (
     <HomeFeed
-      result={snapshot.result}
+      result={visibleResult}
+      autoNext={snapshot.autoNext && !problem}
+      onRefresh={refresh}
+      refreshPending={snapshot.pending?.type === 'refresh'}
+      nextPending={snapshot.pending?.type === 'next'}
+      refreshed={snapshot.refreshed}
+      onReviewOccurrence={(occurrence) => {
+        const visit = window.snapshot().pages.find((page) => page.itemIds.has(occurrence));
+        if (visit) void window.review(visit);
+      }}
+      pagingProblem={problem?.request.type === 'refresh' ? null : problemView}
+      refreshProblem={problem?.request.type === 'refresh' ? problemView : null}
+      renderWindows={(recovery) =>
+        snapshot.pages.map((visit) => (
+          <HomeFeedWindowRows
+            key={visit.key}
+            window={window}
+            visit={visit}
+            locale={locale}
+            signedIn={signedIn}
+            reader={reader}
+            credentialEpoch={credentialEpoch}
+            verification={verification}
+            recovery={recovery}
+            read={read}
+            homeWorkLibrary={visit.input.cursor === undefined ? homeWorkLibrary : undefined}
+            catalogueObservation={catalogueObservation}
+          />
+        ))
+      }
       as={as}
       catalogue={catalogue}
       verification={verification}
@@ -716,36 +845,8 @@ export function HomeFeedConsumer({
         loadSelection(selection, 'replace');
       }}
       onNext={(cursor) => {
-        const input = { ...snapshot.input, cursor };
-        saveNavigation(input, 'push');
-        if (!loadRefusal(snapshot.input)) void window.load(input);
+        if (!loadRefusal(window.snapshot().input)) void window.append(cursor);
       }}
     />
-  );
-  return (
-    <HomeWorkLibraryProvider
-      expectedScope={homeWorkLibraryScope}
-      signedIn={signedIn}
-      enabled
-      {...(homeWorkLibrary ? { projection: homeWorkLibrary } : {})}
-      {...(personal ? { personal } : {})}
-      feedLease={feedLease}
-    >
-      {signedIn && reader && credentialEpoch ? (
-        <HomeOwnerFollows
-          snapshot={snapshot}
-          reader={reader}
-          credentialEpoch={credentialEpoch}
-          locale={locale}
-          read={read}
-          retry={retry}
-          window={window}
-        >
-          {feed}
-        </HomeOwnerFollows>
-      ) : (
-        feed
-      )}
-    </HomeWorkLibraryProvider>
   );
 }

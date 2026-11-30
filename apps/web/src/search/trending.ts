@@ -5,6 +5,8 @@ import { problem, problemResponse } from '../media/kernel';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
 import { searchRetryAt } from './search-recovery-retry';
+import { readWithin } from '../kernel/read-deadline';
+import { searchReadTimeout } from './search-read-timeout';
 
 export type TrendingPage = NonNullable<Awaited<ReturnType<KernelClient['trendingSearches']['get']>>['data']>;
 export type TrendingState =
@@ -110,25 +112,27 @@ export function useTrendingSearches(
         setSnapshot({ key, state });
       };
       setSnapshot({ key, state: request.state });
-      void fetch(`/api/search/trending?language=${encodeURIComponent(language)}`, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: controller.signal,
-      })
-        .then(async (response) => {
+      void readWithin(
+        async (signal): Promise<TrendingState> => {
+          const response = await fetch(`/api/search/trending?language=${encodeURIComponent(language)}`, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            signal,
+          });
           const retryAt = searchRetryAt(response.headers.get('retry-after'), Date.now());
           const body: unknown = await response.json().catch(() => null);
           if (!response.ok) {
             const code = body && typeof body === 'object' && 'code' in body ? body.code : undefined;
-            return settle({
+            return {
               status: code === 'semantic_not_ready' || code === 'index_not_ready' ? 'preparing' : 'unavailable',
               ...(retryAt !== undefined ? { retryAt } : {}),
-            });
+            };
           }
-          if (!validTrendingPage(body)) return settle({ status: 'unavailable' });
-          settle({ status: 'ready', page: body });
-        })
-        .catch(() => settle({ status: 'unavailable' }));
+          return validTrendingPage(body) ? { status: 'ready', page: body } : { status: 'unavailable' };
+        },
+        controller.signal,
+        searchReadTimeout,
+      ).then(settle, () => settle({ status: 'unavailable' }));
     },
     [identity, key, language],
   );

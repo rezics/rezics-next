@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
+import { installAuthoringDom } from './helpers/authoring-dom';
 import { candidateContext } from '../src/subject/candidates';
 import { subjectHref } from '../src/subject/subject-href';
 import { subjectContributionEntries, contributionHref } from '../src/features/catalogue/catalogue-entry';
@@ -24,7 +25,12 @@ import {
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-afterAll(() => mock.restore());
+const dom = installAuthoringDom('en', 1280, 900);
+const { window } = dom;
+afterAll(async () => {
+  mock.restore();
+  await dom.restore();
+});
 
 const id = '00000000-0000-4000-8000-00000000c001';
 const otherId = '00000000-0000-4000-8000-00000000c004';
@@ -113,22 +119,8 @@ test('relation public intent is closed, bounded, and separate from legacy route 
 
 test('mounted menu and production relation route gate unsupported origins before reads and retire A/B/A sessions', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test', width: 1280, height: 900 });
-  const globalNames =
-    'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
-      ' ',
-    );
-  const saved = new Map(globalNames.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-  for (const name of globalNames)
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      writable: true,
-      value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-    });
-
-  const subjectPages = await import('../src/features/pages/subject');
-  const subjectFrame = await import('../src/features/pages/subject-frame');
+  const subjectPages = await import('../src/features/pages/subject-page-load');
+  const subjectFrame = await import('../src/features/pages/subject-frame-model');
   const routeSupport = await import('../src/features/pages/route-support');
   const views = await import('../src/features/pages/views');
   const kernel = await import('../src/kernel/client');
@@ -151,7 +143,7 @@ test('mounted menu and production relation route gate unsupported origins before
   let canonicalSlug = slug;
   let pageContext = candidateContext;
 
-  mock.module('../src/features/pages/subject', () => ({
+  mock.module('../src/features/pages/subject-page-load', () => ({
     ...subjectPages,
     loadSubjectPage: async (
       _client: unknown,
@@ -173,9 +165,11 @@ test('mounted menu and production relation route gate unsupported origins before
       };
     },
   }));
-  mock.module('../src/features/pages/subject-frame', () => ({
+  mock.module('../src/features/pages/subject-frame-model', () => ({
     ...subjectFrame,
     subjectFrame: (page: { subject: string }) => ({ id: page.subject, title: { text: label }, summary: null }),
+  }));
+  mock.module('../src/features/pages/subject-frame-header', () => ({
     SubjectFrame: () => <h1>Subject heading</h1>,
   }));
   mock.module('../src/features/pages/route-support', () => ({
@@ -238,6 +232,7 @@ test('mounted menu and production relation route gate unsupported origins before
       </>
     ),
   });
+  const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => null });
   const localeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/$locale', component: Outlet });
   Route.update({
     id: '/subjects/$id_/$slug_/relation-edit',
@@ -245,7 +240,7 @@ test('mounted menu and production relation route gate unsupported origins before
     getParentRoute: () => localeRoute,
   } as never);
   const router = createRouter({
-    routeTree: rootRoute.addChildren([localeRoute.addChildren([Route])]),
+    routeTree: rootRoute.addChildren([indexRoute, localeRoute.addChildren([Route])]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
     parseSearch,
     stringifySearch,
@@ -283,6 +278,7 @@ test('mounted menu and production relation route gate unsupported origins before
 
   try {
     expect(getLocale()).toBe('en');
+    await router.load();
     await renderMenu();
     await act(async () => user.click(within(host).getByRole('button', { name: m.contribute_title() })));
     await act(async () => user.hover(within(window.document.body).getByText(m.contribute_edit())));
@@ -319,10 +315,13 @@ test('mounted menu and production relation route gate unsupported origins before
     current.fields[0]!.label = 'Current relation field';
     stale.fields[0]!.label = 'Stale relation field';
     await act(async () => pending[1]!(current));
-    await waitFor(() => expect(host.textContent).toContain('Current relation field'));
+    const fields = within(window.document.body);
+    await act(async () => user.click(within(host).getByRole('combobox')));
+    await waitFor(() => expect(fields.getByRole('option', { name: 'Current relation field' })).toBeTruthy());
     await act(async () => pending[0]!(stale));
-    expect(host.textContent).toContain('Current relation field');
-    expect(host.textContent).not.toContain('Stale relation field');
+    expect(fields.getByRole('option', { name: 'Current relation field' })).toBeTruthy();
+    expect(fields.queryByRole('option', { name: 'Stale relation field' })).toBeNull();
+    await act(async () => user.keyboard('{Escape}'));
 
     await navigate(unsupportedHref);
     const fresh = host.querySelector<HTMLAnchorElement>('a[href*="publicReturn="]')?.getAttribute('href');
@@ -364,10 +363,5 @@ test('mounted menu and production relation route gate unsupported origins before
     await act(async () => root.unmount());
     client.clear();
     setLocale(previousLocale, { reload: false });
-    for (const [name, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
-    window.happyDOM.abort();
   }
 });

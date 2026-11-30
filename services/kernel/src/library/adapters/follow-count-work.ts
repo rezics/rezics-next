@@ -19,8 +19,8 @@ const PARTITION_WORK = 'library.followCountPartition';
 const DISCOVERY = 'library.followCountDiscovery';
 const SWEEP = 'library.followCountSweep';
 const HOME_PAGE_SIZE = 100;
-const BATCH_SIZE = 8;
 const BATCH_CONCURRENCY = 4;
+const SAMPLE_GROUP_SIZE = 32;
 type Discovery = { root: string; after: number };
 type PartitionSegment = { partition: number; root: string; sequence: number };
 
@@ -119,16 +119,28 @@ export async function registerFollowCountWork(context: WorkContext) {
     },
     { name: PARTITION_WORK },
   );
-  const homes = DBOS.registerStep(
-    (after: number) =>
-      withConnection(pool, async (tx) => {
-        const { rows } = await tx.query<{ partition_no: number }>(
-          'SELECT partition_no FROM library.follow_count_partition WHERE partition_no>$1 ORDER BY partition_no LIMIT $2',
-          [after, HOME_PAGE_SIZE],
-        );
-        return rows.map(({ partition_no }) => partition_no);
-      }),
-    { name: 'library.followCountHomes', ...COMMAND_STEP_RETRIES },
+  const readHomes = (after: number, limit = HOME_PAGE_SIZE) =>
+    withConnection(pool, async (tx) => {
+      const { rows } = await tx.query<{ partition_no: number }>(
+        'SELECT partition_no FROM library.follow_count_partition WHERE partition_no>$1 ORDER BY partition_no LIMIT $2',
+        [after, limit],
+      );
+      return rows.map(({ partition_no }) => partition_no);
+    });
+  const homes = DBOS.registerStep(readHomes, { name: 'library.followCountHomes', ...COMMAND_STEP_RETRIES });
+  const sampleHomes = DBOS.registerStep(
+    async (after: number) => {
+      const limit = HOME_PAGE_SIZE - (HOME_PAGE_SIZE % SAMPLE_GROUP_SIZE);
+      const page = await readHomes(after, limit);
+      const groups: number[][] = [];
+      for (let index = 0; index < page.length; index += SAMPLE_GROUP_SIZE)
+        groups.push(page.slice(index, index + SAMPLE_GROUP_SIZE));
+      const samples = await Promise.allSettled(groups.map((group) => sampleFollowCountHealthPage(deps, group)));
+      // A failed sample still needs the ordinary batch, which retries the actual home fences.
+      const pending = samples.flatMap((sample, i) => (sample.status === 'fulfilled' ? sample.value : groups[i]!));
+      return { pending, next: page.length === limit ? page.at(-1)! : null };
+    },
+    { name: 'library.followCountSampleHomes', ...COMMAND_STEP_RETRIES },
   );
   const samplePage = DBOS.registerStep((partitions: number[]) => sampleFollowCountHealthPage(deps, partitions), {
     name: 'library.followCountSamplePage',
@@ -158,16 +170,21 @@ export async function registerFollowCountWork(context: WorkContext) {
   DBOS.registerWorkflow(
     async () => {
       const root = DBOS.workflowID!;
+      // Several siblings share the same health ancestor. Reduce them together,
+      // leaving the lock order and native frontier for each home intact.
+      const batchSize = (await DBOS.patch('library-follow-count-sibling-batches')) ? SAMPLE_GROUP_SIZE : 8;
+      const sampleBeforeDispatch = await DBOS.patch('library-follow-count-sample-before-dispatch');
       let after = -1;
       let failure: PromiseRejectedResult | undefined;
       for (;;) {
-        const partitions = await homes(after);
+        const page = sampleBeforeDispatch ? await sampleHomes(after) : undefined;
+        const partitions = page?.pending ?? (await homes(after));
         // Direct children share the sweep's maintenance slot. Queuing every
         // home separately makes the sweep wait thousands of queue polls.
-        for (let offset = 0; offset < partitions.length; offset += BATCH_CONCURRENCY * BATCH_SIZE) {
+        for (let offset = 0; offset < partitions.length; offset += BATCH_CONCURRENCY * batchSize) {
           const groups = Array.from({ length: BATCH_CONCURRENCY }, (_, index) => {
-            const start = offset + index * BATCH_SIZE;
-            return partitions.slice(start, start + BATCH_SIZE);
+            const start = offset + index * batchSize;
+            return partitions.slice(start, start + batchSize);
           }).filter((group) => group.length > 0);
           const handles = await Promise.allSettled(
             groups.map((group) => DBOS.startWorkflow(batch, { workflowID: `${root}:batch:${group[0]}` })(group)),
@@ -180,20 +197,25 @@ export async function registerFollowCountWork(context: WorkContext) {
           );
           failure ??= finished.find((result) => result.status === 'rejected');
         }
-        if (partitions.length < HOME_PAGE_SIZE) break;
-        after = partitions.at(-1)!;
+        const next = page ? page.next : partitions.length === HOME_PAGE_SIZE ? partitions.at(-1)! : null;
+        if (next === null) break;
+        after = next;
       }
       if (failure) throw failure.reason;
     },
     { name: SWEEP },
   );
   const enqueueSweep = async (workflowID?: string) => {
+    // DBOS resumes each sweep on its original application version. A draining
+    // predecessor must not absorb the active worker's native health samples.
+    const appVersion = DBOS.applicationVersion;
     await client.enqueue({
       workflowName: SWEEP,
       queueName: 'maintenance',
+      appVersion,
       ...(workflowID === undefined ? {} : { workflowID }),
       workflowIDReusePolicy: 'return-existing',
-      deduplicationID: SWEEP,
+      deduplicationID: `${SWEEP}:${appVersion}`,
       duplicationPolicy: 'return-existing',
     });
   };
@@ -214,13 +236,15 @@ export async function registerFollowCountWork(context: WorkContext) {
       queueName: 'maintenance',
     },
   ]);
-  // Cold registration wakes the same deduplicated sweep before the first cron turn.
-  if (!context.drainOriginals) {
+  // The SDK assigns the effective application version during launch.
+  context.addService(async () => {
     const { rowCount: cold } = await withConnection(pool, (tx) =>
-      tx.query('SELECT 1 FROM library.follow_count_health WHERE node=0 AND NOT ready'),
+      tx.query(`SELECT 1 FROM library.follow_count_health WHERE node=0
+        AND (NOT ready OR sampled_at IS NULL OR sampled_at <= statement_timestamp() - interval '10 seconds')`),
     );
     if (cold) await enqueueSweep();
-  }
+    return { async stop() {} };
+  });
   addEffects([
     {
       name: 'library_follow_count_account',

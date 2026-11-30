@@ -13,6 +13,7 @@ import { calendarRangeMatches, type DiscoveryFilterDocument } from '@rezics/filt
 import profileJson from '@rezics/composition/profiles/platform.json';
 import type { FakeRoute } from '../fake-modules';
 import type { DiscoveryHit, DiscoveryPage } from '../../search/discovery';
+import { isBookCatalogueType } from '../../search/search-request';
 import { GLOBAL, QUESTION } from '../../ratings/question-ids';
 import { PUBLIC_RATING_SCALE } from '../../ratings/question-contract';
 import {
@@ -187,6 +188,7 @@ function rating(entry: ReviewItem) {
   };
 }
 type SearchInput = {
+  limit?: number;
   collectionDirectory?: { presentationKind?: string; curator?: string; subject?: string; order: 'recent' | 'popular' };
   representation?: string;
   text?: string;
@@ -286,16 +288,19 @@ function directoryAnswer(input: SearchInput) {
 }
 const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
-  if (input.representation !== 'discovery-v1') return;
   if (input.collectionDirectory) return directoryAnswer(input);
   if (!activeBookList) return;
+  const filter = input.filter;
+  const bookFilter =
+    filter && 'type' in filter && filter.type.in.length === 1 && isBookCatalogueType(filter.type.in[0]);
+  if (input.representation !== 'discovery-v1' && !bookFilter) return;
   if (activeBookList === 'unavailable' && firstFailure(`search:${JSON.stringify(input)}`))
     return { status: 503, code: 'dependency_unavailable' };
   if (input.cursor && ![bookReviewCursor, collectionReviewLastCursor].includes(input.cursor))
     return { status: 409, code: 'search_restart_required' };
   const locale = input.languages?.[0] ?? localeOf(request);
   const rows = activeBookList === 'empty' ? [] : searchEntries(input);
-  const split = 6;
+  const split = Math.min(6, input.limit ?? 6);
   const selected =
     activeBookList === 'sparse' && !input.cursor
       ? rows.slice(0, 1)
@@ -326,7 +331,17 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     next: !input.cursor && rows.length > selected.length ? bookReviewCursor : null,
     as_of: reviewDate,
   };
-  return { status: 200, ...page };
+  if (input.representation === 'discovery-v1') return { status: 200, ...page };
+  return {
+    status: 200,
+    subjects: page.hits.flatMap((hit) => {
+      if (hit.summary.kind !== 'subject') return [];
+      const { key, summary, ...rest } = hit;
+      return [{ ...rest, id: key.id, type: key.kind, summary: summary.value }];
+    }),
+    next: page.next,
+    as_of: page.as_of,
+  };
 };
 function scopedCollection(filter: unknown): string | undefined {
   if (!filter || typeof filter !== 'object') return;

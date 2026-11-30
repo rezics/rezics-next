@@ -1,11 +1,13 @@
-import readProjectionSuffix from './read-projection-suffix.sql';
 import type { Pool, PoolClient } from 'pg';
+import { preparedStatementClient } from '../database/native-source-query.ts';
+import readProjectionSuffix from './read-projection-suffix.sql';
 import { lookupEventType } from './catalogue.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import advanceCheckpoint from './advance-checkpoint.sql';
 import compareAdvanceCheckpoint from './compare-advance-checkpoint.sql';
 import ensureCheckpoint from './ensure-checkpoint.sql';
 import readLog from './read-log.sql';
+import { advanceScheduledCheckpoint, isScheduledRelay } from './scheduled-checkpoints.ts';
 
 export { EVENT_TYPES } from './catalogue.ts';
 
@@ -187,6 +189,17 @@ export async function readUnaffectingProjectionSuffixes(
   });
 }
 
+export function readUnaffectingProjectionSuffix(
+  client: PoolClient,
+  partition: number,
+  epoch: number,
+  after: bigint,
+  through: bigint,
+  noEffects: (envelopes: readonly Envelope[]) => boolean,
+): Promise<boolean> {
+  return readUnaffectingProjectionSuffixes(client, [{ partition, epoch, after, through }], noEffects);
+}
+
 function validateOptions(options: { consumer: string; envelopes?: number }): number {
   const limit = options.envelopes ?? BATCH_ENVELOPES;
   if (!Number.isInteger(limit) || limit < 1 || limit > BATCH_ENVELOPES)
@@ -195,55 +208,66 @@ function validateOptions(options: { consumer: string; envelopes?: number }): num
   return limit;
 }
 
-async function readCheckpointLog(client: PoolClient, consumer: string, partition: number, limit: number) {
-  const key = { partition_no: partition, consumer };
-  const params = { ...key, envelopes: limit };
-  let rows = await readLog.run(client, params);
-  if (rows.length === 0) {
-    // A competing insert can commit after the first statement's snapshot.
-    // Enroll if needed, then observe its committed position or a still-locked row.
-    await ensureCheckpoint.run(client, key);
-    rows = await readLog.run(client, params);
-  }
-  const first = rows[0];
-  if (!first) return undefined;
-  const checkpoint = { epoch: first.checkpoint_epoch, position: first.checkpoint_position };
-  return { checkpoint, ...parseRows(rows, partition, checkpoint), rows };
-}
+type ReadOptions = {
+  consumer: string;
+  partition: number;
+  envelopes?: number;
+  observe?: (progress: ProjectionProgress) => void;
+  noEffects?: (envelopes: readonly Envelope[]) => boolean;
+  /** This classifier can run before checkpoint admission and again if an applicable page is re-read. */
+  classifyBeforeLock?: true;
+};
 
-async function readSnapshot(
-  pool: Pool,
-  options: {
-    consumer: string;
-    partition: number;
-    envelopes?: number;
-    observe?: (progress: ProjectionProgress) => void;
-    noEffects?: (envelopes: readonly Envelope[]) => boolean;
-  },
-) {
+async function readSnapshot(pool: Pool, options: ReadOptions) {
   const limit = validateOptions(options);
+  const key = { partition_no: options.partition, consumer: options.consumer };
+  const read = (client: PoolClient, lock = true) => {
+    // The locked and read-only scans have different plans on an enrolled home.
+    const reader = preparedStatementClient(
+      client,
+      readLog['~standard'].query.text,
+      lock ? 'events_locked_relay_log_v1' : 'events_read_relay_log_v1',
+    );
+    return readLog.run(reader, { ...key, envelopes: limit, lock_checkpoint: lock });
+  };
   return withConnection(pool, async (client) => {
-    const read = () => readCheckpointLog(client, options.consumer, options.partition, limit);
-    if (!options.noEffects || options.observe) {
-      const snapshot = await read();
-      return snapshot && { ...snapshot, advanced: false, rows: options.observe ? snapshot.rows : undefined };
+    if (options.classifyBeforeLock && options.noEffects && !options.observe && isScheduledRelay(pool)) {
+      const observed = await read(client, false);
+      const first = observed[0];
+      if (first) {
+        const checkpoint = { epoch: first.checkpoint_epoch, position: first.checkpoint_position };
+        const parsed = parseRows(observed, options.partition, checkpoint);
+        // Only a validated effect-free prefix can proceed directly to the native checkpoint CAS.
+        // Applicable events are read again under their checkpoint lock before external work.
+        if (parsed.envelopes.length && options.noEffects(parsed.envelopes))
+          return { checkpoint, ...parsed, rows: undefined, advanced: false, noEffects: true };
+      }
     }
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     try {
-      const snapshot = await read();
-      const last = snapshot?.envelopes.at(-1);
-      let advanced = false;
-      if (snapshot && last && options.noEffects(snapshot.envelopes)) {
-        await advanceCheckpoint.run(client, {
-          partition_no: options.partition,
-          consumer: options.consumer,
-          epoch: last.epoch,
-          position: last.position,
-        });
-        advanced = true;
+      let rows = await read(client);
+      const enrollment = rows.length === 0;
+      if (enrollment) {
+        await ensureCheckpoint.run(client, key);
+        rows = await read(client);
       }
-      await client.query('COMMIT');
-      return snapshot && { ...snapshot, advanced, rows: undefined };
+      const first = rows[0];
+      if (!first) {
+        await client.query('COMMIT');
+        return undefined;
+      }
+      const checkpoint = { epoch: first.checkpoint_epoch, position: first.checkpoint_position };
+      const parsed = parseRows(rows, options.partition, checkpoint);
+      const last = parsed.envelopes.at(-1);
+      const noEffects = !!(last && !options.observe && options.noEffects?.(parsed.envelopes));
+      // On an enrolled home, a scheduler can share the durable CAS with other
+      // consumers. Release the checkpoint lock before submitting that advance.
+      const advanced = noEffects && (enrollment || !isScheduledRelay(pool));
+      if (advanced && last) await advanceCheckpoint.run(client, { ...key, epoch: last.epoch, position: last.position });
+      // SELECT FOR UPDATE generates WAL. Abort lock-only snapshots before applying
+      // outside the checkout. Enrollment and progress must commit durably.
+      await client.query(enrollment || advanced ? 'COMMIT' : 'ROLLBACK');
+      return { checkpoint, ...parsed, rows: options.observe ? rows : undefined, advanced, noEffects };
     } catch (error) {
       return rollbackEventTransaction(client, error);
     }
@@ -286,6 +310,7 @@ export async function readBatch(
         partition_no: options.partition,
         consumer: options.consumer,
         envelopes: limit,
+        lock_checkpoint: true,
       });
       const first = rows[0];
       if (!first) {
@@ -325,6 +350,8 @@ export async function projectBatch(
     observe?: (progress: ProjectionProgress) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
+    /** Opt into read-only scheduled classification, including while another consumer holds the checkpoint. */
+    classifyBeforeLock?: true;
   },
 ): Promise<BatchResult> {
   options.observe?.({ stage: 'read' });
@@ -349,22 +376,32 @@ export async function projectBatch(
     });
   }
   if (envelopes.length > 0 && !snapshot.advanced) {
-    await options.apply(envelopes);
+    if (!snapshot.noEffects) await options.apply(envelopes);
     const last = envelopes.at(-1)!;
     options.observe?.({ stage: 'checkpoint' });
-    const advanced = await withConnection(pool, async (client) =>
-      compareAdvanceCheckpoint.run(client, {
-        partition_no: options.partition,
-        consumer: options.consumer,
-        expected_epoch: checkpoint.epoch ?? 0,
-        expected_epoch_is_null: checkpoint.epoch === null,
-        expected_position: checkpoint.position,
-        next_epoch: last.epoch,
-        next_position: last.position,
-      }),
-    );
-    options.observe?.({ stage: advanced.length === 0 ? 'checkpoint_busy' : 'checkpoint_advanced' });
-    if (advanced.length === 0) return { status: 'busy' };
+    const scheduled = advanceScheduledCheckpoint(pool, {
+      partition: options.partition,
+      consumer: options.consumer,
+      previous: checkpoint,
+      next: last,
+    });
+    const advanced = scheduled
+      ? await scheduled
+      : (
+          await withConnection(pool, async (client) =>
+            compareAdvanceCheckpoint.run(client, {
+              partition_no: options.partition,
+              consumer: options.consumer,
+              expected_epoch: checkpoint.epoch ?? 0,
+              expected_epoch_is_null: checkpoint.epoch === null,
+              expected_position: checkpoint.position,
+              next_epoch: last.epoch,
+              next_position: last.position,
+            }),
+          )
+        ).length > 0;
+    options.observe?.({ stage: advanced ? 'checkpoint_advanced' : 'checkpoint_busy' });
+    if (!advanced) return { status: 'busy' };
   }
   if (reason) return stop(reason, envelopes.length, position);
   return { status: 'read', envelopes: envelopes.length, position };

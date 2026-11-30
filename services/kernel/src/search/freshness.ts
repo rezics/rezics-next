@@ -65,7 +65,7 @@ async function observeChangedHomes(client: PoolClient, consumer: string, previou
   const transport = preparedStatementClient(
     client,
     readObservation['~standard'].query.text,
-    'search_freshness_observation_v2',
+    'search_freshness_observation_v3',
   );
   const [row] = await readObservation.run(transport, {
     consumer,
@@ -126,19 +126,28 @@ async function physicalFreshness(
       discardConnection,
       deadline,
       async (client) => {
-        if (state?.dense && physical) {
+        const previous = physical && state?.clients.get(physical);
+        if (physical && state && (previous || state.dense)) {
           // The next observation must use the same PostgreSQL instance and transaction history.
           // Replacing a physical connection starts a fresh cut.
-          const observed = await observeChangedHomes(client, consumer, state.clients.get(physical));
+          const observed = await observeChangedHomes(client, consumer, previous);
           state.dense = observed.freshness.behind >= DENSE_BACKLOG;
-          if (state.dense && observed.cut) state.clients.set(physical, observed.cut);
+          if (observed.cut) state.clients.set(physical, observed.cut);
           else state.clients.delete(physical);
           return observed.freshness;
         }
         const row = await read.run(client, { consumer });
         if (!row) throw new Error('Freshness query returned no row');
 
-        if (state) state.dense = row.behind >= DENSE_BACKLOG;
+        if (state) {
+          state.dense = row.behind >= DENSE_BACKLOG;
+          // An empty aggregate already proves the entire pending set on its own snapshot.
+          if (physical && row.behind === 0 && Array.isArray(row.empty_cut)) {
+            const [snapshot, revision] = row.empty_cut;
+            if (typeof snapshot === 'string' && typeof revision === 'string')
+              state.clients.set(physical, { snapshot, revision, pending: new Map() });
+          }
+        }
         return freshnessAt(new Date(row.now), row.behind, row.oldest === null ? null : new Date(row.oldest));
       },
       {

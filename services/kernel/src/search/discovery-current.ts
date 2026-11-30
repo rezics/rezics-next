@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
@@ -379,6 +380,7 @@ type CurrentCandidateInput<Candidate extends DiscoveryCandidate | DiscoveryEngin
   context: DiscoveryReadContext & { conceptFilter?: ConceptFilterExecution };
   disclosure: Pick<SearchDisclosureApplication, 'checkHits' | 'discloseOwnerHits'>;
   admitHomeRead: AdmitHomeRead;
+  retainIntrinsicRead?: (verify: () => Promise<boolean>) => void;
 }>;
 
 export async function currentDiscoveryCandidates<Candidate extends DiscoveryCandidate | DiscoveryEngineHit>(
@@ -388,6 +390,7 @@ export async function currentDiscoveryCandidates<Candidate extends DiscoveryCand
   release: FilterRelease,
   context: DiscoveryReadContext & { conceptFilter?: ConceptFilterExecution },
   disclosure: Pick<SearchDisclosureApplication, 'checkHits' | 'discloseOwnerHits'> = { checkHits, discloseOwnerHits },
+  retainIntrinsicRead?: (verify: () => Promise<boolean>) => void,
 ): Promise<Map<Candidate, DiscoveryUnionHit>> {
   if (candidates.length > 200) unavailable();
   for (const candidate of candidates) {
@@ -418,7 +421,19 @@ export async function currentDiscoveryCandidates<Candidate extends DiscoveryCand
   const ownerResults = await Promise.allSettled(
     [readCurrentSubjects, readCurrentAccounts, readCurrentMetadata].map(async (read) => {
       const result = new Map<Candidate, DiscoveryUnionHit>();
-      await read({ registry, candidates, filter, release, context, disclosure, admitHomeRead }, result);
+      await read(
+        {
+          registry,
+          candidates,
+          filter,
+          release,
+          context,
+          disclosure,
+          admitHomeRead,
+          ...(retainIntrinsicRead ? { retainIntrinsicRead } : {}),
+        },
+        result,
+      );
       return result;
     }),
   );
@@ -506,6 +521,15 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       else checks.push({ currentFilter, group });
     }
     if (admitted.length) checks.push({ currentFilter: true, group: admitted });
+    const observeRelease = context.observeRelationRelease;
+    let checkedRelease: { digest: string; head: number } | undefined;
+    const observeCurrentRelease =
+      observeRelease &&
+      (async () => {
+        const current = await observeRelease();
+        if (current) checkedRelease = { digest: current.digest, head: current.head };
+        return current;
+      });
     const checkedSubjects = new Map<Candidate, IndexedSubject>();
     for (const { currentFilter, group } of checks) {
       const hits = group.map((candidate) => {
@@ -537,9 +561,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
           relationFacetProperty(release, property),
         ),
         ...(context.spoilerThreshold === undefined ? {} : { spoilerThreshold: context.spoilerThreshold }),
-        ...(context.observeRelationRelease === undefined
-          ? {}
-          : { observeRelationRelease: context.observeRelationRelease }),
+        ...(observeCurrentRelease ? { observeRelationRelease: observeCurrentRelease } : {}),
         ...(context.conceptFilter ? { conceptFilter: context.conceptFilter } : {}),
       });
       // A changed credit cut retires this window; unavailable proof removes its candidate, never a positive match.
@@ -552,14 +574,46 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     const semanticEntry = registry.entries.find((entry) => entry.owner === 'semantic');
     if (selectedSemantic.length && semanticEntry) {
       // All catalogue registrations share one native hydrator, independent of selected kind count.
-      const summaries = await completeSummaries(
-        selectedSemantic.map(({ key }) => key.id),
-        (ids) =>
-          semanticEntry.hydrateCurrent
-            ? semanticEntry.hydrateCurrent(ids, context)
-            : semanticEntry.hydrate(ids, context),
-        semanticEntry.hydrateCurrent !== undefined,
-      );
+      const readSummaries = () =>
+        completeSummaries(
+          selectedSemantic.map(({ key }) => key.id),
+          (ids) =>
+            semanticEntry.hydrateCurrent
+              ? semanticEntry.hydrateCurrent(ids, context)
+              : semanticEntry.hydrate(ids, context),
+          semanticEntry.hydrateCurrent !== undefined,
+        );
+      const summaries = await readSummaries();
+      // The terminal reader can recheck the exact native inputs to the intrinsic predicate and
+      // projection. Both reads include genuine negatives and current authorization from their owners.
+      // External relation/credit or other owners still need their full disclosure protocol.
+      if (
+        input.retainIntrinsicRead &&
+        terms &&
+        semantic.length === candidates.length &&
+        !context.textField &&
+        (!filter || typePredicate(filter)) &&
+        !context.conceptFilter &&
+        semanticEntry.hydrateCurrent
+      ) {
+        const previous = structuredClone(terms);
+        // checkHits already observed the release around this exact intrinsic window. Recheck the
+        // original head after hydration/projection even if that release was restored in between.
+        const meaning = checkedRelease ?? (await observeRelease?.());
+        if (context.observeRelationRelease && !meaning) unavailable();
+        input.retainIntrinsicRead(async () => {
+          const fresh = await readSubjectTerms(
+            source,
+            semantic.map(({ key }) => key),
+            filter,
+            context,
+            input.admitHomeRead,
+          );
+          if (!isDeepStrictEqual(previous, fresh) || !isDeepStrictEqual(summaries, await readSummaries())) return false;
+          const current = await context.observeRelationRelease?.();
+          return current?.digest === meaning?.digest && current?.head === meaning?.head;
+        });
+      }
       for (const candidate of selectedSemantic) {
         const summary = summaries.get(candidate.key.id);
         const subject = checkedSubjects.get(candidate);

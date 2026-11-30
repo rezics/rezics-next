@@ -10,16 +10,20 @@ import {
   readViewerFacts,
   readViewerFactsPage,
   prepareViewerFacts,
+  prepareViewerFactsForRecheck,
   viewerFactsCurrent,
 } from '../../src/library/viewer-facts.ts';
 import { readViewerPersonalActionsPage } from '../../src/library/viewer-personal-actions.ts';
 import { subjectViewerActionResources } from '../../src/semantic/viewer-actions.ts';
 import { createCollectionReads } from '../../src/library/collection-reads.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
-import { routeOf } from '../../src/route/route.ts';
-import type { AccountActor } from '../../src/request/access.ts';
-import { communityFixtureRuntime } from '../community/community-driver.ts';
+import { readSubjectSummaryObservation } from '../../src/semantic/summaries.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
+import { GLOBAL_SUBJECT_CONTEXT } from '../../src/semantic/contract/subject-values.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import type { AccountActor, Actor } from '../../src/request/access.ts';
 import { testTokens } from '../support/test-kernel.ts';
+import { restartWorker, worker } from '../community/community-driver.ts';
 import {
   createSourceStatisticLifecycleFixture,
   type SourceStatisticLifecycleFixture,
@@ -49,11 +53,30 @@ const personalPage = (
   runtime = personalDependencies(),
 ) => readViewerPersonalActionsPage(runtime, actor, rows, STANDARD_QUESTION_ID, deadline());
 
+function collectionReads() {
+  return createCollectionReads({
+    ...deps(),
+    routeKey: fixture.routeKey,
+    tokens: testTokens(),
+    viewerPersonalActions: (...args) => readViewerPersonalActionsPage(personalDependencies(), ...args),
+  });
+}
+
 beforeAll(async () => {
-  fixture = await createSourceStatisticLifecycleFixture({ nativeFigures: true });
+  fixture = await createSourceStatisticLifecycleFixture({
+    nativeFigures: true,
+    additionalScopes: [
+      'library_entry:read', 'library_entry:list', 'definitions:read', 'definitions:activate', 'moderation:hide',
+    ],
+  });
   fixture.database.pool.options.max = 1;
   const context = await fixture.identityCommand('rating:vote');
-  owner = { ...context.actor, scopes: [...context.actor.scopes, 'library_entry:read', 'library_entry:list'] };
+  owner = context.actor;
+  await fixture.database.admin.query(
+    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
+     SELECT 0,$1,$2,action,tstzrange(now(),NULL,'[)'),$3 FROM unnest(ARRAY['definitions:read','definitions:activate','moderation:hide']) action`,
+    [GLOBAL_SUBJECT_CONTEXT, owner.accountId, randomUUID()],
+  );
 }, 180_000);
 afterAll(async () => {
   await fixture?.close();
@@ -128,10 +151,7 @@ bunTest.serial(
       state: 'current',
       rows: [{ entry: { state: 'absent' }, vote: { state: 'absent' } }],
     });
-    const reads = createCollectionReads({
-      ...deps(),
-      tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(9)]]) },
-    });
+    const reads = collectionReads();
     expect(
       await reads.withViewerFacts(owner, { members: [{ id: 'admitted', subjectId: survivor }] }, deadline()),
     ).toMatchObject({ viewerFacts: { rows: [{ rowKey: 'admitted', vote: expectedVote }] } });
@@ -224,23 +244,55 @@ bunTest.serial(
 );
 
 bunTest.serial(
+  'paired viewer mapping visits reject an intervening native merge and retain duplicate and absent rows',
+  async () => {
+    const original = await fixture.createSubject();
+    const survivor = await fixture.createSubject();
+    const missing = newId(routeOf(original)! ^ 0x10);
+    const actor = await fixture.access.authenticate(await fixture.bearerForScopes(['library_entry:read']), {
+      pool: fixture.database.pool,
+      deadline: deadline(),
+    });
+    if (actor.kind !== 'account') throw new Error('Expected authenticated library reader');
+    const dependencies = { ...deps(), coLocatedHomes: true as const };
+    const rows = inputs([original, survivor, missing, original]);
+    await entry(original, 'planned');
+    const observe = async () => {
+      const prepared = await prepareViewerFactsForRecheck(dependencies, actor, rows, STANDARD_QUESTION_ID, deadline());
+      const page = await withReadTransaction(
+        fixture.database.pool,
+        (client) => readViewerFacts(client, actor, prepared),
+        deadline(),
+      );
+      expect(page).toMatchObject({
+        state: 'current',
+        rows: [
+          { rowKey: '0', subjectId: original, entry: { entryState: 'planned' } },
+          { rowKey: '1', subjectId: survivor, entry: { state: 'absent' } },
+          { rowKey: '2', subjectId: missing, entry: { state: 'absent' } },
+          { rowKey: '3', subjectId: original, entry: { entryState: 'planned' } },
+        ],
+      });
+      return prepared;
+    };
+    expect(await viewerFactsCurrent(dependencies, actor, await observe(), deadline())).toBe(true);
+    const prepared = await observe();
+    expect(await viewerFactsCurrent(deps(), actor, prepared, deadline())).toBe(false);
+    await fixture.merge(original, survivor);
+    expect(await viewerFactsCurrent(dependencies, actor, prepared, deadline())).toBe(false);
+  },
+  180_000,
+);
+
+bunTest.serial(
   'late Subject disclosure loss refuses currentness and never exposes a concealed terminal',
   async () => {
     const id = await fixture.createSubject();
     await vote(id, 4);
     const prepared = await staged(id);
-    const { system, kernel } = communityFixtureRuntime();
-    const response = await kernel.handle(
-      new Request(`http://kernel.test/v1/subjects/${id}:hide`, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${system.actors.moderator.bearer}`,
-          'content-type': 'application/json',
-          'idempotency-key': JSON.stringify(randomUUID()),
-        },
-        body: JSON.stringify({ reason: 'Current Subject disclosure' }),
-      }),
-    );
+    const response = await fixture.request('POST', `/v1/subjects/${id}:hide`, {
+      body: { reason: 'Current Subject disclosure' },
+    });
     expect(response.status, await response.clone().text()).toBe(200);
     expect(await viewerFactsCurrent(deps(), owner, prepared, deadline())).toBe(false);
     expect(await page([id])).toMatchObject({
@@ -248,14 +300,75 @@ bunTest.serial(
       reason: 'identity',
       retryable: true,
     });
-    const concealed = await createCollectionReads({ ...deps(), tokens: testTokens() }).withViewerFacts(
-      owner,
-      { members: [{ id: 'concealed', subjectId: id }] },
-      deadline(),
-    );
-    expect(concealed).toMatchObject({
-      viewerFacts: { state: 'unavailable', reason: 'identity', retryable: true },
+    const rows = { members: [{ id: 'concealed', subjectId: id }] };
+    const reads = collectionReads();
+    const concurrent = await reads.withViewerFacts(owner, rows, deadline());
+    expect(concurrent.viewerFacts).toEqual({
+      state: 'unavailable',
+      reason: expect.stringMatching(/^(identity|currentness)$/),
+      retryable: true,
     });
+    // The earlier merge starts real identity-epoch publication in the Global home.
+    // Hold the fixture's worker so the stable hidden identity can be checked separately.
+    await worker.stop();
+    try {
+      const visible = await fixture.createSubject();
+      const denied = await fixture.createSubject();
+      await fixture.database.admin.query(
+        `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
+         VALUES($1,$2,$3,'subject:read','resource','(,)',$4)`,
+        [routeOf(denied), denied, owner.accountId, randomUUID()],
+      );
+      const observe = (ids: string[], actor: Actor = owner) =>
+        readSubjectSummaryObservation({ ...deps(), actor, routeKey: fixture.routeKey, deadline: deadline() }, ids);
+      const publicSource = await observe([id]);
+      expect(publicSource.summaries.get(id)).toBeNull();
+      expect(new Set(publicSource.components.map((home) => home.partition))).toEqual(
+        new Set([0, partitionOf(routeOf(id)!)]),
+      );
+      expect(await publicSource.current()).toBe(true);
+      const concealed = await reads.withViewerFacts(owner, rows, deadline());
+      expect(concealed.viewerFacts).toEqual({ state: 'unavailable', reason: 'identity', retryable: true });
+
+      // Enter an unrelated Global write through the normal Subject command and its real routed receipt.
+      const offGlobal = newId(0xffe0);
+      const onGlobal = newId(1);
+      const offGlobalSource = await observe([offGlobal]);
+      const anonymous = await observe([offGlobal], { kind: 'anonymous' });
+      const onGlobalSource = await observe([onGlobal]);
+      const visibleSource = await observe([visible]);
+      const deniedSource = await observe([denied]);
+      expect(deniedSource.summaries.get(denied)).toBeNull();
+      let globalKey: ReturnType<typeof randomUUID> | undefined;
+      for (let attempt = 0; attempt < 131_072; attempt++) {
+        const key = randomUUID();
+        if (partitionOf(subjectTarget(fixture.routeKey, owner.accountId, key).route) === 0) {
+          globalKey = key;
+          break;
+        }
+      }
+      if (!globalKey) throw new Error('Could not allocate an ordinary Subject receipt on the Global home');
+      const unrelated = await fixture.createSubject(undefined, globalKey);
+      expect(partitionOf(routeOf(unrelated)!)).toBe(0);
+      expect(await offGlobalSource.current()).toBe(true);
+      expect(await anonymous.current()).toBe(true);
+      expect(await onGlobalSource.current()).toBe(false);
+      expect(await visibleSource.current()).toBe(false);
+      expect(await deniedSource.current()).toBe(false);
+      expect(await publicSource.current()).toBe(partitionOf(routeOf(id)!) !== 0);
+
+      const activation = (await fixture.database.admin.query<{ digest: string; head: number }>(
+        'SELECT digest, head FROM semantic.definition_activation WHERE route = 0 ORDER BY head DESC LIMIT 1',
+      )).rows[0]!;
+      const reactivated = await fixture.request('POST', `/v1/definitions/releases/${activation.digest}:activate`, {
+        body: { expected_head: activation.head },
+      });
+      expect(reactivated.status, await reactivated.clone().text()).toBe(200);
+      expect(await offGlobalSource.current()).toBe(false);
+      expect(await anonymous.current()).toBe(false);
+    } finally {
+      await restartWorker();
+    }
   },
   180_000,
 );
@@ -323,7 +436,10 @@ bunTest.serial(
       expect.objectContaining({ action: 'library_entry:update' }),
     );
 
-    const noActions = { ...owner, scopes: ['subject:read', 'library_entry:read', 'library_entry:list'] };
+    const noActions = {
+      ...owner,
+      scopes: ['subject:read', 'library_entry:read', 'library_entry:list', 'definitions:read'],
+    };
     expect(await personalPage(rows, noActions)).toMatchObject({
       state: 'current',
       rows: [{ actions: { state: 'current', allowed: [] } }],

@@ -13,6 +13,8 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/subjects/one/reviews' });
+// This DOM has no media transport. The card sees a pending derivative until a browser event is supplied.
+Object.defineProperty(window.HTMLImageElement.prototype, 'complete', { configurable: true, get: () => false });
 const previous = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({
   window,
@@ -146,10 +148,14 @@ test('one native window projects 1/5/20 cards; oversized, unbound or current-onl
   ]) {
     const source = row();
     mutate(source);
-    expect(project([source])).toMatchObject({ state: 'ready', threads: [{ card: undefined }] });
+    const result = project([source]);
+    expect(result.state).toBe('ready');
+    if (result.state === 'ready') expect(result.threads[0]).not.toHaveProperty('card');
   }
   const source = row();
-  expect(project([{ ...source, card: undefined }])).toMatchObject({ state: 'ready', threads: [{ card: undefined }] });
+  const absent = project([{ ...source, card: undefined }]);
+  expect(absent.state).toBe('ready');
+  if (absent.state === 'ready') expect(absent.threads[0]).not.toHaveProperty('card');
   expect(project([{ ...source, title: 'x'.repeat(4097) }]).state).toBe('unavailable');
 });
 
@@ -206,7 +212,7 @@ test('mounted Global/Realm review and discussion cards preserve zero, historical
             const citation = host.querySelector('[data-slot="review-citation"]')!;
             expect(citation.getAttribute('data-state')).toBe('available');
             expect(citation.textContent).toContain(
-              m.subject_community_recorded_scale({ min: '0', max: '20', step: '2' }),
+              m.subject_community_recorded_scale({ min: '0', max: '20', step: '2' }, { locale }),
             );
             expect(citation.textContent).toContain(m.discussion_provenance_details_rating_units({ units: '0' }));
             expect(citation.textContent).toContain(original);
@@ -214,7 +220,7 @@ test('mounted Global/Realm review and discussion cards preserve zero, historical
             summary.click();
             expect(citation.querySelector('details')?.open).toBe(true);
             summary.focus();
-          } else (host.querySelector('h3 a') as HTMLElement).focus();
+          } else (host.querySelector('[data-slot="list-row-link"]') as HTMLElement).focus();
           const oldImage = host.querySelector('img')!;
           await act(async () => {
             client.setQueryData(['session'], { ...session, csrfToken: 'replacement' });

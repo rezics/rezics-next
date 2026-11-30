@@ -2,7 +2,7 @@ import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { StoryArcProfileSession } from '../../features/catalogue/story-arc-profile-session';
-import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
+import { classificationHandoffSearch } from '../../features/catalogue/contract/address';
 import { storyArcUuid } from '../../features/catalogue/story-arc-profile';
 import { validatePageRealm } from '../../features/pages/view-cursor';
 import { getLocale } from '../../paraglide/runtime';

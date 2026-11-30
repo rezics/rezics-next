@@ -71,7 +71,7 @@ const reader = (subject: string) => ({ state: 'signed-in' as const, subject, csr
 function view(
   contextId: string,
   readerId: string,
-  value: 'like' | 'insightful',
+  value: 'like' | 'downvote',
   transport: typeof preparedTransport = preparedTransport,
 ) {
   return (
@@ -85,7 +85,7 @@ function view(
           createdAt: '2026-11-02T00:00:00.000Z',
           summary: 'Excerpt',
           licence: 'MIT',
-          reactions: { like: 2, love: 3, insightful: 4 },
+          reactions: { like: 2, upvote: 3, downvote: 4 },
           viewerReaction: value,
           actions: { reply: 'available', reaction: 'available', watch: null, overflow: false },
         }}
@@ -226,8 +226,8 @@ function watchView(
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-function chips() {
-  return [...host.querySelectorAll<HTMLButtonElement>('button[data-slot="reaction-chip"]')];
+function arrows() {
+  return [...host.querySelectorAll<HTMLButtonElement>('[data-slot="vote-control"] button')];
 }
 
 beforeEach(() => {
@@ -340,8 +340,8 @@ test('native card watch can acknowledge, refresh current advice, and deliberatel
     refresh!.click();
     await tick();
   });
-  expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(m.thread_watch_confirm_started());
-  expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(m.thread_watch_refreshing());
+  expect(host.textContent).toContain(m.thread_watch_confirm_started());
+  expect(host.textContent).toContain(m.thread_watch_refreshing());
   expect(action(m.thread_watch_watch())).toBeUndefined();
   expect(action(m.thread_watch_stop())).toBeUndefined();
   refreshed.resolve(undefined);
@@ -373,16 +373,16 @@ test('community reaction keeps the exact command through uncertainty and reconci
       reads.push(input.data);
       return {
         ok: true,
-        counts: { love: 4 },
-        value: 'love',
+        counts: { upvote: 4 },
+        value: 'upvote',
         reactionsAsOf: { epoch: 1, position: '5' },
       };
     },
   };
   await act(async () => root.render(view('context-one', 'reader-one', 'like', transport)));
   expect(reads).toHaveLength(0);
-  const love = chips().find((button) => button.textContent?.startsWith(m.reaction_love()));
-  await act(async () => love!.click());
+  const upvote = arrows().find((button) => button.getAttribute('aria-label')?.startsWith(m.reaction_upvote()));
+  await act(async () => upvote!.click());
   await act(async () => tick());
   const retry = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
     (button) => button.textContent === m.editorial_retry(),
@@ -392,34 +392,34 @@ test('community reaction keeps the exact command through uncertainty and reconci
   await act(async () => tick());
   expect(writes).toHaveLength(2);
   expect(writes.map(({ data }) => data)).toEqual([
-    { target: 'thread', id: threadId, kind: 'love', expectedReader: 'reader-one' },
-    { target: 'thread', id: threadId, kind: 'love', expectedReader: 'reader-one' },
+    { target: 'thread', id: threadId, kind: 'upvote', expectedReader: 'reader-one' },
+    { target: 'thread', id: threadId, kind: 'upvote', expectedReader: 'reader-one' },
   ]);
   const key = (headers: HeadersInit) => new Headers(headers).get('Idempotency-Key');
   expect(key(writes[0]!.headers)).toBeTruthy();
   expect(key(writes[1]!.headers)).toBe(key(writes[0]!.headers));
-  expect(reads).toEqual([{ target: 'thread', id: threadId, kind: 'love', expectedReader: 'reader-one' }]);
+  expect(reads).toEqual([{ target: 'thread', id: threadId, kind: 'upvote', expectedReader: 'reader-one' }]);
   expect(
-    chips()
+    arrows()
       .filter((button) => button.getAttribute('aria-pressed') === 'true')
-      .map((button) => button.textContent),
-  ).toEqual([`${m.reaction_love()}4`]);
+      .map((button) => button.getAttribute('aria-label')),
+  ).toEqual([`${m.reaction_upvote()} 4`]);
 });
 
 test('mounted community reactions make no initial reads and discard writes after reader and Context replacement', async () => {
   await act(async () => root.render(view('context-one', 'reader-one', 'like')));
   expect(requests).toBe(0);
   expect(reads).toBe(0);
-  const love = chips().find((button) => button.textContent?.startsWith(m.reaction_love()));
-  expect(love).toBeDefined();
-  await act(async () => love!.click());
+  const upvote = arrows().find((button) => button.getAttribute('aria-label')?.startsWith(m.reaction_upvote()));
+  expect(upvote).toBeDefined();
+  await act(async () => upvote!.click());
   expect(writes).toEqual([
-    { target: 'thread', id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e4', kind: 'love', expectedReader: 'reader-one' },
+    { target: 'thread', id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e4', kind: 'upvote', expectedReader: 'reader-one' },
   ]);
 
   await act(async () => {
     client.setQueryData(['session'], reader('reader-two'));
-    root.render(view('context-two', 'reader-two', 'insightful'));
+    root.render(view('context-two', 'reader-two', 'downvote'));
   });
   await act(async () => {
     pending.resolve({ ok: true });
@@ -428,10 +428,10 @@ test('mounted community reactions make no initial reads and discard writes after
   expect(reads).toBe(0);
   expect(requests).toBe(0);
   expect(
-    chips()
+    arrows()
       .filter((button) => button.getAttribute('aria-pressed') === 'true')
-      .map((button) => button.textContent),
-  ).toEqual([`${m.reaction_insightful()}4`]);
+      .map((button) => button.getAttribute('aria-label')),
+  ).toEqual([`${m.reaction_downvote()} 4`]);
 });
 
 test('community visits retire on replacement and unmount without reviving a previous matching URL', async () => {

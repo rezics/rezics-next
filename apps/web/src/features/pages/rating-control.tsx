@@ -1,4 +1,5 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { Slider } from '@base-ui/react/slider';
 import { Field } from '@base-ui/react/field';
 import { useQueryClient } from '@tanstack/react-query';
@@ -51,7 +52,7 @@ function formResultFailure(locale: string, result: SubjectRatingFormHint | undef
 }
 
 const actionClassName =
-  'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'max-w-full whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export async function applyOptimisticRatingChange(input: {
   queryClient: ReturnType<typeof useQueryClient>;
@@ -95,6 +96,7 @@ export async function applyOptimisticRatingChange(input: {
     if (binding.isCurrent()) {
       void queryClient.invalidateQueries({ queryKey: ['personal-library-current'] });
       void queryClient.invalidateQueries({ queryKey: ['own-votes'] });
+      void queryClient.invalidateQueries({ queryKey: ['work-rating-sources', binding.reader, subjectId] });
       void queryClient.invalidateQueries({ queryKey: ['collection-page'] });
       // Public figures publish asynchronously; refresh them in the background after the vote succeeds.
       void queryClient.invalidateQueries({ queryKey: subjectRatingQuery(subjectId, locale).queryKey }).catch(() => {});
@@ -181,7 +183,7 @@ export function RatingControlView({
         </p>
         {state.kind === 'signed-out' && (
           <a
-            className={`inline-flex items-center text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80 ${actionClassName}`}
+            className={cn(buttonVariants({ variant: 'link' }), 'underline underline-offset-4', actionClassName)}
             href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
           >
             {m.account_sign_in({}, options)}

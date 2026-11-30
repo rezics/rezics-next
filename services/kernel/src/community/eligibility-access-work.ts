@@ -200,7 +200,7 @@ export function spaceEligibilityAccessWork<E extends object | null>(resource: Pi
   return {
     ...receipts<E, NonNullable<E>>({
       prepare: ({ resource: identity }) =>
-        validIdentity(identity) ? planWork(spacePlan, { ...identity, at: timestamp }, true) : undefined,
+        validIdentity(identity) ? planWork(spacePlan, { ...identity, at: 'infinity' }, true) : undefined,
       verify: ({ at }) =>
         validIdentity(resource) && validTime(at) ? planWork(spacePlan, { ...resource, at }) : undefined,
     }),

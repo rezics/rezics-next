@@ -1,4 +1,4 @@
-import { catalogueDigest } from '@rezics/definitions/catalogue';
+import { catalogueDigest } from '@rezics/definitions/catalogue/digest';
 import { subjectViewHref } from '../../../subject/load-subject';
 import type { CreditAssertion, CreditVisit } from './model';
 

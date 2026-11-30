@@ -15,6 +15,7 @@ export function useRecentSearchSyncAdapter(
   onRemote?: (entries: readonly RecentEntry[]) => void,
   storage?: RecentStorage,
   owner?: RecentHistoryOwner,
+  freshOnly = false,
 ): RecentSearchSyncAdapter | undefined {
   const { host, createSyncAdapter } = useRecentSearchOperation();
   const session = useSyncExternalStore(host.observeSession, host.readSession, host.readSession);
@@ -25,6 +26,7 @@ export function useRecentSearchSyncAdapter(
     expected,
     sessionKey,
     owner,
+    freshOnly,
     storage,
     host,
   });
@@ -33,6 +35,7 @@ export function useRecentSearchSyncAdapter(
     expected,
     sessionKey,
     owner,
+    freshOnly,
     storage,
     host,
   };
@@ -96,6 +99,7 @@ export function useRecentSearchSyncAdapter(
       bucket: expected,
       storage,
       currentBucket: () => (!retired && observationIsCurrent() ? expected : null),
+      freshCredentialOnly: () => current.current.freshOnly,
       onRemote: (entries) => {
         if (!retired && observationIsCurrent()) onRemote?.(entries);
       },

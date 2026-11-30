@@ -19,9 +19,7 @@ import { createCatalogueReportsJourney, type CatalogueReportsPageState } from '.
 
 const loading: CatalogueReportsPageState = { state: 'loading', reports: [], next: null };
 
-export function catalogueReportsSearch(search: Record<string, unknown>): { cursor?: string } {
-  return typeof search.cursor === 'string' ? { cursor: search.cursor } : {};
-}
+export { catalogueReportsSearch } from './catalogue-reports-address';
 
 export type CatalogueReportsViewProps = {
   page: CatalogueReportsPageState;

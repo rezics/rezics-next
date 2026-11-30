@@ -1,4 +1,4 @@
-import { pickZoneName } from '@rezics/composition';
+import { pickZoneName } from '@rezics/composition/display';
 import { m } from '../paraglide/messages.js';
 import type { ZonePublic } from './appearance';
 

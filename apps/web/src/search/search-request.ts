@@ -1,6 +1,7 @@
 import { parseText } from '../../../../packages/search-text/src/index.ts';
-import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/release-contract';
 import { problemCode } from './refinement/request';
+import { quickWorkTypes } from './work-filter-roles';
 import { searchFilterWithScope } from './advanced-scope';
 import type { DiscoveryRequest } from './discovery';
 import type { SearchLoaderDeps } from './search-params';
@@ -28,32 +29,52 @@ export async function readSearchPage<Response extends SearchResponsePage, Reques
 }
 
 const bookCatalogueTypes = new Set<string>(BOOK_CATALOGUE_TYPES);
+const workCatalogueTypes = new Set<string>([...BOOK_CATALOGUE_TYPES, ...quickWorkTypes]);
 
-export function isBookCatalogueSearch(params: SearchLoaderDeps): params is SearchLoaderDeps & { type: string } {
-  return (
-    !!params.type &&
-    bookCatalogueTypes.has(params.type) &&
-    !params.condition &&
-    !params.filter &&
-    !params.resourceScope &&
-    !params.ratingPopulation &&
-    !params.kinds?.length &&
-    !Object.keys(params.facets).length &&
-    !Object.keys(params.ranges ?? {}).length &&
-    params.sort !== 'rating'
-  );
+export function isBookCatalogueType(type: string | undefined): boolean {
+  return type !== undefined && bookCatalogueTypes.has(type);
 }
 
-export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]): SubjectSearchRequest | null {
-  if (!isBookCatalogueSearch(params)) return null;
+/** Only a positive work-type selection can be read as a plain catalogue page. */
+export function workCatalogueSelection(params: SearchLoaderDeps): readonly string[] | undefined {
+  if (
+    params.invalidInput ||
+    params.filter ||
+    params.resourceScope ||
+    params.ratingPopulation ||
+    params.kinds?.length ||
+    Object.keys(params.facets).length ||
+    Object.keys(params.ranges ?? {}).length ||
+    params.sort
+  )
+    return;
+  if (params.condition && !('type' in params.condition)) return;
+  const zone = params.condition?.type.in;
+  if (zone && (!zone.length || !zone.every((type) => workCatalogueTypes.has(type)))) return;
+  if (!params.type) return zone;
+  if (!workCatalogueTypes.has(params.type) || (zone && !zone.includes(params.type))) return;
+  return [params.type];
+}
+
+export function isBookCatalogueSearch(params: SearchLoaderDeps): params is SearchLoaderDeps & { type: string } {
+  return isBookCatalogueType(params.type) && !params.condition && Boolean(workCatalogueSelection(params));
+}
+
+export function workCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]): SubjectSearchRequest | null {
+  const types = workCatalogueSelection(params);
+  if (!types) return null;
   return {
-    filter: { type: { in: [params.type] } },
+    filter: { type: { in: [...types] } },
     languages: params.languages ?? languages,
     descriptions: true,
     limit: 20,
     ...(params.query ? { text: params.syntax ? parseText(params.query) : params.query } : {}),
     ...(params.cursor ? { cursor: params.cursor } : {}),
   };
+}
+
+export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]): SubjectSearchRequest | null {
+  return isBookCatalogueType(params.type) && !params.condition ? workCatalogueSearchRequest(params, languages) : null;
 }
 
 /** Preserve every submitted predicate. Native admission owns unsupported fields and kinds. */

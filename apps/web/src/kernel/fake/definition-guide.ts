@@ -87,8 +87,11 @@ function recordedTypeDirectory(url: URL, scenario: GuideScenario = 'active') {
   const locale = (url.searchParams.get('locale') ?? 'en') as GuideLocale;
   const search = url.searchParams;
   const prefix = search.get('query') ?? '';
+  const exact = search.get('typeId');
+  const ids = search.getAll('typeIds');
   const offset = Number(search.get('cursor') ?? 0);
   const all = Object.entries(scenario === 'empty' ? {} : activeRelease.types)
+    .filter(([id]) => (!ids.length || ids.includes(id)) && (exact === null || id === exact))
     .map(([typeId, definition]) => {
       const label = definitionText(definition.labels, locale);
       const description = definitionText(definition.descriptions, locale);
@@ -115,6 +118,7 @@ function recordedTypeDirectory(url: URL, scenario: GuideScenario = 'active') {
     )
     .filter((entry) => entry.label.startsWith(prefix));
   const limit = Number(search.get('limit') ?? 20);
+  if (ids.length) all.sort((a, b) => ids.indexOf(a.typeId) - ids.indexOf(b.typeId));
   const types = all.slice(offset, offset + limit);
   return { status: 200, types, next: offset + limit < all.length ? String(offset + limit) : null };
 }

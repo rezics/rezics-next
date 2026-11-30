@@ -6,12 +6,10 @@ import { withReadTransaction } from '../semantic/read.ts';
 import { withReadConnection } from './read-connection.ts';
 import { subjectReadEligibility, subjectRevisionEligibility } from '../semantic/eligibility.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import type { FeedItem, FeedSubjectReactionKind, FeedSubjectReactions } from './feed-contract.ts';
+import type { FeedItem, FeedSubjectReactions } from './feed-contract.ts';
 import { withReactionCountsAndCoverage, withViewerReactions, type ContentReadDependencies } from './reads.ts';
 import identities from './feed-subject-reactions.sql';
 
-const kinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
-const isKind = (value: string): value is FeedSubjectReactionKind => kinds.some((kind) => kind === value);
 type SubjectItem = Extract<FeedItem, { destination: { kind: 'subject' } }>;
 export type FeedSubjectReactionComposition = Readonly<{
   /** Invoke after foreign hydration and before the page's final source witnesses.
@@ -146,20 +144,13 @@ export async function prepareFeedSubjectReactions(
       const counted = await withReactionCountsAndCoverage(dependencies, targets, deadline);
       const viewed = await withViewerReactions(dependencies, actor, counted.items, deadline);
       const coverage = new Map(counted.targetFreshness.map(({ id, source }) => [id, source]));
-      const projections = new Map<string, FeedSubjectReactions>();
+      const projections = new Map<string, Omit<FeedSubjectReactions, 'action'>>();
       for (const target of viewed) {
-        const values: Partial<Record<FeedSubjectReactionKind, number>> = {};
-        for (const [kind, count] of Object.entries(target.reactions)) {
-          if (!isKind(kind)) throw new TypeError('Invalid feed Subject reaction kind');
-          values[kind] = count;
-        }
         const source = coverage.get(target.id);
         const viewerKind = target.viewerReaction;
-        if (viewerKind !== undefined && viewerKind !== null && !isKind(viewerKind))
-          throw new TypeError('Invalid feed Subject viewer reaction kind');
         projections.set(target.id, {
           target: { targetKind: 'subject', targetId: target.id },
-          counts: source ? { state: 'available', values, asOf: source } : { state: 'unavailable' },
+          counts: source ? { state: 'available', values: target.reactions, asOf: source } : { state: 'unavailable' },
           ...(actor.kind === 'account'
             ? {
                 viewer:
@@ -168,7 +159,6 @@ export async function prepareFeedSubjectReactions(
                     : { state: 'unavailable' as const },
               }
             : {}),
-          action: actor.kind === 'anonymous' ? 'sign_in' : source ? 'denied' : 'unavailable',
         });
       }
       // Re-evaluate prepared Access/account evidence and exact identity after every
@@ -185,7 +175,7 @@ export async function prepareFeedSubjectReactions(
           action:
             actor.kind === 'anonymous'
               ? 'sign_in'
-              : projection.counts.state !== 'available' || projection.viewer?.state !== 'available'
+              : projection.viewer?.state !== 'available'
                 ? 'unavailable'
                 : final.allowed
                   ? 'allowed'

@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { Fragment, type ReactNode, type Ref } from 'react';
 import { ContentItem, type ContentItemHeadingLevel, type ContentItemProps } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -59,6 +59,9 @@ export type FeedResultsProps<T> = {
   messages: FeedResultsMessages;
   getItemKey: (item: T) => string | number;
   itemPresentation: (item: T) => FeedItemPresentation;
+  renderItem?: (item: T, props: ContentItemProps) => ReactNode;
+  /** Page owners with retained native observations may provide the list items under their own providers. */
+  renderItems?: ReactNode | undefined;
   onRetry?: (() => void) | undefined;
   onRestart?: (() => void) | undefined;
   /** The caller's existing cursor-bound Button, RouterLink or anchor. */
@@ -86,6 +89,8 @@ export function FeedResults<T>({
   messages,
   getItemKey,
   itemPresentation,
+  renderItem,
+  renderItems,
   onRetry,
   onRestart,
   nextControl,
@@ -161,9 +166,15 @@ export function FeedResults<T>({
       {result.state === 'ready' ? (
         <>
           <ItemList aria-label={regionLabel} className={listClassName} data-feed-has-next={result.hasNext}>
-            {result.items.map((item) => (
-              <ContentItem key={getItemKey(item)} {...itemPresentation(item)} headingLevel={itemHeadingLevel} />
-            ))}
+            {renderItems ??
+              result.items.map((item) => {
+                const props = { ...itemPresentation(item), headingLevel: itemHeadingLevel };
+                return (
+                  <Fragment key={getItemKey(item)}>
+                    {renderItem ? renderItem(item, props) : <ContentItem {...props} />}
+                  </Fragment>
+                );
+              })}
           </ItemList>
           {noItems ? (
             <FeedEmptyState

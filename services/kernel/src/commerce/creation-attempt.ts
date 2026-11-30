@@ -1,6 +1,7 @@
 import type { createCommerceCommands, CheckoutOutcome } from './commands.ts';
 import { checkoutUrlsForOrder } from './config.ts';
 import { StripeRejectedError, StripeUnavailableError, type CheckoutRequest, type StripePort } from './model.ts';
+import { isLoopbackCheckoutPort } from './stripe.ts';
 
 /** A private native projection, never part of the buyer Order DTO. */
 export type CheckoutCreationAttempt = Readonly<{
@@ -43,6 +44,7 @@ export async function createCheckoutForOrder(
   const admission = await commands.beginCheckoutCreation(orderId, {
     ...checkoutUrlsForOrder(urls, orderId),
     managedPayments: stripe.managedPayments ?? false,
+    ...(isLoopbackCheckoutPort(stripe) ? { loopback: true } : {}),
   });
   if (admission.kind === 'finished') return null;
   if (admission.kind === 'failed') {

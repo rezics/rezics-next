@@ -1,14 +1,11 @@
 import type { KernelClient } from '@rezics/client';
+import { reactionKinds, type ReactionKind } from '@rezics/ui/reaction-kinds';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed.ts';
 import type { SessionEnv } from '../session/client.ts';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request.ts';
 
-const kinds = new Set(['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad']);
-
-export type ReactionKind = 'upvote' | 'downvote' | 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
-
-/** A subject admits these kinds only; its score is its rating, so there is no upvote or downvote. */
-export const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
+const kinds = new Set<string>(reactionKinds);
+export type { ReactionKind };
 
 export type ChangeReactionInput = {
   target: 'thread' | 'post' | 'subject';
@@ -53,8 +50,6 @@ export function validateReaction(input: unknown): ChangeReactionInput {
     expectedReader !== undefined &&
     (typeof expectedReader !== 'string' || !expectedReader || expectedReader.length > 128)
   )
-    throw new Error('Invalid reaction');
-  if (input.target === 'subject' && (input.kind === 'upvote' || input.kind === 'downvote'))
     throw new Error('Invalid reaction');
   return {
     target: input.target,
@@ -108,8 +103,7 @@ export async function changeReactionRequest(
       ? client.threads({ id: input.id })
       : input.target === 'post'
         ? client.posts({ id: input.id })
-        : // The generated client declarations lack the subject slot route; its calls match a thread's.
-          (client.subjects({ id: input.id }) as unknown as ReturnType<KernelClient['threads']>);
+        : client.subjects({ id: input.id });
   try {
     const result =
       input.kind === null
@@ -143,22 +137,11 @@ export async function readReactionRequest(
       const resource = client.subjects({ id: input.id });
       const counted = await resource.reactions.get({ headers });
       if (counted.error) return refusal(counted.status, counted.headers, counted.error.value);
-      // Same missing generated own-slot declaration used by the ordinary Subject reader.
-      const own = await (
-        resource as unknown as {
-          reaction: {
-            get(options: { headers: { authorization: string } }): Promise<{
-              data?: { kind?: unknown };
-              error?: { value: unknown };
-              status: number;
-              headers?: HeadersInit;
-            }>;
-          };
-        }
-      ).reaction.get({ headers });
+      const own = await resource.reaction.get({ headers });
       if (own.error) return refusal(own.status, own.headers, own.error.value);
       if (!counted.data) return { ok: false, reason: 'unavailable' };
       counts = Object.fromEntries(counted.data.counts.map(({ kind, count }) => [kind, count]));
+      reactionsAsOf = counted.data.watermark;
       value = own.data?.kind;
     } else {
       const result =
@@ -175,14 +158,9 @@ export async function readReactionRequest(
       counts = target.reactions;
       value = target.viewerReaction;
     }
-    const allowed: readonly string[] = input.target === 'subject' ? subjectReactionKinds : [...kinds];
-    if (!(value === null || (typeof value === 'string' && allowed.includes(value))))
+    if (!(value === null || (typeof value === 'string' && kinds.has(value))))
       return { ok: false, reason: 'unavailable' };
-    if (
-      Object.entries(counts).some(
-        ([kind, count]) => !allowed.includes(kind) || !Number.isSafeInteger(count) || count! < 0,
-      )
-    )
+    if (Object.entries(counts).some(([kind, count]) => !kinds.has(kind) || !Number.isSafeInteger(count) || count! < 0))
       return { ok: false, reason: 'unavailable' };
     return {
       ok: true,

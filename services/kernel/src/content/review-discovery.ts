@@ -5,7 +5,10 @@ import { readPartition } from '../partition/partition.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { accessCheck } from './access-port.ts';
-import { withReadTransaction } from '../semantic/read.ts';
+import { realmSubjectHome } from './realm-subject-candidates.ts';
+import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
+import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { SubjectRedirectError } from '../semantic/merges.ts';
@@ -30,7 +33,8 @@ export const REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES = REVIEW_DISCOVERY_PAGE_LIMIT 
 export const REVIEW_DISCOVERY_MAX_DEPENDENCIES = 512;
 export const REVIEW_DISCOVERY_MAX_CUT_HOMES = 256;
 export const REVIEW_DISCOVERY_EMPTY_POSITION_LIMIT = 100;
-const pendingInvalidation = 'EXISTS (SELECT 1 FROM content.review_discovery_work WHERE complete=false)';
+const pendingInvalidation =
+  'EXISTS (SELECT 1 FROM content.review_discovery_work WHERE NOT complete AND NOT gate_empty_at_intake)';
 
 /** Candidate fields only. Author presentation is read from Accounts during final hydration. */
 export type IndexedReview = Readonly<{
@@ -472,7 +476,11 @@ async function captureCut(
   return cutState(partition, rows, selected.length);
 }
 
-async function captureEmptyCuts(client: PoolClient, partitions: readonly number[], requireEmptyPage = false) {
+async function captureEmptyCuts(
+  client: Pick<PoolClient, 'query'>,
+  partitions: readonly number[],
+  requireEmptyPage = false,
+) {
   const { rows } = await client.query<CutHomeRow & { moved_to: string | null }>(
     `SELECT p.partition_no AS partition,p.epoch,p.position::text,p.write_state,p.moved_to,
             COALESCE((SELECT revision FROM content.review_census_source_frontier WHERE route=p.partition_no*16),0)::text AS projection,
@@ -497,6 +505,67 @@ function emptyReviewHomes(partitions: readonly number[]) {
   for (const partition of requested) assertPartition(partition);
   if (new Set(requested).size !== requested.length) throw new TypeError('Review discovery partitions must be distinct');
   return requested;
+}
+
+/** Recertify previously exhausted, physically empty local populations. Any other installation takes its normal page. */
+export async function refreshEmptyReviewCensusHomes(
+  pool: Pool,
+  homes: readonly number[],
+  deadline: number,
+): Promise<number[]> {
+  const partitions = emptyReviewHomes(homes);
+  if (!partitions.length) return [];
+  const candidates = await withReadTransaction(
+    pool,
+    async (client) => {
+      const { rows } = await client.query<{ home: number; generation: string; revision: string; cut: ReviewCensusCut }>(
+        `SELECT route/16 AS home,generation::text,revision::text,cut FROM content.review_census_installation
+       WHERE route=ANY($1::integer[]) AND exhausted AND examined=0 AND observed_public=0
+         AND jsonb_array_length(cut->'homes')=1`,
+        [partitions.map((home) => home * 16)],
+      );
+      const local = rows.filter((row) => row.cut.homes[0]?.partition === row.home);
+      if (!local.length) return [];
+      const observed = await captureEmptyCuts(
+        client,
+        local.map((row) => row.home),
+        true,
+      );
+      return local.flatMap((row) => {
+        const current = observed.get(row.home);
+        if (!current) return [];
+        const owner = cutState(row.home, [current], 1);
+        return owner.status === 'ready' ? [{ ...row, current: owner.cut }] : [];
+      });
+    },
+    deadline,
+  );
+  // Keep each write in its own physical home and observe native emptiness again under its owner lock.
+  const outcomes = await Promise.allSettled(
+    candidates.map((row) =>
+      realmSubjectHome(pool, row.home * 16, deadline, true, async (client) => {
+        const confirmed = (await captureEmptyCuts(client, [row.home], true)).get(row.home);
+        if (!confirmed) return null;
+        const owner = cutState(row.home, [confirmed], 1);
+        if (owner.status !== 'ready' || !sameCut(row.current, owner.cut)) return null;
+        const cut = { frontier: owner.cut.frontier.toString(), homes: tokenObservation(owner.cut) };
+        if (sameReviewCensusCut(row.cut, cut)) return null;
+        const updated = await client.query(
+          `UPDATE content.review_census_installation SET generation=gen_random_uuid(),revision=revision+2,cut=$4::jsonb
+       WHERE route=$1 AND generation=$2::uuid AND revision=$3::bigint`,
+          [row.home * 16, row.generation, row.revision, JSON.stringify(cut)],
+        );
+        return updated.rowCount === 1 ? row.home : null;
+      }),
+    ),
+  );
+  const refreshed = new Set(
+    outcomes.map((outcome) => {
+      if (outcome.status === 'rejected') throw outcome.reason;
+      return outcome.value;
+    }),
+  );
+  return partitions.filter((home) => !refreshed.has(home));
 }
 
 /** A scheduling decision never advances the installation. A changed or multi-home cut takes the ordinary page. */
@@ -1076,28 +1145,35 @@ export function createReviewDiscoverySource(
       const requested = emptyReviewHomes(partitions);
       if (!requested.length) return new Map();
       const { deadline } = checkedContext(makeAnonymousContext);
-      const before = await withReadTransaction(
-        dependencies.pool,
-        (client) => captureEmptyCuts(client, requested, true),
-        deadline,
-      );
-      const cuts = new Map<number, PopulationCut>();
-      for (const [partition, row] of before) {
-        const state = cutState(partition, [row], 1);
-        if (state.status === 'ready') cuts.set(partition, state.cut);
-      }
-      if (!cuts.size) return new Map();
-      const after = await withReadTransaction(
-        dependencies.pool,
-        (client) => captureEmptyCuts(client, [...cuts.keys()], true),
-        deadline,
-      );
-      const pages = new Map<number, bigint>();
-      for (const [partition, row] of after) {
-        const state = cutState(partition, [row], 1);
-        if (state.status === 'ready' && sameCut(cuts.get(partition)!, state.cut)) pages.set(partition, state.position);
-      }
-      return pages;
+      const read = async (client: PoolClient) => {
+        const before = await captureEmptyCuts(client, requested, true);
+        const cuts = new Map<number, PopulationCut>();
+        for (const [partition, row] of before) {
+          const state = cutState(partition, [row], 1);
+          if (state.status === 'ready') cuts.set(partition, state.cut);
+        }
+        if (!cuts.size) return new Map<number, bigint>();
+        const after = await captureEmptyCuts(client, [...cuts.keys()], true);
+        const pages = new Map<number, bigint>();
+        for (const [partition, row] of after) {
+          const state = cutState(partition, [row], 1);
+          if (state.status === 'ready' && sameCut(cuts.get(partition)!, state.cut))
+            pages.set(partition, state.position);
+        }
+        return pages;
+      };
+      if (currentReadSnapshot(dependencies.pool)) return withReadTransaction(dependencies.pool, read, deadline);
+      // Each SELECT observes raw absence, invalidation and all home clocks together.
+      // Autocommit supplies two independent snapshots on the same finite checkout.
+      return withBoundedReadConnection(dependencies.pool, deadline, read, {
+        deadlineError: () => new AccessUnavailableError('deadline'),
+        mapError(error) {
+          throwAccessUnavailable(error);
+          return error;
+        },
+        discardOnExpiry: true,
+        isUncertainSettledQueryError: () => true,
+      });
     },
     async readEmptyPositions(partitions, { omitChanged = false } = {}) {
       const requested = emptyReviewHomes(partitions);

@@ -1,5 +1,7 @@
 import { diagnoseText } from '../../../../packages/search-text/src/index.ts';
-import { QueryTextRecovery } from './query-text-recovery';
+import { HeaderSearchEditLink } from './header-search/edit-link';
+import { useHasShellSearch } from './header-search/filter-region';
+import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Empty, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
@@ -27,7 +29,7 @@ type LegacyProps = {
 type IntakeProps = {
   syntax?: 'advanced' | undefined;
   issues: SearchInputIssue[];
-  onApply: (issue: SearchInputIssue, value: string) => void;
+  onApply: (issue: SearchInputIssue, value: string, syntax?: 'advanced') => void;
   onRemove: (issue: SearchInputIssue) => void;
   locale?: string;
 };
@@ -93,6 +95,7 @@ function issueId(issue: SearchInputIssue, index: number): string {
 
 export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudgetProps) {
   const isLegacy = 'parameter' in props;
+  const hasShellSearch = useHasShellSearch();
   const overBudget = 'overBudget' in props && props.overBudget;
   const locale = props.locale;
   const options = locale === undefined ? { locale: 'en' as const } : messageOptions(locale);
@@ -113,9 +116,9 @@ export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudge
   const [drafts, setDrafts] = useState(() =>
     Object.fromEntries(issues.map((issue, index) => [issueId(issue, index), issue.value])),
   );
-  const apply = (issue: SearchInputIssue, value: string) => {
+  const apply = (issue: SearchInputIssue, value: string, mode?: 'advanced') => {
     if ('parameter' in props) props.onApply(value);
-    else if ('issues' in props) props.onApply(issue, value);
+    else if ('issues' in props) props.onApply(issue, value, mode);
   };
   const remove = (issue: SearchInputIssue) => {
     if ('parameter' in props) props.onRemove();
@@ -152,6 +155,8 @@ export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudge
                   issue.occurrence === undefined
                     ? undefined
                     : m.search_input_occurrence({ occurrence: issue.occurrence + 1 }, options);
+                const query = drafts[id] ?? issue.value;
+                const diagnostic = issue.key === 'q' ? diagnoseText(query, syntax ?? 'literal') : undefined;
                 const first = index === 0 ? { 'data-search-input-first': '' } : {};
                 return (
                   <article
@@ -172,14 +177,27 @@ export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudge
                     </details>
                     {issue.key === 'q' ? (
                       <>
-                        <QueryTextRecovery
-                          key={id}
-                          value={drafts[id] ?? issue.value}
-                          syntax={syntax}
-                          diagnostic={diagnoseText(drafts[id] ?? issue.value, syntax ?? 'literal')}
-                          locale={locale}
-                          onApply={(value) => apply(issue, value)}
-                        />
+                        {hasShellSearch ? (
+                          <div className="space-y-2">
+                            {diagnostic && <p className="text-sm">{queryTextDiagnosis(diagnostic, options)}</p>}
+                            <HeaderSearchEditLink
+                              query={query}
+                              selection={diagnostic}
+                              apply={(value, mode) => apply(issue, value, mode)}
+                            >
+                              {m.search_empty_edit_phrase({}, options)}
+                            </HeaderSearchEditLink>
+                          </div>
+                        ) : (
+                          <QueryTextRecovery
+                            syntax={syntax}
+                            key={id}
+                            value={query}
+                            diagnostic={diagnostic}
+                            locale={locale}
+                            onApply={(value) => apply(issue, value, syntax)}
+                          />
+                        )}
                         <Button variant="outline" type="button" onClick={() => remove(issue)}>
                           {removalLabel(issue, field, options)}
                         </Button>
@@ -207,9 +225,10 @@ export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudge
                             id={`search-input-${index}`}
                             spellCheck={false}
                             value={drafts[id] ?? issue.value}
-                            onChange={(event) =>
-                              setDrafts((current) => ({ ...current, [id]: event.currentTarget.value }))
-                            }
+                            onChange={(event) => {
+                              const value = event.currentTarget.value;
+                              setDrafts((current) => ({ ...current, [id]: value }));
+                            }}
                           />
                         </label>
                         <div className="flex flex-wrap gap-3">

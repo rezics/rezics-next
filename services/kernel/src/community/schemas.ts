@@ -86,7 +86,7 @@ export function SitemapSpacePageSchema() {
 
 export const discoveryQuerySchema = t.Object(
   {
-    sort: t.Union([t.Literal('popular'), t.Literal('trending')]),
+    sort: t.Union([t.Literal('all'), t.Literal('popular'), t.Literal('trending')]),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     limit: t.Optional(t.Integer({ minimum: 1, maximum: 100, default: 20 })),
   },

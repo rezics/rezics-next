@@ -1,3 +1,4 @@
+import { catalogueUuid as characterUuid } from './contract/address';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
@@ -11,7 +12,7 @@ import { readTypeDescriptor, type CurrentTypeDescriptor, type CurrentTypeRead } 
 import { candidateContext } from '../pages/visit-host-port';
 
 export const characterType = 'wd:Q95074';
-export const characterUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export { characterUuid };
 export type CharacterItem = ReturnType<typeof initialTerms>['item'] & { statements: Record<string, StatementInput[]> };
 export type CharacterCommand = { item: CharacterItem; key: string };
 export type CharacterRead =

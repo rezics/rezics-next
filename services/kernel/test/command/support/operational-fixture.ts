@@ -3,6 +3,9 @@ import { principalCommandIdentity } from '../../../src/command/command.ts';
 import type { OperationalOptions } from '../../../src/command/operational.ts';
 import { accessCommandAuthorization, type AccountActor } from '../../../src/request/access.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
+import { bindExecutionContract } from '../../../src/command/execution-contract.ts';
+import { historyExecutionPort } from '../../../src/history/application/index.ts';
+import { workExecutionPort } from '../../../src/work/selected-runtime.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { WORK_QUEUES } from '../../../src/work/queues.ts';
 import { openGrowthDatabase } from '../../support/growth.ts';
@@ -15,6 +18,7 @@ export const action = 'subject:create';
 export async function operationalFixture(partition: number) {
   const db = await openGrowthDatabase();
   const workClient = await createWorkClient(db.url, db.pool);
+  bindExecutionContract(workClient, workExecutionPort(), historyExecutionPort);
   for (const [name, parameters] of Object.entries(WORK_QUEUES)) await workClient.registerQueue(name, parameters);
   const issuer = 'https://operational-auth.example.test';
   const audience = 'https://api.example.test';

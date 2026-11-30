@@ -55,29 +55,31 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
   const locale = 'de';
   const options = { locale } as const;
   const number = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
+  const nativeId = (index: number) => `0193a000-0000-7000-8000-${String(index).padStart(12, '0')}`;
+  const subject = nativeId(20);
   const realms = [
-    { id: 'missing', name: 'Readers awaiting a supplied figure' },
-    { id: 'zero', name: 'Readers without ratings yet' },
+    { id: nativeId(1), name: 'Readers awaiting a supplied figure' },
+    { id: nativeId(2), name: 'Readers without ratings yet' },
     {
-      id: 'mean',
+      id: nativeId(3),
       name: `Readers comparing translations across languages and editions ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(4)}`,
     },
-    { id: 'updating', name: 'Night Shift Translators' },
-    { id: 'threshold', name: 'The Quiet Novel Club' },
-    { id: 'missing-mean', name: 'Small Press Discussion' },
-    { id: 'tie', name: 'Archive Readers' },
-    { id: 'remaining', name: 'Weekend Readers' },
+    { id: nativeId(4), name: 'Night Shift Translators' },
+    { id: nativeId(5), name: 'The Quiet Novel Club' },
+    { id: nativeId(6), name: 'Small Press Discussion' },
+    { id: nativeId(7), name: 'Archive Readers' },
+    { id: nativeId(8), name: 'Weekend Readers' },
   ];
   const asOf = '2026-11-01T12:30:00.000Z';
   const figures: Figure[] = [
     { population: GLOBAL, count: 500, mean: 16 },
-    { population: 'zero', count: 0 },
-    { population: 'mean', count: 1203, mean: 16.8, freshness: { asOf, updating: false } },
-    { population: 'updating', count: 40, mean: 20, freshness: { asOf, updating: true } },
-    { population: 'threshold', count: 3, mean: 20, remaining: 2 },
-    { population: 'missing-mean', count: 9 },
-    { population: 'tie', count: 9, mean: 12 },
-    { population: 'remaining', count: 1, remaining: 4 },
+    { population: nativeId(2), count: 0 },
+    { population: nativeId(3), count: 1203, mean: 16.8, freshness: { asOf, updating: false } },
+    { population: nativeId(4), count: 40, mean: 20, freshness: { asOf, updating: true } },
+    { population: nativeId(5), count: 3, mean: 20, remaining: 2 },
+    { population: nativeId(6), count: 9 },
+    { population: nativeId(7), count: 9, mean: 12 },
+    { population: nativeId(8), count: 1, remaining: 4 },
   ];
   const data: Ratings = {
     question: {
@@ -100,7 +102,7 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     realms: [
       { id: GLOBAL, name: 'Duplicate Global must be omitted' },
       ...realms,
-      { id: 'mean', name: 'Duplicate Realm must be omitted' },
+      { id: nativeId(3), name: 'Duplicate Realm must be omitted' },
     ],
     statistics: [
       {
@@ -128,7 +130,18 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
         figure: !input.selected
           ? { kind: 'idle' }
           : figure
-            ? { kind: 'ready', value: figure }
+            ? {
+                kind: 'ready',
+                value: {
+                  population: figure.population,
+                  count: figure.count,
+                  freshness: figure.freshness ?? { asOf, updating: false },
+                  ...(figure.remaining === undefined ? {} : { remaining: figure.remaining }),
+                  ...(figure.mean === undefined || figure.remaining !== undefined
+                    ? {}
+                    : { mean: figure.mean, histogram: [figure.count] }),
+                },
+              }
             : { kind: 'unavailable' },
       };
     });
@@ -140,6 +153,7 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     };
   };
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  cache.setQueryDefaults(['session'], { gcTime: Infinity });
   cache.setQueryData(['session'], session);
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
@@ -179,7 +193,7 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
           <RatingPopulationsContext.Provider
             value={
               <SubjectRatingPopulations
-                subjectId="subject"
+                subjectId={subject}
                 question={data.question}
                 locale={locale}
                 session={session}
@@ -187,13 +201,13 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
               />
             }
           >
-            <RatingsView data={data} id="ratings" subject="subject" locale={locale} />
+            <RatingsView data={data} id="ratings" subject={subject} locale={locale} />
           </RatingPopulationsContext.Provider>
         </QueryClientProvider>,
       );
     });
     await until(() => host.querySelectorAll('input[type="checkbox"]').length === realms.length);
-    expect(requests).toEqual([{ id: 'subject', question: QUESTION, locale, expectedReader: session.subject }]);
+    expect(requests).toEqual([{ id: subject, question: QUESTION, locale, expectedReader: session.subject }]);
     const disclosure = host.querySelector<HTMLDetailsElement>('[data-slot="rating-comparisons"]')!;
     expect(disclosure.open).toBe(false);
     expect(disclosure.querySelector('summary')?.textContent).toBe(m.subject_ratings_comparisons({}, options));
@@ -257,7 +271,7 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
           rows(selected()).length === boxes.filter((box) => box.checked).length,
       );
     }
-    expect(selected().querySelector('h3')?.textContent).toBe(m.subject_ratings_comparisons({}, options));
+    expect(selected().querySelector('h3')?.textContent).toBe(m.rating_population_source_selected({}, options));
     const selectedMean = summaryRow(selected(), realms[2]!.name, 4);
     expect(selectedMean.textContent).toContain(mean);
     expect(selectedMean.textContent).toContain(count);
@@ -279,8 +293,7 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     expect(remove.type).toBe('button');
     expect(remove.textContent).toBe(m.rating_population_remove({ name: realms[2]!.name }, options));
     expect(remove.closest('a')).toBeNull();
-    for (const token of ['hitbox-[9px]', 'min-h-7', 'min-w-7', 'focus-visible:outline-2'])
-      expect(remove.classList.contains(token)).toBe(true);
+    for (const token of ['h-9', 'focus-visible:outline-2']) expect(remove.classList.contains(token)).toBe(true);
     const beforeRemove = requests.length;
     await act(async () => {
       remove.focus();
@@ -294,11 +307,11 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     expect(titles(selected())).not.toContain(realms[2]!.name);
     expect(requests.slice(beforeRemove)).toEqual([
       {
-        id: 'subject',
+        id: subject,
         question: QUESTION,
         locale,
         expectedReader: session.subject,
-        selected: ['missing', 'zero', 'threshold', 'updating'],
+        selected: [realms[0]!.id, realms[1]!.id, realms[4]!.id, realms[3]!.id],
       },
     ]);
     expect(requests.filter((input) => input.selected === undefined)).toHaveLength(1);

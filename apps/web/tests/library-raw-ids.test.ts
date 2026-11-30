@@ -250,11 +250,11 @@ test('library reads keep unknown IDs, render neutral labels, and retain their ex
   expect(calls.find((call) => call.method === 'PUT' && call.path === `/v1/libraryEntries/${subjectId}`)).toMatchObject({
     query: '',
     body: { state: 'completed', revision: 3 },
-    key: '0192f3a0-6c1e-7b2a-9d4e-000000000015',
+    key: '"0192f3a0-6c1e-7b2a-9d4e-000000000015"',
   });
   expect(calls.find((call) => call.method === 'POST' && call.path === '/v1/progressSessions')).toMatchObject({
     body: { subjectId, mode: 'scalar_amount', unit: 'page', total: '10' },
-    key: '0192f3a0-6c1e-7b2a-9d4e-000000000016',
+    key: '"0192f3a0-6c1e-7b2a-9d4e-000000000016"',
   });
   expect(calls.find((call) => call.method === 'POST' && call.path === '/v1/copies')).toMatchObject({
     body: {
@@ -267,7 +267,7 @@ test('library reads keep unknown IDs, render neutral labels, and retain their ex
       disposedOn: null,
       note: null,
     },
-    key: '0192f3a0-6c1e-7b2a-9d4e-000000000017',
+    key: '"0192f3a0-6c1e-7b2a-9d4e-000000000017"',
   });
   expect(calls.find((call) => call.method === 'DELETE' && call.path === `/v1/libraryEntries/${subjectId}`)?.query).toBe(
     '?revision=3',

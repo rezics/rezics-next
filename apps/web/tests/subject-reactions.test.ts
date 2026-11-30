@@ -65,7 +65,7 @@ async function chipState(page: Page, name: string, value: string) {
 }
 
 test(
-  "the subject header's reaction cluster sits top right with like, love, laugh, insightful and sad and their counts, and no upvote or downvote",
+  'the subject header shows sparse reaction counts and offers all seven kinds in the picker',
   async () => {
     reset();
     for (const width of [1280, 390]) {
@@ -84,10 +84,9 @@ test(
         const names = offered.map((text) => text.replace(/\s+/g, ' ').trim());
         expect(names).toEqual(
           width >= 640
-            ? ['Like', 'Love', 'Laugh', 'Insightful', 'Sad']
-            : ['Like 6', 'Love 3', 'Laugh 2', 'Insightful 4', 'Sad 1'],
+            ? ['Upvote', 'Downvote', 'Like', 'Love', 'Laugh', 'Insightful', 'Sad']
+            : ['Upvote', 'Downvote', 'Like 6', 'Love 3', 'Laugh 2', 'Insightful 4', 'Sad 1'],
         );
-        expect(await page.getByText(/Upvote|Downvote/).count()).toBe(0);
         await page.keyboard.press('Escape');
 
         const box = (await group.boundingBox())!;

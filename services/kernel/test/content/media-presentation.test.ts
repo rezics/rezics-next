@@ -1,4 +1,8 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { composeContentFeed } from '../../src/composition/content.ts';
+import { createNativeFeedPorts } from '../../src/content/adapters/feed-native.ts';
+import type { FeedItem } from '../../src/content/contract/feed.ts';
+import { testRouteKey, testTokens } from '../support/test-kernel.ts';
 import { Compile } from 'typebox/compile';
 import { ProblemError } from '../../src/http/problem.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -209,5 +213,62 @@ test('native final derivative changes withhold without refill and typed unavaila
     expect(JSON.stringify(unavailable.value)).not.toContain(image.sha256);
   } finally {
     await outage.close();
+  }
+});
+
+test('Home shows a native attached reply image and keeps its text when the image is taken down', async () => {
+  const image = fixture.globalImage;
+  const reading = await fixture.call('GET', `/v1/threads/${image.threadId}/reading-page`);
+  expect(reading.response.status).toBe(200);
+  const post = reading.value.replies.items.find((entry: { mediaIds: string[] }) => entry.mediaIds.includes(image.id));
+  expect(post).toBeDefined();
+  const actor = { kind: 'anonymous' } as const;
+  const home = createNativeFeedPorts(
+    {
+      pool: fixture.db.pool,
+      access: fixture.kernel.testAccess,
+      contentAccess: fixture.kernel.testAccess,
+      routeKey: testRouteKey(),
+      tokens: testTokens(),
+      clock: () => new Date(),
+      deadlineNow: Date.now,
+      workClient: async () => {
+        throw new Error('Unexpected Work read');
+      },
+      viewerPersonalActions: async () => {
+        throw new Error('Unexpected Library read');
+      },
+    },
+    () => actor,
+    composeContentFeed(),
+  );
+  const reply: FeedItem = {
+    id: post.id,
+    source: 'following',
+    occurredAt: post.createdAt,
+    key: { owner: 'content', kind: 'post', id: post.id, route: routeOf(post.id)! },
+    summary: { id: post.id, threadId: image.threadId, title: null, createdAt: post.createdAt },
+    destination: { kind: 'post', id: post.id, threadId: image.threadId, postId: post.id, title: null },
+  };
+  const composeHome = () => home.finish.contentContext([reply], actor, ['en'], Date.now() + 60_000);
+  const currentHome = await composeHome();
+  expect(currentHome.error).toBeUndefined();
+  expect(currentHome.items[0]?.summary).toMatchObject({
+    photos: [{ alt: '', image: { id: image.id, containerId: image.threadId, digest: image.sha256 } }],
+  });
+
+  const setTakenDown = (takenDown: boolean) =>
+    fixture.db.admin.query(
+      'UPDATE content.media SET taken_down=$3, security_revision=security_revision+1 WHERE route=$1 AND media_id=$2',
+      [routeOf(image.id), image.id, takenDown],
+    );
+  await setTakenDown(true);
+  try {
+    const withoutPhoto = await composeHome();
+    expect(withoutPhoto.error).toBeUndefined();
+    expect(withoutPhoto.items[0]?.summary).toMatchObject({ excerpt: expect.stringContaining('Claimed native image') });
+    expect(withoutPhoto.items[0]?.summary).not.toHaveProperty('photos');
+  } finally {
+    await setTakenDown(false);
   }
 });

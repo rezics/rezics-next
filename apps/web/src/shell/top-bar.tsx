@@ -5,7 +5,8 @@ import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { cn } from '@rezics/ui/utils';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { UnreadBadge, UnreadBadgeView, type UnreadCount } from '../inbox';
+import { UnreadBadge, UnreadBadgeView } from '../inbox/unread-badge';
+import type { UnreadCount } from '../inbox/inbox-read';
 import { LanguageControl, ThemeControl } from './appearance-controls';
 import { ShellCreationMenu, shellSignInHref, useShellCreationActions } from './phone-navigation';
 import { navigationPathMatches, type NavigationSession } from './navigation';
@@ -20,22 +21,22 @@ export function TopBar({
   return (
     <header
       data-shell-header
-      className="sticky top-0 z-40 border-b border-border/60 bg-background/95 backdrop-blur-md has-[[data-expanded=true]]:z-50"
+      className="sticky top-0 z-40 min-h-16 border-b border-border/60 bg-background has-[[data-expanded=true]]:z-50"
     >
-      <div className="mx-auto grid w-full max-w-[112rem] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)] lg:gap-x-4">
+      <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] auto-rows-[minmax(2.75rem,auto)] items-center gap-x-2 gap-y-1 px-3 py-2 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,calc(100%_-_50rem),40rem)_minmax(0,1fr)] lg:gap-x-4">
         <div className="flex min-w-0 items-center gap-1">
-          {navigation}
+          <div className="size-11 shrink-0 md:hidden">{navigation}</div>
           {logo}
         </div>
         <div
           data-shell-header-search
-          className="col-span-2 row-start-2 min-w-0 w-full lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:max-w-160"
+          className="col-span-2 row-start-2 min-w-0 w-full lg:col-span-1 lg:col-start-2 lg:row-start-1"
         >
           {search}
         </div>
         <div
           data-shell-header-actions
-          className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-1 lg:col-start-3 lg:max-w-104"
+          className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-1 lg:col-start-3"
         >
           {actions}
         </div>
@@ -140,11 +141,23 @@ export function ShellTopActions({
           </a>
         </>
       ) : session === 'unknown' ? (
-        <div data-session-pending role="status" aria-busy="true" className="flex items-center gap-1">
-          <span className="sr-only">{m.candidate_loading()}</span>
-          <Skeleton aria-hidden className="size-7 rounded-md motion-reduce:animate-none" />
-          <Skeleton aria-hidden className="hidden size-7 rounded-md motion-reduce:animate-none md:block" />
-        </div>
+        <>
+          <div
+            data-session-pending
+            role="status"
+            aria-busy="true"
+            className="flex items-center gap-1 [@media(scripting:none)]:hidden"
+          >
+            <span className="sr-only">{m.candidate_loading()}</span>
+            <Skeleton aria-hidden className="size-7 rounded-md motion-reduce:animate-none" />
+            <Skeleton aria-hidden className="hidden size-7 rounded-md motion-reduce:animate-none md:block" />
+          </div>
+          <noscript>
+            <a href={`/${getLocale()}/settings`} className={buttonVariants({ variant: 'ghost' })}>
+              {m.account_menu()}
+            </a>
+          </noscript>
+        </>
       ) : (
         <UnavailableAccountAction signIn={signIn} />
       )}

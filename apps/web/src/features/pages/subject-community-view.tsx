@@ -1,6 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
-import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
-import { ListRowControl } from '@rezics/ui/list-row';
+import { ContentItem } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
 import { Byline } from '../../threads/byline';
 import { threadLocation } from '../../threads/thread-href';
@@ -337,96 +336,73 @@ export function SubjectCommunityRegion({
             const threadHref = threadLocation(locale, thread);
             const reader = community?.reader ?? null;
             return (
-              <li key={key} data-row-key={key} className="min-w-0">
-                <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
-                  <ContentItemHeading
-                    level={3}
-                    className="min-w-0 text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-lg md:text-xl"
-                  >
-                    <ContentItemTitleLink
-                      className={`${linkClass} block content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
-                      href={threadHref}
-                    >
-                      {thread.title || m.threads_untitled({}, options)}
-                    </ContentItemTitleLink>
-                  </ContentItemHeading>
-                  <ListRowControl
-                    data-content-item-slot="metadata"
-                    className="min-w-0 [overflow-wrap:anywhere] [&_.truncate]:overflow-visible [&_.truncate]:whitespace-normal [&_a]:inline-flex [&_a]:items-center [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
-                  >
-                    {thread.nativeCard ? (
-                      <CommunityNativeByline
-                        author={authors?.[thread.authorId]}
-                        createdAt={thread.createdAt}
-                        now={now}
-                        locale={locale}
-                      />
-                    ) : (
-                      <Byline
-                        locale={locale}
-                        author={authors?.[thread.authorId]}
-                        createdAt={thread.createdAt}
-                        now={now}
-                        showAuthor
-                        size="sm"
-                      />
-                    )}
-                  </ListRowControl>
-                  {thread.nativeCard ? (
-                    <CommunityNativePresentation
-                      card={thread.nativeCard}
-                      summary={thread.summary}
-                      locale={locale}
-                      now={now}
-                      retryHref={retryHref}
-                    />
-                  ) : (
-                    thread.summary && (
-                      <p
-                        data-content-item-slot="preview"
-                        className="text-sm break-words text-muted-foreground [overflow-wrap:anywhere]"
-                      >
-                        {thread.summary}
-                      </p>
-                    )
-                  )}
-                  {thread.card ? <CommunityCardPresentation card={thread.card} locale={locale} now={now} /> : null}
-                  <SubjectCommunityPreview
-                    kind={kind}
-                    thread={thread}
-                    subject={subject}
-                    locale={locale}
-                    reader={viewerActionsCurrent ? reader : null}
-                    reactionsAsOf={reactionsAsOf}
+              <SubjectCommunityInteractions
+                key={key}
+                thread={thread}
+                subject={subject}
+                locale={locale}
+                href={threadHref}
+                boardHref={communityBoardHref(locale, thread.boardId, returnTo)}
+                contextId={community?.contextId ?? null}
+                reader={viewerActionsCurrent ? reader : null}
+                source={community?.sourceKey ?? community?.now ?? ''}
+                reactionsAsOf={reactionsAsOf}
+                {...(refreshAdvice ? { refreshAdvice } : {})}
+                {...(verification ? { verification } : {})}
+                {...(preparedTransport ? { preparedTransport } : {})}
+                {...(preparedWatch ? { preparedWatch } : {})}
+                renderCard={(menu, actions) => (
+                  <ContentItem
+                    data-row-key={key}
+                    href={threadHref}
+                    title={thread.title || m.threads_untitled({}, options)}
+                    headingLevel={3}
+                    railPlacement="footer"
+                    menu={menu}
+                    actions={actions}
+                    className="px-2 py-4 sm:px-4 [&_[data-content-item-slot=title]]:text-lg"
+                    context={
+                      thread.nativeCard ? (
+                        <CommunityNativeByline
+                          author={thread.nativeCard.author ? authors?.[thread.authorId] : undefined}
+                          createdAt={thread.createdAt}
+                          now={now}
+                          locale={locale}
+                        />
+                      ) : (
+                        <Byline
+                          locale={locale}
+                          author={authors?.[thread.authorId]}
+                          createdAt={thread.createdAt}
+                          now={now}
+                          showAuthor
+                          size="sm"
+                        />
+                      )
+                    }
+                    preview={
+                      <div className="mt-1.5 min-w-0 space-y-2">
+                        {thread.nativeCard ? (
+                          <CommunityNativePresentation
+                            card={thread.nativeCard}
+                            href={threadHref}
+                            summary={thread.summary}
+                            locale={locale}
+                            now={now}
+                            retryHref={retryHref}
+                          />
+                        ) : thread.summary ? (
+                          <p className="text-sm text-muted-foreground">{thread.summary}</p>
+                        ) : null}
+                        {thread.card ? (
+                          <CommunityCardPresentation card={thread.card} href={threadHref} locale={locale} now={now} />
+                        ) : null}
+                        <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
+                      </div>
+                    }
                   />
-                  {!compact && (
-                    <SubjectCommunityInteractions
-                      thread={thread}
-                      subject={subject}
-                      locale={locale}
-                      href={threadHref}
-                      contextId={community?.contextId ?? null}
-                      reader={viewerActionsCurrent ? reader : null}
-                      source={community?.sourceKey ?? community?.now ?? ''}
-                      reactionsAsOf={reactionsAsOf}
-                      {...(refreshAdvice ? { refreshAdvice } : {})}
-                      {...(verification ? { verification } : {})}
-                      {...(preparedTransport ? { preparedTransport } : {})}
-                      {...(preparedWatch ? { preparedWatch } : {})}
-                    />
-                  )}
-                  {!compact && (
-                    <ListRowControl
-                      data-content-item-slot="actions"
-                      className="flex flex-wrap gap-x-4 gap-y-2 [&_a]:inline-flex [&_a]:items-center [&_a]:px-2 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
-                    >
-                      <a className={actionClass} href={communityBoardHref(locale, thread.boardId, returnTo)}>
-                        {m.subject_community_board({}, options)}
-                      </a>
-                    </ListRowControl>
-                  )}
-                </ContentItemFrame>
-              </li>
+                )}
+              />
             );
           })}
         </ul>

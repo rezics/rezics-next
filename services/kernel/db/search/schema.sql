@@ -142,6 +142,29 @@ END $$;
 
 
 --
+-- Name: attach_physical_pit(text, text, text, bigint, boolean); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.attach_physical_pit(reader text, native_locator text, cut text, expires bigint, created boolean) RETURNS text
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF cut IS NULL THEN RETURN NULL; END IF;
+  IF created THEN
+    INSERT INTO search.public_filter_physical_pit(id,locator,witness,expires_at)
+    VALUES(reader,native_locator,cut,expires);
+  ELSE
+    PERFORM FROM search.public_filter_physical_pit p
+    WHERE p.id=reader AND p.locator=native_locator AND p.witness=cut AND NOT p.closing
+      AND p.expires_at>=expires FOR SHARE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Physical PIT is no longer available'; END IF;
+  END IF;
+  RETURN reader;
+END
+$$;
+
+
+--
 -- Name: begin_public_filter_ack_clock(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -706,6 +729,42 @@ END $$;
 
 
 --
+-- Name: confirm_physical_pit(text, integer, text, text, text[]); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.confirm_physical_pit(reader text, home integer, obs text, pit text, receipts text[]) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM FROM search.public_filter_physical_pit WHERE id=reader AND closing FOR UPDATE;
+  IF NOT FOUND THEN RETURN NOT EXISTS(SELECT FROM search.public_filter_physical_pit WHERE id=reader); END IF;
+  DELETE FROM search.public_filter_physical_pit_locator WHERE physical=reader AND id=ANY(receipts);
+  IF EXISTS(SELECT FROM search.public_filter_physical_pit_locator WHERE physical=reader LIMIT 1) THEN RETURN false; END IF;
+  UPDATE search.public_filter_pit SET state='released' WHERE (partition_no,observation,id,physical)=(home,obs,pit,reader);
+  DELETE FROM search.public_filter_physical_pit WHERE id=reader;
+  RETURN true;
+END
+$$;
+
+
+--
+-- Name: decode_public_filter_settlement(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.decode_public_filter_settlement() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  BEGIN
+    NEW.repair_settlement_native := semantic.public_filter_native_json(NEW.repair_settlement::jsonb);
+  EXCEPTION WHEN data_exception OR raise_exception OR program_limit_exceeded THEN
+    NEW.repair_settlement_native := NULL;
+  END;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: enqueue_identity_receiving_scope(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -794,8 +853,16 @@ BEGIN
     -- transaction. Taking the head group on insert would invert the subsequent
     -- consumer-group then head-group order. The pending point already serves all readers.
     IF TG_OP = 'INSERT' THEN RETURN NULL; END IF;
-    UPDATE search.freshness_positions SET pending=false WHERE consumer='' AND shard=NEW.partition_no AND pending
-      RETURNING positions INTO folded;
+    -- The native writer takes the home before the pending point. A lagging checkpoint
+    -- can fold that point only in the same lock order. A busy home keeps its exact overlay.
+    UPDATE search.freshness_positions p SET pending=false
+    WHERE p.consumer='' AND p.shard=NEW.partition_no AND p.pending
+      -- A batch can next need another consumer group in this shard. Keep the exact pending
+      -- head when a different transaction owns the shared fold, including its first insertion.
+      AND pg_try_advisory_xact_lock(hashtext('search.freshness.head-fold'), p.shard / 64)
+      AND EXISTS (SELECT FROM search.freshness_home h WHERE h.partition_no=p.shard
+                  FOR NO KEY UPDATE OF h SKIP LOCKED)
+    RETURNING p.positions INTO folded;
     IF FOUND THEN
       PERFORM search.write_freshness_slot('',NEW.partition_no,coalesce((folded->>NEW.partition_no::text)::bigint,0));
       IF folded='{}'::jsonb THEN DELETE FROM search.freshness_positions WHERE consumer='' AND shard=NEW.partition_no; END IF;
@@ -957,6 +1024,31 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+
+
+--
+-- Name: insert_freshness_checkpoints(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.insert_freshness_checkpoints() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  WITH points AS (
+    INSERT INTO search.freshness_positions AS p (consumer,shard,positions)
+      SELECT consumer,partition_no,jsonb_build_object(partition_no,position)
+      FROM inserted_checkpoints WHERE position>0 AND starts_with(consumer,'search_')
+      ORDER BY consumer,partition_no
+    ON CONFLICT (consumer,shard) DO UPDATE SET positions=EXCLUDED.positions
+    RETURNING consumer,shard,positions
+  )
+  INSERT INTO search.freshness_groups AS g (consumer,shard,positions)
+    SELECT consumer,shard / 64,jsonb_object_agg(shard::text,positions->shard::text)
+    FROM points GROUP BY consumer,shard / 64 ORDER BY consumer,shard / 64
+    ON CONFLICT (consumer,shard) DO UPDATE SET positions=g.positions || EXCLUDED.positions;
+  RETURN NULL;
+END;
+$$;
 
 
 --
@@ -1851,6 +1943,52 @@ BEGIN
   GET DIAGNOSTICS inserted=ROW_COUNT;
   RETURN inserted;
 END $$;
+
+
+--
+-- Name: record_physical_pit_locator(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.record_physical_pit_locator() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.physical IS NULL THEN
+    SELECT p.physical INTO NEW.physical FROM search.public_filter_pit p
+    WHERE (p.partition_no,p.observation)=(NEW.partition_no,NEW.observation) AND p.physical IS NOT NULL LIMIT 1;
+  END IF;
+  IF NEW.physical IS NOT NULL THEN
+    PERFORM FROM search.public_filter_physical_pit WHERE id=NEW.physical AND NOT closing FOR SHARE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Physical PIT is closing'; END IF;
+    INSERT INTO search.public_filter_physical_pit_locator(physical,id,locator) VALUES(NEW.physical,NEW.id,NEW.locator)
+      ON CONFLICT (physical,id) DO NOTHING;
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+
+--
+-- Name: release_physical_pit(text, integer, text, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.release_physical_pit(reader text, home integer, obs text, pit text) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM FROM search.public_filter_physical_pit WHERE id=reader FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM FROM search.public_filter_pit p WHERE (p.partition_no,p.observation,p.id,p.physical,p.state)=(home,obs,pit,reader,'owned');
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF EXISTS (SELECT FROM search.public_filter_pit p WHERE p.physical=reader AND p.state='owned'
+       AND (p.partition_no,p.observation,p.id)<>(home,obs,pit) LIMIT 1) THEN
+    UPDATE search.public_filter_pit SET state='released' WHERE (partition_no,observation,id)=(home,obs,pit);
+    RETURN false;
+  END IF;
+  UPDATE search.public_filter_physical_pit SET closing=true WHERE id=reader;
+  RETURN true;
+END
+$$;
 
 
 --
@@ -3340,6 +3478,7 @@ CREATE TABLE search.public_filter_execution (
     page_raw integer,
     page_status text,
     page_engine_started boolean,
+    repair_settlement_native jsonb,
     CONSTRAINT public_filter_execution_consumer_repair_check CHECK ((octet_length(consumer_repair) <= 1048576)),
     CONSTRAINT public_filter_execution_consumer_window_check CHECK ((octet_length(consumer_window) <= 1048576)),
     CONSTRAINT public_filter_execution_execution_check CHECK ((octet_length(execution) <= 1048576)),
@@ -3585,6 +3724,32 @@ CREATE TABLE search.public_filter_coverage_page (
 
 
 --
+-- Name: public_filter_physical_pit; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.public_filter_physical_pit (
+    id text NOT NULL COLLATE pg_catalog."C",
+    locator text NOT NULL,
+    witness text NOT NULL COLLATE pg_catalog."C",
+    expires_at bigint NOT NULL,
+    closing boolean DEFAULT false NOT NULL,
+    CONSTRAINT public_filter_physical_pit_locator_check CHECK (((octet_length(locator) >= 1) AND (octet_length(locator) <= 65536)))
+);
+
+
+--
+-- Name: public_filter_physical_pit_locator; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.public_filter_physical_pit_locator (
+    physical text NOT NULL COLLATE pg_catalog."C",
+    id text NOT NULL COLLATE pg_catalog."C",
+    locator text NOT NULL,
+    CONSTRAINT public_filter_physical_pit_locator_locator_check CHECK (((octet_length(locator) >= 1) AND (octet_length(locator) <= 65536)))
+);
+
+
+--
 -- Name: public_filter_pit; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -3594,6 +3759,7 @@ CREATE TABLE search.public_filter_pit (
     id text NOT NULL COLLATE pg_catalog."C",
     locator text NOT NULL,
     state text NOT NULL,
+    physical text COLLATE pg_catalog."C",
     CONSTRAINT public_filter_pit_locator_check CHECK ((octet_length(locator) <= 65536)),
     CONSTRAINT public_filter_pit_state_check CHECK ((state = ANY (ARRAY['owned'::text, 'released'::text])))
 );
@@ -3614,6 +3780,16 @@ CREATE TABLE search.public_filter_pit_claim (
     consumer_work text,
     CONSTRAINT public_filter_pit_claim_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_pit_claim_state_check CHECK ((state = ANY (ARRAY['new'::text, 'opening'::text, 'retained'::text, 'handed'::text, 'closing'::text, 'uncertain'::text])))
+);
+
+
+--
+-- Name: public_filter_pit_hold; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.public_filter_pit_hold (
+    physical_target text NOT NULL COLLATE pg_catalog."C",
+    physical text NOT NULL COLLATE pg_catalog."C"
 );
 
 
@@ -4681,11 +4857,35 @@ ALTER TABLE ONLY search.public_filter_observation
 
 
 --
+-- Name: public_filter_physical_pit_locator public_filter_physical_pit_locator_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.public_filter_physical_pit_locator
+    ADD CONSTRAINT public_filter_physical_pit_locator_pkey PRIMARY KEY (physical, id);
+
+
+--
+-- Name: public_filter_physical_pit public_filter_physical_pit_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.public_filter_physical_pit
+    ADD CONSTRAINT public_filter_physical_pit_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: public_filter_pit_claim public_filter_pit_claim_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
 ALTER TABLE ONLY search.public_filter_pit_claim
     ADD CONSTRAINT public_filter_pit_claim_pkey PRIMARY KEY (partition_no, bootstrap);
+
+
+--
+-- Name: public_filter_pit_hold public_filter_pit_hold_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.public_filter_pit_hold
+    ADD CONSTRAINT public_filter_pit_hold_pkey PRIMARY KEY (physical_target);
 
 
 --
@@ -5090,6 +5290,13 @@ CREATE INDEX identity_writer_pending ON search.identity_writer USING btree (part
 
 
 --
+-- Name: identity_writer_pending_rank_target; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX identity_writer_pending_rank_target ON search.identity_writer USING btree (physical_target, incarnation, partition_no, original_id) WHERE (writer_token IS NOT NULL);
+
+
+--
 -- Name: identity_writer_publication_gate_cut; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -5237,6 +5444,13 @@ CREATE INDEX public_filter_observation_registration ON search.public_filter_obse
 
 
 --
+-- Name: public_filter_physical_pit_current; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_physical_pit_current ON search.public_filter_physical_pit USING btree (witness, expires_at DESC) WHERE (NOT closing);
+
+
+--
 -- Name: public_filter_pit_claim_due; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -5251,10 +5465,24 @@ CREATE INDEX public_filter_pit_claim_physical_due ON search.public_filter_pit_cl
 
 
 --
+-- Name: public_filter_pit_hold_physical; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_pit_hold_physical ON search.public_filter_pit_hold USING btree (physical);
+
+
+--
 -- Name: public_filter_pit_owned; Type: INDEX; Schema: search; Owner: -
 --
 
 CREATE INDEX public_filter_pit_owned ON search.public_filter_pit USING btree (partition_no, observation, id) WHERE (state = 'owned'::text);
+
+
+--
+-- Name: public_filter_pit_physical_owner; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_pit_physical_owner ON search.public_filter_pit USING btree (physical, partition_no, observation, id) WHERE ((physical IS NOT NULL) AND (state = 'owned'::text));
 
 
 --
@@ -5468,10 +5696,38 @@ CREATE INDEX type_collection_rank_dirty_target ON search.type_collection_rank_di
 
 
 --
+-- Name: type_collection_rank_name_page; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX type_collection_rank_name_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, subject_type, name_key, subject) INCLUDE (security_revision);
+
+
+--
 -- Name: type_collection_rank_page; Type: INDEX; Schema: search; Owner: -
 --
 
 CREATE INDEX type_collection_rank_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, subject_type, count_key, name_key, subject) INCLUDE (security_revision);
+
+
+--
+-- Name: public_filter_coverage_page account_additions_final; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER account_additions_final BEFORE UPDATE OF state ON search.public_filter_coverage_page FOR EACH ROW WHEN (((new.state = 'finished'::text) AND (old.state = 'sealed'::text) AND (new.consumer ~~ '%discovery-g%'::text))) EXECUTE FUNCTION access.check_public_filter_additions();
+
+
+--
+-- Name: public_filter_execution decode_changed_settlement; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER decode_changed_settlement BEFORE UPDATE OF repair_settlement, repair_settlement_native ON search.public_filter_execution FOR EACH ROW EXECUTE FUNCTION search.decode_public_filter_settlement();
+
+
+--
+-- Name: public_filter_execution decode_inserted_settlement; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER decode_inserted_settlement BEFORE INSERT ON search.public_filter_execution FOR EACH ROW WHEN (((new.repair_settlement IS NOT NULL) OR (new.repair_settlement_native IS NOT NULL))) EXECUTE FUNCTION search.decode_public_filter_settlement();
 
 
 --
@@ -5748,6 +6004,13 @@ CREATE TRIGGER public_filter_repair_page_revision AFTER INSERT OR DELETE OR UPDA
 --
 
 CREATE TRIGGER public_filter_repair_writer_revision AFTER INSERT OR DELETE OR UPDATE ON search.identity_writer FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+
+
+--
+-- Name: public_filter_pit record_physical_pit_locator; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER record_physical_pit_locator BEFORE INSERT ON search.public_filter_pit FOR EACH ROW EXECUTE FUNCTION search.record_physical_pit_locator();
 
 
 --
@@ -6102,6 +6365,14 @@ ALTER TABLE ONLY search.public_filter_observation
 
 
 --
+-- Name: public_filter_physical_pit_locator public_filter_physical_pit_locator_physical_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.public_filter_physical_pit_locator
+    ADD CONSTRAINT public_filter_physical_pit_locator_physical_fkey FOREIGN KEY (physical) REFERENCES search.public_filter_physical_pit(id);
+
+
+--
 -- Name: public_filter_pit_claim public_filter_pit_claim_partition_no_bootstrap_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -6115,6 +6386,14 @@ ALTER TABLE ONLY search.public_filter_pit_claim
 
 ALTER TABLE ONLY search.public_filter_pit_claim
     ADD CONSTRAINT public_filter_pit_claim_partition_no_registration_fkey FOREIGN KEY (partition_no, registration) REFERENCES search.public_filter_registration(partition_no, id);
+
+
+--
+-- Name: public_filter_pit_hold public_filter_pit_hold_physical_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.public_filter_pit_hold
+    ADD CONSTRAINT public_filter_pit_hold_physical_fkey FOREIGN KEY (physical) REFERENCES search.public_filter_physical_pit(id) ON DELETE CASCADE;
 
 
 --

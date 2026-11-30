@@ -1,3 +1,5 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { loadZoneEditor, ZoneEditorRoute } from '../../../../features/zones/editor/route';
 import { EditorLoading } from '../../../../features/zones/editor/view';

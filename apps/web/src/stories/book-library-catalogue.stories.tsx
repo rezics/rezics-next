@@ -33,7 +33,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Synthetic, contract-shaped Book, Series and Edition records with original local artwork. These are not API recordings or native acceptance. Every entry mounts the application route tree through PageStory: use Search filters and sorting, continue the native page, open its exact Subject, and use the reader return or browser Back. The entry’s normal separate-tab destinations are previewed in the same story router. Main entries stay at rest. Shared Locale, Theme and phone390/desktop1280 globals remain freely changeable. Tests, typecheck, browser and cover review are deferred to the dev verifier in the maintainer source-only window.',
+          'The installed Books, Search, Subject and Library routes render the shelves and result cards together. The public fixtures provide illustrative books, series and editions with local artwork. Browse the full collection, expand sort or filters, open a book, and use its reading or library actions. The shared locale, theme and viewport controls apply to each story.',
       },
     },
   },

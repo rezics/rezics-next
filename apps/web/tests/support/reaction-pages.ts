@@ -4,6 +4,7 @@ import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { slug } from '@rezics/definitions/slug';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { KernelClient } from '@rezics/client';
+import type { ReactionKind } from '@rezics/ui/reaction-kinds';
 import fixtures from '../../src/kernel/fixtures.json';
 import { createFakeKernelFetch } from '../../src/kernel/fake.ts';
 import { threadHref } from '../../src/threads/thread-href';
@@ -17,7 +18,7 @@ export const subjectId = fixtures.subjects[0]!.id;
 export const subjectReactionReader = 'alice';
 export const subjectPath = `/en/subjects/${subjectId}/${slug(fixtures.subjects[0]!.labels.en!)}`;
 export type Call = { method: string; path: string; body: unknown; key: string | null; authorization: string | null };
-export type SubjectKind = 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
+export type SubjectKind = ReactionKind;
 export type SubjectReactionState = {
   calls: Call[];
   counts: Partial<Record<SubjectKind, number>>;

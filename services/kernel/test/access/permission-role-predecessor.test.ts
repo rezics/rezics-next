@@ -237,6 +237,20 @@ test('a complete current-role key access path never certifies stale or unknown r
   }
 });
 
+test('an installed idle role index can be polled on a read-only transaction', async () => {
+  const db = await openGrowthDatabase();
+  const client = await db.pool.connect();
+  try {
+    await db.admin.query('UPDATE access.current_resource_role_install SET complete=true WHERE singleton');
+    await client.query('BEGIN READ ONLY');
+    expect(await advanceCurrentResourceRoles(client)).toBe(0);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+    await db.close();
+  }
+});
+
 test('future start and finite end invalidate the frontier until default bounded catch-up processes them', async () => {
   const db = await openGrowthDatabase();
   const resource = { route: 0x4680, id: newId(0x4680) };

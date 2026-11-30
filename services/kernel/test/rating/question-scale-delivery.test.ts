@@ -44,17 +44,19 @@ test('custom stored units survive the mounted vote, worker aggregate, clear and 
         id: string;
         partition_no: number;
         epoch: number;
+        event_seq: number;
         position: string;
         data: unknown;
         time: string;
       }>(
-        `SELECT id, partition_no, epoch, position::text, data, recorded_at::text AS time
+        `SELECT id, partition_no, epoch, event_seq, position::text, data, recorded_at::text AS time
          FROM core.outbox WHERE type=$1 AND data->>'questionId'=$2 AND data->>'voterId'=$3
            AND data->>'revision'=$4 ORDER BY position DESC, event_seq DESC LIMIT 1`,
         [voteEventType, questionId, voter.id, String(revision)],
       );
       const row = result.rows[0];
       if (!row) throw new Error(`Missing durable vote event at revision ${revision}`);
+      await fixture.workerSuccess(row.partition_no, row.epoch, row.position, row.event_seq, 'rating_aggregate');
       return {
         specversion: '1.0',
         id: row.id,
@@ -142,7 +144,7 @@ test('custom stored units survive the mounted vote, worker aggregate, clear and 
     expect(empty.histogram).toEqual(Array.from({ length: 682 }, () => 0n));
 
     for (const standardVoter of outsiders.slice(0, 5)) await fixture.vote(subjectId, standardVoter, 20);
-    await fixture.settle();
+    await fixture.published(subjectId, 5, undefined, { mean: 10 });
     const standard = await readPublicFigureViews(database.pool, [subjectId]);
     expect(standard?.get(subjectId)?.figure).toMatchObject({
       questionId: STANDARD_QUESTION_ID,

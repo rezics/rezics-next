@@ -130,7 +130,7 @@ test('every thread link uses the shared canonical href, including board, agent, 
   expect(threadHref({ id: thread.id, title: null })).toBe(`/threads/${thread.id}/thread`);
   const page = await read(`/en/boards/${board.id}`);
   expect(page.html).toContain(canonical);
-  for (const file of ['routes/boards/$id.tsx', 'routes/boards/$id_.new.tsx', 'features/pages/account.tsx']) {
+  for (const file of ['routes/boards/$id.tsx', 'threads/new-thread-composition.tsx', 'features/pages/account.tsx']) {
     const source = await Bun.file(join(app, 'src', file)).text();
     expect(source).toContain('threadHref(');
     expect(source).not.toMatch(/`[^`]*\/threads\/\$\{/);

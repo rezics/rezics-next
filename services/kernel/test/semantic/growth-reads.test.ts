@@ -541,7 +541,7 @@ test('semantic covering reads use unforced indexed access as populations grow', 
       await captureUnforcedIndexes(db, 'Related labels of a subject read', scale, operation, {
         'semantic.subject': 'subject_pkey',
         'semantic.revision': 'revision_pkey',
-        'semantic.fact': ['fact_label', 'fact_terms'],
+        'semantic.fact': ['fact_label', 'search_fact_terms'],
         'semantic.outbound_link': 'outbound_link_present',
         'semantic.outbound_link_count': 'outbound_link_count_pkey',
       });
@@ -695,7 +695,7 @@ test("Anchored subject read stays within its bound as the subject's history grow
         'semantic.subject': 'subject_pkey',
         'semantic.redirect': 'redirect_pkey',
         'semantic.revision': 'revision_pkey',
-        'semantic.fact': ['fact_label', 'fact_terms'],
+        'semantic.fact': ['fact_label', 'search_fact_terms'],
         'semantic.outbound_link': 'outbound_link_present',
         'semantic.candidate': 'candidate_pkey',
         'semantic.adoption': ['adoption_pkey', 'search_adoption_rebuild'],

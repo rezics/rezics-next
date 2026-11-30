@@ -6,7 +6,7 @@ import { createKernelClient } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 import { ThreadWatch } from '../threads/thread-watch';
 import { createThreadWatchNative, readNativeThreadWatch, setNativeThreadWatch } from '../threads/thread-watch-native';
-import { ThreadReadingHeader } from '../routes/threads/$id_.$slug';
+import { ThreadReadingHeader } from '../threads/thread-reading-parts';
 import type { ThreadReadingPage } from '../threads/thread-reading';
 import recordedThread from '../kernel/recorded/thread.json';
 import recordedPosts from '../kernel/recorded/thread-posts.json';

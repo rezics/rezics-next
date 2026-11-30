@@ -317,9 +317,14 @@ export async function registerCollectionRetention({ pool, client, clock }: WorkC
               partition?.writeState === 'active'
                 ? {
                     kind: 'available' as const,
-                    keys: await pageDueCollectionDeletions(connection, { ...cursor, cutoff: until }),
+                    partition: partition.partitionNo,
+                    keys: await pageDueCollectionDeletions(connection, {
+                      partition: partition.partitionNo,
+                      after: partition.partitionNo === cursor.partition ? cursor.after : null,
+                      cutoff: until,
+                    }),
                   }
-                : { kind: 'pending' as const };
+                : { kind: 'pending' as const, partition: partition?.partitionNo ?? PARTITIONS };
             await executeCollectionRetentionControl('discover.commit', (sql) => connection.query(sql));
             return page;
           } catch (error) {
@@ -364,7 +369,7 @@ export async function registerCollectionRetention({ pool, client, clock }: WorkC
           const pending = current;
           const result = await withCollectionRetentionEngineRequest('removeStep', () => remove(pending));
           if (result.status === 'progress') continue;
-          if (result.status === 'retained') break;
+          // Durable custody stays on the episode. The next sweep rechecks it from the start.
           cursor = {
             partition: cursor.partition,
             after: {
@@ -378,6 +383,10 @@ export async function registerCollectionRetention({ pool, client, clock }: WorkC
           const page = await withCollectionRetentionEngineRequest('discoveryStep', () =>
             discover(input.cutoff, cursor),
           );
+          // Older persisted discovery steps describe the original cursor home.
+          const home = page.partition ?? cursor.partition;
+          if (home === PARTITIONS) return;
+          if (home !== cursor.partition) cursor = { partition: home, after: null };
           if (page.kind === 'pending') {
             // The next scheduled sweep retries this home; unavailable is never an empty source proof.
             cursor = { partition: cursor.partition + 1, after: null };

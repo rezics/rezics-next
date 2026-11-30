@@ -15,6 +15,8 @@ import { startSearchIndexing } from '../../src/search/runner.ts';
 import type { SubjectSource } from '../../src/search/source.ts';
 import { discoveryConsumer, discoveryGenerations } from '../../src/search/generations.ts';
 import { readFreshness } from '../../src/search/freshness.ts';
+import freshnessState from '../../src/search/freshness.sql';
+import freshnessObservation from '../../src/search/freshness-observation.sql';
 import type { DiscoveryPage, DiscoveryUnionHit } from '../../src/search/discovery.ts';
 
 async function eventually<T>(read: () => Promise<T | undefined>): Promise<T> {
@@ -205,6 +207,19 @@ test('ordinary configured server returns current mixed discovery through its def
     expect(Date.parse(first.as_of)).toBeLessThanOrEqual(after.asOf.getTime());
     expect(first.hits).toHaveLength(1);
     expect(typeof first.next).toBe('string');
+    // Identical first pages have independent observations and signed continuations.
+    const concurrent = await Promise.all([send(request), send(request)]);
+    for (const reply of concurrent) {
+      expect(reply.response.status, JSON.stringify(reply.body)).toBe(200);
+      expect(reply.body.hits).toEqual(first.hits);
+      expect(typeof reply.body.next).toBe('string');
+    }
+    expect(new Set(concurrent.map(({ body }) => body.next)).size).toBe(concurrent.length);
+    const secondPages = await Promise.all(concurrent.map(({ body }) => send({ ...request, cursor: body.next })));
+    for (const reply of secondPages) {
+      expect(reply.response.status, JSON.stringify(reply.body)).toBe(200);
+      expect(reply.body.hits.map((hit: DiscoveryUnionHit) => hit.key.id)).toEqual([expected[1]]);
+    }
     const all: DiscoveryUnionHit[] = [...first.hits];
     let next = first.next;
     for (let n = 0; next !== null && n < 3; n++) {
@@ -444,8 +459,18 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
     server = await startServer(readConfig(env));
     const origin = server.url;
 
-    type Trace = { events: string[]; afterStart?: () => Promise<void>; afterProjection?: () => Promise<void> };
+    type Trace = {
+      events: string[];
+      handoffClient?: unknown;
+      completionClient?: unknown;
+      afterStart?: () => Promise<void>;
+      afterProjection?: () => Promise<void>;
+    };
     let trace: Trace | undefined;
+    const freshnessQueries = new Set([
+      freshnessState['~standard'].query.text,
+      freshnessObservation['~standard'].query.text,
+    ]);
     const originalQuery = pg.Client.prototype.query;
     const observe = async (text: string, current: Trace | undefined) => {
       if (!current) return;
@@ -454,7 +479,7 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
         delete current.afterStart;
         await change();
       }
-      if (/statement_timestamp\(\)/.test(text) && /core\.consumer_checkpoint/.test(text) && current.afterProjection) {
+      if (freshnessQueries.has(text) && current.afterProjection) {
         const change = current.afterProjection;
         delete current.afterProjection;
         await change();
@@ -466,10 +491,25 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
         const text = typeof args[0] === 'string' ? args[0] : (args[0]?.text ?? '');
         const current = trace;
         if (current) {
+          const name = args[0]?.name;
+          if (name === 'search_page_dispatched_window_v1') current.events.push('paid-dispatch');
+          if (name === 'search_page_completeFirstWindow_1_v2' || name === 'search_page_completeWindow_1_v1')
+            current.completionClient = receiver;
+          if (current.completionClient === receiver) {
+            if (text.includes('semantic.privacy-final')) current.events.push('completed-in-final');
+            if (text === 'COMMIT' || text === 'ROLLBACK') delete current.completionClient;
+          }
+          if (name === 'semantic_fresh_serving_pit_handoff_v3') {
+            current.handoffClient = receiver;
+            current.events.push('fresh-handoff');
+          }
+          if (current.handoffClient === receiver) {
+            if (name === 'search_page_reserve_1_v2') current.events.push('reserved-in-handoff');
+            if (text === 'COMMIT' || text === 'ROLLBACK') delete current.handoffClient;
+          }
           const role = /\/\*\s*semantic\.(privacy-start|privacy-final)\s*\*\//.exec(text)?.[1];
           if (role) current.events.push(role);
-          if (/statement_timestamp\(\)/.test(text) && /core\.consumer_checkpoint/.test(text))
-            current.events.push('as_of');
+          if (freshnessQueries.has(text)) current.events.push('as_of');
         }
         const callback = args.at(-1);
         if (typeof callback === 'function') {
@@ -576,6 +616,12 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
           await rejectAckGap();
           if (result.response.status === 200) {
             assertEnvelope(result.trace);
+            if (body === request) {
+              expect(result.trace.events).toContain('fresh-handoff');
+              expect(result.trace.events).toContain('reserved-in-handoff');
+              expect(result.trace.events).toContain('paid-dispatch');
+              expect(result.trace.events).toContain('completed-in-final');
+            }
             return result.body as DiscoveryPage;
           }
           expect(result.response.status, JSON.stringify(result.body)).toBe(503);
@@ -583,12 +629,107 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
           expect(result.response.headers.get('retry-after')).toBeTruthy();
           return undefined;
         });
+      const siblingRequest = { ...request, text: marker, sort: 'name' };
+      // Race the first distinct callers against the generation worker. Each new query
+      // can locate the common preparation before the worker has registered it.
+      await Promise.all([send(request), send(siblingRequest)]);
       const first = await page(request);
       expect(rejectedAckGap).toBe(true);
       expect(first.hits).toHaveLength(1);
       expect(typeof first.next).toBe('string');
       // Inspect native enrollment independently; the response must already have passed
       // its actual producer. These counts are assertions, never production coverage truth.
+      const population = await eventually(async () => {
+        const found = await pool.query<{ bootstrap: string; coverage_keys: string[] }>(
+          `SELECT b.bootstrap,d.coverage_keys FROM semantic.public_filter_bootstrap b
+           JOIN semantic.public_filter_read_definition d USING(partition_no,read_definition)
+           JOIN semantic.public_filter_repair_step seal USING(partition_no,bootstrap)
+           JOIN search.discovery_generation g ON g.partition_no=0 AND g.prefix=$1 AND g.state='active'
+           JOIN search.public_filter_coverage_home h ON (h.partition_no,h.source_home,h.baseline_bootstrap)=(0,0,b.bootstrap)
+           JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,h.registration)
+           CROSS JOIN LATERAL semantic.public_filter_mixed_certified_cut(
+             g.prefix||'discovery-g'||g.generation::text,g.index_uuid,d.read_definition,b.bootstrap,r.consumer) proof
+           WHERE b.state='adopted' AND seal.complete
+             AND seal.verified_root IS NOT NULL AND seal.verified_next IS NULL AND seal.ack_after=4096
+             AND semantic.public_filter_native_json(d.capture::jsonb)->>'populationCoverage'='intrinsic-v1' LIMIT 1`,
+          [prefix],
+        );
+        return found.rows[0];
+      });
+      const keys = await pool.query<{ input_key: string; homes: number }>(
+        `SELECT input_key,count(*)::int AS homes FROM semantic.public_filter_key_enrollment
+         WHERE bootstrap=$1 GROUP BY input_key`,
+        [population.bootstrap],
+      );
+      for (const input_key of population.coverage_keys) expect(keys.rows).toContainEqual({ input_key, homes: 4096 });
+      const rollover = await pool.connect();
+      try {
+        await rollover.query('BEGIN');
+        const allocation = (
+          await rollover.query<{ name: string; uuid: string; generation: string }>(
+            `SELECT prefix||'discovery-g'||generation::text AS name,index_uuid AS uuid,generation::text
+             FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 AND state='active' FOR UPDATE`,
+            [prefix],
+          )
+        ).rows[0]!;
+        const ready = async (candidateUuid = allocation.uuid, previousUuid = allocation.uuid) =>
+          (
+            await rollover.query<{ ready: boolean }>(
+              'SELECT semantic.public_filter_mixed_rollover_ready($1,$2,$1,$3) AS ready',
+              [allocation.name, previousUuid, candidateUuid],
+            )
+          ).rows[0]!.ready;
+        const serving = async () =>
+          (
+            await rollover.query(
+              `SELECT FROM semantic.public_filter_bootstrap b
+             JOIN search.public_filter_coverage_home h ON (h.partition_no,h.source_home,h.baseline_bootstrap)=(0,0,b.bootstrap)
+             JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,h.registration)
+             CROSS JOIN LATERAL semantic.public_filter_mixed_certified_cut($1,$2,b.read_definition,b.bootstrap,r.consumer) proof
+             WHERE (b.partition_no,b.bootstrap)=(0,$3)`,
+              [allocation.name, allocation.uuid, population.bootstrap],
+            )
+          ).rowCount;
+        // Exercise the two roles over the identical real 4096-home receipt without
+        // changing any committed alias, repair receipt or Public Search observation.
+        expect(await serving()).toBe(1);
+        expect(await ready()).toBe(false);
+        await rollover.query(
+          "UPDATE search.discovery_generation SET state='ready' WHERE partition_no=0 AND prefix=$1 AND generation=$2",
+          [prefix, allocation.generation],
+        );
+        expect(await serving()).toBe(0);
+        expect(await ready()).toBe(true);
+        expect(await ready(crypto.randomUUID())).toBe(false);
+        expect(await ready(allocation.uuid, crypto.randomUUID())).toBe(false);
+        await rollover.query(
+          'UPDATE semantic.public_filter_privacy_head SET population_fenced=true WHERE partition_no=0',
+        );
+        expect(await ready()).toBe(false);
+      } finally {
+        await rollover.query('ROLLBACK');
+        rollover.release();
+      }
+      const sibling = await page(siblingRequest);
+      expect(sibling.next).toBeTruthy();
+      expect(sibling.next).not.toBe(first.next);
+      const originals = await pool.query<{ bootstrap: string }>(
+        `SELECT b.bootstrap FROM semantic.public_filter_bootstrap b
+         JOIN semantic.public_filter_read_definition d USING(partition_no,read_definition)
+         WHERE b.coverage_publication IS NULL AND b.snapshot_kind='pit' AND d.mixed_repair_domain IS NOT NULL
+           AND semantic.public_filter_native_json(b.consumer::jsonb)->>'physicalTarget'=(
+             SELECT g.prefix||'discovery-g'||g.generation::text FROM search.discovery_generation g
+             WHERE g.partition_no=0 AND g.prefix=$1 AND g.state='active')`,
+        [prefix],
+      );
+      expect(originals.rows).toEqual([{ bootstrap: population.bootstrap }]);
+      const attachment = await pool.query(
+        `SELECT FROM semantic.public_filter_bootstrap child JOIN semantic.public_filter_read_definition d
+           USING(partition_no,read_definition) WHERE child.coverage_publication=$1
+           AND semantic.public_filter_native_json(d.capture::jsonb)#>>'{text,value}'=$2 LIMIT 1`,
+        [population.bootstrap, marker],
+      );
+      expect(attachment.rowCount).toBe(1);
       const enrolled = await pool.query<{ homes: number; complete: boolean }>(
         `SELECT count(*)::integer AS homes,bool_and(h.complete) AS complete
          FROM semantic.public_filter_home_enrollment h
@@ -647,17 +788,19 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
       const chains = await pool.query<{
         bootstrap: string;
         execution: string;
-        pages: number;
         complete: number;
         tips: number;
         bound: boolean;
         contiguous: boolean;
         claimInputs: boolean;
-        windows: number;
+        homes: number;
+        ranges: boolean;
+        terminal: boolean;
         acknowledged: number;
       }>(
         `WITH originals AS (
-           SELECT s.*,lead(step) OVER w AS successor,
+           SELECT s.*,CASE WHEN verified_home IS NOT NULL OR complete THEN semantic.public_filter_native_json(s.state::jsonb) END AS original,
+             lead(step) OVER w AS successor,
              row_number() OVER w AS ordinal
            FROM semantic.public_filter_repair_step s
            JOIN semantic.public_filter_bootstrap b USING(partition_no,bootstrap)
@@ -666,29 +809,62 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
                WHERE (terminal.partition_no,terminal.bootstrap,terminal.execution)=
                  (s.partition_no,s.bootstrap,s.execution) AND terminal.complete)
            WINDOW w AS (PARTITION BY s.bootstrap,s.execution ORDER BY s.verified_ordinal)
-         ) SELECT bootstrap::text,execution,count(*)::integer AS pages,
+         ), ranges AS (
+           SELECT bootstrap,execution,verified_home,input_limit,original,
+             coalesce((original#>>'{windowBatch,count}')::int,1) AS homes,
+             lead(verified_home,1,4096) OVER (PARTITION BY bootstrap,execution ORDER BY verified_ordinal) AS next_home
+           FROM originals WHERE verified_home IS NOT NULL
+         ), coverage AS (
+           SELECT bootstrap,execution,sum(homes)::int AS homes,
+             min(verified_home)=0 AND bool_and((verified_home+homes=next_home AND homes>0
+               AND (homes<=input_limit OR (original#>>'{windowBatch,originalCuts}'='true'
+                 AND homes=(original#>>'{scan,homes}')::int AND original#>>'{windowBatch,digest}'=original#>>'{scan,digest}'))
+               AND verified_home=coalesce((original#>>'{windowBatch,from}')::int,(original#>>'{input,bridge,partition}')::int)
+               AND (original#>>'{next,partition}')::int=next_home) IS TRUE) AS ranges
+           FROM ranges GROUP BY bootstrap,execution
+         ) SELECT bootstrap::text,execution,
            count(*) FILTER (WHERE complete)::integer AS complete,
            count(*) FILTER (WHERE verified_next IS NULL)::integer AS tips,
-           count(*) FILTER (WHERE verified_home IS NOT NULL)::integer AS windows,
+           max(coverage.homes) AS homes,bool_and(coverage.ranges) AS ranges,
+           bool_and((original#>>'{next,partition}')::int=4096 AND original#>>'{next,phase}'='window'
+             AND original#>>'{next,claimInputs}'='true') FILTER (WHERE complete) AS terminal,
            max(ack_after)::integer AS acknowledged,
            bool_and(verified_root IS NOT NULL AND verified_binding IS NOT NULL) AS bound,
            bool_and(position('["claimInputs",["value",true]]' IN state)>0) AS "claimInputs",
            bool_and(verified_ordinal=ordinal AND verified_next IS NOT DISTINCT FROM successor
              AND (NOT complete OR successor IS NULL)) AS contiguous
-         FROM originals GROUP BY bootstrap,execution`,
+         FROM originals LEFT JOIN coverage USING(bootstrap,execution) GROUP BY bootstrap,execution`,
         [`%${prefix}%`],
       );
       expect(chains.rows.length).toBeGreaterThan(0);
       for (const chain of chains.rows) {
-        expect(chain.pages).toBeGreaterThan(4096);
         expect(chain.complete).toBe(1);
         expect(chain.tips).toBe(1);
         expect(chain.bound).toBe(true);
         expect(chain.contiguous).toBe(true);
         expect(chain.claimInputs).toBe(true);
-        expect(chain.windows).toBe(4096);
+        expect(chain.homes).toBe(4096);
+        expect(chain.ranges).toBe(true);
+        expect(chain.terminal).toBe(true);
         expect(chain.acknowledged).toBe(4096);
       }
+      const advances = await pool.query<{ subject: string }>(
+        `WITH scanned AS MATERIALIZED (
+           SELECT execution,semantic.public_filter_native_json(state::jsonb)->'next' AS candidate
+           FROM semantic.public_filter_repair_step
+           WHERE partition_no=0 AND bootstrap=$1 AND verified_root IS NOT NULL
+             AND semantic.public_filter_native_json(state::jsonb)->'scanAdvance'='true'::jsonb
+         ) SELECT a.subject_id::text AS subject FROM scanned s
+           JOIN semantic.public_filter_repair_advance a ON a.bootstrap=$1 AND a.execution=s.execution
+             AND a.partition_no=(s.candidate->>'partition')::int AND a.subject_id=(s.candidate->>'subject')::uuid
+             AND a.step=(s.candidate->>'advance')::uuid AND a.position=(s.candidate->>'version')::bigint
+           JOIN core.outbox e ON (e.partition_no,e.position,e.epoch)=(a.partition_no,a.position,a.owner_epoch)
+             AND e.type='com.rezics.semantic.public-source.advanced.v1' AND e.subject=a.subject_id::text
+             AND e.data->>'bootstrap'=a.bootstrap::text AND e.data->>'execution'=a.execution
+           WHERE a.transaction_id IS NOT NULL AND a.native_xid IS NOT NULL AND a.subject_id=ANY($2::uuid[])`,
+        [population.bootstrap, subjects],
+      );
+      expect(advances.rows.map((row) => row.subject).sort()).toEqual([...subjects].sort());
       const originalChain = chains.rows[0]!;
       const ackReceipts = await pool.query<{ homes: number; original: boolean; physical: boolean }>(
         `SELECT count(*)::integer AS homes,
@@ -846,34 +1022,49 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
         rolledBack.release();
       }
       expect(await head()).toEqual(before);
-      // Allocate the writer's XID before the page. Its native Account change remains
-      // invisible at start and commits only after the real start-role statement returns.
-      const lower = await pool.connect();
-      let committed = false;
-      try {
-        await lower.query('BEGIN');
-        await lower.query('SELECT pg_current_xact_id()');
-        await lower.query('UPDATE access.account SET display_name=$3 WHERE (route,account_id)=($1,$2)', [
-          route,
-          account.accountId,
-          `${marker} committed`,
-        ]);
-        const changed = await send(
-          { ...request, cursor: first.next },
-          {
-            afterStart: async () => {
-              await lower.query('COMMIT');
-              committed = true;
+      // Allocate the writer's XID before the page. Both positive and reducing
+      // changes stay invisible at START and commit before the real FINAL read.
+      async function rejectsChangeAfterStart(cursor: string, sql: string, values: (number | string)[]) {
+        const writer = await pool.connect();
+        let committed = false;
+        try {
+          await writer.query('BEGIN');
+          await writer.query('SELECT pg_current_xact_id()');
+          await writer.query(sql, values);
+          const changed = await send(
+            { ...siblingRequest, cursor },
+            {
+              afterStart: async () => {
+                await writer.query('COMMIT');
+                committed = true;
+              },
             },
-          },
-        );
-        expect(committed).toBe(true);
-        expect(changed.response.status, JSON.stringify(changed.body)).toBe(503);
-        expect(changed.body.code).toBe('index_not_ready');
-      } finally {
-        if (!committed) await lower.query('ROLLBACK');
-        lower.release();
+          );
+          expect(committed).toBe(true);
+          expect(changed.response.status, JSON.stringify(changed.body)).toBe(503);
+          expect(changed.body.code).toBe('index_not_ready');
+        } finally {
+          if (!committed) await writer.query('ROLLBACK');
+          writer.release();
+        }
       }
+      const birthRoute = 61602;
+      await rejectsChangeAfterStart(
+        sibling.next!,
+        "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES($1,$2,'actor','pending',$2)",
+        [birthRoute, newId(birthRoute)],
+      );
+      // A new capture may immediately reuse the certified parent while this
+      // additive writer's native indexing intent is delivered.
+      const afterBirth = await send(siblingRequest);
+      expect(afterBirth.response.status, JSON.stringify(afterBirth.body)).toBe(200);
+      assertEnvelope(afterBirth.trace);
+      expect(typeof afterBirth.body.next).toBe('string');
+      await rejectsChangeAfterStart(
+        afterBirth.body.next,
+        'UPDATE access.account SET display_name=$3 WHERE (route,account_id)=($1,$2)',
+        [route, account.accountId, `${marker} committed`],
+      );
       expect(BigInt((await head()).revision)).toBeGreaterThan(BigInt(before.revision));
       const later = await pool.query<{ newer: boolean; prefix: boolean; guarded: boolean }>(
         `SELECT q.enqueue_revision>b.native_enqueue_revision AS newer,

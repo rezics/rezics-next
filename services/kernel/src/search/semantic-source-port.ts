@@ -25,8 +25,10 @@ type SemanticPublicFilterBindingApi = Pick<
   typeof import('../semantic/public-filter-source-binding.ts'),
   | 'PublicFilterSourceDefinitionError'
   | 'advanceNativePublicFilterPreparation'
+  | 'ownsNativePopulationPage'
   | 'joinNativePublicFilterRepair'
   | 'nativePublicFilterRepairEvidence'
+  | 'nativePublicFilterRepairTerminal'
   | 'withNativePublicFilterRepairReadBatch'
   | 'readNativePublicFilterAccountRepair'
   | 'readNativePublicFilterRepairStart'

@@ -1,10 +1,16 @@
+import repairSave from '../../src/search/public-filter-custody-repair-save.sql';
 import { afterAll, expect, test } from 'bun:test';
 import { drainReleasedPublicationPit } from '../../src/search/publication-proof-copy.ts';
-import { pageControls } from '../../src/search/book-page-controls.ts';
+import { pageControls, singlePageControls } from '../../src/search/book-page-controls.ts';
 import { readPopulationTerminals } from '../../src/search/public-filter-preparation-segment.ts';
 import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts';
 import { createPool } from '../../src/database/pool.ts';
-import { claimDuePublicClose, readPublicClose, retainPublicClose } from '../../src/search/public-preparation-store.ts';
+import {
+  claimDuePublicClose,
+  publicCloseSettlement,
+  readPublicClose,
+  retainPublicClose,
+} from '../../src/search/public-preparation-store.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import {
   createPublicFilterCustody,
@@ -12,6 +18,7 @@ import {
   stepRetainedTargetErasure,
   withDiscoveryRepairCustody,
 } from '../../src/search/public-filter-custody.ts';
+import type { PublicFilterQueriedObservation } from '../../src/search/public-filter-consumer-contract.ts';
 import type { CustodyDefinition } from '../../src/search/public-filter-custody-contract.ts';
 import { releaseDigest, RELEASE_FORMAT, RELEASE_LIMITS, releaseAdmission, validateRelease } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -119,6 +126,60 @@ async function append(
   return execution;
 }
 
+test('a single repair writer receipt and frontier commit together and reject a stale or conflicting replay', async () => {
+  const f = await setup(undefined, 0);
+  const execution = await append(f.queried);
+  const { observation } = f.queried.snapshot;
+  const keys = { partition_no: 0, observation, execution: execution.id };
+  try {
+    await pool.query(
+      'UPDATE search.public_filter_observation SET consumer_work=$2 WHERE partition_no=0 AND observation=$1',
+      [observation, 'staged'],
+    );
+    await pool.query('INSERT INTO search.public_filter_repair_page VALUES(0,$1,$2,0,true,$3)', [
+      observation,
+      execution.id,
+      'verified original intent',
+    ]);
+    const input = {
+      ...keys,
+      ordinal: 0,
+      empty_intent: '',
+      writer_receipt: 'writer result',
+      old_work: 'staged',
+      next_work: 'advanced',
+      settlement: 'finished',
+      previous: '',
+    };
+    const progress = (overrides: Partial<typeof input> = {}) => repairSave.run(pool, { ...input, ...overrides });
+    const status = async () =>
+      (
+        await pool.query(
+          `SELECT o.consumer_work AS work,e.repair_settlement AS frontier,r.receipt,
+        CASE WHEN r.receipt IS NOT NULL THEN o.xmin=e.xmin AND e.xmin=r.xmin END AS atomic
+       FROM search.public_filter_observation o JOIN search.public_filter_execution e USING(partition_no,observation)
+       LEFT JOIN search.public_filter_repair_effect r ON (r.partition_no,r.observation,r.execution,r.page,r.item)
+         =(e.partition_no,e.observation,e.id,0,0)
+       WHERE (o.partition_no,o.observation,e.id)=(0,$1,$2)`,
+          [observation, execution.id],
+        )
+      ).rows[0];
+    expect(await progress({ old_work: 'expired' })).toHaveLength(0);
+    expect(await progress({ previous: 'other execution state' })).toHaveLength(0);
+    expect(await progress({ ordinal: 1 })).toHaveLength(0);
+    expect(await status()).toEqual({ work: 'staged', frontier: null, receipt: null, atomic: null });
+    expect(await progress()).toHaveLength(1);
+    expect(await status()).toEqual({ work: 'advanced', frontier: 'finished', receipt: 'writer result', atomic: true });
+    expect(await progress()).toHaveLength(0);
+    expect(
+      await progress({ old_work: 'advanced', previous: 'finished', writer_receipt: 'different writer result' }),
+    ).toHaveLength(0);
+    expect((await status()).receipt).toBe('writer result');
+  } finally {
+    await registry.closeObservation(f.queried, search, context());
+  }
+});
+
 test('publication retires only confirmed, expired, childless PIT receipts on its registration', async () => {
   const f = await setup(undefined, 0);
   const open = async (keepAliveMs: number) => {
@@ -193,8 +254,22 @@ test('close recovery fences the serving lease and deletes only the retained nati
       (row) => row.pit_id,
     );
   try {
-    const serving = await retainPublicClose(pool, prefix, queried, context().deadline);
+    const reader = await registry.acquire(queried, context());
+    if (reader.status !== 'acquired') throw new Error('Expected live reader');
+    const peer = await registry.acquire(queried, context());
+    if (peer.status !== 'acquired') throw new Error('Expected second live reader');
+    const serving = await retainPublicClose(pool, prefix, queried, context().deadline, reader.use);
     if (serving.status !== 'claimed') throw new Error('Expected first close lease');
+    expect((await registry.acquire(queried, context())).status).not.toBe('acquired');
+    expect(
+      (
+        await pool.query('SELECT token FROM search.public_filter_reference WHERE partition_no=$1 AND observation=$2', [
+          Number(observation.split(':')[0]),
+          observation,
+        ])
+      ).rows,
+    ).toEqual([{ token: peer.use.token }]);
+    expect((await registry.release(peer.use, context())).status).toBe('released');
     expect((await retainPublicClose(pool, prefix, queried, context().deadline)).status).toBe('retained');
     expect(await claimDuePublicClose(pool, prefix, context().deadline)).toBeUndefined();
     const expired = await pool.query(
@@ -219,8 +294,32 @@ test('close recovery fences the serving lease and deletes only the retained nati
     const original = await readPublicClose(pool, receipt.locator, context().deadline);
     expect(original).toEqual(queried);
     expect(await enginePits()).toContain(pit);
-    expect((await registry.closeObservation(original!, search, context())).status).toBe('closed');
-    await receipt.complete();
+    let completed = false;
+    async function close(attempt: { deadline: number }, refuse: boolean) {
+      const lease = publicCloseSettlement(pool, attempt, original!);
+      if (!lease) throw new Error('Missing native close lease');
+      const result = await registry.closeObservation(original!, search, attempt, undefined, async (client) => {
+        await lease.apply(client);
+        if (refuse) throw new Error('Interrupted before close commit');
+        return true;
+      });
+      if (result.status !== 'closed' || !result.settled) throw new Error('Close did not commit');
+      lease.committed();
+      completed = true;
+    }
+    await expect(receipt.complete((attempt) => close(attempt, true))).rejects.toThrow();
+    expect(completed).toBe(false);
+    expect(
+      (
+        await pool.query(
+          `SELECT o.state FROM search.public_preparation j JOIN search.public_filter_observation o
+       ON o.observation=j.locator->>'observation' WHERE j.partition_no=0 AND j.id=$1 AND j.revision=2`,
+          [expired.rows[0].id],
+        )
+      ).rows,
+    ).toEqual([{ state: 'closing' }]);
+    await receipt.complete((attempt) => close(attempt, false));
+    expect(completed).toBe(true);
     expect(await enginePits()).not.toContain(pit);
     expect(
       (await pool.query('SELECT 1 FROM search.public_preparation WHERE partition_no=0 AND id=$1', [expired.rows[0].id]))
@@ -283,6 +382,41 @@ test('an exact registration replays while a concurrent transaction owns the targ
   }
 });
 
+test('physical reader planning rechecks a fresh registration after sampling the actual index', async () => {
+  const { input, queried } = await setup('-discovery-g1');
+  const deadline = context();
+  const fresh = await registry.register(input, search, deadline);
+  if (fresh.status !== 'registered') throw new Error(fresh.reason);
+  const key = [fresh.registration.partition, fresh.registration.id];
+  let samples = 0;
+  const retiring: typeof search = {
+    ...search,
+    async request<T>(...args: Parameters<typeof search.request>) {
+      const result = await search.request<T>(...args);
+      if (args[1].endsWith('/_stats/refresh')) {
+        samples++;
+        await pool.query(
+          "UPDATE search.public_filter_registration SET state='retired' WHERE (partition_no,id)=($1,$2)",
+          key,
+        );
+      }
+      return result;
+    },
+  };
+  try {
+    if (!registry.preflightPit) throw new Error('Expected native physical reader planning');
+    const plan = await registry.preflightPit(fresh.registration, 300_000, retiring, deadline);
+    expect(samples).toBe(1);
+    expect(plan).toMatchObject({ status: 'unready', reason: 'definition_missing' });
+  } finally {
+    await pool.query(
+      "UPDATE search.public_filter_registration SET state='active' WHERE (partition_no,id)=($1,$2)",
+      key,
+    );
+    await registry.closeObservation(queried, search, context());
+  }
+});
+
 test('concurrent copies on one target enroll every retained observation', async () => {
   const { registration, physical, queried } = await setup();
   const copyRevision = async () =>
@@ -328,6 +462,7 @@ test('native interrupted prepared builds replay one fixed segment and read exact
       let outputCount = 0;
       let after: readonly (string | number | null)[] | undefined;
       let interrupted = false;
+      let retainedOnAppend: typeof n.queried | undefined;
       while (rawCount < count) {
         const end = Math.min(count, rawCount + 100);
         const expectedOutputCount = outputCount;
@@ -354,17 +489,30 @@ test('native interrupted prepared builds replay one fixed segment and read exact
           entries,
           after: nextAfter,
           rawExhausted: end === count && count < 1000,
+          ...(end === count && count < 1000 && { retain: { covered: n.covered, expiresAt: Date.now() + 60_000 } }),
         };
         // The producer loses its reply after the committed first segment.
         const first = await registry.appendPreparationSegment(request, context());
         expect(first.status).toBe('appended');
         if (first.status !== 'appended') throw new Error(first.status);
         charge(first);
+        if (request.retain) {
+          expect(first.queried?.snapshot.kind).toBe('prepared');
+          retainedOnAppend = first.queried;
+        }
         if (!interrupted) {
           const replay = await resumed.appendPreparationSegment(request, context());
           expect(replay.status).toBe('replayed');
           if (replay.status !== 'replayed') throw new Error(replay.status);
           charge(replay);
+          expect(replay.queried).toEqual(first.queried);
+          if (request.retain) {
+            const anotherCut = await resumed.appendPreparationSegment(
+              { ...request, retain: { ...request.retain, covered: cut() } },
+              context(),
+            );
+            expect(anotherCut.status).toBe('unready');
+          }
           const frontier = await resumed.readPreparationFrontier(
             { registration: n.registration, build, generation },
             context(),
@@ -432,6 +580,7 @@ test('native interrupted prepared builds replay one fixed segment and read exact
       );
       expect(retained.status).toBe('retained');
       if (retained.status !== 'retained') throw new Error(retained.reason);
+      if (retainedOnAppend) expect(retained.queried).toEqual(retainedOnAppend);
       charge(retained);
       const completed = await resumed.completePreparationBuild(
         { queried: retained.queried, rawCount, outputCount },
@@ -468,6 +617,11 @@ test('native interrupted prepared builds replay one fixed segment and read exact
         if (released.status !== 'released') throw new Error(released.reason);
         charge(released);
       }
+      const afterRelease = await resumed.readPreparedWindow(
+        { queried: retained.queried, use: acquired.use, afterOutputOrdinal: 0, size: 1 },
+        context(),
+      );
+      expect(afterRelease.status).toBe('missing');
       const stored = await pool.query<{ raw_count: number; output_count: number; rows: number }>(
         `SELECT p.raw_count,p.output_count,count(s.raw_ordinal)::integer AS rows
          FROM search.public_filter_prepared p
@@ -750,6 +904,38 @@ test('native PIT lifecycle concurrent execution close and rollback retain exact 
   expect(retained.status === 'found' && retained.queried).toEqual(prepared.queried);
   await registry.closeObservation(prepared.queried, search, context());
 }, 120_000);
+
+test('a repair receipt keeps its decoded projection through insert, replacement, clearing and malformed input', async () => {
+  const { queried, registration } = await setup();
+  const client = await pool.connect();
+  const args = [registration.partition, queried.snapshot.observation, crypto.randomUUID()];
+  const encode = (id: string) => JSON.stringify(['object', [['id', ['scalar', id]]]]);
+  try {
+    await client.query('BEGIN');
+    const inserted = await client.query(
+      `INSERT INTO search.public_filter_execution (partition_no,observation,id,execution,repair_settlement)
+       VALUES ($1,$2,$3,'{}',$4) RETURNING repair_settlement_native AS value`,
+      [...args, encode('first')],
+    );
+    expect(inserted.rows).toEqual([{ value: { id: 'first' } }]);
+    for (const [raw, expected] of [
+      [encode('next'), { id: 'next' }],
+      ['invalid encoding', null],
+      [null, null],
+    ]) {
+      const updated = await client.query(
+        `UPDATE search.public_filter_execution SET repair_settlement=$4,repair_settlement_native='{}'
+         WHERE (partition_no,observation,id)=($1,$2,$3) RETURNING repair_settlement_native AS value`,
+        [...args, raw],
+      );
+      expect(updated.rows).toEqual([{ value: expected }]);
+    }
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+    await registry.closeObservation(queried, search, context());
+  }
+});
 
 test('native page admission seeks the original observation as unrelated active pages grow', async () => {
   const { queried, registration } = await setup();
@@ -1374,6 +1560,748 @@ test('accepted native wide release capture and cold keyed recovery retain full i
     await db.close();
   }
 }, 600_000);
+
+test('a suspended physical PIT borrower admits another reader while excluding last-owner release', async () => {
+  const original = await setup('-subjects-g1');
+  const snapshot = original.queried.snapshot;
+  if (snapshot.kind !== 'pit') throw new Error('Expected original PIT');
+  const guard = await pool.connect();
+  let borrowed: PublicFilterQueriedObservation | undefined;
+  try {
+    await guard.query("BEGIN; SET LOCAL idle_in_transaction_session_timeout = '30s'");
+    const owner = await guard.query<{ reader: string; home: number; id: string }>(
+      `SELECT search.attach_physical_pit(p.id,p.locator,p.witness,p.expires_at,false) AS reader,
+              o.partition_no AS home,o.id
+       FROM search.public_filter_pit o JOIN search.public_filter_physical_pit p ON p.id=o.physical
+       WHERE o.observation=$1 AND o.locator=$2 AND o.state='owned'`,
+      [snapshot.observation, snapshot.pit],
+    );
+    expect(owner.rows).toHaveLength(1);
+    const result = await registry.openPit(
+      { registration: original.registration, covered: cut(), keepAliveMs: 300_000 },
+      search,
+      { deadline: Date.now() + 5_000 },
+    );
+    if (result.status !== 'retained') throw new Error(result.reason);
+    borrowed = result.queried;
+    expect(borrowed.snapshot).toMatchObject({ kind: 'pit', pit: snapshot.pit });
+    expect(borrowed.snapshot.observation).not.toBe(snapshot.observation);
+
+    const closer = await pool.connect();
+    try {
+      await closer.query("BEGIN; SET LOCAL lock_timeout = '250ms'");
+      const { reader, home, id } = owner.rows[0]!;
+      await expect(
+        closer.query('SELECT search.release_physical_pit($1,$2,$3,$4)', [reader, home, snapshot.observation, id]),
+      ).rejects.toMatchObject({ code: '55P03' });
+    } finally {
+      try {
+        await closer.query('ROLLBACK');
+      } finally {
+        closer.release();
+      }
+    }
+  } finally {
+    try {
+      await guard.query('ROLLBACK');
+    } finally {
+      guard.release();
+    }
+    if (borrowed) await registry.closeObservation(borrowed, search, context());
+    await registry.closeObservation(original.queried, search, context());
+  }
+}, 60_000);
+
+test('independent observations share a replicated physical PIT until its index changes or its last owner closes', async () => {
+  const original = await setup('-subjects-g1');
+  if (original.queried.snapshot.kind !== 'pit') throw new Error('Expected original PIT');
+  const peer = createPublicFilterCustody(pool);
+  const open = async (transport: typeof search = search) => {
+    const result = await peer.openPit(
+      { registration: original.registration, covered: cut(), keepAliveMs: 300_000 },
+      transport,
+      context(),
+    );
+    if (result.status !== 'retained' || result.queried.snapshot.kind !== 'pit')
+      throw new Error('Expected independently retained PIT');
+    return { queried: result.queried, locator: result.queried.snapshot.pit };
+  };
+  const hits = async (pit: string) => {
+    const response = await search.request<{ hits: { total: { value: number } } }>('POST', '/_search', {
+      size: 0,
+      track_total_hits: true,
+      pit: { id: pit },
+    });
+    return response.body.hits.total.value;
+  };
+  try {
+    const [first, second] = await Promise.all([open(), open()]);
+    const old = original.queried.snapshot.pit;
+    expect(first.locator).toBe(old);
+    expect(second.locator).toBe(old);
+    expect(new Set([original.queried, first.queried, second.queried].map((q) => q.snapshot.observation)).size).toBe(3);
+    let sampled = false;
+    const next = await open({
+      ...search,
+      async request<T>(...args: Parameters<typeof search.request>) {
+        const response = await search.request<T>(...args);
+        if (!sampled && args[1].endsWith('/_stats/refresh')) {
+          sampled = true;
+          await search.request('PUT', `/${original.physical.index}/_doc/changed?refresh=true`, { value: 1 });
+        }
+        return response;
+      },
+    });
+    expect(sampled).toBe(true);
+    expect(next.locator).not.toBe(old);
+    expect(await hits(next.locator)).toBe(1);
+    expect(await hits(old)).toBe(0);
+    expect((await registry.closeObservation(original.queried, search, context())).status).toBe('closed');
+    expect((await peer.closeObservation(first.queried, search, context())).status).toBe('closed');
+    expect(await hits(second.locator)).toBe(0);
+    expect((await registry.closeObservation(second.queried, search, context())).status).toBe('closed');
+    await expect(hits(old)).rejects.toThrow();
+    expect(await hits(next.locator)).toBe(1);
+    expect((await peer.closeObservation(next.queried, search, context())).status).toBe('closed');
+  } finally {
+    await peer.close();
+  }
+}, 60_000);
+
+test('terminal preparation checkpoints its exact original work and releases only the materializing reader', async () => {
+  const f = await setup('-subjects-g1');
+  const build = `0:${crypto.randomUUID()}`;
+  const covered = { observation: build };
+  const key = [f.registration.partition, f.registration.id, build];
+  const initial = 'original preparation';
+  await pool.query(
+    'UPDATE search.public_filter_registration SET consumer_bootstrap=$3,consumer_work=$4 WHERE (partition_no,id)=($1,$2)',
+    [...key, initial],
+  );
+  const open = (previous: string) =>
+    registry.openPit(
+      { registration: f.registration, covered, keepAliveMs: 300_000 },
+      search,
+      context(),
+      undefined,
+      undefined,
+      undefined,
+      { bootstrap: build, previous, retained: (q) => 'materializing:' + q.snapshot.observation },
+    );
+  expect((await open('superseded')).status).not.toBe('retained');
+  const opened = await open(initial);
+  if (opened.status !== 'retained' || !opened.materializing) throw new Error('Expected the original materialization');
+  const { work, use } = opened.materializing;
+  expect(work).toBe('materializing:' + opened.queried.snapshot.observation);
+  expect(use.observation).toBe(opened.queried.snapshot.observation);
+  const other = await registry.acquire(opened.queried, context());
+  if (other.status !== 'acquired') throw new Error('Expected native peer reader lease');
+  const request = {
+    registration: f.registration,
+    consumer: f.consumer,
+    build,
+    generation: 1n,
+    expected: { rawCount: 0, outputCount: 0, after: undefined },
+    entries: [],
+    after: undefined,
+    rawExhausted: true,
+    retain: { covered, expiresAt: Date.now() + 60_000 },
+  };
+  const completion = {
+    materializing: opened.queried,
+    closeMaterializer: true as const,
+    use,
+    previous: work,
+    retained: (q: PublicFilterQueriedObservation) => 'prepared:' + q.snapshot.observation,
+  };
+  const state = async () =>
+    (
+      await pool.query(
+        `SELECT r.consumer_work,
+        (SELECT state FROM search.public_filter_observation o WHERE (o.partition_no,o.observation)=($1,$4)) AS state,
+        EXISTS (SELECT FROM search.public_filter_prepared p WHERE (p.partition_no,p.registration,p.build)=($1,$2,$3)) AS checkpointed,
+        EXISTS (SELECT FROM search.public_filter_reference f WHERE (f.partition_no,f.observation,f.token)=($1,$4,$5)) AS original,
+        EXISTS (SELECT FROM search.public_filter_reference f WHERE (f.partition_no,f.observation,f.token)=($1,$4,$6)) AS peer
+     FROM search.public_filter_registration r WHERE (r.partition_no,r.id)=($1,$2)`,
+        [...key, opened.queried.snapshot.observation, use.token, other.use.token],
+      )
+    ).rows[0];
+  try {
+    const before = { consumer_work: work, state: 'open', checkpointed: false, original: true, peer: true };
+    expect(
+      (await registry.appendPreparationSegment(request, context(), { ...completion, previous: 'superseded' })).status,
+    ).not.toBe('appended');
+    expect(await state()).toEqual(before);
+    expect(
+      (
+        await registry.appendPreparationSegment(request, context(), {
+          ...completion,
+          use: { ...use, token: crypto.randomUUID() },
+        })
+      ).status,
+    ).not.toBe('appended');
+    expect(await state()).toEqual(before);
+    const completed = await registry.appendPreparationSegment(request, context(), completion);
+    if (completed.status !== 'appended' || !completed.queried)
+      throw new Error('Expected complete terminal observation');
+    try {
+      const next = completion.retained(completed.queried);
+      expect(completed.retainedWork).toBe(next);
+      const after = { consumer_work: next, state: 'closing', checkpointed: true, original: false, peer: true };
+      expect(await state()).toEqual(after);
+      const lost = await registry.appendPreparationSegment(request, context(), completion);
+      expect(lost.status).not.toBe('replayed');
+      expect(await state()).toEqual(after);
+      const replay = await registry.appendPreparationSegment(request, context());
+      expect(replay.status).toBe('replayed');
+      if (replay.status === 'replayed') expect(replay.queried).toEqual(completed.queried);
+    } finally {
+      await registry.closeObservation(completed.queried, search, context());
+    }
+  } finally {
+    await registry.release(use, context());
+    await registry.release(other.use, context());
+    await registry.closeObservation(opened.queried, search, context());
+    await registry.closeObservation(f.queried, search, context());
+  }
+}, 60_000);
+
+function loseNativeCommitReply(faultPool: typeof pool) {
+  let loseCommit = false;
+  let lost = false;
+  faultPool.on('connect', (client) => {
+    const query = client.query;
+    client.query = function (this: typeof client, ...args: unknown[]) {
+      const result = Reflect.apply(query, this, args);
+      const command = typeof args[0] === 'string' ? args[0] : (args[0] as { text?: string }).text;
+      if (loseCommit && command === 'COMMIT') {
+        loseCommit = false;
+        return Promise.resolve(result).then(() => {
+          lost = true;
+          throw new Error('Lost reply after the real settlement commit');
+        });
+      }
+      return result;
+    } as typeof client.query;
+  });
+  return {
+    arm: () => {
+      loseCommit = true;
+    },
+    lost: () => lost,
+  };
+}
+
+test('original materializer survives a lost commit acknowledgement with a dedicated physical PIT', async () => {
+  const f = await setup();
+  const build = `0:${crypto.randomUUID()}`;
+  await pool.query(
+    'UPDATE search.public_filter_registration SET consumer_bootstrap=$3,consumer_work=$4 WHERE (partition_no,id)=($1,$2)',
+    [f.registration.partition, f.registration.id, build, 'initial'],
+  );
+  const faultPool = createPool(process.env.DATABASE_URL!);
+  const producer = createPublicFilterCustody(faultPool);
+  const loss = loseNativeCommitReply(faultPool);
+  let saved: PublicFilterQueriedObservation | undefined;
+  try {
+    const uncertain = await producer.openPit(
+      { registration: f.registration, covered: { observation: build }, keepAliveMs: 300_000 },
+      search,
+      context(),
+      undefined,
+      undefined,
+      undefined,
+      {
+        bootstrap: build,
+        previous: 'initial',
+        retained(q) {
+          saved = q;
+          loss.arm();
+          return q.snapshot.observation;
+        },
+      },
+    );
+    expect(loss.lost()).toBe(true);
+    expect(uncertain.status).not.toBe('retained');
+    if (saved?.snapshot.kind !== 'pit') throw new Error('Expected a native PIT');
+    const { observation, pit } = saved.snapshot;
+    expect(
+      (
+        await pool.query(
+          `SELECT r.consumer_work,p.state,p.physical,
+        EXISTS (SELECT FROM search.public_filter_reference f WHERE (f.partition_no,f.observation)=(p.partition_no,p.observation)) AS leased
+       FROM search.public_filter_registration r JOIN search.public_filter_pit p ON p.partition_no=r.partition_no
+       WHERE (r.partition_no,r.id,p.observation)=($1,$2,$3)`,
+          [f.registration.partition, f.registration.id, observation],
+        )
+      ).rows,
+    ).toEqual([{ consumer_work: observation, state: 'owned', physical: null, leased: false }]);
+    const live = await search.request<{ _shards: { failed: number } }>('POST', '/_search', {
+      size: 0,
+      pit: { id: pit },
+    });
+    expect(live.body._shards.failed).toBe(0);
+    const recovered = await registry.acquire(saved, context());
+    if (recovered.status !== 'acquired') throw new Error('Expected recovered reader');
+    await registry.release(recovered.use, context());
+  } finally {
+    if (saved) await registry.closeObservation(saved, search, context());
+    await producer.close();
+    await faultPool.end();
+    await registry.closeObservation(f.queried, search, context());
+  }
+}, 60_000);
+
+test('shared logical release commits with close settlement while the final owner gates physical deletion', async () => {
+  const first = await setup('-subjects-g1');
+  const peer = await registry.openPit(
+    { registration: first.registration, covered: cut(), keepAliveMs: 300_000 },
+    search,
+    context(),
+  );
+  if (first.queried.snapshot.kind !== 'pit' || peer.status !== 'retained' || peer.queried.snapshot.kind !== 'pit')
+    throw new Error('Expected two retained native PITs');
+  const original = first.queried.snapshot;
+  expect(peer.queried.snapshot.pit).toBe(original.pit);
+  const state = async (observation: string) =>
+    (
+      await pool.query(
+        `SELECT o.state AS observation,p.state AS lease,r.closing
+       FROM search.public_filter_observation o JOIN search.public_filter_pit p USING(partition_no,observation)
+       LEFT JOIN search.public_filter_physical_pit r ON r.id=p.physical
+       WHERE (o.partition_no,o.observation)=($1,$2)`,
+        [first.registration.partition, observation],
+      )
+    ).rows[0];
+  const exists = async () =>
+    (await search.request<{ pits: { pit_id: string }[] }>('GET', '/_search/point_in_time/_all')).body.pits.some(
+      ({ pit_id }) => pit_id === original.pit,
+    );
+  const entered = Promise.withResolvers<void>();
+  const leave = Promise.withResolvers<void>();
+  const faultPool = createPool(process.env.DATABASE_URL!);
+  const recovered = createPublicFilterCustody(faultPool);
+  const loss = loseNativeCommitReply(faultPool);
+  try {
+    const attempted = registry.closeObservation(first.queried, search, context(), undefined, async () => {
+      entered.resolve();
+      await leave.promise;
+      throw new Error('Refused settlement after releasing the logical owner');
+    });
+    try {
+      await entered.promise;
+      expect(await state(original.observation)).toEqual({ observation: 'closing', lease: 'owned', closing: false });
+    } finally {
+      leave.resolve();
+    }
+    expect((await attempted).status).not.toBe('closed');
+    expect(await state(original.observation)).toEqual({ observation: 'closing', lease: 'owned', closing: false });
+    expect(await exists()).toBe(true);
+    const unknown = await recovered.closeObservation(first.queried, search, context(), undefined, async () => {
+      loss.arm();
+      return true;
+    });
+    expect(loss.lost()).toBe(true);
+    expect(unknown.status).not.toBe('closed');
+    expect(await state(original.observation)).toEqual({ observation: 'closed', lease: 'released', closing: false });
+    expect((await registry.closeObservation(first.queried, search, context())).status).toBe('closed');
+    expect(await exists()).toBe(true);
+
+    let physicalDeletes = 0;
+    const interrupted: typeof search = {
+      ...search,
+      async request<T>(...args: Parameters<typeof search.request>) {
+        if (args[0] === 'DELETE' && args[1] === '/_search/point_in_time') {
+          physicalDeletes++;
+          expect(await state(peer.queried.snapshot.observation)).toEqual({
+            observation: 'closing',
+            lease: 'owned',
+            closing: true,
+          });
+          throw new Error('Engine did not receive the physical deletion');
+        }
+        return search.request<T>(...args);
+      },
+    };
+    expect((await registry.closeObservation(peer.queried, interrupted, context())).status).not.toBe('closed');
+    expect(physicalDeletes).toBe(1);
+    expect(await exists()).toBe(true);
+    expect((await registry.closeObservation(peer.queried, search, context())).status).toBe('closed');
+    expect(await exists()).toBe(false);
+  } finally {
+    leave.resolve();
+    await recovered.close();
+    await faultPool.end();
+    await registry.closeObservation(first.queried, search, context());
+    await registry.closeObservation(peer.queried, search, context());
+  }
+}, 60_000);
+
+test('exhausted queries retain one fenced reader per generation and recover its exact close job', async () => {
+  const first = await setup('-discovery-g1');
+  if (first.queried.snapshot.kind !== 'pit') throw new Error('Expected reusable reader');
+  const original = first.queried.snapshot.pit;
+  const open = async () => {
+    const result = await registry.openPit(
+      { registration: first.registration, covered: cut(), keepAliveMs: 300_000 },
+      search,
+      context(),
+    );
+    if (result.status !== 'retained' || result.queried.snapshot.kind !== 'pit')
+      throw new Error('Expected independent reader');
+    return { queried: result.queried, pit: result.queried.snapshot.pit };
+  };
+  const hold = async (q: PublicFilterQueriedObservation) => {
+    const reader = await registry.acquire(q, context());
+    if (reader.status !== 'acquired') throw new Error('Expected reader lease');
+    return retainPublicClose(pool, prefix, q, context().deadline, reader.use, true);
+  };
+  const beforeFinal = await registry.acquire(first.queried, context());
+  if (beforeFinal.status !== 'acquired') throw new Error('Expected existing serving lease');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const staged = await retainPublicClose(
+      pool,
+      prefix,
+      first.queried,
+      context().deadline,
+      beforeFinal.use,
+      true,
+      (text, values) => client.query(text, values),
+    );
+    expect(staged.status).toBe('retained');
+    const visible = () =>
+      pool.query(
+        `SELECT o.state,
+         EXISTS (SELECT FROM search.public_filter_reference f WHERE (f.partition_no,f.observation,f.token)=(o.partition_no,o.observation,$3)) AS leased,
+         EXISTS (SELECT FROM search.public_filter_pit_hold h WHERE h.physical_target=$4) AS held,
+         EXISTS (SELECT FROM search.public_preparation s WHERE s.partition_no=0 AND s.prefix=$5 AND s.locator->>'observation'=o.observation) AS scheduled
+       FROM search.public_filter_observation o WHERE (o.partition_no,o.observation)=($1,$2)`,
+        [
+          first.registration.partition,
+          first.queried.snapshot.observation,
+          beforeFinal.use.token,
+          first.physical.index,
+          'close:' + prefix,
+        ],
+      );
+    expect((await visible()).rows).toEqual([{ state: 'open', leased: true, held: false, scheduled: false }]);
+    await client.query('ROLLBACK');
+    expect((await visible()).rows).toEqual([{ state: 'open', leased: true, held: false, scheduled: false }]);
+  } finally {
+    client.release();
+    await registry.release(beforeFinal.use, context());
+  }
+  expect((await hold(first.queried)).status).toBe('retained');
+  expect((await registry.acquire(first.queried, context())).status).not.toBe('acquired');
+  const peer = await open();
+  expect(peer.pit).toBe(original);
+  expect(peer.queried.snapshot.observation).not.toBe(first.queried.snapshot.observation);
+  const active = await open();
+  const sibling = await hold(peer.queried);
+  if (sibling.status !== 'claimed') throw new Error('Only one exhausted query may hold a reader');
+  await registry.closeObservation(peer.queried, search, context());
+  await sibling.complete();
+  await search.request('PUT', `/${first.physical.index}/_doc/changed?refresh=true`, { value: 'changed' });
+  const fresh = await open();
+  expect(fresh.pit).not.toBe(original);
+  const changed = await hold(fresh.queried);
+  if (changed.status !== 'claimed') throw new Error('An advancing witness may not retain another idle reader');
+  await registry.closeObservation(fresh.queried, search, context());
+  await changed.complete();
+  expect(await claimDuePublicClose(pool, prefix, context().deadline)).toBeUndefined();
+  const due = await pool.query(
+    `UPDATE search.public_preparation SET due_at=0,lease_until=0
+     WHERE partition_no=0 AND kind='close' AND locator->>'observation'=$1 RETURNING id`,
+    [first.queried.snapshot.observation],
+  );
+  expect(due.rowCount).toBe(1);
+  const worker = await claimDuePublicClose(pool, prefix, context().deadline);
+  if (!worker) throw new Error('Expected exact deferred cleanup');
+  expect(await readPublicClose(pool, worker.locator, context().deadline)).toEqual(first.queried);
+  const recovered = createPublicFilterCustody(pool);
+  try {
+    expect((await recovered.closeObservation(first.queried, search, context())).status).toBe('closed');
+    await worker.complete();
+    expect(
+      (await pool.query('SELECT FROM search.public_filter_pit_hold WHERE physical_target=$1', [first.physical.index]))
+        .rowCount,
+    ).toBe(0);
+    const live = await search.request<{ _shards: { failed: number } }>('POST', '/_search', {
+      size: 0,
+      pit: { id: active.pit },
+    });
+    expect(live.body._shards.failed).toBe(0);
+    const newer = await open();
+    expect((await hold(newer.queried)).status).toBe('retained');
+    await recovered.closeObservation(newer.queried, search, context());
+    expect((await recovered.closeObservation(active.queried, search, context())).status).toBe('closed');
+    await expect(search.request('POST', '/_search', { size: 0, pit: { id: original } })).rejects.toThrow();
+  } finally {
+    await recovered.close();
+  }
+}, 60_000);
+
+test('a borrowed PIT closed after lookup is replaced by one funded native open', async () => {
+  const original = await setup('-discovery-g1');
+  if (original.queried.snapshot.kind !== 'pit') throw new Error('Expected original PIT');
+  let reads = 0;
+  let opens = 0;
+  const retiring: typeof search = {
+    ...search,
+    async request<T>(...args: Parameters<typeof search.request>) {
+      if (args[0] === 'POST' && args[1].includes('/_search/point_in_time')) opens++;
+      const reply = await search.request<T>(...args);
+      if (args[1].endsWith('/_stats/refresh') && ++reads === 2) {
+        expect((await registry.closeObservation(original.queried, search, context())).status).toBe('closed');
+      }
+      return reply;
+    },
+  };
+  const result = await registry.openPit(
+    { registration: original.registration, covered: cut(), keepAliveMs: 300_000 },
+    retiring,
+    context(),
+  );
+  expect(result.status).toBe('retained');
+  if (result.status !== 'retained' || result.queried.snapshot.kind !== 'pit') throw new Error('Expected replacement');
+  try {
+    expect(opens).toBe(1);
+    expect(result.queried.snapshot.pit).not.toBe(original.queried.snapshot.pit);
+    expect(result.queried.snapshot.observation).not.toBe(original.queried.snapshot.observation);
+    expect((await registry.read({ queried: result.queried }, context())).status).toBe('found');
+  } finally {
+    await registry.closeObservation(result.queried, search, context());
+  }
+}, 60_000);
+
+test('concurrent cold captures coalesce and a failed final physical close is independently recoverable', async () => {
+  const physical = await target('-discovery-g1');
+  const enrolled = await registry.register(
+    { definition: definition(), physicalTarget: physical.index, consumerGeneration: '1', projectionGeneration: '1' },
+    search,
+    context(),
+  );
+  if (enrolled.status !== 'registered') throw new Error('Expected registration');
+  let opens = 0;
+  let rejectDelete = false;
+  const transport: typeof search = {
+    ...search,
+    async request<T>(...args: Parameters<typeof search.request>) {
+      const [method, path] = args;
+      if (method === 'POST' && path.includes('/_search/point_in_time')) opens++;
+      if (rejectDelete && method === 'DELETE' && path === '/_search/point_in_time')
+        return { status: 200, body: { pits: [] } as T };
+      return search.request<T>(...args);
+    },
+  };
+  const open = async () => {
+    const result = await registry.openPit(
+      { registration: enrolled.registration, covered: cut(), keepAliveMs: 300_000 },
+      transport,
+      context(),
+    );
+    if (result.status !== 'retained' || result.queried.snapshot.kind !== 'pit')
+      throw new Error('Expected retained PIT');
+    return { queried: result.queried, locator: result.queried.snapshot.pit };
+  };
+  const captures = await Promise.all(Array.from({ length: 12 }, open));
+  expect(opens).toBe(1);
+  expect(new Set(captures.map((capture) => capture.locator)).size).toBe(1);
+  const last = captures.pop()!;
+  const closed = await Promise.all(
+    captures.map((capture) => registry.closeObservation(capture.queried, transport, context())),
+  );
+  expect(closed.every((result) => result.status === 'closed')).toBe(true);
+  rejectDelete = true;
+  expect((await registry.closeObservation(last.queried, transport, context())).status).toBe('unavailable');
+  const replacement = await open();
+  expect(replacement.locator).not.toBe(last.locator);
+  rejectDelete = false;
+  const recovered = createPublicFilterCustody(pool);
+  try {
+    expect((await recovered.closeObservation(last.queried, transport, context())).status).toBe('closed');
+    expect((await recovered.closeObservation(replacement.queried, transport, context())).status).toBe('closed');
+  } finally {
+    await recovered.close();
+  }
+}, 60_000);
+
+test('the final role releases exactly its reader when its transaction commits', async () => {
+  const f = await setup();
+  const acquired = await registry.acquire(f.queried, context());
+  const sibling = await registry.acquire(f.queried, context());
+  if (acquired.status !== 'acquired' || sibling.status !== 'acquired') throw new Error('Expected two reader leases');
+  const client = await pool.connect();
+  const leases = async () =>
+    (
+      await pool.query<{ token: string }>(
+        'SELECT token FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2) ORDER BY token',
+        [f.registration.partition, f.queried.snapshot.observation],
+      )
+    ).rows.map(({ token }) => token);
+  const before = [acquired.use.token, sibling.use.token].sort();
+  try {
+    for (const terminal of ['ROLLBACK', 'COMMIT']) {
+      await client.query('BEGIN');
+      const result = await registry.release(acquired.use, context(), {
+        client,
+        afterCommit: () => {
+          throw new Error('No closer awaits this reader');
+        },
+      });
+      expect(result.status).toBe('released');
+      expect(result.cost.resultWrites).toBe(1);
+      expect(await leases()).toEqual(before);
+      await client.query(terminal);
+      expect(await leases()).toEqual(terminal === 'ROLLBACK' ? before : [sibling.use.token]);
+    }
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+    await registry.release(acquired.use, context());
+    await registry.release(sibling.use, context());
+    await registry.closeObservation(f.queried, search, context());
+  }
+});
+
+test('a native page funds its engine child only after the charged reservation saves its original work', async () => {
+  for (const completion of ['unfunded', 'complete', 'stale', 'saved']) {
+    const save = completion !== 'unfunded';
+    const f = await setup();
+    const client = await pool.connect();
+    let use: { observation: string; token: string } | undefined;
+    const obs = f.queried.snapshot.observation,
+      page = crypto.randomUUID(),
+      execution = crypto.randomUUID();
+    try {
+      await client.query('BEGIN');
+      const acquired = await registry.acquire(f.queried, context(), true, client);
+      if (acquired.status !== 'acquired') throw new Error('Expected page lease');
+      use = acquired.use;
+      expect(acquired.consumerWork).toBeNull();
+      expect(
+        (await pool.query('SELECT FROM search.public_filter_reference WHERE token=$1', [use.token])).rowCount,
+      ).toBe(0);
+      const deadline = context().deadline;
+      const plan = await client.query(singlePageControls.plan.text, [
+        7,
+        obs,
+        page,
+        acquired.use.token,
+        Date.now(),
+        deadline,
+        null,
+        0,
+        null,
+        100,
+        '{}',
+      ]);
+      expect(plan.rowCount).toBe(1);
+      await client.query(
+        "UPDATE search.public_filter_coverage_page SET state='open',revision=revision+1 WHERE partition_no=7 AND id=$1",
+        [page],
+      );
+      const result = await client.query(singlePageControls.reserve.text, [
+        7,
+        page,
+        obs,
+        acquired.use.token,
+        Date.now(),
+        execution,
+        null,
+        0,
+        20,
+        '{}',
+        '{}',
+        save ? null : 'stale',
+        'funded',
+        obs,
+        1,
+        20,
+        true,
+      ]);
+      expect(result.rowCount).toBe(save ? 1 : 0);
+      await client.query('COMMIT');
+      expect(
+        (
+          await pool.query(
+            'SELECT p.charged,e.page_engine_started FROM search.public_filter_execution e JOIN search.public_filter_coverage_page p ON (p.partition_no,p.id)=(e.partition_no,e.page_id) WHERE e.partition_no=7 AND e.observation=$1 AND e.id=$2',
+            [obs, execution],
+          )
+        ).rows,
+      ).toEqual([{ charged: 20, page_engine_started: save }]);
+      if (save && f.queried.snapshot.kind === 'pit') {
+        const result = await search.request<{ hits: { hits: unknown[] } }>('POST', '/_search', {
+          size: 20,
+          pit: { id: f.queried.snapshot.pit, keep_alive: '5m' },
+        });
+        const raw = result.body.hits.hits;
+        const seal = (consumed: number) =>
+          client.query(singlePageControls.seal.text, [7, page, execution, deadline, '{}', consumed]);
+        expect((await seal(0)).rowCount).toBe(0);
+        const values = [7, page, execution, '{}', JSON.stringify({ raw }), 20 - raw.length, '{}', raw.length];
+        if (completion === 'complete') {
+          expect((await client.query(singlePageControls.complete.text, values)).rowCount).toBe(1);
+        } else {
+          const observation = await client.query(
+            'SELECT queried,covered FROM search.public_filter_observation WHERE (partition_no,observation)=(7,$1)',
+            [obs],
+          );
+          const exact = completion === 'saved';
+          const params = [
+            ...values,
+            f.registration.id,
+            obs,
+            exact ? 'funded' : 'stale',
+            'complete-window',
+            Date.now(),
+            observation.rows[0].queried,
+            observation.rows[0].covered,
+          ];
+          const complete = () => client.query(singlePageControls.completeWindow.text, params);
+          expect((await complete()).rows).toEqual([{ id: page, saved: exact, confirmed: exact ? true : null }]);
+          // A lost acknowledgement may replay the same paid child. A completed execution never
+          // overwrites another window or re-arms the engine, including when its work CAS lost.
+          expect((await complete()).rowCount).toBe(0);
+          const durable = await client.query(
+            `SELECT e.page_status,e.page_engine_started,e.consumer_window,o.consumer_work,p.pending,p.tail
+             FROM search.public_filter_coverage_page p JOIN search.public_filter_observation o USING(partition_no,observation)
+             JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.tail)
+             WHERE (p.partition_no,p.id)=(7,$1)`,
+            [page],
+          );
+          expect(durable.rows).toEqual([
+            {
+              page_status: 'complete',
+              page_engine_started: true,
+              consumer_window: JSON.stringify({ raw }),
+              consumer_work: exact ? 'complete-window' : 'funded',
+              pending: null,
+              tail: execution,
+            },
+          ]);
+          if (!exact) continue;
+        }
+        expect((await seal(raw.length + 1)).rowCount).toBe(0);
+        await expect(
+          client.query(
+            "UPDATE search.public_filter_coverage_page SET state='sealed',tail_consumed=$2,revision=revision+1 WHERE partition_no=7 AND id=$1",
+            [page, raw.length + 1],
+          ),
+        ).rejects.toThrow('Invalid native page transition');
+        expect((await seal(raw.length)).rowCount).toBe(1);
+        expect((await seal(raw.length)).rowCount).toBe(0);
+      }
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+      if (use) await registry.release(use, context());
+      await registry.closeObservation(f.queried, search, context());
+    }
+  }
+}, 60_000);
 
 test('a mixed search handoff leaves one recoverable owner across a CAS miss, race and retry', async () => {
   const { registration, queried } = await setup();

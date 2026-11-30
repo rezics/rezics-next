@@ -1,8 +1,15 @@
 import { fromMarkdown, type DocumentProfile } from '@rezics/document';
 import type { Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
-import type { Node } from '@tiptap/pm/model';
+import { Fragment, type Node } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
+import {
+  applyScriptMarks,
+  maskScriptDelimiters,
+  restoreScriptDelimiters,
+  scriptDelimiter,
+  type BlockMarkdownDialect,
+} from './editor-block-source-scripts.ts';
 import { editorSnapshot, maxSnapshotBytes } from './rich-text-editor-snapshot.ts';
 
 const inlineMarks = new Set(['bold', 'italic', 'code']);
@@ -19,9 +26,8 @@ const literalPairs = [
   ['[[', ']]'],
   ['<sup>', '</sup>'],
   ['<sub>', '</sub>'],
-  ['^', '^'],
-  ['~', '~'],
 ] as const;
+const commonmarkLiteralPairs = [...literalPairs, ['^', '^'], ['~', '~']] as const;
 
 function unescapedMarker(source: string, marker: string, from: number): number {
   for (let at = source.indexOf(marker, from); at !== -1; at = source.indexOf(marker, at + marker.length)) {
@@ -32,24 +38,34 @@ function unescapedMarker(source: string, marker: string, from: number): number {
   return -1;
 }
 
-/** A complete unsupported notation span may be literal text, but never lose its spelling to inline Markdown. */
-function preservesLiteralNotation(source: string, plain: string): boolean {
-  for (const [open, close] of literalPairs) {
-    let input = 0;
+function* literalRanges(source: string, open: string, close: string) {
+  let input = 0;
+  for (;;) {
+    const start = unescapedMarker(source, open, input);
+    if (start === -1) break;
+    const end = unescapedMarker(source, close, start + open.length);
+    if (end === -1) break;
+    input = end + close.length;
+    yield { start, end: input };
+  }
+}
+
+/** A complete unsupported notation span must retain its spelling through parsing. */
+function preservesLiteralNotation(source: string, plain: string, dialect: BlockMarkdownDialect): boolean {
+  const pairs = dialect === 'scripts' ? literalPairs : commonmarkLiteralPairs;
+  for (const [open, close] of pairs) {
     let output = 0;
-    for (;;) {
-      const start = unescapedMarker(source, open, input);
-      if (start === -1) break;
-      const end = unescapedMarker(source, close, start + open.length);
-      if (end === -1) break;
-      input = end + close.length;
-      const span = source.slice(start, input);
-      const found = plain.indexOf(span, output);
+    for (const { start, end } of literalRanges(source, open, close)) {
+      const found = plain.indexOf(source.slice(start, end), output);
       if (found === -1) return false;
-      output = found + span.length;
+      output = found + end - start;
     }
   }
   return true;
+}
+
+function* otherNotation(source: string) {
+  for (const [open, close] of literalPairs) yield* literalRanges(source, open, close);
 }
 
 function fenceLength(text: string, marker: '`' | '~', minimum: number): number {
@@ -59,12 +75,29 @@ function fenceLength(text: string, marker: '`' | '~', minimum: number): number {
   return length;
 }
 
-function inlineSource(block: Node, escape: boolean): string | null {
+function inlineSource(block: Node, escape: boolean, dialect: BlockMarkdownDialect): string | null {
   const output: string[] = [];
+  let script = '';
   for (let index = 0; index < block.childCount; index++) {
     const node = block.child(index);
     const raw = node.text;
-    if (!raw || !oneLine.test(raw) || node.marks.some((mark) => !inlineMarks.has(mark.type.name))) return null;
+    if (!raw || !oneLine.test(raw)) return null;
+    let delimiter = '';
+    let emphasis = 0;
+    for (const mark of node.marks) {
+      const name = mark.type.name;
+      if (name === 'bold') emphasis += 2;
+      else if (name === 'italic') emphasis++;
+      else if (name !== 'code') {
+        const marker = dialect === 'scripts' ? scriptDelimiter(name) : '';
+        if (!marker || delimiter) return null;
+        delimiter = marker;
+      }
+    }
+    if (delimiter !== script) {
+      output.push(script, delimiter);
+      script = delimiter;
+    }
     if (node.marks.some((mark) => mark.type.name === 'code')) {
       if (node.marks.length !== 1) return null;
       const fence = '`'.repeat(fenceLength(raw, '`', 1));
@@ -73,12 +106,17 @@ function inlineSource(block: Node, escape: boolean): string | null {
       output.push(fence + value + fence);
       continue;
     }
-    const marks = node.marks.reduce((count, mark) => count + (mark.type.name === 'bold' ? 2 : 1), 0);
-    const fence = '*'.repeat(marks);
+    const fence = '*'.repeat(emphasis);
     // Fall back to ASCII escapes only when ordinary source would change the native node.
-    const value = escape ? raw.replace(/[!-/:-@[-`{-~]/gu, '\\$&') : raw;
+    let value = escape ? raw.replace(/[!-/:-@[-`{-~]/gu, '\\$&') : raw;
+    if (!escape && dialect === 'scripts' && /[~^]/u.test(raw)) {
+      const literals = new Uint8Array(raw.length);
+      for (const { start, end } of otherNotation(raw)) literals.fill(1, start, end);
+      value = raw.replace(/[~^]/gu, (marker, offset: number) => (literals[offset] ? marker : '\\' + marker));
+    }
     output.push(fence + value + fence);
   }
+  output.push(script);
   return output.join('');
 }
 
@@ -92,11 +130,11 @@ function codeSource(block: Node): string | null {
   return [fence + language, ...(raw ? [raw] : []), fence].join('\n');
 }
 
-function projectBlock(block: Node, escape: boolean): string | null {
+function projectBlock(block: Node, escape: boolean, dialect: BlockMarkdownDialect): string | null {
   if (!block.attrs.id || block.marks.length !== 0 || block.content.size > maxSnapshotBytes) return null;
   if (block.type.name === 'codeBlock') return codeSource(block);
   if (block.type.name !== 'paragraph' && block.type.name !== 'heading') return null;
-  const source = inlineSource(block, escape);
+  const source = inlineSource(block, escape, dialect);
   if (source === null) return null;
   return block.type.name === 'heading' ? '#'.repeat(block.attrs.level) + ' ' + source : source;
 }
@@ -118,16 +156,23 @@ function readCodeSource(block: Node, source: string): Node | null {
 }
 
 /** Decode one block, reattaching transport-independent block metadata only to that same block. */
-function readBlock(block: Node, source: string, profile: DocumentProfile): Node | null {
+function readBlock(block: Node, source: string, profile: DocumentProfile, dialect: BlockMarkdownDialect): Node | null {
   if (source.length > maxSnapshotBytes || /[\0\r]/u.test(source)) return null;
   try {
     if (block.type.name === 'codeBlock') return readCodeSource(block, source);
     if (!oneLine.test(source) || (!source.trim() && source !== '')) return null;
-    const parsed = fromMarkdown(source, profile).doc.content;
-    const entry = parsed?.[0];
-    if (parsed?.length !== 1 || entry?.type !== block.type.name) return null;
-    if (entry.content?.some((node) => node.type !== 'text' || node.marks?.some((mark) => !inlineMarks.has(mark.type))))
-      return null;
+    const parse = (markdown: string) => {
+      const parsed = fromMarkdown(markdown, profile).doc.content;
+      const entry = parsed?.[0];
+      if (parsed?.length !== 1 || entry?.type !== block.type.name) return null;
+      if (
+        entry.content?.some((node) => node.type !== 'text' || node.marks?.some((mark) => !inlineMarks.has(mark.type)))
+      )
+        return null;
+      return entry;
+    };
+    const entry = parse(source);
+    if (!entry) return null;
     // A nonempty line such as a standalone CommonMark reference definition can be consumed without a block.
     if (
       (!entry.content?.length && source !== '' && block.type.name === 'paragraph') ||
@@ -135,13 +180,27 @@ function readBlock(block: Node, source: string, profile: DocumentProfile): Node 
     )
       return null;
     const plain = entry.content?.map((node) => node.text ?? '').join('') ?? '';
-    if (!preservesLiteralNotation(source, plain)) return null;
+    if (!preservesLiteralNotation(source, plain, dialect)) return null;
+    const schema = block.type.schema;
+    let nodes = entry.content?.map((node) => schema.nodeFromJSON(node)) ?? [];
+    const masked = dialect === 'scripts' ? maskScriptDelimiters(source, plain, otherNotation(source)) : null;
+    if (masked) {
+      const alternative = parse(masked.source);
+      if (!alternative || alternative.attrs?.level !== entry.attrs?.level) return null;
+      const candidates = alternative.content?.map((node) => schema.nodeFromJSON(node)) ?? [];
+      const restored = candidates.map((node) =>
+        schema.text(restoreScriptDelimiters(node.text!, masked.markers), node.marks),
+      );
+      // Keep CommonMark's interpretation of everything other than the opted-in script delimiters.
+      if (!Fragment.fromArray(restored).eq(Fragment.fromArray(nodes))) return null;
+      nodes = applyScriptMarks(candidates, masked.markers);
+    }
     return block.type.createChecked(
       {
         ...block.attrs,
         ...(entry.type === 'heading' ? { level: entry.attrs?.level } : {}),
       },
-      entry.content?.map((node) => block.type.schema.nodeFromJSON(node)),
+      nodes,
     );
   } catch {
     return null;
@@ -149,13 +208,19 @@ function readBlock(block: Node, source: string, profile: DocumentProfile): Node 
 }
 
 /** Only expose a projection when it reconstructs the exact original native node. */
-export function editableBlockMarkdown(block: Node, profile: DocumentProfile): string | null {
-  const source = projectBlock(block, false);
+export function editableBlockMarkdown(
+  block: Node,
+  profile: DocumentProfile,
+  dialect: BlockMarkdownDialect = 'commonmark',
+): string | null {
+  const source = projectBlock(block, false, dialect);
   if (source === null) return null;
-  if (readBlock(block, source, profile)?.eq(block)) return source;
+  if (readBlock(block, source, profile, dialect)?.eq(block)) return source;
   if (block.type.name === 'codeBlock') return null;
-  const escaped = projectBlock(block, true);
-  return escaped !== null && escaped !== source && readBlock(block, escaped, profile)?.eq(block) ? escaped : null;
+  const escaped = projectBlock(block, true, dialect);
+  return escaped !== null && escaped !== source && readBlock(block, escaped, profile, dialect)?.eq(block)
+    ? escaped
+    : null;
 }
 
 export type BlockMarkdownTarget = Readonly<{
@@ -165,17 +230,22 @@ export type BlockMarkdownTarget = Readonly<{
   anchor: number;
   head: number;
   profile: DocumentProfile;
+  dialect: BlockMarkdownDialect;
   source: string;
 }>;
 
-export function captureBlockMarkdown(editor: Editor, profile: DocumentProfile): BlockMarkdownTarget | null {
+export function captureBlockMarkdown(
+  editor: Editor,
+  profile: DocumentProfile,
+  dialect: BlockMarkdownDialect = 'commonmark',
+): BlockMarkdownTarget | null {
   if (editor.isDestroyed || !editor.isEditable || editor.view.composing) return null;
   const { selection, doc } = editor.state;
   if (!(selection instanceof TextSelection)) return null;
   const { $from, $to } = selection;
   if ($from.depth !== 1 || $to.depth !== 1 || $from.before(1) !== $to.before(1)) return null;
   const block = $from.parent;
-  const source = editableBlockMarkdown(block, profile);
+  const source = editableBlockMarkdown(block, profile, dialect);
   if (source === null) return null;
   const position = $from.before(1);
   return {
@@ -185,6 +255,7 @@ export function captureBlockMarkdown(editor: Editor, profile: DocumentProfile): 
     anchor: selection.anchor - position - 1,
     head: selection.head - position - 1,
     profile,
+    dialect,
     source,
   };
 }
@@ -206,8 +277,8 @@ export function applyBlockMarkdown(
     editor.state.doc === target.doc;
   if (!current()) return 'stale';
   if (source === target.source) return 'unchanged';
-  const replacement = readBlock(target.block, source, target.profile);
-  if (!replacement || editableBlockMarkdown(replacement, target.profile) === null) return 'invalid';
+  const replacement = readBlock(target.block, source, target.profile, target.dialect);
+  if (!replacement || editableBlockMarkdown(replacement, target.profile, target.dialect) === null) return 'invalid';
   if (replacement.eq(target.block)) return 'unchanged';
   const { position, block } = target;
   const transaction = closeHistory(editor.state.tr);

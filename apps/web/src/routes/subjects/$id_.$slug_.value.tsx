@@ -1,3 +1,5 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { loadValueExplanation } from '../../features/catalogue/value-explanation-actions';
 import { ValueExplanationPage } from '../../features/catalogue/value-explanation-page';

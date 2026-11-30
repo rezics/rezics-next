@@ -1,11 +1,7 @@
 import { notFound } from '@tanstack/react-router';
 import { knowledgeDiscoverySearch } from './discovery-visit';
-import {
-  knowledgeId,
-  knowledgeRevisionQuery,
-  parseKnowledgeExactCitation,
-  type KnowledgeReadRequest,
-} from './public-read';
+import { knowledgeId, knowledgeRevisionQuery, parseKnowledgeExactCitation } from './knowledge-id';
+import type { KnowledgeReadRequest } from './public-read';
 
 type KnowledgeDocumentSearch = { revisionId?: string; returnTo?: string; sha256?: string; blockId?: string };
 

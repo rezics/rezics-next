@@ -80,7 +80,7 @@ import membershipRead from './permission-membership.sql';
 import timeRead from './permission-time.sql';
 import timeEmptyInverse from './permission-time-empty-inverse.sql';
 import permissionRead from './permission-check.sql';
-import anonymousPermissionRead from './permission-check-anonymous.sql';
+import { readAnonymousPermissions } from './anonymous-permission.ts';
 import governanceReachCandidatesRead from './governance-reach-candidates.sql';
 import {
   setGovernanceReach,
@@ -116,6 +116,10 @@ export function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-d
   return compiledPermissionChecks.run(plan ?? 'compiled', body);
 }
 
+export function usesCompiledPermissionChecks(): boolean {
+  return compiledPermissionChecks.getStore() !== undefined;
+}
+
 function readFormula(client: AccessClient, input: Parameters<typeof permissionRead.run>[1]) {
   if (
     !compiledPermissionChecks.getStore() &&
@@ -127,12 +131,7 @@ function readFormula(client: AccessClient, input: Parameters<typeof permissionRe
     Array.isArray(input.roles) &&
     input.roles.length === 0
   ) {
-    const reader = preparedStatementClient(
-      client,
-      anonymousPermissionRead['~standard'].query.text,
-      'access_anonymous_permission_formula_v1',
-    );
-    return anonymousPermissionRead.run(reader, input);
+    return readAnonymousPermissions(client, input);
   }
   const reader = preparedStatementClient(client, permissionCheckFormulaStatement(), 'access_permission_formula_v1');
   return compiledPermissionChecks.getStore()
@@ -562,12 +561,6 @@ async function checkPreparedPermission(
     const floor = facts.admitsAnonymous && domainEligible;
     // Scope caps only the independent authenticated grant branch. Other token
     // scopes neither supply the requested scope nor poison a verified public floor.
-    if (!floor && (facts.anonymous || !facts.scope) && action !== 'collection:read') {
-      // A domain may deny from its own evidence without reading the resource client.
-      // A normal allowed read observes that client in the final formula.
-      if (facts.anonymous && kernelTime !== undefined) await readPermissionTime(client, () => new Date(kernelTime));
-      return { allowed: false, explicit: false };
-    }
     requireAccessDeadline(facts.deadline);
     if (facts.binding !== bind(actor, action, resource, page)) return { allowed: false, explicit: false };
     const stillValid = () => {
@@ -817,6 +810,14 @@ export function createAccess(config: PermissionConfig): Access {
   // Copy metadata so later mutation of the caller's map cannot expand a mounted catalogue.
   const actions = new Map([...config.actions].map(([action, metadata]) => [action, { ...metadata }]));
   const catalogue = resolveResourceRoles(actions, config.resourceRoles);
+  const grantRolesByAction = new Map<string, string[]>();
+  for (const [role, grantedActions] of catalogue.roles) {
+    for (const action of grantedActions) {
+      const roles = grantRolesByAction.get(action);
+      if (roles) roles.push(role);
+      else grantRolesByAction.set(action, [role]);
+    }
+  }
   const policyCatalogue = compileNativePolicyCatalogue(actions, catalogue);
   const standingAccounts = config.standingAccounts ?? new WeakMap<AccountActor, PermissionAccount>();
   const standingScopes = Object.freeze([...actions.keys()]);
@@ -917,9 +918,13 @@ export function createAccess(config: PermissionConfig): Access {
         !compiledPermissionChecks.getStore();
       const recorded =
         shared?.clock ??
-        (selfRead
-          ? await readSelfPreparation(source, resource, config.clock)
-          : await readPermissionTime(source, config.clock, context.work, inverseAccount));
+        (shared?.subjectPoint && !compiledPermissionChecks.getStore()
+          ? { ...shared.subjectPoint, at: config.clock?.().toISOString() ?? shared.subjectPoint.databaseAt }
+          : selfRead
+            ? await readSelfPreparation(source, resource, config.clock)
+            : shared
+              ? await (shared.clockRead ??= readPermissionTime(source, config.clock))
+              : await readPermissionTime(source, config.clock, context.work, inverseAccount));
       if (!recorded?.databaseAt) return evidence;
       const emptySelfRead = 'emptyRoles' in recorded && recorded.emptyRoles === true;
       if (shared) shared.clock = recorded;
@@ -1018,7 +1023,7 @@ export function createAccess(config: PermissionConfig): Access {
         }
         buyerEvidence = Object.freeze({ benefit, time, deadline: context.deadline, buyers });
       }
-      const grantRoles = [...catalogue.roles].filter(([, values]) => values.includes(action)).map(([role]) => role);
+      const grantRoles = [...(grantRolesByAction.get(action) ?? [])];
       const roles: RoleEvidence[] = [];
       if (actor.kind === 'account' && !emptySelfRead) {
         // The inverse is admission evidence only. Never derive identities from
@@ -1253,12 +1258,6 @@ export function createAccess(config: PermissionConfig): Access {
     const admitted = new Set(requested);
     const typeActions =
       input.typeActions && new Map([...input.typeActions].map(([type, values]) => [type, new Set(values)]));
-    const grantRolesByAction = new Map(
-      requested.map((action) => [
-        action,
-        [...catalogue.roles].filter(([, values]) => values.includes(action)).map(([role]) => role),
-      ]),
-    );
     const { actor, context } = input;
     const deadline = accessEvidenceDeadline(context.deadline);
     const source = permissionReadClient(context.pool, deadline);
@@ -1269,10 +1268,19 @@ export function createAccess(config: PermissionConfig): Access {
           throw new AccessUnavailableError('overloaded');
         const identity =
           actor.kind === 'account' ? Object.freeze({ ...actor, scopes: Object.freeze([...actor.scopes]) }) : actor;
+        const inverseAccount =
+          !context.work &&
+          !compiledPermissionChecks.getStore() &&
+          identity.kind === 'account' &&
+          identity.requestedBy === null &&
+          account?.operatorAccountId === null
+            ? identity.accountId
+            : undefined;
         const recorded = await readPermissionTime(
           source,
           input.time ? () => new Date(authoritativeTimeValue(input.time!)) : config.clock,
           context.work,
+          inverseAccount,
         );
         if (!recorded?.databaseAt) throw new AccessUnavailableError('overloaded');
         const at = recorded.at;
@@ -1281,7 +1289,7 @@ export function createAccess(config: PermissionConfig): Access {
         let assignmentRequestId: string | null = null;
         const members: { route: number; account_id: string }[] = [];
         if (identity.kind === 'account' && account) {
-          if (account.operatorAccountId === null)
+          if (account.operatorAccountId === null && !recorded.emptyInverse)
             members.push({ route: routeOf(identity.accountId), account_id: identity.accountId });
           if (identity.requestedBy !== null) {
             const request = requestedByPattern.exec(identity.requestedBy);
@@ -1472,16 +1480,17 @@ export function createAccess(config: PermissionConfig): Access {
                 floor: false,
                 at: decisionTime ? authoritativeTimeValue(decisionTime) : '',
                 roles,
-                grant_roles: gate
-                  ? [
-                      ...resolveResourceRoles(
-                        new Map([...actions, [action, { anonymous: false }]]),
-                        config.resourceRoles,
-                      ).roles,
-                    ]
-                      .filter(([, values]) => values.includes(action))
-                      .map(([role]) => role)
-                  : grantRolesByAction.get(action)!,
+                grant_roles:
+                  gate
+                    ? [
+                        ...resolveResourceRoles(
+                          new Map([...actions, [action, { anonymous: false }]]),
+                          config.resourceRoles,
+                        ).roles,
+                      ]
+                        .filter(([, values]) => values.includes(action))
+                        .map(([role]) => role)
+                    : [...(grantRolesByAction.get(action) ?? [])],
                 deadline: databaseDeadline,
               };
               const rows = await accessNativeWork(

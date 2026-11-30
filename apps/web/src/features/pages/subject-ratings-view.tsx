@@ -130,7 +130,7 @@ export function RatingSourceStatus({
               type="button"
               variant="outline"
               aria-disabled={waiting || undefined}
-              className="hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="max-w-full whitespace-normal wrap-anywhere text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               onClick={(event) => {
                 focus.noteActivation(event.currentTarget);
                 if (waiting || !admitRatingRetry(retryAt)) return;
@@ -158,7 +158,7 @@ export const RatingControlContext = createContext<{
 } | null>(null);
 
 /** Only the admitted page identity supplies navigation; source retries keep their own callbacks. */
-function useRatingNavigation(subject: string, locale: string) {
+export function useRatingNavigation(subject: string, locale: string) {
   const page = useContext(OverviewContext);
   if (page) {
     return {
@@ -221,10 +221,6 @@ export function RatingsView({
 }) {
   const options = { locale: locale as never };
   const recovery = useContext(RatingsRecoveryContext);
-  const populations = useContext(RatingPopulationsContext);
-  const assessmentHandlers = useContext(ClassificationAssessmentHandlerContext);
-  const assessmentChrome = useContext(ClassificationAssessmentChromeContext);
-  const page = useContext(OverviewContext);
   const title = m.subject_ratings({}, options);
   const { reviewsHref } = useRatingNavigation(subject, locale);
   if (!data) return <RatingsFailure id={id} subject={subject} locale={locale} />;
@@ -233,10 +229,6 @@ export function RatingsView({
   const question = sources.question.kind === 'ready' ? sources.question.value : undefined;
   const headline = sources.figure.kind === 'ready' ? sources.figure.value : undefined;
   const globalFigure = sources.global.kind === 'ready' ? sources.global.value : undefined;
-  const statistics = sources.statistics.kind === 'ready' ? sources.statistics.value : [];
-  const sourcesHref =
-    (page ? viewHref(page, 'sources') : undefined) ??
-    `${subjectHref({ id: subject, label: assessmentChrome?.title || page?.subjectLabel || title }, locale).href}/sources`;
   const status = (source: RatingSource, result?: ReactNode) => (
     <RatingSourceStatus
       outcome={sources[source]}
@@ -257,8 +249,6 @@ export function RatingsView({
       {result}
     </RatingSourceStatus>
   );
-  const number = (value: number, digits = 0) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
   const threshold = question && ['episode', 'character'].includes(question.grain) ? 10 : 5;
   const hasPersonalAnswer = !control && supplied && supplied.own !== null && question;
 
@@ -360,19 +350,71 @@ export function RatingsView({
           </section>
         ) : null}
       </div>
+      <RatingEvidence id={id} subject={subject} locale={locale} data={data} control={control ?? null} />
+      <a data-slot="see-reviews" className={linkClass} href={reviewsHref}>
+        {m.subject_ratings_reviews({}, options)}
+      </a>
+    </section>
+  );
+}
+
+/** The detailed route and Overview share the same directory, evidence, classification and recovery owners. */
+export function RatingEvidence({
+  id,
+  subject,
+  locale,
+  data,
+  control,
+  showSourcesLink = false,
+}: {
+  id: string;
+  subject: string;
+  locale: string;
+  data: Ratings | RatingSources;
+  showSourcesLink?: boolean;
+  control?: ContextType<typeof RatingControlContext>;
+}) {
+  const options = { locale: locale as never };
+  const sources = 'figures' in data ? suppliedRatingSources(data) : data;
+  const supplied = 'figures' in data ? data : undefined;
+  const question = sources.question.kind === 'ready' ? sources.question.value : undefined;
+  const recovery = useContext(RatingsRecoveryContext);
+  const populations = useContext(RatingPopulationsContext);
+  const assessmentHandlers = useContext(ClassificationAssessmentHandlerContext);
+  const assessmentChrome = useContext(ClassificationAssessmentChromeContext);
+  const page = useContext(OverviewContext);
+  const title = m.subject_ratings({}, options);
+  const statistics = sources.statistics.kind === 'ready' ? sources.statistics.value : [];
+  const sourcesHref =
+    (page ? viewHref(page, 'sources') : undefined) ??
+    `${subjectHref({ id: subject, label: assessmentChrome?.title || page?.subjectLabel || title }, locale).href}/sources`;
+  const Link = page?.link;
+  return (
+    <>
       {sources.statistics.kind !== 'ready' || statistics.length > 0 ? (
         <section aria-labelledby={`${id}-imported`} data-slot="rating-imported" className="min-w-0 space-y-3 pt-2">
           <h3 id={`${id}-imported`} className="text-base font-semibold">
             {m.rating_population_source_statistics({}, options)}
           </h3>
-          {status(
-            'statistics',
-            statistics.length ? (
+          <RatingSourceStatus
+            source="statistics"
+            outcome={sources.statistics}
+            showLabel={false}
+            locale={locale}
+            owner={{ subject }}
+            retry={recovery ? () => recovery('statistics') : undefined}
+          >
+            {statistics.length > 0 && (
               <ImportedRatingSources statistics={statistics} sourcesHref={sourcesHref} locale={locale} />
-            ) : undefined,
-          )}
+            )}
+          </RatingSourceStatus>
         </section>
       ) : null}
+      {showSourcesLink && page?.subject === subject && Link && (
+        <Link href={sourcesHref} className={linkClass}>
+          {m.sources_open_detail({}, options)}
+        </Link>
+      )}
       {populations}
       {supplied && (
         <RatingComparisons
@@ -387,7 +429,10 @@ export function RatingsView({
         <div className="mt-4 space-y-3 pb-3 wrap-anywhere text-muted-foreground">
           {question && (
             <p data-slot="rating-question-revision">
-              {m.rating_question_revision({ revision: number(question.revision) }, options)}
+              {m.rating_question_revision(
+                { revision: new Intl.NumberFormat(locale).format(question.revision) },
+                options,
+              )}
             </p>
           )}
           <p>{m.rating_public_delay({}, options)}</p>
@@ -406,10 +451,7 @@ export function RatingsView({
           handlers={assessmentHandlers}
         />
       )}
-      <a data-slot="see-reviews" className={linkClass} href={reviewsHref}>
-        {m.subject_ratings_reviews({}, options)}
-      </a>
-    </section>
+    </>
   );
 }
 
@@ -633,7 +675,7 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
             variant="link"
             aria-expanded={expanded}
             aria-controls={`${id}-more-comparisons`}
-            className="hitbox-[9px] mt-3 h-auto min-h-7 min-w-7 max-w-full justify-start whitespace-normal wrap-anywhere text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="mt-3 max-w-full justify-start whitespace-normal wrap-anywhere text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             onClick={() => setExpanded(!expanded)}
           >
             {expanded
@@ -643,89 +685,5 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
         </>
       )}
     </details>
-  );
-}
-
-/** The existing native rating follows work synopsis and facts; detailed populations stay in the review journey. */
-export function BookOverviewRating({ subject, locale }: { subject: string; locale: string }) {
-  const routeData = useContext(RatingsContext);
-  const previewData = useContext(RatingsPreviewContext);
-  const page = useContext(OverviewContext);
-  const control = useContext(RatingControlContext);
-  const recovery = useContext(RatingsRecoveryContext);
-  const data = previewData === undefined ? routeData : previewData;
-  const options = { locale: locale as never };
-  // Realm aggregate admission is still owned by the existing Ratings page, not by Book presentation.
-  if (page?.context?.population.kind === 'realm') return null;
-  if (data === undefined) return null;
-  if (data === null) return <RatingsFailure id="book-identity-ratings" subject={subject} locale={locale} />;
-  const sources = 'figures' in data ? suppliedRatingSources(data) : data;
-  const question = sources.question.kind === 'ready' ? sources.question.value : undefined;
-  const figure = sources.figure.kind === 'ready' ? sources.figure.value : undefined;
-  const retry = (source: RatingSource) =>
-    recovery
-      ? () => {
-          const outcome = sources[source];
-          if (admitRatingRetry(outcome.kind === 'failed' ? outcome.retryAt : undefined)) recovery(source);
-        }
-      : undefined;
-  return (
-    <section
-      data-slot="book-identity-ratings"
-      aria-labelledby="book-identity-ratings-title"
-      className="min-w-0 space-y-5"
-    >
-      <h2 id="book-identity-ratings-title" className="text-lg font-semibold">
-        {m.subject_ratings({}, options)}
-      </h2>
-      <div className="space-y-2" data-slot="book-rating-public">
-        <p className="text-xs font-medium text-muted-foreground">{m.rating_population_source_global({}, options)}</p>
-        <RatingSourceStatus
-          outcome={sources.figure}
-          source="figure"
-          locale={locale}
-          retry={retry('figure')}
-          owner={{ subject }}
-        >
-          {figure && (
-            <div className="[&_strong]:text-2xl [&_strong]:font-semibold sm:[&_strong]:text-3xl">
-              <PublicRatingFigure figure={figure} locale={locale} />
-              {figure.count === 0 && figure.state !== 'updating' && (
-                <p className="text-sm text-muted-foreground">{m.subject_ratings_empty({}, options)}</p>
-              )}
-            </div>
-          )}
-        </RatingSourceStatus>
-      </div>
-      {control && (
-        <div className="space-y-2 border-s-2 border-primary/40 bg-muted/30 p-4" data-slot="book-rating-personal">
-          <p className="text-sm font-semibold">{m.rating_personal_heading({}, options)}</p>
-          <RatingSourceStatus
-            outcome={sources.question}
-            source="question"
-            locale={locale}
-            retry={retry('question')}
-            owner={{ subject }}
-          >
-            {question && (
-              <SubjectRatingControl
-                {...(control.result !== undefined
-                  ? { initialResult: control.result }
-                  : control.failure
-                    ? { initialFailure: true }
-                    : {})}
-                question={question}
-                locale={control.locale}
-                own={control.own}
-                {...(control.binding ? { binding: control.binding } : {})}
-                returnTo={control.returnTo}
-                session={control.session}
-                subjectId={control.subjectId}
-              />
-            )}
-          </RatingSourceStatus>
-        </div>
-      )}
-    </section>
   );
 }

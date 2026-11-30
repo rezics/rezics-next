@@ -3,6 +3,7 @@ import { newId, partitionOf } from '../../src/route/route.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { parseText, compileText } from '../../src/search/text.ts';
+import { readTerminalPhysicalCut } from '../../src/search/terminal-postings.ts';
 import { prepareTerminalSubjectWindow, readTerminalSubjectWindow } from '../../src/search/terminal-subject-window.ts';
 
 test('a single ranked reader survives concurrent refresh, binds every examined row and distinguishes lookahead from EOF', async () => {
@@ -164,6 +165,46 @@ test('a single ranked reader survives concurrent refresh, binds every examined r
     expect(
       await prepareTerminalSubjectWindow(native, prefix, target, { ...plan, text: alternative }, Date.now() + 5000),
     ).toBeUndefined();
+    const work = { bytes: 64 * 1024, deadline: Date.now() + 10_000, settle() {} };
+    const opening = await readTerminalPhysicalCut(native, target, work);
+    if (!opening) throw new Error('The immutable primary was not established');
+    const observeCheckpoint = (invalidOrder: boolean): OpenSearch => ({
+      ...native,
+      async request<T>(...args: Parameters<OpenSearch['request']>) {
+        const response = await native.request<T>(...args);
+        const stats = response.body as {
+          indices: Record<
+            string,
+            {
+              shards: Record<
+                string,
+                {
+                  seq_no: {
+                    max_seq_no: number;
+                    local_checkpoint: number;
+                    global_checkpoint: number;
+                  };
+                }[]
+              >;
+            }
+          >;
+        };
+        const point = stats.indices[target]!.shards['0']![0]!.seq_no;
+        point.max_seq_no++;
+        if (invalidOrder) point.global_checkpoint = point.max_seq_no + 1;
+        return response;
+      },
+    });
+    expect(await readTerminalPhysicalCut(observeCheckpoint(false), target, work, opening)).toBeUndefined();
+    await expect(readTerminalPhysicalCut(observeCheckpoint(true), target, work, opening)).rejects.toThrow();
+    const replaced = await prepareTerminalSubjectWindow(native, prefix, target, plan, Date.now() + 20_000);
+    expect(replaced).toBeDefined();
+    await native.request('DELETE', `/${target}`);
+    await createSubjectIndex(native, prefix, 1);
+    await put(first, ['Different incarnation']);
+    await native.request('POST', `/${target}/_flush`);
+    await expect(readTerminalPhysicalCut(native, target, work, opening)).rejects.toThrow();
+    await expect(replaced!.execute({})).rejects.toThrow();
   } finally {
     await native.request('DELETE', `/${target}`);
   }

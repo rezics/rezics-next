@@ -16,6 +16,7 @@ import {
 } from './review-vote';
 import { contentSubjectPreset, searchContentSubjects } from './content-subject-search';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
+import { ReviewRatingSelection } from './review-rating-selection';
 import { readCurrentReviewVote } from './review-vote-read';
 
 export { STANDARD_QUESTION_ID } from './review-vote';
@@ -38,6 +39,8 @@ export function ReviewFields({
   initialSubjectTitle?: string;
   disabled?: boolean;
   searchScope?: string;
+  realmId?: string;
+  onVoteCitationsChange?: (citations: CurrentReviewVote[]) => void;
   onSubjectChange: (subjectId: string | null) => void;
   onVoteCitationChange: (citation: CurrentReviewVote | undefined) => void;
 }) {
@@ -51,11 +54,15 @@ function ReviewFieldsVisit({
   searchScope,
   onSubjectChange,
   onVoteCitationChange,
+  realmId,
+  onVoteCitationsChange,
 }: {
   initialSubjectId?: string;
   initialSubjectTitle?: string;
   disabled?: boolean;
   searchScope?: string;
+  realmId?: string;
+  onVoteCitationsChange?: (citations: CurrentReviewVote[]) => void;
   onSubjectChange: (subjectId: string | null) => void;
   onVoteCitationChange: (citation: CurrentReviewVote | undefined) => void;
 }) {
@@ -64,6 +71,7 @@ function ReviewFieldsVisit({
     initialSubjectId ? contentSubjectPreset(initialSubjectId, initialSubjectTitle ?? m.thread_review_subject()) : null,
   );
   const [readVote, setReadVote] = useState<{ subjectId: string; result: CurrentReviewVoteReadResult } | null>(null);
+  const [extra, setExtra] = useState<CurrentReviewVote[]>([]);
   const [citingVote, setCitingVote] = useState(false);
   const [retryingVote, setRetryingVote] = useState(false);
   const visit = useThreadCreationVisit();
@@ -92,7 +100,11 @@ function ReviewFieldsVisit({
     setRetryingVote(false);
     setReadVote(null);
     setCitingVote(false);
-    if (editable()) onVoteCitationChangeRef.current(undefined);
+    setExtra([]);
+    if (editable()) {
+      onVoteCitationChangeRef.current(undefined);
+      onVoteCitationsChange?.([]);
+    }
     if (!subject) return () => void (active = false);
     // Keep the invocation behind a visit and subject check so queued effects cannot start an obsolete read.
     void Promise.resolve().then(async () => {
@@ -133,15 +145,18 @@ function ReviewFieldsVisit({
     setRetryingVote(false);
     setReadVote(null);
     setCitingVote(false);
+    setExtra([]);
     setSubject(next);
     onSubjectChange(selectedReviewSubject(items));
     onVoteCitationChange(undefined);
+    onVoteCitationsChange?.([]);
   }
 
   function toggleCitation(checked: boolean) {
     if (!editable() || !current()) return;
     setCitingVote(checked);
     onVoteCitationChange(selectedVoteCitation(vote, checked));
+    onVoteCitationsChange?.(checked && vote ? [vote, ...extra] : extra);
   }
 
   async function retryCurrentVoteRead() {
@@ -195,7 +210,7 @@ function ReviewFieldsVisit({
           {m.thread_review_details_selected_subject({ title: subject.title })}
         </p>
       ) : null}
-      {result === null ? <p role="status">{m.thread_review_vote_none()}</p> : null}
+      {result === null && !extra.length ? <p role="status">{m.thread_review_vote_none()}</p> : null}
       {unavailable ? (
         <div className="flex flex-col items-start gap-2">
           <p role="alert">{m.thread_review_vote_read_failed()}</p>
@@ -216,25 +231,28 @@ function ReviewFieldsVisit({
           data-disabled={disabled}
           className="min-w-0 gap-0 rounded-lg border border-border/70 bg-background text-sm"
         >
-          <FieldLabel
-            id={`${detailsId}-citation-label`}
-            htmlFor={`${detailsId}-cite-vote`}
-            className="min-w-0 w-full cursor-pointer items-start gap-3 text-start"
-          >
+          <div className="flex min-w-0 items-center gap-3 px-3">
             <Checkbox
               id={`${detailsId}-cite-vote`}
+              aria-labelledby={`${detailsId}-citation-label`}
               aria-describedby={`${detailsId}-citation-help`}
               className="mt-0.5"
               checked={citingVote}
-              disabled={disabled}
+              disabled={disabled || (!citingVote && extra.length >= 5)}
               onCheckedChange={(checked) => toggleCitation(checked === true)}
             />
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-              {m.thread_review_cite_vote({
-                score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(vote.units / 2),
-              })}
-            </span>
-          </FieldLabel>
+            <FieldLabel
+              id={`${detailsId}-citation-label`}
+              htmlFor={`${detailsId}-cite-vote`}
+              className="min-w-0 w-full min-h-11 cursor-pointer items-start gap-3 text-start has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
+            >
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {m.thread_review_cite_vote({
+                  score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(vote.units / 2),
+                })}
+              </span>
+            </FieldLabel>
+          </div>
           <FieldDescription
             id={`${detailsId}-citation-help`}
             className="min-w-0 px-3 pb-3 text-start [overflow-wrap:anywhere]"
@@ -242,6 +260,22 @@ function ReviewFieldsVisit({
             {m.thread_review_details_citation_help()}
           </FieldDescription>
         </Field>
+      ) : null}
+      {subject && onVoteCitationsChange ? (
+        <ReviewRatingSelection
+          key={subject.id}
+          subjectId={subject.id}
+          {...(realmId ? { realmId } : {})}
+          standardElsewhere
+          value={extra}
+          disabled={disabled}
+          limit={citingVote ? 4 : 5}
+          onChange={(next) => {
+            if (!editable() || !current()) return;
+            setExtra(next);
+            onVoteCitationsChange(citingVote && vote ? [vote, ...next] : next);
+          }}
+        />
       ) : null}
     </section>
   );

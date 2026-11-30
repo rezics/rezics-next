@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
 import type { OwnClassificationsPage } from './types';
 
 // Browser-safe projection of the source schema. Validation supplies no reader or command authority.

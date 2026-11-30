@@ -71,7 +71,8 @@ test('a conflict requires a current-state refresh before another pin command', (
     }),
   );
   expect(html).toContain(m.board_pin_conflict());
-  expect(html).toContain(m.board_pin_refresh());
+  expect(html).toContain(m.board_card_moderation({ title: 'A readable discussion' }));
+  expect(html).not.toContain(m.board_pin_refresh());
   expect(html).not.toContain(m.board_pin_pin());
   expect(html).not.toContain(threadId);
 });

@@ -369,7 +369,7 @@ test.serial(
       expect(state.home.top, colorScheme).toBeGreaterThanOrEqual(0);
       expect(state.home.bottom, colorScheme).toBeLessThanOrEqual(state.inner);
       const toggle = page
-        .getByRole('banner')
+        .getByRole('navigation', { name: own.shell_navigation!, exact: true })
         .getByRole('button', { name: own.shell_collapse_navigation!, exact: true });
       expect(await toggle.isVisible(), colorScheme).toBe(true);
       await page.context().close();
@@ -401,11 +401,13 @@ test.serial(
         const names = await navigation
           .locator('a')
           .evaluateAll((anchors) => anchors.map((a) => (a.textContent ?? '').trim()));
-        expect(names, where).toEqual(
-          signed
-            ? [own.nav_home, own.nav_search, own.nav_library, own.library_nav_collections]
-            : [own.nav_home, own.nav_search],
-        );
+        expect(names.slice(0, 4), where).toEqual([
+          own.nav_home,
+          own.nav_books,
+          own.nav_screen_catalogue,
+          own.nav_game_catalogue,
+        ]);
+        expect(names).not.toContain(own.nav_search);
         expect(await sheet.getByRole('button', { name: own.shell_close_navigation!, exact: true }).count(), where).toBe(
           1,
         );
@@ -414,8 +416,8 @@ test.serial(
         expect(await open_.evaluate((button) => document.activeElement === button), `${where} focus`).toBe(true);
         await open_.click();
         await sheet.waitFor({ state: 'visible' });
-        await navigation.getByRole('link', { name: own.nav_search!, exact: true }).click();
-        await page.waitForURL(`**/${locale}/search`);
+        await navigation.getByRole('link', { name: own.nav_books!, exact: true }).click();
+        await page.waitForURL(`**/${locale}/books`);
         await sheet.waitFor({ state: 'hidden' });
         expect(await page.getByRole('main').count(), `${where} after`).toBe(1);
         await page.context().close();
@@ -434,7 +436,7 @@ test.serial(
     const navigation = page.getByRole('navigation', { name: own.shell_navigation!, exact: true });
     expect(await navigation.count()).toBe(1);
     expect(await navigation.getByRole('link', { name: own.nav_home!, exact: true }).isVisible()).toBe(true);
-    expect(await navigation.getByRole('link', { name: own.nav_search!, exact: true }).isVisible()).toBe(true);
+    expect(await navigation.getByRole('link', { name: own.nav_books!, exact: true }).isVisible()).toBe(true);
     await page.context().close();
   },
   timeout,
@@ -506,8 +508,7 @@ test.serial(
       const { term } = libraryTerms[locale];
       const page = await open(board_(locale), { storageState: session });
       const navigation = page.getByRole('navigation', { name: own.shell_navigation!, exact: true });
-      const link = (await navigation.getByRole('link', { name: own.nav_library!, exact: true }).textContent())!;
-      expect(link.toLowerCase(), locale).toContain(term);
+      expect(await navigation.getByRole('link', { name: own.nav_library!, exact: true }).count()).toBe(0);
       await openAccountMenu(page);
       const account = await page.locator('#account-menu a[href$="/library"]').textContent();
       expect(account?.toLowerCase(), `${locale} account`).toContain(term);

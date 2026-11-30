@@ -24,7 +24,7 @@ import accounts from '../src/kernel/recorded/accounts.json';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ThreadReading } = await import('../src/threads/thread-reading');
-const { ThreadReadingHeader, ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+const { ThreadReadingHeader, ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
 
 const finalParagraph = 'The final canonical paragraph remains visible in the complete discussion document.';
 const longBody = fromPlainText(

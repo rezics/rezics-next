@@ -50,10 +50,7 @@ type PartitionCoverage = {
   pending: string;
 };
 
-const coverageBySession = new WeakMap<
-  PoolClient,
-  { snapshot_floor: string; storage: string; coverage: PartitionCoverage }
->();
+const coverageBySession = new WeakMap<PoolClient, { snapshot: string; storage: string; coverage: PartitionCoverage }>();
 
 /** A ready result is issued only for an explicit source census plus a current
  * exact witness for every retained Space. Empty pages and empty inverse ranges
@@ -63,32 +60,37 @@ const coverageBySession = new WeakMap<
 export async function spaceDiscoveryDependencyReadiness(pool: Pool): Promise<SpaceDiscoveryDependencyReadiness> {
   const observation = await withConnection(pool, async (client) => {
     const cached = coverageBySession.get(client);
-    // The session's next statement has a fresh primary snapshot. Any commit
-    // newly visible since the full read has an XID at or above its snapshot xmin
-    // (including a writer already in flight). Only reuse below that boundary.
+    // Each marker records its writer's top-level XID. A newly visible change was either still in
+    // progress at the saved snapshot or assigned after it. Already visible markers need no recount.
     const row = (
       await client.query<{
-        snapshot_floor: string;
+        snapshot: string;
         storage: string;
         coverage: PartitionCoverage | null;
         producer_generation: string | null;
         producer_cut: string | null;
         producer_complete: boolean | null;
-      }>(
-        `WITH native AS MATERIALIZED (
+      }>({
+        name: 'community_space_discovery_readiness_v1',
+        text: `WITH native AS MATERIALIZED (
            SELECT pg_current_snapshot() AS snapshot, ARRAY[
              pg_relation_filenode('community.space_discovery_dependency_install'),
              pg_relation_filenode('community.space_discovery_tuple_capability')
            ]::text AS storage
          )
-         SELECT pg_snapshot_xmin(native.snapshot)::text AS snapshot_floor,native.storage,
+         SELECT native.snapshot::text AS snapshot,native.storage,
                 producer.generation AS producer_generation,producer.cut AS producer_cut,
                 producer.complete AS producer_complete,
-                CASE WHEN $2::text=native.storage AND (
-                  SELECT transaction_id FROM community.space_discovery_readiness_change
-                  WHERE transaction_id >= $1::xid8 AND transaction_id < pg_snapshot_xmax(native.snapshot)
-                  ORDER BY transaction_id DESC LIMIT 1
-                ) IS NULL THEN NULL ELSE (
+                CASE WHEN $2::text=native.storage
+                  AND NOT EXISTS (
+                    SELECT FROM community.space_discovery_readiness_change
+                    WHERE transaction_id >= pg_snapshot_xmax($1::pg_snapshot)
+                      AND transaction_id < pg_snapshot_xmax(native.snapshot)
+                  )
+                  AND NOT EXISTS (
+                    SELECT FROM community.space_discovery_readiness_change
+                    WHERE transaction_id = ANY(ARRAY(SELECT pg_snapshot_xip($1::pg_snapshot)))
+                  ) THEN NULL ELSE (
                   WITH installation AS MATERIALIZED (
                     SELECT COUNT(*) FILTER (WHERE NOT complete)::text AS pending_install,
                            md5(string_agg(install_witness_segment,'|' ORDER BY partition_no)) AS install_cut
@@ -105,17 +107,12 @@ export async function spaceDiscoveryDependencyReadiness(pool: Pool): Promise<Spa
                   FROM installation CROSS JOIN tuple_coverage
                 ) END AS coverage
          FROM native LEFT JOIN community.space_discovery_tuple_producer producer ON producer.singleton=true`,
-        [cached?.snapshot_floor ?? null, cached?.storage ?? null],
-      )
+        values: [cached?.snapshot ?? null, cached?.storage ?? null],
+      })
     ).rows[0]!;
-    if (row.coverage) {
-      coverageBySession.set(client, {
-        snapshot_floor: row.snapshot_floor,
-        storage: row.storage,
-        coverage: row.coverage,
-      });
-    }
-    return { ...row, ...(row.coverage ?? cached!.coverage) };
+    const coverage = row.coverage ?? cached!.coverage;
+    coverageBySession.set(client, { snapshot: row.snapshot, storage: row.storage, coverage });
+    return { ...row, ...coverage };
   });
   const generation = createHash('sha256')
     .update(

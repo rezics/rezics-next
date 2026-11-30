@@ -5,7 +5,7 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { ClosedErrorPage } from '../../shell/closed';
 import { m } from '../../paraglide/messages.js';
-import { readSpaceSetup } from '../../community/space-actions';
+import type { readSpaceSetup } from '../../community/space-actions';
 import {
   captureSpaceSetupInitialAdmission,
   type SpaceSetupInitialAdmission,
@@ -22,7 +22,8 @@ export async function loadSpaceSetupRoute(
   deps: SetupReadDependencies,
 ): Promise<{ initial: Awaited<ReturnType<typeof readSpaceSetup>>; admission: SpaceSetupInitialAdmission }> {
   const admission = captureSpaceSetupInitialAdmission(queryClient);
-  const initial = await readSpaceSetup({ data: deps });
+  const actions = await import('../../community/space-actions');
+  const initial = await actions.readSpaceSetup({ data: deps });
   return { initial, admission };
 }
 

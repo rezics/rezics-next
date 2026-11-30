@@ -1,9 +1,9 @@
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { subjectReactionKinds } from '../../threads/reaction-request';
+import { reactionKinds, type ReactionKind as SubjectReactionKind } from '@rezics/ui/reaction-kinds';
 
-export type SubjectReactionKind = (typeof subjectReactionKinds)[number];
+export type { SubjectReactionKind };
 
 export type SubjectReactions = {
   counts: Partial<Record<SubjectReactionKind, number>>;
@@ -31,7 +31,7 @@ export async function readReactionCounts(
   signal?.throwIfAborted();
   if (counts?.status !== 200 || !isNativeReactionCountPage(counts.data)) return null;
   const shown: SubjectReactions['counts'] = {};
-  for (const { kind, count } of counts.data.counts) if (admitted.has(kind)) shown[kind as SubjectReactionKind] = count;
+  for (const { kind, count } of counts.data.counts) shown[kind] = count;
   return { counts: shown, value: null };
 }
 
@@ -53,7 +53,7 @@ export async function readOwnReaction(
     if (!authorization || !reader || reader !== expectedReader) return null;
     // Capture the identity from the same preparation that supplied this request's credential.
     const preparedReader = reader;
-    const own = await (client.subjects({ id }) as unknown as OwnReactionRoute).reaction.get({
+    const own = await client.subjects({ id }).reaction.get({
       headers: { authorization },
       fetch: { signal },
     });
@@ -68,16 +68,6 @@ export async function readOwnReaction(
   }
 }
 
-/** `GET /v1/subjects/{id}/reaction`, which the generated client declarations do not carry yet. */
-type OwnReactionRoute = {
-  reaction: {
-    get(options: {
-      headers: { authorization: string };
-      fetch: { signal: AbortSignal };
-    }): Promise<{ status: number; data?: unknown }>;
-  };
-};
-
 function isOwnReactionResponse(value: unknown): value is { kind: string | null } {
   return (
     typeof value === 'object' &&
@@ -89,11 +79,10 @@ function isOwnReactionResponse(value: unknown): value is { kind: string | null }
   );
 }
 
-const admitted = new Set<string>(subjectReactionKinds);
-const nativeReactionKinds = new Set<string>([...subjectReactionKinds, 'upvote', 'downvote']);
+const admitted = new Set<string>(reactionKinds);
 
 type NativeReactionCountPage = {
-  counts: { kind: string; count: number }[];
+  counts: { kind: SubjectReactionKind; count: number }[];
   watermark: { epoch: number; position: string } | null;
 };
 
@@ -125,7 +114,7 @@ function isNativeReactionCountPage(value: unknown): value is NativeReactionCount
     if (
       !hasExactKeys(row, ['kind', 'count']) ||
       typeof row.kind !== 'string' ||
-      !nativeReactionKinds.has(row.kind) ||
+      !admitted.has(row.kind) ||
       seen.has(row.kind) ||
       typeof row.count !== 'number' ||
       !Number.isSafeInteger(row.count) ||

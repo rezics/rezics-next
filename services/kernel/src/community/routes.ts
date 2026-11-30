@@ -28,6 +28,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '../http/request.ts';
 import { banReviewPageSchema, banReviewPageQuerySchema } from './ban-review-page-schemas.ts';
 import { listRealmDiscovery } from './discovery.ts';
+import { listRealmDirectory } from './realm-directory.ts';
 import { requestRealmClaim } from './realm-continuity.ts';
 import { readOwnRealmClaimPage } from './realm-claim-status.ts';
 import { listRealmClaimRequests } from './realm-claim-review.ts';
@@ -1245,7 +1246,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         detail: {
           operationId: 'realms.discovery',
           description:
-            'Public discussion volume in the previous 30 complete UTC days (popular) or previous complete UTC day (trending). Examines at most min(limit,20) candidates; sparse and empty pages can have next. Deduplicate Realm IDs across pages.',
+            'All lists discoverable Realms by native identity. Popular ranks public discussion volume in the previous 30 complete UTC days, and Trending ranks the previous complete UTC day. Examines at most min(limit,20) candidates; sparse and empty pages can have next. Deduplicate Realm IDs across pages.',
           'x-exposure': 'public',
           'x-action': 'realm:read',
           security: readSecurity,
@@ -1253,17 +1254,17 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
       },
       async ({ query, admission, job }) =>
         admission.run('normal', job, async () => {
-          const page = await listRealmDiscovery(
-            {
-              pool: dependencies.pool,
-              access: dependencies.access(),
-              tokens: dependencies.tokens,
-              clock: dependencies.clock,
-              deadlineNow: dependencies.deadlineNow,
-            },
-            job.deadline,
-            query,
-          );
+          const source = {
+            pool: dependencies.pool,
+            access: dependencies.access(),
+            tokens: dependencies.tokens,
+            clock: dependencies.clock,
+            deadlineNow: dependencies.deadlineNow,
+          };
+          const page =
+            query.sort === 'all'
+              ? await listRealmDirectory(source, job.deadline, query)
+              : await listRealmDiscovery(source, job.deadline, { ...query, sort: query.sort });
           return {
             ...page,
             realms: page.realms.map((realm) => ({
@@ -1435,7 +1436,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         const route = routeOf(spaceId);
         if (route === null) throw new ProblemError('not_found');
         const resource = { route, id: spaceId };
-        const check = await authorize({ ...resource, eligibility: spaceReadEligibility(resource, dependencies.clock) });
+        const check = await authorize({ ...resource, eligibility: spaceReadEligibility(resource) });
         const current = await admission.run('normal', job, () =>
           readSpaceForViewer(spaceDependencies(), actor, spaceId, observedAt(), { deadline: job.deadline }, check),
         );
@@ -1550,7 +1551,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           const check = await authorize(
             {
               ...resource,
-              eligibility: spaceReadEligibility(resource, dependencies.clock),
+              eligibility: spaceReadEligibility(resource),
             },
             permit,
           );

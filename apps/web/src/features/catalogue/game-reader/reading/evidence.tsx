@@ -52,6 +52,7 @@ export function GameEvidence({
   related,
   locale,
   link: Link,
+  compact = false,
 }: FactProps & { compact?: boolean | undefined }) {
   const reading = useWorkReading();
   const o = { locale: locale as never };
@@ -80,9 +81,15 @@ export function GameEvidence({
       ) : null}
       <details
         data-slot="game-fact-evidence"
-        className="min-w-0 overflow-hidden rounded-md border border-border text-sm"
+        className={
+          compact
+            ? 'min-w-0 text-xs text-muted-foreground'
+            : 'min-w-0 overflow-hidden rounded-md border border-border text-sm'
+        }
       >
-        <summary className={`${action} cursor-pointer`}>{m.game_reader_evidence({}, o)}</summary>
+        <summary className={compact ? 'w-fit cursor-pointer py-1' : `${action} cursor-pointer`}>
+          {m.game_reader_evidence({}, o)}
+        </summary>
         <div className="min-w-0 space-y-3 border-t border-border bg-muted/20 p-3">
           {qualifiers}
           {statement.property.data_type === 'time' ? (

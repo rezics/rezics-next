@@ -1,3 +1,4 @@
+import '../styles.css';
 import { CurrentReadingHead, CurrentReadingOutlet } from '../shell/current-reading';
 import { createRootRouteWithContext, isNotFound, Scripts, useRouter, useRouterState } from '@tanstack/react-router';
 import type { BuyerHistoryVisit } from '../checkout/buyer-history-visit';
@@ -17,14 +18,12 @@ import { anonymousReadMode, type ReadCredentialMode } from '../kernel/credential
 import { ReaderNavigationContext, useReaderNavigationHost, useSession } from '../session';
 import { pageHead, pageLinks, type PagePaths } from '../shell/head.ts';
 import { validatePublicOrigin } from '../shell/origin.ts';
-import '../styles.css';
 import { prepareExposure } from '../kernel/exposure';
 import { watchDocumentSession } from '../session/query';
 import { isSignedInPath } from '../session/guard';
 import { createNavigation } from '../shell/navigation';
 import { m } from '../paraglide/messages.js';
 import { Tags, ChartNoAxesCombined, FileText } from 'lucide-react';
-import { subjectPurchaseRegions } from './-subject-purchase';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { myLogsNavigation } from '../library/my-logs';
 import { threadsNavigation } from '../threads/navigation';
@@ -113,7 +112,8 @@ export const Route = createRootRouteWithContext<{
   credentialMode: ReadCredentialMode;
   buyerHistory?: BuyerHistoryVisit;
 }>()({
-  beforeLoad: ({ context, location }) =>
+  // The public shell and the current page read independently. Both complete before SSR.
+  loader: ({ context, location }) =>
     isSignedInPath(location.pathname) ? undefined : prepareExposure(context.queryClient),
   head: ({ matches }) => {
     const locale = getLocale();
@@ -184,7 +184,7 @@ export function ApplicationShell({ children }: { children: ReactNode }) {
           <InboxAmbientProvider ambient={performanceAmbient.inbox}>
             <LocaleNavigationProvider>
               <RecentSearchBinding>
-                <AppShell navigation={commerceNavigation} subjectPurchase={subjectPurchaseRegions}>
+                <AppShell navigation={commerceNavigation}>
                   {children}
                 </AppShell>
               </RecentSearchBinding>

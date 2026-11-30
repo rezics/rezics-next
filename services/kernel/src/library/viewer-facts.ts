@@ -1,12 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
-import { readAccount } from './access-port.ts';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import { AccessUnavailableError, CommandUnavailableError, classifyUnavailability } from '../access/unavailable.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import { partitionReadClient } from '../database/read-snapshot.ts';
+import { readViewerAccountWithFollows, type ViewerFollowSnapshots } from './follow-discovery.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { routeOf } from '../route/route.ts';
 import { readVisibleRatingQuestion, ratingQuestionIdentity, ratingQuestionView } from '../rating/question-directory.ts';
 import {
   createOwnCountedVoteReader,
@@ -165,19 +164,6 @@ function entryFingerprint(prepared: PreparedViewerFacts, rows: readonly EntryRow
   );
 }
 
-async function currentAccount(client: Pick<PoolClient, 'query'>, actor: AccountActor) {
-  const route = routeOf(actor.accountId)!;
-  await partitionReadClient(client, partitionOf(route));
-  const account = await readAccount(client, route, actor.accountId);
-  return Boolean(
-    account &&
-    account.kind === 'actor' &&
-    account.state === 'active' &&
-    !account.fenced &&
-    account.minimumAuthnEpoch <= BigInt(actor.authnEpoch),
-  );
-}
-
 /** Capture bounded Content identity and question meaning before the consumer checks out its read client. */
 export function prepareViewerFacts(
   dependencies: Dependencies,
@@ -211,7 +197,7 @@ async function prepareFacts(
   const [observation, question] = await Promise.all([
     withRequestDeadline(deadline, async () => {
       if (paired) return observeIdentityMappingsForRecheck(dependencies.pool, originals);
-      return { basis: null, mappings: await readIdentityMappings(dependencies.pool, originals) };
+      return { basis: null, mappings: await readIdentityMappings(dependencies.pool, originals, dependencies) };
     }),
     canReadVotes ? readVisibleRatingQuestion(dependencies, actor, questionId, deadline, false) : Promise.resolve(null),
   ]);
@@ -245,6 +231,7 @@ export async function readViewerFacts(
   client: Pick<PoolClient, 'query'>,
   actor: AccountActor,
   prepared: PreparedViewerFacts,
+  follow?: Awaited<ReturnType<ViewerFollowSnapshots['prepare']>>,
 ): Promise<ViewerFactsPage> {
   if (
     actor.accountId !== prepared.accountId ||
@@ -254,7 +241,7 @@ export async function readViewerFacts(
     return unavailable('currentness');
   if (prepared.mappings.some(({ mapping }) => mapping.state === 'pending' || mapping.state === 'unavailable'))
     return unavailable('identity');
-  if (!(await currentAccount(client, actor))) throw new GrantDeniedError();
+  if (!(await readViewerAccountWithFollows(client, actor, prepared, 'before', follow))) throw new GrantDeniedError();
 
   const mappingByOriginal = new Map(prepared.mappings.map(({ subjectId, mapping }) => [subjectId, mapping]));
   const targets = [
@@ -345,34 +332,31 @@ export async function viewerFactsCurrent(
   actor: Actor,
   prepared: PreparedViewerFacts,
   deadline: number,
+  follows?: ViewerFollowSnapshots,
 ): Promise<boolean> {
   if (!validAccount(actor) || actor.accountId !== prepared.accountId || actorIdentity(actor) !== prepared.actorIdentity)
     return false;
-  const accountCurrent = await withBoundedReadOnlyTransaction(
+  const follow = await follows?.prepare('final');
+  const current = await withBoundedReadOnlyTransaction(
     dependencies.pool,
     deadline,
-    (client) => currentAccount(client, actor),
+    async (client) => {
+      if (!(await readViewerAccountWithFollows(client, actor, prepared, 'final', follow))) return false;
+      if (!prepared.canReadEntries) return true;
+      const stage = entryReadStages.get(prepared);
+      if (!stage) return false;
+      const rows = stage.ids.length
+        ? await viewerEntries.run(client, {
+            route: routeOf(actor.accountId)!,
+            account_id: actor.accountId,
+            subject_ids: [...stage.ids],
+          })
+        : [];
+      return entryFingerprint(prepared, rows) === stage.fingerprint;
+    },
     readOptions,
   );
-  if (!accountCurrent) return false;
-  if (prepared.canReadEntries) {
-    const stage = entryReadStages.get(prepared);
-    if (!stage) return false;
-    const currentRows = stage.ids.length
-      ? await withBoundedReadOnlyTransaction(
-          dependencies.pool,
-          deadline,
-          (client) =>
-            viewerEntries.run(client, {
-              route: routeOf(actor.accountId)!,
-              account_id: actor.accountId,
-              subject_ids: [...stage.ids],
-            }),
-          readOptions,
-        )
-      : [];
-    if (entryFingerprint(prepared, currentRows) !== stage.fingerprint) return false;
-  }
+  if (!current) return false;
   const native = nativeStages.get(prepared);
   if (prepared.canReadVotes && prepared.questionId === STANDARD_QUESTION_ID && prepared.question && !native)
     return false;
@@ -387,7 +371,7 @@ export async function viewerFactsCurrent(
   if (visit && (!dependencies.coLocatedHomes || dependencies.pool !== visit.pool)) return false;
   const observed = await withRequestDeadline(deadline, async () => {
     if (visit) return observeIdentityMappingsForRecheck(visit.pool, originals);
-    return { basis: null, mappings: await readIdentityMappings(dependencies.pool, originals) };
+    return { basis: null, mappings: await readIdentityMappings(dependencies.pool, originals, dependencies) };
   });
   if (visit && visit.basis !== observed.basis) return false;
   const mappings = observed.mappings;

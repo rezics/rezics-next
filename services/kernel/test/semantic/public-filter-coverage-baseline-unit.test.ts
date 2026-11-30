@@ -81,6 +81,7 @@ function receiver(
           if (sql === 'COMMIT') onCommit(++commits);
           let rows: unknown[] = [];
           if (sql.includes('FROM jsonb_to_recordset')) rows = originals;
+          else if (sql.includes('AS registered')) rows = [{ write_state: 'active', registered: true }];
           else if (sql.includes('SELECT write_state')) rows = [{ write_state: 'active' }];
           else if (sql.includes('SELECT consumer,state,coverage_generation'))
             rows = [{ consumer: original.binding.consumer, state: 'active', coverage_generation: '1' }];
@@ -97,8 +98,8 @@ function receiver(
 test('owner verification and receiver adoption consume the original tuple after caller mutation', async () => {
   const { binding, enrollment } = fixture();
   const original = fixture();
-  const r = receiver(undefined, (number) => {
-    if (number !== 1) return;
+  const r = receiver(undefined, undefined, undefined, (sql) => {
+    if (!sql.includes('FROM jsonb_to_recordset')) return;
     Object.assign(binding, { bootstrap: 'changed', definition: 'changed', consumer: 'changed', accounts: false });
     Object.assign(binding.registration, { partition: 4, id: 'changed' });
     Object.assign(enrollment, { partition: 9, epoch: 10, sourcePosition: 99n, receipt: 'changed' });
@@ -125,7 +126,7 @@ test('owner verification and receiver adoption consume the original tuple after 
       },
     ]),
   ]);
-  expect(r.counts()).toEqual({ connections: 2, releases: 2 });
+  expect(r.counts()).toEqual({ connections: 1, releases: 1 });
 });
 
 test('generation pinning snapshots the nested registration before checkout', async () => {
@@ -235,23 +236,16 @@ test('a missing original stops the page at its last verified home', async () => 
   expect(r.counts()).toEqual({ connections: 1, releases: 1 });
 });
 
-test('the cold page commits verification before registration and reads the committed frontier', async () => {
+test('the cold page releases home locks before locking registration and reads the committed frontier', async () => {
   const { binding, enrollment } = fixture();
   const r = receiver();
   await adoptPublicFilterCoverageBaselinePage(r.pool, binding, [enrollment], Date.now() + 60_000, (client) =>
     client.query('SELECT committed_frontier'),
   );
-  expect(
-    r.calls
-      .map(({ sql }) => sql.match(/FROM jsonb_to_recordset|FOR UPDATE|adopt_public_filter_baseline_page/)?.[0] ?? sql)
-      .filter((sql) => !sql.startsWith('SET LOCAL') && !sql.includes('SELECT write_state')),
-  ).toEqual([
+  expect(r.calls.filter(({ sql }) => !sql.startsWith('SET LOCAL')).map(({ sql }) => sql)).toEqual([
+    expect.stringContaining('FROM jsonb_to_recordset'),
     'BEGIN',
-    'FROM jsonb_to_recordset',
-    'COMMIT',
-    'BEGIN',
-    'FOR UPDATE',
-    'adopt_public_filter_baseline_page',
+    expect.stringMatching(/FOR UPDATE OF r[\s\S]+semantic\.adopt_public_filter_baseline_page/),
     'COMMIT',
     'SELECT committed_frontier',
   ]);
@@ -266,7 +260,7 @@ test.each(['contention', 'lost acknowledgement', 'deadline'])(
     const r = receiver(
       undefined,
       (number) => {
-        if (fault === 'lost acknowledgement' && number === 2) throw failure;
+        if (fault === 'lost acknowledgement' && number === 1) throw failure;
       },
       undefined,
       (sql) => {

@@ -1,3 +1,4 @@
+import { subjectLabelUndoFromSearch } from '../../library/labels-address';
 import { SubjectConnections } from '../../features/pages/subject-connections-view';
 import { contextHref } from '../../features/pages/context-navigation';
 import { PendingPage } from '../../shell/pending';
@@ -20,7 +21,6 @@ import { SubjectRatingPopulations } from '../../features/pages/subject-rating-po
 import { useSubjectPersonalReader } from '../../features/pages/subject-personal-reader';
 import { useSubjectReactionReader } from '../../features/pages/subject-reaction-reader';
 import {
-  subjectLabelUndoFromSearch,
   subjectLibraryQuery,
   subjectPageQuery,
   subjectRatingQuery,

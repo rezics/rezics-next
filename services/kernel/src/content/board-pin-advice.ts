@@ -35,7 +35,12 @@ export type BoardPinAdvice =
       boardId: string;
       pinRevision: string;
       management: 'allowed' | 'denied';
-      threads: readonly Readonly<{ threadId: string; pinned: boolean; actions: readonly ('pin' | 'unpin')[] }>[];
+      threads: readonly Readonly<{
+        threadId: string;
+        pinned: boolean;
+        actions: readonly ('pin' | 'unpin')[];
+        reportsReadable?: true;
+      }>[];
     }>;
 
 type Source = BoardPinAdviceReference & Readonly<{ witness: string }>;
@@ -46,6 +51,7 @@ export type BoardPinAdviceObservation = Readonly<{
   pinRevision: string;
   pinIds: readonly string[];
   management: boolean;
+  reportsReadable: ReadonlySet<string>;
   sourcesCurrent: boolean;
   sources: readonly Source[];
   epochs: ReadonlyMap<number, number>;
@@ -126,6 +132,9 @@ export function projectBoardPinAdvice(
     threads: references.map(({ threadId }) => ({
       threadId,
       pinned: pinned.has(threadId),
+      ...(before.reportsReadable.has(threadId) && after.reportsReadable.has(threadId)
+        ? { reportsReadable: true as const }
+        : {}),
       actions: !allowed ? [] : pinned.has(threadId) ? ['unpin'] : pinned.size < MAX_BOARD_PINS ? ['pin'] : [],
     })),
   };
@@ -176,8 +185,10 @@ export async function readSelectedBoardPinAdvice(
   const selected = normalizeBoardPinAdviceSelection(boardId, input.selected);
   if (input.pinRevision !== undefined && !revision.test(input.pinRevision)) throw new ProblemError('invalid_request');
   const expectedRevision = input.pinRevision;
+  const ids = selected.map(({ threadId }) => threadId);
   const snapshot = async (baseline?: { realmId: string | null }, sourceAnchors: readonly AnchoredPosition[] = []) => {
-    const decisions = await prepareBoardPageDecisions(dependencies, context);
+    const inspectReports = baseline !== undefined && ids.length > 0;
+    const decisions = await prepareBoardPageDecisions(dependencies, context, inspectReports);
     const curator = baseline
       ? await accessCheck(
           dependencies.access,
@@ -201,7 +212,11 @@ export async function readSelectedBoardPinAdvice(
           partition.position === anchor.position
         );
       });
+      const reports = inspectReports
+        ? await decisions.decide(client, { action: 'moderation:read_reports', resourceType: 'content.thread', ids })
+        : {};
       return {
+        reportsReadable: new Set(ids.filter((id) => reports[id]?.allowed)),
         pinRevision: await readBoardPinRevision(client, boardId),
         pinIds: baseline ? await readBoardPins(client, boardId) : [],
         management: curator ? await curator(client) : false,
@@ -220,7 +235,6 @@ export async function readSelectedBoardPinAdvice(
     (expectedRevision !== undefined && before.candidate.pinRevision !== expectedRevision)
   )
     return { value: { state: 'stale' }, anchors: [before.anchor.anchor] };
-  const ids = selected.map(({ threadId }) => threadId);
   const round = async () => {
     const result = await discloseBoardPageThreads(
       dependencies,
@@ -260,6 +274,7 @@ export async function readSelectedBoardPinAdvice(
     pinRevision: board.candidate.pinRevision!,
     pinIds: board.candidate.pinIds,
     management: board.candidate.management,
+    reportsReadable: board.candidate.reportsReadable,
     sourcesCurrent: board.candidate.sourcesCurrent,
     sources: source.sources,
     epochs: epochs([board.anchor.anchor, ...source.anchors]),

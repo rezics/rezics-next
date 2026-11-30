@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
-import type { Release } from '@rezics/definitions';
+import { immutableReleaseSnapshot, type Release } from '@rezics/definitions';
+import { createHash } from 'node:crypto';
+import canonicalize from 'canonicalize';
 import release from '../../../../packages/definitions/release/rezics.json';
 import subjectsMapping from '../../db/search/indices/subjects.json';
+import { withNamePrefixAnalysis } from '../../src/search/name-prefix-analysis.ts';
 import {
   discoveryBulkBody,
   discoveryDocumentActions,
@@ -13,6 +16,8 @@ import {
 } from '../../src/search/discovery-documents.ts';
 import {
   createDiscoveryRegistry,
+  discoveryDirectoryDigest,
+  discoveryKindDirectory,
   discoveryFilterApplicability,
   discoveryDomain,
   evaluateDiscoveryCondition,
@@ -357,10 +362,9 @@ test('canonical Discovery preserves Subject projection and owner identity on the
     ).toEqual([{ op: 'delete', id: mixed.id, version: position }]);
   }
   const mapping = discoveryIndexDefinition();
-  // Both indices share analysis and indexing cadence. Their sort layouts serve different orders.
-  const { analysis, number_of_shards, number_of_replicas, refresh_interval } = subjectsMapping.settings;
+  // The analyzers and indexing cadence are shared. Each index owns its physical sort layout.
+  const { analysis, number_of_shards, number_of_replicas, refresh_interval } = withNamePrefixAnalysis(subjectsMapping).settings;
   expect(mapping.settings).toEqual({ analysis, number_of_shards, number_of_replicas, refresh_interval });
-  expect(subjectsMapping.settings['index.sort.field']).toEqual(['name_sort', 'id']);
   expect(mapping.mappings.dynamic).toBe('strict');
   expect(mapping.mappings._meta.discovery_document_format).toBe(1);
   const { copy_to: _copy, ...nameMapping } = subjectsMapping.mappings.properties.names;
@@ -370,4 +374,27 @@ test('canonical Discovery preserves Subject projection and owner identity on the
   expect(mapping.mappings.properties.source_position).toEqual({ type: 'keyword' });
   for (const field of ['biography', 'email', 'old_handles', 'operator', 'avatar', 'verification', 'authn_fence_reason'])
     expect(mapping.mappings.properties).not.toHaveProperty(field);
+});
+
+test('continuation directory digests bind the complete current catalogue across independent readers', () => {
+  const release = immutableReleaseSnapshot(options.release);
+  const registryFor = (icon: string, label: string) => createDiscoveryRegistry({
+    ...options,
+    release,
+    semantic: { ...options.semantic, icons: { ...options.semantic.icons, 'schema:Person': icon } },
+    omittedKinds: [{ id: 'space', labels: { en: label }, state: 'preparing' }],
+  });
+  const observed = ['person', 'person', 'reader', 'person'].map((icon, i) => {
+    const active = registryFor(icon, i === 1 ? 'Space "B"' : 'Space A');
+    const directory = discoveryKindDirectory(active);
+    const expected = canonicalize({
+      directory: directory.map(({ kind, metadata }) => ({ kind, metadata, domains: active.domains(kind) })),
+      omitted: active.omittedKinds,
+    })!;
+    const digest = createHash('sha256').update(expected).digest('hex');
+    expect(discoveryDirectoryDigest(active, directory)).toBe(digest);
+    return digest;
+  });
+  expect(new Set(observed).size).toBe(3);
+  expect(observed[0]).toBe(observed[3]);
 });

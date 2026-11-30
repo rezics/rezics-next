@@ -2,6 +2,7 @@ import { accessSync, constants, readFileSync, realpathSync, statSync } from 'nod
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { constants as osConstants } from 'node:os';
 import type { PluginOption } from 'vite';
+import { webDevRestartEnv, webDevRestartExit } from './web-dev-restart.ts';
 
 export const webStartupTraceIdEnvName = 'REZICS_WEB_STARTUP_TRACE_ID';
 
@@ -147,6 +148,7 @@ function executableIdentity(executable: string | undefined): { packageId: string
 }
 
 export type WebStartupChildOptions = {
+  superviseDevRestarts?: boolean;
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
   traceId?: string;
@@ -161,6 +163,22 @@ export async function runWebStartupChild(
   options: WebStartupChildOptions,
 ): Promise<number> {
   const env = { ...(options.env ?? process.env) };
+  if (options.superviseDevRestarts) env[webDevRestartEnv] = '1';
+  else delete env[webDevRestartEnv];
+  let status: number;
+  do {
+    status = await runChild(command, args, cwd, options, env);
+  } while (options.superviseDevRestarts && status === webDevRestartExit && !options.signal?.aborted);
+  return status;
+}
+
+async function runChild(
+  command: string,
+  args: string[],
+  cwd: string,
+  options: WebStartupChildOptions,
+  env: NodeJS.ProcessEnv,
+): Promise<number> {
   const traceId = options.traceId ?? webStartupTraceId(env);
   if (traceId) env[webStartupTraceIdEnvName] = traceId;
   const signal = options.signal;

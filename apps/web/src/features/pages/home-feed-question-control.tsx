@@ -1,5 +1,7 @@
+import { decimalNumber } from '@rezics/ui/utils';
+import { HomeFilterDialog } from './home-feed-controls';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { m } from '../../paraglide/messages.js';
@@ -21,10 +23,19 @@ export function HomeFeedQuestionControl({
   onRestore?: (() => void) | undefined;
 }) {
   const id = useId();
+  const dialog = useContext(HomeFilterDialog);
   const options = { locale: locale as Locale };
   const values = snapshot.page?.ratingQuestions ?? [];
   const selected = snapshot.selected;
   const retained = selected && !values.some((question) => question.id === selected.id) ? [selected] : [];
+  const optionsPage = [...retained, ...values];
+  const showAll = snapshot.status !== 'idle' || Boolean(selected || selectedId);
+  const missingSelection = selectedId && !selected && !values.some((question) => question.id === selectedId);
+  const items = [
+    ...(showAll ? [{ value: null, label: m.home_question_all({}, options) }] : []),
+    ...(missingSelection ? [{ value: selectedId, label: m.home_filter_metadata_unavailable({}, options) }] : []),
+    ...optionsPage.map((question) => ({ value: question.id, label: question.label })),
+  ];
   const messages = {
     loading: m.home_questions_loading,
     unavailable: m.home_questions_unavailable,
@@ -44,7 +55,7 @@ export function HomeFeedQuestionControl({
     episode: m.home_question_episode,
     character: m.home_question_character,
   };
-  const number = new Intl.NumberFormat(locale);
+  const number = decimalNumber(locale);
   return (
     <section
       className="space-y-3"
@@ -56,40 +67,25 @@ export function HomeFeedQuestionControl({
         <SharedSelect.Select
           value={selected?.id ?? (selectedId || null)}
           disabled={!snapshot.page && !selected && !selectedId}
-          items={[
-            ...(snapshot.status !== 'idle' || selected || selectedId
-              ? [{ value: null, label: m.home_question_all({}, options) }]
-              : []),
-            ...(selectedId && !selected && !values.some((question) => question.id === selectedId)
-              ? [{ value: selectedId, label: m.home_filter_metadata_unavailable({}, options) }]
-              : []),
-            ...[...retained, ...values].map((question) => ({ value: question.id, label: question.label })),
-          ]}
+          items={items}
           onValueChange={(value) => {
             if (value === null) {
               void choices.select(undefined);
               return;
             }
-            const question = [...retained, ...values].find((question) => question.id === value);
+            const question = optionsPage.find((question) => question.id === value);
             if (question) void choices.select(question);
           }}
         >
           <SharedSelect.SelectTrigger id={id} className="max-w-full">
             <SharedSelect.SelectValue />
           </SharedSelect.SelectTrigger>
-          <SharedSelect.SelectContent>
+          {/* The popup owns option indexes. Keep the trigger mounted when the bounded page changes. */}
+          <SharedSelect.SelectContent key={JSON.stringify(items.map((item) => item.value))} portalContainer={dialog}>
             <SharedSelect.SelectGroup>
-              {snapshot.status !== 'idle' || selected || selectedId ? (
-                <SharedSelect.SelectItem value={null}>{m.home_question_all({}, options)}</SharedSelect.SelectItem>
-              ) : null}
-              {selectedId && !selected && !values.some((question) => question.id === selectedId) ? (
-                <SharedSelect.SelectItem value={selectedId}>
-                  {m.home_filter_metadata_unavailable({}, options)}
-                </SharedSelect.SelectItem>
-              ) : null}
-              {[...retained, ...values].map((question) => (
-                <SharedSelect.SelectItem key={question.id} value={question.id}>
-                  {question.label}
+              {items.map((item) => (
+                <SharedSelect.SelectItem key={item.value ?? ''} value={item.value}>
+                  {item.label}
                 </SharedSelect.SelectItem>
               ))}
             </SharedSelect.SelectGroup>

@@ -1,0 +1,15 @@
+[data-zone-catalogue] {
+  container-type: inline-size;
+}
+
+@container (min-width: 44rem) {
+  [data-zone-catalogue] [data-slot='type-list'] [data-slot='cover-grid'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  [data-zone-catalogue] [data-slot='type-list'] [data-slot='cover-card-title'] {
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+}

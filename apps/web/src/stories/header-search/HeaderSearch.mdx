@@ -8,11 +8,11 @@ import * as HeaderSearchStories from './header-search.stories';
 One pill owns the query, context chip, suggestions and expanded footer. Click or focus to expand; Escape or an
 outside click collapses it. Empty-input Backspace and the chip remove button both clear the scope explicitly.
 On a phone, the same input opens in a full-screen sheet and contains keyboard focus until dismissed.
-The compact trigger is also used below the desktop header's 64rem allocation threshold. The panel and composer
-share the warm background surface; keyboard focus outlines the actual focused control.
+The compact trigger also appears below 64rem. The desktop input stays in its 44px entrance as the panel expands
+downwards. The input and suggestions share the panel surface. Pointer entry places the caret. Keyboard entry outlines
+the query row in both the desktop panel and the full-screen phone sheet.
 
-Filters stays on the left of the second row and opens the route's registered named filter controls. Without one,
-the footer action is unavailable.
+Filters stays on the left of the second row and opens the route's registered named filter controls. On other pages it links to the same Search editor with the current draft.
 A chip without a supported scoped route cannot submit or request global suggestions.
 
 Use viewport, locale and theme toolbar globals to review every state at phone390 and desktop1280, en and

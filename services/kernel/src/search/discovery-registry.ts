@@ -1,4 +1,6 @@
-import { RELEASE_LIMITS } from '@rezics/definitions';
+import { createHash } from 'node:crypto';
+import canonicalize from 'canonicalize';
+import { immutableReleaseDigest, RELEASE_LIMITS, type Release } from '@rezics/definitions';
 import { routeOf } from '../route/route.ts';
 import type {
   DiscoveryCondition,
@@ -53,15 +55,33 @@ function metadata(id: string, labels: Record<string, string>, icon: string) {
   return Object.freeze({ id, labels: Object.freeze({ ...labels }), icon });
 }
 
+// A release snapshot owns its type labels. Icons are supplied by the current registry.
+const releasedMetadata = new WeakMap<Release, Map<string, DiscoveryKindMetadata>>();
+const canonicalSubjects = new WeakMap<DiscoveryKindMetadata, string | null>();
+
 /** Closed dispatch: released catalogue types and the Accounts source, with no arbitrary owner registration. */
 export function createDiscoveryRegistry(options: DiscoveryRegistryOptions): DiscoveryRegistry & DiscoveryOwnerRegistry {
   const types = Object.entries(options.release.types);
   if (types.length > RELEASE_LIMITS.types) throw new RangeError('Discovery catalogue exceeds the release limit');
   const byKind = new Map<string, DiscoveryRegistration>();
   const ownerByKind = new Map<DiscoveryOwnerKind, DiscoveryOwnerRegistration>();
+  let metadataByKind = releasedMetadata.get(options.release);
+  if (!metadataByKind && immutableReleaseDigest(options.release)) {
+    metadataByKind = new Map();
+    releasedMetadata.set(options.release, metadataByKind);
+  }
   for (const [kind, type] of types) {
     if (kind === 'account' || kind === 'collection' || kind === 'review' || kind === 'space')
       throw new TypeError(`The ${kind} kind is reserved for its discovery owner`);
+    const icon = options.semantic.icons[kind]!;
+    let kindMetadata = metadataByKind?.get(kind);
+    if (!kindMetadata || kindMetadata.icon !== icon) {
+      kindMetadata = metadata(kind, type.labels, icon);
+      if (metadataByKind) {
+        metadataByKind.set(kind, kindMetadata);
+        canonicalSubjects.set(kindMetadata, null);
+      }
+    }
     byKind.set(
       kind,
       Object.freeze({
@@ -69,7 +89,7 @@ export function createDiscoveryRegistry(options: DiscoveryRegistryOptions): Disc
         kind,
         summary: 'subject',
         domains: SUBJECT_DOMAINS,
-        metadata: metadata(kind, type.labels, options.semantic.icons[kind]!),
+        metadata: kindMetadata,
         source: options.semantic.source,
         hydrate: options.semantic.hydrate,
         ...(options.semantic.hydrateCurrent && { hydrateCurrent: options.semantic.hydrateCurrent }),
@@ -211,6 +231,31 @@ export function discoveryKindDirectory(
     seen.add(value.kind);
   }
   return Object.freeze(values.sort((left, right) => (left.kind < right.kind ? -1 : left.kind > right.kind ? 1 : 0)));
+}
+
+/** The kind directory component of a signed continuation, including unavailable producers. */
+export function discoveryDirectoryDigest(
+  registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>,
+  entries = discoveryKindDirectory(registry),
+): string {
+  const domains = new Map(registry.entries.map((entry) => [entry.kind, entry.domains]));
+  const directory = entries.map(({ kind, metadata }) => {
+    const selected = registry.domains?.(kind) ?? domains.get(kind) ?? ['text', 'kind'];
+    // Only the closed Subject registry issues this frozen domain list and detached metadata.
+    const cached = selected === SUBJECT_DOMAINS && kind === metadata.id ? canonicalSubjects.get(metadata) : undefined;
+    if (cached) return cached;
+    const entry = canonicalize({ kind, domains: selected, metadata })!;
+    if (cached === null) canonicalSubjects.set(metadata, entry);
+    return entry;
+  });
+  // The canonical object orders "directory" before "omitted". Each array element keeps its original position.
+  return createHash('sha256')
+    .update('{"directory":[')
+    .update(directory.join(','))
+    .update('],"omitted":')
+    .update(canonicalize(registry.omittedKinds ?? [])!)
+    .update('}')
+    .digest('hex');
 }
 
 function registeredDomains(registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>, kind: string) {

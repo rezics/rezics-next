@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import type { PoolClient } from 'pg';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { testKernel, type TestKernel } from '../support/test-kernel.ts';
 import { createPersonas, type Persona } from '../support/personas.ts';
 import { nativeFixture } from './native-account-bindings-fixture.ts';
@@ -131,17 +131,18 @@ test('one preparation admits 64 actions, costs constant E, and serves repeated a
   const ctx = await caller(people.orgOwner);
   const actions = new Set([...new Set([action, publicAction, ...actionCatalogue(kernel).keys()])].slice(0, 64));
   expect(actions.size).toBe(64);
-  const measured = counted(pool);
-  // Identity requires the original pool; count its query boundary in place.
-  const original = pool.query;
-  pool.query = measured.client.query as typeof pool.query;
-  let handle;
-  try {
-    handle = await prepareReadDecisions(kernel.testAccess, { actor: ctx.actor, actions, context: ctx });
-  } finally {
-    pool.query = original;
-  }
-  expect(measured.statements).toHaveLength(3); // time, inverse, all organization anchors
+  const statements: string[] = [];
+  const handle = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _operands, dispatch) {
+        statements.push(sql);
+        return dispatch();
+      },
+    },
+    () => prepareReadDecisions(kernel.testAccess, { actor: ctx.actor, actions, context: ctx }),
+  );
+  expect(statements).toHaveLength(3); // time, nonempty inverse, organization anchors
   await snapshot(async (client) => {
     const checks = counted(client);
     for (const size of [1, 100, 200]) {
@@ -154,7 +155,30 @@ test('one preparation admits 64 actions, costs constant E, and serves repeated a
       }
     }
   });
-  expect(measured.statements).toHaveLength(3);
+  expect(statements).toHaveLength(3);
+});
+
+test('a complete empty membership inverse is prepared in the same native read as its clock', async () => {
+  const ctx = await caller(people.bob);
+  const statements: string[] = [];
+  const handle = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _operands, dispatch) {
+        statements.push(sql);
+        return dispatch();
+      },
+    },
+    () => prepareReadDecisions(kernel.testAccess, { actor: ctx.actor, actions: new Set([action]), context: ctx }),
+  );
+  expect(statements).toHaveLength(1);
+  expect(statements[0]).toContain('access.membership_inverse_coverage');
+  expect(statements[0]).toContain('clock_timestamp');
+  const id = people.alice.accountId;
+  await snapshot(async (client) => {
+    const result = await handle.decide(client, { action, resourceType: 'account', ids: [id] });
+    expect(result[id]).toEqual({ allowed: true, explicit: true });
+  });
 });
 
 test('owner public eligibility supplies the anonymous floor, including an unscoped token, at snapshot T', async () => {
@@ -322,19 +346,20 @@ test('refusals precede every statement, deadline and failing dependencies return
     clock.mockRestore();
   }
   expect(measured.statements).toHaveLength(0);
-  const failed = counted(pool);
-  const original = pool.query;
-  pool.query = (() => {
-    throw new Error('preparation storage failed');
-  }) as typeof pool.query;
-  try {
-    await expect(
-      prepareReadDecisions(kernel.testAccess, { actor: ctx.actor, context: ctx, actions: new Set([action]) }),
-    ).rejects.toBeInstanceOf(AccessUnavailableError);
-  } finally {
-    pool.query = original;
-  }
-  expect(failed.statements).toHaveLength(0);
+  let failedQueries = 0;
+  await expect(
+    withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query() {
+          failedQueries++;
+          throw new Error('preparation storage failed');
+        },
+      },
+      () => prepareReadDecisions(kernel.testAccess, { actor: ctx.actor, context: ctx, actions: new Set([action]) }),
+    ),
+  ).rejects.toBeInstanceOf(AccessUnavailableError);
+  expect(failedQueries).toBe(1);
 });
 
 test('governance read decisions write nothing and their handle authorizes no command', async () => {
@@ -361,7 +386,7 @@ test('governance read decisions write nothing and their handle authorizes no com
       false,
     );
   });
-  expect(Object.keys(handle)).toEqual(['decide']);
+  expect(Object.keys(handle).sort()).toEqual(['decide', 'prepareAccountAuthority']);
   expect(
     (
       await pool.query(

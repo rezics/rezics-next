@@ -166,7 +166,7 @@ test('Creator statement lines use the shared item surface while retaining every 
     for (const [index, row] of rows.entries()) {
       const line = [refund, yen, unknown][index]!;
       expect(row.querySelector('h3[data-content-item-slot="title"]')).not.toBeNull();
-      expect(row.firstElementChild?.className).toContain('has-[:focus-visible]:before:opacity-100');
+      expect(row.firstElementChild?.className).toContain('list-row-overlay');
       expect(row.classList.contains('border')).toBe(false);
       expect(row.firstElementChild?.classList.contains('bg-card')).toBe(false);
       expect(row.querySelector('li, [data-content-item-slot="preview"]')).toBeNull();

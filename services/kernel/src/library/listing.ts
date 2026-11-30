@@ -8,7 +8,7 @@ import {
   runCommand,
   type CommandTransaction,
 } from '../command/command.ts';
-import { runOperationalTransaction } from '../command/operational.ts';
+import { runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
 import { withConnection } from '../database/pool.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { partitionOf } from '../route/route.ts';
@@ -329,6 +329,16 @@ export async function recoverSubjectListing(deps: Dependencies & { client: WorkC
     }
   }
   throw new CommandUnavailableError('deadline', partition);
+}
+
+/** A zero-version marker is also an original listing key for role migration. */
+export async function emptyListingBootstrapHome(tx: OperationalTransaction, partition: number): Promise<boolean> {
+  const result = await tx.query<{ empty: boolean }>(
+    `SELECT NOT EXISTS (SELECT FROM library.subject_collection WHERE route BETWEEN $1 AND $2)
+        AND NOT EXISTS (SELECT FROM library.subject_collection_version WHERE route BETWEEN $1 AND $2) AS empty`,
+    [partition * 16, partition * 16 + 15],
+  );
+  return result.rows[0]!.empty;
 }
 
 /** One old native pair or version per step; successful new writers enroll themselves below/above

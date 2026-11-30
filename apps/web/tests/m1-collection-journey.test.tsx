@@ -52,7 +52,7 @@ const { readPublicCollectionPage } = await import('../src/search/public-collecti
 const { PublicCollectionDiscoveryPage } = await import('../src/library/public-collection-discovery/page');
 const { CollectionPage, CollectionReadMembers } = await import('../src/library/collection-page');
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
-const { NewCollectionForm } = await import('../src/routes/collections/new');
+const { NewCollectionForm } = await import('../src/library/new-collection-form');
 const { subjectVisitReturn } = await import('../src/features/pages/subject-visit-navigation');
 const members: CollectionMember[] = [1, 2, 3].map((n) => ({
   id: id(n + 10),

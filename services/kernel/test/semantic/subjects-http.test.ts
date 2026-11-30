@@ -19,6 +19,7 @@ import { linkProjection } from '../../src/semantic/links.ts';
 
 import { observeSql } from '../content/support/sql-observer.ts';
 import initializePublication from '../../src/semantic/subject-page-publication-initialize.sql';
+import insertInitialPublication from '../../src/semantic/subject-page-publication-initial.sql';
 import lockPublication from '../../src/semantic/subject-page-publication-lock.sql';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -330,8 +331,11 @@ test('a fresh Book publishes its first label on its original locked point and re
     expect(await point()).toEqual(created);
     const subjectReads = observer.records.filter(({ parameters }) => parameters.includes(id));
     expect(
-      subjectReads.filter(({ statement }) => statement === initializePublication['~standard'].query.text),
+      subjectReads.filter(({ statement }) => statement === insertInitialPublication['~standard'].query.text),
     ).toHaveLength(1);
+    expect(
+      subjectReads.filter(({ statement }) => statement === initializePublication['~standard'].query.text),
+    ).toHaveLength(0);
     expect(subjectReads.filter(({ statement }) => statement === lockPublication['~standard'].query.text)).toHaveLength(
       0,
     );

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { ContextSession } from '../../../features/contexts/session';
-import { directoryInput } from '../../../features/contexts/model';
+import { directoryInput } from '../../../features/contexts/directory-input';
 
 export const Route = createFileRoute('/my/contexts/')({
   validateSearch: directoryInput,

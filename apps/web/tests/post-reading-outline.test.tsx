@@ -146,7 +146,7 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createRootRoute, createRouter, createMemoryHistory, RouterProvider } = await import('@tanstack/react-router');
   const { ThreadReading } = await import('../src/threads/thread-reading');
-  const { ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+  const { ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
   const { ExactRevisionView } = await import('../src/threads/exact-revision-view');
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');

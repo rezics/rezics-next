@@ -70,10 +70,16 @@ test('Collection rank continuations preserve the exact type revisions and raw fr
     after: [0, null, id] as const,
   };
   const release = 'release-digest';
-  const sealed = await encodeTypeCollectionRankCursor(ring, rankedBinding, 3, continuation, release, 1000);
-  const decoded = await decodeSearchCursor(ring, rankedBinding, sealed, 1001);
-  expect(decoded.ok && typeCollectionRankContinuation(decoded.after)).toEqual({ ...continuation, release });
-  expect(await decodeSearchCursor(ring, binding, sealed, 1001)).toEqual(invalid);
+  for (const position of [continuation, { ...continuation, after: [null, id] as const }]) {
+    const request =
+      position.after.length === 2
+        ? { ...rankedBinding, request: { ...rankedBinding.request, sort: 'name' } }
+        : rankedBinding;
+    const sealed = await encodeTypeCollectionRankCursor(ring, request, 3, position, release, 1000);
+    const decoded = await decodeSearchCursor(ring, request, sealed, 1001);
+    expect(decoded.ok && typeCollectionRankContinuation(decoded.after)).toEqual({ ...position, release });
+    expect(await decodeSearchCursor(ring, binding, sealed, 1001)).toEqual(invalid);
+  }
   expect(typeCollectionRankContinuation(['type-collection-rank-v1', '{"cut":{}}'])).toBeNull();
 });
 

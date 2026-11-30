@@ -250,10 +250,8 @@ export function trendingSearchStore(pool: Pool, clock: KernelClock = systemClock
   };
 }
 
-/** The agreed Source/consumer types exist, but their registered identity/definition runtime does not.
- * This adapter deliberately cannot activate ingestion or publish. It is replaced at composition once the
- * actual owners deliver the binding, current Account opt-out/erasure hooks, and scoped observation.
- * The owned store/reducer/API/UI are implemented independently of that pending activation.
+/** Trend publication awaits a native seven-day rank/cohort capture and Account participation reductions.
+ * The installed Subject and mixed-discovery captures each observe a different population.
  */
 export function createTrendingSearchesService(config: {
   pool: Pool;
@@ -273,7 +271,6 @@ export function createTrendingSearchesService(config: {
         limit > 10
       )
         throw new ProblemError('invalid_request');
-      // Neither these reader ports nor readStatus can mint the missing native trend read-definition binding.
       return { status: 'preparing' };
     },
     async submitted(actor: Actor, body: SearchRequest): Promise<'excluded' | 'preparing'> {

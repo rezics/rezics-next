@@ -1,29 +1,13 @@
+import { ArrowLeft, CheckCircle2, Clock3 } from 'lucide-react';
+import { RealmClaimDate } from './realm-claim-date';
 import { useEffect, useId, useMemo, useSyncExternalStore } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { ManagementField, ManagementReference, ManagementReferences } from './members/management-ui';
-import { getLocale, localizeHref } from '../paraglide/runtime.js';
+import { localizeHref } from '../paraglide/runtime.js';
 import { createRealmClaimStatus, type RealmClaimStatusAdapter, type RealmClaimStatusRead } from './realm-claim-status';
 import type { RealmClaimCallerLifetime } from './realm-claim-caller-lifetime';
-
-function NativeDate({ value }: { value: string }) {
-  return (
-    <time dateTime={value} className="block min-w-0 select-text [overflow-wrap:anywhere]">
-      <span className="block">
-        {new Intl.DateTimeFormat(getLocale(), {
-          dateStyle: 'long',
-          timeStyle: 'short',
-          timeZone: 'UTC',
-        }).format(new Date(value))}{' '}
-        UTC
-      </span>
-      <span dir="ltr" className="mt-1 block select-all font-mono text-xs text-muted-foreground">
-        {value}
-      </span>
-    </time>
-  );
-}
 
 export function RealmClaimStatusView({
   realmId,
@@ -69,6 +53,7 @@ export function RealmClaimStatusView({
     ? snapshot
     : { read: initial.kind === 'signed-out' ? initial : { kind: 'unavailable' as const }, busy: false };
   const receipt = state.read.kind === 'ready' ? state.read.claimRequest : null;
+  const StatusIcon = receipt?.state === 'approved' ? CheckCircle2 : Clock3;
   return (
     <article
       className="mx-auto min-w-0 w-full max-w-3xl space-y-7 px-4 py-8 [overflow-wrap:anywhere] sm:px-6"
@@ -78,10 +63,10 @@ export function RealmClaimStatusView({
         className="inline-flex min-h-7 max-w-full items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:hitbox-y-[9px] pointer-coarse:hitbox-y-[9px]"
         href={localizeHref(`/realms/${realmId}`)}
       >
+        <ArrowLeft className="me-2 size-4 rtl:rotate-180" aria-hidden />
         {m.realm_claim_status_back()}
       </a>
-      <header className="space-y-3">
-        <p className="text-sm text-muted-foreground">{m.realm_claim_heading()}</p>
+      <header className="space-y-3 border-b pb-5">
         <h1 id={`${id}-heading`} className="text-3xl font-semibold tracking-tight">
           {m.realm_claim_status_heading()}
         </h1>
@@ -92,9 +77,17 @@ export function RealmClaimStatusView({
           <ContentItemFrame
             as="article"
             aria-labelledby={`${id}-case`}
-            className="min-w-0 space-y-5 p-5 sm:p-6 [&>details>summary]:min-h-7 [&>details>summary]:focus-visible:outline-2 [&>details>summary]:focus-visible:outline-offset-2 [&>details>summary]:focus-visible:outline-ring max-md:[&>details>summary]:hitbox-y-[9px] pointer-coarse:[&>details>summary]:hitbox-y-[9px]"
+            className="min-w-0 space-y-4 [&>details>summary]:min-h-7 [&>details>summary]:focus-visible:outline-2 [&>details>summary]:focus-visible:outline-offset-2 [&>details>summary]:focus-visible:outline-ring max-md:[&>details>summary]:hitbox-y-[9px] pointer-coarse:[&>details>summary]:hitbox-y-[9px]"
           >
-            <ContentItemHeading level={2} id={`${id}-case`} className="text-xl font-semibold">
+            <ContentItemHeading level={2} id={`${id}-case`} className="flex items-start gap-2 text-xl font-semibold">
+              <StatusIcon
+                aria-hidden
+                className={
+                  receipt.state === 'approved'
+                    ? 'mt-1 size-5 shrink-0 text-emerald-700 dark:text-emerald-400'
+                    : 'mt-1 size-5 shrink-0 text-amber-700 dark:text-amber-400'
+                }
+              />
               {receipt.state === 'approved' ? m.realm_claim_status_approved() : m.realm_claim_pending()}
             </ContentItemHeading>
             <p className="text-sm leading-7">
@@ -111,19 +104,19 @@ export function RealmClaimStatusView({
             ) : null}
             <dl className="grid min-w-0 gap-5 border-t pt-5 text-sm sm:grid-cols-2">
               <ManagementField label={m.realm_claim_orphaned_at()}>
-                <NativeDate value={receipt.orphanedAt} />
+                <RealmClaimDate value={receipt.orphanedAt} />
               </ManagementField>
               {receipt.currentEpisode && state.read.kind === 'ready' && state.read.source.claimEligibleAt ? (
                 <ManagementField label={m.realm_claim_eligible_at()}>
-                  <NativeDate value={state.read.source.claimEligibleAt} />
+                  <RealmClaimDate value={state.read.source.claimEligibleAt} />
                 </ManagementField>
               ) : null}
               <ManagementField label={m.realm_claim_requested_at()}>
-                <NativeDate value={receipt.requestedAt} />
+                <RealmClaimDate value={receipt.requestedAt} />
               </ManagementField>
               {receipt.approvedAt ? (
                 <ManagementField label={m.realm_claim_status_approved_at()}>
-                  <NativeDate value={receipt.approvedAt} />
+                  <RealmClaimDate value={receipt.approvedAt} />
                 </ManagementField>
               ) : null}
             </dl>
@@ -148,7 +141,7 @@ export function RealmClaimStatusView({
         )}
         <Button
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start max-md:hitbox-y-[9px] pointer-coarse:hitbox-y-[9px]"
+          className="max-w-full whitespace-normal text-start"
           disabled={!active || state.busy}
           onClick={() => void control.refresh()}
         >

@@ -70,7 +70,7 @@ test('installed native cards render through the generated reader and original ac
       images: [
         {
           id: imageId,
-          containerId: post.id,
+          containerId: row.id,
           digest: 'a'.repeat(64),
           width: 100,
           height: 80,
@@ -155,6 +155,33 @@ test('installed native cards render through the generated reader and original ac
       expected,
       true,
     );
+  const galleryIds = [imageId, '01a1a000-0000-7000-8000-000000000092', '01a1a000-0000-7000-8000-000000000093'];
+  const galleryRow = {
+    ...native,
+    firstPost: {
+      ...post,
+      mediaIds: galleryIds.toReversed(),
+      body: {
+        ...post.body,
+        doc: {
+          ...post.body.doc,
+          content: galleryIds.map((id) => ({ type: 'image', attrs: { src: id, alt: id, id } })),
+        },
+      },
+    },
+    card: {
+      ...card,
+      media: { ...card.media, images: galleryIds.toReversed().map((id) => ({ ...card.media.images[0]!, id })) },
+    },
+  };
+  const galleryRegion = composedCommunityRegion(
+    { status: 200, body: communityThreadPage('review', communitySubject, [galleryRow], null) },
+    expected,
+    true,
+  );
+  expect(
+    galleryRegion.state === 'ready' && galleryRegion.threads[0]?.nativeCard?.media.map(({ image }) => image.id),
+  ).toEqual(galleryIds);
   let data = await readSubjectCommunity(kernel, communitySubject.id, ['review'], true, undefined, 'reader');
   expect(requests).toHaveLength(1); // Native identities require no fallback batch or row hydration.
   expect(data.regions.review).toMatchObject({
@@ -222,7 +249,7 @@ test('installed native cards render through the generated reader and original ac
   try {
     await show();
     expect(actionCalls).toBe(0);
-    expect(host.querySelector('[data-content-item-slot="preview"], img')).toBeNull();
+    expect(host.querySelector('[lang="fr"] [data-content-item-slot="preview"], img')).toBeNull();
     expect(host.querySelector('[data-slot="community-native-author"]')?.textContent).toContain(
       m.thread_author_unknown(),
     );
@@ -230,7 +257,7 @@ test('installed native cards render through the generated reader and original ac
     expect(host.querySelector('[data-slot="community-activity"] time')).toBeNull();
     expect(host.querySelector('[data-slot="review-citation"]')?.getAttribute('data-state')).toBe('unavailable');
     expect(host.querySelector('a[href$="#reply"]')?.getAttribute('href')).toContain(row.id);
-    expect(host.querySelector('[data-slot="reaction-chip"]')).not.toBeNull();
+    expect(host.querySelector('[data-content-item-slot="footer"] [data-slot="vote-control"]')).not.toBeNull();
     expect(
       Array.from(host.querySelectorAll('button')).some(
         (button) => button.getAttribute('aria-label') === m.report_more(),
@@ -245,7 +272,7 @@ test('installed native cards render through the generated reader and original ac
       'Original document image',
     );
     expect(host.querySelector('[lang="fr"] [data-content-item-slot="preview"]')).not.toBeNull();
-    (host.querySelector('h3 a') as HTMLElement).focus();
+    (host.querySelector('[data-slot="list-row-link"]') as HTMLElement).focus();
     post.revisionId = imageId;
     data = { ...data, regions: { review: project() } };
     await show();
@@ -253,7 +280,7 @@ test('installed native cards render through the generated reader and original ac
     expect(window.document.activeElement?.id).toBe('native-title');
     card.currentness.actions = 'unavailable';
     card.comments.count = { kind: 'lower-bound', value: 2 };
-    card.media.images[0]!.containerId = row.id; // A thread is not the opening post's media container.
+    card.media.images[0]!.containerId = post.id; // A post ID cannot own thread-scoped media.
     data = { ...data, sourceKey: crypto.randomUUID(), regions: { review: project() } };
     await show();
     expect(host.querySelector('[data-slot="community-actions"]')).toBeNull();

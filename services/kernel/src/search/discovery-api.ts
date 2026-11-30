@@ -222,6 +222,8 @@ export type DiscoveryConsumerCaptureInput = Omit<PublicFilterConsumerCaptureInpu
     representation: 'discovery-v1';
     filterDocument: DiscoveryFilterDocument | undefined;
     comparator: 'mixed-public-v1';
+    /** The generation producer enrolls the intrinsic mixed text, kind and order writer dependencies on its original. */
+    populationCoverage?: 'intrinsic-v1';
     /** Credited-creator text matches Persons credited on works; `text` is then the creator-name operand. */
     textField?: 'credited_creator';
     creditQualifiers?: readonly { property: string; value: string }[];

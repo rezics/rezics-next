@@ -154,6 +154,7 @@ export function withReadTransaction<T>(
   pool: Pool,
   read: (client: PoolClient) => Promise<T>,
   requestDeadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
+  options?: Readonly<{ genericPlans?: true }>,
 ): Promise<T> {
   const inherited = snapshots.getStore()?.get(pool);
   const owned = inherited?.live ? inherited : undefined;
@@ -173,9 +174,6 @@ export function withReadTransaction<T>(
     deadline,
     async (client) => {
       requireAccessDeadline(deadline);
-      const remaining = Math.max(1, Math.floor(deadline - Date.now()));
-      await client.query(`SET LOCAL statement_timeout = '${remaining}ms'`);
-      requireAccessDeadline(deadline);
       const ownedSnapshot = { client, deadline, live: true };
       snapshot = ownedSnapshot;
       const next = new Map(snapshots.getStore());
@@ -186,7 +184,7 @@ export function withReadTransaction<T>(
         ownedSnapshot.live = false;
       }
     },
-    readLifetimeOptions,
+    { ...readLifetimeOptions, ...options, transactionTimeout: 'together' },
   );
   return visit.finally(() => {
     if (snapshot) snapshot.live = false;

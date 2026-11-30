@@ -1,9 +1,16 @@
-import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/release-contract';
 import { discoverySearchHref } from '../../search/search-params';
+import type { LegacySearchPage } from '../../search/discovery';
 
 /** Exact released identities. An Edition is never silently replaced by its work. */
 export const bookCatalogueTypes = BOOK_CATALOGUE_TYPES;
 export type BookCatalogueType = (typeof bookCatalogueTypes)[number];
+export const bookPreviewTypes = ['schema:Book', 'schema:BookSeries'] as const satisfies readonly BookCatalogueType[];
+export const bookPreviewLimit = 6;
+export type BookPreviewShelf = { type: (typeof bookPreviewTypes)[number] } & (
+  | { state: 'ready'; subjects: Pick<LegacySearchPage['subjects'][number], 'id' | 'type' | 'labels' | 'summary'>[] }
+  | { state: 'unavailable' }
+);
 
 export type BookCatalogueChoice = {
   type: BookCatalogueType;
@@ -14,11 +21,11 @@ export type BookCatalogueChoice = {
   descriptionLanguage?: string | null;
 };
 
-type DescriptorRead =
+type SummaryRead =
   | { ok: false; reason: 'missing' | 'unavailable' }
   | {
       ok: true;
-      descriptor: {
+      summary: {
         label: string;
         language: string | null;
         description: string | null;
@@ -29,16 +36,16 @@ type DescriptorRead =
 /** Finite released metadata only. The destination applications own their page requests. */
 export async function readBookCatalogue<Locale extends string>(
   locale: Locale,
-  readDescriptor: (type: BookCatalogueType, locale: string) => Promise<DescriptorRead>,
+  readSummaries: (types: readonly BookCatalogueType[], locale: string) => Promise<SummaryRead[]>,
 ): Promise<{ locale: Locale; choices: BookCatalogueChoice[] }> {
-  const choices = await Promise.all(
-    bookCatalogueTypes.map(async (type): Promise<BookCatalogueChoice> => {
-      const result = await readDescriptor(type, locale);
-      if (!result.ok) return { type, state: result.reason };
-      const { label, language, description, descriptionLanguage } = result.descriptor;
-      return { type, state: 'ready', label, language, description, descriptionLanguage };
-    }),
-  );
+  const results = await readSummaries(bookCatalogueTypes, locale);
+  const choices = bookCatalogueTypes.map((type, i): BookCatalogueChoice => {
+    const result = results[i];
+    if (!result) return { type, state: 'unavailable' };
+    if (!result.ok) return { type, state: result.reason };
+    const { label, language, description, descriptionLanguage } = result.summary;
+    return { type, state: 'ready', label, language, description, descriptionLanguage };
+  });
   return { locale, choices };
 }
 

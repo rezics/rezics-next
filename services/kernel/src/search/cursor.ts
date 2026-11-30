@@ -166,6 +166,7 @@ function nonempty(value: unknown): value is string {
 }
 
 const TYPE_COLLECTION_RANK_PREFIX = 'type-collection-rank-v1';
+const TYPE_NAME_RANK_PREFIX = 'type-name-rank-v1';
 
 export function encodeTypeCollectionRankCursor(
   ring: KeyRing,
@@ -175,10 +176,11 @@ export function encodeTypeCollectionRankCursor(
   release: string,
   now: number,
 ): Promise<string> {
+  const prefix = continuation.after.length === 2 ? TYPE_NAME_RANK_PREFIX : TYPE_COLLECTION_RANK_PREFIX;
   return encodeSearchCursor(
     ring,
     binding,
-    { generation, after: [TYPE_COLLECTION_RANK_PREFIX, JSON.stringify({ ...continuation, release })] },
+    { generation, after: [prefix, JSON.stringify({ ...continuation, release })] },
     now,
   );
 }
@@ -186,7 +188,12 @@ export function encodeTypeCollectionRankCursor(
 export function typeCollectionRankContinuation(
   after: readonly SearchSortValue[],
 ): (TypeCollectionRankContinuation & Readonly<{ release: string }>) | null {
-  if (after.length !== 2 || after[0] !== TYPE_COLLECTION_RANK_PREFIX || typeof after[1] !== 'string') return null;
+  if (
+    after.length !== 2 ||
+    (after[0] !== TYPE_COLLECTION_RANK_PREFIX && after[0] !== TYPE_NAME_RANK_PREFIX) ||
+    typeof after[1] !== 'string'
+  )
+    return null;
   let value: unknown;
   try {
     value = JSON.parse(after[1]);
@@ -195,7 +202,9 @@ export function typeCollectionRankContinuation(
   }
   if (!record(value) || !nonempty(value.release) || !record(value.cut) || !Array.isArray(value.after)) return null;
   const { physicalTarget, incarnation, types } = value.cut;
-  const [count, name, subject] = value.after;
+  const tuple = value.after;
+  const name = tuple.at(-2);
+  const subject = tuple.at(-1);
   if (
     !nonempty(physicalTarget) ||
     !nonempty(incarnation) ||
@@ -209,15 +218,16 @@ export function typeCollectionRankContinuation(
         typeof item.revision !== 'string' ||
         !/^[1-9]\d{0,18}$/.test(item.revision),
     ) ||
-    value.after.length !== 3 ||
-    !Number.isSafeInteger(count) ||
-    count < 0 ||
-    count > 2147483647 ||
     (name !== null && typeof name !== 'string') ||
     !nonempty(subject)
   )
     return null;
-  return { cut: { physicalTarget, incarnation, types }, after: [count, name, subject], release: value.release };
+  const cut = { physicalTarget, incarnation, types };
+  if (after[0] === TYPE_NAME_RANK_PREFIX)
+    return tuple.length === 2 ? { cut, after: [name, subject], release: value.release } : null;
+  const count = tuple[0];
+  if (tuple.length !== 3 || !Number.isSafeInteger(count) || count < 0 || count > 2147483647) return null;
+  return { cut, after: [count, name, subject], release: value.release };
 }
 
 export function retainedSearchContinuation(after: readonly SearchSortValue[]): RetainedSearchContinuation | null {

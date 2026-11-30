@@ -1,8 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { followListQuery, getFollowList, type FollowEdge } from '../library/follow-transport';
 
-/** This Space-filtered receiver supports only native Space and Realm destinations. */
-type NativeDestination = Extract<NonNullable<FollowEdge['destination']>, { kind: 'space' | 'realm' }>;
+type NativeDestination = Extract<NonNullable<FollowEdge['destination']>, { kind: 'space' | 'realm' | 'zone' }>;
 export type ShellCommunity = {
   id: string;
   kind: NativeDestination['kind'];
@@ -10,7 +9,13 @@ export type ShellCommunity = {
   titleLanguage?: string;
   path: `/${string}`;
 };
-export type ShellCommunities = { subject: string; locale: string; items: ShellCommunity[]; more: boolean };
+type FollowWindow = { items: ShellCommunity[]; more: boolean };
+export type ShellCommunities = {
+  subject: string;
+  locale: string;
+  communities: FollowWindow | null;
+  zones: FollowWindow | null;
+};
 export const SHELL_COMMUNITY_LIMIT = 12;
 
 /** Consume the FULL projection; never infer a Realm from ownership or a Space address from its UUID. */
@@ -22,7 +27,12 @@ export function shellFollowDestination(follow: FollowEdge): ShellCommunity | nul
     !('label' in target) ||
     !target.label ||
     !destination ||
-    (destination.kind !== 'space' && destination.kind !== 'realm')
+    destination.kind === 'unavailable' ||
+    target.id !== follow.targetId ||
+    (follow.targetType === 'zone'
+      ? destination.kind !== 'zone' || destination.zoneId !== follow.targetId
+      : follow.targetType !== 'space' ||
+        (destination.kind !== 'realm' && (destination.kind !== 'space' || destination.spaceId !== follow.targetId)))
   )
     return null;
   const title = typeof target.label === 'string' ? target.label : target.label.value;
@@ -44,6 +54,8 @@ function shellDestinationPath(destination: NativeDestination): `/${string}` | nu
       return `/spaces/${encodeURIComponent(destination.address)}`;
     case 'realm':
       return `/realms/${encodeURIComponent(destination.realmId)}`;
+    case 'zone':
+      return `/zones/${encodeURIComponent(destination.zoneId)}`;
   }
 }
 
@@ -51,12 +63,17 @@ function shellDestinationPath(destination: NativeDestination): `/${string}` | nu
 export async function loadShellCommunities(
   client: KernelClient,
   authorization: string,
-): Promise<Pick<ShellCommunities, 'items' | 'more'>> {
-  const result = await getFollowList(client, authorization, followListQuery(undefined, SHELL_COMMUNITY_LIMIT, 'space'));
+  targetType: 'space' | 'zone' = 'space',
+): Promise<FollowWindow> {
+  const result = await getFollowList(
+    client,
+    authorization,
+    followListQuery(undefined, SHELL_COMMUNITY_LIMIT, targetType),
+  );
   if (result.error || !result.data) throw new Error('Community navigation unavailable');
   return {
     items: result.data.follows.flatMap((follow) => {
-      const item = shellFollowDestination(follow);
+      const item = follow.targetType === targetType ? shellFollowDestination(follow) : null;
       return item ? [item] : [];
     }),
     more: !!result.data.next,

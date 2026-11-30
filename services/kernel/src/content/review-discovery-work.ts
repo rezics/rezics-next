@@ -1,3 +1,4 @@
+import { relayConcurrencyForPool, startRelays } from '../events/relays.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { WorkContext } from '../work/registry.ts';
 import { WORK_APPLICATION } from '../work/client.ts';
@@ -6,6 +7,7 @@ import {
   createReviewDiscoveryDispatchEffect,
   createReviewDiscoveryEffect,
   processReviewDiscoveryPage,
+  reviewDiscoveryInputRelay,
 } from './review-discovery-lifecycle.ts';
 import type { ReviewDiscoveryWork } from './review-discovery-events.ts';
 
@@ -47,8 +49,16 @@ export function registerReviewDiscoveryWork(context: WorkContext): void {
     },
     { name: REVIEW_DISCOVERY_WORKFLOW },
   );
+  if (!context.addNativeEffects) throw new Error('Review Discovery requires native effects admission');
+  context.addNativeEffects([createReviewDiscoveryEffect(context.pool)]);
+  context.addService(
+    () =>
+      startRelays(context.pool, [reviewDiscoveryInputRelay(context.pool)], {
+        concurrency: relayConcurrencyForPool(context.pool),
+      }),
+    { servesOriginals: true },
+  );
   context.addEffects([
-    createReviewDiscoveryEffect(context.pool),
     createReviewDiscoveryDispatchEffect(context.pool, (ref) => enqueueReviewDiscoveryWork(context, ref)),
   ]);
 }

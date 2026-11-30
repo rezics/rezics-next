@@ -7,8 +7,8 @@ export const literaryStyle = {
   heading:
     'text-xl font-semibold leading-snug tracking-tight [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:text-2xl',
   link: cn(
-    buttonVariants({ variant: 'link' }),
-    'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+    buttonVariants({ variant: 'link', size: 'sm' }),
+    'max-w-full justify-start whitespace-normal text-start [overflow-wrap:anywhere]',
     'underline',
   ),
   disclosure: 'cursor-pointer text-sm font-medium [overflow-wrap:anywhere]',

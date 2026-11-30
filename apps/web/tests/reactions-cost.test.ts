@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import type { SessionEnv } from '../src/session/client.ts';
-import { changeReactionRequest, validateReaction } from '../src/threads/reaction-request.ts';
-import { loadThreadPage } from '../src/threads/thread-page.ts';
+import { changeReactionRequest, readReactionRequest, validateReaction } from '../src/threads/reaction-request.ts';
+import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
+import recordedThread from '../src/kernel/recorded/thread.json';
+import { loadThreadPage, type ReadingPage } from '../src/threads/thread-page.ts';
 
 const sessionId = 'a'.repeat(43);
 const csrf = 'A'.repeat(22);
@@ -66,21 +68,15 @@ function recordingClient(size: number, metrics: Metrics, calls: KernelCall[]) {
           authorization: request.headers.get('authorization'),
           idempotencyKey: request.headers.get('idempotency-key'),
         });
-        if (request.method === 'GET' && url.pathname === `/v1/threads/${threadId}`) {
-          return Response.json({
-            thread: {
-              id: threadId,
-              reactions: { upvote: size },
-              viewerReaction: 'upvote',
-              firstPost: { id: `${threadId}-first` },
-            },
-          });
-        }
-        if (request.method === 'GET' && url.pathname === `/v1/threads/${threadId}/posts`) {
-          return Response.json({
-            posts: stored.map((id) => ({ id, reactions: { like: 1 }, viewerReaction: null })),
-            next: null,
-          });
+        if (request.method === 'GET' && url.pathname === `/v1/threads/${threadId}/reading-page`) {
+          const thread = {
+            ...recordedThread.thread,
+            id: threadId,
+            reactions: { upvote: size },
+            firstPost: { ...recordedThread.thread.firstPost, threadId },
+          } as ReadingPage['thread'];
+          const replies = stored.slice(1).map((id) => ({ ...thread.firstPost, id }));
+          return Response.json(authoredReadingPage(thread, replies));
         }
         if (url.pathname === `/v1/posts/${stored[0]}/reaction` && request.method === 'PUT') {
           return Response.json({ kind: 'like' });
@@ -141,9 +137,9 @@ test('thread page reads stay within their bound as s grows', async () => {
     expect(page.posts.posts).toHaveLength(size);
     expect(page.thread.reactions).toEqual({ upvote: size });
     expect(metrics).toEqual({ K: 2, D: 0, R: 0, A: 0 });
-    expect(recorded.peak()).toBe(2);
+    expect(recorded.peak()).toBe(1);
     expect(calls.map((call) => `${call.method} ${call.path}`).sort()).toEqual(
-      [`GET /v1/threads/${threadId}`, `GET /v1/threads/${threadId}/posts`].sort(),
+      [`GET /v1/threads/${threadId}/reading-page`, `GET /v1/boards/${recordedThread.thread.boardId}`].sort(),
     );
     expect(calls.every((call) => call.authorization === null)).toBe(true);
     expect(calls.some((call) => call.path.endsWith('/reaction'))).toBe(false);
@@ -201,6 +197,43 @@ test('a matching subject reader keeps the current subject route and one-operatio
     expect(calls.map((call) => call.path)).toEqual([`/v1/subjects/${subjectId}/reaction`]);
     expect(calls[0]?.authorization).toBe('Bearer access');
     expect(calls[0]?.idempotencyKey).toMatch(uuid);
+  }
+});
+
+test('subject vote changes use the same viewer slot and return the public projection watermark', async () => {
+  let selected: 'upvote' | 'downvote' | null = null;
+  let watermark: { epoch: number; position: string } | null = null;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (url, init) => {
+      const request = new Request(url, init);
+      const path = new URL(request.url).pathname;
+      if (path === `/v1/subjects/${subjectId}/reactions` && request.method === 'GET') {
+        return Response.json({ counts: watermark && selected ? [{ kind: selected, count: 1 }] : [], watermark });
+      }
+      expect(path).toBe(`/v1/subjects/${subjectId}/reaction`);
+      switch (request.method) {
+        case 'PUT':
+          selected = (await request.json()).kind;
+          return Response.json({ kind: selected });
+        case 'DELETE':
+          selected = null;
+          return new Response(null, { status: 204 });
+        default:
+          return Response.json({ kind: selected });
+      }
+    },
+  });
+  const env = sessionEnv({ K: 0, D: 0, R: 0, A: 0 });
+  for (const kind of ['upvote', 'downvote', null] as const) {
+    const input = validateReaction({ target: 'subject', id: subjectId, expectedReader: 'member', kind });
+    expect(await changeReactionRequest(input, signedRequest('POST'), env, client)).toEqual({ ok: true });
+    if (kind !== 'upvote') watermark = { epoch: 1, position: kind ? '2' : '3' };
+    expect(await readReactionRequest(input, signedRequest('POST'), env, client)).toEqual({
+      ok: true,
+      counts: kind === 'downvote' ? { downvote: 1 } : {},
+      value: kind,
+      reactionsAsOf: watermark,
+    });
   }
 });
 

@@ -1,6 +1,7 @@
 /** Bounded native mapping and published-identity reads. Constructed from bound native read capabilities. */
 export {
   IDENTITY_RATING_REPAIR_MAX_ORIGINALS,
+  observeIdentityMappingsForRecheck,
   readIdentityBasis,
   readIdentityHome,
   readIdentityMappings,

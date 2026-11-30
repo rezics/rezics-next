@@ -1,15 +1,29 @@
+import {
+  measurePublicFilterIteratorSteps as iteratorSteps,
+  profiledSearchResultFields,
+  searchResultFields,
+} from './public-filter-query-profile.ts';
+import { publicCloseSettlement } from './public-preparation-store.ts';
+import { createPreparedCaptureTurns } from './prepared-capture-turns.ts';
 import { encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
-import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
+import {
+  hasDispatchableRepairCoverage,
+  permitsIncompleteMixedRepair,
+  type RepairCoverageScope,
+} from './public-filter-repair-coverage.ts';
+import { intrinsicDiscoveryDependencies, intrinsicDiscoveryPopulation } from './discovery-population-capture.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import { encodeRepairIntent, encodeStagedRepairWork } from './public-filter-repair-encoding.ts';
 import type {
+  PublicFilterSourceDefinition,
   NativePublicFilterPublication,
   NativePublicFilterPublicationCompletion,
 } from '../semantic/public-filter-source-binding.ts';
 import {
+  ownsNativePopulationPage,
   joinNativePublicFilterRepair,
   readNativePublicFilterPublicationCompletion,
   readNativePublicFilterRepairStart,
@@ -52,7 +66,13 @@ import { compileFilter } from './filter.ts';
 import { hasPublicBookSearchShape, isBasicSearchText } from './request.ts';
 import { compileText, TEXT_LIMITS, type TextNode } from './text.ts';
 import { assertCompleteSearch } from './complete-search.ts';
-import { subjectIndexName, discoveryIndexName, readSubjectCreditMappingFormatForIndex } from './indices.ts';
+import {
+  subjectIndexName,
+  discoveryIndexName,
+  readSubjectCreditMappingFormatForIndex,
+  supportsSubjectIndexOrder,
+} from './indices.ts';
+import { DISCOVERY_FORMAT_IDENTITY_QUERY, matchesDiscoveryFormatIdentity } from './discovery-format-identity.ts';
 import { INDEX_UUID_QUERY, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { admitSearchPayload, requireSearchOverflow } from './query-payload.ts';
 import { SCOPE_HIT_TEMPLATE } from './query-templates.ts';
@@ -76,6 +96,23 @@ export type CompiledPublicFilterConsumerCapture = Readonly<{
   textLeaves: ReturnType<typeof compileText>['leaves'];
   dependencyKeys: readonly PublicFilterDependencyKey[];
 }>;
+
+/** A retained Subject query may start a new immutable capture at its signed keyset.
+ * The two definitions still have to identify the same source, meaning, predicate and order. */
+function sameKeysetScope(previous: PublicFilterSourceDefinition, next: PublicFilterSourceDefinition): boolean {
+  const original = previous.capture;
+  const successor = next.capture;
+  if ('representation' in original || 'purpose' in original || 'representation' in successor || 'purpose' in successor)
+    return false;
+  if (!successor.after || previous.meaning.digest !== next.meaning.digest) return false;
+  const { after: _oldAfter, ratingPhase: _oldPhase, ...oldQuery } = original;
+  const { after: _newAfter, ratingPhase: _newPhase, ...newQuery } = successor;
+  return (
+    isDeepStrictEqual(previous.source, next.source) &&
+    isDeepStrictEqual(previous.dependencyKeys, next.dependencyKeys) &&
+    isDeepStrictEqual(oldQuery, newQuery)
+  );
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -310,73 +347,11 @@ export async function readPublicFilterConsumerIncarnation(
   return uuid;
 }
 
-function iteratorSteps(body: unknown): number {
-  const malformed = () => new SearchUnavailableError('Native consumer query profile is missing or malformed');
-  if (!record(body) || !record(body.profile) || !Array.isArray(body.profile.shards)) throw malformed();
-  // Completion is checked before profiling. Every executed shard must still have cost evidence;
-  // skipped shards may have no query profile, but duplicates cannot stand in for another shard.
-  if (
-    !record(body._shards) ||
-    typeof body._shards.total !== 'number' ||
-    typeof body._shards.skipped !== 'number' ||
-    body.profile.shards.length < body._shards.total - body._shards.skipped
-  )
-    throw malformed();
-  const shardIds = new Set<string>();
-  let count = 0;
-  for (const shard of body.profile.shards) {
-    if (
-      !record(shard) ||
-      typeof shard.id !== 'string' ||
-      !shard.id.length ||
-      shardIds.has(shard.id) ||
-      !Array.isArray(shard.searches) ||
-      !shard.searches.length
-    )
-      throw malformed();
-    shardIds.add(shard.id);
-    for (const search of shard.searches) {
-      if (!record(search) || !Array.isArray(search.query) || !search.query.length) throw malformed();
-      const pending: unknown[] = [...search.query];
-      while (pending.length) {
-        const node = pending.pop();
-        if (!record(node) || !record(node.breakdown)) throw malformed();
-        for (const field of ['next_doc_count', 'advance_count']) {
-          const value = node.breakdown[field];
-          if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw malformed();
-          count += value;
-          if (!Number.isSafeInteger(count)) throw malformed();
-        }
-        if (node.children !== undefined) {
-          if (!Array.isArray(node.children)) throw malformed();
-          pending.push(...node.children);
-        }
-      }
-    }
-  }
-  return count;
-}
-
-/** Shared native profiler for ordered preparation's count-free PIT keepalive. */
-export const measurePublicFilterIteratorSteps = iteratorSteps;
+export { measurePublicFilterIteratorSteps } from './public-filter-query-profile.ts';
 
 type OrdinaryPlan = SearchPlan & { sort: 'relevance' | 'name' | 'id' | 'collections' };
 type OrdinaryCapture = OrdinaryPlan &
   Pick<Partial<PublicFilterConsumerCaptureInput>, 'bookTypeList' | 'filterDocument' | 'text'>;
-
-function isNameOrderedTypeCapture(
-  plan: Pick<SearchPlan, 'sort' | 'query' | 'boost' | 'overflowProperties'> &
-    Pick<Partial<PublicFilterConsumerCaptureInput>, 'filterDocument'>,
-): boolean {
-  return (
-    plan.sort === 'name' &&
-    plan.filterDocument !== undefined &&
-    'type' in plan.filterDocument &&
-    plan.query === undefined &&
-    plan.boost === undefined &&
-    !plan.overflowProperties?.length
-  );
-}
 
 type NativePitPayload = {
   pit_id: string;
@@ -387,6 +362,8 @@ type NativePitPayload = {
       _index: string;
       _source: { partition: number; security_revision: number };
       matched_queries?: string[];
+      highlight?: unknown;
+      inner_hits?: unknown;
       sort: (string | number | null)[];
     }[];
   };
@@ -434,7 +411,7 @@ export async function queryPublicFilterConsumerPit(
           : [{ id: 'asc' }];
   const hasOverflow = (plan.overflowProperties?.length ?? 0) > 0;
   const book = plan.bookTypeList === true;
-  const boundedPage = book || isNameOrderedTypeCapture(plan);
+  const boundedPage = book || supportsSubjectIndexOrder(plan);
   const profile = !boundedPage || !servingPage;
   const filter =
     plan.filter ??
@@ -464,16 +441,16 @@ export async function queryPublicFilterConsumerPit(
     '/_search',
     {
       query,
-      ...(evidencePlan && { highlight: evidencePlan.highlight }),
       pit: { id: queried.snapshot.pit },
       size: plan.size,
       sort,
       ...(plan.after === undefined ? {} : { search_after: plan.after }),
-      // Type lists publish no total. A native threshold of one retains the internal
+      // Ordered pages publish no total. A native threshold of one retains the internal
       // exact/lower-bound contract and lets the sorted collector stop at the page boundary.
       track_total_hits: boundedPage ? 1 : 10_000,
       ...(profile && { profile: true }),
       _source: ['partition', 'security_revision'],
+      ...(evidencePlan ? { highlight: evidencePlan.highlight } : {}),
       ...(hasOverflow
         ? { aggs: { overflow: { filter: { terms: { relation_facet_overflow: plan.overflowProperties } } } } }
         : {}),
@@ -482,10 +459,7 @@ export async function queryPublicFilterConsumerPit(
       timeoutMs: remaining(context),
       query: {
         allow_partial_search_results: false,
-        ...(boundedPage && {
-          filter_path:
-            'error,status,timed_out,terminated_early,_shards,pit_id,hits.total,hits.hits' + (profile ? ',profile' : ''),
-        }),
+        filter_path: profile ? profiledSearchResultFields : searchResultFields,
       },
     },
   );
@@ -502,7 +476,7 @@ export async function queryPublicFilterConsumerPit(
       partition: hit._source.partition,
       securityRevision: hit._source.security_revision,
       matched: hit.matched_queries ?? [],
-      ...(evidence && { engineEvidence: evidence[index]! }),
+      ...(evidence ? { engineEvidence: evidence[index]! } : {}),
       sort: hit.sort,
     })),
     total: {
@@ -561,7 +535,10 @@ export async function queryScopeOrderedKeys(
         overflow_properties: plan.overflowProperties,
       },
     },
-    { timeoutMs: remaining(context), query: { allow_partial_search_results: false } },
+    {
+      timeoutMs: remaining(context),
+      query: { allow_partial_search_results: false, filter_path: profiledSearchResultFields },
+    },
   );
   if (record(body) && typeof body.pit_id === 'string') await retainPit(body.pit_id);
   if (status !== 200) throw new SearchUnavailableError('Ordered Scope native query did not complete');
@@ -663,7 +640,12 @@ export async function applyPublicFilterConsumerActions(
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { hasBookBindingSteps } from '../request/book-binding-steps.ts';
-import { discardConnection, withConnection, withBoundedCommandConnection } from '../database/pool.ts';
+import {
+  discardConnection,
+  supportsCombinedTransactionSetup,
+  withBoundedCommandConnection,
+  withConnection,
+} from '../database/pool.ts';
 import { withBoundedReadLifetime, type NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type {
@@ -694,6 +676,7 @@ import type {
   CustodyRegistration,
   CustodyUse,
   CustodyCost,
+  CustodyPitPreflight,
   CustodyExecution,
 } from './public-filter-custody-contract.ts';
 import {
@@ -734,7 +717,6 @@ import {
 } from './account-discovery.ts';
 import { readCandidateAccounts } from './discovery-current.ts';
 import { readOwnerCandidates, type DiscoveryOwnerCandidate } from './disclosure/owner-current.ts';
-import { hasDiscoveryDocumentFormat } from './discovery-documents.ts';
 import { discoveryAliasMatches, discoveryConsumer } from './generations.ts';
 import { subjectConsumer } from './runner.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
@@ -905,6 +887,45 @@ function decodeWork(encoded: string): ConsumerWork {
     throw new ConsumerFailure('observation_lost');
   }
 }
+/** The standalone v2 prefix template has no continuation. Its first claimed window
+ * may discharge only the original handoff, after the raw response is retained. */
+export function standaloneSuggestionWork(
+  previous: string | null | undefined,
+  queried: PublicFilterQueriedObservation,
+  execution: string,
+) {
+  if (!previous) return;
+  const work = decodeWork(previous);
+  if (!work.independentPit) return;
+  if (!work.adopted || work.bootstrap.id !== queried.snapshot.observation || !isDeepStrictEqual(work.queried, queried))
+    return null;
+  work.execution = execution;
+  delete work.independentPit;
+  return { registration: work.registration.id, previous, next: boundedWork(work) };
+}
+function initialConsumerWork(
+  registration: ConsumerWork['registration'],
+  bootstrap: PublicSourceBootstrap,
+  independent: boolean,
+): ConsumerWork {
+  return {
+    registration,
+    bootstrap: retainedBootstrap(bootstrap),
+    ...(independent ? { independentPit: true as const } : {}),
+    queried: null,
+    materializing: null,
+    projectionSource: null,
+    execution: null,
+    frontier: null,
+    repair: null,
+    repairPage: null,
+    records: [],
+    dispatch: null,
+    rounds: 0,
+    charged: 0,
+    adopted: false,
+  };
+}
 function retainedBootstrap(bootstrap: PublicSourceBootstrap): Omit<PublicSourceBootstrap, 'definition'> {
   return {
     id: bootstrap.id,
@@ -974,6 +995,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   const target = config.physicalTarget;
   if (!/^[a-z0-9][a-z0-9-]{0,95}$/.test(target)) throw new TypeError('Consumer requires a physical target');
   const binding = config.binding;
+  const preparedCaptures = createPreparedCaptureTurns();
   const custody = createPublicFilterCustody(config.pool, binding);
   const pending = new Set<Promise<unknown>>();
   const owned = new Map<
@@ -1042,34 +1064,56 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       fundedStatements++;
       return parameters;
     };
-    const sql = async <T extends import('pg').QueryResultRow>(
+    const accountReply = (result: import('pg').QueryResult, countedRows: boolean, writes = false) => {
+      // A native snapshot can submit BEGIN and SET LOCAL together. The driver returns
+      // one result per command in the original simple-query message.
+      for (const reply of Array.isArray(result) ? result : [result]) {
+        if (!countedRows) cost.rows += reply.rows.length;
+        cost.bytes += treeByteLength(reply.rows, 'value');
+        if (writes) cost.resultWrites += reply.rowCount ?? 0;
+      }
+    };
+    const submitFunded = async <T extends import('pg').QueryResultRow>(
       query: string | Readonly<{ name: string; text: string }>,
-      values: unknown[] | (() => unknown[]) = [],
-      countedRows = false,
-      joined?: PoolClient,
+      parameters: unknown[],
+      countedRows: boolean,
+      roleClient?: PoolClient,
     ) => {
+      check();
       const text = typeof query === 'string' ? query : query.text;
-      const parameters = fundSql(text, values);
       const request: import('pg').QueryConfig & { query_timeout: number } = {
         ...(typeof query === 'string' ? {} : { name: query.name }),
         text,
         values: parameters,
         query_timeout: remaining(context),
       };
-      const accountReply = (result: import('pg').QueryResult<T>) => {
-        if (!countedRows) cost.rows += result.rows.length;
-        cost.bytes += treeByteLength(result.rows, 'value');
+      const receive = (result: import('pg').QueryResult) => {
+        accountReply(result, countedRows);
         check();
-        return result;
       };
-      if (joined) return accountReply(await joined.query<T>(request));
-      const client = await connect((db) => async (query, values) => accountReply(await db.query<T>(query, values)));
+      if (roleClient) {
+        const result = await roleClient.query<T>(request);
+        receive(result);
+        return result;
+      }
+      const client = await connect((db) => async (query, values) => {
+        const result = await db.query(query, values);
+        receive(result);
+        return result;
+      });
       try {
         return await client.query<T>(request);
       } finally {
         client.release();
       }
     };
+    const sql = <T extends import('pg').QueryResultRow>(
+      query: string | Readonly<{ name: string; text: string }>,
+      values: unknown[] | (() => unknown[]) = [],
+      countedRows = false,
+      roleClient?: PoolClient,
+    ) =>
+      submitFunded<T>(query, fundSql(typeof query === 'string' ? query : query.text, values), countedRows, roleClient);
     const unavailable = (reason: PublicFilterConsumerUnavailable['reason']): PublicFilterConsumerUnavailable => ({
       status: 'unavailable',
       reason,
@@ -1149,9 +1193,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       async (query: string | NativeReadQueryConfig, values?: unknown[]) => {
         const request = reserved ? (query as NativeReadQueryConfig) : reserveQuery(query, values);
         const result = await db.query(request);
-        cost.rows += result.rows.length;
-        cost.bytes += treeByteLength(result.rows, 'value');
-        if (/\b(INSERT|UPDATE|DELETE)\b/.test(request.text)) cost.resultWrites += result.rowCount ?? 0;
+        accountReply(result, false, /\b(INSERT|UPDATE|DELETE)\b/.test(request.text));
         if (!rollback(request)) check();
         return result;
       };
@@ -1222,7 +1264,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                     throw error;
                   }
                   unfinished = false;
-                } else if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(result.command)) {
+                } else if (
+                  (Array.isArray(result) ? result : [result]).some((reply) =>
+                    ['BEGIN', 'COMMIT', 'ROLLBACK'].includes(reply.command),
+                  )
+                ) {
                   // Chained transactions and savepoint rollback are not evidence
                   // that the session is safe to return to the Pool.
                   unfinished = true;
@@ -1304,6 +1350,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       add,
       check,
       fundSql,
+      submitFunded,
       get fundedStatements() {
         return fundedStatements;
       },
@@ -1323,6 +1370,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       unavailable,
       take,
       takePreparation,
+      admitPreparation(next: PublicFilterCost) {
+        const prior = { ...cost };
+        const keys = preparationInputKeys;
+        try {
+          takePreparation({ cost: next });
+        } finally {
+          Object.assign(cost, prior);
+          preparationInputKeys = keys;
+        }
+      },
       native,
       pool,
       inputLimit,
@@ -1342,12 +1399,56 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     release?: CustodyUse,
     m?: Meter,
   ) {
-    const result = await custody.closeObservation(q, config.search, { deadline: context.deadline }, release);
+    const lease =
+      abortSource && bootstrapBinding(binding) && binding.abortClosedOn
+        ? publicCloseSettlement(config.pool, context, q)
+        : undefined;
+    const settle =
+      lease && bootstrapBinding(binding) && binding.abortClosedOn
+        ? async (client: PoolClient, work: string | null) => {
+            if (work) {
+              const source = await binding.abortClosedOn!(
+                config.pool,
+                client,
+                decodeWork(work).bootstrap.id,
+                q,
+                context,
+              );
+              m?.add(source.cost);
+              if (source.status === 'separate') return false;
+              if (source.status !== 'marked') throw new ConsumerFailure('source_pending');
+            }
+            await lease.apply(client);
+            return true;
+          }
+        : undefined;
+    const result = await custody.closeObservation(q, config.search, { deadline: context.deadline }, release, settle);
     m?.add(result.cost);
     if (result.status !== 'closed') throw new ConsumerFailure('observation_lost');
     owned.delete(q.snapshot.observation);
-    if (abortSource && bootstrapBinding(binding) && result.consumerWork)
-      await binding.abort({ bootstrap: decodeWork(result.consumerWork).bootstrap.id }, context);
+    if (result.settled) lease!.committed();
+    else if (abortSource && bootstrapBinding(binding) && result.consumerWork) {
+      const source = await binding.abort({ bootstrap: decodeWork(result.consumerWork).bootstrap.id }, context);
+      if (lease && source.status !== 'pending' && source.status !== 'aborted')
+        throw new ConsumerFailure('source_pending');
+    }
+  }
+
+  async function retireTerminal(
+    q: PublicFilterQueriedObservation,
+    context: PublicFilterConsumerContext,
+    use?: CustodyUse,
+    m?: Meter,
+  ) {
+    if (
+      q.snapshot.kind === 'pit' &&
+      config.handoffExhausted &&
+      (await config.handoffExhausted(q, context, use, (cleanup) => closeExact(q, cleanup, true)))
+    ) {
+      owned.delete(q.snapshot.observation);
+      return;
+    }
+    await closeExact(q, context, true, use, m);
   }
 
   const undelivered = new Map<string, { q: PublicFilterQueriedObservation; abortSource: boolean }>();
@@ -1380,12 +1481,25 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     unpublishedPits.set(q, () => retireUndelivered(q, true));
   }
 
-  async function releaseUse(use: CustodyUse, context: PublicFilterConsumerContext, m: Meter) {
-    const released = m.take(await custody.release(use, context));
+  async function releaseUse(
+    use: CustodyUse,
+    context: PublicFilterConsumerContext,
+    m: Meter,
+    role?: Parameters<typeof custody.release>[2],
+  ) {
+    const released = m.take(await custody.release(use, context, role));
     if (released.status !== 'released')
       throw new ConsumerFailure(released.reason === 'deadline' ? 'deadline' : 'source_pending');
   }
   type Page = {
+    predecessor?: PublicFilterConsumer;
+    roleClient?: PoolClient;
+    transferredWork?: string;
+    reserveFirstWindow?: true;
+    armedWindow?: { execution: string; size: number; encoded: string } | { error: unknown };
+    finalPrefix?: { execution: string; consumed: number };
+    // Privately encoded result of one real, durably dispatched execution. Never accepted from a cursor.
+    pendingWindow?: { execution: string; unused: number; settle(): Promise<void> };
     context: PublicFilterConsumerContext;
     bookBinding?: boolean;
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation'> & {
@@ -1401,8 +1515,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     tail: string | null;
     rounds: number;
     charged: number;
-    roleClient?: PoolClient;
-    finalPrefix?: { execution: string; consumed: number };
     ownerFinals: (() => Promise<void>)[];
     failed: boolean;
     finished: boolean;
@@ -1495,29 +1607,46 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (row?.id !== id) throw new ConsumerFailure('observation_lost');
     return row;
   }
-  async function commitPopulationRole(page: Page, run: () => Promise<void>) {
-    if (
-      page.bookPopulation ||
-      page.bookBinding ||
-      hasBookBindingSteps() ||
-      publicFilterSourceOrigin(config.source)?.pool !== config.pool
-    )
-      return run();
+  function canCommitRole(page: Page) {
+    return (
+      !page.bookPopulation && !hasBookBindingSteps() && publicFilterSourceOrigin(config.source)?.pool === config.pool
+    );
+  }
+  async function commitRole<T>(page: Page, run: () => Promise<T>): Promise<T> {
+    if (!canCommitRole(page)) return run();
     return withBoundedCommandConnection(
       config.pool,
       page.context.deadline,
       async (client) => {
-        await page.m.sql('BEGIN ISOLATION LEVEL READ COMMITTED', [], true, client);
-        // Reserve the boundary before the first role write. The bounded connection
-        // rolls back or discards the session on loss of the native result.
+        const begin = 'BEGIN ISOLATION LEVEL READ COMMITTED';
+        const planning = 'SET LOCAL plan_cache_mode = force_generic_plan';
+        if (supportsCombinedTransactionSetup(config.pool)) {
+          // Fund both commands before the simple-query message. The physical connection
+          // owns cleanup even if PostgreSQL starts the transaction and rejects the SET.
+          page.m.fundSql(begin + '; ');
+          const started = await page.m.submitFunded(begin + '; ' + planning, page.m.fundSql(planning), true, client);
+          if (
+            !Array.isArray(started) ||
+            started.length !== 2 ||
+            started[0].command !== 'BEGIN' ||
+            started[1].command !== 'SET'
+          )
+            throw new ConsumerFailure('source_pending');
+        } else {
+          await page.m.sql(begin, [], true, client);
+          await page.m.sql(planning, [], true, client);
+        }
+        // Reserve the transaction boundary before charging candidate work. A later
+        // budget refusal must still commit a native reservation that already ran.
         page.m.fundSql('COMMIT', []);
         page.roleClient = client;
         try {
-          await withPublicFilterRoleClient(page.context, config.pool, client, run);
-          const result = await client.query('COMMIT');
-          if (result.command !== 'COMMIT') throw new ConsumerFailure('source_pending');
-          page.m.cost.bytes += treeByteLength(result.rows, 'value');
+          const result = await withPublicFilterRoleClient(page.context, config.pool, client, run);
+          const committed = await client.query('COMMIT');
+          if (committed.command !== 'COMMIT') throw new ConsumerFailure('source_pending');
+          page.m.cost.bytes += treeByteLength(committed.rows, 'value');
           page.m.check();
+          return result;
         } finally {
           delete page.roleClient;
         }
@@ -1546,27 +1675,25 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return;
     }
     const id = randomUUID();
-    await commitPopulationRole(page, async () => {
-      await pageControl(page, 'plan', q.snapshot.observation, id, { points: 8, keys: 18, writes: 1 }, () => [
-        locatorHome(q.snapshot.observation),
-        q.snapshot.observation,
-        id,
-        use.token,
-        Date.now(),
-        page.context.deadline,
-        prefix?.execution ?? null,
-        prefix?.consumed ?? 0,
-        previous,
-        ceiling,
-        encodeState(page.m.cost),
-      ]);
-      page.id = id;
-      page.queried = q;
-      page.use = use;
-      const observed = await observe(q, null, undefined, page.m, page.context, page, restoredCursor);
-      if (!observationIsDisclosableFromUnknown(observed)) throw new ConsumerFailure('source_pending');
-      page.start = observed.start;
-    });
+    await pageControl(page, 'plan', q.snapshot.observation, id, { points: 8, keys: 18, writes: 1 }, () => [
+      locatorHome(q.snapshot.observation),
+      q.snapshot.observation,
+      id,
+      use.token,
+      Date.now(),
+      page.context.deadline,
+      prefix?.execution ?? null,
+      prefix?.consumed ?? 0,
+      previous,
+      ceiling,
+      encodeState(page.m.cost),
+    ]);
+    page.id = id;
+    page.queried = q;
+    page.use = use;
+    const observed = await observe(q, null, undefined, page.m, page.context, page, restoredCursor);
+    if (!observationIsDisclosableFromUnknown(observed)) throw new ConsumerFailure('source_pending');
+    page.start = observed.start;
   }
   async function reservePage(
     page: Page,
@@ -1612,40 +1739,178 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     page.charged = reserved.charged;
     return encoded;
   }
+  function pageWindowBounds(
+    plan: PublicCanonicalCaptureInput,
+    preparedMixed: boolean,
+    requested: number | undefined,
+    first: boolean,
+  ) {
+    const pageSize = 'purpose' in plan ? plan.size : (plan.pageSize ?? plan.size);
+    const allowance = preparedMixed ? 600 : Math.min(600, 6 * pageSize + 3);
+    const maxWindow = preparedMixed ? Math.min(200, allowance) : Math.min(200, 2 * pageSize + 1);
+    const requestedSize = requested ?? (preparedMixed ? Math.min(200, allowance) : plan.size);
+    if (!Number.isInteger(requestedSize) || requestedSize < 1 || requestedSize > maxWindow)
+      throw new TypeError('Invalid retained refill size');
+    return { allowance, size: first && !preparedMixed ? Math.min(pageSize + 1, requestedSize) : requestedSize };
+  }
+  async function armCapturedWindow(
+    page: Page,
+    client: PoolClient,
+    queried: PublicFilterQueriedObservation,
+    adopted: string,
+    plan: PublicCanonicalCaptureInput,
+  ) {
+    // Publish this private page state only after the parent transaction confirms its commit.
+    const staged = { ...page, roleClient: client };
+    const { allowance, size } = pageWindowBounds(plan, false, undefined, true);
+    const execution = randomUUID();
+    await withPublicFilterRoleClient(page.context, config.pool, client, async () => {
+      const acquired = page.m.take(await custody.acquire(queried, page.context, true, client));
+      if (acquired.status !== 'acquired' || acquired.consumerWork !== adopted)
+        throw new ConsumerFailure('observation_lost');
+      staged.use = acquired.use;
+      await beginPage(staged, queried, acquired.use, undefined, null, allowance, false);
+      try {
+        const encoded = await reservePage(
+          staged,
+          acquired.use,
+          execution,
+          undefined,
+          size,
+          decodeWork(adopted),
+          adopted,
+          true,
+        );
+        staged.armedWindow = { execution, size, encoded };
+      } catch (error) {
+        // A lost work comparison can still leave a paid child. Commit that charge before
+        // reporting the failed admission. The actual engine is called only by queryPlan.
+        staged.armedWindow = { error };
+      }
+    });
+    return {
+      id: staged.id,
+      use: staged.use,
+      start: staged.start,
+      rounds: staged.rounds,
+      queried,
+      charged: staged.charged,
+      armedWindow: staged.armedWindow,
+    };
+  }
   async function completePage(
     page: Page,
     execution: string,
     rows: CustodyExecution['ownRows'],
     window: RetainedWindow,
     reserved: number,
-    firstWindow?: { registration: string; bootstrap: string; previous: string; encoded: string },
+    savedWindow?: {
+      phase: 'completeFirstWindow' | 'completeWindow';
+      registration: string;
+      bootstrap: string;
+      previous: string;
+      encoded: string;
+      covered: PrivacyReductionStart;
+    },
+    stage = false,
   ) {
-    const completed = await pageControl(
-      page,
-      firstWindow ? 'completeFirstWindow' : 'complete',
-      page.queried!.snapshot.observation,
-      page.id!,
-      firstWindow ? { points: 7, keys: 15, writes: 4 } : { points: 4, keys: 8, writes: 2 },
-      () => [
-        locatorHome(page.queried!.snapshot.observation),
-        page.id,
+    const phase = savedWindow?.phase ?? 'complete';
+    const footprint =
+      phase === 'completeFirstWindow'
+        ? { points: 7, keys: 17, writes: 4 }
+        : savedWindow
+          ? { points: 6, keys: 16, writes: 3 }
+          : { points: 4, keys: 8, writes: 2 };
+    const values = () => [
+      locatorHome(page.queried!.snapshot.observation),
+      page.id,
+      execution,
+      encodeRetainedWindow({ id: execution, start: page.start!, ownRows: rows }),
+      encodeRetainedWindow(window),
+      reserved - window.raw.length,
+      encodeState(page.m.cost),
+      window.raw.length,
+      ...(savedWindow
+        ? [
+            savedWindow.registration,
+            savedWindow.bootstrap,
+            savedWindow.previous,
+            savedWindow.encoded,
+            Date.now(),
+            encodeNative(page.queried!),
+            encodeNative(savedWindow.covered),
+          ]
+        : []),
+    ];
+    if (stage && savedWindow) {
+      if (page.pendingWindow || !page.use || !page.id) throw new ConsumerFailure('observation_lost');
+      // Validate this exact paid dispatch before tentative candidates reach internal hydration.
+      // FINAL and every refill must still persist and compare the complete native result first.
+      const admitted = await pageSql(
+        page,
+        { points: 3, keys: 9, writes: 0 },
+        {
+          name: 'search_page_dispatched_window_v1',
+          text: `SELECT p.id FROM search.public_filter_coverage_page p
+          JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.pending)
+          JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(p.partition_no,p.observation)
+          WHERE (p.partition_no,p.id,p.observation,p.pending,p.reference_token)=($1,$2,$3,$4,$5)
+            AND p.state='open' AND p.deadline=$6 AND e.page_id=p.id AND e.page_status='dispatched'
+            AND e.page_size=$7 AND e.execution=$8 AND e.consumer_window IS NULL AND o.state='open'
+            AND o.queried=$9 AND o.covered=$10 AND o.consumer_work=$11`,
+        },
+        () => [
+          locatorHome(page.queried!.snapshot.observation),
+          page.id,
+          page.queried!.snapshot.observation,
+          execution,
+          page.use!.token,
+          page.context.deadline,
+          reserved,
+          encodeNative({ id: execution, start: page.start!, ownRows: [] }),
+          encodeNative(page.queried!),
+          encodeNative(savedWindow.covered),
+          savedWindow.previous,
+        ],
+      );
+      if (admitted.rowCount !== 1) throw new ConsumerFailure('observation_lost');
+      reservePageWork(page, footprint);
+      const statement = singlePageControls[phase];
+      // All immutable inputs, including the examined originals and rejected hits, are encoded now.
+      const parameters = page.m.fundSql(statement.text, values);
+      const unused = reserved - window.raw.length;
+      let submitted = false;
+      page.pendingWindow = {
         execution,
-        encodeRetainedWindow({ id: execution, start: page.start!, ownRows: rows }),
-        encodeRetainedWindow(window),
-        reserved - window.raw.length,
-        encodeState(page.m.cost),
-        window.raw.length,
-        ...(firstWindow
-          ? [firstWindow.registration, firstWindow.bootstrap, firstWindow.previous, firstWindow.encoded, Date.now()]
-          : []),
-      ],
-    );
+        unused,
+        async settle() {
+          if (!page.roleClient) throw new ConsumerFailure('observation_lost');
+          if (submitted) {
+            // A prior FINAL may have rolled back or lost its acknowledgement. Charge any retry
+            // separately. The dispatched-to-complete CAS can never publish the execution twice.
+            reservePageWork(page, footprint);
+            page.m.fundSql(statement.text, parameters);
+          }
+          submitted = true;
+          const result = await page.m.submitFunded<ControlRow>(statement, parameters, true, page.roleClient);
+          const confirmed = result.rows[0];
+          if (confirmed?.id !== page.id || !confirmed?.saved || confirmed.confirmed !== true)
+            throw new ConsumerFailure('observation_lost');
+        },
+      };
+      return false;
+    }
+    const completed = await pageControl(page, phase, page.queried!.snapshot.observation, page.id!, footprint, values);
     page.tail = execution;
     page.charged -= reserved - window.raw.length;
     // A missing claim or stale work cannot undo the completed, paid execution or grant a continuation.
-    if (firstWindow && !completed.saved) throw new ConsumerFailure('source_pending');
+    if (savedWindow && !completed.saved) {
+      if (savedWindow.phase === 'completeFirstWindow') throw new ConsumerFailure('source_pending');
+      throw new LostWorkUpdate();
+    }
+    return completed.confirmed === true;
   }
-  async function mixedGeneration(m: Meter): Promise<void> {
+  async function mixedGenerationScope(m: Meter) {
     if (!config.registry) throw new ConsumerFailure('dependency_unavailable');
     const match = /^(.*)discovery-g([1-9][0-9]*)$/.exec(target);
     if (!match) throw new ConsumerFailure('dependency_unavailable');
@@ -1662,27 +1927,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       !isDeepStrictEqual([...row.kinds].sort(), config.registry.entries.map((entry) => entry.kind).sort())
     )
       throw new ConsumerFailure('dependency_unavailable');
-    const mapping = await m.native.request<unknown>('GET', `/${target}/_mapping`);
-    const settings = await m.native.request<unknown>('GET', `/${target}/_settings`, undefined, {
-      query: INDEX_UUID_QUERY,
+    return { uuid: row.index_uuid, incarnation: row.incarnation };
+  }
+  async function mixedGeneration(m: Meter): Promise<void> {
+    const generation = await mixedGenerationScope(m);
+    const physical = await m.native.request<unknown>('GET', `/${target}`, undefined, {
+      query: DISCOVERY_FORMAT_IDENTITY_QUERY,
     });
-    if (
-      mapping.status !== 200 ||
-      !record(mapping.body) ||
-      Object.keys(mapping.body).length !== 1 ||
-      !record(mapping.body[target]) ||
-      !record(mapping.body[target].mappings) ||
-      !record(mapping.body[target].mappings._meta) ||
-      !hasDiscoveryDocumentFormat(mapping.body[target].mappings) ||
-      mapping.body[target].mappings._meta.incarnation !== row.incarnation ||
-      settings.status !== 200 ||
-      !record(settings.body) ||
-      Object.keys(settings.body).length !== 1 ||
-      !record(settings.body[target]) ||
-      !record(settings.body[target].settings) ||
-      !record(settings.body[target].settings.index) ||
-      settings.body[target].settings.index.uuid !== row.index_uuid
-    )
+    if (physical.status !== 200 || !matchesDiscoveryFormatIdentity(physical.body, target, generation))
       throw new ConsumerFailure('incarnation_changed');
   }
   async function physical(q: PublicFilterQueriedObservation, m: Meter, context: PublicFilterConsumerContext) {
@@ -1728,9 +1980,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const row = (
         await m.sql<{ consumer_work: string; registration: boolean }>(
           `SELECT consumer_work,false AS registration
-        FROM search.public_filter_observation WHERE partition_no=$1 AND consumer_bootstrap=$2 AND state='open'
+        FROM search.public_filter_observation WHERE partition_no=$1 AND consumer_bootstrap=$2 AND state='open' AND consumer_work IS NOT NULL
         UNION ALL SELECT consumer_work,true AS registration FROM search.public_filter_registration
-        WHERE partition_no=$1 AND consumer_bootstrap=$2 AND state='active'
+        WHERE partition_no=$1 AND consumer_bootstrap=$2 AND state='active' AND consumer_work IS NOT NULL
         UNION ALL SELECT consumer_work,true AS registration FROM search.public_filter_pit_claim
         WHERE partition_no=$1 AND bootstrap=$3 AND state IN ('new','opening','retained') AND consumer_work IS NOT NULL LIMIT 1`,
           [
@@ -1847,7 +2099,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     } else {
       const result = await m.sql(
         registration
-          ? 'UPDATE search.public_filter_registration SET consumer_work=$3,consumer_bootstrap=$5 WHERE (partition_no,id)=($1,$2) AND consumer_work IS NOT DISTINCT FROM $4 RETURNING id'
+          ? `UPDATE search.public_filter_registration SET consumer_work=$3,consumer_bootstrap=$5
+             WHERE (partition_no,id)=($1,$2) AND consumer_work IS NOT DISTINCT FROM $4
+               AND (consumer_bootstrap IS NULL OR consumer_bootstrap=$5) AND state='active' RETURNING id`
           : "UPDATE search.public_filter_observation SET consumer_work=$3,consumer_bootstrap=$5 WHERE (partition_no,observation)=($1,$2) AND consumer_work IS NOT DISTINCT FROM $4 AND state='open' RETURNING observation",
         values,
       );
@@ -1871,7 +2125,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     execution: string | undefined,
     m: Meter,
     context: PublicFilterConsumerContext,
-    restorePage?: 'subject' | 'mixed',
+    restorePage?: 'subject' | 'mixed' | 'standalone',
     mixedCoveragePage = restorePage === 'mixed',
   ) {
     const restored = restorePage === 'subject' ? await restoreBookPageCut(binding, q, context) : undefined;
@@ -1887,7 +2141,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       ));
     // Opening a cursor page restores its original cut instead of capturing a new one.
     // Only that first lookup contributes its measured native preparation inputs.
-    const joined = restorePage && execution === undefined ? m.takePreparation(result) : m.take(result);
+    const joined =
+      restorePage === 'standalone' || (restorePage && execution === undefined)
+        ? m.takePreparation(result)
+        : m.take(result);
     if (joined.status !== 'joined')
       throw new ConsumerFailure(joined.reason === 'deadline' ? 'deadline' : 'source_pending');
     if (
@@ -1932,6 +2189,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     publication?: Readonly<{ job: string; settled?: boolean }>,
+    roleClient?: PoolClient,
   ): Promise<'complete' | 'pending' | 'verifying'> {
     if (q.snapshot.kind !== 'prepared') return 'complete';
     if (q.snapshot.build !== work.bootstrap.id) throw new ConsumerFailure('observation_lost');
@@ -1939,6 +2197,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       await custody.readPreparationFrontier(
         { registration: work.registration, build: q.snapshot.build, generation: q.snapshot.generation },
         context,
+        roleClient,
       ),
     );
     if (found.status !== 'found') throw new ConsumerFailure('observation_lost');
@@ -1961,6 +2220,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           ...(publication ? { populationJob: publication.job } : {}),
         },
         context,
+        roleClient,
       ),
     );
     if (completed.status !== 'complete' && completed.status !== 'verifying')
@@ -1987,6 +2247,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       advanced: build === 'verifying',
       cost: m.cost,
     };
+  }
+  function usesNativeIdentityWindow(definition: PublicSourceBootstrap['definition']): boolean {
+    // Only the intrinsic read closure is completely revalidated by the current page's disclosure and
+    // population FINAL. Property, function and realm dependencies keep their complete Source projection.
+    return (
+      !('purpose' in definition.capture) &&
+      ownsNativePopulationPage?.(binding, config.source) === true &&
+      definition.dependencyKeys.every(
+        (key) =>
+          key.kind === 'type' ||
+          key.kind === 'field' ||
+          (key.kind === 'order' && (key.order === 'id' || key.order === 'name' || key.order === 'relevance')),
+      )
+    );
   }
   async function ownRows(
     hits: readonly SearchResult['hits'][number][],
@@ -2263,6 +2537,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (q.snapshot.kind !== 'pit') throw new ConsumerFailure('observation_lost');
     let current = q;
     const retain = async (pit: string) => {
+      // The existing use already owns this exact locator. Only a successor changes durable custody.
+      if (current.snapshot.kind === 'pit' && current.snapshot.pit === pit) return;
       const retained = m.take(await custody.retainPit({ use, queried: current, pit }, context));
       if (retained.status !== 'retained') throw new ConsumerFailure('observation_lost');
       current = retained.queried;
@@ -2291,7 +2567,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           track_total_hits: false,
           ...(after === undefined ? {} : { search_after: after }),
         },
-        { query: { allow_partial_search_results: false, search_type: 'dfs_query_then_fetch' } },
+        {
+          query: {
+            allow_partial_search_results: false,
+            search_type: 'dfs_query_then_fetch',
+            filter_path: profiledSearchResultFields,
+          },
+        },
       );
       const body = response.body;
       if (record(body) && typeof body.pit_id === 'string') await retain(body.pit_id);
@@ -2332,7 +2614,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           ...(after === undefined ? {} : { search_after: after }),
           _source: ['partition', 'security_revision'],
         },
-        { query: { allow_partial_search_results: false, search_type: 'dfs_query_then_fetch' } },
+        {
+          query: {
+            allow_partial_search_results: false,
+            search_type: 'dfs_query_then_fetch',
+            filter_path: profiledSearchResultFields,
+          },
+        },
       );
       const body = response.body;
       if (record(body) && typeof body.pit_id === 'string') await retain(body.pit_id);
@@ -2392,8 +2680,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       'adopt' | 'transfer'
     > & {
       bootstrap: PublicSourceBootstrap;
-      admitPhysicalOpen?: () => Promise<(() => void) | undefined>;
+      admitPhysicalOpen?: (client?: PoolClient) => Promise<(() => void) | undefined>;
+      preflight?: CustodyPitPreflight;
     },
+    freshPrepared?: PublicSourceBootstrap,
+    originalReader?: { use?: CustodyUse },
   ): Promise<PublicFilterConsumerCapture> {
     if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
     const consumer = work.bootstrap.consumer;
@@ -2466,8 +2757,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // Source adopts the prepared observation after the original execution has been retained.
     // A resumed capture has no candidates yet. Its native bootstrap lookups
     // consume preparation inputs just as they do when starting a fresh cut.
-    let recovery = freshPit
-      ? { status: 'begun' as const, bootstrap: freshPit.bootstrap, queried: null }
+    const freshBootstrap = freshPit?.bootstrap ?? freshPrepared;
+    let recovery = freshBootstrap
+      ? { status: 'begun' as const, bootstrap: freshBootstrap, queried: null }
       : publication
         ? null
         : m.takePreparation(await binding.recover({ bootstrap: work.bootstrap.id }, context));
@@ -2500,6 +2792,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // observation, adoption and repair still belong to the activation turn.
     if (m.enrollmentOnly) return { status: 'preparing', repair: job, cost: m.cost };
     const bookCut = bookPage && recovery.status === 'begun' ? recovery.bootstrap : undefined;
+    const transferFreshPit = freshPit?.transfer;
+    const adoptRetained = async (queried: PublicFilterQueriedObservation, previous: string, client?: PoolClient) => {
+      const adopted = boundedWork({ ...work, queried, adopted: true });
+      const moved = m.takePreparation(await transferFreshPit!(queried, previous, adopted, client));
+      if (!('transferred' in moved) || !moved.transferred) throw new ConsumerFailure('source_pending');
+      return adopted;
+    };
+    let adoptedAtRetention: string | undefined;
+    let materialized: { use: CustodyUse; expiresAt: number } | undefined;
     // Recover the original committed physical adoption, never open a replacement PIT.
     if (recovery.status === 'adopted') {
       if (work.queried !== null && !isDeepStrictEqual(work.queried, recovery.queried))
@@ -2512,28 +2813,86 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // The original claim may have opened a physical PIT before losing its response.
       // Recovery can adopt that exact committed observation, but cannot issue another open.
       if (work.independentPit && !freshPit) return { status: 'preparing', repair: job, cost: m.cost };
-      const retained = m.take(
-        await custody.openPit(
-          {
-            registration: work.registration,
-            covered: work.bootstrap.covered,
-            keepAliveMs: materializationPitLifetimeMs,
-            ...(work.independentPit ? { claim: work.bootstrap.id } : {}),
-          },
-          config.search,
-          context,
-          freshPit?.admitPhysicalOpen,
-          work.independentPit && freshPit
-            ? { previous: encoded, retained: (queried) => boundedWork({ ...work, queried }) }
-            : undefined,
-        ),
+      let charged: CustodyCost | undefined;
+      let armed: Awaited<ReturnType<typeof armCapturedWindow>> | undefined;
+      const firstPlan = recovery.bootstrap.definition.capture;
+      const fundThrough = (cost: CustodyCost) => {
+        const delta = { ...cost };
+        if (charged) for (const key of Object.keys(delta) as (keyof CustodyCost)[]) delta[key] -= charged[key];
+        charged = { ...cost };
+        m.take({ cost: delta });
+      };
+      const retained = await custody.openPit(
+        {
+          registration: work.registration,
+          covered: work.bootstrap.covered,
+          keepAliveMs: materializationPitLifetimeMs,
+          ...(work.independentPit ? { claim: work.bootstrap.id } : {}),
+        },
+        config.search,
+        context,
+        freshPit?.admitPhysicalOpen,
+        work.independentPit && freshPit
+          ? {
+              previous: encoded,
+              retained: (queried) => boundedWork({ ...work, queried }),
+              ...(transferFreshPit &&
+              page &&
+              !publication &&
+              recovery.status === 'begun' &&
+              work.bootstrap.snapshot === 'pit' &&
+              work.bootstrap.coveragePublication &&
+              canCommitRole(page) &&
+              ownsNativePopulationPage?.(binding, config.source)
+                ? {
+                    handoff: {
+                      checkTarget(queried, cost) {
+                        fundThrough(cost);
+                        return physical(queried, m, context);
+                      },
+                      ...(page.reserveFirstWindow && { genericPlans: true as const }),
+                      async adopt(client, queried, retained, cost) {
+                        fundThrough(cost);
+                        adoptedAtRetention = await adoptRetained(queried, retained, client);
+                        if (page.reserveFirstWindow)
+                          armed = await armCapturedWindow(page, client, queried, adoptedAtRetention, firstPlan);
+                      },
+                    },
+                  }
+                : {}),
+            }
+          : undefined,
+        freshPit?.preflight,
+        originalReader &&
+          page &&
+          inlinePublishedPreparation &&
+          work.bootstrap.coveragePublication &&
+          work.bootstrap.snapshot === 'prepared' &&
+          !work.independentPit &&
+          !work.prepared &&
+          !work.preparedRows
+          ? {
+              bootstrap: work.bootstrap.id,
+              previous: encoded,
+              retained: (queried) => boundedWork({ ...work, materializing: queried }),
+            }
+          : undefined,
       );
+      if (retained.status === 'retained' && retained.materializing && originalReader) {
+        materialized = retained.materializing;
+        originalReader.use = materialized.use;
+      }
+      fundThrough(retained.cost);
       if (retained.status !== 'retained') return m.unavailable('observation_lost');
+      if (armed && page) Object.assign(page, armed);
       if (work.bootstrap.snapshot === 'prepared') work.materializing = retained.queried;
       else work.queried = retained.queried;
       own(retained.queried, context, m);
       try {
-        if (retained.claimWork === undefined) {
+        if (retained.materializing) {
+          encoded = retained.materializing.work;
+          m.cost.frontierWrites++;
+        } else if (retained.claimWork === undefined) {
           encoded = await save(work, encoded, true, m, bookCut ? page : undefined, 'savePit');
         } else {
           encoded = retained.claimWork;
@@ -2629,13 +2988,34 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         // A PIT renewal and the segment commit are separate owners. Re-read its
         // exact custody tuple before resuming so a lost consumer-work save can
         // still continue from the database frontier and current PIT locator.
-        const saved = (
-          await m.sql<{ queried: string; registration: string; state: string; expires_at: string }>(
-            `SELECT queried,registration,state,expires_at::text FROM search.public_filter_observation
-             WHERE (partition_no,observation)=($1,$2)`,
-            [locatorHome(work.materializing.snapshot.observation), work.materializing.snapshot.observation],
-          )
-        ).rows[0];
+        const foreground = page && !publication && !work.independentPit;
+        const saved = materialized
+          ? {
+              queried: encodeNative(work.materializing),
+              registration: work.registration.id,
+              state: 'open',
+              expires_at: materialized.expiresAt,
+            }
+          : (
+              await m.sql<{ queried: string; registration: string; state: string; expires_at: string }>(
+                foreground
+                  ? {
+                      name: 'search_owned_materializing_pit_v1',
+                      text: `SELECT o.queried,o.registration,o.state,o.expires_at::text
+                    FROM search.public_filter_observation o JOIN search.public_filter_registration r
+                      ON (r.partition_no,r.id)=(o.partition_no,o.registration)
+                    WHERE (o.partition_no,o.observation)=($1,$2)
+                      AND r.consumer_work=$3 AND r.consumer_bootstrap=$4 AND r.state='active' FOR SHARE OF r`,
+                    }
+                  : `SELECT queried,registration,state,expires_at::text FROM search.public_filter_observation
+                 WHERE (partition_no,observation)=($1,$2)`,
+                [
+                  locatorHome(work.materializing.snapshot.observation),
+                  work.materializing.snapshot.observation,
+                  ...(foreground ? [encoded, work.bootstrap.id] : []),
+                ],
+              )
+            ).rows[0];
         if (!saved || saved.registration !== work.registration.id) return m.unavailable('observation_lost');
         let q = decodeNative<PublicFilterQueriedObservation>(saved.queried);
         if (
@@ -2678,7 +3058,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           q = renewed.queried;
         }
         work.materializing = q;
-        encoded = await save(work, encoded, true, m);
+        // The locked enrollment above already attests the original work. Renewed PIT locators still need their CAS.
+        if (!foreground || boundedWork(work) !== encoded) encoded = await save(work, encoded, true, m);
         const found = m.take(
           await custody.readPreparationFrontier(
             { registration: work.registration, build: work.bootstrap.id, generation: 1n },
@@ -2692,9 +3073,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (!['missing', 'building', 'complete'].includes(found.frontier.state))
           return m.unavailable('observation_lost');
         if (!exhausted) {
-          const acquired = m.take(await custody.acquire(q, context));
+          const acquired = materialized
+            ? { status: 'acquired' as const, use: materialized.use }
+            : m.take(await custody.acquire(q, context));
           if (acquired.status !== 'acquired') return m.unavailable('observation_lost');
+          if (materialized && originalReader) delete originalReader.use;
+          let referenceReleased = false;
           try {
+            const identityWindow = Boolean(
+              direct && !publication && usesNativeIdentityWindow(recovery.bootstrap.definition),
+            );
             const privateSubject = publication && !('representation' in recovery.bootstrap.definition.capture);
             const prefixLength = privateSubject ? rawCount % batchSize : 0;
             let priorTerminals: string[] | undefined;
@@ -2734,12 +3122,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             try {
               checked =
                 'representation' in plan
-                  ? await ownMixedRows(raw as readonly DiscoveryEngineHit[], m, context)
+                  ? await ownMixedRows(raw as readonly DiscoveryEngineHit[], m, context, identityWindow)
                   : await ownRows(
                       raw as readonly SearchResult['hits'][number][],
                       m,
                       context,
-                      false,
+                      identityWindow,
                       priorTerminals && { work, rawCount, priorTerminals },
                     );
             } catch (error) {
@@ -2802,6 +3190,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             }
             if (!publication && nextRawCount > PUBLIC_FILTER_PREPARATION_RAW_LIMIT)
               return m.unavailable('dependency_unavailable');
+            const terminal = !!page && !publication && fullyChecked && result.exhausted;
             const appended = m.take(
               await custody.appendPreparationSegment(
                 {
@@ -2818,8 +3207,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   entries,
                   after: raw.at(-1)?.sort ?? found.frontier.after,
                   rawExhausted: fullyChecked && result.exhausted,
+                  ...(terminal ? { retain: { covered: work.bootstrap.covered, expiresAt: Date.now() + 300_000 } } : {}),
                 },
                 context,
+                terminal && !work.independentPit
+                  ? {
+                      materializing: result.queried,
+                      ...(freshPrepared || (direct && isTextBookCapture(capture))
+                        ? { closeMaterializer: true as const }
+                        : {}),
+                      use: acquired.use,
+                      previous: encoded,
+                      retained: (queried) => boundedWork({ ...work, materializing: result.queried, queried }),
+                    }
+                  : undefined,
               ),
             );
             if (appended.status !== 'appended' && appended.status !== 'replayed')
@@ -2830,32 +3231,38 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             work.materializing = result.queried;
             own(result.queried, context, m);
             if (appended.queried) work.queried = appended.queried;
-            encoded = await save(work, encoded, true, m);
+            if (appended.retainedWork !== undefined) {
+              encoded = appended.retainedWork;
+              referenceReleased = true;
+              m.cost.frontierWrites++;
+            } else encoded = await save(work, encoded, true, m);
             if (appended.queried) own(appended.queried, context, m);
           } finally {
-            await releaseUse(acquired.use, context, m);
+            if (!referenceReleased) await releaseUse(acquired.use, context, m);
           }
         }
         if (!exhausted) return { status: 'preparing', repair: job, cost: m.cost };
-        const prepared = m.take(
-          await custody.retainPreparedSegments(
-            {
-              ...(publication ? { populationJob: publication.job } : {}),
-              registration: work.registration,
-              covered: work.bootstrap.covered,
-              build: work.bootstrap.id,
-              generation: 1n,
-              rawCount,
-              outputCount,
-              expiresAt: publication ? Number.MAX_SAFE_INTEGER : Date.now() + 300_000,
-            },
-            context,
-          ),
-        );
-        if (prepared.status !== 'retained') return m.unavailable('observation_lost');
-        work.queried = prepared.queried;
-        encoded = await save(work, encoded, true, m);
-        own(prepared.queried, context, m);
+        if (!work.queried) {
+          const prepared = m.take(
+            await custody.retainPreparedSegments(
+              {
+                ...(publication ? { populationJob: publication.job } : {}),
+                registration: work.registration,
+                covered: work.bootstrap.covered,
+                build: work.bootstrap.id,
+                generation: 1n,
+                rawCount,
+                outputCount,
+                expiresAt: publication ? Number.MAX_SAFE_INTEGER : Date.now() + 300_000,
+              },
+              context,
+            ),
+          );
+          if (prepared.status !== 'retained') return m.unavailable('observation_lost');
+          work.queried = prepared.queried;
+          encoded = await save(work, encoded, true, m);
+          own(prepared.queried, context, m);
+        }
       }
     }
     if (publication && work.materializing && work.queried) {
@@ -2888,7 +3295,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       isTextBookCapture(plan);
     const relevancePage =
       page && inlinePublishedPreparation && work.bootstrap.coveragePublication && isTextBookCapture(plan, 'relevance');
-    if (preparedBook && work.materializing) {
+    if ((preparedBook || freshPrepared) && work.materializing) {
       // Segment retention and its registration CAS have committed the prepared tuple.
       // Its input PIT can drain independently of checking the serving incarnation.
       const pit = work.materializing;
@@ -2902,44 +3309,45 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       owned.delete(pit.snapshot.observation);
       work.materializing = null;
       if (incarnation.status === 'rejected') throw incarnation.reason;
-    } else await physical(q, m, context);
+    } else if (adoptedAtRetention === undefined) await physical(q, m, context);
     let transferred = false;
-    const servingSubject = !publication && !config.discoveryTarget && work.bootstrap.coveragePublication !== undefined;
+    let preparedCut: Page['capturedCut'];
+    const servingAttached =
+      !publication &&
+      (!config.discoveryTarget || work.independentPit) &&
+      work.bootstrap.coveragePublication !== undefined;
     // A mixed page transfers the adopted PIT directly from its original registration.
     // Both the first delivery and recovery use the same guarded handoff.
-    const servingDiscovery =
+    const transferDiscoveryPit =
       page &&
       config.discoveryTarget &&
       !publication &&
       config.discoveryPreparation !== 'repair' &&
+      !work.independentPit &&
       q.snapshot.kind === 'pit';
-    const transferDiscoveryPit = servingDiscovery && !work.independentPit;
     if (!work.adopted && !publication) {
       // Native adopt joins the exact PIT and performs the Source CAS. The
       // Book capture has already recovered the cut before opening that PIT.
       const recovered =
-        bookCut || freshPit
+        bookCut || freshBootstrap
           ? recovery
           : m.takePreparation(await binding.recover({ bootstrap: work.bootstrap.id }, context));
       if (recovered.status === 'pending') return { status: 'preparing', repair: job, cost: m.cost };
       if (recovered.status !== 'begun' && recovered.status !== 'adopted') return m.unavailable('source_pending');
       if (!isDeepStrictEqual(retainedBootstrap(recovered.bootstrap), work.bootstrap))
         return m.unavailable('observation_lost');
-      if (
-        freshPit?.transfer &&
-        work.independentPit &&
-        page &&
-        (servingSubject || (servingDiscovery && work.bootstrap.coveragePublication !== undefined)) &&
-        recovered.status === 'begun'
-      ) {
-        // The transfer adopts the prepared Source cut before the first ranked candidate.
-        const moved = m.takePreparation(await freshPit.transfer(q, encoded, boundedWork({ ...work, adopted: true })));
-        if (!('transferred' in moved) || !moved.transferred) return m.unavailable('source_pending');
+      if (transferFreshPit && work.independentPit && servingAttached && recovered.status === 'begun') {
+        // This handoff resolves the native preparation and its original input keys in one statement.
+        const transferredWork = adoptedAtRetention ?? (await adoptRetained(q, encoded));
         m.cost.frontierWrites += 2;
+        if (!page) return { status: 'captured', queried: q, repair: job, cost: m.cost };
+        if (!page.armedWindow) page.transferredWork = transferredWork;
         const cut = { definition: recovered.bootstrap.definition, covered: recovered.bootstrap.covered };
-        if (servingSubject) page.bookCut = cut;
-        else page.capturedCut = { ...cut, queried: structuredClone(q) };
-        markUnpublishedIndependentPit(q);
+        if (config.discoveryTarget) page.capturedCut = { ...cut, queried: structuredClone(q) };
+        else {
+          page.bookCut = cut;
+          markUnpublishedIndependentPit(q);
+        }
         return { status: 'captured', queried: q, repair: job, cost: m.cost };
       }
       const adopted =
@@ -2960,6 +3368,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             adopted.bootstrap.definition.meaning.digest !== meaning.digest))
       )
         return m.unavailable('observation_lost');
+      if (freshPrepared && page && q.snapshot.kind === 'prepared') {
+        // Native adoption checked the actual Search observation, live published coverage and this
+        // original Source cut. START and FINAL independently validate it when the page runs.
+        if (!isDeepStrictEqual(adopted.bootstrap.definition, freshPrepared.definition))
+          return m.unavailable('observation_lost');
+        preparedCut = {
+          definition: adopted.bootstrap.definition,
+          covered: adopted.bootstrap.covered,
+          queried: structuredClone(q),
+        };
+      }
       work.adopted = true;
       const transferValues = () => [
         work.registration.partition,
@@ -2981,7 +3400,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (!(await transfer)) return m.unavailable('source_pending');
         m.cost.frontierWrites += 2;
         transferred = true;
-      } else if (!servingSubject && !transferDiscoveryPit) encoded = await save(work, encoded, true, m);
+      } else if (!servingAttached && !transferDiscoveryPit) encoded = await save(work, encoded, true, m);
     }
     if (config.discoveryPreparation === 'repair' && !work.bootstrap.coveragePublication) {
       // Move the original work and release the registration together. A retry
@@ -3006,7 +3425,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return { status: 'preparing', repair: job, cost: m.cost };
     }
     // Transfer work to THIS immutable observation before clearing the registration's bootstrap intent.
-    if (!transferred && (servingSubject || transferDiscoveryPit)) {
+    if (!transferred && (servingAttached || transferDiscoveryPit)) {
       if (work.independentPit) {
         // Keep the reclaimable intent until the final immutable Source join succeeds.
         const joined = await join(q, undefined, m, context);
@@ -3014,7 +3433,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         // This page owns the original native registration, adoption and immutable definition.
         // Its real START and FINAL independently bind the physical observation, current
         // coverage and all original/terminal rows persisted by completePage.
-        if (freshPit && page) page.bookCut = { definition: joined.definition, covered: joined.covered };
+        if (freshPit && page) {
+          const cut = { definition: joined.definition, covered: joined.covered };
+          if (config.discoveryTarget) page.capturedCut = { ...cut, queried: structuredClone(q) };
+          else page.bookCut = cut;
+        }
       }
       // Adoption can survive a lost reply. Move the exact work and release its registration together.
       const moved = await m.sql(work.independentPit ? transferServingPit : pageControls.transfer(1), [
@@ -3040,8 +3463,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         markUnpublishedIndependentPit(q);
         return { status: 'captured', queried: q, repair: job, cost: m.cost };
       }
-    } else if (!transferred && !publication && !config.discoveryTarget && q.snapshot.kind === 'prepared') {
-      // Keep the original bootstrap locator until a fresh capture verifies and takes this build.
+    } else if (
+      !transferred &&
+      !publication &&
+      !config.discoveryTarget &&
+      (q.snapshot.kind === 'prepared' || !work.bootstrap.coveragePublication)
+    ) {
+      // Keep the original locator while an unpublished observation waits for its receiver acknowledgements.
       const moved = await pageSql(
         { m },
         { points: 4, keys: 8, writes: 2 },
@@ -3051,14 +3479,26 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
          ), moved AS (
            UPDATE search.public_filter_observation o SET consumer_work=$4,consumer_bootstrap=$3
            FROM owner r WHERE (o.partition_no,o.registration,o.observation)=(r.partition_no,r.id,$5)
-             AND o.prepared_build=$3 AND o.state='open' AND o.consumer_work IS NULL RETURNING r.partition_no,r.id
+             AND (CASE WHEN $6::boolean THEN o.prepared_build=$3 ELSE o.prepared_build IS NULL AND o.prepared_rows IS NULL END)
+             AND o.state='open' AND o.consumer_work IS NULL RETURNING r.partition_no,r.id
          )
          UPDATE search.public_filter_registration r SET consumer_work=NULL FROM moved
          WHERE (r.partition_no,r.id)=(moved.partition_no,moved.id) RETURNING r.id`,
-        () => [work.registration.partition, work.registration.id, work.bootstrap.id, encoded, q.snapshot.observation],
+        () => [
+          work.registration.partition,
+          work.registration.id,
+          work.bootstrap.id,
+          encoded,
+          q.snapshot.observation,
+          q.snapshot.kind === 'prepared',
+        ],
       );
       if (moved.rowCount !== 1) return m.unavailable('source_pending');
-      return (await resumeUnpublishedPreparation(work.registration, m, context)) ?? m.unavailable('observation_lost');
+      if (!page && q.snapshot.kind === 'pit') return { status: 'preparing', repair: job, cost: m.cost };
+      return (
+        (await resumeUnpublishedPreparation(work.registration, q.snapshot.kind, m, context)) ??
+        m.unavailable('observation_lost')
+      );
     } else if (!transferred) {
       await save(work, null, false, m);
       await m.sql(
@@ -3068,6 +3508,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
 
     if (publication) return { status: 'captured', queried: q, repair: job, cost: m.cost };
+    if (page && preparedCut) {
+      page.capturedCut = preparedCut;
+      page.transferredWork = boundedWork(work);
+      return { status: 'captured', queried: q, repair: job, cost: m.cost };
+    }
     if (page && bookCut) {
       // Native adoption has bound this exact cut and PIT. START checks the
       // live publication and immutable definition before the first search.
@@ -3105,21 +3550,30 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
 
   async function resumeUnpublishedPreparation(
     registration: ConsumerWork['registration'],
+    snapshot: 'prepared' | 'pit',
     m: Meter,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture | undefined> {
     if (!bootstrapBinding(binding)) return;
     const {
       rows: [saved],
-    } = await pageSql<{ bootstrap: string; observation: string; live: boolean; work: string | null }>(
+    } = await pageSql<{
+      bootstrap: string;
+      observation: string | null;
+      live: boolean | null;
+      kind: 'pit' | 'prepared' | null;
+      work: string | null;
+    }>(
       { m },
       { points: 2, keys: 4, writes: 0 },
       `SELECT r.consumer_bootstrap AS bootstrap,o.observation,
-         (o.state='open' AND o.expires_at>$3) AS live, o.consumer_work AS work
-       FROM search.public_filter_registration r JOIN search.public_filter_observation o
+         (o.state='open' AND o.expires_at>$3) AS live,o.consumer_work AS work,
+         CASE WHEN o.prepared_build=r.consumer_bootstrap THEN 'prepared'
+              WHEN o.prepared_build IS NULL AND o.prepared_rows IS NULL THEN 'pit' END AS kind
+       FROM search.public_filter_registration r LEFT JOIN search.public_filter_observation o
          ON (o.partition_no,o.consumer_bootstrap,o.registration)=(r.partition_no,r.consumer_bootstrap,r.id)
-       WHERE (r.partition_no,r.id)=($1,$2) AND r.state='active' AND r.consumer_work IS NULL
-         AND o.prepared_build=r.consumer_bootstrap`,
+       WHERE (r.partition_no,r.id)=($1,$2) AND r.state='active'
+         AND r.consumer_work IS NULL AND r.consumer_bootstrap IS NOT NULL`,
       () => [registration.partition, registration.id, Date.now()],
     );
     if (!saved) return;
@@ -3131,7 +3585,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
        WHERE (partition_no,id)=($1,$2) AND consumer_work IS NULL AND consumer_bootstrap=$3 RETURNING id`,
         () => [registration.partition, registration.id, saved.bootstrap],
       );
-    // Expiry releases only the delivery pointer. Observation custody owns prior executions.
+    // Expiry or completed collection releases only this delivery pointer. Custody owns prior executions.
     if (!saved.live) {
       await release();
       return;
@@ -3141,9 +3595,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const q = work.queried;
     if (
       !q ||
-      q.snapshot.kind !== 'prepared' ||
+      q.snapshot.kind !== saved.kind ||
+      work.bootstrap.snapshot !== q.snapshot.kind ||
+      !isDeepStrictEqual(q.consumer, work.bootstrap.consumer) ||
       q.snapshot.observation !== saved.observation ||
-      q.snapshot.build !== saved.bootstrap ||
+      (q.snapshot.kind === 'prepared' && q.snapshot.build !== saved.bootstrap) ||
       work.bootstrap.id !== saved.bootstrap ||
       work.bootstrap.coveragePublication ||
       !work.adopted ||
@@ -3151,6 +3607,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     )
       return m.unavailable('observation_lost');
     const repaired = { consumer: q.consumer, job: q.snapshot.observation };
+    if (q.snapshot.kind !== snapshot) return { status: 'preparing', repair: repaired, cost: m.cost };
     const recovered = m.takePreparation(await binding.recover({ bootstrap: saved.bootstrap }, context));
     if (
       recovered.status !== 'adopted' ||
@@ -3185,10 +3642,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     page?: Page,
     publication?: Readonly<{ job: string; consumer: PublicFilterConsumer }>,
     preparationMeter?: Meter,
+    generationPreparation = false,
   ): Promise<PublicFilterConsumerCapture> {
     let unpublished: { registration: string; bootstrap: string } | undefined;
     let grantedOpen = false;
+    const originalReader: { use?: CustodyUse } = {};
+    let preflight: CustodyPitPreflight | undefined;
+    let openingSubmitted = false;
+    let releasePrepared: (() => void) | undefined;
     const m = page?.m ?? preparationMeter ?? meter(context);
+    const enrolling = config.discoveryPreparation === 'enrollment' || generationPreparation;
     if (snapshot !== 'pit' && snapshot !== 'prepared') throw new TypeError('Unknown immutable snapshot kind');
     // All grammar, private-owner and optional DSL validation precedes the first native call.
     let canonical: PublicCanonicalCaptureInput;
@@ -3217,13 +3680,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       )
         return m.unavailable('registration_missing');
       if ('representation' in canonical && !config.registry) return m.unavailable('dependency_unavailable');
-      if ('representation' in canonical) await mixedGeneration(m);
+      const discoveryGeneration = 'representation' in canonical ? await mixedGenerationScope(m) : undefined;
       if (mixedPage) mixedPage.captureWitness = { stage: 'registration' };
+      if (page && snapshot === 'prepared' && !publication)
+        releasePrepared = await preparedCaptures(
+          resolved.definition.readDefinition,
+          context.deadline,
+          () => new ConsumerFailure('deadline'),
+        );
       const registered = m.take(
         await custody.register(
           {
             definition: { ...resolved.definition, meaning },
             physicalTarget: target,
+            ...(discoveryGeneration && { discoveryGeneration }),
             consumerGeneration: publication?.consumer.consumerGeneration ?? resolved.definition.source.configuration,
             projectionGeneration: resolved.definition.readDefinition,
             catalogue: null,
@@ -3232,21 +3702,83 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           context,
         ),
       );
-      if (registered.status !== 'registered') return m.unavailable('registration_missing');
+      if (registered.status !== 'registered')
+        return m.unavailable(registered.physicalChanged ? 'incarnation_changed' : 'registration_missing');
+      const previous = page?.predecessor;
+      if (previous && !isDeepStrictEqual(previous, registered.consumer)) {
+        // A keyset belongs to its immutable read definition. A new start may change
+        // that definition only when both native records prove identical query scope.
+        const next = registered.consumer;
+        if (
+          !binding.readDefinition ||
+          !previous.readDefinition ||
+          previous.projectionGeneration !== previous.readDefinition ||
+          next.projectionGeneration !== next.readDefinition ||
+          !isDeepStrictEqual(
+            { ...previous, readDefinition: next.readDefinition, projectionGeneration: next.projectionGeneration },
+            next,
+          )
+        )
+          return m.unavailable('incarnation_changed');
+        const old = m.take(await binding.readDefinition({ source: config.source, id: previous.readDefinition }, context));
+        if (old.status !== 'resolved') return m.unavailable(old.reason === 'deadline' ? 'deadline' : 'source_pending');
+        if (old.definition.readDefinition !== previous.readDefinition || !sameKeysetScope(old.definition, resolved.definition))
+          return m.unavailable('incarnation_changed');
+      }
       const registration = registered.registration;
       if (page && snapshot === 'pit' && !publication && 'bookTypeList' in canonical && canonical.bookTypeList)
         page.bookBinding = true;
       const old =
         registered.consumerWork !== undefined
-          ? { consumer_work: registered.consumerWork }
+          ? { consumer_work: registered.consumerWork, consumer_bootstrap: registered.consumerBootstrap }
           : (
-              await m.sql<{ consumer_work: string | null }>(
-                'SELECT consumer_work FROM search.public_filter_registration WHERE (partition_no,id)=($1,$2)',
+              await m.sql<{ consumer_work: string | null; consumer_bootstrap: string | null }>(
+                'SELECT consumer_work,consumer_bootstrap FROM search.public_filter_registration WHERE (partition_no,id)=($1,$2)',
                 [registration.partition, registration.id],
               )
             ).rows[0];
-      if (old?.consumer_work) {
+      const independent =
+        !enrolling &&
+        !publication &&
+        snapshot === 'pit' &&
+        !config.discoveryPreparation &&
+        ('purpose' in canonical ||
+          (page !== undefined &&
+            ('representation' in canonical ||
+              rankedBookCapture(canonical) ||
+              (supportsSubjectIndexOrder(canonical) && !canonical.bookTypeList))));
+      const preparation = {
+        source: config.source,
+        meaning,
+        capture: canonical,
+        consumer: registered.consumer,
+        snapshot,
+      };
+      let published: Extract<NativePublicFilterPreparation, { status: 'begun' }> | undefined;
+      if (old?.consumer_work && independent) {
+        // Prior enrollment remains recoverable under its own registration. An independently
+        // funded child needs its actual published donor and never edits that original work.
+        const attempt = await advanceNativePublicFilterPreparation(
+          binding,
+          {
+            ...preparation,
+            definition: resolved.definition,
+            usePublishedCoverage: 'published-only-pit',
+            inputLimit: Math.max(0, m.inputLimit - m.cost.inputKeys - PUBLIC_FILTER_PREPARATION_INPUT_RESERVE),
+          },
+          context,
+        );
+        if (attempt?.status === 'begun' && attempt.freshPit?.independent) published = attempt;
+        else if (attempt) m.takePreparation(attempt);
+      }
+      if (old?.consumer_work && !published) {
         const retained = decodeWork(old.consumer_work);
+        if (
+          !isDeepStrictEqual(retained.registration, registration) ||
+          !isDeepStrictEqual(retained.bootstrap.consumer, registered.consumer) ||
+          (old.consumer_bootstrap !== undefined && old.consumer_bootstrap !== retained.bootstrap.id)
+        )
+          return m.unavailable('observation_lost');
         // A previous request may have ended between physical adoption and the Search handoff.
         const releaseAdopted = bootstrapBinding(binding) && binding.releaseAdoptedRegistration;
         const claim =
@@ -3307,14 +3839,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           }
         }
         if (handoff?.status !== 'released' && !retired) {
-          if (config.discoveryPreparation === 'enrollment' && retained.bootstrap.coveragePublication)
-            return m.unavailable('source_pending');
+          if (enrolling && retained.bootstrap.coveragePublication) return m.unavailable('source_pending');
           if (mixedPage)
             mixedPage.captureWitness = {
               stage: retained.bootstrap.coveragePublication ? 'published-coverage' : 'retained-population-bootstrap',
             };
-          // The worker owns the original mixed enrollment through adoption and repair.
-          if (page && config.discoveryTarget && !retained.bootstrap.coveragePublication)
+          // Keep the original job addressable while another reader requests a different snapshot.
+          if (
+            retained.bootstrap.snapshot !== snapshot ||
+            (page && config.discoveryTarget && !retained.bootstrap.coveragePublication)
+          )
             return {
               status: 'preparing',
               repair: {
@@ -3338,7 +3872,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           );
         }
       }
-      if (config.discoveryPreparation === 'enrollment') {
+      if (enrolling) {
         const parent = await m.sql(
           `SELECT 1 FROM search.public_filter_observation
            WHERE (partition_no,registration)=($1,$2) AND state='open' AND expires_at>$3
@@ -3354,20 +3888,39 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return m.unavailable('source_pending');
         }
       }
-      if (!publication && !config.discoveryTarget && snapshot === 'prepared') {
-        const resumed = await resumeUnpublishedPreparation(registration, m, context);
+      if (!publication && !config.discoveryTarget && old?.consumer_bootstrap !== null) {
+        const resumed = await resumeUnpublishedPreparation(registration, snapshot, m, context);
         if (resumed) return resumed;
       }
       if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
-      const preparation = {
-        source: config.source,
-        meaning,
-        capture: canonical,
-        consumer: registered.consumer,
-        snapshot,
-      };
       if (mixedPage) mixedPage.captureWitness = { stage: 'begin' };
+      if (
+        !published &&
+        independent &&
+        page &&
+        canCommitRole(page) &&
+        ownsNativePopulationPage?.(binding, config.source) &&
+        custody.preflightPit
+      ) {
+        const planned = await custody.preflightPit(registration, materializationPitLifetimeMs, config.search, context);
+        if (planned.status === 'planned') preflight = planned.preflight;
+        m.take(planned);
+        if (planned.status !== 'planned') return m.unavailable('observation_lost');
+      }
       const inputLimit = Math.max(0, m.inputLimit - m.cost.inputKeys - PUBLIC_FILTER_PREPARATION_INPUT_RESERVE);
+      const usesGeneration =
+        mixedPage !== undefined &&
+        !config.discoveryPreparation &&
+        !publication &&
+        snapshot === 'pit' &&
+        config.discoveryTarget !== undefined &&
+        config.registry !== undefined &&
+        'representation' in canonical &&
+        canonical.populationCoverage === undefined &&
+        permitsIncompleteMixedRepair(canonical) &&
+        resolved.definition.dependencyKeys.every((key) =>
+          intrinsicDiscoveryDependencies.some((enrolled) => isDeepStrictEqual(key, enrolled)),
+        );
       const group =
         page && !publication && snapshot === 'pit' && 'bookTypeList' in canonical && canonical.bookTypeList
           ? composedBookCapture(
@@ -3379,30 +3932,56 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           : undefined;
       const grouped = await group;
       const native =
+        published ??
         grouped ??
         (await advanceNativePublicFilterPreparation(
           binding,
           {
             ...preparation,
             definition: resolved.definition,
-            ...(!publication &&
-            ('representation' in canonical
-              ? Boolean(config.discoveryTarget)
-              : 'purpose' in canonical || canonical.catalogueCoverage !== true)
+            ...(preflight?.hasCandidate && !enrolling && !m.enrollmentOnly && { captureForBorrow: true as const }),
+            ...(preflight?.original && {
+              originalOpening: {
+                original: preflight.original.claim,
+                work(bootstrap: PublicSourceBootstrap) {
+                  if (
+                    !isDeepStrictEqual(bootstrap.definition, resolved.definition) ||
+                    !isDeepStrictEqual(bootstrap.consumer, registered.consumer) ||
+                    bootstrap.snapshot !== snapshot
+                  )
+                    throw new ConsumerFailure('registration_missing');
+                  openingSubmitted = true;
+                  return boundedWork(initialConsumerWork(registration, bootstrap, true));
+                },
+                admit: m.admitPreparation,
+              },
+            }),
+            ...(page &&
+              !old?.consumer_work &&
+              !publication &&
+              !enrolling &&
+              snapshot === 'prepared' && {
+                preparedCapture: {
+                  work(bootstrap: PublicSourceBootstrap) {
+                    if (
+                      !isDeepStrictEqual(bootstrap.definition, resolved.definition) ||
+                      !isDeepStrictEqual(bootstrap.consumer, registered.consumer) ||
+                      bootstrap.snapshot !== snapshot
+                    )
+                      throw new ConsumerFailure('registration_missing');
+                    return boundedWork(initialConsumerWork(registration, bootstrap, false));
+                  },
+                  admit: m.admitPreparation,
+                },
+              }),
+            ...(!publication && ('representation' in canonical ? Boolean(config.discoveryTarget)
+              : !('catalogueCoverage' in canonical) || canonical.catalogueCoverage !== true)
               ? {
-                  usePublishedCoverage:
-                    config.discoveryPreparation === 'enrollment'
-                      ? ('reconcile' as const)
-                      : page &&
-                          snapshot === 'pit' &&
-                          ('representation' in canonical
-                            ? config.discoveryTarget && config.discoveryPreparation !== 'repair'
-                            : !config.discoveryTarget &&
-                              ('purpose' in canonical ||
-                                rankedBookCapture(canonical) ||
-                                isNameOrderedTypeCapture(canonical)))
-                        ? ('independent-pit' as const)
-                        : (true as const),
+                  usePublishedCoverage: enrolling
+                    ? ('reconcile' as const)
+                    : usesGeneration
+                      ? ('intrinsic-pit' as const)
+                      : independent ? ('independent-pit' as const) : (true as const),
                 }
               : {}),
             inputLimit,
@@ -3410,12 +3989,31 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           context,
         ));
       const begun = grouped ?? m.takePreparation(native ?? (await binding.begin(preparation, context)));
+      if (begun.status === 'generation-preparation') {
+        if (!usesGeneration || !config.registry || enrolling) return m.unavailable('source_pending');
+        // Share the original request budget. Only the native producer's repair locator
+        // can leave this branch; the child will attach to its own query on a subsequent read.
+        const generation = await capturePlan(
+          intrinsicDiscoveryPopulation(config.registry),
+          snapshot,
+          context,
+          undefined,
+          undefined,
+          m,
+          true,
+        );
+        if (generation.status === 'preparing') return generation;
+        if (generation.status === 'captured') await closeExact(generation.queried, context, true);
+        return m.unavailable('source_pending');
+      }
       if (begun.status === 'repairing') {
         if (mixedPage) mixedPage.captureWitness = { stage: 'population-repair' };
+        if (begun.repairCapture && !isDeepStrictEqual(begun.repairCapture, canonical))
+          await capturePlan(begun.repairCapture, snapshot, context, undefined, undefined, m);
         return {
           status: 'preparing',
           repair: {
-            consumer: registered.consumer,
+            consumer: begun.repairConsumer ?? registered.consumer,
             job: `${registration.partition}:bootstrap:${encodeURIComponent(begun.bootstrapId)}`,
           },
           cost: m.cost,
@@ -3425,8 +4023,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (mixedPage) mixedPage.captureWitness = { stage: 'begin', reason: begun.reason };
         return m.unavailable('source_pending');
       }
-      if (config.discoveryPreparation === 'enrollment' && begun.bootstrap.coveragePublication)
-        return m.unavailable('source_pending');
+      if (enrolling && begun.bootstrap.coveragePublication) return m.unavailable('source_pending');
       if (mixedPage)
         mixedPage.captureWitness = {
           stage: begun.bootstrap.coveragePublication ? 'published-coverage' : 'population-bootstrap',
@@ -3437,34 +4034,26 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         begun.bootstrap.snapshot !== snapshot
       )
         return m.unavailable('registration_missing');
-      const work: ConsumerWork = {
+      const work = initialConsumerWork(
         registration,
-        bootstrap: retainedBootstrap(begun.bootstrap),
-        ...(native?.status === 'begun' && native.freshPit?.independent ? { independentPit: true as const } : {}),
-        queried: null,
-        materializing: null,
-        projectionSource: null,
-        execution: null,
-        frontier: null,
-        repair: null,
-        repairPage: null,
-        records: [],
-        dispatch: null,
-        rounds: 0,
-        charged: 0,
-        adopted: false,
-      };
+        begun.bootstrap,
+        native?.status === 'begun' && native.freshPit?.independent === true,
+      );
       if (work.independentPit) unpublished = { registration: registration.id, bootstrap: work.bootstrap.id };
-      const fresh =
-        page && !publication && native?.status === 'begun' && (!config.discoveryTarget || native.freshPit?.independent)
-          ? native.freshPit
-          : undefined;
+      const fresh = !publication && native?.status === 'begun' && (page || native.freshPit?.independent) ? native.freshPit : undefined;
       // The persisted new claim proves no PIT was dispatched. Only the original opener
       // may install its first work and acquire physical dispatch in one transition.
       const initializeAtOpen = fresh?.independent === true && !m.enrollmentOnly;
-      const encoded = initializeAtOpen
-        ? boundedWork(work)
-        : await save(work, null, true, m, page?.bookBinding ? page : undefined, 'claim');
+      const initial = native?.status === 'begun' ? native.preparedWork : undefined;
+      const encoded =
+        initial !== undefined || initializeAtOpen
+          ? boundedWork(work)
+          : await save(work, null, true, m, page?.bookBinding ? page : undefined, 'claim');
+      if (initial !== undefined) {
+        if (encoded !== initial || native?.status !== 'begun' || !native.freshPrepared)
+          return m.unavailable('registration_missing');
+        m.cost.frontierWrites++;
+      }
       if (
         begun.status === 'preparing' ||
         m.enrollmentOnly ||
@@ -3501,12 +4090,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         fresh && (fresh.independent || claim?.unopened)
           ? {
               bootstrap: begun.bootstrap,
+              ...(preflight && { preflight }),
               adopt: fresh.adopt,
               ...(fresh.transfer ? { transfer: fresh.transfer } : {}),
               ...(fresh.independent
                 ? {
-                    admitPhysicalOpen: async () => {
-                      const admission = await fresh.unopened(initializeAtOpen ? encoded : undefined);
+                    admitPhysicalOpen: async (client?: PoolClient) => {
+                      if (fresh.openedWork !== undefined) {
+                        if (client || !preflight?.original || !initializeAtOpen || fresh.openedWork !== encoded)
+                          throw new ConsumerFailure('registration_missing');
+                        grantedOpen = true;
+                        m.cost.frontierWrites++;
+                        return m.check;
+                      }
+                      const admission = await fresh.unopened(initializeAtOpen ? encoded : undefined, client);
                       if (!('unopened' in admission) || !admission.unopened) {
                         m.take(admission);
                         return;
@@ -3521,12 +4118,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 : {}),
             }
           : undefined,
+        page && !publication && native?.status === 'begun' && native.freshPrepared ? begun.bootstrap : undefined,
+        page && !publication ? originalReader : undefined,
       );
       if (result.status === 'captured') unpublished = undefined;
       return result;
     } catch (error) {
       return failure(error, m);
     } finally {
+      if (preflight) {
+        preflight.release();
+        if (openingSubmitted && preflight.original) {
+          const settled = await preflight.original.cancelUndispatched().catch(() => undefined);
+          if (settled) m.add(settled);
+        }
+      }
+      releasePrepared?.();
       if (unpublished && grantedOpen && !claimRetirement) {
         // No signed cursor has escaped this fresh invocation. Its persisted claim is
         // also the retry point if the cleanup reply or the original HTTP open was lost.
@@ -3536,7 +4143,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           retireServingPitClaim(
             config.pool,
             config.search,
-            target.replace(/subjects-g[1-9][0-9]*$/, ''),
+            target.replace(/(?:subjects|discovery)-g[1-9][0-9]*$/, ''),
             { deadline },
             original,
           ),
@@ -3553,6 +4160,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           claimRetirement = undefined;
         }
       }
+      if (originalReader.use) await releaseUse(originalReader.use, context, m);
     }
   }
   async function queryPlan(
@@ -3561,6 +4169,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     refill: PublicFilterConsumerRefill | undefined,
     mixed: boolean,
     page?: Page,
+    settlement?: 'before-disclosure',
   ): Promise<PublicFilterConsumerQuery | DiscoveryConsumerQuery> {
     let q = structuredClone(input);
     let enrolledWork: string | null | undefined;
@@ -3575,7 +4184,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // catalogue consumer needs its actual root-bound native resolver; it
       // cannot borrow this request's finite selected Type registrations.
       if (publicFilterCatalogue(q.consumer, mixed) !== null) throw new ConsumerFailure('registration_missing');
-      if (page?.use) use = page.use;
+      const armed = page?.armedWindow;
+      const deferredLease = page?.id === null && page.transferredWork !== undefined && canCommitRole(page);
+      if (armed && page) {
+        delete page.armedWindow;
+        if (prefix || !page.use || !isDeepStrictEqual(q, page.queried)) return m.unavailable('observation_lost');
+        if ('error' in armed) throw armed.error;
+        use = page.use;
+        enrolledWork = armed.encoded;
+      } else if (deferredLease) enrolledWork = page.transferredWork;
+      else if (page?.use) use = page.use;
       else {
         const acquired = m.take(await custody.acquire(q, context, true));
         if (acquired.status !== 'acquired') return m.unavailable('observation_lost');
@@ -3589,8 +4207,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         page?.id === null &&
         (prefix !== undefined || (!mixed && page.queried === null && q.snapshot.kind === 'prepared'));
       const restoringMixed = mixed && restoring;
-      const restorePage = restoring ? (mixed ? 'mixed' : 'subject') : undefined;
-      const captured = mixed ? page?.capturedCut : undefined;
+      const restorePage = restoring
+        ? mixed ? 'mixed' : 'subject'
+        : page?.id === null && page.queried === null ? 'standalone' : undefined;
+      const captured = page?.capturedCut;
       const cut =
         bookCut ??
         (captured && isDeepStrictEqual(captured.queried, q)
@@ -3618,16 +4238,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         return m.unavailable('observation_lost');
       let previous: RetainedWindow | undefined;
       let previousEncoded: string | null = null;
-      const pageSize = 'purpose' in plan ? plan.size : (plan.pageSize ?? plan.size);
       const preparedMixed = mixed && q.snapshot.kind === 'prepared';
-      const allowance = preparedMixed ? 600 : Math.min(600, 6 * pageSize + 3);
-      const maxWindow = preparedMixed ? Math.min(200, allowance) : Math.min(200, 2 * pageSize + 1);
-      const requestedSize = prefix?.size ?? (preparedMixed ? Math.min(200, allowance) : plan.size);
-      if (!Number.isInteger(requestedSize) || requestedSize < 1 || requestedSize > maxWindow)
-        throw new TypeError('Invalid retained refill size');
       // The first direct window funds at most a full public page and its lookahead.
       // A sparse page can still refill under its original round and raw-candidate ceilings.
-      const size = page && !preparedMixed && page.rounds === 0 ? Math.min(101, requestedSize) : requestedSize;
+      const { allowance, size } = pageWindowBounds(
+        plan,
+        preparedMixed,
+        prefix?.size,
+        Boolean(armed) || page?.rounds === 0,
+      );
       let after = 'purpose' in plan ? undefined : plan.after;
       let reused: RetainedWindow['raw'] = [];
       if (prefix) {
@@ -3659,21 +4278,62 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         reused = previous.raw.slice(prefix.consumed);
         after = prefix.consumed === 0 ? previous.before : previous.raw[prefix.consumed - 1]!.sort;
       }
-      if ((page?.rounds ?? work.rounds) >= 3 || size > allowance - (page?.charged ?? work.charged)) return preparing();
-      if (page) {
-        await beginPage(page, q, use, prefix, previousEncoded, allowance, restoring);
-      }
-      const started = page ? { start: page.start! } : await observe(q, null, undefined, m, context);
-      if ('blocking' in started && !observationIsDisclosableFromUnknown(started)) return preparing();
-      if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
-      await physical(q, m, context);
-      // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
-      const execution = randomUUID();
+      if (!armed && ((page?.rounds ?? work.rounds) >= 3 || size > allowance - (page?.charged ?? work.charged)))
+        return preparing();
+      const execution = armed && 'execution' in armed ? armed.execution : randomUUID();
+      let started: { start: PrivacyReductionStart };
       let encoded: string;
-      if (page) {
+      if (armed) {
+        if ('error' in armed || !page?.start || armed.size !== size) return m.unavailable('observation_lost');
+        encoded = armed.encoded;
+        started = { start: page.start };
+      } else if (page) {
+        const begin = () => beginPage(page, q, use!, prefix, previousEncoded, allowance, restoring);
         const engine = q.snapshot.kind === 'pit' && reused.length < size && !previous?.exhausted;
-        encoded = await reservePage(page, use, execution, prefix, size, work, loaded.encoded, engine);
+        const reserve = () => reservePage(page, use!, execution, prefix, size, work, loaded.encoded, engine);
+        if (page.id === null && canCommitRole(page)) {
+          // Check the physical owner before locking the observation. Enroll the reference,
+          // read the current START and durably arm the first execution before engine I/O.
+          await physical(q, m, context);
+          const reserved = await commitRole(page, async () => {
+            if (deferredLease) {
+              const acquired = m.take(await custody.acquire(q, context, true, page.roleClient));
+              if (acquired.status !== 'acquired') throw new ConsumerFailure('observation_lost');
+              use = acquired.use;
+              if (acquired.consumerWork !== loaded.encoded) throw new ConsumerFailure('observation_lost');
+              delete page.transferredWork;
+            }
+            await begin();
+            if (
+              q.snapshot.kind === 'prepared' &&
+              (await finishPreparationBuild(work, q, m, context, undefined, page.roleClient)) !== 'complete'
+            )
+              return { preparing: true as const };
+            // A lost CAS can leave a paid child without authorizing a dispatch.
+            // Retain the SQL outcome before reporting its admission failure.
+            return reserve().then(
+              (encoded) => ({ encoded }),
+              (error: unknown) => ({ error }),
+            );
+          });
+          if ('preparing' in reserved) return preparing();
+          if ('error' in reserved) throw reserved.error;
+          encoded = reserved.encoded;
+        } else {
+          if (!use) return m.unavailable('observation_lost');
+          if (page.id === null) await commitRole(page, begin);
+          else await begin();
+          if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
+          await physical(q, m, context);
+          encoded = await reserve();
+        }
+        started = { start: page.start! };
       } else {
+        const observed = await observe(q, null, undefined, m, context);
+        if (!observationIsDisclosableFromUnknown(observed)) return preparing();
+        started = observed;
+        if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
+        await physical(q, m, context);
         work.rounds++;
         work.charged += size;
         encoded = await save(work, loaded.encoded, false, m);
@@ -3703,7 +4363,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         exhausted = previous!.exhausted && reused.length <= size;
       } else {
         const tail = reused.at(-1)?.sort ?? after;
-        const result = await nativeBatch(q, plan, size - reused.length, tail, use, m, context, page !== undefined);
+        const result = await nativeBatch(q, plan, size - reused.length, tail, use!, m, context, page !== undefined);
         q = result.queried;
         raw = [...reused, ...result.raw];
         exhausted = result.exhausted;
@@ -3712,6 +4372,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       m.cost.candidates += raw.length;
       // Unused reservation is released ONLY after a complete native result; failed work retains its bound.
       work.charged -= size - raw.length;
+      const nativeIdentities = Boolean(
+        page && work.bootstrap.coveragePublication && usesNativeIdentityWindow(cut.definition),
+      );
       let rows: readonly { original: string; terminal: string }[];
       let positions: number[];
       if (mixed) {
@@ -3724,11 +4387,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             raw as readonly DiscoveryEngineHit[],
             m,
             context,
-            Boolean(config.discoveryTarget) &&
-              q.snapshot.kind === 'pit' &&
-              'representation' in plan &&
-              (plan.filterDocument === undefined || 'kind' in plan.filterDocument) &&
-              (plan.text === undefined || (page !== undefined && plan.textField === undefined)),
+            nativeIdentities ||
+              (Boolean(config.discoveryTarget) &&
+                q.snapshot.kind === 'pit' &&
+                'representation' in plan &&
+                (plan.filterDocument === undefined || 'kind' in plan.filterDocument) &&
+                (plan.text === undefined || (page !== undefined && plan.textField === undefined))),
           );
         } catch (error) {
           if (error instanceof MixedOwnerPending) return preparing();
@@ -3739,18 +4403,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         positions = checked.accepted;
       } else {
         if (raw.some((hit) => 'key' in hit)) return m.unavailable('observation_lost');
-        // Serving type lists and ranked Books check the predicate independently after
+        // Serving indexed pages check their complete current predicate independently after
         // this identity window. FINAL uses every examined original and terminal.
         const directPage =
           page !== undefined &&
           !('representation' in plan) &&
           !('purpose' in plan) &&
-          (rankedBookCapture(plan) || isNameOrderedTypeCapture(plan));
+          (rankedBookCapture(plan) || supportsSubjectIndexOrder(plan));
         const checked = await ownRows(
           raw as SearchResult['hits'],
           m,
           context,
-          q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true)),
+          nativeIdentities ||
+            (q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true))),
         );
         rows = checked.rows;
         positions = checked.accepted;
@@ -3767,26 +4432,44 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       work.queried = q;
       work.execution = execution;
       work.frontier = null;
-      let completedFirstWindow = false;
+      const nativePageReceipt =
+        page?.id &&
+        !page.bookCut &&
+        started.start.observation === `population:${page.id}` &&
+        ownsNativePopulationPage?.(binding, config.source) &&
+        canCommitRole(page);
+      let completedWindow = false;
+      let confirmedWindow = false;
       if (page) {
         page.queried = q;
-        if (
+        const originalClaim =
           work.independentPit &&
           work.bootstrap.id === q.snapshot.observation &&
-          work.registration.partition === locatorHome(q.snapshot.observation)
-        ) {
-          // The native child and consuming the first claim have no intervening external work.
-          delete work.independentPit;
+          work.registration.partition === locatorHome(q.snapshot.observation);
+        if (originalClaim || (!work.independentPit && canCommitRole(page))) {
+          // Both transitions retain the complete paid child even when its work CAS loses.
+          // Only the original opening claim can be consumed on the first window.
+          if (originalClaim) delete work.independentPit;
           const before = { ...m.cost };
           const fundedBefore = m.fundedStatements;
           try {
-            await completePage(page, execution, rows, window, size, {
-              registration: work.registration.id,
-              bootstrap: work.bootstrap.id,
-              previous: encoded,
-              encoded: boundedWork(work),
-            });
-            completedFirstWindow = true;
+            confirmedWindow = await completePage(
+              page,
+              execution,
+              rows,
+              window,
+              size,
+              {
+                phase: originalClaim ? 'completeFirstWindow' : 'completeWindow',
+                registration: work.registration.id,
+                bootstrap: work.bootstrap.id,
+                previous: encoded,
+                encoded: boundedWork(work),
+                covered: cut.covered,
+              },
+              Boolean(nativePageReceipt && settlement === 'before-disclosure'),
+            );
+            completedWindow = true;
           } catch (error) {
             // Keep the engine result if only the claim write failed. Even after a lost
             // commit reply, the pending child and its empty window can be completed only once.
@@ -3804,7 +4487,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       } else {
         const appended = m.take(
           await custody.appendExecution(
-            { use, execution: { id: execution, start: started.start, ownRows: rows } },
+            { use: use!, execution: { id: execution, start: started.start, ownRows: rows } },
             context,
           ),
         );
@@ -3814,10 +4497,34 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           [locatorHome(q.snapshot.observation), q.snapshot.observation, execution, encodeRetainedWindow(window)],
         );
       }
-      if (!completedFirstWindow) await save(work, encoded, false, m, page, 'saveWindow');
-      // The native Book page's FINAL validates the retained children, input
-      // boundary, current coverage and own rows before publishing the result.
-      if (!page?.bookCut) {
+      if (!completedWindow) await save(work, encoded, false, m, page, 'saveWindow');
+      // The native population FINAL joins the retained definition, original cut, start and all
+      // durable children. Confirm this exact paid child before handing candidates to that page.
+      if (nativePageReceipt && !confirmedWindow && !page?.pendingWindow) {
+        const receipt = await pageSql(
+          page,
+          { points: 3, keys: 7, writes: 0 },
+          {
+            name: 'search_population_page_execution_receipt_v1',
+            text: `SELECT p.id FROM search.public_filter_coverage_page p
+              JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(p.partition_no,p.observation)
+              JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.tail)
+              WHERE (p.partition_no,p.id,p.observation,p.tail)=($1,$2,$3,$4) AND p.state='open' AND p.pending IS NULL
+                AND o.state='open' AND o.queried=$5 AND o.covered=$6 AND e.page_id=p.id
+                AND e.page_status='complete' AND e.execution=$7`,
+          },
+          () => [
+            locatorHome(q.snapshot.observation),
+            page.id,
+            q.snapshot.observation,
+            execution,
+            encodeNative(q),
+            encodeNative(cut.covered),
+            encodeRetainedWindow({ id: execution, start: started.start, ownRows: rows }),
+          ],
+        );
+        if (receipt.rowCount !== 1) return m.unavailable('observation_lost');
+      } else if (!nativePageReceipt && !page?.bookCut) {
         const finalJoined = await join(
           q,
           execution,
@@ -3882,7 +4589,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const input = structuredClone(request);
     const m = meter(context);
     try {
-      const joined = await join(input.queried, input.execution, m, context);
+      // A standalone FINAL reconstructs its persisted cut and execution before examining it.
+      const joined = await join(input.queried, input.execution, m, context, 'standalone');
       await physical(input.queried, m, context);
       const observation = await observe(input.queried, joined.execution?.start ?? null, input.execution, m, context);
       return {
@@ -3904,6 +4612,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     state: RetainedRepairSettlement,
     previous: string | null,
     m: Meter,
+    emptyIntent?: string,
+    writerReceipt?: string,
   ): Promise<string> {
     const next = encodeWork(work);
     if (Buffer.byteLength(next) > 1048576) throw new ConsumerFailure('source_pending');
@@ -3916,8 +4626,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       execution: work.execution!,
       settlement: encodeNative(state),
       previous: previous ?? '',
+      ordinal: state.pages - 1,
+      empty_intent: emptyIntent ?? '',
+      writer_receipt: writerReceipt ?? '',
     });
     if (saved.length !== 1) throw new ConsumerFailure('source_pending');
+    if (emptyIntent !== undefined || writerReceipt !== undefined) m.cost.resultWrites++;
     m.cost.frontierWrites++;
     return next;
   }
@@ -3969,12 +4683,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (acquired.status !== 'acquired') return m.unavailable('observation_lost');
       use = acquired.use;
       await physical(q, m, context);
-      // The Subject publication has already resolved its exact original observation.
-      // Its page producer and independent verifier each reopen Source with the
-      // exact execution. A third join without that execution adds no evidence.
+      // Native page production and verification both reopen the original cut and
+      // exact execution. Their initial repair-start and terminal settlement own
+      // their respective joins too. A third join without an execution adds no evidence.
       const originalSubject = publication !== undefined && config.discoveryTarget === undefined;
-      const nativeJoin = originalSubject ? null : await joinNativePublicFilterRepair(binding, { queried: q }, context);
-      if (!originalSubject) {
+      const nativePreparation =
+        originalSubject ||
+        (config.discoveryPreparation === 'repair' &&
+          !!binding.settleMixed &&
+          config.discoveryTarget !== undefined &&
+          ownsNativePopulationPage?.(binding, config.source) === true);
+      const nativeJoin = nativePreparation
+        ? null
+        : await joinNativePublicFilterRepair(binding, { queried: q }, context);
+      if (!nativePreparation) {
         const joined = nativeJoin ? m.take(nativeJoin) : await join(q, undefined, m, context);
         if (joined.status !== 'joined') return m.unavailable('source_pending');
         if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
@@ -4009,7 +4731,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       const retained = m.take(await custody.read({ queried: q, execution: work.execution }, context));
       if (retained.status !== 'found' || !retained.execution) return m.unavailable('observation_lost');
-      if (originalSubject && !isDeepStrictEqual(retained.covered, work.bootstrap.covered))
+      if (nativePreparation && !isDeepStrictEqual(retained.covered, work.bootstrap.covered))
         return m.unavailable('observation_lost');
       const current = await repairCurrent.run(m.pool, {
         partition_no: work.registration.partition,
@@ -4081,6 +4803,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         };
         let page = await repairPageSql.run(m.pool, keys);
         let verifiedIntent: RetainedRepairPage | undefined;
+        let emptyIntent: string | undefined;
+        let writerReceipt: string | undefined;
+        const emptyPreparationProgress = (intent: RetainedRepairPage) =>
+          (subjectPublication || config.discoveryPreparation === 'repair') &&
+          !intent.complete &&
+          !intent.repairs.length &&
+          !intent.account &&
+          !intent.subject &&
+          !work.repairPage;
         const charge = (cost?: PublicFilterCost) => {
           if (cost) m.add(cost);
           m.check();
@@ -4122,13 +4853,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           );
           const body = encodeRepairIntent(intent);
           if (Buffer.byteLength(body) > 1048576) return m.unavailable('source_pending');
-          const saved = await repairPageSave.run(m.pool, {
-            ...keys,
-            has_repairs: intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined,
-            intent: body,
-          });
-          page = saved ?? (await repairPageSql.run(m.pool, keys));
-          if (!page || page.intent !== body) return m.unavailable('source_pending');
+          if (emptyPreparationProgress(intent)) {
+            // No physical dispatch occurs before the checkpoint. Persist its
+            // exact verified input in the same commit as the observation CAS.
+            emptyIntent = body;
+            page = { intent: body };
+          } else {
+            const saved = await repairPageSave.run(m.pool, {
+              ...keys,
+              has_repairs: intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined,
+              intent: body,
+            });
+            page = saved ?? (await repairPageSql.run(m.pool, keys));
+            if (!page || page.intent !== body) return m.unavailable('source_pending');
+          }
           verifiedIntent = intent;
         }
         const intent =
@@ -4141,16 +4879,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             charge,
             offerScan,
           ));
-        const emptyPreparationProgress =
-          (subjectPublication || config.discoveryPreparation === 'repair') &&
-          !intent.complete &&
-          !intent.repairs.length &&
-          !intent.account &&
-          !intent.subject &&
-          !work.repairPage;
         // An empty preparation page advances only the open observation and exact execution CAS.
         // Reopen native custody and the physical target before dispatch or terminal closure.
-        if (!emptyPreparationProgress) {
+        if (!emptyPreparationProgress(intent)) {
           const finalCustody = m.take(await custody.read({ queried: q, execution: work.execution }, context));
           if (
             finalCustody.status !== 'found' ||
@@ -4163,6 +4894,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
         if (intent.predecessor !== state.frontier || (intent.complete ? intent.frontier !== null : !intent.frontier))
           return m.unavailable('source_pending');
+        // The retained page already names its complete projection. Stage that page and the
+        // exact repair together before the writer. Its immutable receipt and the coupled
+        // settlement CAS can then retire the last item, including on lost-response replay.
+        const singleWriterPage = nativePreparation && !intent.account && !intent.subject &&
+          intent.repairs.length === 1 && intent.repairs[0]!.projection.status === 'complete';
         if (work.repairPage) {
           if (
             !isDeepStrictEqual(work.repairPage.repairs, intent.repairs) ||
@@ -4177,7 +4913,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             frontier: intent.frontier,
             complete: intent.complete,
           };
-          encoded = await save(work, encoded, false, m);
+          if (!singleWriterPage) encoded = await save(work, encoded, false, m);
         }
         // An empty page has no dispatch to stage. Its verified intent and the
         // coupled observation/execution CAS also cover concurrent or lost replies.
@@ -4222,7 +4958,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             work.projectionSource
           )
             return m.unavailable('source_pending');
-          await applyRepairWriter(
+          writerReceipt = await applyRepairWriter(
             intent.subject,
             q,
             work.execution,
@@ -4231,11 +4967,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             m,
             context,
             work.registration.partition,
+            true,
           );
         }
         while (work.repairPage && work.repairPage.next < work.repairPage.repairs.length) {
           const repair = work.repair ?? work.repairPage.repairs[work.repairPage.next]!;
-          encoded = await applyRepair(repair, work, state.pages, encoded, m, context, repairCoverage);
+          const applied = await applyRepair(repair, work, state.pages, encoded, m, context, repairCoverage, singleWriterPage);
+          encoded = applied.encoded;
+          if (applied.receipt !== undefined) writerReceipt = applied.receipt;
         }
         const complete = intent.complete;
         if (complete && (work.projectionSource || work.records.length || work.repair || work.dispatch))
@@ -4248,7 +4987,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           frontier: intent.frontier,
           closed: complete,
         };
-        encoded = await saveRepair(work, encoded, state, previous, m);
+        encoded = await saveRepair(work, encoded, state, previous, m, emptyIntent, writerReceipt);
         if (!subjectPublication && !complete && config.discoveryPreparation !== 'repair') return progress();
         previous = encodeNative(state);
         advanced++;
@@ -4382,18 +5121,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const mixedTarget = /^(.*)discovery-g([1-9][0-9]*)$/.exec(target);
     if (!origin || !mixedTarget) throw new ConsumerFailure('source_pending');
     if (!config.registry) throw new ConsumerFailure('dependency_unavailable');
-    await mixedGeneration(m);
+    // The repair guard opens and checks the physical mapping, UUID, allocation and write alias both
+    // before dispatch and after the write. Bind its registry to the same native row here.
     const generation = Number(mixedTarget[2]);
     const prefix = mixedTarget[1]!;
     const row = (
-      await m.sql<{ uuid: string; incarnation: string }>(
-        `SELECT index_uuid AS uuid,incarnation::text FROM search.discovery_generation
+      await m.sql<{ kinds: string[]; uuid: string; incarnation: string }>(
+        `SELECT kinds,index_uuid AS uuid,incarnation::text FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND
            (state IN ('ready','active') OR ($3 AND state IN ('populating','replaying','reconciling')))`,
         [prefix, generation, config.discoveryPreparation === 'repair'],
       )
     ).rows[0];
     if (!row?.uuid || row.uuid !== q.consumer.incarnation) throw new ConsumerFailure('incarnation_changed');
+    if (!isDeepStrictEqual([...row.kinds].sort(), config.registry.entries.map((entry) => entry.kind).sort()))
+      throw new ConsumerFailure('dependency_unavailable');
     const registry = await nativeDiscoveryRegistry(
       m.pool,
       origin.routeKey,
@@ -4436,7 +5178,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     registration: number,
-  ): Promise<void> {
+    settleWithPage: boolean,
+  ): Promise<string | undefined> {
     const guard = /discovery-g[1-9][0-9]*$/.test(target) ? await mixedRepairWriter(q, m) : await subjectRepairWriter(m);
     const locator = encodeNative({
       observation: q.snapshot.observation,
@@ -4463,6 +5206,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       throw new ConsumerFailure('source_pending');
     await physical(q, m, context);
     const body = encodeNative(receipt);
+    if (settleWithPage) return body;
     const keys = {
       partition_no: registration,
       observation: q.snapshot.observation,
@@ -4482,7 +5226,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     coverage: RepairCoverageScope,
-  ): Promise<string> {
+    settleWithPage: boolean,
+  ): Promise<{ encoded: string; receipt?: string }> {
     const q = work.queried!;
     const projection = repair.projection;
     if (
@@ -4494,17 +5239,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     )
       throw new ConsumerFailure('source_pending');
     const recovering = work.repair !== null;
+    const staged = recovering && work.projectionSource !== null;
+    if (!recovering) work.records.push(...projection.records);
+    const dispatchable = projection.status === 'progress' || hasDispatchableRepairCoverage(work.records, coverage);
+    // An incomplete matcher grant cannot dispatch a writer. A retry already has this exact
+    // blocked projection and its original intent, so it does not need to rewrite the checkpoint.
+    if (staged && !dispatchable) throw new ConsumerFailure('source_pending');
     work.projectionSource = repair.source;
     work.repair = structuredClone(repair);
-    if (!recovering) work.records.push(...projection.records);
     encoded = await save(work, encoded, false, m);
     if (projection.status === 'progress') {
       work.repair = null;
       work.repairPage!.next++;
-      return save(work, encoded, false, m);
+      return { encoded: await save(work, encoded, false, m) };
     }
-    if (!hasDispatchableRepairCoverage(work.records, coverage)) throw new ConsumerFailure('source_pending');
-    await applyRepairWriter(
+    if (!dispatchable) throw new ConsumerFailure('source_pending');
+    const receipt = await applyRepairWriter(
       repair.source,
       q,
       work.execution!,
@@ -4513,24 +5263,43 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       m,
       context,
       work.registration.partition,
+      settleWithPage,
     );
     work.repair = null;
     work.dispatch = null;
     work.records = [];
     work.projectionSource = null;
     work.repairPage!.next++;
-    return save(work, encoded, false, m);
+    return receipt === undefined ? { encoded: await save(work, encoded, false, m) } : { encoded, receipt };
   }
   async function captureForPage(
-    request: Readonly<{ plan: PublicCanonicalCaptureInput; snapshot: 'pit' | 'prepared' }>,
+    request: Readonly<{
+      plan: PublicCanonicalCaptureInput;
+      snapshot: 'pit' | 'prepared';
+      predecessor?: PublicFilterConsumer;
+    }>,
     incoming: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture> {
     const context = Object.freeze({ deadline: incoming.deadline });
     const page = newPage(context);
+    if (request.predecessor) {
+      if (
+        request.snapshot !== 'prepared' ||
+        'purpose' in request.plan ||
+        'representation' in request.plan ||
+        !request.plan.after
+      )
+        return page.m.unavailable('incarnation_changed');
+      page.predecessor = request.predecessor;
+    }
     const result = await capturePlan(request.plan, request.snapshot, context, page);
     // The public report must not alias the private meter that will fund query,
     // own rows, all refills and finalization. Recognition is one-shot and native.
-    const reported = { ...result, cost: Object.freeze({ ...result.cost }) };
+    const reported = {
+      ...result,
+      ...(result.status === 'captured' && page.predecessor && { predecessor: page.predecessor }),
+      cost: Object.freeze({ ...result.cost }),
+    };
     if (reported.status === 'captured') {
       page.queried = structuredClone(reported.queried);
       captures.set(reported, page);
@@ -4557,6 +5326,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     },
     readStatus(request, context) {
       return track(context, () => readStatus(request, { deadline: context.deadline }));
+    },
+    retireObservation(input, context, use) {
+      const q = structuredClone(input);
+      const lease = use && { ...use };
+      return track(context, () => retireTerminal(q, context, lease));
     },
     closeObservation(input, context) {
       const q = structuredClone(input);
@@ -4758,6 +5532,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const context = page.context;
     let disposal: Promise<void> | undefined;
     let exhaustion: Promise<void> | undefined;
+    let exhaustedTransferred = false;
     async function run<T>(body: () => Promise<T>): Promise<T> {
       if (page.busy || page.failed || page.finished || page.disposed) throw new ConsumerFailure('observation_lost');
       page.busy = true;
@@ -4770,14 +5545,38 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         page.busy = false;
       }
     }
+    async function commitWindow<T>(body: () => Promise<T>) {
+      const pending = page.pendingWindow;
+      const result = await commitRole(page, async () => {
+        await pending?.settle();
+        return body();
+      });
+      if (pending) {
+        page.tail = pending.execution;
+        page.charged -= pending.unused;
+        delete page.pendingWindow;
+      }
+      return result;
+    }
+    async function consumePrefix(execution: string, consumed: number) {
+      await pageControl(
+        page,
+        'consume',
+        page.queried!.snapshot.observation,
+        page.id!,
+        { points: 3, keys: 6, writes: 1 },
+        () => [locatorHome(page.queried!.snapshot.observation), page.id, execution, consumed, encodeState(page.m.cost)],
+      );
+    }
     async function query(
       q: PublicFilterQueriedObservation,
       refill: PublicFilterConsumerRefill | undefined,
       mixed: boolean,
+      settlement?: 'before-disclosure',
     ) {
       return run(async () => {
-        if (page.finalPrefix) throw new ConsumerFailure('observation_lost');
-        const result = await queryPlan(q, context, refill, mixed, page);
+        if (page.finalPrefix || page.pendingWindow) throw new ConsumerFailure('observation_lost');
+        const result = await queryPlan(q, context, refill, mixed, page, settlement);
         if (result.status !== 'queried') page.failed = true;
         return result;
       });
@@ -4785,93 +5584,158 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     return {
       failure: (error: unknown) => failure(error, page.m),
       captureWitness: () => page.captureWitness,
-      capture: (plan: PublicCanonicalCaptureInput, snapshot: 'pit' | 'prepared') =>
+      capture: (plan: PublicCanonicalCaptureInput, snapshot: 'pit' | 'prepared', reserveFirstWindow?: true) =>
         run(async () => {
           if (page.id !== null || page.queried !== null) throw new ConsumerFailure('observation_lost');
+          if (reserveFirstWindow) page.reserveFirstWindow = true;
           const result = await capturePlan(plan, snapshot, context, page);
           if (result.status === 'captured') page.queried = result.queried;
           else page.failed = true;
           return result;
         }),
-      query: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
-        query(q, refill, false) as Promise<PublicFilterConsumerQuery>,
-      queryDiscovery: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
-        query(q, refill, true) as Promise<DiscoveryConsumerQuery>,
+      query: (
+        q: PublicFilterQueriedObservation,
+        refill?: PublicFilterConsumerRefill,
+        settlement?: 'before-disclosure',
+      ) => query(q, refill, false, settlement) as Promise<PublicFilterConsumerQuery>,
+      queryDiscovery: (
+        q: PublicFilterQueriedObservation,
+        refill?: PublicFilterConsumerRefill,
+        settlement?: 'before-disclosure',
+      ) => query(q, refill, true, settlement) as Promise<DiscoveryConsumerQuery>,
       consume: (execution: string, consumed: number, finalWindow = false) =>
         run(async () => {
           if (
             !page.id ||
             !page.queried ||
-            page.tail !== execution ||
-            page.finalPrefix ||
+            (page.pendingWindow?.execution ?? page.tail) !== execution ||
             !Number.isSafeInteger(consumed) ||
             consumed < 0 ||
             consumed > 200
           )
             throw new ConsumerFailure('observation_lost');
-          if (finalWindow && !page.bookPopulation) {
-            page.finalPrefix = { execution, consumed };
-            return;
-          }
-          await pageControl(
-            page,
-            'consume',
-            page.queried.snapshot.observation,
-            page.id,
-            { points: 3, keys: 6, writes: 1 },
-            () => [
-              locatorHome(page.queried!.snapshot.observation),
-              page.id,
-              execution,
-              consumed,
-              encodeState(page.m.cost),
-            ],
-          );
+          if (page.finalPrefix) throw new ConsumerFailure('observation_lost');
+          if (finalWindow && canCommitRole(page)) page.finalPrefix = { execution, consumed };
+          else if (page.pendingWindow) await commitWindow(() => consumePrefix(execution, consumed));
+          else await consumePrefix(execution, consumed);
         }),
-      finish: () =>
+      finish: (releaseContinued = false, exhausted = false) =>
         run(async () => {
-          if (!page.queried || !page.id || !page.start || !page.tail || page.rounds < 1)
+          const tail = page.pendingWindow?.execution ?? page.tail;
+          if (!page.queried || !page.id || !page.start || !tail || page.rounds < 1)
             throw new ConsumerFailure('observation_lost');
           for (const finish of page.ownerFinals) await finish();
           // Last physical/copy check belongs before the CURRENT Source role. No
           // dependent native/owner work is allowed after that role succeeds.
           await physical(page.queried, page.m, context);
-          await commitPopulationRole(page, async () => {
-            await pageControl(
-              page,
-              'seal',
-              page.queried!.snapshot.observation,
-              page.id!,
-              page.finalPrefix ? { points: 3, keys: 6, writes: 1 } : { points: 1, keys: 2, writes: 1 },
-              () => [
-                locatorHome(page.queried!.snapshot.observation),
+          let released = false;
+          let notify: (() => void) | undefined;
+          let closeTransfer: ((committed: boolean) => void) | undefined;
+          try {
+            await commitWindow(async () => {
+              await pageControl(
+                page,
+                'seal',
+                page.queried!.snapshot.observation,
                 page.id!,
-                page.finalPrefix?.execution ?? page.tail,
-                context.deadline,
-                encodeState(page.m.cost),
-                page.finalPrefix?.consumed ?? null,
-              ],
-            );
-            const final = await observe(page.queried!, page.start, page.tail!, page.m, context, page);
-            if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
-            page.m.check();
-          });
+                page.finalPrefix ? { points: 3, keys: 6, writes: 1 } : { points: 1, keys: 2, writes: 1 },
+                () => [
+                  locatorHome(page.queried!.snapshot.observation),
+                  page.id!,
+                  page.finalPrefix?.execution ?? tail,
+                  context.deadline,
+                  encodeState(page.m.cost),
+                  page.finalPrefix?.consumed ?? null,
+                ],
+              );
+              const final = await observe(page.queried!, page.start, tail, page.m, context, page);
+              if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
+              if (
+                exhausted &&
+                !releaseContinued &&
+                page.queried!.snapshot.kind === 'pit' &&
+                page.roleClient &&
+                page.use &&
+                config.prepareExhausted
+              ) {
+                const q = page.queried!;
+                const before = { ...page.m.cost };
+                const funded = page.m.fundedStatements;
+                try {
+                  closeTransfer = await config.prepareExhausted(
+                    q,
+                    context,
+                    page.use,
+                    (cleanup) => closeExact(q, cleanup, true),
+                    (text, values) =>
+                      pageSql<{ id: string; deferred: boolean }>(
+                        page,
+                        { points: 10, keys: 23, writes: 4 },
+                        text,
+                        () => values,
+                      ),
+                  );
+                } catch (error) {
+                  // A page with no remaining allowance still uses normal post-FINAL cleanup.
+                  // Once submitted, a failed close statement must roll back the whole transaction.
+                  if (
+                    !(error instanceof ConsumerFailure && error.reason === 'source_pending') ||
+                    page.m.fundedStatements !== funded
+                  )
+                    throw error;
+                  Object.assign(page.m.cost, before);
+                }
+              } else if (releaseContinued && page.roleClient && page.use) {
+                // The signed continuation and response were constructed before FINAL.
+                // Release only this reader. The immutable observation belongs to its cursor.
+                await releaseUse(page.use, context, page.m, {
+                  client: page.roleClient,
+                  afterCommit: (wake) => {
+                    notify = wake;
+                  },
+                });
+                released = true;
+              }
+              page.m.check();
+            });
+          } catch (error) {
+            closeTransfer?.(false);
+            throw error;
+          }
+          if (closeTransfer) {
+            exhaustedTransferred = true;
+            page.use = null;
+            owned.delete(page.queried.snapshot.observation);
+            closeTransfer(true);
+          }
+          if (released) {
+            page.use = null;
+            notify?.();
+          }
           page.finished = true;
         }),
       closeExhausted() {
         if (page.busy || !page.finished || !page.queried)
           return Promise.reject(new ConsumerFailure('observation_lost'));
         if (exhaustion) return exhaustion;
+        if (exhaustedTransferred) {
+          page.disposed = true;
+          return (exhaustion = disposal = Promise.resolve());
+        }
         const q = page.queried;
         if (disposal) return (exhaustion = disposal.then(() => closeExact(q, context, true)));
         page.disposed = true;
         const use = page.use;
         page.use = null;
         return (exhaustion = disposal =
-          closeExact(q, context, true, use ?? undefined, page.m).catch(async (error) => {
-            if (use) await releaseUse(use, context, page.m);
-            throw error;
-          }));
+          (async () => {
+            try {
+              await retireTerminal(q, context, use ?? undefined, page.m);
+            } catch (error) {
+              if (use) await releaseUse(use, context, page.m);
+              throw error;
+            }
+          })());
       },
       dispose() {
         if (page.busy) return Promise.reject(new ConsumerFailure('observation_lost'));
@@ -4880,6 +5744,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         return (disposal = (async () => {
           try {
             if (!page.finished && page.id) {
+              // Preserve the paid original whenever a known result is abandoned before FINAL,
+              // including a rolled-back final transaction. An uncertain dispatch is never refunded.
+              if (page.pendingWindow) await commitWindow(async () => {}).catch(() => {});
               // A lost result retains pending and every attempted child. Cleanup
               // never clears an uncertain dispatch, extends time or grants coverage.
               await pageSql(

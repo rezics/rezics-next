@@ -125,29 +125,154 @@ export function loadPublicHomeFeed(
 }
 
 export type FeedWindow = { result: HomeFeedResult; busy: boolean; input: FeedInput };
+export type HomeFeedPageVisit = {
+  key: number;
+  input: FeedInput;
+  result: Extract<HomeFeedResult, { state: 'ready' }>;
+  itemIds: ReadonlySet<string>;
+};
 
-/** A single displayed page. Replaced pages and late responses never accumulate in a query cache. */
+type RetainedRequest = { type: 'next' | 'refresh' | 'review'; input: FeedInput; key?: number };
+type FeedProgress = FeedWindow & {
+  pages: readonly HomeFeedPageVisit[];
+  next: string | null;
+  autoNext: boolean;
+  pending?: RetainedRequest;
+  refreshed?: 'added' | 'empty' | undefined;
+  problem?: { request: RetainedRequest; failure: Exclude<HomeFeedResult, { state: 'ready' }> };
+};
+
+function feedSelection(input: FeedInput) {
+  return [input.stream, input.kind ?? null, input.spaceId ?? null, input.ratingQuestionId ?? null];
+}
+
+/** The current selection owns the retained page observations and their original native requests. */
 export function createHomeFeedWindow(
   initial: HomeFeedResult,
   read: (input: FeedInput, signal: AbortSignal) => Promise<HomeFeedResult>,
 ) {
   let seed = initial;
-  let snapshot: FeedWindow = { result: initial, busy: false, input: { stream: 'home' } };
+  let sequence = 0;
+  let visited = new Set<string>();
+  const pageVisit = (
+    input: FeedInput,
+    result: HomeFeedPageVisit['result'],
+    itemIds = new Set(result.page.feedItems.map((item) => item.id)),
+  ): HomeFeedPageVisit => ({ key: ++sequence, input, result, itemIds });
+  const replace = (result: HomeFeedResult, input: FeedInput): FeedProgress => {
+    visited = new Set(input.cursor ? [input.cursor] : []);
+    return {
+      result,
+      input,
+      busy: false,
+      pages: result.state === 'ready' ? [pageVisit(input, result)] : [],
+      next: result.state === 'ready' && result.page.next !== input.cursor ? result.page.next : null,
+      autoNext: true,
+    };
+  };
+  let snapshot = replace(initial, { stream: 'home' });
   let generation = 0;
   let pending: AbortController | undefined;
   let completion: Promise<void> | undefined;
   const listeners = new Set<() => void>();
   const selectionListeners = new Set<() => void>();
-  let selectionIdentity = JSON.stringify(['home', null, null, null]);
+  let selectionIdentity = JSON.stringify(feedSelection(snapshot.input));
   const emit = () => {
-    const { stream, kind, spaceId, ratingQuestionId } = snapshot.input;
-    const nextIdentity = JSON.stringify([stream, kind ?? null, spaceId ?? null, ratingQuestionId ?? null]);
+    const nextIdentity = JSON.stringify(feedSelection(snapshot.input));
     if (nextIdentity !== selectionIdentity) {
       selectionIdentity = nextIdentity;
       for (const listener of selectionListeners) listener();
     }
     for (const listener of listeners) listener();
   };
+  const settleRetained = (request: RetainedRequest, result: HomeFeedResult): FeedProgress => {
+    const { input, type, key } = request;
+    const { pending: _pending, problem: _problem, ...settled } = snapshot;
+    if (result.state !== 'ready') {
+      if (
+        ['auth', 'denied', 'closed'].includes(result.state) ||
+        (input.ratingQuestionId && ['unavailable', 'cursor'].includes(result.state)) ||
+        (input.spaceId && result.state === 'unavailable')
+      ) {
+        return replace(result, input);
+      }
+      return { ...settled, busy: false, problem: { request, failure: result } };
+    }
+    if (type === 'review') {
+      const pages = snapshot.pages.map((visit) => (visit.key === key ? { ...visit, result } : visit));
+      return { ...settled, pages, busy: false, result };
+    }
+    const seen = new Set(snapshot.pages.flatMap((visit) => [...visit.itemIds]));
+    const additions = new Set(result.page.feedItems.filter((item) => !seen.has(item.id)).map((item) => item.id));
+    if (type === 'refresh') {
+      // Keep already displayed rows in their original order. A repeat refresh adds no empty window.
+      const pages = additions.size > 0 ? [pageVisit(input, result, additions), ...snapshot.pages] : snapshot.pages;
+      return { ...settled, pages, busy: false, refreshed: additions.size > 0 ? 'added' : 'empty', autoNext: true };
+    }
+    if (input.cursor) visited.add(input.cursor);
+    const next = result.page.next && !visited.has(result.page.next) ? result.page.next : null;
+    return {
+      ...settled,
+      result,
+      busy: false,
+      input,
+      pages: additions.size > 0 ? [...snapshot.pages, pageVisit(input, result, additions)] : snapshot.pages,
+      next,
+      autoNext: additions.size > 0,
+    };
+  };
+
+  function load(input: FeedInput, request?: RetainedRequest): Promise<void> {
+    if (
+      snapshot.busy &&
+      (request ||
+        (!snapshot.pending &&
+          input.stream === snapshot.input.stream &&
+          input.cursor === snapshot.input.cursor &&
+          input.kind === snapshot.input.kind &&
+          input.spaceId === snapshot.input.spaceId &&
+          input.ratingQuestionId === snapshot.input.ratingQuestionId))
+    )
+      return completion!;
+    input = { ...input };
+    const current = ++generation;
+    pending?.abort();
+    const controller = new AbortController();
+    pending = controller;
+    let complete!: () => void;
+    const done = new Promise<void>((resolve) => {
+      complete = resolve;
+    });
+    completion = done;
+    snapshot = request
+      ? { ...snapshot, busy: true, pending: request, ...(request.type === 'refresh' ? { refreshed: undefined } : {}) }
+      : {
+          ...(JSON.stringify(feedSelection(input)) === JSON.stringify(feedSelection(snapshot.input))
+            ? snapshot
+            : replace({ state: 'loading', code: 'loading' }, input)),
+          busy: true,
+          input,
+        };
+    emit();
+    void (async () => {
+      try {
+        let result: HomeFeedResult;
+        try {
+          result = await read(input, controller.signal);
+        } catch {
+          result = { state: 'unavailable', code: 'dependency_unavailable' };
+        }
+        if (generation !== current) return;
+        pending = undefined;
+        snapshot = request ? settleRetained(request, result) : replace(result, input);
+        emit();
+      } finally {
+        complete();
+      }
+    })();
+    return done;
+  }
+
   return {
     snapshot: () => snapshot,
     onSelectionChange: (listener: () => void) => {
@@ -165,7 +290,7 @@ export function createHomeFeedWindow(
     clear: () => {
       generation++;
       pending?.abort();
-      snapshot = { result: seed, busy: false, input: { stream: 'home' } };
+      snapshot = replace(seed, { stream: 'home' });
       emit();
     },
     adoptSeed(result: HomeFeedResult) {
@@ -177,13 +302,15 @@ export function createHomeFeedWindow(
         cursor !== undefined ||
         kind !== undefined ||
         spaceId !== undefined ||
-        ratingQuestionId !== undefined
+        ratingQuestionId !== undefined ||
+        snapshot.pages.length > 1 ||
+        snapshot.busy
       )
         return false;
       generation++;
       pending?.abort();
       pending = undefined;
-      snapshot = { result, busy: false, input: { stream: 'home' } };
+      snapshot = replace(result, { stream: 'home' });
       emit();
       return true;
     },
@@ -191,62 +318,32 @@ export function createHomeFeedWindow(
       generation++;
       pending?.abort();
       const { cursor: _cursor, ...selection } = input;
-      snapshot = { result, busy: false, input: selection };
+      snapshot = replace(result, selection);
       emit();
     },
-    load(input: FeedInput): Promise<void> {
-      // A repeated Next click shares the in-flight selection/frontier. A new selection
-      // still aborts the old generation and removes its private rows synchronously.
-      if (
-        snapshot.busy &&
-        input.stream === snapshot.input.stream &&
-        input.cursor === snapshot.input.cursor &&
-        input.kind === snapshot.input.kind &&
-        input.spaceId === snapshot.input.spaceId &&
-        input.ratingQuestionId === snapshot.input.ratingQuestionId
-      )
-        return completion!;
-      input = { ...input };
-      const current = ++generation;
-      pending?.abort();
-      const controller = new AbortController();
-      pending = controller;
-      // Install completion before notifying subscribers, so reentrant callers
-      // also join the actual request rather than completing ahead of it.
-      let complete!: () => void;
-      const done = new Promise<void>((resolve) => {
-        complete = resolve;
-      });
-      completion = done;
-      snapshot = {
-        result:
-          input.stream === snapshot.input.stream &&
-          input.kind === snapshot.input.kind &&
-          input.spaceId === snapshot.input.spaceId &&
-          input.ratingQuestionId === snapshot.input.ratingQuestionId
-            ? snapshot.result
-            : { state: 'loading', code: 'loading' },
-        busy: true,
-        input,
-      };
-      emit();
-      void (async () => {
-        try {
-          let result: HomeFeedResult;
-          try {
-            result = await read(input, controller.signal);
-          } catch {
-            result = { state: 'unavailable', code: 'dependency_unavailable' };
-          }
-          if (generation !== current) return;
-          pending = undefined;
-          snapshot = { result, busy: false, input };
-          emit();
-        } finally {
-          complete();
-        }
-      })();
-      return done;
+    load,
+    append(cursor: string) {
+      if (snapshot.next !== cursor) return;
+      const input = { ...snapshot.input, cursor };
+      return load(input, { type: 'next', input });
+    },
+    refresh() {
+      const { cursor: _cursor, ...input } = snapshot.input;
+      return snapshot.pages.length > 0 ? load(input, { type: 'refresh', input }) : load(input);
+    },
+    async review(visit: HomeFeedPageVisit) {
+      while (snapshot.busy && snapshot.pages.includes(visit)) await completion;
+      if (!snapshot.pages.includes(visit)) return;
+      return load(visit.input, { type: 'review', input: visit.input, key: visit.key });
+    },
+    retry() {
+      const request = snapshot.problem?.request;
+      if (request && request.type === 'review' && !snapshot.pages.some((visit) => visit.key === request.key)) return;
+      if (request) return load(request.input, request);
+      const visit = snapshot.pages.find((page) => page.input === snapshot.input);
+      if (visit) return load(visit.input, { type: 'review', input: visit.input, key: visit.key });
+      if (snapshot.pages.length) return load(snapshot.input, { type: 'review', input: snapshot.input });
+      return load(snapshot.input);
     },
   };
 }

@@ -7,6 +7,7 @@ export declare const CATALOGUE_ACTIVATED: 'com.rezics.definitions.catalogue.acti
 export declare const SUBJECT_MERGED: 'com.rezics.subject.merged.v1';
 export declare const SUBJECT_REVISED: 'com.rezics.subject.revised.v1';
 export declare const SEMANTIC_ERASURE_PROGRESS: 'com.rezics.semantic.erasure.progress.v1';
+export declare const PUBLIC_SOURCE_ADVANCED: 'com.rezics.semantic.public-source.advanced.v1';
 export declare const CANONICAL_GENERATION_COMMITTED: 'com.rezics.semantic.canonical-generation.committed.v1';
 export declare const CANONICAL_GENERATION_CONTINUATION: 'com.rezics.semantic.canonical-generation.continuation.v1';
 export declare const CANONICAL_GENERATION_REBUILD_CONTINUED: 'com.rezics.semantic.canonical-generation.rebuild-continued.v1';
@@ -103,7 +104,7 @@ export declare const SEMANTIC_EVENTS: {
         kindSpec: Type.TLiteral<"https://rezics.com/definitions/kind/1">;
         reduction: Type.TLiteral<"https://rezics.com/definitions/kind-reduction/1">;
     }>;
-    readonly 'com.rezics.semantic.public-source.advanced.v1': Type.TObject<{
+    readonly "com.rezics.semantic.public-source.advanced.v1": Type.TObject<{
         id: Type.TString;
         bootstrap: Type.TString;
         execution: Type.TString;

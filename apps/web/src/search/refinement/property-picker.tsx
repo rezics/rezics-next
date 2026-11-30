@@ -58,7 +58,7 @@ export function PropertyPicker({
       <Field>
         <FieldLabel htmlFor={`${id}-property`}>{m.refinement_property({}, options)}</FieldLabel>
         <Select
-          value=""
+          value={null}
           onValueChange={(nextSelectValue) => {
             const property = nextSelectValue ?? '';
             if (!property) return;
@@ -67,7 +67,7 @@ export function PropertyPicker({
           }}
         >
           <SelectTrigger id={`${id}-property`} className="w-full min-w-0">
-            <SelectValue />
+            <SelectValue placeholder={m.refinement_choose_property({}, options)} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>

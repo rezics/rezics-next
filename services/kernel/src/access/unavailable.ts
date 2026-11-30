@@ -1,4 +1,5 @@
 import { AccessUnavailableError, CommandUnavailableError } from './contract/errors.ts';
+import { BoundedReadDeadlineError } from '../database/bounded-read-lifetime.ts';
 export { AccessUnavailableError, CommandUnavailableError } from './contract/errors.ts';
 
 const connectionErrors = new Set([
@@ -14,6 +15,7 @@ const connectionErrors = new Set([
 /** Constant-time classification shared by Access, commands, HTTP, and durable work. */
 export function classifyUnavailability(error: unknown): CommandUnavailableError['reason'] | undefined {
   if (error instanceof AccessUnavailableError || error instanceof CommandUnavailableError) return error.reason;
+  if (error instanceof BoundedReadDeadlineError) return 'deadline';
   // An expired AbortSignal.timeout is the request budget running out, not a credential refusal.
   if (typeof error === 'object' && error !== null && 'name' in error && error.name === 'TimeoutError')
     return 'deadline';

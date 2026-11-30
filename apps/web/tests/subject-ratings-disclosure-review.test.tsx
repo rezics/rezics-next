@@ -125,7 +125,6 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
   };
   const target = (element: HTMLElement) => {
     for (const token of [
-      'min-h-7',
       'max-w-full',
       'whitespace-normal',
       'wrap-anywhere',
@@ -135,8 +134,13 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
       'focus-visible:outline-ring',
     ])
       expect(element.classList.contains(token)).toBe(true);
-    const hitboxes = { A: 'hitbox-[8px]', BUTTON: 'hitbox-[9px]', SUMMARY: 'hitbox-y-[8px]' };
-    expect(element.classList.contains(hitboxes[element.tagName as keyof typeof hitboxes])).toBe(true);
+    if (element.tagName === 'BUTTON') {
+      expect(element.classList.contains('h-9')).toBe(true);
+      expect(element.className).not.toContain('hitbox');
+    } else {
+      expect(element.classList.contains('min-h-7')).toBe(true);
+      expect(element.classList.contains(element.tagName === 'SUMMARY' ? 'hitbox-y-[8px]' : 'hitbox-[8px]')).toBe(true);
+    }
     expect(element.classList.contains('truncate')).toBe(false);
     expect(element.classList.contains('overflow-hidden')).toBe(false);
     expect(element.getAttribute('dir')).toBeNull();
@@ -390,5 +394,53 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     await act(async () => root.unmount());
     host.remove();
     globalThis.fetch = fetchBefore;
+  }
+});
+
+test('work Overview opens the admitted population directory and keeps source refusals and recovery independent', async () => {
+  const { WorkRatings } = await import('../src/features/pages/work-ratings');
+  const { RatingsContext, RatingPopulationsContext } = await import('../src/features/pages/subject-ratings-view');
+  const { ratingsFixtures } = await import('../src/kernel/fake/ratings');
+  const source = suppliedRatingSources(ratingsFixtures['subject-ratings-global'].preview);
+  const host = window.document.createElement('div') as unknown as HTMLDivElement;
+  const root = createRoot(host);
+  const retries: RatingSource[] = [];
+  try {
+    await act(async () => {
+      root.render(
+        <RatingsContext.Provider value={{ ...source, statistics: { kind: 'terminal' }, global: { kind: 'failed' } }}>
+          <RatingsRecoveryContext.Provider value={(key) => retries.push(key)}>
+            <RatingPopulationsContext.Provider
+              value={
+                <fieldset>
+                  <legend>Readable populations</legend>
+                </fieldset>
+              }
+            >
+              <WorkRatings domain="screen" subjectId="subject" locale="en" />
+            </RatingPopulationsContext.Provider>
+          </RatingsRecoveryContext.Provider>
+        </RatingsContext.Provider>,
+      );
+    });
+    const details = host.querySelector<HTMLDetailsElement>('[data-slot="work-rating-details"]')!;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('fieldset')).toBeNull();
+    await act(async () => {
+      details.open = true;
+      details.dispatchEvent(new window.Event('toggle') as unknown as Event);
+    });
+    expect(details.querySelector('legend')?.textContent).toBe('Readable populations');
+    const terminal = details.querySelector('[data-source="statistics"][data-state="terminal"]');
+    expect(terminal?.textContent).toContain(m.rating_population_terminal({}, { locale: 'en' }));
+    expect(terminal?.querySelector('button')).toBeNull();
+    const retry = details.querySelector<HTMLButtonElement>('[data-source="global"][data-state="failed"] button');
+    expect(retry).not.toBeNull();
+    await act(async () => retry!.click());
+    expect(retries).toEqual(['global']);
+    expect(host.querySelectorAll('[data-slot="public-rating-figure"]')).toHaveLength(1);
+    expect(details.querySelector('[data-slot="rating-control-reserved"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
   }
 });

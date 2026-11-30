@@ -53,7 +53,24 @@ test('the held engine pass keeps its cursor when a moving home spans PIT pages',
   }
 }, 60000);
 
-async function verifyPublication(url: string, mode: 'ordinary' | 'compact' | 'split' = 'ordinary') {
+test.each(['legacy', 'restored'] as const)(
+  'shared subscription admission on a %s store',
+  async (installation) => {
+    const isolated = await identityEpochDatabase();
+    try {
+      await verifyPublication(isolated.url, 'ordinary', installation);
+    } finally {
+      await isolated.close();
+    }
+  },
+  60000,
+);
+
+async function verifyPublication(
+  url: string,
+  mode: 'ordinary' | 'compact' | 'split' = 'ordinary',
+  installation: 'installed' | 'legacy' | 'restored' = 'installed',
+) {
   const f = await fixture({ url });
   const pool = f.db.pool;
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
@@ -190,10 +207,38 @@ async function verifyPublication(url: string, mode: 'ordinary' | 'compact' | 'sp
       context(),
     );
     if (registration.status !== 'registered') throw new Error(registration.reason);
-    await pool.query('SELECT core.enable_subject_retention_v1()');
+    if (installation !== 'legacy') await pool.query('SELECT core.enable_subject_retention_v1()');
+    if (installation === 'restored') {
+      await pool.query('UPDATE core.subject_retention_domain SET restore_generation=gen_random_uuid() WHERE singleton');
+      expect(await publication.prepare(registration.consumer, context())).toMatchObject({
+        status: 'unavailable',
+        reason: 'dependency_unavailable',
+      });
+      expect(
+        (await pool.query('SELECT FROM search.generation_publication WHERE physical_target=$1', [target])).rowCount,
+      ).toBe(0);
+      return;
+    }
     const prepared = await publication.prepare(registration.consumer, context());
     if (prepared.status !== 'preparing') throw new Error(prepared.reason);
     const step = () => publication.step(prepared.job, context(), { enrollSource: true });
+    if (installation === 'legacy') {
+      const protocol = () =>
+        pool.query('SELECT ack_protocol,subscription_protocol FROM search.generation_publication WHERE job=$1', [
+          prepared.job.job,
+        ]);
+      expect((await protocol()).rows).toEqual([{ ack_protocol: 0, subscription_protocol: 0 }]);
+      expect((await pool.query('SELECT FROM core.subject_subscription_v1')).rowCount).toBe(0);
+      expect(await step()).toMatchObject({ status: 'progress' });
+      // The offline owner can qualify future births. A retry retains this job's original protocol.
+      await pool.query('SELECT core.enable_subject_retention_v1()');
+      expect(await publication.prepare(registration.consumer, context())).toMatchObject({
+        status: 'preparing',
+        job: prepared.job,
+      });
+      expect((await protocol()).rows).toEqual([{ ack_protocol: 0, subscription_protocol: 0 }]);
+      return;
+    }
     const { birth, bootstrap: preparedBootstrap } = (
       await pool.query('SELECT birth,bootstrap FROM core.subject_subscription_v1 WHERE job=$1', [prepared.job.job])
     ).rows[0];

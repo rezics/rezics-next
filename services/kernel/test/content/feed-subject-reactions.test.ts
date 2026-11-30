@@ -15,7 +15,7 @@ import { observeSql } from './support/sql-observer.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 
-test('selected native Subject projections distinguish coverage, five kinds, clear and private viewer slots', async () => {
+test('selected native Subject projections distinguish coverage, seven kinds, clear and private viewer slots', async () => {
   const world = await createReactionRelayBase();
   let effects: Awaited<ReturnType<typeof world.startEffects>> | undefined;
   try {
@@ -25,7 +25,15 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       access: world.system.access,
       tokens: world.system.tokenKeys,
     };
-    const actor = world.system.actors.other.actor;
+    const authenticate = async (bearer: string) => {
+      const reader = await dependencies.access.authenticate(bearer, {
+        pool: dependencies.pool,
+        deadline: Date.now() + 120_000,
+      });
+      if (reader.kind !== 'account') throw new Error('Expected an authenticated feed reader');
+      return reader;
+    };
+    const actor = await authenticate(world.other.bearer);
     const created = await world.command<{ subject: { id: string } }>('POST', '/v1/subjects', {
       type: 'schema:Book',
       labels: { en: 'Home reaction discovery' },
@@ -53,10 +61,11 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
         target: { targetKind: 'subject', targetId: id },
         counts: { state: 'unavailable' },
         viewer: { state: 'available', kind: null },
-        action: 'unavailable',
+        action: 'allowed',
       },
     });
     effects = await world.startEffects();
+    await effects.resume();
     const write = async (kind: string | null) => {
       const capture = await effects!.captureBeforeWrite(world.other.accountId);
       await world.command(
@@ -68,7 +77,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       const delivery = await capture.read();
       await effects!.waitForEffect(delivery.envelope, delivery.eventSeq);
     };
-    for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad']) {
+    for (const kind of ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad']) {
       await write(kind);
       expect(await read()).toMatchObject({
         subjectReactions: {
@@ -86,7 +95,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
         viewer: { kind: 'love' },
       },
     });
-    expect(await read(world.system.actors.author.actor)).toMatchObject({
+    expect(await read(await authenticate(world.author.bearer))).toMatchObject({
       subjectReactions: {
         viewer: { state: 'available', kind: null },
         counts: { values: { love: 1 } },
@@ -131,14 +140,10 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
     original.destination.id = world.conceptId;
     expect((await pending.finish())[0]?.destination.id).toBe(id);
     await expect(pending.finish()).rejects.toThrow('Retired feed Subject reaction preparation');
-    const changedReader = await prepare();
-    const epoch = actor.authnEpoch;
-    try {
-      actor.authnEpoch = epoch + 1;
-      await expect(changedReader.finish()).rejects.toThrow('Retired feed Subject reaction preparation');
-    } finally {
-      actor.authnEpoch = epoch;
-    }
+    const anonymous: Actor = { kind: 'anonymous' };
+    const changedReader = await prepare(anonymous);
+    Object.assign(anonymous, actor);
+    await expect(changedReader.finish()).rejects.toThrow('Retired feed Subject reaction preparation');
     await expect(
       prepare(
         actor,

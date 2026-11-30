@@ -1,3 +1,6 @@
+import { linkReadRelease } from '../composed-link-preparation.ts';
+import { readTermDetailSnapshot } from '../term-detail-snapshot.ts';
+import { termSummaryDisclosure } from '../term-summary-disclosure.ts';
 import { requireLiveJob } from '../../http/admission.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { parseSelectedSynopsis } from '../selected-synopsis.ts';
@@ -1310,6 +1313,14 @@ function subjectRoutes(
           context: query.context ?? GLOBAL_CONTEXT,
           languages,
           authorization: {
+            ...(actor.kind === 'account'
+              ? {
+                  termSnapshot: (id, seen) =>
+                    readTermDetailSnapshot({ pool, access: requestAccess, actor, deadline: job.deadline }, id, seen),
+                  termDisclosure: (witness) =>
+                    termSummaryDisclosure({ pool, access: requestAccess, actor, deadline: job.deadline }, witness),
+                }
+              : {}),
             prepareDetail: (id, permit) =>
               prepareSubjectDetailCheck(
                 { route: routeOf(id)!, id },
@@ -2637,7 +2648,9 @@ function subjectRoutes(
         }
         const resource = { route, id: params.id };
         const seen = [...session.components];
-        await admission.run('normal', job, () => waitForSubjectLinks(pool, seen, params.id, job.deadline));
+        await admission.run('normal', job, (yieldAdmission) =>
+          waitForSubjectLinks(pool, seen, params.id, job.deadline, [], yieldAdmission),
+        );
         const check = await authorize({ ...resource, eligibility: subjectReadEligibility(resource) });
         try {
           const { component, ...result } = await admission.run('normal', job, (permit) =>
@@ -2695,7 +2708,9 @@ function subjectRoutes(
         if (!active) throw new ProblemError('semantic_not_ready');
         const resource = { route, id: params.id };
         const seen = [...session.components];
-        await admission.run('normal', job, () => waitForSubjectLinks(pool, seen, params.id, job.deadline));
+        await admission.run('normal', job, (yieldAdmission) =>
+          waitForSubjectLinks(pool, seen, params.id, job.deadline, [], yieldAdmission),
+        );
         const check = await authorize({ ...resource, eligibility: subjectReadEligibility(resource) });
         try {
           const { component } = await admission.run('normal', job, () =>
@@ -2788,7 +2803,7 @@ function subjectRoutes(
       async ({ params, query, actor, authorize, admission, job, session, set, request }) => {
         const route = routeOf(params.id);
         if (route === null) throw new ProblemError('not_found');
-        const active = await effectiveRelease(pool, query.context ?? GLOBAL_CONTEXT, false, job.deadline);
+        const active = await linkReadRelease(pool, query.context ?? GLOBAL_CONTEXT, job.deadline, effectiveRelease);
         if (!active) throw new ProblemError('semantic_not_ready');
         if (query.property !== undefined && !Object.hasOwn(active.release.properties, query.property))
           throw new ProblemError('invalid_request');
@@ -2814,8 +2829,8 @@ function subjectRoutes(
         if (query.context !== undefined && routeOf(query.context) === null) throw new ProblemError('invalid_request');
         const resource = { route, id: params.id };
         const seen = [...session.components];
-        const caughtUp = await admission.run('normal', job, () =>
-          waitForSubjectLinks(pool, seen, params.id, job.deadline),
+        const caughtUp = await admission.run('normal', job, (yieldAdmission) =>
+          waitForSubjectLinks(pool, seen, params.id, job.deadline, [], yieldAdmission),
         );
         const check = await authorize({ ...resource, eligibility: subjectReadEligibility(resource) });
         try {
@@ -2842,6 +2857,9 @@ function subjectRoutes(
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 authorize: check,
                 seen,
+                yieldAdmission: permit,
+                prepareAuthorization: () =>
+                  authorize({ ...resource, eligibility: subjectReadEligibility(resource) }, permit),
                 caughtUp,
               }),
             ),
@@ -2922,7 +2940,7 @@ function subjectRoutes(
       async ({ params, query, actor, authorize, admission, job, session, set, request }) => {
         const route = routeOf(params.id);
         if (route === null) throw new ProblemError('not_found');
-        const active = await effectiveRelease(pool, query.context ?? GLOBAL_CONTEXT, false, job.deadline);
+        const active = await linkReadRelease(pool, query.context ?? GLOBAL_CONTEXT, job.deadline, effectiveRelease);
         if (!active) throw new ProblemError('semantic_not_ready');
         if (
           !Object.hasOwn(active.release.properties, query.property) ||
@@ -2937,8 +2955,8 @@ function subjectRoutes(
         if (query.context !== undefined && routeOf(query.context) === null) throw new ProblemError('invalid_request');
         const resource = { route, id: params.id };
         const seen = [...session.components];
-        const caughtUp = await admission.run('normal', job, () =>
-          waitForSubjectLinks(pool, seen, params.id, job.deadline),
+        const caughtUp = await admission.run('normal', job, (yieldAdmission) =>
+          waitForSubjectLinks(pool, seen, params.id, job.deadline, [], yieldAdmission),
         );
         const check = await authorize({ ...resource, eligibility: subjectReadEligibility(resource) });
         try {

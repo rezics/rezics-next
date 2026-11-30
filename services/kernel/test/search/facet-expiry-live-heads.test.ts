@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import canonicalize from 'canonicalize';
-import type { Pool, QueryResult, QueryResultRow } from 'pg';
+import type { Pool, QueryConfig, QueryResult, QueryResultRow } from 'pg';
 import { createPool } from '../../src/database/pool.ts';
 import { createFacetDiscoveryStorage } from '../../src/search/facet-discovery-storage.ts';
 
@@ -25,17 +25,18 @@ test('facet preparation expires only indexed live heads across retired history',
   const native = createPool(process.env.DATABASE_URL!);
   const queries: { sql: string; values: unknown[] }[] = [];
   const track =
-    (execute: (sql: string, values: unknown[]) => Promise<QueryResult>) =>
-    async <R extends QueryResultRow = QueryResultRow>(sql: string, values: unknown[] = []) => {
-      queries.push({ sql, values });
-      return execute(sql, values) as Promise<QueryResult<R>>;
+    (execute: (query: QueryConfig) => Promise<QueryResult>) =>
+    async <R extends QueryResultRow = QueryResultRow>(input: string | QueryConfig, values?: unknown[]) => {
+      const query = typeof input === 'string' ? { text: input, ...(values && { values }) } : input;
+      queries.push({ sql: query.text, values: query.values ?? [] });
+      return execute(query) as Promise<QueryResult<R>>;
     };
   const pool = {
-    query: track((sql, values) => native.query(sql, values as any[])),
+    query: track((query) => native.query(query)),
     async connect() {
       const client = await native.connect();
       return {
-        query: track((sql, values) => client.query(sql, values as any[])),
+        query: track((query) => client.query(query)),
         release: client.release.bind(client),
       };
     },
@@ -46,8 +47,9 @@ test('facet preparation expires only indexed live heads across retired history',
   const fixtures: { definition: string; observation: string; generation: string }[] = [];
 
   const key = (consumer: string, digest: string, observation: string) => {
-    const definition = hash({ consumer, property: 'type', meaning: digest });
-    const generation = hash({ observation, property: 'type' });
+    const selection = { property: 'type', kinds: null, text: null, textField: null, creditQualifiers: null };
+    const definition = hash({ consumer, meaning: digest, ...selection });
+    const generation = hash({ observation, ...selection });
     fixtures.push({ definition, observation, generation });
     return { definition, generation };
   };

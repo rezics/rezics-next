@@ -1,28 +1,8 @@
-import { type MediaImportRequest } from '@rezics/definitions/media-import';
 import type { Actor } from '../request/access.ts';
 import { type DownloadContext } from './media-download.ts';
 import type { MediaDependencies } from './media.ts';
-export type DocumentImagePresentation = Readonly<{
-    id: string;
-    containerId: string;
-    digest: string;
-    width: number;
-    height: number;
-    variants: readonly {
-        format: 'avif' | 'webp';
-        width: number;
-        height: number;
-    }[];
-    placeholder: {
-        thumbhash: string;
-        color: string;
-    } | null;
-    focalPoint: {
-        x: number;
-        y: number;
-    } | null;
-    credit: MediaImportRequest['credit'] | null;
-}>;
+import type { DocumentImagePresentation } from './contract/document-media.ts';
+export type { DocumentImagePresentation } from './contract/document-media.ts';
 export type DocumentMediaPage = Readonly<{
     images: readonly DocumentImagePresentation[];
 }>;

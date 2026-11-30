@@ -1,11 +1,10 @@
 import { capturePageRead, admitPageRead } from './page-read-failure';
 import { queryOptions } from '@tanstack/react-query';
-import { isView, type View } from '@rezics/composition';
+import { isView, type View } from '@rezics/composition/display';
 import { notFound } from '@tanstack/react-router';
 import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { personalRead, publicRead } from '../../kernel/query';
-import { labelUndoRevisionParam } from '../../library/labels-address';
 import { loadSubjectLabelDocument, loadSubjectLibrarySlot, type SubjectLabelUndo } from '../../library/subject-slot';
 import { loadSettingsPage } from '../../settings/preferences';
 import type { SessionEnv } from '../../session/client';
@@ -65,8 +64,7 @@ export const subjectKernelClient = createServerOnlyFn(
   },
 );
 
-/** Resolve the current request's cache partition. This value never grants native read authority. */
-export const subjectRequestReader = createServerFn({ method: 'GET', strict: false })
+const scopedSubjectRequestReader = createServerFn({ method: 'GET', strict: false })
   .validator((input: { realm?: string | undefined; board?: string | undefined }) => ({
     realm: validatePageRealm(input.realm),
     board: validatePageBoard(input.board),
@@ -77,6 +75,16 @@ export const subjectRequestReader = createServerFn({ method: 'GET', strict: fals
     signal.throwIfAborted();
     return (await subjectKernelClient('en', data.realm, undefined, signal, data.board)).reader;
   });
+
+// Global Subject pages use the public cache partition, including when the browser has an account session.
+export function subjectRequestReader(options: {
+  data: { realm?: string | undefined; board?: string | undefined };
+  signal?: AbortSignal;
+}) {
+  options.signal?.throwIfAborted();
+  if (options.data.realm === undefined && options.data.board === undefined) return Promise.resolve(null);
+  return scopedSubjectRequestReader(options);
+}
 
 function validateReader(value: unknown): string | null {
   if (value === undefined || value === null) return null;
@@ -155,8 +163,16 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
             })
           : undefined,
       ]);
+      const { env } = await import('cloudflare:workers');
       assertSubjectPageReadActive(signal);
-      return { ...composed, frame };
+      const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
+      const verification = {
+        sitekey: config.TURNSTILE_SITE_KEY ?? '',
+        scriptUrl:
+          (import.meta.env.DEV && config.TURNSTILE_SCRIPT_URL) ||
+          'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+      };
+      return { ...composed, frame, verification };
     }),
   );
 
@@ -372,27 +388,6 @@ const readSubjectLinks = createServerFn({ method: 'GET', strict: false })
     });
     return { status: result.status, body: result.data ?? {} };
   });
-
-export function subjectLabelUndoFromSearch({
-  undoLabelId,
-  undoAssignmentId,
-  undoRevision,
-}: {
-  undoLabelId?: string;
-  undoAssignmentId?: string;
-  undoRevision?: string | number;
-}): SubjectLabelUndo | undefined {
-  const revision = labelUndoRevisionParam(undoRevision);
-  if (
-    !undoLabelId ||
-    undoLabelId.length > 128 ||
-    !undoAssignmentId ||
-    undoAssignmentId.length > 128 ||
-    revision === undefined
-  )
-    return undefined;
-  return { labelId: undoLabelId, assignmentId: undoAssignmentId, revision: Number(revision) };
-}
 
 /** Only the canonical document loader reads this snapshot, outside the route's query cache. */
 export const readSubjectDocumentLabels = createIsomorphicFn()
@@ -647,6 +642,7 @@ function subjectPersonalMeta(
 const key = (kind: string, id: string, locale: string, view?: string) =>
   [kind, id, locale, ...(view ? [view] : [])] as const;
 
+export { subjectLabelUndoFromSearch } from '../../library/labels-address';
 export {
   keepSearch,
   subjectUrlForView,

@@ -180,19 +180,7 @@ body {
 .auth-members-back {
   display: inline-flex;
   align-items: center;
-  min-height: 1.75rem;
-}
-
-@media (pointer: coarse) {
-  .auth-operation-exit a,
-  .auth-members-back,
-  .auth-disclosure {
-    margin-block-end: 0.5rem;
-  }
-
-  details:has(> .auth-disclosure) {
-    padding-block-start: 0.5rem;
-  }
+  min-height: 2.75rem;
 }
 
 .auth-operation-exit a,
@@ -205,7 +193,6 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-height: 2.75rem;
   font-weight: 600;
 }
 
@@ -281,7 +268,7 @@ body {
 }
 
 .auth-disclosure {
-  min-height: 1.75rem;
+  min-height: 2.75rem;
   align-content: center;
   cursor: pointer;
 }
@@ -525,28 +512,22 @@ body {
   text-underline-offset: 0.2em;
 }
 
-.auth-card :is([data-slot='input'], [data-slot='input-group'], [data-slot='select-trigger'], [data-slot='button']) {
-  min-height: 2.75rem;
-}
-
 .auth-card :is([data-slot='input'], [data-slot='input-group-control']) {
   font-size: 1rem;
+}
+
+@media (pointer: coarse) {
+  .auth-card :is([data-slot='input'], [data-slot='input-group'], [data-slot='select-trigger'][data-size='default']) {
+    min-height: 2.75rem;
+  }
 }
 
 .auth-card [data-slot='input-group-addon'] {
   padding-block: 0;
 }
 
-.auth-card [data-slot='input-group-addon'] button {
-  min-width: 2.75rem;
-}
-
-.auth-card :is([data-slot='button'], [data-slot='field-label']) {
+.auth-card [data-slot='field-label'] {
   font-size: 0.875rem;
-}
-
-.auth-card [data-slot='button'] {
-  padding-block: 0.5rem;
 }
 
 .auth-card [data-slot='button'] > span:has(> svg) {

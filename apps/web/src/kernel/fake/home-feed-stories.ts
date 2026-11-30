@@ -1,7 +1,8 @@
 import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-feed-questions';
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
 import { discoveryExample } from './search-discovery';
-import type { DiscoveryKinds } from '../../search/discovery';
+import { homeKindDescriptions } from '../../features/pages/home-kind-descriptions';
+import type { HomeKindPage } from '../../features/pages/home-feed-kinds';
 import type { FakeRoute } from '../fake-modules';
 import home from '../recorded/home-page.json';
 import thread from '../recorded/thread.json';
@@ -225,11 +226,14 @@ export function homeFeedStoryPage(
   };
 }
 
-/** Bounded Home-only illustrative metadata using the existing native-kind example identities/labels. */
-export function homeKindStoryPage(cursor?: string): DiscoveryKinds {
-  const book = discoveryExample.kinds.values.find((kind) => kind.id === 'schema:Book')!;
-  const account = discoveryExample.kinds.values.find((kind) => kind.id === 'account')!;
-  return cursor ? { values: [account], next: null } : { values: [book], next: 'illustrative-kind-frontier' };
+export function homeKindStoryDirectory(cursor?: string) {
+  const kind = cursor ? 'account' : 'schema:Book';
+  const { id, labels, icon } = discoveryExample.kinds.values.find((value) => value.id === kind)!;
+  return { values: [{ id, labels, icon }], next: cursor ? null : 'illustrative-kind-frontier' };
+}
+
+export function homeKindStoryPage(cursor?: string): HomeKindPage {
+  return homeKindDescriptions(homeKindStoryDirectory(cursor));
 }
 
 /** Illustrative native-format Space point envelope; no membership or continuity certificate. */
@@ -330,25 +334,16 @@ export const routes: FakeRoute[] = [
       if (!homeActive) return;
       const body = (await request.json()) as {
         representation?: string;
-        limit?: number;
-        kindPage?: { cursor?: string };
+        kindPage?: { metadataOnly?: true; cursor?: string };
       };
-      if (
-        body.representation !== 'discovery-v1' ||
-        (body.limit !== 1 && body.kindPage?.cursor !== 'illustrative-kind-frontier')
-      )
-        return;
+      if (body.representation !== 'discovery-v1' || !body.kindPage?.metadataOnly) return;
       if (selected === 'kinds-unavailable') return { status: 503, code: 'dependency_unavailable' };
-      const kinds = homeKindStoryPage(body.kindPage?.cursor);
-      return body.kindPage?.cursor
-        ? { status: 200, kinds, as_of: '2026-11-01T00:00:00Z' }
-        : {
-            status: 200,
-            hits: [],
-            kinds: { ...kinds, next: selected === 'kinds-next' ? kinds.next : null },
-            next: null,
-            as_of: '2026-11-01T00:00:00Z',
-          };
+      const kinds = homeKindStoryDirectory(body.kindPage.cursor);
+      return {
+        status: 200,
+        kinds: { ...kinds, next: body.kindPage.cursor || selected === 'kinds-next' ? kinds.next : null },
+        as_of: '2026-11-01T00:00:00Z',
+      };
     },
   },
   {

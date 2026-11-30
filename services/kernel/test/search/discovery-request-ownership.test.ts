@@ -1,7 +1,3 @@
-import { composeSemanticAdapters } from '../../src/composition/semantic.ts';
-import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
-import canonicalize from 'canonicalize';
-import { createHash } from 'node:crypto';
 import { parseText } from '@rezics/search-text';
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -10,9 +6,10 @@ import type { Pool } from 'pg';
 import type { Access } from '../../src/request/access.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { createDefaultDiscoverySearch } from '../../src/search/default-discovery.ts';
+import { composeSemanticAdapters } from '../../src/composition/semantic.ts';
+import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
 import { createDiscoveryProducerEntry } from '../../src/composition/discovery.ts';
-import { discoveryKindDirectory } from '../../src/search/discovery-registry.ts';
-import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import { createDiscoveryRegistry, discoveryDirectoryDigest } from '../../src/search/discovery-registry.ts';
 import { compileDiscoveryCapture, currentDiscoveryFilter } from '../../src/search/discovery-filter.ts';
 import { admitDiscoveryRequest, type MixedDiscoveryRequest } from '../../src/search/discovery-request.ts';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
@@ -28,7 +25,6 @@ import type {
 import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
 import * as accountDiscovery from '../../src/search/account-discovery.ts';
 import * as ownerRegistry from '../../src/search/discovery-owner-registry.ts';
-import * as definitions from '../../src/semantic/definitions.ts';
 import * as hydration from '../../src/search/discovery-hydration.ts';
 
 const now = 1_000;
@@ -399,21 +395,7 @@ test('capture-time mutation cannot change continuation selection or authenticate
 
   const original = liveRequest();
   const admitted = admitDiscoveryRequest(original, f.current, bundledRelease);
-  const directory = f.current as DiscoveryRegistry &
-    Partial<import('../../src/search/discovery.ts').DiscoveryOwnerRegistry>;
-  const registryDigest = createHash('sha256')
-    .update(
-      canonicalize({
-        directory: discoveryKindDirectory(directory).map(({ kind, metadata }) => ({
-          kind,
-          domains: directory.domains?.(kind) ??
-            directory.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
-          metadata,
-        })),
-        omitted: directory.omittedKinds ?? [],
-      })!,
-    )
-    .digest('hex');
+  const registryDigest = discoveryDirectoryDigest(f.current);
   const consumer = {
     physicalTarget: 'discovery-unit',
     incarnation: 'incarnation',
@@ -487,19 +469,21 @@ test('default discovery owns hydration languages and waits for registered metada
   const gate = deferred();
   let metadataKinds: NonNullable<Awaited<ReturnType<typeof ownerRegistry.readDiscoveryScope>>>['metadataKinds'] = [];
   spies.push(
-    spyOn(definitions, 'activeRelease').mockImplementation(async () => {
+    spyOn(ownerRegistry, 'readDiscoveryOpening').mockImplementation(async () => {
       await gate.promise;
-      return { digest: bundledDigest, head: 1, release: bundledRelease };
+      return {
+        release: { digest: bundledDigest, head: 1, release: bundledRelease },
+        scope: {
+          prefix: 'own-',
+          generation: 1,
+          uuid: 'index',
+          incarnation: 'allocation',
+          state: 'populating',
+          capability: null,
+          metadataKinds,
+        },
+      };
     }),
-    spyOn(ownerRegistry, 'readDiscoveryScope').mockImplementation(async () => ({
-      prefix: 'own-',
-      generation: 1,
-      uuid: 'index',
-      incarnation: 'allocation',
-      state: 'populating',
-      capability: null,
-      metadataKinds,
-    })),
     spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(
       async (_pool, _routeKey, _subjects, options) => {
         languages.push(options?.languages ? [...options.languages] : options?.languages);

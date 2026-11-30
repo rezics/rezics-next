@@ -321,6 +321,8 @@ test('finite partition claims preserve priority, version, cross-application excl
        SELECT $1 || i, 'fixture', $2, 'occupied', 0, i, 'current', 'ENQUEUED' FROM generate_series(1,100) i`,
       [id('waiting'), queue.name],
     );
+    await add('retired-head', 'priority', 0, 0, 'current');
+    await client.retireWorkflow(id('retired-head'));
     await add('old', 'old', 0, 0, 'old');
     await add('previous-priority', 'priority', 1, 105, 'current');
     await add('best-priority', 'priority', 0, 110, 'current');
@@ -377,7 +379,9 @@ test(
     try {
       await upgrade.query('DROP INDEX dbos.idx_workflow_status_scan');
       await upgrade.query('DROP INDEX dbos.idx_workflow_partition_fair_order');
-      await upgrade.query('UPDATE dbos.dbos_migrations SET version = version - 2');
+      // The scan index was introduced at SDK position 135. Later migrations append independently.
+      await upgrade.query('DROP INDEX dbos.idx_workflow_closed_writer');
+      await upgrade.query('UPDATE dbos.dbos_migrations SET version = 134');
       expect(await readScanIndex(upgrade)).toBeUndefined();
       installDbosSchema(upgradeUrl);
       expectScanIndex(await readScanIndex(upgrade));
@@ -385,6 +389,9 @@ test(
         (await upgrade.query("SELECT to_regclass('dbos.idx_workflow_partition_fair_order') AS installed")).rows[0]
           ?.installed,
       ).toBe('dbos.idx_workflow_partition_fair_order');
+      expect(
+        (await upgrade.query("SELECT to_regclass('dbos.idx_workflow_closed_writer') AS installed")).rows[0]?.installed,
+      ).toBe('dbos.idx_workflow_closed_writer');
       const patch = readFileSync(
         resolve(
           dirname(fileURLToPath(import.meta.url)),

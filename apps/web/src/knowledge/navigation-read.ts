@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { isKnowledgeId } from './private-knowledge';
+import { isKnowledgeId } from './knowledge-id';
 
 export type KnowledgeNavigationAddress =
   | { kind: 'owned'; subjectId?: string }

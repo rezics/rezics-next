@@ -1,3 +1,7 @@
+import { readExpiredServingRepair, resolveMixedRepairWork } from '../../src/search/public-preparation-store.ts';
+import { electMixedEnrollment } from '../../src/semantic/public-filter-mixed-enrollment.ts';
+import { encodeTerminalDiscoveryCapture } from '../../src/semantic/public-filter-terminal-discovery.ts';
+import { openIsolatedDatabase } from '../support/isolated-database.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { enrollAccountDiscoveryHome, enrollNewAccountDiscoveryHomes } from '../../src/access/adapters/index.ts';
 import { CommandUnavailableError } from '../../src/access/unavailable.ts';
@@ -35,6 +39,50 @@ import {
 } from './support/public-filter-source.ts';
 
 type SourceBinding = ReturnType<typeof createPublicFilterSourceBinding>;
+
+test('transient Discovery members classify identically to stored definitions', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  const kinds = { terms: { kind: ['account', 'schema:Book'] } };
+  const base = {
+    representation: 'discovery-v1',
+    comparator: 'mixed-public-v1',
+    size: 13,
+    pageSize: 6,
+    sort: 'relevance',
+    overflowProperties: [],
+    filter: kinds,
+    filterDocument: undefined,
+    text: { kind: 'term', value: '-term-' },
+    query: { match: { search_text: { query: '-term-', operator: 'and', _name: 't0' } } },
+  };
+  const nested = { not: { statement: { property: 'test', in: ['x'] } } };
+  const captures = [
+    base,
+    { ...base, populationCoverage: 'intrinsic-v1' },
+    { ...base, populationCoverage: undefined },
+    { ...base, text: null },
+    { ...base, pageSize: 6n },
+    { ...base, creditQualifiers: [{ property: 'test', value: 'x' }] },
+    { ...base, filterDocument: nested, filter: { bool: { filter: [kinds, { exists: { field: 'test' } }] } } },
+    { ...base, overflowProperties: [null, undefined, 9007199254740993n, { __proto__: null, value: undefined }] },
+  ];
+  try {
+    for (const capture of captures) {
+      const { rows } = await pool.query(
+        `SELECT semantic.public_filter_mixed_repair_domain($1) AS stored,
+                semantic.public_filter_mixed_repair_domain($2) AS live,
+                semantic.public_filter_native_json($1::jsonb)=semantic.public_filter_native_json($2::jsonb) AS same`,
+        [JSON.stringify(tree(capture, 'value')), encodeTerminalDiscoveryCapture(capture)],
+      );
+      expect(rows[0].live).toEqual(rows[0].stored);
+      expect(rows[0].same).toBe(true);
+    }
+    expect(() => encodeTerminalDiscoveryCapture({ ...base, overflowProperties: [NaN] })).toThrow(TypeError);
+    expect(() => encodeTerminalDiscoveryCapture({ ...base, overflowProperties: Array(1) })).toThrow(TypeError);
+  } finally {
+    await pool.end();
+  }
+});
 
 test('native public-filter decoding preserves ordered children and the last value for a repeated key', async () => {
   const pool = createPool(process.env.DATABASE_URL!);
@@ -116,6 +164,75 @@ test.each([true, false])(
     }
   },
 );
+
+test('captured enrollment pages merge compact and individual keys across generation boundaries', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  const home = 3934;
+  const key = JSON.stringify(['window', crypto.randomUUID()]);
+  const other = JSON.stringify(['window', crypto.randomUUID()]);
+  const expected: string[] = [];
+  let cutoff = '0';
+  try {
+    for (let i = 0; i < 72; i++) {
+      const input = {
+        bootstrap: crypto.randomUUID(),
+        registration: { partition: 0, id: `registration-${i}` },
+        readDefinition: crypto.randomUUID(),
+        keys: i % 5 === 1 ? [other] : [key, other],
+        keyLimit: 2,
+        accounts: true,
+      };
+      if (i % 4 === 0) await enrollAccountDiscoveryHome(pool, { ...input, partition: home }, readContext());
+      else
+        expect(
+          await enrollNewAccountDiscoveryHomes(pool, { ...input, partitions: [home, home + 1] }, readContext()),
+        ).not.toBeNull();
+      if (i < 69 && input.keys.includes(key)) expected.push(input.bootstrap);
+      if (i === 68)
+        cutoff = (
+          await pool.query(
+            'SELECT enrollment_generation::text AS cutoff FROM semantic.public_filter_privacy_head WHERE partition_no=$1',
+            [home],
+          )
+        ).rows[0].cutoff;
+    }
+    const stored = await pool.query(
+      'SELECT count(*)::int AS words FROM semantic.public_filter_enrollment_word WHERE partition_no=$1 AND input_key=$2',
+      [home, key],
+    );
+    expect(stored.rows[0].words).toBeLessThanOrEqual(3);
+    const visible = await pool.query(
+      `SELECT bootstrap FROM semantic.public_filter_key_enrollment WHERE partition_no=$1 AND input_key=$2
+         AND enrollment_generation<=$3 ORDER BY enrollment_generation,registration_partition,registration,bootstrap`,
+      [home, key, cutoff],
+    );
+    expect(visible.rows.map((row) => row.bootstrap)).toEqual(expected);
+    for (const pageSize of [1, 7, 100]) {
+      const delivered: string[] = [];
+      let cursor = ['0', 0, '', '00000000-0000-0000-0000-000000000000'];
+      do {
+        const rows = (
+          await pool.query('SELECT * FROM semantic.public_filter_enrollment_page($1,$2,$3,$4,$5,$6,$7,$8)', [
+            home,
+            key,
+            cutoff,
+            ...cursor,
+            pageSize,
+          ])
+        ).rows;
+        expect(rows.length).toBeLessThanOrEqual(pageSize);
+        for (const row of rows) delivered.push(row.bootstrap);
+        expect(delivered.length).toBeLessThanOrEqual(expected.length);
+        if (rows.length < pageSize) break;
+        const last = rows.at(-1)!;
+        cursor = [last.enrollment_generation, last.registration_partition, last.registration, last.bootstrap];
+      } while (true);
+      expect(delivered).toEqual(expected);
+    }
+  } finally {
+    await pool.end();
+  }
+}, 120_000);
 
 test('native baseline cursor requires every predecessor and final root in a bounded interval', async () => {
   const pool = createPool(process.env.DATABASE_URL!);
@@ -229,6 +346,289 @@ test('native mixed coverage shares pagination widths while preserving the exact 
     await pool.end();
   }
 });
+
+test('concurrent equivalent mixed captures elect one recoverable enrollment job', async () => {
+  const fixture = await openIsolatedDatabase();
+  const pool = createPool(fixture.url);
+  try {
+    const source = crypto.randomUUID(),
+      configuration = crypto.randomUUID();
+    const target = source + '-discovery-g1',
+      incarnation = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO semantic.public_filter_source(partition_no,source_id,configuration,route_digest,owner_epoch,family)
+       SELECT partition_no,$1::uuid,$2::uuid,$1::uuid::text,epoch,'global-subject-v1' FROM core.partition WHERE partition_no=0`,
+      [source, configuration],
+    );
+    await pool.query(
+      'INSERT INTO search.public_filter_target(partition_no,physical_target,incarnation) VALUES(0,$1,$2)',
+      [target, incarnation],
+    );
+    const request = async (
+      pageSize: number,
+      sort = 'id',
+      fields: Record<string, unknown> = {},
+      properties: readonly string[] = [],
+    ) => {
+      const id = crypto.randomUUID();
+      const capture = JSON.stringify(
+        tree(
+          { representation: 'discovery-v1', size: Math.min(200, 2 * pageSize + 1), pageSize, sort, ...fields },
+          'value',
+        ),
+      );
+      const consumer = {
+        readDefinition: id,
+        projectionGeneration: id,
+        physicalTarget: target,
+        incarnation,
+        meaningDigest: 'release',
+        consumerGeneration: configuration,
+        catalogue: null,
+      };
+      await pool.query(
+        `INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys,coverage_keys)
+         VALUES(0,$1::uuid,$2,$3,'release',$1::uuid::text,$4,$5,$6)`,
+        [
+          id,
+          source,
+          configuration,
+          capture,
+          JSON.stringify(properties.map((property) => ({ kind: 'property', property }))),
+          ['["domain","accounts"]', ...properties.map((property) => JSON.stringify(['property', property]))],
+        ],
+      );
+      await pool.query(
+        `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state)
+        VALUES (0,$1,$2,$3,$4,'active')`,
+        [id, target, encodeSearch(consumer), capture],
+      );
+      return { id, consumer };
+    };
+    const elect = async ({ id, consumer }: Awaited<ReturnType<typeof request>>) =>
+      (
+        await pool.query(electMixedEnrollment, [
+          id,
+          encodeSearch(consumer),
+          target,
+          incarnation,
+          crypto.randomUUID(),
+          JSON.stringify(tree(consumer, 'value')),
+        ])
+      ).rows[0]!;
+    const shapes = await Promise.all([6, 18, 20, 48, 100].map((size) => request(size)));
+    const owners = await Promise.all(shapes.map(elect));
+    const first = owners[0]!;
+    expect(new Set(owners.map((owner) => owner.bootstrap)).size).toBe(1);
+    expect(new Set(owners.map((owner) => owner.read_definition)).size).toBe(1);
+    const donor = shapes.find((shape) => shape.id === first.read_definition)!;
+    const sibling = shapes.find((shape) => shape.id !== first.read_definition)!;
+    expect((await elect(donor)).needs_work).toBe(false);
+    expect((await elect(sibling)).needs_work).toBe(true);
+    await pool.query(
+      `UPDATE search.public_filter_registration SET consumer_bootstrap=$2,consumer_work='work' WHERE (partition_no,id)=(0,$1)`,
+      [donor.id, '0:' + first.bootstrap],
+    );
+    expect((await elect(sibling)).needs_work).toBe(false);
+    const old = await request(6, 'legacy');
+    const original = await elect(old);
+    await pool.query(
+      `UPDATE semantic.public_filter_bootstrap SET request_key='pre-upgrade-'||bootstrap::text WHERE (partition_no,bootstrap)=(0,$1)`,
+      [original.bootstrap],
+    );
+    await pool.query(
+      `UPDATE search.public_filter_registration SET consumer_bootstrap=$2,consumer_work='work' WHERE (partition_no,id)=(0,$1)`,
+      [old.id, '0:' + original.bootstrap],
+    );
+    const inherited = await elect(await request(48, 'legacy'));
+    expect(inherited.bootstrap).toBe(original.bootstrap);
+    expect(inherited.needs_work).toBe(false);
+    expect((await elect(await request(18, 'title'))).bootstrap).not.toBe(first.bootstrap);
+    const directory = { terms: { kind: ['account', 'schema:Book', 'schema:Movie'] } };
+    const compiled = (filterDocument: unknown, predicate: unknown) => ({
+      comparator: 'mixed-public-v1',
+      overflowProperties: [],
+      text: undefined,
+      filterDocument,
+      filter: { bool: { filter: [directory, predicate] } },
+    });
+    const kindPredicate = { terms: { kind: ['schema:Book'] } };
+    const kind = compiled({ kind: { in: ['schema:Book'] } }, kindPredicate);
+    const population = { ...kind, populationCoverage: 'intrinsic-v1' };
+    const classify = async (value: Record<string, unknown>) =>
+      (
+        await pool.query('SELECT semantic.public_filter_mixed_repair_domain($1) AS domain', [
+          JSON.stringify(
+            tree({ representation: 'discovery-v1', pageSize: 6, size: 13, sort: 'id', ...kind, ...value }, 'value'),
+          ),
+        ])
+      ).rows[0]?.domain;
+    expect(await classify(population)).toEqual({ kinds: directory.terms.kind, complete: false });
+    expect(await classify({ ...population, populationCoverage: 'unrecognized' })).toBeNull();
+    const property = (value: string, ...properties: string[]) => {
+      const leaves = properties.map((property) => ({ statement: { property, in: [value] } }));
+      const queries = properties.map((property) => ({
+        bool: {
+          should: [
+            { terms: { statements: [`${property}=${value}`] } },
+            { term: { relation_facet_overflow: property } },
+          ],
+          minimum_should_match: 1,
+        },
+      }));
+      return compiled(leaves.length === 1 ? leaves[0] : { and: leaves }, {
+        bool: { filter: [{ term: { owner: 'semantic' } }, ...queries] },
+      });
+    };
+    const strong = await request(6, 'name', property('en', 'schema:inLanguage', 'schema:creator'), [
+      'schema:inLanguage',
+      'schema:creator',
+    ]);
+    const strongOwner = await elect(strong);
+    await pool.query(
+      "UPDATE search.public_filter_registration SET consumer_bootstrap=$2,consumer_work='work' WHERE (partition_no,id)=(0,$1)",
+      [strong.id, '0:' + strongOwner.bootstrap],
+    );
+    const related = await request(20, 'id', property('ja', 'schema:inLanguage'), ['schema:inLanguage']);
+    expect((await elect(related)).bootstrap).toBe(strongOwner.bootstrap);
+    expect((await elect(await request(48, 'id', kind))).bootstrap).toBe(strongOwner.bootstrap);
+    const missing = await elect(
+      await request(20, 'id', property('2026', 'schema:datePublished'), ['schema:datePublished']),
+    );
+    expect(missing.bootstrap).not.toBe(strongOwner.bootstrap);
+    // Different traversal orders of the same property closure elect one original,
+    // including the interval before either registration has attached its work.
+    const reordered = await Promise.all([
+      request(6, 'id', property('en', 'a', 'b'), ['a', 'b']),
+      request(18, 'name', property('fr', 'b', 'a'), ['b', 'a']),
+    ]);
+    const sameClosure = await Promise.all(reordered.map(elect));
+    expect(sameClosure[0]?.bootstrap).toBe(sameClosure[1]?.bootstrap);
+    const differentDirectory = {
+      ...kind,
+      filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, kindPredicate] } },
+    };
+    expect((await elect(await request(48, 'id', differentDirectory))).bootstrap).not.toBe(strongOwner.bootstrap);
+    // A permissive repair can finish with scalar projections unavailable. It cannot fund a strict capture.
+    const permissive = await request(20, 'id', kind, ['schema:author']);
+    const permissiveOwner = await elect(permissive);
+    await pool.query(
+      "UPDATE search.public_filter_registration SET consumer_bootstrap=$2,consumer_work='work' WHERE (partition_no,id)=(0,$1)",
+      [permissive.id, '0:' + permissiveOwner.bootstrap],
+    );
+    expect(
+      (await elect(await request(20, 'id', property('en', 'schema:author'), ['schema:author']))).bootstrap,
+    ).not.toBe(permissiveOwner.bootstrap);
+    expect(
+      (
+        await pool.query(`SELECT count(*)::int AS n FROM semantic.public_filter_bootstrap WHERE consumer=$1`, [
+          first.consumer,
+        ])
+      ).rows[0]?.n,
+    ).toBe(1);
+    const job = { consumer: old.consumer, job: '0:bootstrap:' + encodeURIComponent('0:' + original.bootstrap) };
+    const retire = () => resolveMixedRepairWork(pool, job, Date.now() + 10_000);
+    const work = (materializing: unknown) =>
+      JSON.stringify(
+        tree(
+          {
+            registration: { id: old.id, partition: 0 },
+            bootstrap: { id: '0:' + original.bootstrap },
+            adopted: false,
+            queried: null,
+            materializing,
+          },
+          'value',
+        ),
+      );
+    await pool.query('UPDATE search.public_filter_registration SET consumer_work=$2 WHERE (partition_no,id)=(0,$1)', [
+      old.id,
+      work(null),
+    ]);
+    expect(await retire()).toBe('original');
+    await pool.query(`INSERT INTO search.public_filter_coverage_preparation(partition_no,registration,bootstrap,definition,consumer,generation,root)
+      SELECT 0,r.id,b.bootstrap,b.read_definition,r.consumer,0,repeat('a',64) FROM semantic.public_filter_bootstrap b
+      JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,b.read_definition::text)
+      WHERE b.request_key LIKE 'mixed-enrollment:%'`);
+    const duplicate = await request(18, 'legacy');
+    const duplicateId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO semantic.public_filter_bootstrap
+      (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state)
+      SELECT 0,$1,$2,'legacy-duplicate',$3,'pit',pg_current_snapshot(),epoch,position,'capturing' FROM core.partition WHERE partition_no=0`,
+      [duplicateId, duplicate.id, JSON.stringify(tree(duplicate.consumer, 'value'))],
+    );
+    const duplicateBootstrap = '0:' + duplicateId;
+    const duplicateJob = { consumer: duplicate.consumer, job: '0:bootstrap:' + encodeURIComponent(duplicateBootstrap) };
+    const duplicateWork = JSON.stringify(
+      tree(
+        {
+          registration: { id: duplicate.id },
+          bootstrap: { id: duplicateBootstrap },
+          adopted: false,
+          queried: null,
+          materializing: null,
+        },
+        'value',
+      ),
+    );
+    await pool.query(
+      `UPDATE search.public_filter_registration SET consumer_bootstrap=$2,consumer_work=$3 WHERE (partition_no,id)=(0,$1)`,
+      [duplicate.id, duplicateBootstrap, duplicateWork],
+    );
+    const electedWork = (await elect(duplicate)).bootstrap;
+    const siblingJob = electedWork === original.bootstrap ? duplicateJob : job;
+    const donorJob = electedWork === original.bootstrap ? job : duplicateJob;
+    expect(await resolveMixedRepairWork(pool, siblingJob, Date.now() + 10_000)).toEqual(donorJob);
+    expect(await resolveMixedRepairWork(pool, donorJob, Date.now() + 10_000)).toBe('original');
+    // Isolate the receiver transition after native certification. Real election and coverage scopes are exercised above.
+    await pool.query(`CREATE OR REPLACE FUNCTION semantic.public_filter_mixed_coverage(
+      physical_target text, incarnation text, child_definition uuid, parent_bootstrap uuid, encoded_consumer text)
+      RETURNS TABLE(job uuid,bootstrap uuid,registration text,definition uuid,consumer text,generation bigint,covered_generation bigint,
+        coverage_root text,coverage_keys text[]) LANGUAGE sql STABLE AS $$
+      SELECT b.bootstrap,b.bootstrap,r.id,b.read_definition,r.consumer,0::bigint,0::bigint,'root',ARRAY[]::text[]
+      FROM semantic.public_filter_bootstrap b JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,b.read_definition::text)
+      WHERE b.request_key LIKE 'mixed-enrollment:%' AND b.read_definition<>child_definition AND r.physical_target=$1 LIMIT 1
+      $$`);
+    await pool.query('UPDATE search.public_filter_registration SET consumer_work=$2 WHERE (partition_no,id)=(0,$1)', [
+      old.id,
+      work({ snapshot: 'retained' }),
+    ]);
+    expect(await retire()).toBe('original');
+    await pool.query('UPDATE search.public_filter_registration SET consumer_work=$2 WHERE (partition_no,id)=(0,$1)', [
+      old.id,
+      work(null),
+    ]);
+    await pool.query(
+      'INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after) VALUES(0,$1,$2,1,$3,1)',
+      [old.id, original.bootstrap, target],
+    );
+    expect(await retire()).toBe('original');
+    await pool.query('DELETE FROM search.public_filter_pit_claim WHERE (partition_no,bootstrap)=(0,$1)', [
+      original.bootstrap,
+    ]);
+    expect(await retire()).toBe('retired');
+    expect(await retire()).toBe('retired');
+    expect(
+      (
+        await pool.query('SELECT state FROM semantic.public_filter_bootstrap WHERE (partition_no,bootstrap)=(0,$1)', [
+          original.bootstrap,
+        ])
+      ).rows[0]?.state,
+    ).toBe('aborted');
+    expect(
+      (
+        await pool.query(
+          'SELECT consumer_work,consumer_bootstrap FROM search.public_filter_registration WHERE (partition_no,id)=(0,$1)',
+          [old.id],
+        )
+      ).rows[0],
+    ).toEqual({ consumer_work: null, consumer_bootstrap: null });
+  } finally {
+    await pool.end();
+    await fixture.close();
+  }
+}, 30_000);
 
 test('mixed term population coverage preserves filters, order, and credited search', async () => {
   const pool = createPool(process.env.DATABASE_URL!);
@@ -593,7 +993,7 @@ test('native Subject enrollment prepares disjoint ranges and rechecks the origin
       client.query = (async (input: string | { text: string }, ...args: unknown[]) => {
         const sql = typeof input === 'string' ? input : input.text;
         const result = await Reflect.apply(query, client, [input, ...args]);
-        if (sql.includes('SELECT semantic.adopt_public_filter_baseline_page')) adopting = true;
+        if (sql.includes('semantic.adopt_public_filter_baseline_page(')) adopting = true;
         if (adopting && sql === 'COMMIT' && !lost) {
           lost = true;
           throw new CommandUnavailableError('contention', 0);
@@ -814,11 +1214,11 @@ test('canonical retained observation execution joins preserve complete compiler 
         bootstrap: covered,
         snapshot: 'prepared',
       });
-    const retainDirect = (build: string, generation: bigint) =>
+    const retainDirect = (build: string, generation: bigint, covered = begun.bootstrap.covered) =>
       custody.retainPrepared(
         {
           registration: registered.registration,
-          covered: begun.bootstrap.covered,
+          covered,
           build,
           generation,
           rows: [{ original: book, terminal: book }],
@@ -860,12 +1260,26 @@ test('canonical retained observation execution joins preserve complete compiler 
           { bootstrap: begun.bootstrap.covered, snapshot: 'prepared' },
         ),
       ).toMatchObject({ reason: 'definition_missing' });
-      const sibling = await retainDirect(begun.bootstrap.id, 1n);
-      if (sibling.status !== 'retained') throw new Error(sibling.reason);
-      extraRetained.push(sibling.queried);
-      expect(await readOriginal()).toMatchObject({ reason: 'definition_missing' });
+      // A direct copy cannot replace the segments that own this immutable build.
+      expect(await retainDirect(begun.bootstrap.id, 1n)).toMatchObject({ reason: 'binding_mismatch' });
+      const replay = await custody.retainPreparedSegments(
+        { ...build, covered: begun.bootstrap.covered, rawCount: 1, outputCount: 1, expiresAt: Date.now() + 60_000 },
+        readContext(),
+      );
+      expect(replay).toMatchObject({ status: 'retained', queried: retained.queried });
       expect(await readOriginal(retained.queried.snapshot.observation)).toMatchObject({ queried: retained.queried });
-      expect(await readOriginal(sibling.queried.snapshot.observation)).toMatchObject({ queried: sibling.queried });
+
+      // Legacy direct builds allow two independent observations of the same cut.
+      const directCut = { ...begun.bootstrap.covered, observation: `0:${crypto.randomUUID()}` };
+      for (let i = 0; i < 2; i++) {
+        const sibling = await retainDirect(directCut.observation, 1n, directCut);
+        if (sibling.status !== 'retained') throw new Error(sibling.reason);
+        extraRetained.push(sibling.queried);
+        expect(await readOriginal(sibling.queried.snapshot.observation, directCut)).toMatchObject({
+          queried: sibling.queried,
+        });
+      }
+      expect(await readOriginal(undefined, directCut)).toMatchObject({ reason: 'definition_missing' });
       // Closing Search custody invalidates this immutable observation without borrowing another cut.
       await custody.closeObservation(retained.queried, search, readContext());
       expect(await readOriginal(retained.queried.snapshot.observation)).toMatchObject({ queried: null });
@@ -932,7 +1346,12 @@ test('adopted serving handoff preserves live work and releases only the exact in
       readContext(),
     );
     if (pit.status !== 'retained') throw new Error(pit.reason);
-    const state = { registration: stored.registration, bootstrap: { id: build }, queried: pit.queried, adopted: false };
+    const state = {
+      registration: stored.registration,
+      bootstrap: { id: build },
+      queried: pit.queried,
+      adopted: false,
+    };
     const work = JSON.stringify(tree(state, 'value'));
     const observation = pit.queried.snapshot.observation;
     const claim = () =>
@@ -983,7 +1402,12 @@ test('adopted serving handoff preserves live work and releases only the exact in
       [observation, advanced],
     );
     expect((await handoff()).status).toBe('released');
-    expect(await retained()).toEqual({ claim: null, consumer_bootstrap: build, observed: advanced, state: 'adopted' });
+    expect(await retained()).toEqual({
+      claim: null,
+      consumer_bootstrap: build,
+      observed: advanced,
+      state: 'adopted',
+    });
 
     // An older opener can retain a different PIT than the one Source adopted for this same cut.
     const otherId = crypto.randomUUID();
@@ -1071,6 +1495,63 @@ test('adopted serving handoff preserves live work and releases only the exact in
         )
       ).rows,
     ).toEqual([{ consumer_work: null, consumer_bootstrap: null }]);
+
+    const job = { consumer: stored.consumer, job: '0:bootstrap:' + encodeURIComponent(build) };
+    const retired = (input = job) => readExpiredServingRepair(f.db.pool, input, readContext().deadline);
+    expect((await custody.closeObservation(pit.queried, search, readContext())).status).toBe('closed');
+    expect(await retired()).toBeUndefined(); // Its immutable coverage publication still owns the observation.
+
+    // Recreate the persisted shape of an ordinary request whose reader closed before the retry.
+    const ordinary = crypto.randomUUID();
+    const ordinaryBuild = '0:' + ordinary;
+    const copy = await custody.openPit(
+      { registration: stored.registration, covered: { observation: ordinaryBuild }, keepAliveMs: 30_000 },
+      search,
+      readContext(),
+    );
+    if (copy.status !== 'retained') throw new Error(copy.reason);
+    const copyId = copy.queried.snapshot.observation;
+    const ordinaryJob = { consumer: stored.consumer, job: '0:bootstrap:' + encodeURIComponent(ordinaryBuild) };
+    await f.db.pool.query(
+      `INSERT INTO semantic.public_filter_bootstrap (partition_no,bootstrap,read_definition,request_key,consumer,
+        snapshot_kind,native_snapshot,owner_epoch,source_position,state,queried)
+       SELECT 0,$1,read_definition,$2,consumer,'pit',pg_current_snapshot(),owner_epoch,source_position,'adopted',$3
+       FROM semantic.public_filter_bootstrap WHERE partition_no=0 AND bootstrap=$4`,
+      [ordinary, ordinaryBuild, copyId, bootstrap],
+    );
+    const saveOrdinary = (dispatch: unknown) =>
+      f.db.pool.query(
+        'UPDATE search.public_filter_observation SET consumer_work=$2,consumer_bootstrap=$3 WHERE partition_no=0 AND observation=$1',
+        [
+          copyId,
+          JSON.stringify(
+            tree(
+              {
+                registration: stored.registration,
+                bootstrap: { id: ordinaryBuild },
+                adopted: true,
+                queried: copy.queried,
+                materializing: null,
+                dispatch,
+              },
+              'value',
+            ),
+          ),
+          ordinaryBuild,
+        ],
+      );
+    await saveOrdinary(null);
+    await expire(copyId);
+    expect(await retired(ordinaryJob)).toBeUndefined();
+    expect((await custody.closeObservation(copy.queried, search, readContext())).status).toBe('closed');
+    await saveOrdinary({ state: 'uncertain' });
+    expect(await retired(ordinaryJob)).toBeUndefined();
+    await saveOrdinary(null);
+    expect(
+      await retired({ ...ordinaryJob, consumer: { ...stored.consumer, incarnation: crypto.randomUUID() } }),
+    ).toBeUndefined();
+    expect(await retired(ordinaryJob)).toEqual([]);
+    expect(await retired({ ...ordinaryJob, job: copyId })).toEqual([]);
   } finally {
     await custody.close();
     await search.request('DELETE', `/${index}`);
@@ -1273,9 +1754,59 @@ async function retireClosedPreparation(retainedPage: boolean, ordinary = false) 
       ).rowCount,
     ).toBe(0);
     if (ordinary) {
-      const { readExpiredPreparedRepair } = await import('../../src/search/public-preparation-store.ts');
       const job = { consumer: stored.consumer, job: '0:bootstrap:' + encodeURIComponent(build) };
-      expect(await readExpiredPreparedRepair(f.db.pool, job, Date.now() + 5000)).toEqual([]);
+      expect(await readExpiredServingRepair(f.db.pool, job, Date.now() + 5000)).toEqual([]);
+      const parent = crypto.randomUUID();
+      const child = crypto.randomUUID();
+      const root = crypto.randomUUID();
+      for (const id of [child, root]) {
+        await f.db.pool.query(
+          `INSERT INTO semantic.public_filter_bootstrap
+           (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,
+            owner_epoch,source_position,state,coverage_publication,coverage_generation)
+           SELECT partition_no,$2,read_definition,$2::uuid::text,consumer,snapshot_kind,native_snapshot,
+                  owner_epoch,source_position,state,$3,0 FROM semantic.public_filter_bootstrap
+           WHERE partition_no=0 AND bootstrap=$1`,
+          [bootstrap, id, parent],
+        );
+      }
+      const retired = (id: string) =>
+        readExpiredServingRepair(
+          f.db.pool,
+          {
+            consumer: stored.consumer,
+            job: '0:bootstrap:' + encodeURIComponent('0:' + id),
+          },
+          Date.now() + 5000,
+        );
+      expect(await retired(child)).toBeUndefined();
+      const parentBuild = '0:' + root;
+      await f.db.pool.query(
+        `INSERT INTO search.generation_publication
+         (job,physical_target,consumer,prefix,generation,family,native_incarnation,kinds,source_home,binding,
+          activated_at,phase,bootstrap,queried,execution)
+         VALUES($1,$2,$3,'source-repair-',1,'subjects',$4,'{}',0,$5,now()::text,'active',$6,$7,$8)`,
+        [
+          parent,
+          index,
+          stored.consumer,
+          stored.consumer.incarnation,
+          { readDefinition: resolved.definition.readDefinition },
+          parentBuild,
+          JSON.stringify(pit.queried),
+          parentBuild,
+        ],
+      );
+      expect(await retired(root)).toBeUndefined();
+      expect(await retired(child)).toEqual([]);
+      expect(
+        (
+          await f.db.pool.query(
+            'SELECT bootstrap,phase FROM search.generation_publication WHERE partition_no=0 AND job=$1',
+            [parent],
+          )
+        ).rows,
+      ).toEqual([{ bootstrap: parentBuild, phase: 'active' }]);
       const fresh = await advanceNativePublicFilterPreparation(
         binding,
         {
@@ -1449,7 +1980,11 @@ test('native Source repair receipts revalidate original steps, replay, and curre
           expect(second.cost.frontierWrites).toBe(0);
           expect(second.cost.inputKeys).toBeGreaterThan(0);
         });
-        expect(nativePublicFilterRepairEvidence(binding, scan)).toEqual({ repairs: [], account: null });
+        expect(nativePublicFilterRepairEvidence(binding, scan)).toEqual({
+          repairs: [],
+          account: null,
+          usesProjectionBuild: false,
+        });
         expect(nativePublicFilterRepairEvidence(binding, structuredClone(scan))).toBeUndefined();
         const restarted = createPublicFilterSourceBinding(f.db.pool, f.config.routeKey, f.config.access);
         expect(nativePublicFilterRepairEvidence(restarted, scan)).toBeUndefined();
@@ -1561,7 +2096,7 @@ test('native Source repair receipts revalidate original steps, replay, and curre
 }, 300000);
 
 test('Native public Source repair step and complete original cut are durably revalidated before joining genuine Search dispatch settlement without current ACK or incomplete enumeration substitutes', async () => {
-  const { readPublicFilterConsumerCustody, readPublicFilterRepairSettlement } =
+  const { readPublicFilterConsumerCustody, readPublicFilterRepairSettlement, withPublicFilterRepairAllowance } =
     await import('../../src/search/public-filter-custody.ts');
   const { publicFilterSource } = await nativeProducer();
   const f = await fixture({ isolated: true });
@@ -1718,14 +2253,14 @@ test('Native public Source repair step and complete original cut are durably rev
     expect(complete.frontier).toBeNull();
     expect(complete.predecessor).toBe(predecessor);
 
-    const dispatch = await readPublicFilterRepairSettlement(
-      f.db.pool,
-      { queried: query.queried, execution: query.execution },
-      readContext(),
+    // The generation worker funds settlement from the original publication's maintenance allowance.
+    const maintenance = <T>(work: () => Promise<T>) => withPublicFilterRepairAllowance(retained.cost, work, true);
+    const dispatch = await maintenance(() =>
+      readPublicFilterRepairSettlement(f.db.pool, { queried: query.queried, execution: query.execution }, readContext()),
     );
     expect(dispatch.status).toBe('settled');
     if (dispatch.status !== 'settled') throw new Error(`Native Search settlement ${dispatch.status}`);
-    const joined = await binding.settle(request, readContext());
+    const joined = await maintenance(() => binding.settle(request, readContext()));
     expect(joined.status).toBe('joined');
     if (joined.status !== 'joined') throw new Error(`Native Source settlement ${joined.status}`);
     expect(joined.queried).toEqual(query.queried);

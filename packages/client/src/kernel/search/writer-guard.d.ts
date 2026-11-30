@@ -82,8 +82,8 @@ type RepairOwner = Readonly<{
     position: bigint | string;
 }>;
 type RepairWriter = Omit<RetainedSearchRepairWriter, 'original_id'>;
-/** The old receipt came from this execution's immutable repair_effect. A later Account repair
- * may carry the same public facts at its own external version, with two independent native writes. */
+/** A later repair may carry the same public facts at a newer version. Verify both native writes
+ * and the complete action bodies before using the current writer for the original execution. */
 export declare function retainedRepairWriterWinner(index: string, original: PublicFilterRepairWriterReceipt, gate: RepairGate | undefined, writer: RepairWriter | undefined, owner: RepairOwner | undefined): PublicFilterRepairWriterReceipt;
 /** Dispatch by original physical family; no mixed receipt is accepted by the Subject verifier. */
 export declare function validatePublicFilterRepairWriterEvidence(index: string, receipt: PublicFilterRepairWriterReceipt): void;

@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { ContextSession } from '../../features/contexts/session';
-import { contextId } from '../../features/contexts/model';
+import { contextId } from '../../features/contexts/directory-input';
 
 export const Route = createFileRoute('/my/contexts/$id')({
   beforeLoad: ({ params }) => {

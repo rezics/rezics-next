@@ -1,10 +1,10 @@
 import { PageReadState } from './page-read-state';
 import { m } from '../../paraglide/messages.js';
-import { PageData } from './data';
-import type { RoutePageLoad } from './route';
+import { TypeListData } from './type-list-data';
+import type { RoutePageLoad } from './route-page-read';
 import { isRecord } from './shared';
 import { TypeList } from './type-list';
-import { SubjectLink, subjectPageMessages } from './route-support';
+import { SubjectLink } from './route-support';
 
 /** Keep the native Home plan and Search-owned TypeList admission, pagination and canonical destinations. */
 export function HomeCatalogue({ result, locale }: { result?: RoutePageLoad | undefined; locale: string }) {
@@ -23,20 +23,11 @@ export function HomeCatalogue({ result, locale }: { result?: RoutePageLoad | und
         {m.home_catalogue({}, o)}
       </h2>
       {page && lists.length ? (
-        <PageData
-          locale={locale}
-          subject={page.subject ?? null}
-          document={page.document}
-          reads={page.reads}
-          messages={subjectPageMessages(locale)}
-          link={SubjectLink}
-          listTarget={{ route: '/' }}
-          pageTarget={{ route: '/' }}
-        >
+        <TypeListData page={page} locale={locale} target={{ route: '/' }} link={SubjectLink}>
           {lists.map((props) => (
             <TypeList key={props.id as string} {...props} />
           ))}
-        </PageData>
+        </TypeListData>
       ) : (
         <div
           role={failure?.kind === 'preparing' ? 'status' : failure ? 'alert' : 'status'}
@@ -62,35 +53,4 @@ export function HomeCatalogue({ result, locale }: { result?: RoutePageLoad | und
   );
 }
 
-/** Stable public identity for the Home TypeList reads; private Library facts never enter this cache key. */
-export function homeCatalogueObservation(result?: RoutePageLoad): string {
-  if (result?.kind !== 'page') return JSON.stringify(['home-catalogue', result ?? { kind: 'missing' }]);
-  const lists = result.page.document.content.flatMap((node) =>
-    isRecord(node) && node.type === 'TypeList' && isRecord(node.props) && typeof node.props.id === 'string'
-      ? [node.props.id]
-      : [],
-  );
-  return JSON.stringify([
-    result.page.route,
-    result.page.profile,
-    result.page.template,
-    lists.map((id) => {
-      const read = result.page.reads[id];
-      const body = read?.body;
-      const subjects = isRecord(body) && Array.isArray(body.subjects) ? body.subjects : [];
-      return [
-        id,
-        read?.status ?? null,
-        subjects.map((subject) =>
-          isRecord(subject)
-            ? [
-                subject.id ?? null,
-                subject.type ?? null,
-                isRecord(subject.summary) ? subject.summary.creativeWork : null,
-              ]
-            : null,
-        ),
-      ];
-    }),
-  ]);
-}
+export { homeCatalogueObservation } from './home-catalogue-observation';

@@ -3,7 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { ThreadReadingPost } from '../routes/threads/$id_.$slug';
+import { ThreadReadingPost } from '../threads/thread-reading-parts';
 import { ThreadReading, focusThreadPostLocation } from '../threads/thread-reading';
 import { ExactRevisionView } from '../threads/exact-revision-view';
 import { exactRevisionHref } from '../threads/exact-revision-href';

@@ -1,7 +1,12 @@
-import { QueryClientContext, useQuery, QueryClient } from '@tanstack/react-query';
+import { QueryClientContext, QueryClient } from '@tanstack/react-query';
 import { useContext, useMemo, useSyncExternalStore } from 'react';
 import { operationIsAdmitted } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerObservation } from '../kernel/viewer-exposure';
+import {
+  viewerExposureLifetime,
+  useViewerExposure,
+  viewerExposureQuery,
+  type ViewerObservation,
+} from '../kernel/viewer-exposure';
 import { sessionQuery } from '../session/query';
 import { browserObservation } from '../session/observation';
 
@@ -153,9 +158,6 @@ export function useWorkspaceAdmission(operations: readonly Operation[]) {
   const client = useContext(QueryClientContext);
   const store = useMemo(() => workspaceAdmission(client, operations), [client, operations]);
   const value = useSyncExternalStore(store.subscribe, store.read, store.server);
-  useQuery(
-    { ...viewerExposureQuery(value.observation), enabled: value.observation !== undefined },
-    client ?? previewClient,
-  );
+  useViewerExposure(value.observation, value.observation !== undefined, client ?? previewClient);
   return { store, value };
 }

@@ -1,6 +1,6 @@
 import { type CommandTransaction } from '../command/command.ts';
 import { type ColdEnrollmentRequest, type PreparedEnrollmentRange } from './public-filter-coverage-baseline.ts';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { Access } from '../access/index.ts';
 import { type AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type { DiscoveryConsumerCaptureInput, PublicCanonicalCaptureInput, PublicFilterConsumerCaptureInput, PublicSuggestionCaptureInput } from '../search/index.ts';
@@ -332,7 +332,7 @@ type SubjectEnrollment = Readonly<{
 }>;
 type NativePreparationInput = (Parameters<PublicFilterSourceBootstrapBinding['begin']>[0] & Readonly<{
     inputLimit?: number;
-    usePublishedCoverage?: true | 'reconcile' | 'independent-pit';
+    usePublishedCoverage?: true | 'reconcile' | 'independent-pit' | 'intrinsic-pit';
     definition?: PublicFilterSourceDefinition;
 }>) | Readonly<{
     bootstrap: string;
@@ -352,15 +352,20 @@ export type NativePublicFilterPreparation = (Extract<PublicSourceBootstrapResult
     freshPit?: Readonly<{
         independent?: true;
         transfer?: FreshPitTransfer;
-        unopened(initialWork?: string): Promise<{
+        unopened(initialWork?: string, client?: PoolClient): Promise<{
             unopened: boolean;
             cost: PublicFilterCost;
         } | PublicFilterBindingFailure>;
         adopt(queried: PublicFilterQueriedObservation): ReturnType<PublicFilterSourceBootstrapBinding['adopt']>;
     }>;
 }) | PublicFilterBindingFailure | Readonly<{
+    status: 'generation-preparation';
+    cost: PublicFilterCost;
+}> | Readonly<{
     status: 'repairing';
     bootstrapId: string;
+    repairConsumer?: PublicFilterConsumer;
+    repairCapture?: DiscoveryConsumerCaptureInput;
     cost: PublicFilterCost;
 }> | Readonly<{
     status: 'preparing';

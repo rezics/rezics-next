@@ -1,4 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
+import { bindKernelDispatch } from '../telemetry.ts';
 import { t } from 'elysia';
 import { withHeaders } from '@elysia/openapi';
 import type { Pool } from 'pg';
@@ -27,6 +28,7 @@ import {
   ZoneMetadataResponseSchema,
   ZoneConfigurationResponseSchema,
   ZoneListSchema,
+  ZoneDirectorySchema,
   ZonePageRequestSchema,
   ZonePageResponseSchema,
   ZoneSubjectListResponseSchema,
@@ -50,6 +52,7 @@ import {
 import { bindZoneCollectionPort, peekZoneCollectionPort } from './collection-port.ts';
 import { readZoneCollections } from './mounted-collections.ts';
 import type { ZoneAccountActor, ZoneActor } from './resource-access-port.ts';
+import { readZoneDirectory, ZONE_DIRECTORY_PATH } from './directory.ts';
 
 const closed = { additionalProperties: false } as const;
 const params = t.Object({ id: t.String() }, closed);
@@ -197,6 +200,33 @@ export function zoneRoutes(
       },
     )
     .get(
+      ZONE_DIRECTORY_PATH,
+      {
+        query: t.Object(
+          {
+            limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|2[0-4])$' })),
+            cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+          },
+          closed,
+        ),
+        response: { 200: zoneSchema(ZoneDirectorySchema()), ...failures() },
+        detail: detail('directory', 'zone:read', true),
+      },
+      async ({ query, admission, job, set }) => {
+        cache(set);
+        return admission.run('normal', job, () =>
+          readZoneDirectory(
+            { ...dependencies, access: dependencies.access(), ports: resources.access },
+            {
+              ...(query.limit ? { limit: Number(query.limit) } : {}),
+              ...(query.cursor ? { cursor: query.cursor } : {}),
+            },
+            job.deadline,
+          ),
+        );
+      },
+    )
+    .get(
       '/v1/zones/:id',
       {
         params,
@@ -323,7 +353,7 @@ export function zoneRoutes(
               body,
               request,
               clientAction: actionForRequest(app, request, route),
-              dispatch: (request) => Promise.resolve(app.handle(request)),
+              dispatch: (request) => Promise.resolve(app.handle(bindKernelDispatch(request))),
               deadline: job.deadline,
             },
           ),

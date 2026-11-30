@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { routeOf } from '../../src/route/route.ts';
 import { fromPlainText } from '@rezics/document';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 
@@ -56,7 +57,34 @@ test.serial(
       management: 'allowed',
       viewer: { kind: 'account', id: world.owner.accountId },
     });
-    expect(advice.value.threads[0]).toEqual({ threadId: target.id, pinned: true, actions: ['unpin'] });
+    expect(advice.value.threads[0]).toEqual({
+      threadId: target.id,
+      pinned: true,
+      actions: ['unpin'],
+      reportsReadable: true,
+    });
+
+    const inspector = await world.person();
+    await world.checked('POST', '/v1/grants', {
+      resource: { route: routeOf(target.id), id: target.id },
+      subject: { kind: 'account', id: inspector.accountId },
+      actions: ['moderation:read_reports'],
+      valid: '(,)',
+    });
+    const inspected = await world.call(
+      'POST',
+      `/v1/boards/${boardId}/pin-advice`,
+      {
+        selected,
+        pinRevision: first.value.pinRevision,
+      },
+      { bearer: inspector.bearer },
+    );
+    expect(inspected.response.status, inspected.text).toBe(200);
+    expect(inspected.value.management).toBe('denied');
+    expect(inspected.value.threads.filter((row: { reportsReadable?: true }) => row.reportsReadable)).toEqual([
+      { threadId: target.id, pinned: true, actions: [], reportsReadable: true },
+    ]);
 
     const reading = await world.call('GET', `/v1/threads/${target.id}/reading-page`);
     expect(reading.response.status, reading.text).toBe(200);
@@ -64,7 +92,7 @@ test.serial(
     expect(reading.value.thread.firstPost.id).toBe(target.firstPost.id);
     expect(reading.value.documentMedia).toMatchObject({ state: 'available' });
     expect(Object.hasOwn(reading.value, 'mentions')).toBe(true);
-    expect(Object.hasOwn(reading.value, 'reviewContext')).toBe(true);
+    expect(reading.value).not.toHaveProperty('reviewContext');
     expect(Object.hasOwn(reading.value, 'conversationActivity')).toBe(true);
     expect(reading.value.thread.firstPost.body).toBeDefined();
 

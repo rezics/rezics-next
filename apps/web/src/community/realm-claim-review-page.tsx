@@ -1,7 +1,9 @@
+import { RealmClaimDate } from './realm-claim-date';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { ArrowRight, Check, CircleHelp, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, Inbox, RefreshCw } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Badge } from '@rezics/ui/shadcn/badge';
 import { PageHeading } from '../shell/page-heading';
 import { m } from '../paraglide/messages.js';
 import {
@@ -9,9 +11,8 @@ import {
   ManagementReference as Reference,
   ManagementReferences,
   ManagementReview,
-  ManagementRow,
 } from './members/management-ui';
-import { getLocale } from '../paraglide/runtime.js';
+import { localizeHref } from '../paraglide/runtime.js';
 import {
   createRealmClaimReview,
   type RealmClaimReviewAdapter,
@@ -43,26 +44,17 @@ function sameRequest(a: RealmClaimReviewRequest, b: RealmClaimReviewRequest) {
   );
 }
 
-function OriginalDate({ value }: { value: string }) {
+function ReferenceDetails({
+  realmId,
+  requestId,
+  request,
+}: {
+  realmId: string;
+  requestId?: string;
+  request?: RealmClaimReviewRequest;
+}) {
   return (
-    <time dateTime={value} className="block min-w-0 select-text [overflow-wrap:anywhere]">
-      <span className="block">
-        {new Intl.DateTimeFormat(getLocale(), {
-          dateStyle: 'long',
-          timeStyle: 'short',
-          timeZone: 'UTC',
-        }).format(new Date(value))}{' '}
-        UTC
-      </span>
-      <span dir="ltr" className="mt-1 block select-all font-mono text-xs text-muted-foreground">
-        {value}
-      </span>
-    </time>
-  );
-}
-function ReferenceDetails({ realmId, requestId }: { realmId: string; requestId?: string }) {
-  return (
-    <ManagementReferences label={m.community_management_details_claim_summary()}>
+    <ManagementReferences label={requestId ? m.community_management_details_claim_summary() : m.realm_review_realm()}>
       <ManagementField label={m.realm_review_realm()}>
         <Reference>{realmId}</Reference>
       </ManagementField>
@@ -71,6 +63,19 @@ function ReferenceDetails({ realmId, requestId }: { realmId: string; requestId?:
           <Reference>{requestId}</Reference>
         </ManagementField>
       ) : null}
+      {request && (
+        <>
+          <ManagementField label={m.realm_review_claimant()}>
+            <Reference>{request.claimantAccountId}</Reference>
+          </ManagementField>
+          <ManagementField label={m.realm_claim_orphaned_at()}>
+            <RealmClaimDate value={request.orphanedAt} />
+          </ManagementField>
+          <ManagementField label={m.realm_claim_eligible_at()}>
+            <RealmClaimDate value={request.claimEligibleAt} />
+          </ManagementField>
+        </>
+      )}
     </ManagementReferences>
   );
 }
@@ -78,35 +83,36 @@ function ClaimantName({ request }: { request: RealmClaimReviewRequest }) {
   const label =
     request.claimant?.label.trim() && request.claimant.label !== 'Claimant'
       ? request.claimant.label
-      : m.realm_review_claimant();
+      : m.realm_review_details_request_heading();
   return request.claimant?.href ? (
-    <a href={request.claimant.href} className="inline-block max-w-full content-center underline underline-offset-4 ">
+    <a
+      href={request.claimant.href}
+      className="inline-block max-w-full content-center underline decoration-border underline-offset-4 hover:decoration-current"
+    >
       <bdi>{label}</bdi>
     </a>
   ) : (
     <bdi>{label}</bdi>
   );
 }
-function RequestDetails({ request, compact = false }: { request: RealmClaimReviewRequest; compact?: boolean }) {
+function RequestDetails({ request }: { request: RealmClaimReviewRequest }) {
   return (
     <div className="w-full min-w-0 space-y-3">
-      {!compact ? (
-        <p className="font-medium">
-          <ClaimantName request={request} />
-        </p>
-      ) : null}
+      <p className="text-lg font-semibold">
+        <ClaimantName request={request} />
+      </p>
       <dl className="grid w-full min-w-0 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
         <ManagementField label={m.realm_review_claimant()} className="sm:col-span-2 xl:col-span-3">
           <Reference>{request.claimantAccountId}</Reference>
         </ManagementField>
         <ManagementField label={m.realm_claim_orphaned_at()}>
-          <OriginalDate value={request.orphanedAt} />
+          <RealmClaimDate value={request.orphanedAt} />
         </ManagementField>
         <ManagementField label={m.realm_claim_eligible_at()}>
-          <OriginalDate value={request.claimEligibleAt} />
+          <RealmClaimDate value={request.claimEligibleAt} />
         </ManagementField>
         <ManagementField label={m.realm_claim_requested_at()}>
-          <OriginalDate value={request.requestedAt} />
+          <RealmClaimDate value={request.requestedAt} />
         </ManagementField>
       </dl>
     </div>
@@ -286,23 +292,79 @@ function RealmClaimReviewContent({
       state.outcome === 'sending' ||
       state.outcome === 'uncertain' ||
       state.outcome === 'conflict');
+  const confirmation = confirming ? (
+    <section
+      ref={confirmationBoundary}
+      aria-labelledby={`${id}-confirm`}
+      tabIndex={-1}
+      className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <ManagementReview title={m.realm_review_confirm_heading()} aria-labelledby={`${id}-confirm`}>
+        <div className="space-y-2">
+          <ContentItemHeading level={3} id={`${id}-confirm`} className="text-lg font-semibold">
+            {m.realm_review_confirm_heading()}
+          </ContentItemHeading>
+          <p className="text-sm leading-6">{m.realm_review_confirm_help()}</p>
+        </div>
+        <RequestDetails request={confirming.source} />
+        <ReferenceDetails realmId={confirming.source.realmId} requestId={confirming.source.requestId} />
+        <div className="flex flex-wrap gap-3">
+          <Button
+            size="lg"
+            className="h-auto min-h-10 max-w-full py-2 whitespace-normal text-start pointer-coarse:min-h-11"
+            disabled={!active || state.busy}
+            onClick={(event) => {
+              pendingFocus.current =
+                event.detail === 0
+                  ? {
+                      kind: 'approval',
+                      ticket: lifetime.ticket(),
+                      request: confirming.source,
+                      action: 'confirm',
+                    }
+                  : null;
+              void control.confirm();
+            }}
+          >
+            {m.realm_review_confirm()}
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            className="max-w-full whitespace-normal text-start"
+            disabled={state.busy}
+            onClick={(event) => {
+              pendingFocus.current =
+                event.detail === 0
+                  ? { kind: 'cancel', ticket: lifetime.ticket(), request: confirming.source, read: state.read }
+                  : null;
+              control.cancel();
+            }}
+          >
+            {m.realm_review_cancel()}
+          </Button>
+        </div>
+      </ManagementReview>
+    </section>
+  ) : null;
   return (
-    <article className="min-w-0 space-y-8 text-foreground [overflow-wrap:anywhere]" aria-busy={state.busy}>
-      <header className="flex flex-wrap items-start justify-between gap-5 border-b pb-6">
-        <div className="max-w-2xl space-y-3">
-          <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <ShieldCheck className="size-4" aria-hidden="true" />
-            {m.realm_review_eyebrow()}
-          </p>
+    <article
+      className="mx-auto w-full max-w-4xl min-w-0 space-y-6 py-1 text-foreground [overflow-wrap:anywhere] sm:py-3"
+      aria-busy={state.busy}
+    >
+      <header className="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b pb-5">
+        <div className="min-w-0 flex-1 basis-64 space-y-2">
+          {page?.realmPresentation?.state === 'available' && (
+            <a
+              className="inline-flex max-w-full items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              href={localizeHref(`/realms/${realmId}`)}
+            >
+              <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden />
+              <bdi>{page.realmPresentation.name}</bdi>
+            </a>
+          )}
           <PageHeading>{m.realm_review_heading()}</PageHeading>
-          <p className="text-pretty leading-7 text-muted-foreground">{m.realm_review_intro()}</p>
-          {page?.realmPresentation?.state === 'available' ? (
-            <div className="space-y-2">
-              <p className="font-medium">{page.realmPresentation.name}</p>
-              <p className="text-sm text-muted-foreground">{page.realmPresentation.description}</p>
-            </div>
-          ) : null}
-          {page ? <ReferenceDetails realmId={realmId} /> : null}
+          <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.realm_review_intro()}</p>
         </div>
         {canRestart && !state.busy && state.outcome !== 'uncertain' ? (
           <div className="flex flex-wrap gap-3">
@@ -310,7 +372,7 @@ function RealmClaimReviewContent({
               <Button
                 ref={retryPageButton}
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="max-w-full whitespace-normal text-start"
                 disabled={!active}
                 onClick={(event) => {
                   rememberQueueActivation(event.detail);
@@ -322,7 +384,7 @@ function RealmClaimReviewContent({
             ) : null}
             <Button
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+              className="max-w-full whitespace-normal text-start"
               disabled={!active}
               onClick={(event) => {
                 rememberQueueActivation(event.detail);
@@ -336,7 +398,7 @@ function RealmClaimReviewContent({
           <Button
             ref={refreshButton}
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="max-w-full whitespace-normal text-start"
             disabled={!active || state.busy || state.outcome === 'uncertain'}
             onClick={(event) => {
               rememberQueueActivation(event.detail);
@@ -348,15 +410,16 @@ function RealmClaimReviewContent({
           </Button>
         )}
       </header>
-      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_15rem] xl:gap-10">
-        <section aria-labelledby={`${id}-queue`} className="min-w-0 space-y-5">
-          <div className="space-y-1">
+      <div className="min-w-0 space-y-6">
+        <section aria-labelledby={`${id}-queue`} className="min-w-0 overflow-clip rounded-xl border">
+          <div className="border-b bg-muted/40 px-4 py-3 sm:px-5">
             <h2
               ref={queueBoundary}
               id={`${id}-queue`}
               tabIndex={-1}
-              className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex items-center gap-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
+              <Inbox className="size-4 text-muted-foreground" aria-hidden />
               {m.realm_review_queue()}
             </h2>
           </div>
@@ -385,21 +448,29 @@ function RealmClaimReviewContent({
           {page ? (
             <>
               {page.claimRequests.length ? (
-                <ul aria-labelledby={`${id}-queue`} className="min-w-0 rounded-xl border px-3 sm:px-1">
+                <ul aria-labelledby={`${id}-queue`} className="min-w-0 divide-y">
                   {page.claimRequests.map((request) => (
-                    <ManagementRow
-                      key={request.requestId}
-                      title={<ClaimantName request={request} />}
-                      metadata={<RequestDetails request={request} compact />}
-                      state={
-                        <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">
-                          {m.realm_review_pending()}
-                        </span>
-                      }
-                      actions={
+                    <li key={request.requestId} className="min-w-0 space-y-3 p-4 sm:p-6">
+                      <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
+                        <div className="min-w-0 flex-1 basis-48 space-y-1">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                            <h3 className="min-w-0 text-lg font-semibold tracking-tight">
+                              <ClaimantName request={request} />
+                            </h3>
+                            <Badge variant="secondary">{m.realm_review_pending()}</Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            {m.realm_claim_requested_at()} <RealmClaimDate value={request.requestedAt} />
+                          </p>
+                        </div>
                         <Button
-                          variant="outline"
-                          className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                          variant="default"
+                          size="lg"
+                          className={
+                            confirming?.requestId === request.requestId
+                              ? 'hidden'
+                              : 'h-auto min-h-10 max-w-full py-2 whitespace-normal text-start pointer-coarse:min-h-11'
+                          }
                           disabled={!editable || !request.approvalAdvice}
                           ref={
                             pendingFocus.current?.kind === 'cancel' &&
@@ -416,14 +487,17 @@ function RealmClaimReviewContent({
                           {m.realm_review_review()}
                           <ArrowRight aria-hidden="true" />
                         </Button>
-                      }
-                    >
-                      <ReferenceDetails realmId={request.realmId} requestId={request.requestId} />
-                    </ManagementRow>
+                      </div>
+                      {confirming?.requestId === request.requestId ? (
+                        confirmation
+                      ) : (
+                        <ReferenceDetails realmId={request.realmId} requestId={request.requestId} request={request} />
+                      )}
+                    </li>
                   ))}
                 </ul>
               ) : (
-                <div className="space-y-2 p-2 leading-7">
+                <div className="space-y-2 p-5 leading-7">
                   <p className="font-medium">{page.next ? m.realm_review_sparse() : m.realm_review_empty()}</p>
                   <p className="text-sm text-muted-foreground">
                     {page.next ? m.realm_review_sparse_help() : m.realm_review_empty_help()}
@@ -433,7 +507,7 @@ function RealmClaimReviewContent({
               {page.next && state.outcome === 'idle' ? (
                 <Button
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                  className="m-3 max-w-full whitespace-normal text-start"
                   disabled={!editable}
                   onClick={(event) => {
                     rememberQueueActivation(event.detail);
@@ -447,74 +521,42 @@ function RealmClaimReviewContent({
             </>
           ) : null}
         </section>
-        <aside className="space-y-5 border-t pt-6 text-sm leading-7 text-muted-foreground xl:border-t-0 xl:border-s xl:ps-6 xl:pt-0">
-          <h2 className="flex items-center gap-2 font-semibold text-foreground">
-            <CircleHelp className="size-4" aria-hidden="true" />
-            {m.realm_review_guidance_heading()}
-          </h2>
-          <p>{m.realm_review_guidance_dates()}</p>
-          <p>{m.realm_review_guidance_authority()}</p>
-          <p>{m.realm_review_guidance_privacy()}</p>
-        </aside>
+        <div className="grid min-w-0 gap-4 text-sm leading-6 sm:grid-cols-2">
+          {page && (
+            <details className="group/community border-t">
+              <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                {m.thread_reading_about()}
+                <ChevronDown aria-hidden className="size-4 group-open/community:rotate-180" />
+              </summary>
+              <div className="space-y-2 pb-3 text-muted-foreground">
+                {page.realmPresentation?.state === 'available' && <p>{page.realmPresentation.description}</p>}
+                <dl>
+                  <ManagementField label={m.realm_review_realm()}>
+                    <Reference>{realmId}</Reference>
+                  </ManagementField>
+                </dl>
+              </div>
+            </details>
+          )}
+          <details className="group/help border-t">
+            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 font-medium focus-visible:outline-2 focus-visible:outline-ring marker:content-none">
+              <CircleHelp className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              {m.realm_review_guidance_heading()}
+              <ChevronDown aria-hidden className="size-4 group-open/help:rotate-180" />
+            </summary>
+            <div className="max-w-prose space-y-2 pb-4 text-muted-foreground">
+              <p>{m.realm_review_guidance_dates()}</p>
+              <p>{m.realm_review_guidance_authority()}</p>
+              <p>{m.realm_review_guidance_privacy()}</p>
+            </div>
+          </details>
+        </div>
       </div>
-      {confirming ||
-      state.outcome === 'conflict' ||
+      {confirming && !page?.claimRequests.some((row) => row.requestId === confirming.requestId) && confirmation}
+      {state.outcome === 'conflict' ||
       (state.outcome === 'uncertain' && !denied) ||
       (state.outcome === 'sending' && !!state.intent) ? (
         <section aria-label={m.realm_review_eyebrow()} className="space-y-5 border-t pt-6">
-          {confirming ? (
-            <section
-              ref={confirmationBoundary}
-              aria-labelledby={`${id}-confirm`}
-              tabIndex={-1}
-              className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <ManagementReview title={m.realm_review_confirm_heading()} aria-labelledby={`${id}-confirm`}>
-                <div className="space-y-2">
-                  <ContentItemHeading level={3} id={`${id}-confirm`} className="text-lg font-semibold">
-                    {m.realm_review_confirm_heading()}
-                  </ContentItemHeading>
-                  <p className="text-sm leading-6">{m.realm_review_confirm_help()}</p>
-                </div>
-                <RequestDetails request={confirming.source} />
-                <ReferenceDetails realmId={confirming.source.realmId} requestId={confirming.source.requestId} />
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-                    disabled={!active || state.busy}
-                    onClick={(event) => {
-                      pendingFocus.current =
-                        event.detail === 0
-                          ? {
-                              kind: 'approval',
-                              ticket: lifetime.ticket(),
-                              request: confirming.source,
-                              action: 'confirm',
-                            }
-                          : null;
-                      void control.confirm();
-                    }}
-                  >
-                    {m.realm_review_confirm()}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-                    disabled={state.busy}
-                    onClick={(event) => {
-                      pendingFocus.current =
-                        event.detail === 0
-                          ? { kind: 'cancel', ticket: lifetime.ticket(), request: confirming.source, read: state.read }
-                          : null;
-                      control.cancel();
-                    }}
-                  >
-                    {m.realm_review_cancel()}
-                  </Button>
-                </div>
-              </ManagementReview>
-            </section>
-          ) : null}
           {state.outcome === 'sending' ? (
             <p role="status" className="text-sm leading-6">
               {m.realm_review_working()}
@@ -537,7 +579,7 @@ function RealmClaimReviewContent({
               <Button
                 ref={inspectionButton}
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="max-w-full whitespace-normal text-start"
                 disabled={!active || state.busy}
                 onClick={(event) => {
                   pendingFocus.current =
@@ -564,7 +606,7 @@ function RealmClaimReviewContent({
                   <RequestDetails request={state.intent.source} />
                   {state.inspection.state === 'approved' ? (
                     <ManagementField label={m.realm_claim_status_approved_at()}>
-                      <OriginalDate value={state.inspection.approvedAt} />
+                      <RealmClaimDate value={state.inspection.approvedAt} />
                     </ManagementField>
                   ) : null}
                   <ReferenceDetails realmId={state.intent.realmId} requestId={state.intent.requestId} />
@@ -576,7 +618,7 @@ function RealmClaimReviewContent({
                 <Button
                   ref={approvalRetryButton}
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                  className="max-w-full whitespace-normal text-start"
                   disabled={!active || state.busy}
                   onClick={(event) => {
                     pendingFocus.current =
@@ -627,13 +669,13 @@ function RealmClaimReviewContent({
               <div className="min-w-0">
                 <dt className="text-muted-foreground">{m.realm_claim_orphaned_at()}</dt>
                 <dd>
-                  <OriginalDate value={receipt.orphanedAt} />
+                  <RealmClaimDate value={receipt.orphanedAt} />
                 </dd>
               </div>
               <div className="min-w-0">
                 <dt className="text-muted-foreground">{m.realm_claim_status_approved_at()}</dt>
                 <dd>
-                  <OriginalDate value={receipt.approvedAt} />
+                  <RealmClaimDate value={receipt.approvedAt} />
                 </dd>
               </div>
             </dl>
@@ -647,10 +689,10 @@ function RealmClaimReviewContent({
               </ContentItemHeading>
               <dl className="grid min-w-0 gap-4 text-sm sm:grid-cols-2">
                 <ManagementField label={m.realm_claim_eligible_at()}>
-                  <OriginalDate value={state.intent.source.claimEligibleAt} />
+                  <RealmClaimDate value={state.intent.source.claimEligibleAt} />
                 </ManagementField>
                 <ManagementField label={m.realm_claim_requested_at()}>
-                  <OriginalDate value={state.intent.source.requestedAt} />
+                  <RealmClaimDate value={state.intent.source.requestedAt} />
                 </ManagementField>
               </dl>
             </section>
@@ -682,7 +724,7 @@ function RealmClaimReviewContent({
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="max-w-full whitespace-normal text-start"
             disabled={state.busy}
             onClick={() => {
               pendingFocus.current = null;

@@ -5,13 +5,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import { loadShellCommunities, SHELL_COMMUNITY_LIMIT } from '../src/shell/community-navigation';
+import { createServerInboxAmbient } from '../src/inbox/adapters/ambient';
+import { InboxAmbientProvider } from '../src/inbox/adapters/ambient-view';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { TopBar, ShellTopActions } = await import('../src/shell/top-bar');
 const { SideNav } = await import('../src/shell/side-nav');
-const { PhoneNavigationView, PhoneCreationLinks } = await import('../src/shell/phone-navigation');
+const { PhoneNavigation, PhoneNavigationView, PhoneCreationLinks, PhoneUnreadDot } = await import('../src/shell/phone-navigation');
 const { NavigationLinks, NavigationProvider } = await import('../src/shell/navigation-view');
 const exposure = await import('../src/kernel/exposure');
 afterAll(() => mock.restore());
@@ -85,11 +87,14 @@ test('the default shell rail renders outside the Library boundary with one page 
     subject: 'viewer',
     csrfToken: 'csrf',
   });
+  const ambient = createServerInboxAmbient();
   const root = createRootRoute({
     component: () => (
-      <AppShell search={<input aria-label="Existing header search" />}>
-        <h1>Page content</h1>
-      </AppShell>
+      <InboxAmbientProvider ambient={ambient}>
+        <AppShell search={<input aria-label="Existing header search" />}>
+          <h1>Page content</h1>
+        </AppShell>
+      </InboxAmbientProvider>
     ),
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
@@ -102,6 +107,20 @@ test('the default shell rail renders outside the Library boundary with one page 
       expect(markup).toContain(text);
   } finally {
     member.mockRestore();
+  }
+});
+
+test('phone navigation renders without a personal inbox reader until a session is signed in', () => {
+  for (const session of ['signed-out', 'unknown', 'unavailable'] as const) {
+    const markup = html(
+      <>
+        <PhoneNavigation session={session} pathname="/" returnTo="/en" account={null} csrfToken={null} />
+        <PhoneUnreadDot session={session} />
+      </>,
+    );
+    expect(markup).toContain('Phone navigation');
+    expect(markup).not.toContain('unread notifications');
+    expect(markup).toContain(session === 'signed-out' ? '/auth/sign-in?' : 'aria-disabled="true"');
   }
 });
 
@@ -120,10 +139,9 @@ test('main and phone navigation mark the current page, and followed communities 
         />
       </NavigationProvider>,
     );
-    for (const label of ['Home', 'Book Library', 'Film &amp; TV', 'Games', 'Search', 'Library'])
-      expect(rail).toContain(label);
-    for (const label of ['Collections', 'Orders', 'Drafts', 'Inbox']) expect(rail).not.toContain(label);
-    expect(rail).toContain('href="/en/library" aria-current="page"');
+    expect(rail).toContain('Home');
+    for (const label of ['Books', 'Search', 'Library', 'Collections', 'Orders', 'Drafts', 'Inbox'])
+      expect(rail).not.toContain(label);
     const tools = html(
       <NavigationLinks
         context={{ locale: 'en', pathname: '/settings' }}
@@ -140,12 +158,12 @@ test('main and phone navigation mark the current page, and followed communities 
         <NavigationLinks
           context={{ locale: 'en', pathname: '/' }}
           session="signed-out"
-          placement="global-sidebar"
-          label="Main navigation"
+          placement="zone-shortcuts"
+          label="Zones"
         />
       </NavigationProvider>,
     );
-    for (const label of ['Book Library', 'Film &amp; TV', 'Games']) expect(visitor).toContain(label);
+    for (const label of ['Books', 'Film &amp; TV', 'Games']) expect(visitor).toContain(label);
     for (const destination of ['/library', '/library/collections'])
       expect(visitor).not.toContain(`href="/en${destination}"`);
     const communities = html(
@@ -165,20 +183,14 @@ test('main and phone navigation mark the current page, and followed communities 
     expect(communities).toContain('href="/en/realms/reading" title="Reading together" aria-current="page"');
     expect(communities.match(/<a\b[^>]*title="[^"]*"[^>]*><svg\b/g)).toHaveLength(3);
     expect(communities).toContain('Quiet space');
-    expect(communities.match(/<h2\b/g)).toHaveLength(1);
+    expect(communities.match(/<summary\b/g)).toHaveLength(1);
     expect(communities.match(/href="\/en\/library\/following"/g)).toHaveLength(1);
     expect(communities).toContain('focus-visible:ring-ring');
     const phone = html(
-      <PhoneNavigationView
-        pathname="/library"
-        library
-        session="signed-in"
-        actions={[]}
-        account={<button>You</button>}
-      />,
+      <PhoneNavigationView pathname="/books" session="signed-in" actions={[]} account={<button>You</button>} />,
     );
     expect(phone).toContain('aria-label="Phone navigation"');
-    expect(phone).toContain('href="/en/library" aria-current="page"');
+    expect(phone).toContain('href="/en/books" aria-current="page"');
   } finally {
     hydration.mockRestore();
     operation.mockRestore();
@@ -187,7 +199,7 @@ test('main and phone navigation mark the current page, and followed communities 
 
 test('the phone You fallback is a settings link, not serialized markup', () => {
   const phone = html(
-    <PhoneNavigationView pathname="/library" library session="signed-in" actions={[]} account={<button>You</button>} />,
+    <PhoneNavigationView pathname="/library" session="signed-in" actions={[]} account={<button>You</button>} />,
   );
   expect(phone).toMatch(/<a[^>]*href="\/en\/settings"[^>]*>You<\/a>/);
   expect(phone).not.toMatch(/contents">[^<]*href="\/en\/settings"/);
@@ -213,7 +225,6 @@ test('Create gives the same session feedback on phone and desktop and preserves 
         pathname="/en/books"
         session={session}
         returnTo={destination}
-        library
         actions={actions}
         account={null}
       />,
@@ -222,9 +233,7 @@ test('Create gives the same session feedback on phone and desktop and preserves 
     if (session === 'unknown' || session === 'unavailable')
       expect(phone).toMatch(/data-phone-inbox-js[^>]*aria-disabled="true"/);
   }
-  const home = html(
-    <PhoneNavigationView pathname="/en" session="signed-out" library={false} actions={[]} account={null} />,
-  );
+  const home = html(<PhoneNavigationView pathname="/en" session="signed-out" actions={[]} account={null} />);
   expect(home).toContain('href="/en" aria-current="page"');
   expect(home).toContain('/auth/sign-in?return_to=%2Fen');
 });
@@ -281,4 +290,31 @@ test('a failed native Follow read remains unavailable instead of looking like an
     fetch: async () => Response.json({ code: 'unavailable' }, { status: 503 }),
   });
   await expect(loadShellCommunities(client, 'Bearer viewer')).rejects.toThrow('Community navigation unavailable');
+});
+
+test('the Zone window uses the native Zone selector and rejects unrelated destinations', async () => {
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (request) => {
+      const params = new URL(request instanceof Request ? request.url : String(request)).searchParams;
+      expect(params.get('targetType')).toBe('zone');
+      const follow = {
+        targetId: 'zone',
+        targetType: 'zone',
+        state: 'following',
+        reason: 'explicit',
+        target: { id: 'zone', type: 'zone', label: 'Reading Zone' },
+      };
+      return Response.json({
+        follows: [
+          { ...follow, destination: { kind: 'zone', zoneId: 'zone' } },
+          { ...follow, destination: { kind: 'zone', zoneId: 'another-zone' } },
+        ],
+        next: null,
+      });
+    },
+  });
+  expect(await loadShellCommunities(client, 'Bearer viewer', 'zone')).toEqual({
+    items: [{ id: 'zone', kind: 'zone', title: 'Reading Zone', path: '/zones/zone' }],
+    more: false,
+  });
 });

@@ -20,6 +20,7 @@ type RequestTrace = {
   closed: boolean;
 };
 const requests = new AsyncLocalStorage<RequestTrace | undefined>();
+const dispatchParents = new WeakMap<Request, RequestTrace>();
 let telemetry: { tracer: Tracer; logger: Logger } | undefined;
 
 export function kernelTelemetryEnabled(): boolean {
@@ -86,13 +87,25 @@ export async function startKernelTelemetry(env: NodeJS.ProcessEnv = process.env)
   };
 }
 
-export function observeKernelRequest(method: string, run: () => Promise<Response>): Promise<Response> {
+/** Only a request explicitly dispatched inside this kernel can inherit its caller's span. */
+export function bindKernelDispatch(request: Request): Request {
+  const parent = requests.getStore();
+  if (parent && !parent.closed) dispatchParents.set(request, parent);
+  return request;
+}
+
+export function observeKernelRequest(request: Request, run: () => Promise<Response>): Promise<Response> {
   const enabled = telemetry;
   if (!enabled) return run();
-  method = /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|CONNECT|TRACE)$/.test(method) ? method : '_OTHER';
+  const parent = dispatchParents.get(request);
+  if (parent) dispatchParents.delete(request);
+  const context = parent && !parent.closed ? parent.context : ROOT_CONTEXT;
+  const method = /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|CONNECT|TRACE)$/.test(request.method)
+    ? request.method
+    : '_OTHER';
   const attributes: Attributes = { 'http.request.method': method };
-  const span = enabled.tracer.startSpan(method, { kind: SpanKind.SERVER, attributes }, ROOT_CONTEXT);
-  const scope = { span, context: trace.setSpan(ROOT_CONTEXT, span), method, attributes, closed: false };
+  const span = enabled.tracer.startSpan(method, { kind: SpanKind.SERVER, attributes }, context);
+  const scope = { span, context: trace.setSpan(context, span), method, attributes, closed: false };
   const start = performance.now();
   return requests.run(scope, async () => {
     let failed = true;

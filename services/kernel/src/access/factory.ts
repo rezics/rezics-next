@@ -57,7 +57,12 @@ import type {
   VerifyKindAudienceSourceInput,
 } from './kind-audience.ts';
 import { installResourceRoleCatalogue, resourceRoleCatalogue } from './resource-roles.ts';
-import { createAccess as permissionAccess, readDecisionTime, authorizePreparedReadGate } from './permission.ts';
+import {
+  createAccess as permissionAccess,
+  readDecisionTime,
+  authorizePreparedReadGate,
+  usesCompiledPermissionChecks,
+} from './permission.ts';
 import { authoritativeTimeValue, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
 import { currentOperationalResources, hasLiveOperationalTransaction } from '../command/operational.ts';
 import timeRead from './permission-time.sql';
@@ -266,7 +271,14 @@ export function createAccess(config: AccessConfig): Access {
           : (deadlineClient(context.pool, deadline) as typeof context.pool),
         deadline,
       };
-      if (actor.kind === 'anonymous' && !attempt && !page && !nativeTime && !context.work)
+      if (
+        actor.kind === 'anonymous' &&
+        !attempt &&
+        !page &&
+        !nativeTime &&
+        !context.work &&
+        !usesCompiledPermissionChecks()
+      )
         bindGlobalReadPreparation(permissions, actor, resource, context, permissionContext);
       const evidence = await within(deadline, () =>
         page

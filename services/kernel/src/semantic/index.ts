@@ -128,6 +128,7 @@ export {
   readNativePublicFilterRepairStart,
   readNativePublicFilterPublicationCompletion,
   nativePublicFilterRepairEvidence,
+  nativePublicFilterRepairTerminal,
   withNativePublicFilterRepairReadBatch,
   readNativePublicFilterAccountRepair,
   advanceNativePublicFilterPreparation,

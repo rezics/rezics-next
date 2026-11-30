@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { csrfHeaders } from '../../../threads/composer';
+import { csrfHeaders } from '../../../reader/lifetime/session-cache';
 import { readSubjectMusicLocation } from './actions';
 import type { MusicLocationTransport } from './model';
 import { MusicLocationReader, type MusicLocationReaderProps } from './view';

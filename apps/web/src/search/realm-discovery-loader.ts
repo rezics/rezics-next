@@ -5,8 +5,10 @@ import * as v from 'valibot';
 import { isValidRealmDiscoveryPage, loadRealmDiscovery } from '../community/realm-discovery/source';
 import type { RealmDiscoverySort, RealmDiscoveryState } from '../community/realm-discovery';
 import { isPlatformClosedError } from '../kernel/platform-closed';
+import { readWithin } from '../kernel/read-deadline';
 import type { SearchLoaderDeps } from './search-params';
 import { hasResultSearchIntent } from './search-intent';
+import { searchReadTimeout } from './search-read-timeout';
 
 export type RealmDiscoveryPage = Exclude<RealmDiscoveryState, { kind: 'loading' }>;
 export type RealmDiscoveryReadInput = Readonly<{ locale: string; sort: RealmDiscoverySort; cursor?: string }>;
@@ -17,7 +19,7 @@ export type RealmDiscoveryReader = (input: {
 
 const input = v.strictObject({
   locale: v.pipe(v.string(), v.minLength(1), v.maxLength(35)),
-  sort: v.picklist(['popular', 'trending']),
+  sort: v.picklist(['all', 'popular', 'trending']),
   cursor: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
 });
 
@@ -43,7 +45,7 @@ export const readRealmDiscovery = createServerFn({ method: 'GET' })
 
 /** Browsing never substitutes for a query, selected scope, filter or advanced draft. */
 export function isRealmDiscoverySearch(state: SearchLoaderDeps): boolean {
-  return !hasResultSearchIntent(state);
+  return !state.invalidInput && !hasResultSearchIntent(state);
 }
 
 const injectedCacheScopes = new WeakMap<RealmDiscoveryReader, string>();
@@ -83,7 +85,22 @@ export function realmDiscoveryQueryOptions(
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    queryFn: ({ signal }) => read({ data: { locale, sort, ...(cursor !== undefined ? { cursor } : {}) }, signal }),
+    queryFn: async ({ signal }) => {
+      try {
+        return await readWithin(
+          (requestSignal) =>
+            read({
+              data: { locale, sort, ...(cursor !== undefined ? { cursor } : {}) },
+              signal: requestSignal,
+            }),
+          signal,
+          searchReadTimeout,
+        );
+      } catch (error) {
+        if (signal.aborted) throw error;
+        return { kind: isPlatformClosedError(error) ? 'closed' : 'unavailable' } satisfies RealmDiscoveryPage;
+      }
+    },
   });
 }
 

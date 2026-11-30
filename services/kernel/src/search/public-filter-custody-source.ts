@@ -62,6 +62,7 @@ export async function verifyPublicFilterRepairSourcePage(
   context: PublicFilterConsumerContext,
   charge: (cost?: PublicFilterCost) => void,
   nextScan?: (allowance: Readonly<{ inputKeys: number; bytes: number }>) => void,
+  verifiedDependencies?: (usesProjectionBuild: boolean) => void,
 ): Promise<RetainedRepairPage> {
   if (typeof binding.readRepairStep !== 'function' || typeof binding.readRepairReceipt !== 'function')
     throw new PublicFilterRepairSourceError('owner_unavailable');
@@ -138,6 +139,7 @@ export async function verifyPublicFilterRepairSourcePage(
   )
     throw new PublicFilterRepairSourceError('binding_mismatch');
   if (evidence?.nextScan) nextScan?.(evidence.nextScan);
+  if (evidence) verifiedDependencies?.(evidence.usesProjectionBuild);
   return {
     sourceStep: step.step,
     predecessor: step.predecessor,

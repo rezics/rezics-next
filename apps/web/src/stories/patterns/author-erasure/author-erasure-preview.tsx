@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { parseAuthorErasureAdmission } from '../../../threads/author-erasure-admission';
 import { AuthorErasureOperationPage } from '../../../threads/author-erasure-operation';
 import { ThreadReading } from '../../../threads/thread-reading';
-import { ThreadReadingHeader, ThreadReadingPost } from '../../../routes/threads/$id_.$slug';
+import { ThreadReadingHeader, ThreadReadingPost } from '../../../threads/thread-reading-parts';
 import { threadPageQuery, threadPersonalQuery } from '../../../threads/thread-queries';
 import { threadHref } from '../../../threads/thread-href';
 import type { ErasureIntent, ErasureOperation, ErasureRead } from '../../../threads/author-erasure';

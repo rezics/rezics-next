@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } 
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CandidateValue } from '../pages/data';
-import { ViewHeading } from '../pages/subject-frame';
+import { ViewHeading } from '../pages/view-heading';
 import { PlainLink, type PageLink, type Snak } from '../pages/shared';
 import { candidateContext } from '../../subject/candidates';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';

@@ -1,3 +1,4 @@
+import { reportSelection, type ReportSelection } from './report-selection';
 import type { QueryClient } from '@tanstack/react-query';
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -18,22 +19,7 @@ import {
 import { enrichModerationTargets, type ModerationEvidence } from './target-context';
 
 export const MODERATION_REPORTS_PAGE_SIZE = 20;
-export type ReportSelection = {
-  status: 'all' | 'pending' | 'resolved';
-  targetKind: 'all' | 'board' | 'thread' | 'post';
-  order: 'newest' | 'oldest';
-};
-export const DEFAULT_REPORT_SELECTION: ReportSelection = { status: 'all', targetKind: 'all', order: 'newest' };
-export function reportSelection(input: Record<string, unknown>): ReportSelection {
-  return {
-    status: input.status === 'pending' || input.status === 'resolved' ? input.status : 'all',
-    targetKind:
-      input.targetKind === 'board' || input.targetKind === 'thread' || input.targetKind === 'post'
-        ? input.targetKind
-        : 'all',
-    order: input.order === 'oldest' ? 'oldest' : 'newest',
-  };
-}
+export { DEFAULT_REPORT_SELECTION, reportSelection, type ReportSelection } from './report-selection';
 export type ReportReadInput = Partial<ReportSelection> & {
   boardId: string;
   threadId?: string;

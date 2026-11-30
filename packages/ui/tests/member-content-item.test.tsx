@@ -72,7 +72,7 @@ test('MemberListRow composes its supplied subject facts and trailing control thr
   expect(html.match(/<a\b/g)?.length).toBe(2);
   const trailing = html.match(/<div\b[^>]*data-content-item-slot="trailing"[^>]*>/)?.[0];
   expect(trailing).toContain('relative z-10');
-  expect(trailing).toContain(':focus-visible]:outline-ring');
+  expect(trailing).toContain('content-item-controls');
   const button = html.match(/<button\b[^>]*>More actions<\/button>/)?.[0];
   expect(button).toContain(' h-6 ');
 });

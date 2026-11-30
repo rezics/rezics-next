@@ -1,5 +1,5 @@
 import { knowledgeMediaQuery, type KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
-import { createKernelClient, type KernelClient } from '@rezics/client';
+import { createKernelClient, type KernelClient } from '@rezics/client/transport';
 import { isPlatformClosedProblem } from '../kernel/platform-closed.ts';
 
 type MediaRoutes = ReturnType<KernelClient['media']>;

@@ -1,9 +1,10 @@
 import { useContext, useMemo, useRef, useSyncExternalStore } from 'react';
-import { useQuery, QueryClientContext, QueryClient } from '@tanstack/react-query';
+import { QueryClientContext, QueryClient } from '@tanstack/react-query';
 import { operationIsAdmitted } from '../kernel/exposure';
 import type { OperationAdmission } from '../kernel/exposure';
 import {
   viewerExposureLifetime,
+  useViewerExposure,
   viewerExposureQuery,
   type ViewerExposure,
   type ViewerObservation,
@@ -192,7 +193,7 @@ export function useCollectionOwnerCurrent(address: string, _withLabels = false) 
     previous.current = store;
   }
   const snapshot = useSyncExternalStore(store.subscribe, store.read, () => serverSnapshot);
-  useQuery(viewerExposureQuery(snapshot.observation), client);
+  useViewerExposure(snapshot.observation, true, client);
   const isCurrent = () => store.current(snapshot) && getLocale() === locale;
   return {
     subject: snapshot.identity.subject,

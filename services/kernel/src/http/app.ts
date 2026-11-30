@@ -24,7 +24,13 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { Admission, ADMISSION_LIMITS, type AdmissionYield } from './admission.ts';
 import { customMethodPath, customMethodVerb } from './custom-method.ts';
 import { kernelTelemetryEnabled, noteKernelRoute, observeKernelRequest } from '../telemetry.ts';
-import { logInternalError, PROBLEM_TYPE_BASE, ProblemError, problemResponse } from './problem.ts';
+import {
+  createOverloadReporter,
+  logInternalError,
+  PROBLEM_TYPE_BASE,
+  ProblemError,
+  problemResponse,
+} from './problem.ts';
 import {
   actionCatalogue,
   actionLabelOfMountedRoute,
@@ -38,7 +44,7 @@ import healthCheck from './health.sql';
 import { createWriteRateLimiter, type WriteRateLimiter } from '../access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from '../access/write-rate-stage.ts';
 import { withCommandTiming } from '../command/timing.ts';
-import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
+import { deadlineFor, httpRequestDeadline, withRequestDeadline } from '../request/deadline.ts';
 import {
   bodyLimitOf,
   bodyModeOf,
@@ -57,6 +63,7 @@ export function createApp({
   healthPool = pool,
   requestDeadlineMs = REQUEST_DEADLINE_MS(),
   admission = new Admission(),
+  httpProcesses = 1,
   access = createAccess,
   tokens,
   writeRate = createWriteRateLimiter(),
@@ -68,6 +75,7 @@ export function createApp({
   healthPool?: Pool;
   requestDeadlineMs?: number;
   admission?: Admission;
+  httpProcesses?: number;
   access?: Access | AccessFactory;
   tokens?: KeyRing;
   writeRate?: WriteRateLimiter;
@@ -82,6 +90,7 @@ export function createApp({
   const requestClock = clock ?? (() => new Date());
   const sessionKeys = tokens ?? { current: 1, keys: new Map([[1, new Uint8Array(randomBytes(32))]]) };
   const rateStage = createWriteRateStage(writeRate, rateAttribution);
+  const reportOverload = createOverloadReporter();
   let socketPeer: (request: Request) => string | undefined = () => undefined;
   const originalRequests = new WeakMap<Request, Request>();
   const requestIds = new WeakMap<Request, string>();
@@ -204,11 +213,15 @@ export function createApp({
         ...(action ? { action } : {}),
       });
       // Log hidden server failures, including unavailable native dependencies, never request content.
-      if (
+      if (error instanceof ProblemError && error.code === 'overloaded') {
+        reportOverload(
+          idFor(request),
+          request.method,
+          mounted?.path ?? (typeof route === 'string' ? route : undefined),
+        );
+      } else if (
         problem.status === 500 ||
-        (problem.status === 503 &&
-          (!(error instanceof ProblemError) || error.code === 'overloaded') &&
-          classifyUnavailability(error) !== 'deadline')
+        (problem.status === 503 && !(error instanceof ProblemError) && classifyUnavailability(error) !== 'deadline')
       ) {
         logInternalError({
           requestId: idFor(request),
@@ -399,14 +412,13 @@ export function createApp({
       if (verb !== undefined) verbs.add(verb);
       largest = Math.max(largest, bodyLimitOf(route.hooks?.detail as Record<string, unknown> | undefined));
     }
-    bodyBudget ??= new IngressBodyBudget(
-      (ADMISSION_LIMITS.permits + ADMISSION_LIMITS.queue) * DEFAULT_BODY_LIMIT + 2 * largest,
-    );
+    const totalBodyBytes = (ADMISSION_LIMITS.permits + ADMISSION_LIMITS.queue) * DEFAULT_BODY_LIMIT + 2 * largest;
+    bodyBudget ??= new IngressBodyBudget(Math.max(largest, Math.floor(totalBodyBytes / httpProcesses)));
     function handleTimedRequest(request: Request) {
       return withCommandTiming(() =>
         // The outer envelope is wall time. deadlineFor would inherit a leaked ALS
         // from a held sibling request and starve later commands of their budget.
-        withRequestDeadline(Date.now() + requestDeadlineMs, () => {
+        withRequestDeadline(httpRequestDeadline(request, requestDeadlineMs), () => {
           const url = new URL(request.url);
           const path = url.pathname;
           // Also refuse encoded dollar signs so router aliases cannot expose internal routes.
@@ -440,7 +452,7 @@ export function createApp({
         }),
       );
     }
-    return (request) => observeKernelRequest(request.method, () => handleTimedRequest(request));
+    return (request) => observeKernelRequest(request, () => handleTimedRequest(request));
   });
   return app;
 }

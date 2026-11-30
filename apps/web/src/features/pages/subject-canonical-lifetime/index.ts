@@ -46,7 +46,7 @@ export function readSubjectCanonicalQuery<T, TQueryKey extends QueryKey>(
 }
 
 /** Fence route results and errors even when the server function or native transport ignores abort. */
-export function awaitSubjectRoute<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T> {
+export function awaitSubjectRoute<T>(signal: AbortSignal, read: () => T | Promise<T>): Promise<T> {
   if (signal.aborted) return Promise.reject(signal.reason);
   return new Promise<T>((resolve, reject) => {
     let settled = false;

@@ -16,6 +16,7 @@ import { realmCatalogueSubjectHref } from '../realm-catalogue-handoff';
 import { SearchWindowControls } from '../search-window';
 import type { SearchWindowNavigation } from '../search-window';
 import { useSearchLibraryActionHost } from '../library-action-port';
+import { isBookCatalogueType } from '../search-request';
 
 import type { SearchPageData } from '../search-query-contract';
 import type { useSearchRetryFocus } from '../search-retry-focus';
@@ -46,6 +47,7 @@ export type SearchResultsRegionProps = {
   result?: LegacySearchPage | undefined;
   locale: string;
   type?: string | undefined;
+  signedIn?: boolean | undefined;
   selectedFacets: Record<string, string[]>;
   data?: ResultData | undefined;
   continuationAllowed?: boolean;
@@ -71,6 +73,7 @@ export function SearchResultsRegion({
   result,
   locale,
   type,
+  signedIn,
   selectedFacets,
   data,
   continuationAllowed = true,
@@ -91,6 +94,7 @@ export function SearchResultsRegion({
   const options = messageOptions(locale);
   const hrefFor = (state: SearchLoaderDeps) => hrefForState?.(state) ?? discoverySearchHref(locale, state);
   const executedState = retryState ?? data?.queryState;
+  const bookCards = !executedState?.resourceScope && isBookCatalogueType(type ?? executedState?.type);
   const savedQuery = selectionFromExecuted(executedState);
   const retryWithoutWaiting = onRetry
     ? () => {
@@ -106,6 +110,47 @@ export function SearchResultsRegion({
         ? data.discovery.page.next
         : result?.next
       : undefined;
+  const windows = data?.queryState && windowNavigation && (
+    <SearchWindowControls
+      window={windowNavigation}
+      cursor={data.queryState.cursor}
+      query={data.queryState.query}
+      locale={locale}
+      next={next}
+      enabled={continuationAllowed && !invalid && data.recovery?.status !== 'loading'}
+    />
+  );
+  const hasBooks =
+    bookCards &&
+    Boolean(result?.subjects.length || (data?.discovery?.status === 'ready' && data.discovery.page.hits.length));
+  const coverage = data?.queryState &&
+    (data.discovery?.status === 'ready' || result) &&
+    (!data.recovery || data.recovery.status === 'ready') && (
+      <SearchCoverage
+        state={retryState ?? data.queryState}
+        data={data}
+        observation={data.discovery?.status === 'ready' ? data.discovery.page : result!}
+        locale={locale}
+        refreshHref={hrefFor({ ...(retryState ?? data.queryState), cursor: undefined })}
+        onRefresh={retryWithoutWaiting}
+        onFocus={retryFocus?.captureRetryFocus}
+      />
+    );
+  const sortControl = (
+    <SearchSort
+      sort={data?.sort ?? 'relevance'}
+      locale={locale}
+      query={query}
+      type={type}
+      facets={selectedFacets}
+      state={executedState}
+      ratingPopulations={data?.ratingPopulations}
+      ratingPopulation={executedState?.ratingPopulation}
+      ratingReadiness={data?.ratingReadiness}
+      disabled={invalid}
+      formAction={formAction}
+    />
+  );
   return (
     <>
       <div className="space-y-2">
@@ -113,19 +158,16 @@ export function SearchResultsRegion({
           <p className="text-sm text-muted-foreground">{m.search_results({}, options)}</p>
           <div className="flex flex-wrap items-center gap-3">
             {savedQuery.state === 'admitted' ? <SaveQuery id="catalogue-search" selection={savedQuery} /> : null}
-            <SearchSort
-              sort={data?.sort ?? 'relevance'}
-              locale={locale}
-              query={query}
-              type={type}
-              facets={selectedFacets}
-              state={retryState}
-              ratingPopulations={data?.ratingPopulations}
-              ratingPopulation={retryState?.ratingPopulation}
-              ratingReadiness={data?.ratingReadiness}
-              disabled={invalid}
-              formAction={formAction}
-            />
+            {bookCards ? (
+              <details className="min-w-0">
+                <summary className="w-fit cursor-pointer select-none rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                  {m.search_sort_label({}, options)}
+                </summary>
+                {sortControl}
+              </details>
+            ) : (
+              sortControl
+            )}
           </div>
         </div>
         {data?.queryState && !result && (
@@ -137,19 +179,7 @@ export function SearchResultsRegion({
           />
         )}
       </div>
-      {data?.queryState &&
-        (data.discovery?.status === 'ready' || result) &&
-        (!data.recovery || data.recovery.status === 'ready') && (
-          <SearchCoverage
-            state={retryState ?? data.queryState}
-            data={data}
-            observation={data.discovery?.status === 'ready' ? data.discovery.page : result!}
-            locale={locale}
-            refreshHref={hrefFor({ ...(retryState ?? data.queryState), cursor: undefined })}
-            onRefresh={retryWithoutWaiting}
-            onFocus={retryFocus?.captureRetryFocus}
-          />
-        )}
+      {!hasBooks && coverage}
       {data?.staleCursorRestarted && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.search_stale_cursor_restarted({}, options)}
@@ -175,16 +205,7 @@ export function SearchResultsRegion({
           </a>
         </p>
       )}
-      {data?.queryState && windowNavigation && (
-        <SearchWindowControls
-          window={windowNavigation}
-          cursor={data.queryState.cursor}
-          query={data.queryState.query}
-          locale={locale}
-          next={next}
-          enabled={continuationAllowed && !invalid && data.recovery?.status !== 'loading'}
-        />
-      )}
+      {!hasBooks && windows}
       <section
         id="search-results"
         ref={(element) => {
@@ -233,6 +254,8 @@ export function SearchResultsRegion({
               yearProperties={data.yearProperties}
               factDefinitions={data.conditionMetadata?.properties}
               subjectHrefFor={subjectHrefFor}
+              bookCards={bookCards}
+              signedIn={signedIn}
               restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
             />
             {data.recovery?.status === 'ready' &&
@@ -300,10 +323,14 @@ export function SearchResultsRegion({
               yearProperties={data?.yearProperties ?? []}
               factDefinitions={data?.conditionMetadata?.properties}
               subjectHrefFor={subjectHrefFor}
+              bookCard={bookCards}
+              signedIn={signedIn}
             />
           </>
         )}
       </section>
+      {hasBooks && windows}
+      {hasBooks && coverage}
     </>
   );
 }

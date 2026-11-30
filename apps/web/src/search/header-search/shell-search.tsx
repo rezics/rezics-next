@@ -9,7 +9,6 @@ import { useSession } from '../../session/query';
 import { recentBucket } from '../recent-history';
 import { useRecentHistory } from '../recent-history-hook';
 import { HeaderSearch } from './header-search';
-import { loadScopedHeaderSuggestions } from './suggestions';
 import type { SearchScope } from './types';
 import { currentHeaderSearchSession, observeHeaderSearchSession } from './session-key';
 
@@ -22,33 +21,33 @@ export function ShellSearch({ scope }: { scope?: SearchScope } = {}) {
   const readSession = useCallback(() => currentHeaderSearchSession(client), [client]);
   const observeSession = useCallback((retire: () => void) => observeHeaderSearchSession(client, retire), [client]);
   const bucket = recentBucket(session.state, session.subject);
-  const history = useRecentHistory(bucket);
+  const history = useRecentHistory(bucket, undefined, 'on-open');
   useEffect(() => {
     if (scope) history.remember('', scope);
   }, [scope, bucket]);
   const onSearchPage = /(?:^|\/)search\/?$/.test(location.pathname);
   const params = location.search as Record<string, unknown>;
-  const searchState = searchLoaderDeps(params);
-  const routeScope: SearchScope | undefined = searchState.resourceScope
+  const searchState = onSearchPage && !scope ? searchLoaderDeps(params) : undefined;
+  const routeScope: SearchScope | undefined = searchState?.resourceScope
     ? {
         kind: searchState.resourceScope.kind === 'realm' ? 'Realm' : 'Collection',
         id: searchState.resourceScope.id,
         name: searchResourceScopeName(searchState.resourceScope),
         searchAction: searchResourceScopeAction(getLocale(), searchState.resourceScope),
       }
-    : searchState.invalidInput?.key === 'filter'
+    : searchState?.invalidInput?.key === 'filter'
       ? { kind: 'Realm', id: '', name: m.search_history_unavailable({}, { locale: getLocale() as never }) }
       : undefined;
   return (
     <HeaderSearch
       keyboardShortcut
+      editEntry
       locale={getLocale()}
       history={history}
-      loadScopedSuggestions={loadScopedHeaderSuggestions}
       session={session}
       readSession={readSession}
       observeSession={observeSession}
-      scope={scope ?? (onSearchPage ? routeScope : undefined)}
+      scope={scope ?? routeScope}
       initialQuery={onSearchPage && typeof params.q === 'string' ? params.q : ''}
       fields={onSearchPage ? searchFormFields(params) : []}
       onNavigate={(href) => {

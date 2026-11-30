@@ -70,8 +70,9 @@ test('a suspended account, an anonymous request and an unreadable subject are st
   const path = `/v1/subjects/${id}/reaction`;
   status(await driver.request('suspended', 'PUT', path, { kind: 'like' }, key()), 401);
   status(await driver.request('anonymous', 'PUT', path, { kind: 'like' }, key()), 401);
-  const governor = await driver.fixtures.person('governor');
-  status(await driver.fixtures.send(governor, 'POST', `/v1/subjects/${id}:hide`, { reason: 'spam' }, key()), 200);
+  const moderator = await driver.fixtures.person('reaction-moderator', { scopes: ['moderation:hide'] });
+  await driver.fixtures.grantAccount(moderator, ['moderation:hide'], GLOBAL_CONTEXT);
+  status(await driver.fixtures.send(moderator, 'POST', `/v1/subjects/${id}:hide`, { reason: 'spam' }, key()), 200);
   const person = await driver.fixtures.person('ordinary-reactor');
   for (const target of [id, newId(0x4231)]) {
     const hidden = `/v1/subjects/${target}/reaction`;
@@ -98,8 +99,11 @@ test('content setup installs the reaction standing once across restarts', async 
     return { markers: markers.rows, grants: grants.rows };
   }
   const initial = await installed();
-  await setupContent(driver.fixtures.pool);
-  await setupContent(driver.fixtures.pool);
+  await db.admin.query(
+    "DELETE FROM core.receipt WHERE command_kind='access.standing-parent.install' AND transaction_id=$1",
+    [initial.markers[0]!.transaction_id],
+  );
+  await Promise.all(Array.from({ length: 4 }, () => setupContent(driver.fixtures.pool)));
   expect(await installed()).toEqual(initial);
 });
 

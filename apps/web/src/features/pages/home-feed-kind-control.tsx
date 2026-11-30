@@ -1,5 +1,6 @@
+import { HomeFilterDialog } from './home-feed-controls';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { DefinitionMeaning } from '../catalogue/definition-meaning';
@@ -20,10 +21,12 @@ export function HomeFeedKindControl({
   onSelect: (choice: HomeKindChoice | undefined) => void;
 }) {
   const id = useId();
+  const dialog = useContext(HomeFilterDialog);
   const options = { locale: locale as Locale };
   const values = snapshot.kinds?.values.map((kind) => homeKindChoice(kind, locale)) ?? [];
   const selected = snapshot.selected;
   const retained = selected && !values.some((kind) => kind.id === selected.id) ? [selected] : [];
+  const optionsPage = [...retained, ...values];
   const messages = {
     loading: m.home_kinds_loading,
     unavailable: m.home_kinds_unavailable,
@@ -48,7 +51,7 @@ export function HomeFeedKindControl({
           value={selected?.id ?? null}
           items={[
             { value: null, label: m.home_kind_all({}, options) },
-            ...[...retained, ...values].map((kind) => ({
+            ...optionsPage.map((kind) => ({
               value: kind.id,
               label: kind.text || m.home_kind_unnamed({}, options),
             })),
@@ -56,7 +59,7 @@ export function HomeFeedKindControl({
           onValueChange={(value) => {
             if (value === null) onSelect(undefined);
             else {
-              const choice = [...retained, ...values].find((kind) => kind.id === value);
+              const choice = optionsPage.find((kind) => kind.id === value);
               if (choice) onSelect(choice);
             }
           }}
@@ -68,10 +71,11 @@ export function HomeFeedKindControl({
           >
             <SharedSelect.SelectValue />
           </SharedSelect.SelectTrigger>
-          <SharedSelect.SelectContent>
+          {/* The popup owns option indexes. Keep the trigger mounted when the bounded page changes. */}
+          <SharedSelect.SelectContent key={JSON.stringify(optionsPage.map((item) => item.id))} portalContainer={dialog}>
             <SharedSelect.SelectGroup>
               <SharedSelect.SelectItem value={null}>{m.home_kind_all({}, options)}</SharedSelect.SelectItem>
-              {[...retained, ...values].map((kind) => (
+              {optionsPage.map((kind) => (
                 <SharedSelect.SelectItem key={kind.id} value={kind.id} lang={kind.lang}>
                   {kind.text || m.home_kind_unnamed({}, options)}
                 </SharedSelect.SelectItem>

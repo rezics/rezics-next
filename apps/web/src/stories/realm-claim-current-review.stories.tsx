@@ -56,8 +56,10 @@ function CurrentReview({
       realmPresentation: context
         ? {
             state: 'available',
-            name: long ? 'A community Realm '.repeat(55) : 'A community Realm',
-            description: long ? 'Admitted Realm context '.repeat(170) : 'Context admitted for this reviewer.',
+            name: long ? 'A community Realm '.repeat(55) : 'Midnight Film Club',
+            description: long
+              ? 'Admitted Realm context '.repeat(170)
+              : 'A community that meets each month to discuss a film after the credits roll.',
           }
         : { state: 'unavailable' },
     };
@@ -114,7 +116,8 @@ async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement })
   const article = canvasElement.querySelector('article[aria-busy]')!;
   await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
 }
-export const Ordinary: Story = { play: keyboardReview };
+export const Ordinary: Story = {};
+export const KeyboardReview: Story = { play: keyboardReview };
 
 export const TenRequests: Story = { args: { count: 10 } };
 export const TwentyRequests: Story = { args: { count: 20 } };

@@ -1,8 +1,10 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { isView } from '@rezics/composition';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ZoneSubjectRoute } from '../../zones/zone-shell';
-import { readZoneSubjectRoute, zoneSubjectHead } from '../../zones/zone-subject-route-data';
+import { readZoneSubjectRoute } from '../../zones/zone-subject-route-data';
 
 export const Route = createFileRoute('/zones/$id_/subjects/$subjectId_/$view')({
   staticData: { sessionReread: true },
@@ -16,7 +18,8 @@ export const Route = createFileRoute('/zones/$id_/subjects/$subjectId_/$view')({
       view: params.view,
     });
   },
-  head: ({ loaderData }) => zoneSubjectHead(loaderData, loaderData?.view),
+  head: async ({ loaderData }) =>
+    (await import('../../zones/zone-subject-route-data')).zoneSubjectHead(loaderData, loaderData?.view),
   component: ZoneSubjectViewRoute,
 });
 

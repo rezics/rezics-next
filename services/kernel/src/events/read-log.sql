@@ -1,10 +1,16 @@
 WITH input AS NOT MATERIALIZED (
-  SELECT :partition_no::integer AS partition_no, :consumer::text AS consumer, :envelopes::integer AS envelopes
-), checkpoint AS MATERIALIZED (
+  SELECT :partition_no::integer AS partition_no, :consumer::text AS consumer, :envelopes::integer AS envelopes,
+    :lock_checkpoint::boolean AS lock_checkpoint
+), locked AS MATERIALIZED (
   SELECT c.epoch, c.position
   FROM core.consumer_checkpoint AS c, input
-  WHERE c.partition_no = input.partition_no AND c.consumer = input.consumer
+  WHERE input.lock_checkpoint AND c.partition_no = input.partition_no AND c.consumer = input.consumer
   FOR UPDATE OF c SKIP LOCKED
+), checkpoint AS MATERIALIZED (
+  SELECT epoch, position FROM locked
+  UNION ALL
+  SELECT c.epoch, c.position FROM core.consumer_checkpoint AS c, input
+  WHERE NOT input.lock_checkpoint AND c.partition_no = input.partition_no AND c.consumer = input.consumer
 ), head AS (
   SELECT core.partition.epoch AS head_epoch, core.partition.position AS head_position
   FROM core.partition, input

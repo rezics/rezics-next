@@ -18,6 +18,7 @@ import {
   suggestionFailure,
   validSuggestionText,
 } from '../src/search/typeahead';
+import { readWithin } from '../src/kernel/read-deadline';
 import { requestLanguages } from '../src/kernel/languages';
 import { subjectHref } from '../src/subject/subject-href';
 import { viewerCredential } from '../src/session/request';
@@ -80,7 +81,7 @@ test('the visible shell Search consumes its typed native suggestion operation an
   expect(html).not.toMatch(/Trending|followers|permission|Ask|0 results/);
   // The phone's existing shell slot composes actions before the suggestions, with no second form.
   expect(html.indexOf('type="submit"')).toBeLessThan(html.indexOf('role="listbox"'));
-  expect(html).toContain('bg-popover');
+  expect(html).toContain('bg-background');
   state = reduceHeaderSearchState(state, { type: 'invalidate' });
   expect(present(state)).not.toContain('role="option"');
   current = { ...native, subjects: [], as_of: '2026-10-31T00:00:01.000Z' };
@@ -239,6 +240,20 @@ test('debouncing, retyping and closing fence stale responses even when a produce
   closed();
   await tick();
   expect(calls).toEqual(['old', 'current']);
+});
+
+test('a stalled suggestion read is aborted and classified as retryable unavailability', async () => {
+  let transport: AbortSignal | undefined;
+  const error = await readWithin(
+    (signal) => {
+      transport = signal;
+      return new Promise<never>(() => {});
+    },
+    undefined,
+    5,
+  ).catch((failure) => failure);
+  expect(transport?.aborted).toBe(true);
+  expect(suggestionErrorState(error)).toBe('unavailable');
 });
 
 test('keyboard wrapping and plain GET submission retain current conditions without an old cursor', () => {

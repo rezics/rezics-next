@@ -3,7 +3,7 @@ import { jsonParameter } from '../database/json.ts';
 import { profileDigest, platformRegistry, validateProfileFilters, type PresentationProfile } from '@rezics/composition';
 import { Pool } from 'pg';
 import { activeRelease } from '../semantic/definitions.ts';
-import { withReadTransaction } from '../semantic/read.ts';
+import { withReadStatement } from '../semantic/read.ts';
 import { ProfileInputError } from './profile-cache.ts';
 import { runCommand, type CommandAuthorization, type CommandTransaction } from '../command/command.ts';
 import type { AccessCheck, AccountActor } from '../request/access.ts';
@@ -11,7 +11,7 @@ import { ProfileCache, profileSnapshot } from './profile-cache.ts';
 import activate from './profiles-activate.sql';
 import pointer from './profiles-active.sql';
 import publish from './profiles-publish.sql';
-import read from './profiles-read.sql';
+import exists from './profiles-exists.sql';
 
 const GLOBAL_CONTEXT = '00000000-0000-8000-8000-000000000000';
 const resource = Object.freeze({ route: 0, id: GLOBAL_CONTEXT });
@@ -32,31 +32,44 @@ export async function readProfile(
   deadline?: number,
 ): Promise<PresentationProfile | null> {
   if (DIGEST.exec(digest)?.[0] !== digest) return null;
-  if (pool instanceof Pool) return withReadTransaction(pool, (client) => readProfile(client, digest), deadline);
-  const row = await read.run(pool, { route: resource.route, digest });
-  if (!row) return null;
-  return profiles().read(digest, row.body);
+  if (pool instanceof Pool) return withReadStatement(pool, (client) => readProfile(client, digest), deadline);
+  const cached = profiles().lookup();
+  const {
+    rows: [row],
+  } = await pool.query<{ fingerprint: string; body: unknown }>(
+    `SELECT body_fingerprint AS fingerprint,
+       CASE WHEN NOT ((digest || '/' || body_fingerprint) = ANY($3::text[])) THEN body END AS body
+     FROM presentation.profile WHERE route=$1 AND digest=$2`,
+    [resource.route, digest, cached.keys],
+  );
+  return row ? cached.resolve(digest, row.fingerprint, row.body) : null;
 }
 
 export async function activeProfile(
   pool: Pool,
   deadline?: number,
 ): Promise<{ digest: string; head: number; profile: PresentationProfile } | null> {
-  return withReadTransaction(
+  return withReadStatement(
     pool,
     async (client) => {
+      const cached = profiles().lookup();
       const {
         rows: [active],
-      } = await client.query<{ digest: string; head: number; present: boolean; body: unknown }>(
-        `SELECT a.digest, a.head, p.digest IS NOT NULL AS present, p.body
+      } = await client.query<{ digest: string; head: number; fingerprint: string | null; body: unknown }>(
+        `SELECT a.digest, a.head, p.body_fingerprint AS fingerprint,
+           CASE WHEN NOT ((p.digest || '/' || p.body_fingerprint) = ANY($2::text[])) THEN p.body END AS body
          FROM (SELECT route, digest, head FROM presentation.profile_activation
                WHERE route=$1 ORDER BY head DESC LIMIT 1) a
          LEFT JOIN presentation.profile p USING (route, digest)`,
-        [resource.route],
+        [resource.route, cached.keys],
       );
       if (!active) return null;
-      if (!active.present) throw new Error('Active presentation profile is missing');
-      return { digest: active.digest, head: active.head, profile: profiles().read(active.digest, active.body) };
+      if (!active.fingerprint) throw new Error('Active presentation profile is missing');
+      return {
+        digest: active.digest,
+        head: active.head,
+        profile: cached.resolve(active.digest, active.fingerprint, active.body),
+      };
     },
     deadline,
   );
@@ -143,7 +156,7 @@ export async function activateProfile(
     commandOptions(options, 'presentation.activate', 'presentation:activate'),
     async (tx, { transactionId }) => {
       // This runs after command authorization and receipt lookup, even for a malformed digest.
-      if (DIGEST.exec(digest)?.[0] !== digest || !(await read.run(tx, { route: resource.route, digest })))
+      if (DIGEST.exec(digest)?.[0] !== digest || !(await exists.run(tx, { route: resource.route, digest })))
         throw new ProfileNotFoundError();
       const rows = await activate.run(tx, {
         route: resource.route,

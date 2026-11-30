@@ -120,6 +120,26 @@ test('changed final facet disclosure withholds every sibling and its cursors', a
   expect(state.finalizations).toBe(1);
 });
 
+test('an unavailable facet on a first page avoids its siblings and releases no values', async () => {
+  const state = fixture('current');
+  const captures: string[] = [];
+  const provider = {
+    ...state.provider,
+    operations: {
+      ...state.provider.operations,
+      async captureFacet({ plan }: { plan: FacetNativePlan }) {
+        captures.push(plan.property);
+        return { status: 'unavailable' as const, reason: 'observation_lost' as const, cost };
+      },
+    },
+  };
+  await expect(readFacetDiscovery(ring, provider, state.input, [undefined, undefined])).rejects.toMatchObject({
+    code: 'index_not_ready',
+  });
+  expect(captures).toEqual(['schema:version']);
+  expect(state.queries).toHaveLength(0);
+});
+
 test('current final facet disclosure releases the complete sibling page after cursor construction', async () => {
   const state = fixture('current');
   const page = await readFacetDiscovery(ring, state.provider, state.input, [undefined, undefined]);

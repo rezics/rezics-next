@@ -48,11 +48,25 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
       accountId: owner.actor.accountId,
     };
     now = Date.parse(key.purgeAfter);
+    // Cleanup also probes empty custody and repair relations. Record their actual initial
+    // cardinalities before measuring, including those that the seed never writes.
+    await db.admin.query('ANALYZE');
 
     const report = await checkGrowth(db, {
       name: 'Collection due partition seek with a fixed selected deletion',
       scales: [1, 8, 64],
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
+      seededRelations: [
+        'library.collection',
+        'library.collection_member',
+        'access.account',
+        'access.resource_initialization',
+        'access.resource_role_grant',
+        'access.resource_grant',
+        'access.resource_denial',
+        'access.organization_member',
+        'access.membership_inverse',
+      ],
       grow: (database, scale, previous) =>
         seedCollectionGrowthPopulation(database, scale, previous, owner.actor.accountId, subjectId),
       operation: async () => {
@@ -69,6 +83,7 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
     expect(report.samples).toHaveLength(3);
 
     async function createExpired(count: number): Promise<CollectionDeletionKey> {
+      await f.refresh(owner);
       const created = await f.send(owner.bearer, 'POST', '/v1/collections', {
         title: `Selected cleanup ${count}`,
         visibility: 'private',
@@ -76,16 +91,7 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
       expect(created.status).toBe(201);
       const collection = (await created.json()).collection;
       const route = routeOf(collection.id)!;
-      const occurrences = Array.from({ length: count }, (_, index) => {
-        const memberId = newId(route);
-        return {
-          member_id: memberId,
-          subject_id: subjectId,
-          ordinal_key: index.toString(16).padStart(8, '0'),
-          transaction_id: memberId,
-          added_at: clock().toISOString(),
-        };
-      });
+      const memberIds = Array.from({ length: count }, () => newId(route));
       await f.pool.query(
         `WITH owner AS (
            UPDATE library.collection
@@ -93,17 +99,14 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
                source_generation=source_generation+$3::integer
            WHERE route=$1::integer AND collection_id=$2::uuid AND state='active'
            RETURNING route, collection_id
-         ), occurrences AS (
-           SELECT * FROM jsonb_to_recordset($4::jsonb) AS item(
-             member_id uuid, subject_id uuid, ordinal_key text, transaction_id uuid, added_at timestamptz
-           )
          )
          INSERT INTO library.collection_member
            (route, collection_id, member_id, subject_id, ordinal_key, transaction_id, added_at)
-         SELECT owner.route, owner.collection_id, occurrences.member_id, occurrences.subject_id,
-                occurrences.ordinal_key, occurrences.transaction_id, occurrences.added_at
-         FROM owner CROSS JOIN occurrences ORDER BY occurrences.ordinal_key`,
-        [route, collection.id, count, JSON.stringify(occurrences)],
+         SELECT owner.route, owner.collection_id, member.id, $5::uuid,
+                lpad(to_hex(member.ordinal - 1), 8, '0'), member.id, $6::timestamptz
+         FROM owner CROSS JOIN unnest($4::uuid[]) WITH ORDINALITY AS member(id, ordinal)
+         ORDER BY member.ordinal`,
+        [route, collection.id, count, memberIds, subjectId, clock().toISOString()],
       );
       const deleted = await f.send(
         owner.bearer,
@@ -142,14 +145,28 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
     }
 
     let activeKey!: CollectionDeletionKey;
+    async function fenceGenerations(key: CollectionDeletionKey) {
+      const result = await db.admin.query<{ generation: string }>(
+        `SELECT generation::text FROM library.native_source_fence
+         WHERE route=$1 AND ((kind='account' AND owner_id=$2) OR (kind='collection' AND owner_id=$3))
+         ORDER BY kind`,
+        [key.route, key.accountId, key.collectionId],
+      );
+      expect(result.rows).toHaveLength(2);
+      return result.rows.map((row) => BigInt(row.generation));
+    }
+    let beforeDelete: bigint[] = [];
     const perPage = await checkGrowth(db, {
       name: 'Collection retention page with independently growing selected children',
+      warmupSettlementOnly: true,
       scales: [1, 8, 64],
       repetitions: 1,
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
+      seededRelations: ['library.collection', 'library.collection_member'],
       grow: async () => {},
       prepare: async (_database, scale) => {
         activeKey = await createExpired(scale * 64);
+        beforeDelete = await fenceGenerations(activeKey);
       },
       warmup: async (_database, scale) => {
         const target = await createExpired(scale * 64);
@@ -162,34 +179,53 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
       },
       verify: async (_database, scale, _repetition, result) => {
         expect(result).toEqual({ status: 'progress', removed: 64 });
-        expect(await drain(activeKey)).toEqual({ pages: scale + 1, removed: scale * 64 + 1 });
+        expect(await fenceGenerations(activeKey)).toEqual(beforeDelete.map((generation) => generation + 64n));
+        // The measured call already purged one member page. The remaining work includes
+        // the private Collection's retained bookkeeping child and the head itself.
+        expect(await drain(activeKey)).toEqual({ pages: scale + 1, removed: (scale - 1) * 64 + 2 });
       },
     });
     expect(perPage.samples).toHaveLength(3);
 
-    const total = await checkGrowth(db, {
-      name: 'Collection retention total child progress is change-proportional',
-      scales: [1, 8, 64],
-      repetitions: 1,
-      bounds: { rows: 'linear', statements: 'linear', blocks: 'linear' },
-      grow: async () => {},
-      prepare: async (_database, scale) => {
-        activeKey = await createExpired(scale * 64);
-      },
-      warmup: async (_database, scale) => {
-        const target = await createExpired(scale * 64);
-        await drain(target);
-      },
-      operation: async (_database, scale) => {
-        const progress = await drain(activeKey);
-        expect(progress).toEqual({ pages: scale + 1, removed: scale * 64 + 1 });
-        return progress;
-      },
-      verify: async (_database, scale, _repetition, result) => {
-        expect(result).toEqual({ pages: scale + 1, removed: scale * 64 + 1 });
-      },
-    });
-    expect(total.samples).toHaveLength(3);
+    // Structure history keeps the latest 1,000 changes per Collection. Before that
+    // cap both populations grow. Beyond it only member count grows. Exercise the
+    // real transition and measure the linear work independently on each side.
+    for (const { history, memberCount } of [
+      { history: 'growing', memberCount: (scale: number) => 64 * scale - 32 },
+      { history: 'capped', memberCount: (scale: number) => 1024 + 192 * scale },
+    ]) {
+      const total = await checkGrowth(db, {
+        name: `Collection retention total child progress with ${history} structure history`,
+        captureMode: 'cost-folded',
+        warmupSettlementOnly: true,
+        scales: [1, 4, 16],
+        repetitions: 1,
+        bounds: { rows: 'linear', statements: 'linear', blocks: 'linear' },
+        seededRelations: ['library.collection', 'library.collection_member'],
+        grow: async () => {},
+        prepare: async (_database, scale) => {
+          activeKey = await createExpired(memberCount(scale));
+          const retained = await db.admin.query(
+            'SELECT count(*)::integer AS rows FROM library.collection_structure_history WHERE route=$1 AND collection_id=$2',
+            [activeKey.route, activeKey.collectionId],
+          );
+          expect(retained.rows[0].rows).toBe(Math.min(1000, memberCount(scale)));
+        },
+        warmup: async (_database, scale) => {
+          const target = await createExpired(memberCount(scale));
+          await drain(target);
+        },
+        operation: async (_database, scale) => {
+          const progress = await drain(activeKey);
+          expect(progress).toEqual({ pages: Math.ceil(memberCount(scale) / 64) + 2, removed: memberCount(scale) + 2 });
+          return progress;
+        },
+        verify: async (_database, scale, _repetition, result) => {
+          expect(result).toEqual({ pages: Math.ceil(memberCount(scale) / 64) + 2, removed: memberCount(scale) + 2 });
+        },
+      });
+      expect(total.samples).toHaveLength(3);
+    }
 
     let target = key;
     for (;;) {

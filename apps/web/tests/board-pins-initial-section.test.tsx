@@ -140,7 +140,7 @@ test('empty ordinary continuation with remaining next stays sparse and does not 
   expect(markup).not.toContain(m.board_threads_page_empty());
 });
 
-test('pin confirmation names the discussion and does not leak credentials', () => {
+test('closed moderation tools name the discussion and omit private command details', () => {
   setLocale('en', { reload: false });
   const html = renderToStaticMarkup(
     createElement(Fragment, null, [
@@ -156,7 +156,8 @@ test('pin confirmation names the discussion and does not leak credentials', () =
       }),
     ]),
   );
-  expect(html).toContain(m.board_pin_pin());
+  expect(html).toContain(m.board_card_moderation({ title: 'Readable discussion' }));
+  expect(html).not.toContain(m.board_pin_pin());
   expect(html).not.toContain('original-csrf');
   expect(html).not.toContain('moderator-subject');
   expect(html).not.toContain('01a17a3b-09b4-77bf-a24b-1234ebeab5c6');

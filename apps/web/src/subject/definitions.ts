@@ -2,6 +2,7 @@ import type { LibraryProfile, LibraryProfileReference, TypeDefinition } from '@r
 import type { FilterRelease } from '@rezics/filter';
 import { parseCoverRatio, type CoverRatio } from '@rezics/ui/cover';
 import { configuredKernelOrigin, requestLocale } from '../kernel/client.ts';
+import { developmentKernelTransport } from '#development-kernel-transport';
 import { relationDefinitions, type RelationDefinition } from './relations.ts';
 import type { KernelClient } from '@rezics/client';
 import { fetchGuideRelease, type GuideRelease } from '../features/catalogue/definition-guide';
@@ -58,9 +59,8 @@ const displayDefinitionCache = createDisplayDefinitionCache({
 });
 
 function kernelOrigin(): string {
-  const origin = configuredKernelOrigin();
+  const origin = configuredKernelOrigin() ?? developmentKernelTransport?.origin;
   if (origin) return origin;
-  if (import.meta.env.DEV) return 'http://kernel.local';
   throw new Error('KERNEL_ORIGIN is required to read definitions');
 }
 

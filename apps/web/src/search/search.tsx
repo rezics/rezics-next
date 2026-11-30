@@ -1,5 +1,9 @@
+import { RealmAuthorSearchEntry } from './realm-author-search';
+import { catalogueWorkScope, quickWorkTypes } from './work-filter-roles';
+import { WorkFilters } from './work-filters';
 import { SearchTextMeaning } from './search-text-meaning';
-import { QueryTextRecovery } from './query-text-recovery';
+import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
+import { HeaderSearchEditLink } from './header-search/edit-link';
 
 export {
   correctSearchInput,
@@ -35,7 +39,7 @@ import { getRequest } from '@tanstack/react-start/server';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
 
-import { SlidersHorizontalIcon, XIcon } from 'lucide-react';
+import { ChevronDown, SlidersHorizontalIcon, XIcon } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -45,14 +49,14 @@ import { getLocale, locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { kernelClient } from '../kernel/client.ts';
 import { requestLanguages } from '../kernel/languages.ts';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import { PageHeading } from '../shell/page-heading';
 import { localizedLabel } from './results.tsx';
 
-import { discoveryRequest, isBookCatalogueSearch, realmSearchRequest } from './search-request.ts';
+import { discoveryRequest, isBookCatalogueSearch, isBookCatalogueType, realmSearchRequest } from './search-request.ts';
 import { applicableRefinementProperties } from './refinement/model';
 import { Refinement } from './refinement/refinement';
-import { readRefinement } from './refinement/server';
+import { readSearchFacetOptions, useSearchFacetPage } from './refinement/search-page';
 import { createRangeDraftState, rangeFromDraft, updateRangeDraft, type RangeDraft } from './refinement/range-draft';
 import { readDiscoveryKinds, type DiscoveryKindsState } from './discovery';
 import {
@@ -87,7 +91,7 @@ import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
 
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
 
-import { useRegisterHeaderSearchFilters } from './header-search/filter-region';
+import { useHasShellSearch, useRegisterHeaderSearchFilters } from './header-search/filter-region';
 import { ConditionEditor, conditionEditorHasRawEdits, type ConditionEditorDraftState } from './condition-editor';
 import { searchQuantityUnitText } from './condition-quantity';
 import type { ConditionEntityContext } from './condition-entity';
@@ -95,11 +99,7 @@ import { SearchRealmDiscovery } from './realm-discovery';
 import { isRealmDiscoverySearch, type RealmDiscoveryReader } from './realm-discovery-loader';
 import { readScopedSearchReader } from './search-reader';
 import { RATING_POPULATION_FIELD } from './rating-population';
-import {
-  RESOURCE_LANGUAGE_PROPERTY,
-  RESOURCE_LANGUAGE_SELECTION_LIMIT,
-  withoutResourceLanguageSelection,
-} from './language-refinement';
+import { RESOURCE_LANGUAGE_PROPERTY, RESOURCE_LANGUAGE_SELECTION_LIMIT } from './language-refinement';
 import { searchRequiresCurrentReader, searchSessionLifetime } from './scoped-search-lifetime';
 import { sessionCsrfToken, useSession } from '../session/query';
 import { searchSessionOwner } from './search-session-owner';
@@ -143,6 +143,7 @@ function conditionEntityLookupContext(
   });
   return {
     ...base,
+    ...(state.languages ? { languages: state.languages } : {}),
     ...(scope ? { resourceScope: scope } : {}),
     available:
       typeof data.conditionMetadata.digest === 'string' &&
@@ -248,7 +249,7 @@ function languageDisplayName(tag: string, locale: string) {
   }
 }
 
-const linkClass = cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-7 justify-start p-0');
+const linkClass = cn(buttonVariants({ variant: 'link' }), 'justify-start px-0');
 type MessageOptions = { locale: (typeof locales)[number] };
 
 function messageOptions(locale: string): MessageOptions {
@@ -374,13 +375,24 @@ export function SearchPage({
   const currentData = useRef(data);
   currentData.current = data;
   const [invalidation, setInvalidation] = useState<{ owner: SearchPageData; state: SearchRecoveryState }>();
-  if (data) data = searchPageForRecovery(data, invalidation?.owner === data ? invalidation.state : data.recovery);
   const [hydrated, setHydrated] = useState(false);
   const [filterSurface, setFilterSurface] = useState<'desktop' | 'mobile' | undefined>();
   const router = useRouter({ warn: false });
   const typeControlId = useId();
   const applyDescriptionId = useId();
   const locale = localeProp ?? getLocale();
+  data = useSearchFacetPage(
+    data,
+    locale,
+    session,
+    readerOwner,
+    filtersOnly || initiallyOpen || filterSurface !== undefined || Object.keys(data?.selectedFacets ?? {}).length > 0,
+  );
+  if (data)
+    data = searchPageForRecovery(
+      data,
+      invalidation && invalidation.owner === sourceData ? invalidation.state : data.recovery,
+    );
   const filterCopy = filterApplicationCopy(locale);
   const personal = useDiscoveryPersonalResults({
     source: data?.discovery,
@@ -428,6 +440,7 @@ export function SearchPage({
       }
     : committedInput;
   const currentScope = committedState.resourceScope ?? parseSearchResourceScope(committedState.filter).scope;
+  const bookResults = !embedded && !currentScope && isBookCatalogueType(type ?? committedInput.type);
   const hrefFor = (state: SearchLoaderDeps) => {
     const fixed = fixedResourceScope
       ? {
@@ -438,6 +451,7 @@ export function SearchPage({
       : state;
     return hrefForState?.(fixed) ?? discoverySearchHref(locale, fixed);
   };
+  const currentSearchPath = hrefFor(committedState);
   const windowNavigation = useSearchWindow({
     cursor: committedState.cursor,
     href: (cursor) => hrefFor({ ...committedState, cursor }),
@@ -454,6 +468,7 @@ export function SearchPage({
   const latestStateKey = useRef(stateKey);
   latestStateKey.current = stateKey;
   const filterFocus = useFilterSurfaceFocus(stateKey);
+  const hasShellSearch = useHasShellSearch();
   const [rangeDraftState, setRangeDraftState] = useState(() => createRangeDraftState(stateKey));
   if (rangeDraftState.key !== stateKey) setRangeDraftState(createRangeDraftState(stateKey));
   const baseline: FilterDraftBaseline = {
@@ -602,7 +617,7 @@ export function SearchPage({
     const choice =
       discovery?.status === 'ready' ? discovery.page.kinds.values.find((entry) => entry.id === kind) : undefined;
     const kindLabel = choice ? localizedLabel(choice.labels, locale) : undefined;
-    const description = pickText(bundledRelease.types[kind]?.descriptions ?? {}, locale);
+    const description = pickText(bundledTypeDescriptions(kind) ?? {}, locale);
     add(
       `kind:${kind}`,
       `${m.home_kind_label({}, options)}: ${label(
@@ -617,7 +632,7 @@ export function SearchPage({
     );
   }
   for (const [property, values] of Object.entries(selectedFacets))
-    for (const value of values) {
+    for (const value of new Set(values)) {
       const page = data?.refinement?.initial;
       const valueLabels =
         property === RESOURCE_LANGUAGE_PROPERTY
@@ -749,14 +764,15 @@ export function SearchPage({
     media.addEventListener('change', resize);
     return () => media.removeEventListener('change', resize);
   }, [filterFocus, filterSurface]);
+  const hasFilterPanel = data !== undefined;
+  const facetsPending = hydrated && !!data?.refinement?.initialRequest && !data.refinement.initial;
   useEffect(() => {
-    if (initiallyOpen) openFilters();
-  }, [initiallyOpen, openFilters]);
+    if (initiallyOpen && hasFilterPanel) openFilters();
+  }, [initiallyOpen, hasFilterPanel, openFilters]);
   useEffect(() => {
     if (data?.problem?.errors?.some(({ pointer }) => pointer !== '/text')) openFilters();
   }, [data?.problem, openFilters]);
 
-  const hasFilterPanel = data !== undefined;
   const filterRegion = useMemo(
     () => ({ activeCount: activeFilterCount, open: openFilters }),
     [activeFilterCount, openFilters],
@@ -783,6 +799,7 @@ export function SearchPage({
       key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
       query={query}
       result={result}
+      signedIn={session !== null}
       locale={locale}
       type={type}
       selectedFacets={selectedFacets}
@@ -899,23 +916,31 @@ export function SearchPage({
     navigate(anchor.getAttribute('href')!);
   };
   const filterEntrance = (
-    <div className="min-w-0 space-y-4 rounded-xl border border-border/60 p-4" onClick={follow}>
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div
+      className={cn(
+        'min-w-0',
+        bookResults
+          ? 'flex flex-wrap items-center gap-2 border-b border-border/60 pb-3'
+          : 'space-y-4 rounded-xl border border-border/60 p-4',
+      )}
+      onClick={follow}
+    >
+      <div
+        className={
+          bookResults ? 'order-2 ms-auto' : 'flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'
+        }
+      >
         <div className="min-w-0 space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">{m.search_heading({}, options)}</p>
-          {query && (
+          {query && !bookResults && (
             <p className="text-base font-medium wrap-anywhere">
               <bdi>{query}</bdi>
             </p>
           )}
-          <p className="text-sm text-muted-foreground wrap-anywhere">
-            {m.access_resource({}, options)}:{' '}
-            {currentScope ? (
-              <bdi>{`${currentScope.kind} ${currentScope.id}`}</bdi>
-            ) : (
-              m.header_search_global({}, options)
-            )}
-          </p>
+          {currentScope && (
+            <p className="text-sm text-muted-foreground wrap-anywhere">
+              {m.access_resource({}, options)}: <bdi>{`${currentScope.kind} ${currentScope.id}`}</bdi>
+            </p>
+          )}
         </div>
         <Button
           id="search-filter-entry"
@@ -949,7 +974,7 @@ export function SearchPage({
         <ul
           aria-label={filterCopy.current}
           data-search-constraints
-          className="flex flex-wrap gap-2 border-t border-border/60 pt-3"
+          className={cn('flex flex-wrap gap-2', bookResults ? 'order-1' : 'border-t border-border/60 pt-3')}
         >
           {constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
             <li key={key} className="min-w-0 max-w-full">
@@ -971,7 +996,9 @@ export function SearchPage({
               >
                 <span lang={lang} className="min-w-0 text-start wrap-anywhere">
                   <span className="block">
-                    {m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)}
+                    {bookResults
+                      ? text
+                      : m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)}
                   </span>
                   {description && (
                     <span lang={descriptionLang} className="block pt-1 text-xs text-muted-foreground">
@@ -985,7 +1012,7 @@ export function SearchPage({
           ))}
         </ul>
       )}
-      {constraints.some(({ details }) => details !== undefined) && (
+      {!bookResults && constraints.some(({ details }) => details !== undefined) && (
         <details className="min-w-0 text-sm" data-search-constraint-details>
           <summary className="w-fit max-w-full cursor-pointer rounded-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {m.search_constraint_identity_details({}, options)}
@@ -1037,8 +1064,17 @@ export function SearchPage({
         : undefined;
   const typeApplicability = filterApplicability?.type ?? 'unknown';
   const statementApplicability = filterApplicability?.statement ?? 'unknown';
-  const typeRefinementAvailable = typeApplicability === 'all' || typeApplicability === 'partial';
-  const statementRefinementAvailable = statementApplicability === 'all' || statementApplicability === 'partial';
+  const releasedCatalogue =
+    !!data?.conditionMetadata &&
+    !draftScope.kind &&
+    (!draft.kinds?.length || draft.kinds.every((kind) => data.conditionMetadata!.types[kind]));
+  const workScope = catalogueWorkScope(draft.condition, draft.kinds);
+  const domainTypes = draft.type ? [draft.type] : workScope;
+  const typedCatalogue =
+    releasedCatalogue && !!domainTypes?.length && domainTypes.every((id) => data?.conditionMetadata?.types[id]);
+  const typeRefinementAvailable = typeApplicability === 'all' || typeApplicability === 'partial' || typedCatalogue;
+  const statementRefinementAvailable =
+    statementApplicability === 'all' || statementApplicability === 'partial' || typedCatalogue;
   const selectedTypeCondition = Boolean(type || selectedFacets.type?.length);
   const selectedStatementCondition =
     Object.keys(selectedFacets).some((property) => property !== 'type') ||
@@ -1081,25 +1117,28 @@ export function SearchPage({
       left.property === RESOURCE_LANGUAGE_PROPERTY ? -1 : right.property === RESOURCE_LANGUAGE_PROPERTY ? 1 : 0,
     );
 
+  const quickFiltersAvailable =
+    !!data?.conditionMetadata && !draftScope.kind && (releasedCatalogue || typeRefinementAvailable);
+  const visibleTypeSelection =
+    quickFiltersAvailable && draft.type === type && quickWorkTypes.some((id) => id === type) && !workScope?.length;
   const filterContents = (surface: 'desktop' | 'mobile') => (
     <div className="min-w-0 space-y-5 pt-4">
-      <p id={`${applyDescriptionId}-${surface}`} className="text-sm text-muted-foreground">
+      <p id={`${applyDescriptionId}-${surface}`} className="sr-only">
         {filterCopy.help}
       </p>
       <input type="hidden" name="q" value={query} />
+      {committedState.syntax && <input type="hidden" name="syntax" value={committedState.syntax} />}
       {data?.sort === 'rating' && <input type="hidden" name="sort" value="rating" />}
       {committedState.ratingPopulation && (
         <input type="hidden" name={RATING_POPULATION_FIELD} value={committedState.ratingPopulation} />
       )}
-      <div className="space-y-1 rounded-lg bg-muted/40 p-3 lg:hidden">
-        <p className="text-xs font-medium text-muted-foreground">{m.search_heading({}, options)}</p>
-        {query && (
-          <p className="font-medium wrap-anywhere">
-            <bdi>{query}</bdi>
-          </p>
-        )}
-      </div>
-      {constraints.length > 0 && (
+      {query && (
+        <p className="text-sm font-medium wrap-anywhere lg:hidden">
+          <span className="sr-only">{m.search_heading({}, options)} </span>
+          <bdi>{query}</bdi>
+        </p>
+      )}
+      {constraints.some(({ key }) => key !== 'type' || !visibleTypeSelection) && (
         <details className="min-w-0 rounded-lg border border-border/60 p-3 lg:hidden">
           <summary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {filterCopy.current} ({number.format(activeFilterCount)})
@@ -1113,321 +1152,355 @@ export function SearchPage({
           </ul>
         </details>
       )}
-      <section aria-label={m.access_resource({}, options)} className="min-w-0 space-y-4">
-        <input type="hidden" name="filter" value={editedState.filter ?? ''} />
-        {!fixedResourceScope && <AdvancedScope scope={draftScope} locale={locale} onChange={changeScope} />}
-        {fixedResourceScope && (
-          <p className="text-sm text-muted-foreground wrap-anywhere">
-            {m.access_resource({}, options)}: <bdi>{`${fixedResourceScope.kind} ${fixedResourceScope.id}`}</bdi>
-          </p>
-        )}
-        {scopeChanged && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {filterCopy.scope}
-          </p>
-        )}
-      </section>
-      {resourceLanguage?.applicability === 'not-applicable' && (type || resourceLanguage.selected.length > 0) && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.search_resource_language_not_applicable({}, options)}
-        </p>
-      )}
-      {resourceLanguage?.applicability === 'unknown' && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.search_resource_language_metadata_unavailable({}, options)}
-        </p>
-      )}
-      {partialRefinement && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.search_refinement_partial({}, options)}
-        </p>
-      )}
-      {ownerOnlyPopulation && !retainedUnavailableCondition && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.search_refinement_owner_only({}, options)}
-        </p>
-      )}
-      {retainedUnavailableCondition && (
-        <div role="status" className="space-y-2 text-sm text-muted-foreground">
-          <p>{m.search_refinement_not_applicable({}, options)}</p>
-          {data?.queryState && (
-            <a className={linkClass} href={hrefFor({ ...data.queryState, kinds: undefined, cursor: undefined })}>
-              {m.search_kind_navigation_all({}, options)}
-            </a>
-          )}
-        </div>
-      )}
-      {unavailableSemanticCondition && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.search_refinement_metadata_unavailable({}, options)}
-        </p>
-      )}
-      {resourceLanguage?.applicability !== 'applicable' &&
-        resourceLanguage?.applicability !== 'partial' &&
-        resourceLanguage?.actions.clear && (
-          <Button type="button" variant="outline" size="sm" onClick={clearResourceLanguage}>
-            {m.search_resource_language_clear({}, options)}
-          </Button>
-        )}
-      {(draft.languages ?? []).map((tag) => (
-        <input key={tag} type="hidden" name="language" value={tag} />
-      ))}
-      {(!kindDirectory || !data?.queryState) && (
-        <RetainedKindSelections
-          selected={draft.kinds ?? []}
-          loaded={[]}
-          known={[
-            ...(kindDirectory?.initial.values ?? []),
-            ...(kindDirectory?.initial.omitted ?? []),
-            ...(result?.kinds?.values ?? []),
-            ...(result?.kinds?.omitted ?? []),
-          ]}
+      {quickFiltersAvailable && data?.conditionMetadata && (
+        <WorkFilters
+          key={`${stateKey}:${revertVersion}`}
           locale={locale}
-          hydrated={hydrated}
-          onRemove={(kind) =>
-            setDraft((previous) => ({
-              ...previous,
-              kinds: previous.kinds?.filter((value) => value !== kind),
-            }))
+          metadata={data.conditionMetadata}
+          type={draft.type}
+          scopeTypes={workScope}
+          lookup={conditionEntityLookupContext(data, locale, session)}
+          facets={draftFacets}
+          labels={data.selectedFacetLabels}
+          onType={(type) => setDraft((previous) => ({ ...previous, type }))}
+          onPeople={(property, ids) =>
+            setDraft((previous) => {
+              const facets = { ...previous.facets };
+              if (ids.length) facets[property] = ids;
+              else delete facets[property];
+              return { ...previous, facets };
+            })
           }
         />
       )}
-      {(!data?.refinement ||
-        scopeChanged ||
-        Object.entries(draftFacets).some(
-          ([property]) => !filterRefinementProperties.some((entry) => entry.property === property),
-        )) &&
-        Object.entries(draftFacets).flatMap(([property, values]) =>
-          !data?.refinement || scopeChanged || !filterRefinementProperties.some((entry) => entry.property === property)
-            ? values.map((value) => (
-                <input key={`${property}:${value}`} type="hidden" name={`f.${property}`} value={value} />
-              ))
-            : [],
-        )}
-      {!typeRefinementAvailable && draft.type && <input type="hidden" name="type" value={draft.type} />}
-      {(kindDirectory || typeRefinementAvailable) && (
-        <section
-          aria-label={m.home_kind_label({}, options)}
-          className="min-w-0 space-y-4 border-t border-border/60 pt-5"
-        >
-          {kindDirectory && data?.queryState && (
-            <DiscoveryKinds
-              key={JSON.stringify([data.queryState, locale, session, readerOwner, kindDirectory])}
-              initial={kindDirectory.initial}
-              checkpoint={kindDirectory.checkpoint}
-              locale={locale}
+      {((!draftScope.kind && !draft.type && !workScope?.length && !embedded) ||
+        draftResourceScope?.kind === 'realm') && (
+        <RealmAuthorSearchEntry
+          locale={locale}
+          {...(draftResourceScope?.kind === 'realm' ? { realmId: draftResourceScope.id } : {})}
+        />
+      )}
+      <details
+        ref={advancedDetails}
+        open={issues.length > 0 || invalidScope || invalidRanges.length > 0 || undefined}
+        data-slot="advanced-search"
+        className="group/advanced min-w-0 border-t border-border"
+      >
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 py-2 font-medium focus-visible:outline-2 focus-visible:outline-ring">
+          <SlidersHorizontalIcon aria-hidden="true" className="size-4 text-muted-foreground" />{' '}
+          {m.search_work_advanced({}, options)}
+          <ChevronDown aria-hidden="true" className="ms-auto size-4 group-open/advanced:rotate-180" />
+        </summary>
+        <div className="min-w-0 space-y-5 pb-5">
+          <section aria-label={m.access_resource({}, options)} className="min-w-0 space-y-4">
+            <input type="hidden" name="filter" value={editedState.filter ?? ''} />
+            {!fixedResourceScope && <AdvancedScope scope={draftScope} locale={locale} onChange={changeScope} />}
+            {fixedResourceScope && (
+              <p className="text-sm text-muted-foreground wrap-anywhere">
+                {m.access_resource({}, options)}: <bdi>{`${fixedResourceScope.kind} ${fixedResourceScope.id}`}</bdi>
+              </p>
+            )}
+            {scopeChanged && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {filterCopy.scope}
+              </p>
+            )}
+          </section>
+          {resourceLanguage?.applicability === 'not-applicable' && (type || resourceLanguage.selected.length > 0) && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.search_resource_language_not_applicable({}, options)}
+            </p>
+          )}
+          {resourceLanguage?.applicability === 'unknown' && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.search_resource_language_metadata_unavailable({}, options)}
+            </p>
+          )}
+          {partialRefinement && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.search_refinement_partial({}, options)}
+            </p>
+          )}
+          {ownerOnlyPopulation && !retainedUnavailableCondition && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.search_refinement_owner_only({}, options)}
+            </p>
+          )}
+          {retainedUnavailableCondition && (
+            <div role="status" className="space-y-2 text-sm text-muted-foreground">
+              <p>{m.search_refinement_not_applicable({}, options)}</p>
+              {data?.queryState && (
+                <a className={linkClass} href={hrefFor({ ...data.queryState, kinds: undefined, cursor: undefined })}>
+                  {m.search_kind_navigation_all({}, options)}
+                </a>
+              )}
+            </div>
+          )}
+          {unavailableSemanticCondition && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.search_refinement_metadata_unavailable({}, options)}
+            </p>
+          )}
+          {resourceLanguage?.applicability !== 'applicable' &&
+            resourceLanguage?.applicability !== 'partial' &&
+            resourceLanguage?.actions.clear && (
+              <Button type="button" variant="outline" size="sm" onClick={clearResourceLanguage}>
+                {m.search_resource_language_clear({}, options)}
+              </Button>
+            )}
+          {(draft.languages ?? []).map((tag) => (
+            <input key={tag} type="hidden" name="language" value={tag} />
+          ))}
+          {(!kindDirectory || !data?.queryState) && (
+            <RetainedKindSelections
               selected={draft.kinds ?? []}
-              onSelectionChange={(kinds) => setDraft((previous) => ({ ...previous, kinds }))}
+              loaded={[]}
+              known={[
+                ...(kindDirectory?.initial.values ?? []),
+                ...(kindDirectory?.initial.omitted ?? []),
+                ...(result?.kinds?.values ?? []),
+                ...(result?.kinds?.omitted ?? []),
+              ]}
+              locale={locale}
               hydrated={hydrated}
-              onRefresh={onRetry ? () => void onRetry() : undefined}
-              onRefreshFocus={retryFocus.captureRetryFocus}
-              onRefusalFocus={(source) => retryFocus.captureRetryFocus(source, true)}
-              onRefusal={(state) => {
-                if (sourceData && currentData.current === sourceData) setInvalidation({ owner: sourceData, state });
-              }}
-              load={async (kindCursor, signal) => {
-                const response = await readKindsWithLocale({
-                  data: {
-                    ...data.queryState!,
-                    facetValues: selectedFacets,
-                    locale,
-                    kindCursor,
-                    ...(requiresCurrentReader && session ? { reader: session } : {}),
-                  },
-                  signal,
-                  ...(requiresCurrentReader ? { headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' } } : {}),
-                });
-                return response;
-              }}
+              onRemove={(kind) =>
+                setDraft((previous) => ({
+                  ...previous,
+                  kinds: previous.kinds?.filter((value) => value !== kind),
+                }))
+              }
             />
           )}
-          {typeRefinementAvailable && (
-            <Field>
-              <FieldLabel htmlFor={`${typeControlId}-${surface}`}>{m.search_subject_type({}, options)}</FieldLabel>
-              <p className="text-sm text-muted-foreground">{m.search_subject_type_help({}, options)}</p>
-              <Select
-                name="type"
-                value={draft.type || null}
-                onValueChange={(nextSelectValue) => {
-                  setDraft((previous) => ({ ...previous, type: nextSelectValue || undefined }));
-                }}
-              >
-                <SelectTrigger id={`${typeControlId}-${surface}`} className="w-full min-w-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value={null}>{m.search_all_subject_types({}, options)}</SelectItem>
-                    {draft.type && !data?.conditionMetadata?.types[draft.type] && (
-                      <SelectItem value={draft.type}>
-                        {label(data?.typeLabels, m.search_constraint_identity_kind_unavailable({}, options))}
-                      </SelectItem>
-                    )}
-                    {Object.entries(data?.conditionMetadata?.types ?? {}).map(([id, definition]) => (
-                      <SelectItem key={id} value={id}>
-                        {label(definition.labels, m.search_constraint_identity_kind_unavailable({}, options))}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
+          {(!data?.refinement ||
+            facetsPending ||
+            scopeChanged ||
+            Object.entries(draftFacets).some(
+              ([property]) => !filterRefinementProperties.some((entry) => entry.property === property),
+            )) &&
+            Object.entries(draftFacets).flatMap(([property, values]) =>
+              !data?.refinement ||
+              facetsPending ||
+              scopeChanged ||
+              !filterRefinementProperties.some((entry) => entry.property === property)
+                ? values.map((value, occurrence) => (
+                    <input key={JSON.stringify([property, occurrence])} type="hidden" name={`f.${property}`} value={value} />
+                  ))
+                : [],
+            )}
+          {!typeRefinementAvailable && draft.type && <input type="hidden" name="type" value={draft.type} />}
+          {(kindDirectory || typeRefinementAvailable) && (
+            <section
+              aria-label={m.home_kind_label({}, options)}
+              className="min-w-0 space-y-4 border-t border-border/60 pt-5"
+            >
+              {kindDirectory && data?.queryState && (
+                <DiscoveryKinds
+                  key={JSON.stringify([data.queryState, locale, session, readerOwner, kindDirectory])}
+                  initial={kindDirectory.initial}
+                  checkpoint={kindDirectory.checkpoint}
+                  locale={locale}
+                  selected={draft.kinds ?? []}
+                  onSelectionChange={(kinds) => setDraft((previous) => ({ ...previous, kinds }))}
+                  hydrated={hydrated}
+                  onRefresh={onRetry ? () => void onRetry() : undefined}
+                  onRefreshFocus={retryFocus.captureRetryFocus}
+                  onRefusalFocus={(source) => retryFocus.captureRetryFocus(source, true)}
+                  onRefusal={(state) => {
+                    if (sourceData && currentData.current === sourceData) setInvalidation({ owner: sourceData, state });
+                  }}
+                  load={async (kindCursor, signal) => {
+                    const response = await readKindsWithLocale({
+                      data: {
+                        ...data.queryState!,
+                        facetValues: selectedFacets,
+                        locale,
+                        kindCursor,
+                        ...(requiresCurrentReader && session ? { reader: session } : {}),
+                      },
+                      signal,
+                      ...(requiresCurrentReader ? { headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' } } : {}),
+                    });
+                    return response;
+                  }}
+                />
+              )}
+              {typeRefinementAvailable && (
+                <Field>
+                  <FieldLabel htmlFor={`${typeControlId}-${surface}`}>{m.search_subject_type({}, options)}</FieldLabel>
+                  <p className="text-sm text-muted-foreground">{m.search_subject_type_help({}, options)}</p>
+                  <Select
+                    name="type"
+                    value={draft.type || null}
+                    onValueChange={(nextSelectValue) => {
+                      setDraft((previous) => ({ ...previous, type: nextSelectValue || undefined }));
+                    }}
+                  >
+                    <SelectTrigger id={`${typeControlId}-${surface}`} className="w-full min-w-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value={null}>{m.search_all_subject_types({}, options)}</SelectItem>
+                        {draft.type && !data?.conditionMetadata?.types[draft.type] && (
+                          <SelectItem value={draft.type}>
+                            {label(data?.typeLabels, m.search_constraint_identity_kind_unavailable({}, options))}
+                          </SelectItem>
+                        )}
+                        {Object.entries(data?.conditionMetadata?.types ?? {})
+                          .filter(([id]) => !workScope || workScope.includes(id) || id === draft.type)
+                          .map(([id, definition]) => (
+                            <SelectItem key={id} value={id}>
+                              {label(definition.labels, m.search_constraint_identity_kind_unavailable({}, options))}
+                            </SelectItem>
+                          ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
+            </section>
           )}
-        </section>
-      )}
-      {data?.refinement && filterRefinementProperties.length > 0 && (
-        <section aria-label={m.refinement_property({}, options)} className="min-w-0 border-t border-border/60 pt-5">
-          <h2 className="mb-3 text-sm font-medium">{m.refinement_property({}, options)}</h2>
-          <Refinement
-            key={`${surface}-${data.refinement.key}`}
-            rangeDraftKey={stateKey}
-            rangeDraftState={rangeDraftState}
-            onRangeDraftChange={(property: string, draft: RangeDraft) =>
-              setRangeDraftState((previous) => updateRangeDraft(previous, stateKey, property, draft))
-            }
-            data={{
-              ...data.refinement,
-              key: JSON.stringify([data.refinement.key, scopeChanged]),
-              properties: scopeChanged
-                ? filterRefinementProperties.filter((entry) => entry.mode === 'range')
-                : filterRefinementProperties,
-            }}
-            showSummary={false}
-            deferNavigation
-            onConditionsChange={(next) => setDraft((previous) => ({ ...previous, facets: next.facetValues }))}
-            onNavigate={navigate}
-            hrefForConditions={() => hrefFor({ ...committedState, cursor: undefined })}
-            clearActions={
-              resourceLanguage?.actions.clear
-                ? { [RESOURCE_LANGUAGE_PROPERTY]: m.search_resource_language_clear({}, options) }
-                : {}
-            }
-            preserveSelectedWhenUnavailable={[RESOURCE_LANGUAGE_PROPERTY]}
-            selectedValueFallbacks={[RESOURCE_LANGUAGE_PROPERTY]}
-            selectionLimits={{ [RESOURCE_LANGUAGE_PROPERTY]: RESOURCE_LANGUAGE_SELECTION_LIMIT }}
-            conditions={{
-              ...(draft.type ? { type: draft.type } : {}),
-              facetValues: draftFacets,
-              ...(draft.kinds ? { kinds: draft.kinds } : {}),
-              ...(draft.languages ? { languages: draft.languages } : {}),
-              ...(data.queryState?.filter ? { filter: data.queryState.filter } : {}),
-              ...(data.queryState?.resourceScope ? { resourceScope: data.queryState.resourceScope } : {}),
-              ...(data.queryState?.ratingPopulation ? { ratingPopulation: data.queryState.ratingPopulation } : {}),
-              ranges: draftRanges,
-              ...(draft.condition ? { condition: draft.condition } : {}),
-            }}
-            query={query}
-            locale={locale}
-            load={async (facets, signal) => {
-              const response = await readRefinement({
-                data: {
-                  query,
-                  ...(committedState.syntax ? { syntax: committedState.syntax } : {}),
-                  locale,
-                  ...(requiresCurrentReader && session ? { reader: session } : {}),
-                  conditions: {
-                    ...(type ? { type } : {}),
-                    facetValues: withoutResourceLanguageSelection({
-                      ...committedState,
-                      facets: selectedFacets,
-                    }).facets,
-                    ...(data.queryState?.kinds ? { kinds: data.queryState.kinds } : {}),
-                    ...(data.queryState?.languages ? { languages: data.queryState.languages } : {}),
+          {data?.refinement && filterRefinementProperties.length > 0 && (
+            <section aria-label={m.refinement_property({}, options)} className="min-w-0 border-t border-border/60 pt-5">
+              <h2 className="mb-3 text-sm font-medium">{m.refinement_property({}, options)}</h2>
+              {!embedded && !requiresCurrentReader && data.refinement.initialRequest && !data.refinement.initial && (
+                <noscript>
+                  <a
+                    href={`${currentSearchPath}${currentSearchPath.includes('?') ? '&' : '?'}filters=open#search-filters`}
+                  >
+                    {m.refinement_load_values({}, options)}
+                  </a>
+                </noscript>
+              )}
+              {facetsPending ? (
+                <p role="status">{m.candidate_loading({}, options)}</p>
+              ) : (
+                <Refinement
+                  key={`${surface}-${data.refinement.key}`}
+                  rangeDraftKey={stateKey}
+                  rangeDraftState={rangeDraftState}
+                  onRangeDraftChange={(property: string, draft: RangeDraft) =>
+                    setRangeDraftState((previous) => updateRangeDraft(previous, stateKey, property, draft))
+                  }
+                  data={{
+                    ...data.refinement,
+                    key: JSON.stringify([data.refinement.key, scopeChanged]),
+                    properties: scopeChanged
+                      ? filterRefinementProperties.filter((entry) => entry.mode === 'range')
+                      : filterRefinementProperties,
+                  }}
+                  showSummary={false}
+                  deferNavigation
+                  onConditionsChange={(next) => setDraft((previous) => ({ ...previous, facets: next.facetValues }))}
+                  onNavigate={navigate}
+                  hrefForConditions={() => hrefFor({ ...committedState, cursor: undefined })}
+                  clearActions={
+                    resourceLanguage?.actions.clear
+                      ? { [RESOURCE_LANGUAGE_PROPERTY]: m.search_resource_language_clear({}, options) }
+                      : {}
+                  }
+                  preserveSelectedWhenUnavailable={[RESOURCE_LANGUAGE_PROPERTY]}
+                  selectedValueFallbacks={[RESOURCE_LANGUAGE_PROPERTY]}
+                  selectionLimits={{ [RESOURCE_LANGUAGE_PROPERTY]: RESOURCE_LANGUAGE_SELECTION_LIMIT }}
+                  conditions={{
+                    ...(draft.type ? { type: draft.type } : {}),
+                    facetValues: draftFacets,
+                    ...(draft.kinds ? { kinds: draft.kinds } : {}),
+                    ...(draft.languages ? { languages: draft.languages } : {}),
                     ...(data.queryState?.filter ? { filter: data.queryState.filter } : {}),
                     ...(data.queryState?.resourceScope ? { resourceScope: data.queryState.resourceScope } : {}),
                     ...(data.queryState?.ratingPopulation
                       ? { ratingPopulation: data.queryState.ratingPopulation }
                       : {}),
-                    ...(data.ranges ? { ranges: data.ranges } : {}),
-                    ...(data.condition ? { condition: data.condition } : {}),
-                  },
-                  facets,
-                },
-                signal,
-                ...(requiresCurrentReader ? { headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' } } : {}),
-              });
-              const state = facetSearchInvalidation(response, requiresCurrentReader ? 'personal' : 'public-anonymous');
-              if (!signal.aborted && sourceData && currentData.current === sourceData && state)
-                setInvalidation({ owner: sourceData, state });
-              return response;
-            }}
-            {...(data.sort === 'rating' ? { sort: 'rating' as const } : {})}
-          />
-        </section>
-      )}
-      {statementRefinementAvailable ? (
-        <details
-          ref={advancedDetails}
-          open={
-            surface === 'desktop' ||
-            Boolean(draft.condition) ||
-            Boolean(draft.languages?.length) ||
-            issues.length > 0 ||
-            !data?.conditionMetadata
-          }
-          className="min-w-0 border-t border-border/60 pt-5"
-        >
-          <summary className="cursor-pointer content-center rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {m.condition_heading({}, options)}
-          </summary>
-          <div className="pt-3">
-            <ConditionEditor
-              key={`${stateKey}-${revertVersion}`}
-              draftState={conditionDraftState}
-              onDraftInput={() => setDraft((previous) => ({ ...previous }))}
-              requestIdentity={JSON.stringify([stateKey, session])}
-              value={draft.condition}
-              onChange={(condition) => setDraft((previous) => ({ ...previous, condition }))}
-              metadata={data?.conditionMetadata}
-              conceptLookup={conceptLookup}
-              preventImplicitSubmit={composition.preventImplicitSubmit}
-              locale={locale}
-              entityLookup={conditionEntityLookupContext(data, locale, session)}
-              issues={issues}
-              values={Object.fromEntries(
-                data?.refinement?.initial?.status === 'ready'
-                  ? data.refinement.initial.page.facets.map(({ property, values }) => [property, values])
-                  : [],
+                    ranges: draftRanges,
+                    ...(draft.condition ? { condition: draft.condition } : {}),
+                  }}
+                  query={query}
+                  locale={locale}
+                  load={async (facets, signal) => {
+                    const response = await readSearchFacetOptions(committedState, locale, session, facets, signal);
+                    const state = facetSearchInvalidation(
+                      response,
+                      requiresCurrentReader ? 'personal' : 'public-anonymous',
+                    );
+                    if (!signal.aborted && sourceData && currentData.current === sourceData && state)
+                      setInvalidation({ owner: sourceData, state });
+                    return response;
+                  }}
+                  {...(data.sort === 'rating' ? { sort: 'rating' as const } : {})}
+                />
               )}
-              languages={draft.languages}
-              onLanguages={(languages) => setDraft((previous) => ({ ...previous, languages }))}
-              showApply={false}
-              framed={false}
-              showHeading={false}
-            />
-          </div>
-        </details>
-      ) : draft.condition ? (
-        <input type="hidden" name="condition" value={JSON.stringify(draft.condition)} />
-      ) : null}
-      {!data?.conditionMetadata && (
-        <a className={linkClass} href={hrefFor(committedState)}>
-          {m.search_facet_retry({}, options)}
-        </a>
-      )}
-      {data?.queryState?.filter && <p className="text-sm text-muted-foreground">{m.condition_retained({}, options)}</p>}
-      {Object.entries(draftRanges).map(([property, range]) => (
-        <input key={property} type="hidden" name={`r.${property}`} value={JSON.stringify(range)} />
-      ))}
-      {draft.attempted && invalidRanges.length > 0 && (
-        <div role="alert" tabIndex={-1} data-search-range-error className="text-sm text-destructive">
-          <p>{m.refinement_invalid_range({}, options)}</p>
-          <ul>
-            {invalidRanges.map((property) => (
-              <li key={property}>
-                {label(data?.conditionMetadata?.properties[property]?.labels, property)}{' '}
-                <code className="break-all">{property}</code>
-              </li>
-            ))}
-          </ul>
+            </section>
+          )}
+          {statementRefinementAvailable ? (
+            <section className="min-w-0 border-t border-border/60 pt-4">
+              <h3 className="mb-3 font-medium">{m.condition_heading({}, options)}</h3>
+              <ConditionEditor
+                key={`${stateKey}-${revertVersion}`}
+                draftState={conditionDraftState}
+                onDraftInput={() => setDraft((previous) => ({ ...previous }))}
+                requestIdentity={JSON.stringify([stateKey, session])}
+                value={draft.condition}
+                onChange={(condition) => setDraft((previous) => ({ ...previous, condition }))}
+                metadata={data?.conditionMetadata}
+                domainTypes={domainTypes}
+                conceptLookup={conceptLookup}
+                preventImplicitSubmit={composition.preventImplicitSubmit}
+                locale={locale}
+                entityLookup={conditionEntityLookupContext(data, locale, session)}
+                issues={issues}
+                values={Object.fromEntries(
+                  data?.refinement?.initial?.status === 'ready'
+                    ? data.refinement.initial.page.facets.map(({ property, values }) => [property, values])
+                    : [],
+                )}
+                languages={draft.languages}
+                onLanguages={(languages) => setDraft((previous) => ({ ...previous, languages }))}
+                showApply={false}
+                framed={false}
+                showHeading={false}
+              />
+            </section>
+          ) : draft.condition ? (
+            <input type="hidden" name="condition" value={JSON.stringify(draft.condition)} />
+          ) : null}
+          {!data?.conditionMetadata && (
+            <a className={linkClass} href={hrefFor(committedState)}>
+              {m.search_facet_retry({}, options)}
+            </a>
+          )}
+          {data?.queryState?.filter && (
+            <p className="text-sm text-muted-foreground">{m.condition_retained({}, options)}</p>
+          )}
+          {Object.entries(draftRanges).map(([property, range]) => (
+            <input key={property} type="hidden" name={`r.${property}`} value={JSON.stringify(range)} />
+          ))}
+          {draft.attempted && invalidRanges.length > 0 && (
+            <div role="alert" tabIndex={-1} data-search-range-error className="text-sm text-destructive">
+              <p>{m.refinement_invalid_range({}, options)}</p>
+              <ul>
+                {invalidRanges.map((property) => (
+                  <li key={property}>
+                    {label(data?.conditionMetadata?.properties[property]?.labels, property)}{' '}
+                    <code className="break-all">{property}</code>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
-      )}
+      </details>
       <div
         role="group"
         aria-label={filterCopy.apply}
-        className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background/95 px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:px-0"
+        className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background/95 px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:border-t-0 lg:px-0 lg:py-0"
       >
-        <Button type="submit" aria-describedby={`${applyDescriptionId}-${surface}`}>
+        <Button
+          type="submit"
+          size="lg"
+          className="h-auto min-h-10 max-w-full py-2 whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+          aria-describedby={`${applyDescriptionId}-${surface}`}
+        >
           {filterCopy.apply}
         </Button>
         {(editing || draft.attempted) && (
@@ -1458,7 +1531,7 @@ export function SearchPage({
           role="region"
           aria-label={m.search_filters({}, options)}
           tabIndex={-1}
-          className="min-w-0 rounded-xl border border-border/60 p-4"
+          className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] border-y border-border py-5 focus-visible:outline-offset-4"
           onKeyDown={(event) => {
             if (event.defaultPrevented || composition.isComposing(event)) return;
             if (event.key === 'Escape') {
@@ -1469,7 +1542,7 @@ export function SearchPage({
           onClick={follow}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium">{m.search_filters({}, options)}</h2>
+            <h2 className="text-xl font-semibold tracking-tight">{m.search_filters({}, options)}</h2>
             <Button type="button" variant="ghost" hidden={!hydrated} onClick={closeFilters}>
               {m.search_close_filters({}, options)}
             </Button>
@@ -1527,19 +1600,40 @@ export function SearchPage({
   const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
   const content =
     textError && textError.query === query && committedState.query === query ? (
-      <QueryTextRecovery
-        key={JSON.stringify([stateKey, locale, session])}
-        value={query}
-        syntax={committedState.syntax}
-        diagnostic={textError.diagnostic}
-        locale={locale}
-        retryAt={data?.recovery && 'retryAt' in data.recovery ? data.recovery.retryAt : undefined}
-        onApply={(value) => {
-          void router?.navigate({
-            href: hrefFor({ ...committedState, query: value, cursor: undefined }),
-          });
-        }}
-      />
+      hasShellSearch ? (
+        <section className="space-y-3 border-y py-4" role="alert">
+          <p>
+            {queryTextDiagnosis(textError.diagnostic, options)}{' '}
+            {m.search_text_position({ position: textError.diagnostic.codePointStart + 1 }, options)}
+          </p>
+          <HeaderSearchEditLink
+            query={query}
+            selection={textError.diagnostic}
+            apply={(value, syntax) => {
+              if (isCurrent())
+                void router?.navigate({
+                  href: hrefFor({ ...committedState, query: value, syntax, cursor: undefined }),
+                });
+            }}
+          >
+            {m.search_empty_edit_phrase({}, options)}
+          </HeaderSearchEditLink>
+        </section>
+      ) : (
+        <QueryTextRecovery
+          key={JSON.stringify([stateKey, locale, session])}
+          value={query}
+          syntax={committedState.syntax}
+          diagnostic={textError.diagnostic}
+          locale={locale}
+          retryAt={data?.recovery && 'retryAt' in data.recovery ? data.recovery.retryAt : undefined}
+          onApply={(value) => {
+            void router?.navigate({
+              href: hrefFor({ ...committedState, query: value, cursor: undefined }),
+            });
+          }}
+        />
+      )
     ) : browsing ? (
       <SearchRealmDiscovery
         key={JSON.stringify([locale, stateKey, realmDiscovery])}
@@ -1552,18 +1646,13 @@ export function SearchPage({
     );
 
   return (
-    <section className="mx-auto max-w-7xl space-y-6">
+    <section className={cn('mx-auto', bookResults && !desktopOpen ? 'max-w-4xl space-y-4' : 'max-w-7xl space-y-6')}>
       {heading ?? <PageHeading>{m.search_heading({}, options)}</PageHeading>}
       {committedState.syntax && <SearchTextMeaning query={committedState.query} locale={locale} />}
       {hasFilterPanel ? (
         <>
           {filterEntrance}
-          <div
-            className={cn(
-              'grid min-w-0 items-start gap-6',
-              desktopOpen && 'lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)]',
-            )}
-          >
+          <div className={cn('grid min-w-0 items-start gap-6', desktopOpen && 'lg:gap-y-8')}>
             {filterControls}
             <div className="min-w-0 space-y-4">
               {!embedded && data?.recovery?.status === 'ready' && data.queryState && (
@@ -1576,7 +1665,7 @@ export function SearchPage({
                       signal,
                       data: {
                         query: committedState.query,
-                        ...(committedState.syntax ? { syntax: committedState.syntax } : {}),
+                        syntax: committedState.syntax,
                         locale,
                         facetValues: committedState.facets,
                         type: committedState.type,

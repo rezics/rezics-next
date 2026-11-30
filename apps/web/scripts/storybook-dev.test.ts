@@ -55,10 +55,11 @@ test('interrupted Web preparation settles an ignored TERM and its descendant bef
 
 test('ordinary Web bounds V8 while retaining caller Node options and explicit heap limits', () => {
   expect(webServeEnvironment('app', { NODE_OPTIONS: '--enable-source-maps' }).NODE_OPTIONS).toBe(
-    '--enable-source-maps --max-old-space-size=2048',
+    '--enable-source-maps --max-old-space-size=4096',
   );
   for (const options of ['--max-old-space-size=768', '--max_old_space_size 768'])
     expect(webServeEnvironment('app', { NODE_OPTIONS: options }).NODE_OPTIONS).toBe(options);
+  expect(webServeEnvironment('app', { REZICS_ASPIRE_MANAGED: '1' }).NODE_OPTIONS).toBe('--max-old-space-size=8192');
   const bundledNative = { REZICS_TEST_RUNTIME: '1', NATIVE_WEB_BUNDLED_CLIENT: '1' };
   const bundledPlan = storybookLaunchPlan(['--app'], bundledNative, roots);
   expect(webServeEnvironment(bundledPlan.kind, bundledNative).NODE_OPTIONS).toBe('--max-old-space-size=2560');
@@ -181,7 +182,7 @@ test('Web prepares messages in disposable Bun processes while the live plugin va
   expect(source).toContain('await prepareLiveMessages(webRoot, startupEnv');
   expect(viteConfig).toContain('shouldUseStandaloneLocalizationGenerator()');
   expect(viteConfig).toContain("env.REZICS_TEST_RUNTIME === '1' && Boolean(env.REZICS_PARAGLIDE_COMPILER_MODULE)");
-  expect(viteConfig).toContain('paraglideVitePlugin(paraglide)');
+  expect(viteConfig).toContain('appMessagePlugin(appRoot, paraglide)');
   expect(viteConfig).toContain('traceWebVitePlugins(');
   expect(viteConfig).toContain("name: 'web-startup-evidence'");
   expect(viteConfig).not.toContain('withParaglideGenerateLock');

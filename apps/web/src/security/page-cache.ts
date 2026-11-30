@@ -69,8 +69,15 @@ export function recordPublicPageFailure(request: Request, status: number): void 
   dehydratedPageData.delete(request);
 }
 
-export function recordDehydratedPageData(request: Request, data: unknown): void {
-  if (isPublicCacheRender(request) && !publicPageFailures.has(request)) dehydratedPageData.set(request, data);
+export function recordDehydratedPageData(request: Request, capture: () => unknown): void {
+  if (
+    isPublicCacheRender(request) &&
+    !publicPageFailures.has(request) &&
+    !privatePageReads.has(request) &&
+    isPageCacheRequest(request)
+  ) {
+    dehydratedPageData.set(request, capture());
+  }
 }
 
 export function consumeDehydratedPageData(request: Request): unknown {

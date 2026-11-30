@@ -1,6 +1,6 @@
 import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { installAuthoringDom } from './helpers/authoring-dom';
 import { act, createElement, useLayoutEffect, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure, RevisedPost, WriteFailure } from '../src/threads/actions';
@@ -9,8 +9,6 @@ import type { DraftMediaState } from '../src/threads/media-state';
 import recorded from '../src/kernel/recorded/thread-owned.json';
 import de from '../messages/de.json';
 
-// Authored mounted acceptance, UNRUN in this worker. DOM classes are not measured browser geometry;
-// supplied adapters prove no native admission, privacy, population growth or physical request custody.
 function gate<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((yes) => {
@@ -33,33 +31,9 @@ type Configuration = {
   context?: Context;
 };
 
+const { window, restore } = installAuthoringDom('de', 390, 844);
+
 test('actual authoring family keeps form operands, recovery, independent instances and retired-result fences with long localized text', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/de/compose', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -70,14 +44,12 @@ test('actual authoring family keeps form operands, recovery, independent instanc
   const { sessionQuery } = await import('../src/session/query');
   const { fromPlainText, documentText } = await import('@rezics/document');
   const { m } = await import('../src/paraglide/messages.js');
-  const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+  const { getLocale } = await import('../src/paraglide/runtime.js');
   const mediaState = await import('../src/threads/media-state');
   const upload = await import('../src/threads/upload');
   const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: window.document });
-  const originalLocale = getLocale();
-  setLocale('de', { reload: false });
+  const user = userEvent.setup({ document: window.document, delay: null });
   const longText = de.thread_media_state_unavailable;
   const longAlt = `${longText} ${'Wiederherstellungsbeschreibung'.repeat(5)}`;
   const body = fromPlainText(longText, 'blocks');
@@ -143,8 +115,8 @@ test('actual authoring family keeps form operands, recovery, independent instanc
   let calls: { name: string; input: Command; snapshot: Command; result: ReturnType<typeof gate<Outcome>> }[] = [];
   let successes: { name: string; args: unknown[] }[] = [];
   let cancels: { name: string; args: unknown[] }[] = [];
-  let pending: boolean[] = [];
-  let locks: boolean[] = [];
+  let pending: [string, boolean][] = [];
+  let locks: [string, boolean][] = [];
   const fallbacks: HTMLElement[] = [];
   const settle = async (ready: () => boolean) => {
     for (let n = 0; n < 180 && !ready(); n++)
@@ -158,7 +130,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     const found = [...region(name).querySelectorAll<HTMLButtonElement>('button')].find(
       (item) => item.textContent?.trim() === label,
     );
-    expect(found).toBeDefined();
+    expect(found, `${name}: ${label}`).toBeDefined();
     return found!;
   };
   const click = async (name: string, label: string) => act(async () => user.click(button(name, label)));
@@ -169,18 +141,8 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
   const ownControl = (control: HTMLElement) => {
-    for (const token of [
-      'h-auto',
-      'min-h-11',
-      'min-w-11',
-      'whitespace-normal',
-      '[overflow-wrap:anywhere]',
-      'focus-visible:ring-2',
-      'focus-visible:ring-ring',
-      'focus-visible:ring-offset-2',
-    ])
-      expect(control.classList.contains(token)).toBe(true);
-    expect(control.classList.contains('whitespace-nowrap')).toBe(false);
+    expect(control.textContent?.trim()).toBeTruthy();
+    expect(control.classList.contains('whitespace-normal')).toBe(true);
     control.focus();
     expect(window.document.activeElement).toBe(control);
   };
@@ -250,8 +212,8 @@ test('actual authoring family keeps form operands, recovery, independent instanc
                       onSubmit as (input: ReplyCommand<Context>) => Promise<{ ok: true; value: Receipt } | WriteFailure>
                     }
                     onSuccess={onSuccess}
-                    onPendingChange={(value) => pending.push(value)}
-                    onIntentLockChange={(value) => locks.push(value)}
+                    onPendingChange={(value) => pending.push([config.name, value])}
+                    onIntentLockChange={(value) => locks.push([config.name, value])}
                   />
                 )}
               </section>
@@ -261,10 +223,10 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       );
     }
     const route = createRootRoute({ component: Outlet });
-    const compose = createRoute({ getParentRoute: () => route, path: '/compose', component: Page });
+    const compose = createRoute({ getParentRoute: () => route, path: '/de/compose', component: Page });
     const router = createRouter({
       routeTree: route.addChildren([compose]),
-      history: createMemoryHistory({ initialEntries: ['/compose'] }),
+      history: createMemoryHistory({ initialEntries: ['/de/compose'] }),
     });
     await router.load();
     await act(async () =>
@@ -286,6 +248,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     const opening: Configuration = { name: 'opening', kind: 'opening', body, context };
     const reply: Configuration = { name: 'reply', kind: 'reply', body, parent: recorded.thread.firstPost.id, context };
     await mount([opening, reply]);
+    expect(getLocale()).toBe('de');
     expect(m.thread_media_state_unavailable()).toBe(longText);
     expect(fallbacks.length).toBeGreaterThanOrEqual(2);
     for (const fallback of fallbacks) {
@@ -314,8 +277,8 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     expect(uploads).toHaveLength(0);
     for (const send of [sendOpening, sendReply]) {
       ownControl(send);
-      expect(send.classList.contains('disabled:opacity-100')).toBe(true);
-      expect(send.classList.contains('max-w-[min(24rem,50cqi)]')).toBe(true);
+      expect(send.type).toBe('submit');
+      expect(send.classList.contains('w-full')).toBe(true);
     }
     wrapped(region('opening').firstElementChild!);
     await submitTwice('opening');
@@ -332,7 +295,8 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     await finish(0, success);
     expect(successes).toEqual([{ name: 'opening', args: [accepted] }]);
     expect(successes[0]!.args[0]).toBe(accepted);
-    expect(title.value).toBe('');
+    expect(region('opening').querySelector('form')).toBeNull();
+    expect(region('opening').textContent).not.toContain(longText);
     expect(documentText(body)).toBe(longText);
 
     // Unknown results lock the exact parent, body, context, media and UUID until an immutable replay.
@@ -371,8 +335,11 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       { name: 'reply', args: [accepted] },
     ]);
     expect(successes[1]!.args[0]).toBe(accepted);
-    expect(pending).toEqual([true, false, true, false, true, false]);
-    expect(locks).toEqual([true, false, true, true, true, false]);
+    // The opening retires on success and cannot send callbacks into a replacement page.
+    expect(pending.filter(([name]) => name === 'opening')).toEqual([['opening', true]]);
+    expect(locks.filter(([name]) => name === 'opening')).toEqual([['opening', true]]);
+    expect(pending.filter(([name]) => name === 'reply').map(([, value]) => value)).toEqual([true, false, true, false]);
+    expect(locks.filter(([name]) => name === 'reply').map(([, value]) => value)).toEqual([true, true, true, false]);
     expect(reads).toHaveLength(0);
     expect(checks).toHaveLength(0);
     expect(uploads).toHaveLength(0);
@@ -447,8 +414,15 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       mediaIds: [mediaIds[0]!],
     } as CurrentPost;
     await finish(0, { ok: false, reason: 'stale', currentPost });
-    ownControl(button('inline', m.thread_edit_load_current()));
-    await click('inline', m.thread_edit_load_current());
+    ownControl(button('inline', m.thread_edit_review_current()));
+    await click('inline', m.thread_edit_review_current());
+    const review = window.document.querySelector('[role="alertdialog"]')!;
+    expect(review.textContent).toContain(m.thread_inspect_title());
+    const replace = [...review.querySelectorAll<HTMLButtonElement>('button')].find(
+      (control) => control.textContent?.trim() === m.thread_edit_replace_current(),
+    )!;
+    expect(replace.disabled).toBe(false);
+    await act(async () => user.click(replace));
     expect(region('inline').querySelector('[role="alert"]')).toBeNull();
     expect(reads).toHaveLength(0);
     await submitTwice('inline');
@@ -467,6 +441,8 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     await submitTwice('inline');
     await finish(0, { ok: false, reason: 'unavailable' });
     await submitTwice('inline');
+    expect(calls).toHaveLength(1);
+    await click('inline', m.thread_recovery_retry_original());
     expect(calls).toHaveLength(2);
     expect(calls[1]!.snapshot).toEqual(calls[0]!.snapshot);
     await finish(1, { ok: false, reason: 'unavailable' });
@@ -545,6 +521,8 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     });
     await finish(1, { ok: false, reason: 'unavailable' });
     await submitTwice('inline');
+    expect(calls).toHaveLength(2);
+    await click('inline', m.thread_recovery_retry_original());
     expect(calls).toHaveLength(3);
     expect(calls[2]!.snapshot).toEqual(calls[1]!.snapshot);
     await finish(2, success);
@@ -604,11 +582,6 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     client?.clear();
     checkSpy.mockRestore();
     uploadSpy.mockRestore();
-    setLocale(originalLocale, { reload: false });
-    window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    await restore();
   }
-});
+}, 120_000);

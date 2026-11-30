@@ -18,8 +18,8 @@ let access: Access;
 beforeAll(async () => {
   db = await openGrowthDatabase();
   db.pool.options.max = 1;
-  // reaction:set is a mounted standing action; without it the thread and post templates drop.
-  f = await standingFixture(['reaction:set'], undefined, (lifecycle) => {
+  // Mount the complete owner and standing action sets for the real thread and post templates.
+  f = await standingFixture(['reaction:set', 'post:sell'], undefined, (lifecycle) => {
     fixtureLifecycle = lifecycle;
   });
   await fixtureLifecycle!.run('reset standing fixture rows', () => f.reset());
@@ -163,6 +163,37 @@ test('initial role provenance records each exact inserted grant once', async () 
     expect(creator.grant_role).toBe('');
     expect(Number(creator.occurrence_count)).toBe(1);
     expect(creator.source_transaction).toBe(grant.transaction_id);
+  }
+});
+
+test('removing a role reads provenance for its own resource on a small catalogue', async () => {
+  const [entry] = await createAndReplay(1);
+  const { route, id } = entry!.resource;
+  await db.admin.query('ANALYZE access.resource_initialization');
+  const client = await db.admin.connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    const removed = await client.query(
+      "DELETE FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2 AND subject_kind='identity' RETURNING grant_role",
+      [route, id],
+    );
+    expect(removed.rowCount).toBe(1);
+    const former = await client.query(
+      `SELECT original_creator, resource_type, grant_role FROM access.resource_role_provenance
+       WHERE route=$1 AND resource_id=$2 AND side='former'`,
+      [route, id],
+    );
+    expect(former.rows).toEqual([
+      { original_creator: entry!.creator, resource_type: entry!.type, grant_role: removed.rows[0]!.grant_role },
+    ]);
+    const locks = await client.query(
+      `SELECT 1 FROM pg_locks WHERE pid=pg_backend_pid() AND mode='SIReadLock'
+       AND locktype='relation' AND relation='access.resource_initialization'::regclass`,
+    );
+    expect(locks.rows).toEqual([]);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
   }
 });
 

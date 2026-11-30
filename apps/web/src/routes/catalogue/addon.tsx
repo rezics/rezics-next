@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { AddonProfileSession } from '../../features/catalogue/addon-profile-session';
-import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
+import { classificationHandoffSearch } from '../../features/catalogue/contract/address';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 

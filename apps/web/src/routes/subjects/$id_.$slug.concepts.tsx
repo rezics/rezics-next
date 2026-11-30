@@ -1,3 +1,5 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { useLocation, createFileRoute, notFound } from '@tanstack/react-router';
 import { SourceConceptPublicSession } from '../../features/catalogue/source-concept-explorer/session';
 import { parseConceptPublicVisit } from '../../features/catalogue/source-concept-explorer/public-visit';

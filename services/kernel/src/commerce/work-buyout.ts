@@ -68,6 +68,10 @@ export function workBuyoutAcquisitionKey(scope: WorkBuyoutScope): string {
   return JSON.stringify(['work-buyout-v1', scope.workId, scope.programmeId]);
 }
 
+export function sameWorkBuyoutTerms(left: WorkBuyoutTerms, right: WorkBuyoutTerms): boolean {
+  return left.phase === right.phase && workBuyoutAcquisitionKey(left) === workBuyoutAcquisitionKey(right);
+}
+
 /** Bind native membership evidence to the exact chosen chapter body, never a historical catalogue association.
  * Callers still must check live entitlement, programme membership, native release eligibility and final disclosure.
  */
@@ -84,6 +88,9 @@ export function sameWorkBuyoutRelease(
     scope.programmeId === expected.programmeId &&
     scope.programmeId === observed.programmeId &&
     fields.every((key) => nativeId(expected[key]) && expected[key] === observed[key]) &&
+    routeOf(expected.catalogueId) === routeOf(expected.publicationRevisionId) &&
+    routeOf(expected.catalogueId) === routeOf(expected.occurrenceId) &&
+    routeOf(expected.targetPostId) === routeOf(expected.targetRevisionId) &&
     typeof expected.targetSha256 === 'string' &&
     sha256.test(expected.targetSha256) &&
     expected.targetSha256 === observed.targetSha256

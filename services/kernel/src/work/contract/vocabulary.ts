@@ -174,5 +174,5 @@ export type WorkEffect = Readonly<{
   delivery?: 'native';
   queue?: typeof MEDIA_QUEUE | 'governance';
   run?: (event: unknown) => Promise<void>;
-  admit?: (client: WorkQueryClient, event: unknown) => Promise<void>;
+  admit?: (client: WorkQueryClient, event: unknown) => Promise<void | 'completed'>;
 }>;

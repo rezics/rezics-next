@@ -38,15 +38,10 @@ export type ResolvedNavigationEntry = Readonly<
 >;
 const groups = { primary: 0, personal: 1, create: 2 } as const;
 
-export type NavigationPlacement = 'global-sidebar' | 'account-tools' | 'contextual';
-const shellEssentials = [
-  'shell.home',
-  'books.catalogue',
-  'catalogue.screen',
-  'catalogue.games',
-  'shell.search',
-  'shell.library',
-];
+export type NavigationPlacement = 'global-sidebar' | 'zone-shortcuts' | 'account-tools' | 'contextual';
+const shellEssentials = ['shell.home'];
+const zoneShortcuts = ['books.catalogue', 'catalogue.screen', 'catalogue.games'];
+const shellOwned = [...shellEssentials, ...zoneShortcuts, 'shell.search', 'shell.library', 'shell.inbox'];
 
 /** Placement is shell presentation, independent of native operation admission. */
 export function navigationForPlacement(
@@ -56,13 +51,12 @@ export function navigationForPlacement(
 ): readonly NavigationContribution[] {
   if (placement === 'contextual') return entries;
   if (placement === 'account-tools')
-    return entries.filter(
-      (entry) => entry.kind === 'navigation' && !shellEssentials.includes(entry.id) && entry.id !== 'shell.inbox',
-    );
+    return entries.filter((entry) => entry.kind === 'navigation' && !shellOwned.includes(entry.id));
   // TODO: receive user-customized sidebar placement here when its native contract exists.
+  const ids = placement === 'zone-shortcuts' ? zoneShortcuts : shellEssentials;
   return entries
-    .filter((entry) => shellEssentials.includes(entry.id) && (!entry.signedIn || session === 'signed-in'))
-    .toSorted((a, b) => shellEssentials.indexOf(a.id) - shellEssentials.indexOf(b.id));
+    .filter((entry) => ids.includes(entry.id) && (!entry.signedIn || session === 'signed-in'))
+    .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
 
 /** Copy static metadata into a snapshot; never register request or account state globally. */

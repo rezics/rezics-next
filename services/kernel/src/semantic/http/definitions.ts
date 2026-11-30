@@ -319,6 +319,13 @@ export function definitionRoutes(
         query: t.Object({
           query: t.Optional(t.String({ maxLength: 512 })),
           typeId: t.Optional(t.String({ maxLength: 4194304 })),
+          typeIds: t.Optional(
+            t.Array(t.String({ minLength: 1, maxLength: 4194304 }), {
+              minItems: 1,
+              maxItems: 20,
+              uniqueItems: true,
+            }),
+          ),
           locale: typeLocale,
           limit: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
           cursor: t.Optional(t.String({ maxLength: 4096 })),

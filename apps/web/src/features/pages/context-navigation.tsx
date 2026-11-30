@@ -2,7 +2,7 @@ import type { SelectedContext } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 
-const recoveryLinkClass = `${buttonVariants({ variant: 'outline' })} h-auto min-h-7 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]`;
+const recoveryLinkClass = `${buttonVariants({ variant: 'outline' })} max-w-full whitespace-normal text-left [overflow-wrap:anywhere]`;
 
 /** Keep subject navigation in its population and reset continuation when changing selection. */
 export function contextHref(href: string, realm?: string, options: { resetSelection?: boolean } = {}): string {

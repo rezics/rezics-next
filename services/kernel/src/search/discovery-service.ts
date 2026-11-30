@@ -1,6 +1,5 @@
-import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
-import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { FilterRelease } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
 import { snapshotReadActor } from '../request/access.ts';
@@ -25,7 +24,11 @@ import { currentDiscoveryCandidates, currentDiscoveryPrimaryCandidates } from '.
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { admitDiscoveryPage } from './discovery-http.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
-import { discoveryFilterApplicability, discoveryKindDirectory } from './discovery-registry.ts';
+import {
+  discoveryDirectoryDigest,
+  discoveryFilterApplicability,
+  discoveryKindDirectory,
+} from './discovery-registry.ts';
 import {
   admitDiscoveryRequest,
   discoveryCandidateScanBound,
@@ -178,6 +181,7 @@ type DiscoveryConfiguration = {
     physicalTarget: string,
     subject: IndexedSubject,
     query: TextNode,
+    incarnation: string,
   ) => Promise<RelationFacetMatch>;
   prepare?(job: PublicFilterConsumerJob): Promise<void>;
 };
@@ -407,19 +411,8 @@ function executeDiscoverySearch(
           });
     if (taggedWork?.execution === 'preparing') throw ready();
     const taggedScanBound = taggedWorkHitScanBound(taggedWork, admitted.limit);
-    const registryDigest = createHash('sha256')
-      .update(
-        canonicalize({
-          directory: kindDirectory.map(({ kind, metadata }) => ({
-            kind,
-            domains: registry.domains?.(kind) ??
-              registry.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
-            metadata,
-          })),
-          omitted: registry.omittedKinds ?? [],
-        })!,
-      )
-      .digest('hex');
+    let digestOfDirectory: string | undefined;
+    const registryDigest = () => (digestOfDirectory ??= discoveryDirectoryDigest(registry, kindDirectory));
     const binding = {
       operation: 'subjects.search.discovery-v1',
       principal,
@@ -457,7 +450,7 @@ function executeDiscoverySearch(
           terminalDirectory = { generation: token.generation, scope: token.after[4] };
         } else if (token.after.length === 4) kindPhysical = token.after[3];
         else throw invalid('/kindPage/cursor');
-        if (token.after[0] !== digest || token.after[1] !== registryDigest)
+        if (token.after[0] !== digest || token.after[1] !== registryDigest())
           throw new ProblemError('search_restart_required');
         kindAfter = token.after[2];
       }
@@ -465,7 +458,7 @@ function executeDiscoverySearch(
         const token = await decodeDiscoveryCursor(config.keys, binding, request.cursor, now);
         if (!token.ok)
           throw token.reason === 'expired' ? new ProblemError('search_restart_required') : invalid('/cursor');
-        if (token.state.release !== digest || token.state.registry !== registryDigest)
+        if (token.state.release !== digest || token.state.registry !== registryDigest())
           throw new ProblemError('search_restart_required');
         if (admitted.collectionDirectory) {
           // Directory pages recapture the identity frontier so newly eligible rows sort globally.
@@ -541,7 +534,7 @@ function executeDiscoverySearch(
       )
         throw new ProblemError('search_restart_required');
       if (!observationOpened && !terminal) {
-        const captured = await coverage.capture(nativePlan, 'pit');
+        const captured = await coverage.capture(nativePlan, 'pit', kindPhysical === undefined ? true : undefined);
         if (captured.status === 'preparing') {
           await prepare(captured.repair);
           throw ready();
@@ -552,9 +545,9 @@ function executeDiscoverySearch(
         repair = captured.repair;
       }
       if (admitted.text !== undefined && admitted.textField === undefined && config.currentTextMatches) {
-        const { physicalTarget } = terminal ?? queried.consumer;
+        const { physicalTarget, incarnation } = terminal ?? queried.consumer;
         const currentTextMatches = (subject: IndexedSubject, query: TextNode) =>
-          config.currentTextMatches!(physicalTarget, subject, query);
+          config.currentTextMatches!(physicalTarget, subject, query, incarnation);
         const text = {
           currentTextMatches,
           ...(config.currentTextProjection ? { currentTextProjection: config.currentTextProjection } : {}),
@@ -569,7 +562,7 @@ function executeDiscoverySearch(
       const seen = new Set<string>();
       const witnesses = new Map<string, number>();
       let finalCurrent: (() => Promise<boolean>) | undefined;
-      const currentRows = (candidates: readonly DiscoveryEngineHit[]) =>
+      const currentRows = (candidates: readonly DiscoveryEngineHit[], retainIntrinsic = false) =>
         currentDiscoveryCandidates(
           registry,
           candidates,
@@ -577,9 +570,14 @@ function executeDiscoverySearch(
           release,
           { ...currentContext, ...(matchEvidencePlan ? { matchEvidencePlan } : {}) },
           config.disclosure,
+          retainIntrinsic
+            ? (verify) => {
+                finalCurrent = verify;
+              }
+            : undefined,
         );
       const selectRows = async (candidates: readonly DiscoveryEngineHit[], observedExhausted: boolean) => {
-        const current = await currentRows(candidates);
+        const current = await currentRows(candidates, !!terminal);
         const selected = selectCurrentPredicatePage(candidates, current, {
           limit: admitted.limit - hits.length,
           exhausted: observedExhausted,
@@ -607,7 +605,7 @@ function executeDiscoverySearch(
           const scanBound = COLLECTION_DIRECTORY_SCAN_BOUND;
           let refillDirectory = refill;
           for (;;) {
-            const batch = await coverage.queryDiscovery(queried, refillDirectory);
+            const batch = await coverage.queryDiscovery(queried, refillDirectory, 'before-disclosure');
             if (batch.status !== 'queried') {
               retained = batch.status === 'preparing';
               if (retained && repair) await config.prepare?.(repair);
@@ -682,13 +680,13 @@ function executeDiscoverySearch(
           const { selected, current } = await selectRows(terminal.hits, true);
           if (selected.consumed !== terminal.hits.length || !selected.exhausted) throw ready();
           exhausted = true;
-          finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
+          finalCurrent ??= async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
         }
         let preparedTraversal = !terminal && queried.snapshot.kind === 'prepared';
         scan: while (!terminal) {
           const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
-            const batch = await coverage.queryDiscovery(queried, refill);
+            const batch = await coverage.queryDiscovery(queried, refill, 'before-disclosure');
             if (batch.status !== 'queried') {
               retained = batch.status === 'preparing';
               if (retained && repair) await config.prepare?.(repair);
@@ -834,14 +832,14 @@ function executeDiscoverySearch(
               registry,
               release,
             );
-            const captured = await countCoverage.capture(countPlan, 'pit');
+            const captured = await countCoverage.capture(countPlan, 'pit', true);
             if (captured.status === 'preparing') {
               await prepare(captured.repair);
               throw ready();
             }
             if (captured.status !== 'captured') throw ready();
             countQueried = captured.queried;
-            const countBatch = await countCoverage.queryDiscovery(countQueried);
+            const countBatch = await countCoverage.queryDiscovery(countQueried, undefined, 'before-disclosure');
             if (countBatch.status !== 'queried') {
               if (countBatch.status === 'preparing') {
                 await prepare(captured.repair);
@@ -921,12 +919,16 @@ function executeDiscoverySearch(
             kindExhausted = false;
             aggregateProof = false;
           } finally {
-            await countCoverage.dispose();
-            if (countQueried) {
-              try {
-                await config.consumer.closeObservation(countQueried, nativeContext);
-              } catch (error) {
-                if (!countFailed) throw error;
+            if (!countFailed && countQueried && countCoverage.closeExhausted) {
+              await countCoverage.closeExhausted();
+            } else {
+              await countCoverage.dispose();
+              if (countQueried) {
+                try {
+                  await config.consumer.closeObservation(countQueried, nativeContext);
+                } catch (error) {
+                  if (!countFailed) throw error;
+                }
               }
             }
           }
@@ -980,13 +982,13 @@ function executeDiscoverySearch(
                 admitted.collectionDirectory
                   ? {
                       release: digest,
-                      registry: registryDigest,
+                      registry: registryDigest(),
                       queried,
                       after: directoryNextAfter!,
                     }
                   : {
                       release: digest,
-                      registry: registryDigest,
+                      registry: registryDigest(),
                       queried,
                       after: [],
                       retained: { execution: execution!.execution, consumed },
@@ -1004,14 +1006,14 @@ function executeDiscoverySearch(
                     generation: terminal?.generation ?? 1,
                     after: [
                       digest,
-                      registryDigest,
+                      registryDigest(),
                       selected.at(-1)!.kind,
                       ...(terminal ? ['terminal-mixed-v1', terminal.directory] : [canonicalize(queried.consumer)!]),
                     ],
                   },
                   now,
                 );
-          admitDiscoveryPage(projected);
+          if (!exhausted || remaining.length > selected.length) admitDiscoveryPage(projected);
           await retain(projected, {
             primary: (keys) =>
               currentDiscoveryPrimaryCandidates(registry, keys, admitted.filter, release, currentContext),
@@ -1040,13 +1042,17 @@ function executeDiscoverySearch(
         failed = true;
         throw error;
       } finally {
-        await coverage.dispose();
-        if (!retained && observationOpened) {
-          try {
-            await config.consumer.closeObservation(queried, nativeContext);
-          } catch (error) {
-            // Cleanup of a lost physical observation must not replace its restart/readiness error.
-            if (!failed) throw error;
+        if (!failed && !retained && observationOpened && coverage.closeExhausted) {
+          await coverage.closeExhausted();
+        } else {
+          await coverage.dispose();
+          if (!retained && observationOpened) {
+            try {
+              await config.consumer.closeObservation(queried, nativeContext);
+            } catch (error) {
+              // Preserve the original restart/readiness error when cleanup finds a lost observation.
+              if (!failed) throw error;
+            }
           }
         }
       }

@@ -1,10 +1,12 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import {
   HostedBookVisitView,
   hostedBookNavigationForRouter,
-  parseHostedBookSearch,
-  readHostedBookVisit,
 } from '../books/reader/route';
+import { parseHostedBookSearch } from '../books/reader/address';
+import { readHostedBookVisit } from '../books/reader/native-visit';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext } from 'react';
 import { getLocale } from '../paraglide/runtime.js';

@@ -6,6 +6,7 @@ import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { itemFacts } from './item.ts';
 import insertContext from './create-context.sql';
 import contextPublicExists from './context-public-exists.sql';
+import activeContextIds from './context-active-ids.sql';
 import contextPublicEvidence from './context-public-evidence.sql';
 import readContextStatement from './read-context.sql';
 import readGlobalContext from './context-read-global.sql';
@@ -242,6 +243,19 @@ export function contextLabels(id: string, input: unknown): Record<string, string
     if (fact.kind === 'label' && fact.language !== null) labels[fact.language] = fact.body as string;
   }
   return labels;
+}
+
+/** Current Context revisions for a bounded list of references on the caller's native snapshot. */
+export async function readActiveContextRevisions(client: ContextQueryClient, ids: readonly string[]) {
+  if (ids.length > 100) throw new RangeError('Context reference reads accept at most 100 IDs');
+  const keys = [...new Set(ids)];
+  const routes = keys.map((id) => {
+    const route = routeOf(id);
+    if (route === null) throw new TypeError('Invalid Context reference');
+    return route;
+  });
+  const rows = keys.length ? await activeContextIds.run(client, { ids: keys, routes }) : [];
+  return new Map(rows.map(({ id, epoch, revision }) => [id, { epoch, revision }]));
 }
 
 export function publicContextEligibility(

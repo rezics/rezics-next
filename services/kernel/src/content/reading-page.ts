@@ -21,6 +21,7 @@ import {
   readBoard,
   contentSourceWitness,
   readCitationDisclosure,
+  readCitationQuestions,
   threadPostSelectionWitness,
 } from './reads.ts';
 import type { ContentReadDependencies, PostEntry, ThreadView, ViewerReactionKind } from './reads.ts';
@@ -399,8 +400,9 @@ function entryWitness(entry: PostEntry) {
     'visibility' in entry ? entry.visibility : null,
     'authorId' in entry ? entry.authorId : null,
     'boardId' in entry ? entry.boardId : null,
-    'voteCitation' in entry ? entry.voteCitation : null,
+    'voteCitation' in entry ? (entry.voteCitations ?? entry.voteCitation) : null,
     readCitationDisclosure(entry),
+    readCitationQuestions(entry),
     contentSourceWitness(entry),
   ];
 }

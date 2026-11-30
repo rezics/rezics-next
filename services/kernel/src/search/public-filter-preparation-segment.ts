@@ -123,7 +123,12 @@ export async function readPopulationTerminals(
 
 export async function readSegmentWindow(
   query: PreparedSegmentQuery,
-  key: PublicFilterPreparationSegmentKey,
+  key: Omit<PublicFilterPreparationSegmentKey, 'registration'> & {
+    observation: string;
+    queried: string;
+    token: string;
+    now: number;
+  },
   afterOutputOrdinal: number,
   size: number,
 ) {
@@ -135,7 +140,17 @@ export async function readSegmentWindow(
     raw_ordinal: number | null;
     output_ordinal: number | null;
     payload: PublicFilterPreparationSegmentEntry['payload'] | null;
-  }>(readSql, [key.partition, key.registration, key.build, key.generation.toString(), afterOutputOrdinal, size]);
+  }>(readSql, [
+    key.partition,
+    key.observation,
+    key.build,
+    key.generation.toString(),
+    afterOutputOrdinal,
+    size,
+    key.queried,
+    key.token,
+    key.now,
+  ]);
 }
 
 export async function readSegmentReplay(

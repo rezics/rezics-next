@@ -1,6 +1,11 @@
 import type { Pool } from 'pg';
 import { deadlineClient, within } from './access-port.ts';
-import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
+import {
+  discardConnection,
+  withBoundedCommandConnection,
+  withBoundedReadConnection,
+  withConnection,
+} from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { AccessClient } from '../request/access.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
@@ -91,19 +96,46 @@ type RepairPostRow = Readonly<{
 
 export const CONVERSATION_ACTIVITY_HOME_WINDOW = 128;
 
+function validateHomes(homes: readonly number[]) {
+  if (
+    homes.length > CONVERSATION_ACTIVITY_HOME_WINDOW ||
+    homes.some((home) => !Number.isInteger(home) || home < 0 || home >= PARTITIONS)
+  )
+    throw new RangeError('Invalid conversation activity home window');
+}
+
 /** Scheduler hint only. The page rechecks and locks the live owner before advancing any frontier. */
 export async function pendingConversationActivityHomes(
   pool: Pool,
   homes: readonly number[],
   deadline: number,
 ): Promise<number[]> {
-  if (
-    homes.length > CONVERSATION_ACTIVITY_HOME_WINDOW ||
-    homes.some((home) => !Number.isInteger(home) || home < 0 || home >= PARTITIONS)
-  )
-    throw new RangeError('Invalid conversation activity home window');
+  validateHomes(homes);
   if (!homes.length) return [];
   return withBoundedReadConnection(pool, deadline, (client) => readPendingHomes(client, homes));
+}
+
+export async function prepareConversationActivityHomes(
+  pool: Pool,
+  homes: readonly number[],
+  deadline: number,
+): Promise<number[]> {
+  validateHomes(homes);
+  if (!homes.length) return [];
+  return withBoundedCommandConnection(pool, deadline, async (client) => {
+    // Read the raw source and its cut in the same snapshot as an ordinary empty census.
+    // A concurrent repair owns its existing prefix. Board and opening work remain independently due.
+    await client.query(
+      `INSERT INTO content.conversation_activity_repair_frontier (partition_no, cut_epoch, cut_position, complete)
+       SELECT p.partition_no,p.epoch,p.position,true FROM core.partition p
+        WHERE p.partition_no=ANY($1::integer[]) AND p.write_state='active'
+          AND NOT EXISTS (SELECT 1 FROM content.conversation_activity_repair_frontier f WHERE f.partition_no=p.partition_no)
+          AND NOT EXISTS (SELECT 1 FROM content.thread t WHERE t.route BETWEEN p.partition_no*16 AND p.partition_no*16+15)
+        ORDER BY p.partition_no ON CONFLICT (partition_no) DO NOTHING`,
+      [homes],
+    );
+    return readPendingHomes(client, homes);
+  });
 }
 
 async function readPendingHomes(client: AccessClient, homes: readonly number[]): Promise<number[]> {

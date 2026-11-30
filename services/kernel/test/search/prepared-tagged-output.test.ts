@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
@@ -19,7 +18,7 @@ const REJECTED = 650;
 const PAGE = 20;
 
 test('segmented tagged preparation resumes past same-statement qualifier rejects and serving rechecks withdrawal', async () => {
-  const ids = Array.from({ length: RAW }, () => randomUUID()).sort();
+  const ids = Array.from({ length: RAW }, () => Bun.randomUUIDv7()).sort();
   const matches = new Set<string>(ids.slice(REJECTED));
   const uncertain = new Set<string>();
   const visibility = new Map<string, IndexedSubject['visibility']>(ids.map((id) => [id, 'visible']));

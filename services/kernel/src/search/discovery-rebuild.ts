@@ -95,6 +95,20 @@ async function discoveryProgress(options: DiscoveryRebuild, generation: number, 
         ).rows,
       );
     }
+    if (state === 'ready') {
+      const result = await db.query(
+        `SELECT r.id,r.xmin::text AS registering,b.xmin::text AS enrolling,o.xmin::text AS repairing
+           FROM search.public_filter_registration r
+           LEFT JOIN search.public_filter_coverage_home h
+             ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
+           LEFT JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,h.baseline_bootstrap)
+           LEFT JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,b.queried)
+           WHERE r.partition_no=0 AND r.physical_target=$1 AND r.state='active'
+           ORDER BY r.id LIMIT 8`,
+        [discoveryIndexName(options.prefix, generation)],
+      );
+      parts.push(result.rows);
+    }
     return JSON.stringify(parts);
   });
 }

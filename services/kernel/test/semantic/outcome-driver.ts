@@ -92,22 +92,25 @@ const IDENTITY_OPERATION_POLL_MS = 100;
 
 /** Run the production worker entrypoint in its own process so it has its own DBOS host and outbox relay. */
 async function startManagedSemanticWorker(runtime: SemanticWorkerRuntime): Promise<ManagedSemanticWorker> {
-  const child = Bun.spawn([process.execPath, fileURLToPath(new URL('../../src/worker.ts', import.meta.url))], {
-    cwd: resolve(import.meta.dir, '../..'),
-    env: workerTestEnv({
-      ...process.env,
-      DATABASE_URL: runtime.databaseUrl,
-      KERNEL_ROUTE_KEY: runtime.routeKey,
-      KERNEL_SESSION_KEYS: runtime.sessionKeys,
-      KERNEL_EXECUTOR_ID: `semantic-outcome-${randomUUID()}`,
-      AUTH_ISSUER: runtime.authIssuer,
-      AUTH_AUDIENCE: runtime.authAudience,
-      AUTH_JWKS_URL: runtime.authJwksUrl,
-    }),
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
+  const child = Bun.spawn(
+    [process.execPath, '--no-env-file', fileURLToPath(new URL('../../src/worker.ts', import.meta.url))],
+    {
+      cwd: resolve(import.meta.dir, '../..'),
+      env: workerTestEnv({
+        ...process.env,
+        DATABASE_URL: runtime.databaseUrl,
+        KERNEL_ROUTE_KEY: runtime.routeKey,
+        KERNEL_SESSION_KEYS: runtime.sessionKeys,
+        KERNEL_EXECUTOR_ID: `semantic-outcome-${randomUUID()}`,
+        AUTH_ISSUER: runtime.authIssuer,
+        AUTH_AUDIENCE: runtime.authAudience,
+        AUTH_JWKS_URL: runtime.authJwksUrl,
+      }),
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  );
   let output = '';
   let errors = '';
   let ready = false;

@@ -71,8 +71,6 @@ async function mutate(
   if (!['thread', 'post', 'subject'].includes(input.targetKind)) throw new TypeError('Invalid reaction target kind');
   if (actor.kind !== 'account') throw new GrantDeniedError();
   const body = { targetKind: input.targetKind, targetId: input.targetId, kind };
-  if (body.targetKind === 'subject' && (kind === 'upvote' || kind === 'downvote'))
-    throw new TypeError('Invalid reaction kind');
   const home = route(actor.accountId);
   let targetId = body.targetId;
   if (body.targetKind === 'subject') {

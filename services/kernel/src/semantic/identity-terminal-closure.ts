@@ -239,6 +239,40 @@ async function holdSuccessor(pool: Pool, original: Source): Promise<Source | nul
     await native(pool, home(original.closure_immediate), async (tx) => {
       const successor = await source(tx, original.closure_immediate);
       if (
+        successor?.closure_state === 'legacy' &&
+        successor.present &&
+        successor.origin === 'creation' &&
+        successor.original === successor.terminal &&
+        successor.immediate === null &&
+        successor.owner_epoch === successor.actual_epoch &&
+        successor.revision === successor.captured
+      ) {
+        // A settled singleton has no closure enrollment. The committed redirect is new
+        // structural input for its successor. Capture it once under the successor's own
+        // locks so the ordinary export and registration can establish the first ticket.
+        const births = await currentNativeIdentityBirths(
+          tx,
+          home(successor.original),
+          [
+            {
+              route: successor.route,
+              original: successor.original,
+              source_revision: successor.revision,
+              present: true,
+            },
+          ],
+          'admission',
+        );
+        if (births.has(successor.original))
+          await tx.query(
+            `SELECT semantic.capture_identity_epoch_key($1,$2) FROM semantic.identity_epoch_group g
+             WHERE g.partition_no=$1::integer/16 AND g.terminal=$2 AND g.owner_epoch=$3
+               AND g.pending_job IS NULL AND g.closure_state='open' AND g.closure_claim IS NULL`,
+            [successor.route, successor.original, successor.actual_epoch],
+          );
+        return null;
+      }
+      if (
         !successor ||
         !successor.present ||
         successor.closure_state !== 'active' ||

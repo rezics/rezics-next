@@ -1,3 +1,4 @@
+import '#dev-route-styles/threads/post-reading.css';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';

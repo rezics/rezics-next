@@ -25,24 +25,28 @@ export function readingPagePublishedCitations(
   return {
     state: 'current',
     items: posts.map((post) => {
+      const questions = new Map(post.currentQuestions?.map((question) => [question.id, question]));
       const disclosure = post.disclosure;
-      const recorded = 'voteCitation' in post ? post.voteCitation : null;
-      const citation: ReadingPagePublishedCitation =
-        post.availability !== 'available' || disclosure === 'withheld'
-          ? { state: 'withheld' }
-          : !recorded || disclosure === 'absent'
-            ? { state: 'absent' }
-            : {
-                state: 'available',
-                questionId: recorded.questionId,
-                units: recorded.units,
-                voteRevision: recorded.revision,
-                metadata: { state: 'unavailable' },
-              };
+      const values = post.voteCitations ?? (post.voteCitation ? [post.voteCitation] : []);
+      const available =
+        post.availability === 'available' && disclosure === 'visible'
+          ? values.map((value) => ({
+              state: 'available' as const,
+              questionId: value.questionId,
+              units: value.units,
+              ...(questions.has(value.questionId) ? { currentQuestion: questions.get(value.questionId)! } : {}),
+              voteRevision: value.revision,
+              metadata: { state: 'unavailable' as const },
+            }))
+          : [];
+      const citation: ReadingPagePublishedCitation = available[0] ?? {
+        state: post.availability !== 'available' || disclosure === 'withheld' ? 'withheld' : 'absent',
+      };
       return {
         postId: post.id,
         sourceRevisionId: post.revisionId ?? null,
         citation,
+        ...(available.length > 1 ? { citations: available } : {}),
       };
     }),
   };

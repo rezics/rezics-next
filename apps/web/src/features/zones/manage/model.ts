@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import type { OwnerReadObservation } from '../editor/owner-lifetime';
-import { plainText, UI_LOCALES, type ZoneConfiguration, type ZoneLanguage } from '@rezics/composition';
+import type { ZoneConfiguration } from '@rezics/composition';
+import { PLAIN_TEXT, UI_LOCALES, type ZoneLanguage } from '@rezics/composition/display';
 
 export type OwnedZoneList = NonNullable<Awaited<ReturnType<KernelClient['zones']['get']>>['data']>;
 export type OwnedZone = OwnedZoneList['zones'][number];
@@ -25,7 +26,6 @@ export type CreateCommand = {
 };
 export const pageLimit = 20;
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const labelPattern = new RegExp(Reflect.get(plainText({ maxLength: 80 }), 'pattern'), 'u');
 
 export function listInput(value: Record<string, unknown>): ListInput {
   return {
@@ -53,7 +53,7 @@ export function invalidLabels(labels: ZoneConfiguration['labels'], primaryLangua
     ...UI_LOCALES.filter((locale) => {
       if (primaryLanguage !== undefined && locale !== primaryLanguage && !Object.hasOwn(labels, locale)) return false;
       const value = labels[locale];
-      return typeof value !== 'string' || !value.trim() || [...value].length > 80 || !labelPattern.test(value);
+      return typeof value !== 'string' || !value.trim() || [...value].length > 80 || !PLAIN_TEXT.test(value);
     }).map((locale) => `/configuration/labels/${locale}`),
   ];
 }

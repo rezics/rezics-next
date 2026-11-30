@@ -8,9 +8,20 @@ import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { recordPageReadCacheControl } from '../security/page-cache';
 
-/** Native Knowledge identifiers are lowercase UUID strings. */
-export const knowledgeIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const sha256Pattern = /^[0-9a-f]{64}$/;
+import {
+  knowledgeId,
+  knowledgeSha256Pattern,
+  parseKnowledgeExactCitation,
+  type KnowledgeExactCitation,
+} from './knowledge-id';
+export {
+  knowledgeId,
+  knowledgeIdPattern,
+  knowledgeRevisionQuery,
+  parseKnowledgeExactCitation,
+  type KnowledgeExactCitation,
+} from './knowledge-id';
+
 const base64Pattern = /^[A-Za-z0-9+/]+={0,2}$/;
 
 export type KnowledgeReadRequest = {
@@ -19,7 +30,6 @@ export type KnowledgeReadRequest = {
   locale: string;
   citation?: KnowledgeExactCitation;
 };
-export type KnowledgeExactCitation = Readonly<{ sha256: string; blockId?: string }>;
 
 export type KnowledgePublicDocument = {
   documentId: string;
@@ -64,19 +74,6 @@ function member(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
 
-/** Admit one native identifier at the route or query boundary. */
-export function knowledgeId(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const id = value.trim().toLowerCase();
-  return knowledgeIdPattern.test(id) ? id : null;
-}
-
-/** Live reads omit revisionId; an explicit exact address must carry one native identifier. */
-export function knowledgeRevisionQuery(value: unknown): string | null | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
-  return knowledgeId(value);
-}
-
 export function knowledgeLiveHref(locale: string, documentId: string): string {
   return `/${encodeURIComponent(locale)}/knowledge/documents/${encodeURIComponent(documentId)}`;
 }
@@ -110,12 +107,6 @@ export function sameKnowledgeRequest(left: KnowledgeReadRequest, right: Knowledg
     left.citation?.sha256 === right.citation?.sha256 &&
     left.citation?.blockId === right.citation?.blockId
   );
-}
-
-export function parseKnowledgeExactCitation(sha256: unknown, blockId: unknown): KnowledgeExactCitation | null {
-  if (typeof sha256 !== 'string' || !sha256Pattern.test(sha256)) return null;
-  if (blockId === undefined) return { sha256 };
-  return typeof blockId === 'string' && blockId.length > 0 && blockId.length <= 256 ? { sha256, blockId } : null;
 }
 
 export function parseKnowledgeReadRequest(input: unknown): KnowledgeReadRequest | null {
@@ -217,9 +208,9 @@ export function admitKnowledgePublicResponse(
     licence.length > 128 ||
     !published ||
     typeof sha256 !== 'string' ||
-    !sha256Pattern.test(sha256) ||
+    !knowledgeSha256Pattern.test(sha256) ||
     typeof sourceSha256 !== 'string' ||
-    !sha256Pattern.test(sourceSha256) ||
+    !knowledgeSha256Pattern.test(sourceSha256) ||
     !subjectIds ||
     (authorId !== null && !knowledgeId(authorId)) ||
     typeof document.canonicalBytes !== 'string'

@@ -31,6 +31,7 @@ export function RevisionEntry({
   now,
   subjects,
   currentVote,
+  currentVotes,
   review,
   focusBoundary = false,
 }: {
@@ -42,6 +43,7 @@ export function RevisionEntry({
   now: string;
   subjects: HistoryPage['subjects'];
   currentVote: HistoryPage['reviewVotes'][string] | undefined;
+  currentVotes?: HistoryPage['reviewVotes'] | undefined;
   review: boolean;
   focusBoundary?: boolean;
 }) {
@@ -84,6 +86,7 @@ export function RevisionEntry({
           documentMedia={documentMedia}
           subjects={subjects}
           currentVote={currentVote}
+          currentVotes={currentVotes}
           review={review}
         />
       </ContentItemFrame>
@@ -98,6 +101,7 @@ function RevisionInspector({
   documentMedia,
   subjects,
   currentVote,
+  currentVotes,
   review,
 }: {
   revision: Revision;
@@ -105,6 +109,7 @@ function RevisionInspector({
   documentMedia: HistoryPage['documentMedia'];
   subjects: HistoryPage['subjects'];
   currentVote: HistoryPage['reviewVotes'][string] | undefined;
+  currentVotes?: HistoryPage['reviewVotes'] | undefined;
   review: boolean;
 }) {
   const locale = getLocale();
@@ -145,6 +150,7 @@ export function RevisionSummaryRow({
   mentions,
   subjects,
   currentVote,
+  currentVotes,
   inspectorAuthor,
   now,
   review,
@@ -164,6 +170,7 @@ export function RevisionSummaryRow({
   mentions: HistoryPage['mentions'];
   subjects: HistoryPage['subjects'];
   currentVote: HistoryPage['reviewVotes'][string] | undefined;
+  currentVotes?: HistoryPage['reviewVotes'] | undefined;
   inspectorAuthor: PageAuthor | undefined;
   now: string;
   review: boolean;
@@ -337,6 +344,7 @@ export function RevisionSummaryRow({
               documentMedia={entry.documentMedia}
               subjects={subjects}
               currentVote={currentVote}
+              currentVotes={currentVotes}
               review={entry.native ? false : review}
             />
             {entry.native ? <HistoryNativeProvenance native={entry.native} review={review} /> : null}

@@ -452,7 +452,7 @@ export const erasureWorkModule: WorkModule = {
 
 /** Commit the locator batch before the relay enqueues any workflow. */
 export async function openLocatorWork(
-  pool: Pool,
+  pool: Pick<Pool, 'query'>,
   rows: readonly { workflow_id: string; effect: string }[],
 ): Promise<void> {
   await pool.query(
@@ -465,9 +465,15 @@ export async function openLocatorWork(
 }
 
 export async function completeLocatorWork(pool: Pool, workflowId: string): Promise<void> {
-  await pool.query("UPDATE access.erasure_locator_work SET state='done' WHERE workflow_id=$1 AND state='open'", [
-    workflowId,
-  ]);
+  // The durable effect step has succeeded. Settle both ledgers for this exact workflow
+  // in one commit, including a replay whose history row was already completed.
+  await pool.query(
+    `WITH completed AS (
+       UPDATE core.history_event_consumer SET state='completed' WHERE workflow_id=$1 AND state='open'
+     )
+     UPDATE access.erasure_locator_work SET state='done' WHERE workflow_id=$1 AND state='open'`,
+    [workflowId],
+  );
 }
 
 /** Explicit platform resolution, after the owner has handled the copy. The caller emits its command event. */

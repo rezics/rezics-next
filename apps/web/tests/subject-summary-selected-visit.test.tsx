@@ -1,3 +1,5 @@
+import './support/ensure-document';
+import { selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -37,7 +39,7 @@ test('selected second synopsis traverses authored inspection and fresh return; u
   const window = new Window({ url: 'https://site.test/en/subjects/reading' });
   const globals = {
     ...Object.fromEntries(
-      'document navigator HTMLElement HTMLInputElement Element Node Text NodeFilter Document DocumentFragment ShadowRoot DOMParser MutationObserver ResizeObserver Range DOMRect'
+      'document navigator HTMLButtonElement HTMLElement HTMLInputElement Element Node Text NodeFilter Document DocumentFragment ShadowRoot DOMParser MutationObserver ResizeObserver Range DOMRect'
         .split(' ')
         .map((name) => [name, Reflect.get(window, name)]),
     ),
@@ -289,6 +291,15 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     });
     await settle();
   };
+  const synopsisChoice = () => host.querySelector<HTMLButtonElement>('[id$="-synopsis-choice"]')!;
+  const chooseSynopsis = async (id: string) => {
+    const choice = synopsisChoice();
+    await click(choice);
+    const options = [...window.document.querySelectorAll('[role="option"]')];
+    expect(options).toHaveLength(3);
+    const index = [fixture.old.id, second.id, japanese.id].indexOf(id);
+    await click(options[index]!);
+  };
   try {
     await act(async () => {
       await router.load();
@@ -299,10 +310,7 @@ test('selected second synopsis traverses authored inspection and fresh return; u
       );
     });
     await settle();
-    const chooser = host.querySelector('select')!;
-    await act(async () => {
-      await user.selectOptions(chooser, second.id);
-    });
+    await chooseSynopsis(second.id);
     const evidence = host.querySelector('#subject-summary-evidence')!;
     expect([...evidence.querySelectorAll('a')].some((link) => link.href.includes('via='))).toBe(true);
     expect(evidence.textContent).toContain(m.sources_no_citations());
@@ -347,9 +355,9 @@ test('selected second synopsis traverses authored inspection and fresh return; u
       window.document.activeElement?.outerHTML,
     ).toBe(true);
     await click([...host.querySelectorAll('a')].find((link) => link.textContent === m.subject_synopsis_return())!);
-    expect((host.querySelector('select') as HTMLSelectElement).value).toBe(second.id);
+    expect(selectValue(synopsisChoice())).toBe(second.id);
     expect(window.document.activeElement?.id).toBe('subject-summary-evidence');
-    await act(async () => user.selectOptions(host.querySelector('select')!, japanese.id));
+    await chooseSynopsis(japanese.id);
     await settle();
     await click(
       [...host.querySelectorAll('#subject-summary-evidence a')].find(
@@ -364,9 +372,10 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     expect(host.textContent).toContain(japaneseCitation);
     expect(host.textContent).not.toContain('日本語の概要。');
     await click([...host.querySelectorAll('a')].find((link) => link.textContent === m.subject_synopsis_return())!);
-    expect((host.querySelector('select') as HTMLSelectElement).value).toBe(japanese.id);
-    await act(async () => user.selectOptions(host.querySelector('select')!, second.id));
+    expect(selectValue(synopsisChoice())).toBe(japanese.id);
+    await chooseSynopsis(second.id);
     await settle();
+    await click(host.querySelector('#subject-summary-evidence details > summary')!);
     const correction = [...host.querySelectorAll('a')].find((link) => link.textContent === m.correction_title())!;
     const selectedAddress = correction.getAttribute('href')!;
     expect(selectedAddress).toContain('via=');
@@ -381,7 +390,7 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     const beforeReturn = visits;
     await click([...host.querySelectorAll('a')].find((link) => link.textContent === m.subject_synopsis_return())!);
     expect(visits).toBeGreaterThan(beforeReturn);
-    expect((host.querySelector('select') as HTMLSelectElement).value).toBe(second.id);
+    expect(selectValue(synopsisChoice())).toBe(second.id);
     expect(window.document.activeElement?.id).toBe('subject-summary-reading');
 
     const selection = {

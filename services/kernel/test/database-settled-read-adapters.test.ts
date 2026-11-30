@@ -62,19 +62,21 @@ function connection(partitionState: 'active' | 'moved' = 'active') {
         const row: [string] = ['native'];
         return Promise.resolve(queryArrayResult([row]));
       }
-      if (text.includes('FROM core.partition'))
+      if (text.includes('FROM core.partition')) {
+        expect(config.rowMode).toBe('array');
         return Promise.resolve(
-          queryResult([
-            {
-              partitionNo: 1,
-              node: 'node-a',
-              writeState: partitionState,
-              movedTo: partitionState === 'moved' ? 'node-b' : null,
-              epoch: 3,
-              position: '9',
-            },
+          queryArrayResult([
+            [
+              String(config.values?.[0]),
+              'node-a',
+              partitionState,
+              partitionState === 'moved' ? 'node-b' : null,
+              '3',
+              '9',
+            ],
           ]),
         );
+      }
       return Promise.resolve(queryResult([]));
     },
     release(error?: Error | boolean) {
@@ -185,7 +187,7 @@ const adapters: ReadonlyArray<{
     snapshot: true,
     partitionAnchor: true,
     run: (pool, deadline) =>
-      moderationReadSnapshot(pool, 1, deadline, async (client) => {
+      moderationReadSnapshot(pool, 16, deadline, async (client) => {
         await client.query(select);
         return 'moderation snapshot';
       }),
@@ -475,7 +477,7 @@ test('adapter options preserve owner deadline and settled PostgreSQL errors', as
   expect(releaseError).toBeUndefined();
 
   const movedPool = connection('moved');
-  const moved = await moderationReadSnapshot(movedPool.pool, 1, Date.now() + 2_000, async () => 'unused').catch(
+  const moved = await moderationReadSnapshot(movedPool.pool, 16, Date.now() + 2_000, async () => 'unused').catch(
     (error: unknown) => error,
   );
   expect(moved).toBeInstanceOf(CommandUnavailableError);

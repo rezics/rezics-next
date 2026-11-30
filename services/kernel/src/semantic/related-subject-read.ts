@@ -1,14 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Item } from './contract/item-values.ts';
 import { RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
 import { withReadTransaction } from './read.ts';
 import readRelatedStatement from './read-related.sql';
-
-function listed<T>(result: T[] | T | null): T[] {
-  if (result == null) return [];
-  return Array.isArray(result) ? result : [result];
-}
+import relatedVisibility from './related-visibility.sql';
 
 type Queryable = Pick<PoolClient, 'query'>;
 
@@ -16,20 +13,17 @@ function assertBatch(ids: readonly string[], message: string): void {
   if (ids.length > BATCH_LIMIT) throw new TypeError(message);
 }
 
-function groupsOf(ids: readonly string[]): Map<number, string[]> {
-  const groups = new Map<number, string[]>();
-  const seen = new Set<string>();
-  for (const id of ids) {
-    if (seen.has(id)) continue;
-    seen.add(id);
+export function relatedSubjectKeys(ids: readonly string[]) {
+  const routes: number[] = [];
+  const subjectIds: string[] = [];
+  for (const id of new Set(ids)) {
     const route = routeOf(id);
-    if (route === null) continue;
-    const partition = partitionOf(route);
-    const group = groups.get(partition) ?? [];
-    group.push(id);
-    groups.set(partition, group);
+    if (route !== null) {
+      subjectIds.push(id);
+      routes.push(route);
+    }
   }
-  return groups;
+  return { routes, subject_ids: subjectIds };
 }
 
 export type RelatedState = {
@@ -40,24 +34,23 @@ export type RelatedState = {
   labels: Item['labels'];
 };
 
+export type RelatedVisibility = Pick<RelatedState, 'id' | 'visibility' | 'redirect'>;
+
 type RelatedEpisode = { ids: string[]; pending?: Promise<Map<string, RelatedState>> };
 
 async function queryRelated(client: Queryable, ids: readonly string[]): Promise<Map<string, RelatedState>> {
   const states = new Map<string, RelatedState>();
-  for (const [partition, subjectIds] of groupsOf(ids)) {
-    const rows = listed(
-      (await readRelatedStatement.run(client, {
-        partition_no: partition,
-        routes: subjectIds.map((id) => routeOf(id)!),
-        subject_ids: subjectIds,
-      })) as RelatedState[] | RelatedState | null,
-    );
-    for (const row of rows) states.set(row.id, { ...row, labels: row.labels ?? {} });
-  }
+  const keys = relatedSubjectKeys(ids);
+  if (!keys.routes.length) return states;
+  const rows = (await nativeSourceQuery(client, readRelatedStatement, {
+    ...keys,
+    partitions: keys.routes.map(partitionOf),
+  })) as RelatedState[];
+  for (const row of rows) states.set(row.id, { ...row, labels: row.labels ?? {} });
   return states;
 }
 
-/** One statement per partition for visibility, eligibility, labels and redirects. */
+/** Collect all requested related labels on this read episode. */
 function loadRelatedInEpisode(
   client: object,
   ids: readonly string[],
@@ -81,6 +74,17 @@ function loadRelatedInEpisode(
 export function loadRelated(client: object, ids: readonly string[]): Promise<Map<string, RelatedState>> {
   assertBatch(ids, 'A related read accepts at most 256 ids');
   return queryRelated(client as Queryable, ids);
+}
+
+/** Read only the original visibility and latest redirect needed by a disclosure check. */
+export async function readRelatedVisibility(
+  client: Queryable,
+  ids: readonly string[],
+): Promise<Map<string, RelatedVisibility>> {
+  assertBatch(ids, 'A related read accepts at most 256 ids');
+  const keys = relatedSubjectKeys(ids);
+  const rows = keys.routes.length ? await nativeSourceQuery(client, relatedVisibility, keys) : [];
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 function isPool(value: Pool | PoolClient): value is Pool {

@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { House, Inbox, Library, LogIn, Plus } from 'lucide-react';
+import { BookOpen, House, Inbox, LogIn, Plus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu } from '@rezics/ui/menu';
-import { UnreadBadgeView, useInboxUnreadCount, type UnreadCount } from '../inbox';
+import { UnreadBadgeView, useInboxUnreadCount } from '../inbox/unread-badge';
+import type { UnreadCount } from '../inbox/inbox-read';
 import { useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -48,10 +49,6 @@ export function useRegisterPhoneCreationActions(actions: readonly PhoneCreationA
   const owner = useRef({});
   useEffect(() => register?.({ owner: owner.current, actions }), [register, actions]);
 }
-function usePhoneUnread(session: Session) {
-  const query = useInboxUnreadCount();
-  return { ...query, data: session === 'signed-in' ? query.data : undefined };
-}
 export function PhoneUnreadDotView({ data, failed = false }: { data?: UnreadCount | undefined; failed?: boolean }) {
   return !failed && data?.signedIn && data.state === 'ready' && (data.count > 0 || data.capped) ? (
     <span
@@ -61,8 +58,11 @@ export function PhoneUnreadDotView({ data, failed = false }: { data?: UnreadCoun
   ) : null;
 }
 export function PhoneUnreadDot({ session }: { session: Session }) {
-  const { data, isError } = usePhoneUnread(session);
-  return session === 'signed-in' ? <PhoneUnreadDotView data={data} failed={isError} /> : null;
+  return session === 'signed-in' ? <CurrentPhoneUnread dot /> : null;
+}
+function CurrentPhoneUnread({ dot = false }: { dot?: boolean }) {
+  const { data, isError } = useInboxUnreadCount();
+  return dot ? <PhoneUnreadDotView data={data} failed={isError} /> : <UnreadBadgeView data={data} failed={isError} />;
 }
 export const phoneTabClass =
   'relative flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center text-xs leading-tight wrap-anywhere font-medium text-muted-foreground outline-none transition-colors duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground';
@@ -143,20 +143,20 @@ export function shellSignInHref(pathname: string, returnTo?: string): string {
 
 export function PhoneNavigationView({
   pathname,
-  library,
   session,
   returnTo,
   unread,
   failed,
+  inboxBadge,
   actions,
   account,
 }: {
   pathname: string;
-  library: boolean;
   session: Session;
   returnTo?: string;
   unread?: UnreadCount | undefined;
   failed?: boolean;
+  inboxBadge?: ReactNode;
   actions: readonly PhoneCreationAction[];
   account: ReactNode;
 }) {
@@ -171,7 +171,7 @@ export function PhoneNavigationView({
         <Inbox aria-hidden="true" className="size-3.5 shrink-0" />
         {signedInSession && (
           <span className="absolute -end-4 -top-2">
-            <UnreadBadgeView data={unread} failed={failed ?? false} />
+            {inboxBadge ?? <UnreadBadgeView data={unread} failed={failed ?? false} />}
           </span>
         )}
       </span>
@@ -192,26 +192,14 @@ export function PhoneNavigationView({
         <House aria-hidden="true" className="size-3.5 shrink-0" />
         <span>{m.nav_home()}</span>
       </a>
-      {signedInSession && library ? (
-        <a
-          className={phoneTabClass}
-          href={`/${locale}/library`}
-          aria-current={
-            navigationPathMatches(navigationContext, '/library', 'prefix') ||
-            navigationPathMatches(navigationContext, '/collections', 'prefix')
-              ? 'page'
-              : undefined
-          }
-        >
-          <Library aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>{m.nav_library()}</span>
-        </a>
-      ) : (
-        <span className={phoneTabClass} role="link" aria-disabled="true">
-          <Library aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>{m.nav_library()}</span>
-        </span>
-      )}
+      <a
+        className={phoneTabClass}
+        href={`/${locale}/books`}
+        aria-current={navigationPathMatches(navigationContext, '/books', 'prefix') ? 'page' : undefined}
+      >
+        <BookOpen aria-hidden="true" className="size-3.5 shrink-0" />
+        <span>{m.nav_books()}</span>
+      </a>
       <ShellCreationMenu
         actions={actions}
         pathname={pathname}
@@ -307,17 +295,13 @@ export function PhoneNavigation({
   returnTo: string;
   account: ReactNode;
 }) {
-  const library = useOperation('library_entry.list');
   const actions = useShellCreationActions(session);
-  const unread = usePhoneUnread(session);
   return (
     <PhoneNavigationView
       pathname={pathname}
-      library={session === 'signed-in' && library}
       session={session}
       returnTo={returnTo}
-      unread={unread.data}
-      failed={unread.isError}
+      inboxBadge={<CurrentPhoneUnread />}
       actions={actions}
       account={account}
     />

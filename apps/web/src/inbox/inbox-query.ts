@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient, type QueryFilters } from '@tanstack/react-query';
 import { productionInboxShellPort } from './adapters/shell';
-import { preferenceRetryDeadline } from '../settings/ports/ambient';
+import { unreadCountQueryFor } from './unread-count-query';
 import type { InboxClock } from './ports/ambient';
 import {
   DEFAULT_INBOX_SELECTION,
@@ -9,18 +9,23 @@ import {
   markInboxItemSeen,
   markInboxSeen,
   readInboxPage,
-  readUnreadCount,
   type InboxNoticeSeenAttempt,
   type InboxPage,
   type InboxPageQuery,
   type InboxSeenAttempt,
   type InboxSeenResult,
   type InboxSelection,
-  type UnreadCount,
 } from './inbox-read';
 import { inboxObservationRecovery, type InboxObservationRecovery } from './inbox-acknowledgement-recovery';
-import { coalesceInboxViewerCount } from './inbox-work';
 import { forInboxViewer, inboxViewerCsrfToken, type InboxViewer } from './inbox-viewer';
+
+export {
+  fetchInboxUnreadCount,
+  unreadCountFetchBlocked,
+  unreadCountQuery,
+  unreadCountQueryFor,
+  unreadCountRetryAt,
+} from './unread-count-query';
 
 const inboxKey = productionInboxShellPort.readQueryKey(['notifications', 'inbox'], 'session');
 
@@ -63,75 +68,6 @@ export function inboxPageQuery(
     retry: false,
     gcTime: 0,
     enabled: typeof globalThis.window !== 'undefined' && ownerCurrent(),
-  });
-}
-
-const unreadCountDefaults = {
-  ...productionInboxShellPort.personalRead,
-  staleTime: 60_000,
-  retry: false,
-} as const;
-
-const unreadCountObservations = new WeakMap<InboxViewer, { retryAt: number; last: UnreadCount }>();
-
-export function unreadCountRetryAt(viewer: InboxViewer): number {
-  return unreadCountObservations.get(viewer)?.retryAt ?? 0;
-}
-
-export function unreadCountFetchBlocked(viewer: InboxViewer, now: number): boolean {
-  return unreadCountRetryAt(viewer) > now;
-}
-
-function rememberUnreadCount(viewer: InboxViewer, result: UnreadCount, now: number) {
-  unreadCountObservations.set(viewer, {
-    retryAt:
-      result.signedIn && result.state === 'unavailable' ? preferenceRetryDeadline(result.failure.retryAfter, now) : 0,
-    last: result,
-  });
-  return result;
-}
-
-export async function fetchInboxUnreadCount(
-  viewer: InboxViewer,
-  now: InboxClock,
-  signal?: AbortSignal,
-): Promise<UnreadCount> {
-  if (signal?.aborted || !viewer.isCurrent()) throw new DOMException('Inbox viewer changed', 'AbortError');
-  if (unreadCountFetchBlocked(viewer, now())) {
-    const last = unreadCountObservations.get(viewer)?.last;
-    if (last) return last;
-    throw new DOMException('Inbox viewer unavailable', 'AbortError');
-  }
-  return coalesceInboxViewerCount(viewer, () =>
-    forInboxViewer(
-      viewer,
-      async () => rememberUnreadCount(viewer, await readUnreadCount(signal ? { signal } : {}), now()),
-      signal,
-    ),
-  );
-}
-
-// Retain the fixed prefix for existing cache invalidation consumers.
-export const unreadCountQuery = queryOptions({
-  ...unreadCountDefaults,
-  queryKey: productionInboxShellPort.readQueryKey(['notifications', 'count'], 'session'),
-  queryFn: () => readUnreadCount(),
-});
-
-export function unreadCountQueryFor(viewer: InboxViewer | null, now: InboxClock) {
-  const admitFetch = () => viewer !== null && viewer.isCurrent() && !unreadCountFetchBlocked(viewer, now());
-  return queryOptions({
-    ...unreadCountDefaults,
-    queryKey: [...unreadCountQuery.queryKey, viewer?.subject ?? null, viewer?.epoch ?? null],
-    queryFn: ({ signal }) => {
-      if (!viewer) throw new DOMException('Inbox viewer unavailable', 'AbortError');
-      return fetchInboxUnreadCount(viewer, now, signal);
-    },
-    enabled: typeof globalThis.window !== 'undefined' && viewer !== null && viewer.isCurrent(),
-    gcTime: 0,
-    refetchOnWindowFocus: admitFetch,
-    refetchOnReconnect: admitFetch,
-    refetchOnMount: admitFetch,
   });
 }
 

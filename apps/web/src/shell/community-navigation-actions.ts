@@ -10,14 +10,20 @@ export const readShellCommunities = createServerFn({ method: 'GET' }).handler(
     setResponseHeader('cache-control', 'private, no-store');
     const { env } = await import('cloudflare:workers');
     const request = getRequest();
-    if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
+    if (await prepareSession(request, env as Partial<SessionEnv>, { refresh: false })) return null;
     const subject = sessionSubject(request);
     const authorization = viewerCredential(request);
     if (!subject || !authorization) return null;
+    const client = kernelClient();
+    const [communities, zones] = await Promise.all([
+      loadShellCommunities(client, authorization).catch(() => null),
+      loadShellCommunities(client, authorization, 'zone').catch(() => null),
+    ]);
     return {
       subject,
       locale: requestLocale(request) ?? 'en',
-      ...(await loadShellCommunities(kernelClient(), authorization)),
+      communities,
+      zones,
     };
   },
 );

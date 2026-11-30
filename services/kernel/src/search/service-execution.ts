@@ -1,3 +1,4 @@
+import { withSearchCaptureAdmission } from './prepared-capture-turns.ts';
 import { carryRecoveryCut, recoveryCut, type RecoveryCut } from './recovery-cut.ts';
 import { readRecoveryFreshness } from './recovery-freshness.ts';
 import { createBookCaptureReads, createBookRelevanceReads, type CompleteBookReads } from './book-relevance-reads.ts';
@@ -54,6 +55,7 @@ import { admitProperties, projectFacts, projectHit, validateHitOptions } from '.
 import {
   discoveryIndexUuid,
   hasSubjectNameOrder,
+  supportsSubjectIndexOrder,
   readSubjectCalendarFormat,
   readSubjectIndexUuid,
   readSubjectSortFormat,
@@ -75,7 +77,7 @@ import { bindReleaseSearchText } from './release-search-text.ts';
 import { ReleaseSearchCursorInvalid } from './release-search-cursor.ts';
 import { OpenSearchError, type OpenSearch } from './opensearch.ts';
 import { publicHitFigures } from './public-figures.ts';
-import { installTemplates, searchSubjectHits, suggestSubjects, type SubjectHit, type SearchPlan } from './query.ts';
+import { ensureTemplates, searchSubjectHits, suggestSubjects, type SearchPlan } from './query.ts';
 import { observeSearchIdentityEpoch, pairedCanonicalKeyset, resolveCanonicalKeyset } from './canonical-keyset.ts';
 import { decodeRatingCursor, encodeRatingCursor, type RatingPhase } from './rating-cursor.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
@@ -91,9 +93,9 @@ import { compileText, parseText, positiveText } from './text.ts';
 import { publicCatalogueKindCounts } from './kind-count-proof.ts';
 import { collectUsefulPage } from './useful-page.ts';
 import { finishPublicFilterPit } from './public-filter-consumer.ts';
-import { readPublicSearchPage } from './public-runtime.ts';
+import { readPublicSearchPage, SubjectAliasChanged, type DefaultPublicFilterRuntime } from './public-runtime.ts';
 import type { PublicFilterConsumerOperations, PublicFilterConsumerCapture } from './public-filter-consumer-contract.ts';
-import type { SearchHit as NativeSearchHit } from './query.ts';
+import type { SearchHit as NativeSearchHit, SubjectHit } from './query.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import {
   admitFacetPage,
@@ -214,6 +216,26 @@ async function requireCurrentTextMatch(result: Promise<RelationFacetMatch>): Pro
   const match = await result;
   if (match === 'not_proven') throw indexNotReady();
   return match;
+}
+
+/** Close the owned read even when its response deadline has already passed. This
+ * bounded interval permits custody retirement only, after all disclosure work. */
+async function closeSuggestion(
+  bound: Awaited<ReturnType<DefaultPublicFilterRuntime['bindSuggestion']>>,
+  completed: boolean,
+) {
+  const cleanup = { deadline: Date.now() + 2_000 };
+  await withRequestDeadline(cleanup.deadline, async () => {
+    try {
+      if (bound.capture.status === 'captured') {
+        if (completed && bound.operations.retireObservation)
+          await bound.operations.retireObservation(bound.capture.queried, cleanup);
+        else await bound.operations.closeObservation(bound.capture.queried, cleanup);
+      }
+    } finally {
+      await bound.operations.close(cleanup);
+    }
+  });
 }
 
 /** Preserve already classified adapter failures while native evidence recovery owns preparation. */
@@ -366,7 +388,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
   async function acquireFacetProvider(context: { deadline: number }) {
     const provider = facetProvider ? await requestStep(() => facetProvider(context), context.deadline) : undefined;
     if (provider || publicFilters === undefined) return provider;
-    return requestStep(() => publicFilters().facetProvider(context), context.deadline);
+    return requestStep(() => publicFilters().facetProvider(context, preparePublic), context.deadline);
   }
   const realmRelease = releaseOverride
     ? async (expected?: string) => {
@@ -389,7 +411,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const deadline = requestDeadline();
         // A caller with a shorter lifetime must keep its own transport deadline.
         if (installing && installing.deadline <= deadline) return installing.done;
-        const done = installTemplates(client, prefix);
+        const done = ensureTemplates(client, prefix);
         installing = { deadline, done };
         try {
           await done;
@@ -907,7 +929,6 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       completeBooks?: CompleteBookReads,
     ) {
       const deadline = readContext?.deadline ?? deadlineFor(10_000);
-      request = ownSubjectRequest(request);
       const admission = requestPlanner.admit(request);
       const { text, filter, sort, limit, hitOptions, spoilerThreshold } = admission;
       // One lookup serves filter admission and the requested properties.
@@ -1222,14 +1243,19 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         !readContext?.savedCollection &&
         !preparedScope &&
         !text &&
-        sort === 'collections' &&
+        (sort === 'collections' || sort === 'name') &&
         admitted &&
         'type' in admitted
           ? [...new Set(admitted.type.in)]
           : [];
       const rankTypes =
         requestedRankTypes.length > 0 && requestedRankTypes.length <= 2 ? requestedRankTypes : undefined;
-      if (rankedCursor && (!rankTypes || rankedCursor.release !== native!.digest))
+      if (
+        rankedCursor &&
+        (!rankTypes ||
+          (rankedCursor.after.length === 2) !== (sort === 'name') ||
+          rankedCursor.release !== native!.digest)
+      )
         throw new ProblemError('search_restart_required');
       if (publicFilters && cursor && !retained && !rankedCursor) throw new ProblemError('search_restart_required');
       if (!publicFilters && retained) throw new ProblemError('search_restart_required');
@@ -1430,12 +1456,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         sourcePositions.clear();
         const { passed, relationRejected } = await sourceRequest(() =>
           disclosure.checkHits(disclosureSource, hits, clauses, {
-            ...((rankTypes || text || (admitted && 'type' in admitted)) &&
-            !hitOptions.properties &&
-            !preparedScope &&
-            !rating
-              ? { candidateTermsDeadline: deadline }
-              : {}),
+            // Labels, descriptions and text matching use the term projection. The
+            // disclosure owner checks whether all predicate leaves fit that projection.
+            ...(!hitOptions.properties && !preparedScope && !rating ? { candidateTermsDeadline: deadline } : {}),
             ...(admitted && !preparedScope
               ? {
                   filter: catalogueFilter(admitted),
@@ -1671,7 +1694,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       let disposeRetainedPage: (() => Promise<void>) | undefined;
       let published = false;
       let firstPagePit: Extract<PublicFilterConsumerCapture, { status: 'captured' }> | undefined;
-      const indexedTypeList = !readContext?.savedCollection && !text && sort === 'name' && filter && 'type' in filter;
+      const indexedOrder = !readContext?.savedCollection && !preparedScope && supportsSubjectIndexOrder(capturePlan);
       const readNameOrder = () => indexRequest(() => hasSubjectNameOrder(client, prefix, generation!));
       const hasNameOrder = () => (bookPage ? (bookPage.nameOrdered ??= readNameOrder()) : readNameOrder());
       try {
@@ -1682,6 +1705,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                   physicalTarget: subjectIndexName(prefix, generation!),
                   incarnation: await indexRequest(() => readSubjectIndexUuid(client, prefix, generation!)),
                   types: rankTypes,
+                  order: sort === 'name' ? 'name' : 'collections',
                   limit,
                   deadline,
                   ...(rankedCursor && { continuation: rankedCursor }),
@@ -1689,7 +1713,17 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               )
             : undefined;
         if (rankedCursor && rank?.state !== 'ready') throw new ProblemError('search_restart_required');
-        const rankPage = rank?.state === 'ready' ? rank : undefined;
+        let rankPage = rank?.state === 'ready' ? rank : undefined;
+        // A composed page can delegate either phase to its shared reader.
+        const rankIdentity = rankPage && !bookPage ? pairedCanonicalKeyset<IndexedSubject>() : undefined;
+        let rankCandidates = rankPage ? await checkCandidates(rankPage.hits, rankIdentity?.open) : undefined;
+        if (rankPage && rankCandidates?.size !== rankPage.hits.length) {
+          if (rankedCursor || sort !== 'name') throw new ProblemError('search_restart_required');
+          // A stale candidate or a private viewer can withhold part of a window.
+          // The ordinary first-page traversal can refill it at the captured cut.
+          rankPage = undefined;
+          rankCandidates = undefined;
+        }
         const terminal =
           !rankPage &&
           !request.cursor &&
@@ -1704,7 +1738,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const terminalCandidates = terminal ? await checkCandidates(terminal.hits) : undefined;
         if (runtime && !rankPage && !terminal) {
           if (retained) {
-            if (indexedTypeList && retained.queried.snapshot.kind === 'pit' && !(await hasNameOrder()))
+            if (indexedOrder && retained.queried.snapshot.kind === 'pit' && !(await hasNameOrder()))
               throw new ProblemError('search_restart_required');
             operations = await indexRequest(() =>
               runtime.resumeRequest(
@@ -1715,9 +1749,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               ),
             );
           } else {
-            // A name-ordered type list already has its predicate and order in the
-            // physical index. Its first page need not materialize the whole type.
-            const boundedOrder = indexedTypeList && (await hasNameOrder());
+            // The concrete generation must implement the requested order; native predicates retain their full DSL.
+            const boundedOrder = indexedOrder && (await hasNameOrder());
             const boundedRelevance =
               !readContext?.savedCollection &&
               !preparedScope &&
@@ -1765,11 +1798,6 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             retainedRead.continuation.queried.consumer.meaningDigest !== native?.digest)
         )
           throw request.cursor ? new ProblemError('search_restart_required') : indexNotReady();
-        // A composed page can delegate either phase to its shared reader.
-        const rankIdentity = rankPage && !bookPage ? pairedCanonicalKeyset<IndexedSubject>() : undefined;
-        const rankCandidates = rankPage ? await checkCandidates(rankPage.hits, rankIdentity?.open) : undefined;
-        if (rankPage && rankCandidates?.size !== rankPage.hits.length)
-          throw new ProblemError('search_restart_required');
         const useful =
           terminal && terminalCandidates
             ? {
@@ -1854,9 +1882,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           hitOptions.languages ?? [],
           publicCatalogueKindCounts(kindTypes, {
             continuation:
-              request.cursor !== undefined ||
-              request.kindCursor !== undefined ||
-              Boolean(retainedRead || rankPage || terminal),
+              request.cursor !== undefined || request.kindCursor !== undefined || Boolean(retainedRead || rankPage || terminal),
             exhausted,
           }),
         );
@@ -1932,6 +1958,14 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           const finalValues = await evaluateScope(shown.map((subject) => subject.id));
           if (finalValues.some((value) => value !== true)) throw new ProblemError('search_restart_required');
         }
+        if (terminal && terminalCandidates) {
+          const current = await checkCandidates(terminal.hits);
+          if (
+            current.size !== terminalCandidates.size ||
+            terminal.hits.some((hit) => !isDeepStrictEqual(current.get(hit), terminalCandidates.get(hit)))
+          )
+            throw new ProblemError('search_restart_required');
+        }
         if (rankPage && rankCandidates) {
           const current = await checkCandidates(rankPage.hits, rankIdentity?.confirm);
           if (
@@ -1952,17 +1986,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           );
           if (shown.some(({ id }) => allowed.get(id) !== true)) throw new ProblemError('search_restart_required');
         }
-        if (terminal && terminalCandidates) {
-          const current = await checkCandidates(terminal.hits);
-          if (
-            current.size !== terminalCandidates.size ||
-            terminal.hits.some((hit) => !isDeepStrictEqual(current.get(hit), terminalCandidates.get(hit)))
-          )
-            throw new ProblemError('search_restart_required');
-        }
         const assertAlias = async () => {
-          if ((await indexRequest(freshAliasGeneration)) !== generation)
-            throw new ProblemError('search_restart_required');
+          if ((await indexRequest(freshAliasGeneration)) !== generation) throw new SubjectAliasChanged();
         };
         await ((bookPage && composedBookCurrent('aliasCurrent', bookPage, String(generation), assertAlias)) ??
           assertAlias());
@@ -2193,9 +2218,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             },
           ),
         );
-        const projected = new Map(
-          current.map(({ subject }) => [subject.id, project(subject, options.languages)]),
-        );
+        const projected = new Map(current.map(({ subject }) => [subject.id, project(subject, options.languages)]));
         return (
           projected.size === expected.length &&
           expected.every((subject) => isDeepStrictEqual(projected.get(subject.id), subject))
@@ -2281,6 +2304,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             : {}),
           async readRetained(readPage) {
             const bound = await indexRequest(() => runtime.bindSuggestion(plan, context));
+            let delivered = false;
             try {
               const prepare = async () => {
                 if (bound.capture.status === 'captured' || bound.capture.status === 'preparing')
@@ -2291,16 +2315,13 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 throw indexNotReady();
               }
               const capture = bound.capture;
-              return await bound.operations.withScopedPage(capture, context, (coverage) =>
+              const response = await bound.operations.withScopedPage(capture, context, (coverage) =>
                 readPage({ coverage, queried: capture.queried, prepare }),
               );
+              delivered = true;
+              return response;
             } finally {
-              try {
-                if (bound.capture.status === 'captured')
-                  await bound.operations.closeObservation(bound.capture.queried, context);
-              } finally {
-                await bound.operations.close();
-              }
+              await closeSuggestion(bound, delivered);
             }
           },
           deadline: context.deadline,
@@ -2371,6 +2392,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             await preparePublic?.(bound.capture.repair);
           throw indexNotReady();
         };
+        let delivered = false;
         try {
           if (bound.capture.status !== 'captured') return await preparing();
           const observation = bound.capture.queried;
@@ -2382,21 +2404,50 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             context,
           );
           if (final.status !== 'observed' || final.blocking.length) return await preparing();
+          delivered = true;
           return response;
         } finally {
-          try {
-            if (bound.capture.status === 'captured')
-              await bound.operations.closeObservation(bound.capture.queried, context);
-          } finally {
-            await bound.operations.close();
-          }
+          await closeSuggestion(bound, delivered);
         }
       }
       const hits = await indexRequest(() => suggestSubjects(client, prefix, { text: q, size: 2 * limit, generation }));
       return assemble(hits);
     },
   };
-  const search = service.search;
+  const readSubjectPage = service.search;
+  const search: typeof readSubjectPage = async (
+    principal,
+    request,
+    now = clock().getTime(),
+    active,
+    context,
+    captured,
+    complete,
+  ) => {
+    const owned = ownSubjectRequest(request);
+    const read = () => readSubjectPage(principal, owned, now, active, context, captured, complete);
+    try {
+      return await read();
+    } catch (error) {
+      if (
+        !(error instanceof SubjectAliasChanged) ||
+        owned.cursor !== undefined ||
+        owned.kindCursor !== undefined ||
+        owned.population ||
+        captured ||
+        complete ||
+        context?.bookPage ||
+        context?.savedCollection
+      )
+        throw error;
+      const { filter } = requestPlanner.admit(owned);
+      if (containsRealmPredicate(filter) || containsOwnerPredicate(filter)) throw error;
+      // The failed page has completed its own cleanup. Reopen the original request once
+      // on its existing deadline, including the native release, physical target and privacy checks.
+      requestDeadline();
+      return read();
+    }
+  };
   const bookReads = createBookRelevanceReads();
   const bookCapture = createBookCaptureReads();
   service.search = (principal, request, now, active, context) =>
@@ -2434,14 +2485,16 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           },
           (captured, complete) =>
             permits.run((wait) =>
-              search(
-                principal,
-                owned,
-                time,
-                active,
-                bounded,
-                captured,
-                complete && ((page, cursor) => wait(() => complete(page, cursor))),
+              withSearchCaptureAdmission(wait, () =>
+                search(
+                  principal,
+                  owned,
+                  time,
+                  active,
+                  bounded,
+                  captured,
+                  complete && ((page, cursor) => wait(() => complete(page, cursor))),
+                ),
               ),
             ),
         ),

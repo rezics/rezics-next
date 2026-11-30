@@ -1,8 +1,8 @@
 import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
-import { savedQueryDirectoryReturn } from '../../library/saved-query-results';
+import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../../library/saved-query-management/return-to';
 import { realmCatalogueReturnHref } from '../../search/realm-catalogue-handoff';
-import { isView } from '@rezics/composition';
+import { isView } from '@rezics/composition/display';
 import { copiesSubjectId } from '../../library/copies-query';
 import { zoneVisitReturn as parseZoneVisitReturn } from '../../zones/visit';
 import { releaseVisitReturn as parseReleaseVisitReturn } from '../catalogue/release-fidelity/navigation';

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { CandidateReview } from '../../subject/candidate-review';
 import { contextFixture, type ContextScenario } from '../../kernel/fake/context-curation';
-import { SubjectFrame, subjectFrame } from '../pages/subject-frame';
+import { SubjectFrame } from '../pages/subject-frame-header';
+import { subjectFrame } from '../pages/subject-frame-model';
 import { subjectTabs } from '../pages/views';
 import { viewTabLabels } from '../pages/route-support';
 import type { SubjectPageData } from '../pages/subject';

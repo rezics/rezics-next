@@ -1,10 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { SidebarProvider } from '@rezics/ui/shadcn/sidebar';
-import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { AccountMenu, NavigationToggle } from '../shell/shell';
+import { AccountMenu, PhoneNavigationToggle } from '../shell/shell';
 import { PatternStory, pagePaths, pageReady } from './page';
 
 const meta = {
@@ -24,17 +23,11 @@ type Story = StoryObj<typeof meta>;
 
 function ShellPattern({ visitor }: { visitor: 'Signed In' | 'Signed Out' }) {
   const session = visitor === 'Signed In' ? 'signed-in' : 'signed-out';
-  const [open, setOpen] = useState(true);
   return (
     <PatternStory visitor={visitor} path={pagePaths.shell}>
-      <SidebarProvider className="min-h-0" open={open} onOpenChange={setOpen}>
+      <SidebarProvider className="min-h-0">
         <main className="flex w-full max-w-4xl items-center gap-3 p-4" aria-label="Shell controls">
-          <NavigationToggle
-            collapsed={!open}
-            onToggle={() => setOpen((value) => !value)}
-            visit={{ locale: getLocale(), pathname: pagePaths.shell }}
-            session={session}
-          />
+          <PhoneNavigationToggle visit={{ locale: getLocale(), pathname: '/' }} session={session} />
           <AccountMenu session={session} csrfToken={visitor === 'Signed In' ? 'story-csrf-token' : null} />
         </main>
       </SidebarProvider>
@@ -96,8 +89,6 @@ export const Navigation: Story = {
     const canvas = within(context.canvasElement);
     if (!window.matchMedia('(max-width: 767px)').matches) {
       await expect(canvas.queryByRole('button', { name: m.shell_open_navigation() })).toBeNull();
-      await userEvent.click(await canvas.findByRole('button', { name: m.shell_collapse_navigation() }));
-      await expect(await canvas.findByRole('button', { name: m.shell_expand_navigation() })).toBeVisible();
       return;
     }
     await userEvent.click(await canvas.findByRole('button', { name: m.shell_open_navigation() }));

@@ -56,12 +56,22 @@ const position = Type.Object({
   ),
   exhausted: Type.Boolean(),
 });
+const coordinate = Type.Object({ generation: Type.String(), revision: Type.String() });
+const reads = Type.Record(Type.String(), position);
+const delivered = Type.Record(
+  Type.String(),
+  Type.Object({ basis: Type.String(), rows: Type.Array(candidate), exhausted: Type.Boolean() }),
+);
+const origin = Type.Optional(coordinate);
+const next = Type.String({ maxLength: 4864 });
+
 export const ZonePagePositionSchema = Type.Object({
-  reads: Type.Record(Type.String(), position),
-  predecessor: Type.Optional(
-    Type.Object({
-      generation: Type.String(),
-      revision: Type.String(),
-    }),
+  reads,
+  predecessor: Type.Optional(coordinate),
+  transition: Type.Optional(
+    Type.Union([
+      Type.Object({ kind: Type.Literal('preparing'), origin, next }),
+      Type.Object({ kind: Type.Literal('page'), origin, next: Type.Union([next, Type.Null()]), reads: delivered }),
+    ]),
   ),
 });

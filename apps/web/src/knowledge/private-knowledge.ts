@@ -1,8 +1,10 @@
+import { isKnowledgeId } from './knowledge-id';
 import type { KernelClient } from '@rezics/client';
 import { admitReferenceManifest, type KnowledgeReference } from './reference-model';
 import { parseDocument, type DocumentSnapshot } from '@rezics/document';
 
-const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export { isKnowledgeId } from './knowledge-id';
+
 const digestPattern = /^[0-9a-f]{64}$/;
 const base64Pattern = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
@@ -79,10 +81,6 @@ export type KnowledgeRevisionCommand = Readonly<{
   idempotencyKey: string;
   authorization: string;
 }>;
-
-export function isKnowledgeId(value: unknown): value is string {
-  return typeof value === 'string' && idPattern.test(value);
-}
 
 export function parseKnowledgePrivateSubjectSearch(value: unknown): { subjectId: string } | null {
   return isRecord(value) && isKnowledgeId(value.subjectId) ? { subjectId: value.subjectId } : null;

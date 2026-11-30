@@ -24,6 +24,35 @@ CREATE SCHEMA library;
 
 
 --
+-- Name: advance_deleted_collection_member_fences(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.advance_deleted_collection_member_fences() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Each removed member contributes exactly one generation to its Collection and,
+  -- while its parent has a curator, one to that account's export fence.
+  WITH collections AS MATERIALIZED (
+    SELECT route, collection_id, count(*) AS steps FROM deleted_members GROUP BY route, collection_id
+  ), fences AS (
+    SELECT route, 'collection'::text AS kind, collection_id AS owner_id, steps, NULL::uuid AS account_id
+    FROM collections
+    UNION ALL
+    SELECT c.route, 'account', parent.curator_account_id, sum(c.steps)::bigint, parent.curator_account_id
+    FROM collections c JOIN library.collection parent USING (route, collection_id)
+    WHERE parent.curator_account_id IS NOT NULL
+    GROUP BY c.route, parent.curator_account_id
+  )
+  INSERT INTO library.native_source_fence AS fence (route,kind,owner_id,generation,account_id)
+  SELECT route,kind,owner_id,steps,account_id FROM fences ORDER BY route,kind,owner_id
+  ON CONFLICT (route,kind,owner_id) DO UPDATE SET generation=fence.generation+EXCLUDED.generation;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: advance_export_collection_fence(); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -1071,6 +1100,29 @@ BEGIN
        SET has_pruned_gaps = true
      WHERE route = v_deleted_collections.route AND collection_id = v_deleted_collections.collection_id;
   END LOOP;
+END;
+$$;
+
+
+--
+-- Name: erase_deleted_collection_member_history(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.erase_deleted_collection_member_history() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- A transferred member may have history under multiple Collections. Each
+  -- affected history head follows the rows actually removed by this statement.
+  WITH removed AS (
+    DELETE FROM library.collection_structure_history h USING deleted_members m
+    WHERE (h.route,h.member_id)=(m.route,m.member_id)
+    RETURNING h.route,h.collection_id
+  )
+  UPDATE library.collection_structure_history_head h SET has_pruned_gaps=true
+  FROM (SELECT DISTINCT route,collection_id FROM removed) r
+  WHERE (h.route,h.collection_id)=(r.route,r.collection_id) AND NOT h.has_pruned_gaps;
+  RETURN NULL;
 END;
 $$;
 
@@ -10198,6 +10250,13 @@ CREATE INDEX list_import_mal_expiry ON library.list_import_mal USING btree (expi
 
 
 --
+-- Name: members_preparation_due; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX members_preparation_due ON library.members_preparation USING btree (state, last_read_at, route, owner_account_id, collection_id, episode_id);
+
+
+--
 -- Name: members_preparation_expiry; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -10852,7 +10911,7 @@ CREATE TRIGGER collection_member_structure_history_before BEFORE UPDATE OF colle
 -- Name: collection_member collection_member_structure_history_cleanup; Type: TRIGGER; Schema: library; Owner: -
 --
 
-CREATE TRIGGER collection_member_structure_history_cleanup AFTER DELETE ON library.collection_member FOR EACH ROW EXECUTE FUNCTION library.erase_collection_structure_member_history();
+CREATE TRIGGER collection_member_structure_history_cleanup AFTER DELETE ON library.collection_member REFERENCING OLD TABLE AS deleted_members FOR EACH STATEMENT EXECUTE FUNCTION library.erase_deleted_collection_member_history();
 
 
 --
@@ -11038,6 +11097,13 @@ CREATE TRIGGER copy_profile_migration_writer BEFORE INSERT OR UPDATE ON library.
 
 
 --
+-- Name: collection_member deleted_member_fences; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER deleted_member_fences AFTER DELETE ON library.collection_member REFERENCING OLD TABLE AS deleted_members FOR EACH STATEMENT EXECUTE FUNCTION library.advance_deleted_collection_member_fences();
+
+
+--
 -- Name: entry_clear entry_clear_fact_source_rows; Type: TRIGGER; Schema: library; Owner: -
 --
 
@@ -11160,7 +11226,7 @@ CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.co
 -- Name: collection_member export_owner_fence; Type: TRIGGER; Schema: library; Owner: -
 --
 
-CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.collection_member FOR EACH ROW EXECUTE FUNCTION library.advance_export_collection_fence();
+CREATE TRIGGER export_owner_fence AFTER INSERT OR UPDATE ON library.collection_member FOR EACH ROW EXECUTE FUNCTION library.advance_export_collection_fence();
 
 
 --
@@ -11426,7 +11492,7 @@ CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.
 -- Name: collection_member native_source_writer; Type: TRIGGER; Schema: library; Owner: -
 --
 
-CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.collection_member FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+CREATE TRIGGER native_source_writer AFTER INSERT OR UPDATE ON library.collection_member FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
 
 
 --

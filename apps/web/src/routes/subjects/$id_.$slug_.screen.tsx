@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { ScreenProfileSession } from '../../features/catalogue/screen-profile-session';
 import { ScreenReadingBoundary } from '../../features/pages/data';
-import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
+import { classificationHandoffSearch } from '../../features/catalogue/contract/address';
 import {
   screenCurrentGlobalHref,
   screenCurrentReturnHref,

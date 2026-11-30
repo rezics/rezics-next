@@ -15,6 +15,19 @@ function usesOnlyTypes(filter: DiscoveryFilterDocument): boolean {
   return 'kind' in filter || 'type' in filter;
 }
 
+export function permitsIncompleteMixedRepair(
+  capture: Extract<PublicCanonicalCaptureInput, { representation: string }>,
+): boolean {
+  return (
+    capture.representation === 'discovery-v1' &&
+    capture.comparator === 'mixed-public-v1' &&
+    capture.textField === undefined &&
+    capture.creditQualifiers === undefined &&
+    capture.after === undefined &&
+    (capture.filterDocument === undefined || usesOnlyTypes(capture.filterDocument))
+  );
+}
+
 /** A complete Source projection can dispatch keyed repair when its capture needs no scalar statement match. */
 export function hasDispatchableRepairCoverage(
   records: readonly Pick<PublicFilterProjectionRecord, 'indexed'>[],
@@ -23,16 +36,7 @@ export function hasDispatchableRepairCoverage(
   if (!records.some((row) => row.indexed === null)) return true;
   // These records remain not_proven for matcher coverage in either polarity.
   if ('representation' in capture) {
-    const filter = capture.filterDocument;
-    return (
-      mixedPreparation &&
-      capture.representation === 'discovery-v1' &&
-      capture.comparator === 'mixed-public-v1' &&
-      capture.textField === undefined &&
-      capture.creditQualifiers === undefined &&
-      capture.after === undefined &&
-      (filter === undefined || usesOnlyTypes(filter))
-    );
+    return mixedPreparation && permitsIncompleteMixedRepair(capture);
   }
   return (
     subjectPublication &&

@@ -869,7 +869,7 @@ export function DeleteAccountContent({
               advice.action !== 'available'
             }
             aria-busy={pending}
-            className="w-full pointer-coarse:hitbox-y-[9px]"
+            className="w-full"
           >
             {attempt?.uncertain ? m.auth_account_delete_recovery_repeat() : m.auth_account_delete_submit()}
           </Button>

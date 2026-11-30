@@ -1,7 +1,7 @@
+import { guideIdentifierLimit } from './definition-guide-address';
 import type { KernelClient } from '@rezics/client';
-import { pickText } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
-import { createTypes } from './create-subject';
+import { createTypes } from './definition-types';
 import {
   comparisonField,
   guideCompareValue,
@@ -58,7 +58,7 @@ export function isGuideDigest(value: unknown): value is string {
   return typeof value === 'string' && digestPattern.test(value);
 }
 export const guidePageSize = 20;
-export const guideIdentifierLimit = 4_194_304;
+export { guideIdentifierLimit } from './definition-guide-address';
 export const guideLocales: readonly GuideLocale[] = ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -390,10 +390,7 @@ export async function readGuide(
   }
 }
 
-/** UI language fallback is explicit; authored value languages are never changed by this guide. */
-export function definitionText(values: Record<string, string> | undefined, locale: string) {
-  return pickText(values ?? {}, locale);
-}
+export { definitionText } from './definition-text';
 
 export const guideTypes = createTypes;
 

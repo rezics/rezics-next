@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { publicationAddress } from '../../features/catalogue/definition-publication/address';
 import { DefinitionPublicationWorkspace } from '../../features/catalogue/definition-publication/workspace';
 import {
   createDefinitionPublicationSubject,
   openDefinitionPublication,
   previewDefinitionPublication,
-  publicationAddress,
   readDefinitionPublicationBuild,
   readDefinitionPublicationExtension,
   readDefinitionPublicationRelease,

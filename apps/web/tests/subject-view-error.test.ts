@@ -34,10 +34,10 @@ test('shared subject recovery actions remain distinct accessible touch targets w
   expect(button).toContain('Try again');
   expect(link).toContain('Start again');
   for (const action of [button, link]) {
-    expect(action).toContain('min-h-7');
-    expect(action).toContain('hitbox-[9px]');
+    expect(action).toContain('h-9');
+    expect(action).not.toContain('hitbox');
     expect(action).toContain('whitespace-normal');
-    expect(action).toContain('focus-visible:ring-2');
+    expect(action).toContain('focus-visible:ring-[3px]');
   }
   expect(html).toContain('flex-wrap');
   expect(html).toContain('gap-5');
@@ -100,7 +100,7 @@ test('retry invalidates failed view data, coalesces clicks, and stays available 
   });
   await router.load().catch(() => {});
   const recover = createSubjectViewRecovery();
-  const visit = router.state.location.key;
+  const visit = router.state.location;
   let resets = 0;
   const first = recover(router, visit, () => resets++);
   expect(recover(router, visit, () => resets++)).toBe(first);
@@ -118,6 +118,7 @@ test('a completed recovery cannot reset a different subject visit', async () => 
   const visit = state.location;
   const pending = createSubjectViewRecovery()(router, visit, () => resets++);
   state.location = {};
+  await Promise.resolve();
   finish();
   await pending;
   expect(resets).toBe(0);

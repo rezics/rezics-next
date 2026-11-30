@@ -107,7 +107,7 @@ export function profileSnapshot(value: unknown): PresentationProfile {
 
 /** Private to presentation: no database, authorization, active-head or negative state is retained. */
 export class ProfileCache {
-  readonly #entries = new Map<string, { profile: PresentationProfile; bytes: number }>();
+  readonly #entries = new Map<string, { profile: PresentationProfile; bytes: number; fingerprint?: string }>();
   #bytes = 0;
 
   /** Canonical payload accounting, excluding object/Map overhead and transient read/validation work. */
@@ -115,14 +115,41 @@ export class ProfileCache {
     return { entries: this.#entries.size, bytes: this.#bytes };
   }
 
-  /** The caller must supply the body read from the owning database on every invocation. */
+  /** Pin the validated entries offered to this SQL read. Concurrent eviction cannot lose a matching reply. */
+  lookup() {
+    const offered = new Map<string, PresentationProfile>();
+    for (const [digest, entry] of this.#entries) {
+      if (entry.fingerprint) offered.set(digest + '/' + entry.fingerprint, entry.profile);
+    }
+    return {
+      keys: [...offered.keys()],
+      resolve: (digest: string, fingerprint: string, body: unknown) => {
+        const hit = offered.get(digest + '/' + fingerprint);
+        if (hit) {
+          const entry = this.#entries.get(digest);
+          if (entry?.profile === hit) {
+            this.#entries.delete(digest);
+            this.#entries.set(digest, entry);
+          }
+          return hit;
+        }
+        return this.#read(digest, body, fingerprint);
+      },
+    };
+  }
+
+  /** Verify supplied bodies, including callers that have no database fingerprint. */
   read(digest: string, body: unknown): PresentationProfile {
-    // A digest cached from another pool cannot validate this pool's stored body.
+    return this.#read(digest, body);
+  }
+
+  #read(digest: string, body: unknown, fingerprint?: string): PresentationProfile {
     const profile = profileSnapshot(body);
     if (profileDigest(profile) !== digest) throw new Error('Stored presentation profile digest mismatch');
     const hit = this.#entries.get(digest);
     if (hit) {
       this.#entries.delete(digest);
+      if (fingerprint) hit.fingerprint = fingerprint;
       this.#entries.set(digest, hit);
       return hit.profile;
     }
@@ -139,7 +166,7 @@ export class ProfileCache {
       this.#entries.delete(oldest[0]);
       this.#bytes -= oldest[1].bytes;
     }
-    this.#entries.set(digest, { profile: snapshot, bytes });
+    this.#entries.set(digest, { profile: snapshot, bytes, ...(fingerprint && { fingerprint }) });
     this.#bytes += bytes;
     return snapshot;
   }

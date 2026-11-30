@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -266,7 +266,7 @@ function expectPageLocale(html: string, locale: 'en' | 'zh-Hans') {
   );
   expect(html).toContain(m.search_heading({}, opt));
   expect(html).toContain(m.search_filters({}, opt));
-  expect(html).toContain(`<h2 class="font-medium">${m.search_filters({}, opt)}</h2>`);
+  expect(html).toContain(`>${m.search_filters({}, opt)}</h2>`);
   expect(html).toContain(m.search_close_filters({}, opt));
   expect(html).toContain(m.search_apply({}, opt));
   expect(html).toContain(m.search_no_results({}, opt));
@@ -307,13 +307,17 @@ test('Search page chrome and malformed-input recovery follow the page locale aga
     const chineseRecovery = recoveryMarkup('zh-Hans');
     expect(englishRecovery).toContain(m.search_input_recovery_title({}, options.en));
     expect(englishRecovery).toContain(m.search_input_recovery_apply({}, options.en));
-    expect(englishRecovery).toContain(m.search_input_recovery_remove({}, options.en));
+    expect(englishRecovery).toContain(
+      m.search_input_remove_field({ field: m.search_input_field_condition({}, options.en) }, options.en),
+    );
     expect(englishRecovery).toContain('condition');
     expect(englishRecovery).toContain('{&quot;and&quot;:[]}');
     expect(englishRecovery).not.toContain(m.search_input_recovery_title({}, options['zh-Hans']));
     expect(chineseRecovery).toContain(m.search_input_recovery_title({}, options['zh-Hans']));
     expect(chineseRecovery).toContain(m.search_input_recovery_apply({}, options['zh-Hans']));
-    expect(chineseRecovery).toContain(m.search_input_recovery_remove({}, options['zh-Hans']));
+    expect(chineseRecovery).toContain(
+      m.search_input_remove_field({ field: m.search_input_field_condition({}, options['zh-Hans']) }, options['zh-Hans']),
+    );
     expect(chineseRecovery).toContain('{&quot;and&quot;:[]}');
     expect(chineseRecovery).not.toContain(m.search_input_recovery_title({}, options.en));
 
@@ -401,7 +405,7 @@ test('resource-language refusal, preparation, unavailable and missing-release st
   }
 
   const stale = resourceLanguagePageData();
-  stale.refinement = undefined;
+  delete stale.refinement;
   stale.resourceLanguage = resourceLanguageRefinement(
     [],
     stale.selectedFacets[RESOURCE_LANGUAGE_PROPERTY] ?? [],
@@ -464,6 +468,42 @@ test('owner-only, mixed and catalogue populations retain predicates while exposi
   }
 });
 
+test('Discovery renders primary hits before opening Filters and retains them while option values load', async () => {
+  const data = applicabilityPageData([], { type: 'all', statement: 'all' }, false, true);
+  const request = [{ property: 'schema:author', size: 10 }];
+  data.refinement = { key: 'deferred-options', properties: data.refinement!.properties, initialRequest: request };
+  const pending = Promise.withResolvers<FacetState>();
+  const read = spyOn(await import('../src/search/refinement/server'), 'readRefinement').mockReturnValue(pending.promise);
+  const component = () => createElement(SearchPage, { query: 'Mira', data, locale: 'en' });
+  const router = createRouter({
+    routeTree: createRootRoute({ component }),
+    history: createMemoryHistory({ initialEntries: ['/en/search?q=Mira'] }),
+  });
+  const host = document.createElement('main');
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  try {
+    const html = renderToStaticMarkup(component());
+    expect(html).toContain('filters=open#search-filters');
+    await router.load();
+    await act(async () => root.render(createElement(RouterProvider, { router })));
+    expect(host.textContent).toContain('Current public collection');
+    expect(read).toHaveBeenCalledTimes(0);
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-controls="search-filters"]')!.click());
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0]?.[0]).toMatchObject({ data: { facets: request } });
+    expect(host.querySelector('#search-filters')?.textContent).toContain(m.candidate_loading({}, options.en));
+    expect(host.textContent).toContain('Current public collection');
+    await act(async () => pending.resolve({ status: 'preparing', code: 'index_not_ready' }));
+    expect(host.querySelector('#search-filters')?.textContent).not.toContain(m.candidate_loading({}, options.en));
+    expect(host.textContent).toContain('Current public collection');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    read.mockRestore();
+  }
+});
+
 test('mobile Filters heading follows the supplied locale while ambient English differs', async () => {
   const route = createRootRoute({
     component: () =>
@@ -478,7 +518,7 @@ test('mobile Filters heading follows the supplied locale while ambient English d
     history: createMemoryHistory({ initialEntries: ['/zh-Hans/search?q=Mira'] }),
   });
   const host = document.createElement('main');
-  document.body.append(host);
+  document.body.appendChild(host);
   const ambient = getLocale();
   setLocale('en', { reload: false });
   width = 390;

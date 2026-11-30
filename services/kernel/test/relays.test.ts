@@ -1,9 +1,11 @@
+import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { walkProcessEnvironment } from '../../../scripts/walk-stack.ts';
 import { createPool } from '../src/database/pool.ts';
 import { projectBatch, readBatch, type Envelope } from '../src/events/log.ts';
 import { relayConcurrencyForPool, startRelays, type Relay } from '../src/events/relays.ts';
+import { advanceScheduledCheckpoint, withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
 import scanPartitions from '../src/events/scan-partitions.sql';
 import { readWorkerConfig } from '../src/worker.ts';
 import { workerTestEnv } from './support/worker-env.ts';
@@ -21,6 +23,109 @@ const CREATED = 'com.rezics.subject.created.v1';
 let nextPartition = 1024 + Math.floor(Math.random() * 2048);
 const freshPartition = () => nextPartition++;
 const freshConsumer = () => `test_${crypto.randomUUID().replaceAll('-', '')}`;
+
+test('scheduled consumers share a commit only on one partition and skip locked or stale checkpoints', async () => {
+  const home = freshPartition();
+  const partitions = [home, home, home, home, freshPartition()];
+  const consumers = partitions.map(freshConsumer);
+  await admin.query(
+    'INSERT INTO core.consumer_checkpoint(partition_no,consumer) SELECT * FROM unnest($1::integer[], $2::text[])',
+    [partitions, consumers],
+  );
+  const blocker = await admin.connect();
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT 1 FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2 FOR UPDATE', [
+      consumers[2],
+      home,
+    ]);
+    const advance = (i: number, previous: bigint) =>
+      advanceScheduledCheckpoint(pool, {
+        partition: partitions[i]!,
+        consumer: consumers[i]!,
+        previous: { epoch: null, position: previous },
+        next: { epoch: 1, position: 1n },
+      });
+    expect(
+      await withScheduledRelay(pool, () => Promise.all(consumers.map((_, i) => advance(i, i === 3 ? 2n : 0n)!))),
+    ).toEqual([true, true, false, false, true]);
+    const committed = await admin.query<{ consumer: string; tx: string }>(
+      'SELECT consumer, xmin::text AS tx FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[]) AND position=1',
+      [consumers],
+    );
+    const transactions = new Map(committed.rows.map((row) => [row.consumer, row.tx]));
+    expect(transactions.size).toBe(3);
+    expect(transactions.get(consumers[0]!)).toBe(transactions.get(consumers[1]!));
+    expect(transactions.get(consumers[0]!)).not.toBe(transactions.get(consumers[4]!));
+    await blocker.query('ROLLBACK');
+    expect(await withScheduledRelay(pool, async () => advance(2, 0n))).toBe(true);
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [consumers]);
+  }
+});
+
+test('scheduled checkpoints wait behind the active home commit without taking another connection', async () => {
+  const home = freshPartition();
+  const other = freshPartition();
+  const consumers = [freshConsumer(), freshConsumer(), freshConsumer(), freshConsumer()];
+  const url = new URL(databaseUrl!);
+  const name = `relay_${crypto.randomUUID()}`;
+  url.searchParams.set('application_name', name);
+  const workers = createPool(url.href, { max: 4 });
+  const blocker = await admin.connect();
+  const submit = (partition: number, consumer: string) =>
+    withScheduledRelay(workers, () =>
+      advanceScheduledCheckpoint(workers, {
+        partition,
+        consumer,
+        previous: { epoch: null, position: 0n },
+        next: { epoch: 1, position: 1n },
+      })!,
+    );
+  const pending: Promise<boolean>[] = [];
+  try {
+    await blocker.query(
+      'INSERT INTO core.consumer_checkpoint(partition_no,consumer) SELECT * FROM unnest($1::int[], $2::text[])',
+      [[home, home, home, other], consumers],
+    );
+    await append(home, null);
+    await append(other, null);
+    await blocker.query('BEGIN');
+    // Hold exactly the native home every advancing checkpoint on this partition needs.
+    await blocker.query('SELECT FROM search.freshness_home WHERE partition_no=$1 FOR NO KEY UPDATE', [home]);
+    pending.push(submit(home, consumers[0]!));
+    const waiters = async () =>
+      (
+        await admin.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND application_name=$1 AND wait_event_type='Lock'",
+          [name],
+        )
+      ).rows[0]!.n;
+    const deadline = Date.now() + 3000;
+    while ((await waiters()) === 0 && Date.now() < deadline) await Bun.sleep(5);
+    expect(await waiters()).toBe(1);
+    pending.push(submit(home, consumers[1]!), submit(home, consumers[2]!), submit(home, consumers[1]!));
+    // This independent native write also gives the queued submissions time to dispatch.
+    expect(await submit(other, consumers[3]!)).toBe(true);
+    expect(await waiters()).toBe(1);
+    await blocker.query('COMMIT');
+    expect(await Promise.all(pending)).toEqual([true, true, true, false]);
+    const txs = await admin.query<{ tx: string }>(
+      'SELECT xmin::text AS tx FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[]) ORDER BY array_position($1::text[],consumer)',
+      [consumers.slice(0, 3)],
+    );
+    expect(txs.rows[0]!.tx).not.toBe(txs.rows[1]!.tx);
+    expect(txs.rows[1]!.tx).toBe(txs.rows[2]!.tx);
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+    await Promise.allSettled(pending);
+    await workers.end();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [consumers]);
+  }
+});
 
 /** Appends one envelope as the fence does, or only advances the head when `type` is null. */
 async function append(partition: number, type: string | null = CREATED): Promise<bigint> {
@@ -47,6 +152,57 @@ async function append(partition: number, type: string | null = CREATED): Promise
   }
 }
 
+test('scheduled effect-free prefixes use a read-only snapshot and CAS while applicable originals still require the lock', async () => {
+  const partition = freshPartition();
+  const consumer = 'scheduled_read_' + partition;
+  await admin.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES($1,$2)', [partition, consumer]);
+  const first = await append(partition);
+  let applied = 0;
+  let classified = 0;
+  const run = (empty: boolean) =>
+    withScheduledRelay(pool, () =>
+      projectBatch(pool, {
+        partition,
+        consumer,
+        classifyBeforeLock: true,
+        noEffects(envelopes) {
+          classified++;
+          return empty && envelopes.every(({ events }) => events.every((event) => event.type === CREATED));
+        },
+        async apply(envelopes) {
+          applied += envelopes.length;
+        },
+      }),
+    );
+  const blocker = await admin.connect();
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2 FOR UPDATE', [
+      partition,
+      consumer,
+    ]);
+    expect(await run(true)).toEqual({ status: 'busy' });
+    expect(classified).toBe(1);
+    expect(await run(false)).toEqual({ status: 'busy' });
+    expect(applied).toBe(0);
+    await blocker.query('ROLLBACK');
+    expect(await run(false)).toMatchObject({ status: 'read', position: first });
+    expect(applied).toBe(1);
+    const second = await append(partition);
+    await append(partition, null);
+    expect(await run(true)).toMatchObject({ status: 'stopped', reason: 'gap', position: second, envelopes: 1 });
+    expect(applied).toBe(1);
+    expect(await checkpoint(consumer, partition)).toBe(String(second));
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2', [
+      partition,
+      consumer,
+    ]);
+  }
+});
+
 async function checkpoint(consumer: string, partition: number): Promise<string | undefined> {
   const { rows } = await admin.query<{ position: string }>(
     'SELECT position::text FROM core.consumer_checkpoint WHERE consumer = $1 AND partition_no = $2',
@@ -55,6 +211,49 @@ async function checkpoint(consumer: string, partition: number): Promise<string |
   return rows[0]?.position;
 }
 
+test('an enrolled scheduled consumer advances validated effect-free envelopes without applying them', async () => {
+  const consumer = freshConsumer();
+  const partition = freshPartition();
+  await admin.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES ($1,$2)', [
+    partition,
+    consumer,
+  ]);
+  const position = await append(partition);
+  let classified = 0;
+  const run = () =>
+    withScheduledRelay(pool, () =>
+      projectBatch(pool, {
+        consumer,
+        partition,
+        noEffects: (envelopes) => {
+          classified++;
+          return envelopes.length === 1 && envelopes[0]!.position === position;
+        },
+        apply: async () => {
+          throw new Error('An effect-free batch must not dispatch');
+        },
+      }),
+    );
+  const blocker = await admin.connect();
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT 1 FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2 FOR UPDATE', [
+      partition,
+      consumer,
+    ]);
+    expect(await run()).toEqual({ status: 'busy' });
+    expect(classified).toBe(0);
+    expect(await checkpoint(consumer, partition)).toBe('0');
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+  }
+  const batch = await run();
+  expect(batch).toEqual({ status: 'read', envelopes: 1, position });
+  expect(classified).toBe(1);
+  expect(await checkpoint(consumer, partition)).toBe(String(position));
+});
+
 async function drain(consumer: string, partition: number): Promise<bigint> {
   for (;;) {
     const result = await projectBatch(pool, { consumer, partition, apply: async () => {} });
@@ -62,6 +261,102 @@ async function drain(consumer: string, partition: number): Promise<bigint> {
     if (result.envelopes === 0) return result.position;
   }
 }
+
+test('a released read aborts its lock-only transaction and commits enrollment and validated progress', async () => {
+  const partition = freshPartition();
+  const consumer = freshConsumer();
+  // The first empty read still enrolls the consumer durably.
+  expect(await drain(consumer, partition)).toBe(0n);
+  expect(await checkpoint(consumer, partition)).toBe('0');
+  const head = await append(partition);
+  const dbPoint = async () =>
+    (
+      await admin.query<{ position: string; locker: string }>(
+        `SELECT position::text, pg_xact_status(xmax::text::xid8) AS locker
+     FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2`,
+        [consumer, partition],
+      )
+    ).rows[0]!;
+  try {
+    const result = await projectBatch(pool, {
+      consumer,
+      partition,
+      noEffects: () => false,
+      apply: async () => {
+        expect(await dbPoint()).toEqual({ position: '0', locker: 'aborted' });
+      },
+    });
+    expect(result).toEqual({ status: 'read', envelopes: 1, position: head });
+    const next = await append(partition);
+    const failure = new Error('Classifier failed');
+    await expect(
+      projectBatch(pool, {
+        consumer,
+        partition,
+        noEffects: () => {
+          throw failure;
+        },
+        apply: async () => {
+          throw new Error('Unexpected apply');
+        },
+      }),
+    ).rejects.toBe(failure);
+    expect(await checkpoint(consumer, partition)).toBe(String(head));
+    expect(
+      await projectBatch(pool, {
+        consumer,
+        partition,
+        noEffects: () => true,
+        apply: async () => {
+          throw new Error('Unexpected apply');
+        },
+      }),
+    ).toEqual({ status: 'read', envelopes: 1, position: next });
+    expect(await checkpoint(consumer, partition)).toBe(String(next));
+  } finally {
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1', [consumer]);
+  }
+});
+
+test("grouped scans keep each consumer's pending homes and oldest event separate", async () => {
+  const consumers = [freshConsumer(), freshConsumer()];
+  const homes = [freshPartition(), freshPartition()];
+  const discover = createRelayDiscovery(pool);
+  await admin.query(
+    `INSERT INTO core.consumer_checkpoint (partition_no,consumer,epoch,position)
+     SELECT partition_no, consumer, CASE WHEN position>0 THEN epoch END, position
+     FROM core.partition CROSS JOIN unnest($1::text[]) AS watched(consumer)`,
+    [consumers],
+  );
+  try {
+    await discover(consumers);
+    await append(homes[0]!);
+    await append(homes[1]!);
+    for (let i = 0; i < 2; i++)
+      await admin.query(
+        `UPDATE core.consumer_checkpoint c SET epoch=p.epoch,position=p.position
+         FROM core.partition p WHERE c.partition_no=p.partition_no AND c.consumer=$1 AND p.partition_no=$2`,
+        [consumers[i], homes[1 - i]],
+      );
+    const incremental = await discover(consumers);
+    const full = await createRelayDiscovery(pool)(consumers);
+    for (let i = 0; i < 2; i++) {
+      const consumer = consumers[i]!;
+      const rows = full.get(consumer);
+      expect(rows?.map((row) => row.partition_no)).toEqual([homes[i]!]);
+      expect(incremental.get(consumer)).toEqual(rows!);
+      const expected = await admin.query(
+        `SELECT o.recorded_at FROM core.outbox o JOIN core.partition p USING(partition_no,position)
+         WHERE o.partition_no=$1 AND o.event_seq=0`,
+        [homes[i]],
+      );
+      expect(new Date(rows![0]!.oldest_pending_at!).getTime()).toBe(new Date(expected.rows[0]!.recorded_at).getTime());
+    }
+  } finally {
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1)', [consumers]);
+    await admin.query('DELETE FROM core.consumer_lag WHERE consumer=ANY($1)', [consumers]);
+  }
+});
 
 async function until(condition: () => boolean | Promise<boolean>, ms = 10_000): Promise<void> {
   const deadline = performance.now() + ms;
@@ -342,5 +637,58 @@ test('a max-one pool shares its only connection and does not queue behind a held
     await relays.stop();
     held.release();
     await one.end();
+  }
+});
+
+test('independently installed relays share the worker pool limit and serve waiting consumers', async () => {
+  const worker = createPool(databaseUrl, { max: 3 });
+  const partitions = [freshPartition(), freshPartition(), freshPartition(), freshPartition()];
+  for (const partition of partitions) await append(partition);
+  const gate = Promise.withResolvers<void>();
+  const consumers = [freshConsumer(), freshConsumer()];
+  const seen = new Map<string, Set<number>>(consumers.map((consumer) => [consumer, new Set()]));
+  let active = 0;
+  let peak = 0;
+  const groups = consumers.map((consumer) => {
+    const relay: Relay = {
+      consumer,
+      run: (partition) =>
+        projectBatch(worker, {
+          consumer,
+          partition,
+          async apply() {
+            active++;
+            peak = Math.max(peak, active);
+            try {
+              await gate.promise;
+              seen.get(consumer)!.add(partition);
+            } finally {
+              active--;
+            }
+          },
+        }),
+    };
+    return startRelays(worker, [relay], { concurrency: 2, intervalMs: 10, paused: true });
+  });
+  try {
+    groups[0]!.resume();
+    await until(() => active === 2);
+    groups[1]!.resume();
+    await until(
+      async () =>
+        (await admin.query('SELECT 1 FROM core.consumer_lag WHERE consumer=$1', [consumers[1]])).rowCount === 1,
+    );
+    expect(active).toBe(2);
+    await groups[1]!.pause();
+    groups[1]!.resume();
+    gate.resolve();
+    await until(() =>
+      consumers.every((consumer) => partitions.every((partition) => seen.get(consumer)!.has(partition))),
+    );
+    expect(peak).toBe(2);
+  } finally {
+    gate.resolve();
+    await Promise.all(groups.map((group) => group.stop()));
+    await worker.end();
   }
 });

@@ -1,0 +1,406 @@
+{
+  "typeDescriptions": {
+    "rezics:AnimeRelease": {
+      "de": "Eine eigenständig identifizierte Veröffentlichung oder Vertriebsversion von Anime-Inhalten. Getrennt von Werk, Folge, Wiedergabedatei und persönlichem Exemplar; Sprachen und Formate allein erzeugen keine weiteren Veröffentlichungen.",
+      "en": "An independently identified publication or distributed version of anime content. Distinct from the work, episode, playback file or personal copy; languages and formats alone do not create separate releases.",
+      "es": "Una publicación o versión distribuida de contenido de anime con identidad propia. Distinta de la obra, episodio, archivo o copia personal; los idiomas y formatos por sí solos no crean lanzamientos separados.",
+      "fr": "Une publication ou version distribuée de contenu d’anime identifiée indépendamment. Distincte de l’œuvre, de l’épisode, du fichier et de l’exemplaire personnel ; langues et formats ne créent pas seuls de nouvelles éditions.",
+      "ja": "作品自体とは別に識別される、アニメの刊行版または頒布版。エピソード、再生ファイル、個人の所蔵物とも区別し、言語や形式の違いだけで別の版を作りません。",
+      "ko": "작품 자체와 별개로 식별되는 애니메이션의 발행판 또는 배급판. 에피소드, 재생 파일, 개인 소장본과 구별하며 언어나 형식 차이만으로 별도 출시판을 만들지 않습니다.",
+      "zh-Hans": "独立标识的动画出版或发行版本，与作品本身分开。也与单集、播放文件和个人副本区分，不因语言或格式不同就自动创建多个发行版。",
+      "zh-Hant": "具有獨立識別身分的動畫出版或發行版本，與作品本身分開。也與單集、播放檔案及個人副本區別，不因語言或格式不同就自動建立多個發行版。"
+    },
+    "schema:Episode": {
+      "de": "Eine eigenständig identifizierte Folge eines Anime-Werks, etwa Folge 3 oder ein Special; weder Wiedergabedatei noch ganze Staffel.",
+      "en": "An independently identified installment of an anime work, such as episode 3 or a special; not a playback file or a whole season.",
+      "es": "Una entrega identificada de una obra de anime, como el episodio 3 o un especial; no un archivo ni una temporada completa.",
+      "fr": "Un volet d’anime identifié séparément, comme l’épisode 3 ou un spécial ; ni fichier de lecture ni saison entière.",
+      "ja": "第3話や特別編など、個別に識別されるアニメ作品の一回分。再生ファイルやシーズン全体ではありません。",
+      "ko": "3화나 특별편처럼 개별적으로 식별되는 애니메이션의 한 회차입니다. 재생 파일이나 시즌 전체가 아닙니다.",
+      "zh-Hans": "可独立识别的一集动画或其他单篇，如第 3 集或特别篇；不是播放文件，也不是整季。",
+      "zh-Hant": "可獨立識別的一集動畫或其他單篇，例如第 3 集或特別篇；不是播放檔案，也不是整季。"
+    },
+    "schema:MediaObject": {
+      "de": "Eine unabhängig identifizierte Katalogdatei. Ihre Metadaten belegen weder Besitz noch Downloadberechtigung, Wiedergabe oder gesehenen Fortschritt.",
+      "en": "An independently identified catalogue file. Its metadata does not establish possession, permission to download, playback availability or watched progress.",
+      "es": "Un archivo de catálogo identificado de forma independiente. Sus metadatos no prueban posesión, permiso de descarga, disponibilidad de reproducción ni progreso visto.",
+      "fr": "Un fichier de catalogue identifié séparément. Ses métadonnées ne prouvent ni possession, ni droit de téléchargement, ni disponibilité de lecture, ni progression de visionnage.",
+      "ja": "独立して識別されるカタログ上のファイルです。メタデータは所持、ダウンロード権限、再生可能性、視聴進捗を証明しません。",
+      "ko": "독립적으로 식별되는 카탈로그 파일입니다. 메타데이터는 소유, 다운로드 권한, 재생 가능 여부 또는 시청 진행을 증명하지 않습니다.",
+      "zh-Hans": "独立标识的目录文件。其元数据不证明拥有文件、下载权限、可播放状态或观看进度。",
+      "zh-Hant": "獨立識別的目錄檔案。其詮釋資料不證明擁有檔案、下載權限、可播放狀態或觀看進度。"
+    },
+    "schema:Movie": {
+      "de": "Ein animierter Lang- oder Kurzfilm als Werk, unabhängig von seinen veröffentlichten Ausgaben.",
+      "en": "An animated feature or short film as a work, independent of its distributed editions.",
+      "es": "Un largometraje o cortometraje de animación como obra, independiente de sus ediciones distribuidas.",
+      "fr": "Un long ou court métrage d’animation en tant qu’œuvre, indépendamment de ses éditions distribuées.",
+      "ja": "作品としての長編または短編アニメ映画。頒布された各版とは独立した対象です。",
+      "ko": "장편 또는 단편 애니메이션 영화 작품입니다. 배급된 개별 판본과 독립적입니다.",
+      "zh-Hans": "作为作品的动画长片或短片，独立于各个出版发行版本。",
+      "zh-Hant": "作為作品的動畫長片或短片，獨立於各個出版發行版本。"
+    },
+    "schema:TVSeason": {
+      "de": "Eine gesondert identifizierte Staffel einer animierten Fernsehserie, getrennt von Gesamtserie und einzelner Folge.",
+      "en": "A separately identified season of an animated television series, rather than the whole series or a single episode.",
+      "es": "Una temporada identificada de una serie de animación televisiva, distinta de la serie completa y del episodio.",
+      "fr": "Une saison identifiée séparément d’une série télévisée d’animation, distincte de la série entière et d’un épisode.",
+      "ja": "テレビアニメの中で個別に識別される一つのシーズン。シリーズ全体や単一のエピソードとは区別します。",
+      "ko": "TV 애니메이션에서 별도로 식별되는 한 시즌입니다. 시리즈 전체나 개별 에피소드와 구별합니다.",
+      "zh-Hans": "电视动画中可单独识别的一季，与整个系列和单集分开。",
+      "zh-Hant": "電視動畫中可單獨識別的一季，與完整系列及單集分開。"
+    },
+    "schema:TVSeries": {
+      "de": "Eine animierte Fernsehserie als Werk mit ihren Staffeln und Folgen, unabhängig von einer bestimmten Veröffentlichung.",
+      "en": "An animated television series as a work spanning its seasons and episodes, distinct from a particular publication release.",
+      "es": "Una serie de animación televisiva como obra que abarca temporadas y episodios, distinta de una edición distribuida concreta.",
+      "fr": "Une série télévisée d’animation en tant qu’œuvre regroupant saisons et épisodes, distincte d’une édition donnée.",
+      "ja": "シーズンやエピソードを含む作品としてのテレビアニメシリーズ。特定の刊行版とは別です。",
+      "ko": "시즌과 에피소드를 아우르는 TV 애니메이션 시리즈 작품입니다. 특정 발행판과는 별개입니다.",
+      "zh-Hans": "包含各季和各集的电视动画作品系列，与某一具体发行版分开。",
+      "zh-Hant": "包含各季與各集的電視動畫作品系列，與某個具體發行版分開。"
+    },
+    "bf:Instance": {
+      "de": "Eine identifizierte veröffentlichte Buchausgabe, etwa eine bestimmte Übersetzung; getrennt vom persönlichen Exemplar.",
+      "en": "An identified published edition of a book work, such as a particular translation; separate from a personal copy.",
+      "es": "Una edición publicada e identificada de un libro, como una traducción concreta; distinta de un ejemplar personal.",
+      "fr": "Une édition publiée et identifiée d’un livre, comme une traduction donnée ; distincte d’un exemplaire personnel.",
+      "ja": "特定の翻訳版など、独立して識別される書籍の刊行版。個人の所蔵本とは別です。",
+      "ko": "특정 번역판처럼 별도로 식별되는 책의 출판 판본입니다. 개인 소장본과는 다릅니다.",
+      "zh-Hans": "可独立识别的书籍出版版本，如某一译本；与个人持有的副本分开。",
+      "zh-Hant": "可獨立識別的書籍出版版本，例如特定譯本；與個人持有的副本分開。"
+    },
+    "schema:Book": {
+      "de": "Ein Buch als Werk, unabhängig von einer bestimmten Ausgabe, Übersetzung oder einem persönlichen Exemplar.",
+      "en": "A book work independent of any particular edition, translation or physical copy.",
+      "es": "Una obra bibliográfica independiente de una edición, traducción o ejemplar concreto.",
+      "fr": "Une œuvre livresque indépendante de toute édition, traduction ou copie particulière.",
+      "ja": "特定の版、翻訳、個人の所蔵本から独立した書籍の作品。",
+      "ko": "특정 판본이나 번역, 개인 소장본과 독립된 책 작품입니다.",
+      "zh-Hans": "独立于具体版本、翻译及个人藏本的书籍作品。",
+      "zh-Hant": "獨立於特定版本、翻譯及個人藏本的書籍作品。"
+    },
+    "wd:Q95074": {
+      "de": "Eine eigenständig identifizierbare fiktive Figur, auch Maschine, Schiff oder Organisation; Auftritte und Sprechrollen werden am Werk erfasst.",
+      "en": "An independently identifiable fictional character, including a fictional machine, ship or organization; appearances and voice credits belong on works.",
+      "es": "Un personaje ficticio identificable, incluida una máquina, nave u organización ficticia; las apariciones y voces se registran en las obras.",
+      "fr": "Un personnage fictif identifiable, y compris une machine, un vaisseau ou une organisation fictive ; apparitions et crédits vocaux sont portés par les œuvres.",
+      "ja": "独立して識別できる架空のキャラクター。架空の機械、船、組織も含みます。登場や声の出演は作品側に記録します。",
+      "ko": "독립적으로 식별되는 허구의 캐릭터입니다. 가상의 기계, 함선, 조직도 포함합니다. 등장과 음성 크레딧은 작품에 기록합니다.",
+      "zh-Hans": "可独立识别的虚构角色，也包括虚构机器、船只或组织；登场及配音署名记录在作品上。",
+      "zh-Hant": "可獨立識別的虛構角色，也包含虛構機器、船艦或組織；登場與配音署名記錄在作品上。"
+    },
+    "skos:Concept": {
+      "de": "Ein Klassifikationskonzept für Genre, Schlagwort, Rolle oder andere benannte Kategorien; sein Fokus kann auf ein Subjekt verweisen.",
+      "en": "A classification concept used for a genre, tag, role or other named category; it may point to a subject through its focus.",
+      "es": "Un concepto de clasificación usado como género, etiqueta, función u otra categoría; puede representar un sujeto mediante su foco.",
+      "fr": "Un concept de classification servant de genre, mot-clé, rôle ou autre catégorie nommée ; son objet central peut renvoyer à un sujet.",
+      "ja": "ジャンル、タグ、役割などの分類に使う概念。焦点の関連を通じて具体的な対象を表すこともできます。",
+      "ko": "장르, 태그, 역할 등 이름 있는 분류에 쓰이는 개념입니다. 초점 관계로 구체적인 대상을 가리킬 수도 있습니다.",
+      "zh-Hans": "用于题材、标签、职务等分类的概念，也可通过焦点关系指向具体对象。",
+      "zh-Hant": "用於題材、標籤、職務等分類的概念，也能透過焦點關係指向具體對象。"
+    },
+    "skos:ConceptScheme": {
+      "de": "Ein benanntes System zur Ordnung von Klassifikationskonzepten; System und Konzepte sind getrennte Katalogsubjekte.",
+      "en": "A named scheme organizing classification concepts; a scheme and its concepts are separate catalogue subjects.",
+      "es": "Un esquema con nombre que organiza conceptos; el esquema y cada concepto son sujetos distintos del catálogo.",
+      "fr": "Un schéma nommé organisant des concepts ; le schéma et chacun de ses concepts sont des sujets distincts du catalogue.",
+      "ja": "分類概念をまとめる名前付きの体系。体系と各概念は別々のカタログ対象です。",
+      "ko": "분류 개념을 정리하는 이름 있는 체계입니다. 체계와 각 개념은 서로 다른 목록 대상입니다.",
+      "zh-Hans": "组织分类概念的具名体系；体系与其中每个概念都是独立的目录对象。",
+      "zh-Hant": "組織分類概念的具名體系；體系與其中每個概念各自是獨立的目錄對象。"
+    },
+    "schema:AdministrativeArea": {
+      "de": "Ein benanntes Verwaltungsgebiet als Ort, getrennt von einem Veranstaltungsort darin.",
+      "en": "A named administrative region represented as a place, distinct from a venue within it.",
+      "es": "Una región administrativa con nombre representada como lugar, distinta de un recinto situado en ella.",
+      "fr": "Une région administrative nommée représentée comme un lieu, distincte d’un établissement qui s’y trouve.",
+      "ja": "場所として表す名称のある行政区域です。その区域内の会場とは別の対象です。",
+      "ko": "장소로 나타낸 이름 있는 행정 구역이며, 그 안의 공연장과는 별개입니다.",
+      "zh-Hans": "以地点表示的具名行政区域，与其中的活动场所分别识别。",
+      "zh-Hant": "以地點表示的具名行政區域，與其中的活動場所分別識別。"
+    },
+    "schema:Event": {
+      "de": "Ein zeitlich bestimmtes Ereignis mit eigener Identität, getrennt von Ort und Beteiligten.",
+      "en": "A bounded occurrence with its own identity, distinct from its venue and participants.",
+      "es": "Un acontecimiento delimitado con identidad propia, distinto de su lugar y sus participantes.",
+      "fr": "Un événement délimité doté de sa propre identité, distinct de son lieu et de ses participants.",
+      "ja": "独自の識別対象となる期間の定まった出来事です。場所や参加者とは別に記録します。",
+      "ko": "고유한 정체성을 가진 시간 범위가 정해진 사건으로, 장소 및 참여자와 구별됩니다.",
+      "zh-Hans": "具有自身身份和时间范围的事件，与地点及参与者分别识别。",
+      "zh-Hant": "具有自身身分與時間範圍的事件，與地點及參與者分別識別。"
+    },
+    "wd:Q2095": {
+      "de": "Ein Lebensmittel oder essbarer Stoff, etwa Mehl; ein Rezept beschreibt dessen Zubereitung.",
+      "en": "A food or edible substance, such as flour; a recipe describes how to prepare it.",
+      "es": "Un alimento o sustancia comestible, como la harina; la receta describe cómo prepararlo.",
+      "fr": "Un aliment ou une substance comestible, comme la farine ; une recette décrit sa préparation.",
+      "ja": "小麦粉などの食品や食用の物質。調理方法を記すレシピとは別の対象です。",
+      "ko": "밀가루 같은 식품이나 먹을 수 있는 물질입니다. 조리법은 이를 준비하는 방법을 설명합니다.",
+      "zh-Hans": "可食用的食物或物质，如面粉；食谱则描述如何制作食物。",
+      "zh-Hant": "可供食用的食品或物質，例如麵粉；食譜則說明食物的製作方式。"
+    },
+    "schema:Organization": {
+      "de": "Eine Organisation oder als Mitwirkende genannte Gruppe, etwa ein Verlag oder Studio.",
+      "en": "An organization or credited group, such as a publisher or studio.",
+      "es": "Una organización o grupo acreditado, como una editorial o un estudio.",
+      "fr": "Une organisation ou un groupe crédité, par exemple une maison d’édition ou un studio.",
+      "ja": "出版社や制作スタジオなどの組織、またはクレジットに記載された団体。",
+      "ko": "출판사나 스튜디오 같은 조직 또는 크레딧에 기재된 단체입니다.",
+      "zh-Hans": "出版社、工作室等组织，或署名的团体。",
+      "zh-Hant": "出版社、製作公司等組織，或具署名的團體。"
+    },
+    "schema:Person": {
+      "de": "Eine reale Person im Katalog, etwa ein Autor; fiktive Figuren haben einen eigenen Typ.",
+      "en": "A real person identified in the catalogue, for example an author; distinct from a fictional character.",
+      "es": "Una persona real identificada en el catálogo, por ejemplo un autor; los personajes ficticios tienen otro tipo.",
+      "fr": "Une personne réelle identifiée dans le catalogue, par exemple un auteur ; les personnages fictifs ont un autre type.",
+      "ja": "著者など、カタログで識別される実在の人物。架空のキャラクターとは区別します。",
+      "ko": "저자처럼 목록에서 식별하는 실제 인물입니다. 허구의 캐릭터와 구별합니다.",
+      "zh-Hans": "目录中可识别的真实人物，如作者；与虚构角色分开记录。",
+      "zh-Hant": "目錄中可識別的真實人物，例如作者；與虛構角色分開記錄。"
+    },
+    "schema:Place": {
+      "de": "Ein bestimmter geografischer oder baulicher Ort, getrennt von den dort stattfindenden Ereignissen.",
+      "en": "A specific geographic or constructed place, distinct from events held there.",
+      "es": "Un lugar geográfico o construido concreto, distinto de los eventos que se celebran allí.",
+      "fr": "Un lieu géographique ou construit précis, distinct des événements qui s’y déroulent.",
+      "ja": "地理上または建造物として特定できる場所です。そこで行われるイベントとは別の対象です。",
+      "ko": "지리적 또는 건축물로 구분되는 구체적인 장소입니다. 그곳에서 열리는 행사와는 별개입니다.",
+      "zh-Hans": "可具体识别的地理地点或建成场所，与在那里举行的活动分别建档。",
+      "zh-Hant": "可具體識別的地理地點或建成場所，與在該處舉行的活動分別建檔。"
+    },
+    "rezics:ReleaseGroup": {
+      "de": "Eine von AniDB identifizierte Quellgruppe, die mit den von ihr veröffentlichten Dateien verknüpft ist. Ihre Identität bleibt von jeder Datei und Veröffentlichung getrennt.",
+      "en": "An AniDB source group linked to the files it releases. Its identity remains separate from each file and publication release.",
+      "es": "Un grupo de origen identificado por AniDB y vinculado a los archivos que publica. Su identidad se mantiene separada de cada archivo y de cada lanzamiento.",
+      "fr": "Un groupe source identifié par AniDB et associé aux fichiers qu’il diffuse. Son identité reste distincte de chaque fichier et de chaque publication.",
+      "ja": "AniDB が識別し、配布するファイルと関連付けるソースグループです。各ファイルや刊行リリースとは別の識別対象です。",
+      "ko": "AniDB가 식별하고 배포 파일과 연결하는 출처 그룹입니다. 각 파일 및 발행 릴리스와 별개의 식별 대상입니다.",
+      "zh-Hans": "由 AniDB 标识并与其发布的文件关联的来源组。其身份与每个文件及出版发行版分别保留。",
+      "zh-Hant": "由 AniDB 識別並與其發佈的檔案關聯的來源群組。其身分與各檔案及出版發行版分開保留。"
+    },
+    "schema:SoftwareApplication": {
+      "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",
+      "en": "An identified software application, such as a reading tool; game works and their releases have separate Types.",
+      "es": "Una aplicación identificable, como un lector; las obras de videojuegos y sus lanzamientos tienen tipos propios.",
+      "fr": "Une application identifiable, comme un logiciel de lecture ; les jeux et leurs éditions ont des types distincts.",
+      "ja": "閲覧ツールなど、個別に識別できるアプリケーション。ゲーム作品とそのリリースには別の型があります。",
+      "ko": "독서 도구처럼 개별적으로 식별되는 응용 프로그램입니다. 게임 작품과 출시판에는 별도 유형이 있습니다.",
+      "zh-Hans": "可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。",
+      "zh-Hant": "可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。"
+    },
+    "wd:Q2620972": {
+      "de": "Ein benannter, geordneter Abschnitt aus Folgen oder Kapiteln eines Werks mit erster und letzter Teilnummer.",
+      "en": "A named, ordered span of episodes or chapters within a work, with first and last part numbers.",
+      "es": "Un tramo narrativo con nombre y orden dentro de una obra, delimitado por números de episodios o capítulos.",
+      "fr": "Une suite nommée et ordonnée d’épisodes ou de chapitres d’une œuvre, délimitée par ses premiers et derniers numéros.",
+      "ja": "作品内のエピソードや章を順にまとめた、名前のある物語の区間。最初と最後の番号で範囲を示します。",
+      "ko": "작품의 에피소드나 장을 순서대로 묶은 이름 있는 이야기 구간입니다. 첫 부분과 마지막 부분의 번호로 범위를 나타냅니다.",
+      "zh-Hans": "作品中有名称且按顺序排列的一段集数或章节范围，以首尾编号界定。",
+      "zh-Hant": "作品內具有名稱且依序排列的一段集數或章節，以起訖編號界定範圍。"
+    },
+    "schema:VideoGame": {
+      "de": "Ein Videospiel als Werk mit zusammengefassten Plattformangaben; getrennt von einer bestimmten Softwareveröffentlichung und einem persönlichen Exemplar.",
+      "en": "A video game work with its aggregate platform information; distinct from a specific software release or personal copy.",
+      "es": "Un videojuego como obra con información conjunta de plataformas; distinto de un lanzamiento de software o una copia personal.",
+      "fr": "Un jeu vidéo en tant qu’œuvre avec ses plateformes agrégées ; distinct d’une édition logicielle donnée ou d’un exemplaire personnel.",
+      "ja": "対応機種の集約情報を持つゲーム作品。特定のソフトウェアリリースや個人の所蔵物とは区別します。",
+      "ko": "여러 플랫폼 정보를 모아 기록하는 게임 작품입니다. 특정 소프트웨어 출시판이나 개인 소장본과 구별합니다.",
+      "zh-Hans": "汇总平台信息的电子游戏作品，与具体软件发行版及个人副本分开。",
+      "zh-Hant": "彙整平台資訊的電子遊戲作品，與特定軟體發行版及個人副本分開。"
+    },
+    "wd:Q209163": {
+      "de": "Ein eigenständig benennbares Zusatzwerk zu einem Spiel, einschließlich Erweiterungen und DLC; Patch, Download oder gebündelte Datei allein begründen kein Werk.",
+      "en": "An independently referable game add-on work, including expansions and DLC; a patch, download file or bundled asset without work identity is not enough.",
+      "es": "Una obra complementaria de videojuego con identidad propia, incluidas expansiones y DLC; un parche, archivo descargado o recurso incluido no basta.",
+      "fr": "Une œuvre additionnelle de jeu identifiable, y compris extension ou DLC ; un correctif, fichier téléchargé ou élément intégré ne suffit pas à constituer une œuvre.",
+      "ja": "拡張パックやDLCを含む、独立して参照できるゲームの追加作品。作品としての同一性がないパッチや配布ファイル、同梱素材は含めません。",
+      "ko": "확장팩과 DLC를 포함해 독립적으로 참조할 수 있는 게임의 추가 작품입니다. 작품 정체성이 없는 패치, 다운로드 파일, 동봉 자산은 해당하지 않습니다.",
+      "zh-Hans": "可独立引用的游戏追加作品，包括资料片和 DLC；没有独立作品身份的补丁、下载文件或附带素材不算。",
+      "zh-Hant": "可獨立參照的遊戲追加作品，包括資料片和 DLC；沒有獨立作品身分的修補程式、下載檔案或附帶素材不算。"
+    },
+    "wd:Q20631656": {
+      "de": "Eine eigenständig identifizierte Softwareveröffentlichung für ein oder mehrere Werke; Plattform- und Sprachlisten allein erzeugen keine weiteren Veröffentlichungen.",
+      "en": "An independently identified software release representing one or more works; platform and language lists alone do not create separate releases.",
+      "es": "Un lanzamiento de software identificado de forma independiente que representa una o varias obras; las listas de plataformas e idiomas no crean lanzamientos por sí solas.",
+      "fr": "Une édition logicielle identifiée séparément représentant une ou plusieurs œuvres ; les listes de langues et de plateformes ne créent pas seules de nouvelles éditions.",
+      "ja": "一つ以上の作品を収録する、独立して識別されたソフトウェアリリース。機種や言語の一覧だけで別のリリースを作りません。",
+      "ko": "하나 이상의 작품을 담은 독립적으로 식별되는 소프트웨어 출시판입니다. 플랫폼과 언어 목록만으로 새 출시판을 만들지 않습니다.",
+      "zh-Hans": "体现一部或多部作品、可独立识别的软件发行版；平台和语言列表本身不会产生多个发行版。",
+      "zh-Hant": "體現一部或多部作品、可獨立識別的軟體發行版；平台和語言清單本身不會產生多個發行版。"
+    },
+    "schema:PublicationVolume": {
+      "de": "Ein eigenständig benennbarer veröffentlichter Band eines Manga-Werks; Reihe verknüpfen und Bandnummer als Position angeben.",
+      "en": "An independently referable published volume of a manga work; link its series and record its ordinal with position.",
+      "es": "Un volumen publicado de manga con identidad propia; enlaza su serie y registra su ordinal con la posición.",
+      "fr": "Un volume publié de manga identifiable séparément ; relier sa série et indiquer son numéro par la position.",
+      "ja": "漫画作品の、独立して参照できる刊行巻。所属シリーズを関連付け、巻番号を位置で記録します。",
+      "ko": "독립적으로 참조할 수 있는 만화의 출판 권입니다. 소속 시리즈를 연결하고 위치로 권 번호를 기록합니다.",
+      "zh-Hans": "可独立引用的漫画出版卷，通过所属系列关联作品，以位置记录卷号。",
+      "zh-Hant": "可獨立參照的漫畫出版卷，透過所屬系列連結作品，以位置記錄卷號。"
+    },
+    "schema:ComicSeries": {
+      "de": "Ein Manga- oder Comicserienwerk unabhängig von seinen veröffentlichten Bänden; nicht auf japanische Herkunft beschränkt.",
+      "en": "A manga or comic-series work independent of its published volumes; not restricted to works of Japanese origin.",
+      "es": "Una obra de manga o serie de cómics, independiente de sus volúmenes publicados; no se limita al origen japonés.",
+      "fr": "Une œuvre de manga ou série de bande dessinée, indépendante de ses volumes publiés ; sans restriction à l’origine japonaise.",
+      "ja": "刊行された各巻から独立した漫画の作品シリーズ。日本で制作された作品に限定しません。",
+      "ko": "출판된 개별 권과 독립된 만화 시리즈 작품입니다. 일본 작품으로 한정하지 않습니다.",
+      "zh-Hans": "独立于各出版卷的漫画系列作品，不限于日本创作的漫画。",
+      "zh-Hant": "獨立於各出版卷的漫畫系列作品，不限於日本創作的漫畫。"
+    },
+    "wd:Q34379": {
+      "de": "Die Identität eines Musikinstruments, nicht eines einzelnen Instruments oder der Person, die es verwendet.",
+      "en": "A musical instrument identity, not a particular instrument instance or the person who uses it.",
+      "es": "La identidad de un instrumento musical, no la de un ejemplar concreto ni la persona que lo utiliza.",
+      "fr": "L’identité d’un instrument de musique, distincte d’un exemplaire précis et de la personne qui l’utilise.",
+      "ja": "楽器という種類の識別対象です。個々の楽器や使用する人そのものではありません。",
+      "ko": "악기 종류의 식별 대상입니다. 개별 악기나 그것을 사용하는 사람을 뜻하지 않습니다.",
+      "zh-Hans": "乐器这一类对象的身份，不代表某一件乐器或使用它的人。",
+      "zh-Hant": "樂器這一類對象的身分，不代表某一件樂器或使用它的人。"
+    },
+    "schema:MusicEvent": {
+      "de": "Eine bestimmte Musikveranstaltung mit eigener Zeit und eigenem Ort, getrennt von Aufführung und Veranstaltungsort.",
+      "en": "An identified music event with its own time and place, distinct from a performance or venue.",
+      "es": "Un evento musical identificado con fecha y lugar propios, distinto de una actuación o un recinto.",
+      "fr": "Un événement musical identifié avec ses propres dates et lieu, distinct d’une représentation ou d’un lieu.",
+      "ja": "日時と場所を持つ特定の音楽イベントです。個々の公演や会場とは別の対象です。",
+      "ko": "날짜와 장소가 따로 있는 식별된 음악 행사입니다. 개별 공연이나 공연장과는 별개의 대상입니다.",
+      "zh-Hans": "具有自身时间和地点的特定音乐活动，与单次演出或场所分别识别。",
+      "zh-Hant": "具有自身時間與地點的特定音樂活動，與單次演出或場所分別識別。"
+    },
+    "schema:MusicVenue": {
+      "de": "Ein bestimmter Ort für Musikaufführungen, getrennt von der dort stattfindenden Musikveranstaltung.",
+      "en": "A specific place used for music performances, separate from the music event held there.",
+      "es": "Un lugar concreto donde se celebran actuaciones musicales, distinto del evento musical que acoge.",
+      "fr": "Un lieu précis destiné aux représentations musicales, distinct de l’événement qui s’y déroule.",
+      "ja": "音楽公演に使われる具体的な場所です。そこで開催される音楽イベントとは別の対象です。",
+      "ko": "음악 공연에 사용되는 구체적인 장소입니다. 그곳에서 열리는 음악 행사와는 별개의 대상입니다.",
+      "zh-Hans": "用于音乐演出的具体地点，与在此举办的音乐活动分别识别。",
+      "zh-Hant": "用於音樂演出的具體場所，與在此舉辦的音樂活動分別識別。"
+    },
+    "schema:Recipe": {
+      "de": "Anleitung und Zutaten zur Zubereitung von Speisen; getrennt vom Lebensmittel selbst und vom persönlichen Kochvorgang.",
+      "en": "Instructions and ingredients for preparing food; distinct from the food itself or a personal cooking session.",
+      "es": "Instrucciones e ingredientes para preparar comida; distinta del alimento y de una sesión personal de cocina.",
+      "fr": "Des instructions et ingrédients pour préparer un aliment ; distincts de l’aliment lui-même et d’une séance personnelle de cuisine.",
+      "ja": "食品を調理するための手順と材料。食品そのものや個人の調理記録とは別の対象です。",
+      "ko": "음식을 만드는 방법과 재료를 설명하는 조리법입니다. 음식 자체나 개인의 요리 세션과 구별합니다.",
+      "zh-Hans": "制作食物所需的步骤与食材，与食物本身及个人烹饪记录分开。",
+      "zh-Hant": "製作食物所需的步驟與食材，與食物本身及個人烹調紀錄分開。"
+    },
+    "schema:BookSeries": {
+      "de": "Eine Buchreihe; jedes Mitglied verweist mit der Serienzugehörigkeit auf sie und kann seine Position angeben.",
+      "en": "A series of books; each member links to the series with part of the series, optionally recording its position.",
+      "es": "Una serie de libros; cada miembro se vincula con parte de la serie y puede indicar su posición.",
+      "fr": "Une série de livres ; chaque membre s’y rattache par son appartenance à la série et peut préciser sa position.",
+      "ja": "書籍のシリーズ。各作品からシリーズ所属の関連を張り、必要に応じて位置を記録します。",
+      "ko": "책 시리즈입니다. 각 구성원이 시리즈 소속 관계로 연결하며 필요하면 순번을 기록합니다.",
+      "zh-Hans": "一组书籍组成的丛书，各成员用所属系列关系连接，并可记录位置。",
+      "zh-Hant": "由多本書組成的叢書，各成員以所屬系列關係連結，並可記錄位置。"
+    },
+    "wd:Q7725310": {
+      "de": "Eine benannte Werkreihe, auch mit Sachwerken oder verschiedenen Medien; eine persönlich kuratierte Liste ist dagegen eine Collection.",
+      "en": "A named series of creative works, including nonfiction or mixed media; a curated personal list is a Collection instead.",
+      "es": "Una serie de obras con nombre, también de no ficción o medios distintos; una lista personal seleccionada es una Collection.",
+      "fr": "Une série nommée d’œuvres, y compris documentaires ou de médias différents ; une liste personnelle sélectionnée relève d’une Collection.",
+      "ja": "ノンフィクションや複数媒体も含む、名前のある作品シリーズ。個人が選んだ一覧はコレクションとして扱います。",
+      "ko": "논픽션이나 여러 매체를 아우를 수 있는 이름 있는 작품 시리즈입니다. 개인이 고른 목록은 컬렉션으로 다룹니다.",
+      "zh-Hans": "有名称的创作作品系列，可包括非虚构或不同媒介作品；个人策划的列表属于收藏集。",
+      "zh-Hant": "具名稱的創作作品系列，可包含非虛構或不同媒介作品；個人策劃的清單屬於收藏集。"
+    },
+    "wd:Q689445": {
+      "de": "Eine Visual Novel als Werk, unabhängig von Sprach- oder Plattformveröffentlichungen; Figuren und Mitwirkende sind über Aussagen am Werk verknüpft.",
+      "en": "A visual novel work, independent of its language or platform releases; its characters and staff are linked through work statements.",
+      "es": "Una novela visual como obra, independiente de sus lanzamientos por idioma o plataforma; personajes y equipo se enlazan mediante declaraciones de la obra.",
+      "fr": "Un roman visuel en tant qu’œuvre, indépendant de ses éditions par langue ou plateforme ; personnages et équipe sont liés par les énoncés de l’œuvre.",
+      "ja": "言語や機種ごとのリリースから独立したビジュアルノベル作品。キャラクターやスタッフは作品上の文で関連付けます。",
+      "ko": "언어나 플랫폼별 출시판과 독립된 비주얼 노벨 작품입니다. 캐릭터와 제작진은 작품의 진술로 연결합니다.",
+      "zh-Hans": "独立于各语言或平台发行版的视觉小说作品，角色与工作人员通过作品上的陈述关联。",
+      "zh-Hant": "獨立於各語言或平台發行版的視覺小說作品，角色與工作人員透過作品上的陳述連結。"
+    },
+    "schema:MusicAlbum": {
+      "de": "Ein Musikalbum als Werk mit zusammengehörigen Titeln, unabhängig von einem bestimmten Exemplar oder einer vertriebenen Ausgabe.",
+      "en": "A music album work grouping tracks, independent of a particular physical copy or distributed edition.",
+      "es": "Un álbum musical como obra que agrupa pistas, independiente de un ejemplar o edición distribuida concreta.",
+      "fr": "Un album musical en tant qu’œuvre regroupant des pistes, indépendant d’un exemplaire ou d’une édition distribuée donnée.",
+      "ja": "楽曲をまとめた音楽アルバムの作品。特定の所蔵物や頒布版とは独立した対象です。",
+      "ko": "여러 곡을 묶은 음악 앨범 작품입니다. 특정 소장본이나 유통 판본과는 독립적입니다.",
+      "zh-Hans": "汇集曲目的音乐专辑作品，独立于某一实体副本或发行版本。",
+      "zh-Hant": "彙集曲目的音樂專輯作品，獨立於特定實體副本或發行版本。"
+    },
+    "schema:MusicRecording": {
+      "de": "Eine identifizierte aufgenommene Darbietung eines Musikwerks, etwa ein Song-Take. Getrennt von Albumgruppierung, veröffentlichter Ausgabe, Wiedergabedatei und persönlichem Exemplar.",
+      "en": "An identified recorded performance of a musical work, such as one song take. Distinct from the album grouping, a published edition, a playback file or a personal copy.",
+      "es": "Una interpretación grabada e identificada de una obra musical, como una toma de una canción. Distinta de la agrupación del álbum, una edición publicada, un archivo de reproducción o un ejemplar personal.",
+      "fr": "Une interprétation enregistrée et identifiée d’une œuvre musicale, par exemple une prise d’une chanson. Distincte du regroupement d’album, d’une édition publiée, d’un fichier de lecture ou d’un exemplaire personnel.",
+      "ja": "楽曲の特定の録音、たとえば一つのテイク。アルバムとしてのまとめ、刊行版、再生ファイル、個人の所蔵物とは別です。",
+      "ko": "음악 작품의 식별된 녹음, 예를 들어 한 곡의 테이크입니다. 앨범 묶음, 발행판, 재생 파일, 개인 소장본과는 별개입니다.",
+      "zh-Hans": "可识别的音乐作品录音，例如某一首歌的一次录制。与专辑汇总、发行版本、播放文件和个人藏本分开。",
+      "zh-Hant": "可識別的音樂作品錄音，例如某一首歌的一次錄製。與專輯彙總、發行版本、播放檔和個人藏本分開。"
+    },
+    "schema:MusicRelease": {
+      "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und geordneten Aufnahmen. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",
+      "en": "A specific published edition of a music album, with its catalogue number, format, date and ordered recordings. Distinct from the album work, a personal copy, a playback file or a recording.",
+      "es": "Una edición publicada concreta de un álbum musical, con su número de catálogo, formato, fecha y grabaciones ordenadas. Distinta de la obra-álbum, un ejemplar personal, un archivo de reproducción o una grabación.",
+      "fr": "Une édition publiée précise d’un album musical, avec son numéro de catalogue, son format, sa date et ses enregistrements ordonnés. Distincte de l’œuvre-album, d’un exemplaire personnel, d’un fichier de lecture ou d’un enregistrement.",
+      "ja": "カタログ番号・フォーマット・日付と並んだ録音を持つ、音楽アルバムの特定の刊行版。アルバム作品、個人の所蔵物、再生ファイル、個別の録音とは別です。",
+      "ko": "카탈로그 번호, 형식, 날짜와 정렬된 녹음을 가진 음악 앨범의 특정 발행판입니다. 앨범 작품, 개인 소장본, 재생 파일, 개별 녹음과는 별개입니다.",
+      "zh-Hans": "带有目录号、载体、日期和有序录音的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
+      "zh-Hant": "帶有目錄號、載體、日期與有序錄音的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
+    },
+    "schema:Quotation": {
+      "de": "Ein verfasstes Zitat aus einem Werk, mit getrenntem Sprecher, genannter Urheberschaft und belegter Quelle.",
+      "en": "An authored quotation of a work, with its speaker, credited creator and cited source kept distinct.",
+      "es": "Una cita escrita de una obra, con orador, creador acreditado y fuente citados por separado.",
+      "fr": "Une citation rédigée d’une œuvre, avec locuteur, créateur crédité et source tenus distincts.",
+      "ja": "作品からの引用。話者、クレジットされた作者、出典を分けて保持します。",
+      "ko": "작품에서 가져온 인용문입니다. 화자, 표기된 창작자, 출처를 구분합니다.",
+      "zh-Hans": "作品中的引文，说话者、具名创作者与出处分开保存。",
+      "zh-Hant": "作品中的引文，說話者、具名創作者與出處分開保存。"
+    }
+  },
+  "legacyCopyStatusLabels": {
+    "ordered": {
+      "en": "Ordered",
+      "de": "Bestellt",
+      "es": "Pedido",
+      "fr": "Commandé",
+      "ja": "注文済み",
+      "ko": "주문함",
+      "zh-Hans": "已订购",
+      "zh-Hant": "已訂購"
+    },
+    "owned": {
+      "en": "Owned",
+      "de": "Im Besitz",
+      "es": "En propiedad",
+      "fr": "Possédé",
+      "ja": "所持",
+      "ko": "소장",
+      "zh-Hans": "拥有",
+      "zh-Hant": "擁有"
+    },
+    "lent": {
+      "en": "Lent",
+      "de": "Verliehen",
+      "es": "Prestado",
+      "fr": "Prêté",
+      "ja": "貸出中",
+      "ko": "대여 중",
+      "zh-Hans": "已借出",
+      "zh-Hant": "已借出"
+    },
+    "disposed": {
+      "en": "Disposed",
+      "de": "Abgegeben",
+      "es": "Desprendido",
+      "fr": "Cédé",
+      "ja": "手放した",
+      "ko": "처분함",
+      "zh-Hans": "已处置",
+      "zh-Hant": "已處置"
+    }
+  }
+}

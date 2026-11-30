@@ -282,12 +282,13 @@ export async function readPublicFilterRepairHomeSeal(pool: Pool, chain: Chain) {
         state: string;
         home: number;
         terminal: string;
+        terminal_predecessor: string | null;
         after: number;
         root: string;
       }>(
         `/* semantic.native-keyed:2:7 */
        SELECT w.step::text,w.predecessor::text,w.state,t.ack_after AS home,
-       t.step::text AS terminal,t.ack_after AS after,t.verified_root AS root
+       t.step::text AS terminal,t.predecessor::text AS terminal_predecessor,t.ack_after AS after,t.verified_root AS root
      FROM semantic.public_filter_repair_step t
      LEFT JOIN LATERAL (
        SELECT candidate.step,candidate.predecessor,candidate.state,candidate.verified_home,

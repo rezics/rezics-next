@@ -2,8 +2,36 @@ import { expect, test } from 'bun:test';
 import { RELEASE_FORMAT, releaseDigest, type Release } from '@rezics/definitions';
 import { compilePublicFilterConsumerCapture } from '../../src/search/public-filter-consumer.ts';
 import { parseText } from '../../src/search/text.ts';
+import { compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+
+test('the generation original enrolls intrinsic mixed dependencies without changing its Home query', () => {
+  const meaning = { release: bundledRelease, digest: bundledDigest };
+  const keys = createSearchSourceBindingAdapter().deriveDependencyKeys;
+  const home = {
+    representation: 'discovery-v1',
+    comparator: 'mixed-public-v1',
+    filterDocument: { kind: { in: ['schema:Book', 'schema:BookSeries', 'bf:Instance'] } },
+    text: undefined,
+    sort: 'name',
+    size: 41,
+    pageSize: 20,
+  } as const;
+  const original = { ...home, populationCoverage: 'intrinsic-v1' } as const;
+  const originalKeys = keys(meaning, original);
+  expect(compileDiscoveryConsumerCapture(original, meaning, undefined).query).toEqual(
+    compileDiscoveryConsumerCapture(home, meaning, undefined).query,
+  );
+  const description = { kind: 'field', field: 'descriptions' } as const;
+  expect(keys(meaning, home)).not.toContainEqual(description);
+  expect(originalKeys).toContainEqual(description);
+  for (const sort of ['id', 'name', 'relevance'] as const) {
+    const query = { ...home, sort, text: parseText('unseen | "new title"'), filterDocument: undefined };
+    for (const key of keys(meaning, query)) expect(originalKeys).toContainEqual(key);
+  }
+  expect(originalKeys.some((key) => key.kind === 'property')).toBe(false);
+});
 
 test('maximum public page admits a bounded 200-candidate capture', () => {
   const compile = (size: number, pageSize: number) =>

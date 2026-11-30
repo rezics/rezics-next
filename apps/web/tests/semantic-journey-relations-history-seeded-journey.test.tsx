@@ -21,6 +21,7 @@ test('relation readers and history keep exact selection across continuation keyb
     Element: window.Element,
     Node: window.Node,
     getComputedStyle: window.getComputedStyle.bind(window),
+    scrollTo: () => {},
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
@@ -206,7 +207,7 @@ test('relation readers and history keep exact selection across continuation keyb
     });
     held[0]!.resolve(page(['人物5', '人物6', '人物7', '人物8', '人物9'], null));
     await flush();
-    expect([...host.querySelectorAll('article')].some((row) => row.textContent?.includes('人物5'))).toBe(true);
+    expect([...host.querySelectorAll('[role=listitem]')].some((row) => row.textContent?.includes('人物6'))).toBe(true);
     expect(host.querySelector('[data-slot="continue-group"]')).toBeNull();
     const historyMore = host.querySelector<HTMLButtonElement>('[data-slot="subject-history-more"]')!;
     historyMore.focus();
@@ -217,10 +218,10 @@ test('relation readers and history keep exact selection across continuation keyb
     const retry = host.querySelector<HTMLAnchorElement>('[data-slot="subject-history-retry"]')!;
     expect(new URL(retry.href).searchParams.get('node')).toBe('appearances');
     expect(new URL(retry.href).searchParams.get('streamDirection')).toBe('forward');
-    window.resizeTo(1280, 800);
+    window.happyDOM.setWindowSize({ width: 1280, height: 800 });
     expect(window.innerWidth).toBe(1280);
-    expect(retry.className).toContain('hitbox-[9px]');
-    expect(retry.className).toContain('min-h-7');
+    expect(retry.className).not.toContain('hitbox');
+    expect(retry.className).toContain('h-9');
     expect(m.changes_title({}, { locale: 'zh-Hans' as never })).toBeTruthy();
   } finally {
     await act(async () => root.unmount());

@@ -2361,6 +2361,13 @@ CREATE INDEX realm_member_count_pending ON community.realm_member_count USING bt
 
 
 --
+-- Name: realm_member_count_unfinished_install; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX realm_member_count_unfinished_install ON community.realm_member_count_install USING btree (partition_no) WHERE (NOT complete);
+
+
+--
 -- Name: realm_member_count_unkeyed; Type: INDEX; Schema: community; Owner: -
 --
 

@@ -4,9 +4,24 @@ import {
   LABELS_PREFIX_MAX_SCALARS,
   labelsCursorHref,
   parseLabelsAddress,
+  subjectLabelUndoFromSearch,
 } from '../src/library/labels-address';
 
 describe('Labels saved addresses', () => {
+  test('carries both undo identifiers and a positive safe revision through the route address', () => {
+    const ids = { undoLabelId: 'label', undoAssignmentId: 'assignment' };
+    expect(subjectLabelUndoFromSearch({ ...ids, undoRevision: '0003' })).toEqual({
+      labelId: 'label',
+      assignmentId: 'assignment',
+      revision: 3,
+    });
+    for (const undoRevision of [0, '1.5', '9007199254740992', undefined]) {
+      expect(subjectLabelUndoFromSearch({ ...ids, undoRevision })).toBeUndefined();
+    }
+    expect(subjectLabelUndoFromSearch({ ...ids, undoLabelId: '', undoRevision: 1 })).toBeUndefined();
+    expect(subjectLabelUndoFromSearch({ ...ids, undoAssignmentId: 'x'.repeat(129), undoRevision: 1 })).toBeUndefined();
+  });
+
   test('preserves a valid Unicode prefix exactly and counts Unicode scalar values', () => {
     const query = 'e\u0301 📚';
     expect(parseLabelsAddress({ query, cursor: 'next-token' })).toEqual({

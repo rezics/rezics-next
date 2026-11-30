@@ -1,3 +1,7 @@
+import '#dev-route-styles/threads/post-reading.css';
+import '#dev-route-styles/studio/studio-navigation.css';
+import '#dev-route-styles/studio/book-publication-selection.css';
+import '#dev-route-styles/studio/studio.css';
 import { lazy, Suspense } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import * as v from 'valibot';

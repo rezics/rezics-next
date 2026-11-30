@@ -206,6 +206,12 @@ export type SummaryReaderDependencies = {
 };
 type SummaryAuthorize = SummaryDependencies['authorize'];
 export type SubjectSummaryBatchAuthorizer = (client: AccessClient, ids: readonly string[]) => Promise<ReadonlyMap<string, boolean>>;
+export declare function prepareSummaryDecisions(deps: {
+    access: Access;
+    actor: Actor;
+    pool: Pool;
+    deadline: number;
+}): Promise<SubjectSummaryBatchAuthorizer>;
 export type SummaryCoverState = 'available' | 'absent' | 'concealed';
 export type SummaryObservationOptions = {
     languages?: readonly string[];

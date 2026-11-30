@@ -19,12 +19,14 @@ import {
   staleFeedActivityThreads,
 } from '../feed-conversation-activity.ts';
 import { decodeFeedCursor, encodeFeedCursor, feedBinding, fingerprint } from '../feed-cursor.ts';
+import { readDocumentMediaPresentations } from '../media-presentation.ts';
 import { feedExcerpt, feedAuthor } from '../feed-summary.ts';
 import type { FeedContentContextReference } from '../feed-context.ts';
 import { projectFeedReactions } from '../feed-reactions.ts';
 import { prepareFeedReactionAdvice } from '../feed-reaction-advice.ts';
 import { prepareFeedSubjectReactions } from '../feed-subject-reactions.ts';
 import { feedDiscoveryItem, homeDiscoverySelection } from '../feed-discovery.ts';
+import { preferredHitLanguages } from '../../search/contract/hit-languages.ts';
 import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
 import { openFollowingSpace, type FollowingSpace } from '../feed-space.ts';
@@ -94,7 +96,9 @@ function discoveryQuestionWitness(
       kind: 'thread',
       subjectId: context.target.subject.id,
       threadId: hit.key.id,
-      ...(context.citation.state === 'available' ? { voteRevision: context.citation.recorded.revision } : {}),
+      ...(context.citation.state === 'available'
+        ? { voteRevision: context.citation.recorded.revision, voteQuestionId: context.citation.recorded.questionId }
+        : {}),
     },
   };
 }
@@ -113,7 +117,7 @@ function followingQuestionWitness(
   const witness = {
     subjectId: thread.subjectIds[0]!,
     threadId: thread.id,
-    ...(citation === null ? {} : { voteRevision: citation.revision }),
+    ...(citation === null ? {} : { voteRevision: citation.revision, voteQuestionId: citation.questionId }),
   };
   if (item.destination.kind === 'thread') return { questionWitness: { kind: 'thread', ...witness } };
   if (item.destination.kind === 'post')
@@ -275,10 +279,11 @@ export function createNativeFeedPorts(
             const actor = asPlatformActor(input.actor, liveActor());
             const principal = actor.kind === 'account' ? (`account:${actor.accountId}` as const) : 'anonymous';
             const { kinds, filter, publicCatalogue } = homeDiscoverySelection(input.kind);
+            const languages = preferredHitLanguages(input.languages);
             const request = {
               representation: 'discovery-v1' as const,
               limit: input.limit,
-              languages: [...input.languages],
+              ...(languages ? { languages } : {}),
               filter,
               ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
               ...(input.cursor ? { cursor: input.cursor } : {}),
@@ -575,6 +580,17 @@ export function createNativeFeedPorts(
             contextReferences,
             { actor: live, deadline },
             languages,
+            {
+              readPhotos: (ids) => {
+                // Preserve time for the required final text and disclosure reads if optional photos are slow.
+                const now = deps.deadlineNow();
+                const mediaDeadline = now + Math.max(0, Math.floor((deadline - now) / 2));
+                return readDocumentMediaPresentations(content, live, ids, {
+                  deadline: mediaDeadline,
+                  routeKey: deps.routeKey,
+                });
+              },
+            },
           );
           const composed = await composition.finish();
           const concealed = new Set<string>();
@@ -588,7 +604,8 @@ export function createNativeFeedPorts(
               !item ||
               !thread ||
               thread.availability !== 'available' ||
-              thread.firstPost.availability !== 'available'
+              thread.firstPost.availability !== 'available' ||
+              (isDiscoveryReview(item) && thread.kind !== 'review')
             ) {
               concealed.add(reference.key);
               continue;
@@ -597,6 +614,8 @@ export function createNativeFeedPorts(
             const reviewContext = context.reviewContext;
             if (isDiscoveryReview(item)) {
               const summary = { ...item.summary };
+              if (context.photos) summary.photos = context.photos;
+              else delete summary.photos;
               summary.title = thread.title;
               if (excerpt) summary.excerpt = excerpt;
               else delete summary.excerpt;
@@ -618,6 +637,8 @@ export function createNativeFeedPorts(
               item.destination = { ...item.destination, title: thread.title };
             } else if (isFollowingThread(item)) {
               const summary = { ...item.summary };
+              if (context.photos) summary.photos = context.photos;
+              else delete summary.photos;
               summary.id = thread.id;
               summary.kind = thread.kind;
               summary.title = thread.title;
@@ -638,6 +659,8 @@ export function createNativeFeedPorts(
               }
               const postExcerpt = feedExcerpt(post);
               const summary = { ...item.summary };
+              if (context.photos) summary.photos = context.photos;
+              else delete summary.photos;
               summary.threadId = thread.id;
               summary.title = thread.title;
               summary.createdAt = post.createdAt;
@@ -722,6 +745,8 @@ export function createNativeFeedPorts(
         if (!subjectLanes.size) return { items };
         try {
           const live = asPlatformActor(actor, liveActor());
+          // Subject and Global reaction permissions use the platform evaluator. The
+          // Realm wrapper only adds authority for Content thread and post reads.
           const composition = await prepareFeedSubjectReactions(
             deps,
             live,

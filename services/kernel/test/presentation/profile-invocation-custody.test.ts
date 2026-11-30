@@ -89,19 +89,25 @@ test('bootstrap captures before its pointer await, defers unused errors and pres
   const sql = observeSql(pool);
   try {
     expect(await activeProfile(pool)).toBeNull();
-    const statement = sql.records.find((r) => r.statement.includes('FROM presentation.profile_activation'))!.statement;
+    const pointerStart = sql.records.length;
+    await expect(bootstrapProfile(pool, null as unknown as PresentationProfile)).rejects.toBeInstanceOf(
+      ProfileInputError,
+    );
+    const statement = sql.records
+      .slice(pointerStart)
+      .find((r) => r.statement.includes('FROM presentation.profile_activation'))!.statement;
     const invalid = profile('<b>invalid original</b>');
     const heldInvalid = sql.hold({ statement }, 'after');
     const refused = bootstrapProfile(pool, invalid);
     // Attach rejection before releasing the native boundary.
-    const rejection = expect(refused).rejects.toBeInstanceOf(ProfileInputError);
+    const rejection = refused.catch((error: unknown) => error);
     try {
       await heldInvalid.entered;
       props(invalid).text = 'Valid replacement';
     } finally {
       heldInvalid.release();
     }
-    await rejection;
+    expect(await rejection).toBeInstanceOf(ProfileInputError);
     expect(await activeProfile(pool)).toBeNull();
 
     const loser = profile('Concurrent loser');
@@ -143,9 +149,9 @@ test('bootstrap captures before its pointer await, defers unused errors and pres
     } finally {
       heldActive.release();
     }
-    expect(await ignored).toBe((await activeProfile(pool))!.digest);
-    // Read only the bootstrap's records, excluding the activeProfile assertion's two reads.
-    expect(sql.records.slice(start, -2).map((r) => r.statement)).toEqual([statement]);
+    const digest = await ignored;
+    expect(sql.records.slice(start).map((r) => r.statement)).toEqual([statement]);
+    expect(digest).toBe((await activeProfile(pool))!.digest);
     expect(await counts()).toEqual(before);
     expect(await bootstrapProfile(pool, null as unknown as PresentationProfile)).toBe(await pendingLoser);
   } finally {
@@ -202,13 +208,7 @@ test('original stale, malformed, missing and denied inputs cannot become valid r
       },
     };
     const pending = activateProfile(pool, input);
-    const rejected = expect(pending).rejects.toBeInstanceOf(
-      scenario === 'stale'
-        ? StaleProfileHeadError
-        : scenario === 'denied'
-          ? ProfileAccessDeniedError
-          : ProfileNotFoundError,
-    );
+    const rejected = pending.catch((error: unknown) => error);
     try {
       await held.entered;
       input.profileDigest = valid.digest;
@@ -217,7 +217,13 @@ test('original stale, malformed, missing and denied inputs cannot become valid r
     } finally {
       held.release();
     }
-    await rejected;
+    expect(await rejected).toBeInstanceOf(
+      scenario === 'stale'
+        ? StaleProfileHeadError
+        : scenario === 'denied'
+          ? ProfileAccessDeniedError
+          : ProfileNotFoundError,
+    );
     expect(await counts()).toEqual(before);
     expect(await activeProfile(pool)).toEqual(prior);
   }
@@ -405,11 +411,10 @@ test('concurrent invocations sharing an options object own independent bodies, c
     input.idempotencyKey = randomUUID();
     input.authorize = async () => true;
     second = publishProfile(pool, input);
-    expect((await second).digest).toBe(profileDigest(body));
   } finally {
     held.release();
-    await second;
   }
+  expect((await second!).digest).toBe(profileDigest(body));
   expect((await first).digest).toBe(profileDigest(expected));
   expect(await readProfile(pool, (await first).digest)).toEqual(expected);
 

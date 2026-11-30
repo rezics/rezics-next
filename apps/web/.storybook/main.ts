@@ -1,11 +1,13 @@
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
-import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { browserRoutes } from './browser-routes.ts';
+import { storyCatalogueRebuild } from './catalogue-rebuild.ts';
 import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
+import { appMessagePlugin, catalogueParaglideImports } from '../scripts/paraglide-vite.ts';
+import { generatedMessageSourceMaps } from '../scripts/generated-message-source-maps.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
 const componentRefs =
@@ -77,6 +79,8 @@ const config: StorybookConfig = {
       'import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN': JSON.stringify(storyKernelOrigin),
     };
     const staticOutput = configType === 'PRODUCTION' ? outputDir : undefined;
+    const development = configType === 'DEVELOPMENT';
+    const managedPreview = development && Boolean(process.env.REZICS_ASPIRE_ENDPOINTS);
     const storyPlugins = (plugins: typeof config.plugins): typeof config.plugins =>
       plugins?.flatMap((plugin) =>
         Array.isArray(plugin)
@@ -85,7 +89,7 @@ const config: StorybookConfig = {
               typeof plugin === 'object' &&
               'name' in plugin &&
               (/cloudflare|tanstack/.test(String(plugin.name)) ||
-                (staticOutput && plugin.name === 'storybook:react-docgen-plugin'))
+                ((staticOutput || managedPreview) && plugin.name === 'storybook:react-docgen-plugin'))
             ? []
             : [plugin],
       ) ?? [];
@@ -104,16 +108,44 @@ const config: StorybookConfig = {
       '@tanstack/react-start': fileURLToPath(new URL('./react-start.ts', import.meta.url)),
     };
     config.plugins ??= [];
-    config.plugins.push(paraglideVitePlugin({ project: './project.inlang' }), tailwindcss());
-    config.plugins.push(
-      paraglideVitePlugin({
-        project: '../auth/project.inlang',
-        outdir: '../auth/src/paraglide',
-        emitTsDeclarations: true,
-        strategy: ['cookie', 'custom-accept-language', 'baseLocale'],
-        cookieName: 'rezics_locale',
-      }),
-    );
+    // The dev browser loads every re-export in a message barrel. Give each app its own
+    // locale-module output so opening a story also works alongside the live application.
+    const messagesDirectory = development ? '.temp/storybook-paraglide' : 'src/paraglide';
+    const messageOptions = development
+      ? { outputStructure: 'locale-modules' as const, emitTsDeclarations: false }
+      : {};
+    if (development) {
+      config.plugins.push(
+        catalogueParaglideImports(app, messagesDirectory),
+        catalogueParaglideImports(`${app}/../auth`, messagesDirectory),
+        generatedMessageSourceMaps(app, messagesDirectory, true),
+        generatedMessageSourceMaps(`${app}/../auth`, messagesDirectory, true),
+      );
+    }
+    for (const root of [app, `${app}/../auth`]) {
+      const outdir = `${root}/${messagesDirectory}`;
+      const rebuild = development ? storyCatalogueRebuild(root, outdir) : undefined;
+      if (rebuild) config.plugins.push(rebuild.plugin);
+      config.plugins.push(
+        appMessagePlugin(
+          root,
+          {
+            project: `${root}/project.inlang`,
+            outdir,
+            ...(root === app
+              ? {}
+              : {
+                  emitTsDeclarations: true,
+                  strategy: ['cookie', 'custom-accept-language', 'baseLocale'],
+                  cookieName: 'rezics_locale',
+                }),
+            ...messageOptions,
+          },
+          rebuild?.change,
+        ),
+      );
+    }
+    config.plugins.push(tailwindcss());
     config.optimizeDeps ??= {};
     // These packages install dependencies in their own node_modules, so a bare id does not resolve from web.
     const throughWorkspace = (id: string): string =>

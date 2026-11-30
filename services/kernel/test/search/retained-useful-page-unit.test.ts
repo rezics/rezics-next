@@ -469,3 +469,45 @@ test('a spent continuation reads only an actual captured prepared replacement', 
   expect(requests).toEqual([{ observation: replacement, refill: undefined }]);
   await read.finalize();
 });
+
+test('a spent root rejects a changed frontier before capture and an unbound successor before query', async () => {
+  const continuation = {
+    queried,
+    repair,
+    window: { execution: 'spent', consumed: 1 },
+    work: { candidates: 4, rounds: 2 },
+    frontier: { after: [4] },
+  };
+  let captures = 0;
+  const native = operations({
+    capture: async ({ predecessor }) => {
+      captures++;
+      expect(predecessor).toEqual(consumer);
+      return {
+        status: 'captured',
+        queried: {
+          consumer: { ...consumer, readDefinition: 'unrelated-definition' },
+          snapshot: { kind: 'prepared', observation: 'successor', build: 'next-build', generation: 2n },
+        },
+        repair,
+        cost,
+      };
+    },
+    query: async () => {
+      throw new Error('An unbound successor must not execute');
+    },
+  });
+  const resume = (after: number[]) =>
+    readPublicSearchPage({
+      operations: native,
+      plan: { ...plan, after },
+      context: context(),
+      check,
+      canonicalId: (id) => id,
+      continuation,
+    });
+  await expect(resume([5])).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(captures).toBe(0);
+  await expect(resume([4])).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(captures).toBe(1);
+});

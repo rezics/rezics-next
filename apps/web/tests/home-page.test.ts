@@ -23,7 +23,9 @@ test('the Home catalogue consumes the native route template from one page read',
   expect(calls).toEqual(['POST /v1/pages:read']);
   if (loaded.kind !== 'page') throw new Error('expected the home page');
   expect(loaded.page.template).toEqual({ scope: 'route', key: '/' });
-  const html = renderToString(createElement(HomeCatalogue, { result: loaded, locale: 'ja' }));
+  const { HomeCatalogue: RouteCatalogue } = await import('../src/features/pages/home-catalogue-component');
+  await RouteCatalogue.preload?.();
+  const html = renderToString(createElement(RouteCatalogue, { result: loaded, locale: 'ja' }));
   expect(html).not.toMatch(/<form/);
   expect(html).not.toMatch(/<input[^>]*name="q"/);
   expect(html).toContain('href="/ja/search/list?list=books');
@@ -97,8 +99,17 @@ test('Home preserves rejected, missing and unavailable page reads as separate ou
 
 test('the Home route renders its catalogue and feed consumers', async () => {
   const route = await Bun.file(new URL('../src/routes/index.tsx', import.meta.url)).text();
-  expect(route).toContain('HomeCatalogue');
-  expect(route).toContain('HomeFeedConsumer');
+  const entry = await Bun.file(new URL('../src/routes/-home.tsx', import.meta.url)).text();
+  const view = await Bun.file(new URL('../src/features/pages/home-route-view.tsx', import.meta.url)).text();
+  const component = await Bun.file(new URL('../src/features/pages/home-catalogue-component.ts', import.meta.url)).text();
+  expect(route).toContain("import { Home } from './-home'");
+  expect(route).toContain('component: Home');
   expect(route).toContain('homePageQuery(');
-  expect(route).not.toMatch(/<HomePage\b/);
+  expect(entry).toContain("export { Home } from '../features/pages/home-route-view'");
+  expect(component).toContain("import('./home-catalogue')");
+  expect(view).not.toMatch(/from ['"]\.\/home-catalogue['"]/);
+  expect(route).toContain('if (result.catalogue !== undefined) await HomeCatalogue.preload?.()');
+  expect(view).toContain('<HomeCatalogue');
+  expect(view).toContain('<HomeFeedConsumer');
+  expect(view).not.toMatch(/<HomePage\b/);
 });

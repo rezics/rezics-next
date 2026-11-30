@@ -21,7 +21,7 @@ import { readingPageDocumentMedia } from '../src/threads/thread-page-context';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ThreadReading } = await import('../src/threads/thread-reading');
-const { ThreadReadingHeader, ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+const { ThreadReadingHeader, ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const image: DocumentImagePresentation = {

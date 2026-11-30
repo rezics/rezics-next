@@ -359,7 +359,7 @@ test('a lost native alias response is settled by exact alias readback without re
   expect((await subjectGenerations(search, prefix)).active).toBe(1);
 });
 
-test('native complete pages retain their cursor and empty filtered pages advance the same interrupted job', async () => {
+test('a replacement batch resumes a partial native key page and stops at the next pending home', async () => {
   const after = { route: 0, id: '00000000-0000-7000-8000-000000000001' };
   const cursors: unknown[] = [];
   const f = await fixture({
@@ -371,6 +371,15 @@ test('native complete pages retain their cursor and empty filtered pages advance
         'SELECT epoch,position::text FROM core.partition WHERE partition_no=$1',
         [request.partition],
       );
+      if (request.partition === 1)
+        return {
+          status: 'identity_pending',
+          partition: request.partition,
+          epoch: home!.epoch,
+          position: BigInt(home!.position),
+          after: request.after,
+          cost: zero,
+        };
       return {
         status: 'eligible',
         partition: request.partition,
@@ -386,12 +395,19 @@ test('native complete pages retain their cursor and empty filtered pages advance
   try {
     const prepared = await f.operations.prepare(f.registered.consumer, context());
     if (prepared.status !== 'preparing') throw new Error(prepared.reason);
-    expect(await f.operations.step(prepared.job, context())).toMatchObject({ status: 'progress' });
+    expect(await f.operations.step(prepared.job, context(), { enrollSource: true, batchSource: true })).toMatchObject({
+      status: 'progress',
+    });
+    // The replacement maintenance batch yields at the original incomplete native key page.
+    expect(cursors).toEqual([null]);
     // Re-adoption is the persisted native job, not a replacement frontier from a caller.
     const resumed = await f.operations.prepare(f.registered.consumer, context());
     expect(resumed).toMatchObject({ status: 'preparing', job: prepared.job });
-    expect(await f.operations.step(prepared.job, context())).toMatchObject({ status: 'progress' });
-    expect(cursors).toEqual([null, after]);
+    expect(await f.operations.step(prepared.job, context(), { enrollSource: true, batchSource: true })).toMatchObject({
+      status: 'unready',
+      reason: 'source_pending',
+    });
+    expect(cursors).toEqual([null, after, null]);
     expect(
       (
         await pool.query(
@@ -404,7 +420,111 @@ test('native complete pages retain their cursor and empty filtered pages advance
   } finally {
     await f.operations.close();
   }
-});
+}, 15_000);
+
+test('an unfenced replacement verifies every current home member when its original engine page contains only one', async () => {
+  const home = 82;
+  const otherHome = 83;
+  const idAt = (prefix: string, partition: number) => prefix + newId(partition * 16).slice(8);
+  const originals = [idAt('00000001', home), idAt('00000003', home)];
+  const sourceHead = async (partition: number) =>
+    (
+      await pool.query<{ epoch: number; position: string }>(
+        'SELECT epoch,position::text FROM core.partition WHERE partition_no=$1',
+        [partition],
+      )
+    ).rows[0]!;
+  const read = async (partition: number, ids: readonly string[]) => ({
+    partition,
+    position: BigInt((await sourceHead(partition)).position),
+    subjects: originals
+      .filter((id) => ids.includes(id) && partition === home)
+      .map((id) => ({
+        id,
+        type: 'schema:Book',
+        visibility: 'visible' as const,
+        redirect: null,
+        securityRevision: 1,
+        labels: [{ language: 'en', value: 'Retained member' }],
+        aliases: [],
+        descriptions: [],
+        statements: [],
+      })),
+  });
+  const f = await fixture(
+    {
+      async read({ partition }) {
+        const h = await sourceHead(partition);
+        return {
+          status: 'eligible',
+          partition,
+          epoch: h.epoch,
+          position: BigInt(h.position),
+          ids: partition === home ? originals : [],
+          after: null,
+          complete: true,
+          cost: zero,
+        };
+      },
+    },
+    {
+      read,
+      readForIndex: read,
+      count: async (partition) => ({
+        position: BigInt((await sourceHead(partition)).position),
+        count: partition === home ? 2 : 0,
+      }),
+    },
+  );
+  const index = subjectIndexName(f.prefix, 2);
+  try {
+    const prepared = await f.operations.prepare(f.registered.consumer, context());
+    if (prepared.status !== 'preparing') throw new Error(prepared.reason);
+    const job = prepared.job.job;
+    await pool.query('UPDATE core.partition SET position=position+3 WHERE partition_no=ANY($1::int[])', [[home, otherHome]]);
+    const snapshot = await read(home, originals);
+    const actions = await prepareBoundedSortKeys(search, index, documentActions(snapshot, originals, new Map()));
+    await writeIndexActions(search, index, actions);
+    await pool.query(
+      `INSERT INTO search.identity_writer(partition_no,physical_target,original_id,incarnation,owner_epoch,dispatch_state,
+        writer_transaction_id,writer_position,source_position,visible_transaction_id,visible_position,settled_transaction_id,settled_position)
+       SELECT partition_no,$2,k,$4,epoch,'settled',$5,position,position,$6,position,$6,position
+       FROM core.partition CROSS JOIN unnest($3::uuid[]) k WHERE partition_no=$1`,
+      [home, index, originals, f.registered.consumer.incarnation, crypto.randomUUID(), crypto.randomUUID()],
+    );
+    // The first real 50-key PIT page ends ahead of the second original member.
+    const others = Array.from({ length: 49 }, () => idAt('00000002', otherHome));
+    await search.bulk(
+      others.flatMap((id) => [{ index: { _index: index, _id: id } }, { id, partition: otherHome }]),
+      {
+        query: { refresh: 'true' },
+      },
+    );
+    await pool.query(
+      `INSERT INTO search.generation_publication_home(partition_no,job,pass,epoch,position)
+      SELECT partition_no,$2,1,epoch,position-1 FROM core.partition WHERE partition_no=ANY($1::int[])`,
+      [[home, otherHome], job],
+    );
+    await pool.query("UPDATE search.generation_publication SET phase='engine' WHERE partition_no=0 AND job=$1", [job]);
+    const step = () => f.operations.step(prepared.job, context());
+    expect(await step()).toMatchObject({ status: 'progress' });
+    // The next, unowned home still refuses. The verified split home retains its complete current receipt.
+    expect(await step()).toMatchObject({ status: 'unready', reason: 'source_pending' });
+    const witness = await pool.query(
+      'SELECT position::text FROM search.generation_publication_home WHERE partition_no=$1 AND job=$2',
+      [home, job],
+    );
+    expect(witness.rows).toEqual([{ position: snapshot.position.toString() }]);
+    const replay = await pool.query(
+      'SELECT phase,home,engine_after FROM search.generation_publication WHERE partition_no=0 AND job=$1',
+      [job],
+    );
+    expect(replay.rows).toEqual([{ phase: 'subject', home: otherHome, engine_after: { id: originals[0] } }]);
+    expect((await subjectGenerations(search, f.prefix)).active).toBe(1);
+  } finally {
+    await f.operations.close();
+  }
+}, 30_000);
 
 test('Subject validation replays one changed occupied home before a fresh engine pass', async () => {
   const changed = 31;
@@ -509,9 +629,14 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
       },
     ],
   });
+  let advanceDuringRead = false;
   const f = await fixture(
     {
       async read({ partition }) {
+        if (advanceDuringRead) {
+          advanceDuringRead = false;
+          await pool.query('UPDATE core.partition SET position=position+1 WHERE partition_no=$1', [home]);
+        }
         const { epoch, position } = await head();
         return {
           status: 'eligible',
@@ -575,6 +700,20 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
         )
       ).rows[0],
     ).toEqual({ position: (await head()).position });
+
+    // If the owner advances during the proof, retry the same home with its original witness.
+    const savedPosition = (await head()).position;
+    await validate();
+    await advance();
+    advanceDuringRead = true;
+    expect(await step()).toMatchObject({ status: 'progress' });
+    expect(await state()).toEqual({ phase: 'validate', home });
+    expect((await pool.query(
+      'SELECT position::text FROM search.generation_publication_home WHERE partition_no=$1 AND job=$2',
+      [home, job],
+    )).rows[0]).toEqual({ position: savedPosition });
+    expect(await step()).toMatchObject({ status: 'progress' });
+    expect((await state()).home).toBeGreaterThan(home);
 
     // A native extra in this home must still send validation through a fresh PIT.
     const extra = newId(home * 16);
@@ -752,16 +891,28 @@ test('scheduled preparation resumes its stored publication and advances four met
       pool.query('SELECT * FROM search.generation_publication WHERE partition_no=0 AND job=$1', [retained]);
     const originalPublication = (await durable()).rows;
     expect(originalPublication).toHaveLength(1);
+    let drainTurns = 0;
     maintenance = start({
       ...runtime,
       publication: {
         ...f.operations,
         async activate(job) {
+          // A confirmed writer frontier can continue past the ordinary four-turn ceiling.
+          if (++drainTurns <= 6)
+            return {
+              status: 'preparing',
+              job,
+              next: 'activate',
+              advanced: true,
+              publicationFrontierAdvanced: true,
+              cost: { ...zero, frontierWrites: 1 },
+            };
           return { status: 'superseded', consumer: job.consumer, cost: zero };
         },
       },
     });
     await maintenance.run(id, pending.revision);
+    expect(drainTurns).toBe(7);
     expect(await read()).toBeUndefined();
     expect((await durable()).rows).toEqual(originalPublication);
   } finally {

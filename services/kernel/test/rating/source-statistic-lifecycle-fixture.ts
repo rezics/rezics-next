@@ -33,7 +33,7 @@ export type SourceStatisticLifecycleFixture = Awaited<ReturnType<typeof createSo
  * The optional native figure fixture
  * supplies real public figures and worker-produced rating controls for the composed lifecycle acceptance. */
 export async function createSourceStatisticLifecycleFixture(
-  options: { nativeFigures?: boolean; accountRoute?: number } = {},
+  options: { nativeFigures?: boolean; accountRoute?: number; additionalScopes?: readonly string[] } = {},
 ) {
   let database: GrowthDatabase | undefined;
   let nativeFigures: FigureFixture | undefined;
@@ -98,7 +98,7 @@ export async function createSourceStatisticLifecycleFixture(
           },
         })),
     });
-    const fullBearer = await issue(scopes);
+    const fullBearer = await issue([...new Set([...scopes, ...(options.additionalScopes ?? [])])]);
     const readerBearer = await issue(['subject:read']);
     // Kernel constructs its shared Access instance on the first mounted request.
     await app.handle(new Request(`http://kernel.test/v1/subjects/${accountId}/source-statistics`));
@@ -141,6 +141,7 @@ export async function createSourceStatisticLifecycleFixture(
       routeKey,
       actorId: accountId,
       bearer: fullBearer,
+      bearerForScopes: issue,
       readerBearer,
       bearerForScopes: issue,
       nativeFigures,

@@ -27,7 +27,7 @@ test('localized route prefixes select the intended link only at segment boundari
   expect(neighboringPath?.current).toBe(false);
 });
 
-test('global placement admits only essentials and signed-in Library without changing contextual navigation', () => {
+test('global navigation separates the home link, Zone shortcuts and account tools', () => {
   const entries = createNavigation([
     ...[
       'shell.home',
@@ -51,22 +51,14 @@ test('global placement admits only essentials and signed-in Library without chan
     })),
     { id: 'create.post', order: 0, kind: 'creation', group: 'create', href: '/new', label: 'Create' },
   ]);
-  expect(navigationForPlacement(entries, 'global-sidebar', 'signed-in').map(({ id }) => id)).toEqual([
-    'shell.home',
-    'books.catalogue',
-    'catalogue.screen',
-    'catalogue.games',
-    'shell.search',
-    'shell.library',
-  ]);
-  for (const session of ['unknown', 'signed-out', 'unavailable'] as const)
-    expect(navigationForPlacement(entries, 'global-sidebar', session).map(({ id }) => id)).toEqual([
-      'shell.home',
+  for (const session of ['signed-in', 'unknown', 'signed-out', 'unavailable'] as const) {
+    expect(navigationForPlacement(entries, 'global-sidebar', session).map(({ id }) => id)).toEqual(['shell.home']);
+    expect(navigationForPlacement(entries, 'zone-shortcuts', session).map(({ id }) => id)).toEqual([
       'books.catalogue',
       'catalogue.screen',
       'catalogue.games',
-      'shell.search',
     ]);
+  }
   expect(navigationForPlacement(entries, 'contextual', 'signed-in')).toBe(entries);
   expect(navigationForPlacement(entries, 'account-tools', 'signed-in').map(({ id }) => id)).toEqual([
     'shell.orders',

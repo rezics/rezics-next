@@ -95,7 +95,6 @@ export function recentHistoryReference(entry: HistoryEntry): RecentEntry | undef
         kind: 'query',
         text: entry.query,
         ...(entry.syntax ? { syntax: entry.syntax } : {}),
-        ...(entry.syntax ? { syntax: entry.syntax } : {}),
         ...(entry.languages !== undefined ? { languages: entry.languages } : {}),
         ...(scope ? { scope } : {}),
       }

@@ -9,22 +9,21 @@ export async function guardHistoryAccounts(
   accounts: readonly AccountReference[],
 ) {
   validateScope('command-receipt/v1', { artifactType: 'command-receipt/v1', accounts });
-  for (const account of [...accounts].sort(
-    (a, b) => a.accountRoute - b.accountRoute || a.accountId.localeCompare(b.accountId),
-  )) {
-    const args = [partition, account.accountRoute, account.accountId];
-    await tx.query(
-      `INSERT INTO core.history_seal(partition_no,account_route,account_id)
-      VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,
-      args,
-    );
-    const row = await tx.query(
-      `SELECT phase FROM core.history_seal
-      WHERE partition_no=$1 AND account_route=$2 AND account_id=$3 FOR SHARE`,
-      args,
-    );
-    if (row.rows[0]?.phase !== 'open') throw new HistorySealedError();
-  }
+  if (accounts.length === 0) return;
+  const denied = await tx.query(
+    `WITH requested AS MATERIALIZED (
+       SELECT * FROM unnest($2::integer[],$3::uuid[]) AS a(account_route,account_id)
+     ), guarded AS (
+       INSERT INTO core.history_seal(partition_no,account_route,account_id)
+       SELECT $1,account_route,account_id FROM requested ORDER BY account_route,account_id
+       ON CONFLICT(partition_no,account_route,account_id) DO SELECT FOR SHARE
+       RETURNING account_route,account_id,phase
+     )
+     SELECT 1 FROM requested LEFT JOIN guarded USING(account_route,account_id)
+     WHERE guarded.phase IS DISTINCT FROM 'open' LIMIT 1`,
+    [partition, accounts.map((account) => account.accountRoute), accounts.map((account) => account.accountId)],
+  );
+  if (denied.rows.length) throw new HistorySealedError();
 }
 
 /** The FK binds the irreversible local seal to permanent native erasure, never caller text. */

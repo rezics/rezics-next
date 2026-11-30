@@ -28,6 +28,19 @@ export const Available: Story = {
       expect.stringContaining(`/realms/${discoveryRealm.realmId}`),
     );
     await expect(view.getByText(discoveryRealm.description)).toBeVisible();
+    const page = within(document.body);
+    await expect(page.queryByText(m.realm_discovery_popular_window())).toBeNull();
+    const help = view.getByRole('button', {
+      name: m.realm_discovery_ranking_help({ title: m.realm_discovery_popular() }),
+    });
+    await userEvent.hover(help);
+    await expect(await page.findByRole('tooltip')).toHaveTextContent(m.realm_discovery_popular_window());
+    await userEvent.unhover(help);
+    await expect(page.queryByRole('tooltip')).toBeNull();
+    await userEvent.click(help);
+    await expect(help).toHaveAccessibleDescription(m.realm_discovery_popular_window());
+    await userEvent.keyboard('{Escape}');
+    await expect(page.queryByRole('tooltip')).toBeNull();
   },
 };
 export const Image: Story = { render: () => <DiscoveryFixture variant="image" /> };
@@ -138,6 +151,6 @@ export const Closed: Story = {
     const view = within(canvasElement);
     await expect(await view.findByText(m.realm_discovery_closed())).toBeVisible();
     await expect(view.queryByRole('link')).toBeNull();
-    await expect(view.queryByRole('button')).toBeNull();
+    await expect(view.queryByRole('button', { name: m.realm_discovery_retry() })).toBeNull();
   },
 };

@@ -1,7 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createPool } from '../src/database/pool.ts';
-import { BATCH_ENVELOPES, readBatch, type Envelope, type StopReason } from '../src/events/log.ts';
+import {
+  BATCH_ENVELOPES,
+  readBatch,
+  readUnaffectingProjectionSuffix,
+  readUnaffectingProjectionSuffixes,
+  type Envelope,
+  type StopReason,
+} from '../src/events/log.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -208,6 +215,33 @@ type Poison = {
   repair: (partition: number, position: bigint) => Promise<void>;
 };
 
+test('a read witness validates the complete local suffix and bounds both events and positions', async () => {
+  const partition = freshPartition();
+  const epoch = await epochOf(partition);
+  const first = await append(partition);
+  await append(partition, [created(), created()]);
+  const last = await append(partition);
+  const client = await pool.connect();
+  try {
+    const certify = (after: bigint, through: bigint, expectedEpoch = epoch) =>
+      readUnaffectingProjectionSuffix(client, partition, expectedEpoch, after, through, () => true);
+    const recorder = (envelopes: readonly Envelope[]) =>
+      envelopes.map((item) => item.events.length).join(',') === '2,1';
+    expect(await readUnaffectingProjectionSuffix(client, partition, epoch, first, last, recorder)).toBe(true);
+    expect(await readUnaffectingProjectionSuffix(client, partition, epoch, first, last, () => false)).toBe(false);
+    expect(await certify(0n, last)).toBe(false);
+    expect(await certify(first, last + 1n)).toBe(false);
+    expect(await certify(first, last, epoch + 1)).toBe(false);
+    expect(await certify(first, first + BigInt(BATCH_ENVELOPES + 1))).toBe(false);
+    const full = await append(partition, Array.from({ length: BATCH_ENVELOPES }, created));
+    expect(await certify(last, full)).toBe(true);
+    const overflow = await append(partition);
+    expect(await certify(last, overflow)).toBe(false);
+  } finally {
+    client.release();
+  }
+});
+
 /** Each poison is repaired afterwards, so later readers of the shared test database see a well-formed log. */
 const retype = async (partition: number, position: bigint) => {
   const id = crypto.randomUUID();
@@ -271,7 +305,15 @@ test.each(poisons.map((poison) => [poison.reason, poison] as const))(
     const before = await append(partition);
     const bad = await poison.write(partition);
     try {
-      await append(partition);
+      const end = await append(partition);
+      const client = await pool.connect();
+      try {
+        expect(
+          await readUnaffectingProjectionSuffix(client, partition, await epochOf(partition), before, end, () => true),
+        ).toBe(false);
+      } finally {
+        client.release();
+      }
       const { seen, apply } = recorder();
       expect(await readBatch(pool, { consumer, partition, apply })).toEqual({
         status: 'stopped',
@@ -298,3 +340,27 @@ test.each(poisons.map((poison) => [poison.reason, poison] as const))(
     expect(await drain(consumer, partition)).toBe(bad + 1n);
   },
 );
+
+test('a multi-home proof covers every requested range within one shared position and event budget', async () => {
+  const left = freshPartition();
+  const right = freshPartition();
+  const a = { partition: left, epoch: await epochOf(left), after: await append(left), through: await append(left) };
+  const b = { partition: right, epoch: await epochOf(right), after: await append(right), through: await append(right) };
+  const client = await pool.connect();
+  try {
+    const certify = (ranges: (typeof a)[]) => readUnaffectingProjectionSuffixes(client, ranges, () => true);
+    expect(await certify([b, a])).toBe(true);
+    expect(await certify([a, a])).toBe(false);
+    expect(await certify([a, { ...b, through: b.through + 1n }])).toBe(false);
+    expect(await certify([a, { ...b, epoch: b.epoch + 1 }])).toBe(false);
+    expect(await certify([a, { ...b, after: 0n }])).toBe(false);
+    expect(
+      await readUnaffectingProjectionSuffixes(client, [a, b], (rows) => rows.every((row) => row.partition === left)),
+    ).toBe(false);
+    const through = await append(right, Array.from({ length: BATCH_ENVELOPES - 2 }, created));
+    expect(await certify([a, { ...b, through }])).toBe(true);
+    expect(await certify([a, { ...b, through: await append(right) }])).toBe(false);
+  } finally {
+    client.release();
+  }
+});

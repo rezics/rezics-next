@@ -39,7 +39,7 @@ import {
   type ScreenCurrentVisit,
 } from './screen-current-visit';
 
-const actionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const actionClass = 'max-w-full whitespace-normal [overflow-wrap:anywhere]';
 
 function options(locale: string) {
   return { locale: locale as never };
@@ -93,6 +93,7 @@ function ScreenOccurrence({
   visit,
   inspect,
   detailed = false,
+  compact = false,
   targetId,
   identity,
 }: {
@@ -105,6 +106,7 @@ function ScreenOccurrence({
   visit?: ScreenCurrentVisit;
   inspect?: boolean;
   detailed?: boolean;
+  compact?: boolean;
   targetId?: string | undefined;
   identity: string;
 }) {
@@ -116,10 +118,17 @@ function ScreenOccurrence({
       id={targetId}
       data-screen-current-evidence={inspect ? 'selected' : undefined}
       tabIndex={targetId ? -1 : undefined}
-      className="min-w-0 space-y-2 rounded-lg border border-border p-4 [overflow-wrap:anywhere]"
+      className={
+        compact
+          ? 'min-w-0 space-y-1 [overflow-wrap:anywhere]'
+          : 'min-w-0 space-y-2 rounded-lg border border-border p-4 [overflow-wrap:anywhere]'
+      }
     >
       {propertyLabel.text ? (
-        <h4 lang={propertyLabel.lang ?? undefined} className="font-medium">
+        <h4
+          lang={propertyLabel.lang ?? undefined}
+          className={compact ? 'text-sm text-muted-foreground' : 'font-medium'}
+        >
           {propertyLabel.text}
         </h4>
       ) : null}
@@ -257,6 +266,8 @@ function ScreenCurrentEvidence({
 export function ScreenProfileReader({
   locale,
   compact = false,
+  contentsHref,
+  suitability,
   release,
   public: publicRead,
   bounds,
@@ -281,6 +292,8 @@ export function ScreenProfileReader({
 }: {
   locale: string;
   compact?: boolean;
+  contentsHref?: string | undefined;
+  suitability?: 'blur' | 'show' | undefined;
   release?: Release;
   public?: SubjectRead | null;
   bounds?: readonly ProfileBound[];
@@ -370,80 +383,12 @@ export function ScreenProfileReader({
           {m.correction_retry({}, o)}
         </Button>
       ) : null}
-      {publicRead && release && visit.state === 'ready' ? (
-        <>
-          {visit.groups.map((group) => {
-            const content = (
-              <section key={group.id} data-slot={`profile-group-${group.id}`} className="min-w-0 space-y-3">
-                <ContentItemHeading level={3} className="text-lg font-semibold">
-                  {titles(group.id, locale)}
-                </ContentItemHeading>
-                {group.fields.map((field) => (
-                  <div key={field.property} className="min-w-0 space-y-3">
-                    {field.values.map((value) => {
-                      const occurrence = {
-                        holder: publicRead.subject.id,
-                        property: field.property,
-                        statement: value.id,
-                      };
-                      const statement = statementOf(publicRead, occurrence);
-                      return statement ? (
-                        <ScreenOccurrence
-                          key={statement.id}
-                          statement={statement}
-                          property={field.property}
-                          read={publicRead}
-                          release={release}
-                          locale={locale}
-                          readerSpoilerLevel={readerSpoilerLevel}
-                          {...(currentVisit ? { visit: currentVisit } : {})}
-                          {...(inspection?.statement === statement.id
-                            ? { targetId: screenCurrentInspectionId(statement.id) }
-                            : {})}
-                          identity={visitIdentity}
-                        />
-                      ) : null;
-                    })}
-                  </div>
-                ))}
-              </section>
-            );
-            return compact && (group.id === 'credits' || group.id === 'parts' || group.id === 'authored') ? (
-              <details
-                key={group.id}
-                className="min-w-0 border-t border-border pt-3"
-                open={
-                  (!!inspection &&
-                    group.fields.some((field) => field.values.some((value) => value.id === inspection.statement))) ||
-                  undefined
-                }
-              >
-                <summary className={`${actionClass} cursor-pointer font-medium text-primary`}>
-                  {titles(group.id, locale)}
-                </summary>
-                <div className="pt-3">{content}</div>
-              </details>
-            ) : (
-              content
-            );
-          })}
-          {inspection ? (
-            <ScreenCurrentEvidence
-              publicRead={publicRead}
-              release={release}
-              inspection={inspection}
-              locale={locale}
-              readerSpoilerLevel={readerSpoilerLevel}
-              identity={visitIdentity}
-              {...(!currentVisit ? { targetId: screenCurrentInspectionId(inspection.statement) } : {})}
-            />
-          ) : null}
-        </>
-      ) : null}
       {publicRead &&
       (visit.type === 'schema:TVSeries' || visit.type === 'schema:TVSeason') &&
       !visit.unpublished.episodes ? (
         <ScreenEpisodeList
+          contentsHref={contentsHref}
+          suitability={suitability}
           locale={locale}
           parentType={visit.type}
           {...(release ? { release } : {})}
@@ -456,6 +401,81 @@ export function ScreenProfileReader({
           {...(episodeVisitKey ? { visitKey: episodeVisitKey } : {})}
           link={link}
         />
+      ) : null}
+      {publicRead && release && visit.state === 'ready' ? (
+        <>
+          <div className={compact ? 'grid min-w-0 gap-x-8 gap-y-5 sm:grid-cols-2' : 'space-y-6'}>
+            {visit.groups.map((group) => {
+              const content = (
+                <section key={group.id} data-slot={`profile-group-${group.id}`} className="min-w-0 space-y-3">
+                  <ContentItemHeading level={3} className="text-lg font-semibold">
+                    {titles(group.id, locale)}
+                  </ContentItemHeading>
+                  <div className="grid min-w-0 gap-3">
+                    {group.fields.map((field) => (
+                      <div key={field.property} className="min-w-0 space-y-3">
+                        {field.values.map((value) => {
+                          const occurrence = {
+                            holder: publicRead.subject.id,
+                            property: field.property,
+                            statement: value.id,
+                          };
+                          const statement = statementOf(publicRead, occurrence);
+                          return statement ? (
+                            <ScreenOccurrence
+                              key={statement.id}
+                              statement={statement}
+                              compact={compact}
+                              property={field.property}
+                              read={publicRead}
+                              release={release}
+                              locale={locale}
+                              readerSpoilerLevel={readerSpoilerLevel}
+                              {...(currentVisit ? { visit: currentVisit } : {})}
+                              {...(inspection?.statement === statement.id
+                                ? { targetId: screenCurrentInspectionId(statement.id) }
+                                : {})}
+                              identity={visitIdentity}
+                            />
+                          ) : null;
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+              return compact && (group.id === 'credits' || group.id === 'parts' || group.id === 'authored') ? (
+                <details
+                  key={group.id}
+                  className="min-w-0 border-t border-border pt-3"
+                  open={
+                    (!!inspection &&
+                      group.fields.some((field) => field.values.some((value) => value.id === inspection.statement))) ||
+                    undefined
+                  }
+                >
+                  <summary className={`${actionClass} cursor-pointer font-medium text-primary`}>
+                    {titles(group.id, locale)}
+                  </summary>
+                  <div className="pt-3">{content}</div>
+                </details>
+              ) : (
+                content
+              );
+            })}
+          </div>
+          {inspection ? (
+            <ScreenCurrentEvidence
+              publicRead={publicRead}
+              release={release}
+              inspection={inspection}
+              locale={locale}
+              readerSpoilerLevel={readerSpoilerLevel}
+              identity={visitIdentity}
+              {...(!currentVisit ? { targetId: screenCurrentInspectionId(inspection.statement) } : {})}
+            />
+          ) : null}
+        </>
       ) : null}
       <details data-slot="screen-reading-details" className="min-w-0 border-t border-border pt-3">
         <summary className={`${actionClass} cursor-pointer text-primary`}>{m.subject_sources({}, o)}</summary>
@@ -495,6 +515,8 @@ export function ScreenProfileReader({
 export function ScreenProfileOverview({
   locale,
   compact = false,
+  contentsHref,
+  suitability,
   public: publicRead,
   bounds,
   link = PlainLink,
@@ -505,6 +527,8 @@ export function ScreenProfileOverview({
 }: {
   locale: string;
   compact?: boolean;
+  contentsHref?: string | undefined;
+  suitability?: 'blur' | 'show' | undefined;
   public: SubjectRead;
   bounds?: readonly ProfileBound[];
   link?: PageLink;
@@ -756,6 +780,8 @@ export function ScreenProfileOverview({
   return (
     <ScreenProfileReader
       compact={compact}
+      contentsHref={contentsHref}
+      suitability={suitability}
       locale={locale}
       public={currentPublic ?? (profile?.ok ? publicRead : null)}
       {...(release ? { release } : {})}

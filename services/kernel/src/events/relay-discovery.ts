@@ -12,10 +12,10 @@ const POINT_LIMIT = 128;
  * Keep the pending homes until a native reread covers them. A new worker always starts with a complete scan. */
 export function createRelayDiscovery(pool: Pool) {
   const previous = new Map<string, { cut: Cut; pending: number[] }>();
-  return async (consumers: readonly string[]) => {
+  return async (consumers: readonly string[]): Promise<Map<string, readonly Home[]>> => {
     if (!consumers.length) return new Map<string, readonly Home[]>();
     return withConnection(pool, async (client) => {
-      const found = new Map<string, readonly Home[]>();
+      const found = new Map(consumers.map((consumer) => [consumer, [] as Home[]] as const));
       let cut: Cut;
       await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       try {
@@ -42,20 +42,31 @@ export function createRelayDiscovery(pool: Pool) {
         );
         cut = { snapshot: observed.rows[0]!.snapshot, revision: observed.rows[0]!.revision };
         const changes = new Map(observed.rows.map((row) => [row.prior, row.changed]));
-        for (const consumer of consumers) {
+        const changedConsumers: string[] = [];
+        const changedHomes: number[] = [];
+        for (const consumer of found.keys()) {
           const prior = previous.get(consumer);
           let homes: number[] | undefined;
           if (cut.revision && prior?.cut.revision === cut.revision && prior.pending.length <= POINT_LIMIT) {
             const delta = changes.get(prior.cut.snapshot)!;
             if (delta.length <= POINT_LIMIT) homes = [...new Set([...delta, ...prior.pending])];
           }
-          const rows =
-            homes === undefined || homes.length > POINT_LIMIT
-              ? await scanAll.run(client, { consumer })
-              : homes.length
-                ? await scanChanged.run(client, { consumer, homes })
-                : [];
-          found.set(consumer, rows);
+          if (homes === undefined || homes.length > POINT_LIMIT) {
+            found.set(consumer, await scanAll.run(client, { consumer }));
+          } else {
+            for (const home of homes) {
+              changedConsumers.push(consumer);
+              changedHomes.push(home);
+            }
+          }
+        }
+        if (changedHomes.length) {
+          const rows = await scanChanged.run(client, { consumers: changedConsumers, homes: changedHomes });
+          for (const { consumer, ...row } of rows) {
+            const homes = consumer === null ? undefined : found.get(consumer);
+            if (!homes) throw new Error('Relay scan returned an unrequested consumer');
+            homes.push(row);
+          }
         }
         await client.query('COMMIT');
       } catch (error) {

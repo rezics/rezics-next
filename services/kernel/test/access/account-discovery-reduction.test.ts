@@ -316,6 +316,82 @@ test('missing, moved, fenced, partial and uninstalled claim homes refuse instead
   }
 }, 60_000);
 
+test('additions preserve fresh mixed captures and the original cut still detects a late commit', async () => {
+  const route = 62208;
+  const id = newId(route);
+  const handle = 'add_' + id.replaceAll('-', '');
+  const claimRoute = createHash('sha256').update(handle).digest().readUInt16BE(0);
+  const revision = async (home: number) =>
+    BigInt(
+      (
+        await pool.query<{ value: string }>(
+          `SELECT coalesce((SELECT enqueue_revision FROM semantic.public_filter_privacy_pending
+      WHERE partition_no=$1 AND input_key='["domain","accounts"]'),0)::text AS value`,
+          [partitionOf(home)],
+        )
+      ).rows[0]!.value,
+    );
+  const snapshot = async () =>
+    (await pool.query<{ value: string }>('SELECT pg_current_snapshot()::text AS value')).rows[0]!.value;
+  const visible = async (cut: string) =>
+    (
+      await pool.query<{ yes: boolean }>('SELECT access.account_discovery_additions_visible($1::pg_snapshot) AS yes', [
+        cut,
+      ])
+    ).rows[0]!.yes;
+  const writer = await pool.connect();
+  const insert = `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
+    VALUES ($1,$2,'actor','pending',$2)`;
+  try {
+    const original = await snapshot();
+    await writer.query('BEGIN');
+    await writer.query(insert, [route, id]);
+    await writer.query('ROLLBACK');
+    expect(await visible(original)).toBe(true);
+    const before = await revision(route);
+    await writer.query('BEGIN');
+    await writer.query('SELECT pg_current_xact_id()');
+    const cut = await snapshot();
+    await writer.query(insert, [route, id]);
+    await writer.query('COMMIT');
+    expect(await visible(cut)).toBe(false);
+    expect(await visible(await snapshot())).toBe(true);
+    await pool.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [route, id]);
+    expect(await revision(route)).toBe(before);
+    const claimBefore = await revision(claimRoute);
+    await pool.query(
+      `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
+      VALUES($1,$2,$3,'active',$3)`,
+      [claimRoute, handle, id],
+    );
+    expect(await revision(claimRoute)).toBe(claimBefore);
+    await redriveAccountDiscovery({ pool }, partitionOf(claimRoute));
+    expect(await revision(route)).toBe(before);
+    await pool.query(
+      'UPDATE access.account SET discovery_revision=discovery_revision WHERE route=$1 AND account_id=$2',
+      [route, id],
+    );
+    expect(await revision(route)).toBe(before + 1n);
+    await pool.query("UPDATE access.account SET display_name='Reduced' WHERE route=$1 AND account_id=$2", [route, id]);
+    expect(await revision(route)).toBe(before + 2n);
+    await pool.query('UPDATE access.account SET authn_fenced=true WHERE route=$1 AND account_id=$2', [route, id]);
+    expect(await revision(route)).toBe(before + 3n);
+    await pool.query('UPDATE access.account SET authn_fenced=false WHERE route=$1 AND account_id=$2', [route, id]);
+    expect(await revision(route)).toBe(before + 3n);
+    const priorClaim = await revision(claimRoute);
+    await pool.query('DELETE FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [claimRoute, handle]);
+    expect(await revision(claimRoute)).toBe(priorClaim + 1n);
+    const priorDelete = await revision(route);
+    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route, id]);
+    expect(await revision(route)).toBe(priorDelete + 1n);
+  } finally {
+    await writer.query('ROLLBACK');
+    writer.release();
+    await pool.query('DELETE FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [claimRoute, handle]);
+    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route, id]);
+  }
+});
+
 test('a terminal Discovery read sees every committed Account census change after its own snapshot', async () => {
   const route = 61760;
   const writer = await pool.connect();

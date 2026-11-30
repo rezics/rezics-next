@@ -101,6 +101,7 @@ const context = v.variant('state', [
 
 /** Reserved page-composition seam, not a claim that the native producer already publishes it. */
 export type CatalogueContext = v.InferOutput<typeof context>;
+export type PresentedCatalogueContext = CatalogueContext & { sourceOmitted?: true };
 export type CatalogueRowContext = ReturnType<typeof catalogueRowContext>;
 
 /** Limit visible text without losing language, property, date precision or source identity. */
@@ -122,13 +123,14 @@ export function catalogueRowContext(row: {
     admitted.success &&
     admitted.output.subject === row.id &&
     (admitted.output.target === null || admitted.output.target.id === row.id);
-  const value: CatalogueContext = supplied
+  const value: PresentedCatalogueContext = supplied
     ? admitted.output
     : {
         version: 1,
         subject: row.id,
         // A native Search row already discloses its ordinary destination. Invalid explicit context grants none.
         target: row.catalogueContext === undefined ? { id: row.id } : null,
+        ...(row.catalogueContext === undefined ? { sourceOmitted: true as const } : {}),
         observation: 'unavailable',
         state: 'unavailable',
       };

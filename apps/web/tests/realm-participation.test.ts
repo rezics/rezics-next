@@ -111,7 +111,7 @@ test('accepted join and leave settle visibly through bounded current reads; pend
   expect(view('banned')).not.toContain('>Join</button>');
   for (membershipStatus of [403, 404, 503]) {
     expect(await refreshRealmMembership(read, 'none', { pause })).toEqual({ kind: 'unavailable' });
-    expect(view('pending', 'public', 'unavailable')).toContain('current membership is unavailable');
+    expect(view('pending', 'public', 'unavailable')).toContain(m.realm_membership_pending_unavailable());
   }
   membershipStatus = 200;
   participation = 503;

@@ -101,10 +101,18 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       return result;
     },
     request(...args) {
-      const body = args[2] as { query?: { bool?: { should?: unknown[] } } } | undefined;
+      const body = args[2] as
+        | { query?: { bool?: { should?: { bool?: { filter?: { terms?: { partition?: number[] } }[] } }[] } } }
+        | undefined;
       if (args[1].endsWith('/_search')) {
         indexedReads++;
-        if ((body?.query?.bool?.should?.length ?? 0) > 8) wideEmptyProofs++;
+        // Each native owner/kind arm now groups its exact homes in one terms filter.
+        if (
+          body?.query?.bool?.should?.some((arm) =>
+            arm.bool?.filter?.some((part) => new Set(part.terms?.partition).size > 8),
+          )
+        )
+          wideEmptyProofs++;
       }
       return native.request(...args);
     },

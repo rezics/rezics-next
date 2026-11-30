@@ -7,6 +7,7 @@ export type BoardPinAction = 'pin' | 'unpin';
 export type BoardPinThread = Readonly<{
   threadId: string;
   pinned: boolean;
+  reportsReadable?: true;
   actions: readonly BoardPinAction[];
 }>;
 

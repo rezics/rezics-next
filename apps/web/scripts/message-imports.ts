@@ -1,3 +1,4 @@
+import { devMessageGroups, devMessagePrefix } from './dev-message-groups.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
@@ -45,49 +46,102 @@ function generatedMessageExports(directory: string): Map<string, string> {
 }
 
 /** Dev module runners cannot tree-shake the generated namespace's thousands of re-exports. */
-export function messageImports(appRoot: string): Plugin {
+export function messageImports(appRoot: string, groupGeneratedLeaves = false): Plugin {
   const entry = resolve(appRoot, 'src/paraglide/messages.js').replaceAll('\\', '/');
   const directory = resolve(appRoot, 'src/paraglide/messages');
   let messageExports: Map<string, string> | undefined;
   const getMessageExports = () => (messageExports ??= generatedMessageExports(directory));
 
+  let groups: ReturnType<typeof devMessageGroups> | undefined;
+  const messageGroups = () => (groups ??= devMessageGroups(appRoot, getMessageExports().values()));
+  const prefix = devMessagePrefix;
   return {
     name: 'paraglide-message-imports',
     apply: 'serve',
     enforce: 'post',
+    resolveId(id) {
+      if (groupGeneratedLeaves && id.startsWith(prefix)) return messageGroups().resolve(id.slice(prefix.length));
+    },
+    configureServer(server) {
+      if (!groupGeneratedLeaves) return;
+      // SSR groups and unrestricted imports also need updates for leaves outside the browser graph.
+      server.watcher.add([directory, resolve(appRoot, 'messages'), resolve(appRoot, 'project.inlang')]);
+      const index = resolve(directory, '_index.js');
+      let previousIndex = readFileSync(index, 'utf8');
+      const changed = new Set<string>();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let pending = Promise.resolve();
+      // Vite's bundled-dev engine owns file HMR and skips hotUpdate hooks. Regenerated physical group files
+      // enter its normal watcher; changing the set of keys also invalidates transforms of finite templates.
+      const onChange = (_event: string, file: string) => {
+        if (!file.startsWith(directory + '/') || !file.endsWith('.js')) return;
+        changed.add(file.slice(directory.length + 1));
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const leaves = [...changed];
+          changed.clear();
+          pending = pending
+            .then(async () => {
+              const nextIndex = readFileSync(index, 'utf8');
+              if (nextIndex !== previousIndex) {
+                previousIndex = nextIndex;
+                groups = undefined;
+                messageExports = undefined;
+                await server.restart();
+              } else await groups?.refresh(leaves.filter((leaf) => leaf !== '_index.js'));
+            })
+            .catch((error) => server.config.logger.error(String(error)));
+        }, 100);
+      };
+      server.watcher.on('all', onChange);
+      server.httpServer?.once('close', () => {
+        clearTimeout(timer);
+        server.watcher.off('all', onChange);
+      });
+    },
+    hotUpdate({ file }) {
+      if (!groupGeneratedLeaves && file === resolve(directory, '_index.js')) messageExports = undefined;
+    },
     transform(code, id) {
+      if (groupGeneratedLeaves && id === resolve(directory, '_index.js')) return messageGroups().barrel();
       if (!code.includes('paraglide/messages')) return;
       const imports: { node: Syntax; local: string; source: string }[] = [];
       const ast = this.parse(code) as unknown as Syntax;
-      visit(ast, (node) => {
-        if (node.type !== 'ImportDeclaration') return;
+      // Static import declarations are direct children of the module.
+      for (const node of ast.body as Syntax[]) {
+        if (node.type !== 'ImportDeclaration') continue;
         const source = (node.source as Syntax).value;
-        if (typeof source !== 'string' || !source.startsWith('.')) return;
+        if (typeof source !== 'string' || !source.startsWith('.')) continue;
         const target = resolve(dirname(id.split('?', 1)[0]!), source).replaceAll('\\', '/');
-        if (target !== entry && target !== entry.slice(0, -3)) return;
+        if (target !== entry && target !== entry.slice(0, -3)) continue;
         const specifiers = node.specifiers as Syntax[];
-        if (specifiers.length !== 1) return;
+        if (specifiers.length !== 1) continue;
         const specifier = specifiers[0]!;
         if (
           specifier.type !== 'ImportNamespaceSpecifier' &&
           !(specifier.type === 'ImportSpecifier' && (specifier.imported as Syntax).name === 'm')
         )
-          return;
+          continue;
         imports.push({ node, local: (specifier.local as Syntax).name!, source: source.replace(/\.js$/, '') });
-      });
+      }
       if (!imports.length) return;
 
       const edits: { start: number; end: number; code: string }[] = [];
       for (const binding of imports) {
-        const covered = new Set<number>();
         const keys = new Set<string>();
         let unrestricted = false;
-        visit(ast, (node) => {
-          if (node.type !== 'MemberExpression') return;
-          const object = node.object as Syntax;
-          if (object.type !== 'Identifier' || object.name !== binding.local) return;
-          const property = node.property as Syntax;
-          if (!node.computed && property.type === 'Identifier') keys.add(property.name!);
+        visit(ast, (node, parent) => {
+          if (unrestricted || node.type !== 'Identifier' || node.name !== binding.local) return;
+          if (node.start >= binding.node.start && node.end <= binding.node.end) return;
+          // Named property keys do not read the namespace. Shorthand and computed keys do.
+          if (parent?.type === 'Property' && parent.key === node && !parent.computed && !parent.shorthand) return;
+          if (parent?.type === 'MemberExpression' && parent.property === node && !parent.computed) return;
+          if (parent?.type !== 'MemberExpression' || parent.object !== node) {
+            unrestricted = true;
+            return;
+          }
+          const property = parent.property as Syntax;
+          if (!parent.computed && property.type === 'Identifier') keys.add(property.name!);
           else if (property.type === 'Literal' && typeof property.value === 'string') keys.add(property.value);
           else if (property.type === 'TemplateLiteral') {
             // A template selects the finite public IDs matched by its literal portions.
@@ -98,16 +152,6 @@ export function messageImports(appRoot: string): Plugin {
             );
             for (const name of getMessageExports().keys()) if (expression.test(name)) keys.add(name);
           } else unrestricted = true;
-          covered.add(object.start);
-        });
-        visit(ast, (node, parent) => {
-          if (node.type !== 'Identifier' || node.name !== binding.local) return;
-          if (node.start >= binding.node.start && node.end <= binding.node.end) return;
-          // `{ s: 'small', m: 'medium' }` and `density.m` name properties, not the imported binding.
-          // A shorthand `{ m }` still passes the namespace and must retain every export.
-          if (parent?.type === 'Property' && parent.key === node && !parent.computed && !parent.shorthand) return;
-          if (parent?.type === 'MemberExpression' && parent.property === node && !parent.computed) return;
-          if (!covered.has(node.start)) unrestricted = true;
         });
 
         const publicExports = unrestricted ? undefined : getMessageExports();
@@ -120,13 +164,19 @@ export function messageImports(appRoot: string): Plugin {
         for (const name of keys) {
           const module = publicExports!.get(name)!;
           const local = `__paraglide_${binding.local}_${index++}`;
-          const entries = byModule.get(module) ?? [];
+          // The browser bundles these imports itself. Loading a group here also ships every
+          // neighboring translation because bundled development retains its exports for HMR.
+          const source =
+            groupGeneratedLeaves && this.environment.name !== 'client'
+              ? messageGroups().specifier(module)
+              : `${binding.source}/${module}`;
+          const entries = byModule.get(source) ?? [];
           entries.push({ name, local });
-          byModule.set(module, entries);
+          byModule.set(source, entries);
         }
         const importsByModule = [...byModule].map(
-          ([module, entries]) =>
-            `import { ${entries.map(({ name, local }) => `${JSON.stringify(name)} as ${local}`).join(', ')} } from ${JSON.stringify(`${binding.source}/${module.replace(/^\.\//, '')}`)};`,
+          ([source, entries]) =>
+            `import { ${entries.map(({ name, local }) => `${JSON.stringify(name)} as ${local}`).join(', ')} } from ${JSON.stringify(source)};`,
         );
         const properties = [...byModule.values()].flat().map(({ name, local }) => `${JSON.stringify(name)}: ${local}`);
         edits.push({

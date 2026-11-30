@@ -1,8 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { creditDestinationHref } from '../catalogue/credit-inspection/destinations';
 import { CreditInspectionAction, CreditVisitReturn } from '../catalogue/credit-inspection/return';
 import type { CreditAssertion, CreditVisit } from '../catalogue/credit-inspection/model';
-import { CreditInspectionSession } from '../catalogue/credit-inspection/session';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
 import {
   fallbackListFactProperties,
@@ -24,6 +23,12 @@ import { SpoilerGate } from './values';
 import type { LinkProps } from './shared';
 import { CatalogueSecondary, CatalogueTargetLink } from './catalogue-list-context/secondary';
 import { catalogueText, type CatalogueRowContext } from './catalogue-list-context/model';
+
+const CreditInspectionSession = lazy(() =>
+  import('../catalogue/credit-inspection/session').then(({ CreditInspectionSession }) => ({
+    default: CreditInspectionSession,
+  })),
+);
 
 export function ExactEditionLink({ href, lang, className, children }: LinkProps) {
   return (
@@ -272,20 +277,22 @@ export function CoverList({
     if (trigger.isConnected) trigger.focus();
   }
   const inspector = liveInspection ? (
-    <CreditInspectionSession
-      key={liveInspection.identity}
-      id={liveInspection.visit.person}
-      address={visitIdentity}
-      credit={liveInspection.credit}
-      visit={liveInspection.visit}
-      title={liveInspection.title}
-      propertyLabel={liveInspection.visit.propertyLabel}
-      locale={value.locale}
-      onClose={closeInspection}
-      returnFocus={() =>
-        visitOwner.current === owner && liveInspection.trigger.isConnected ? liveInspection.trigger : null
-      }
-    />
+    <Suspense fallback={null}>
+      <CreditInspectionSession
+        key={liveInspection.identity}
+        id={liveInspection.visit.person}
+        address={visitIdentity}
+        credit={liveInspection.credit}
+        visit={liveInspection.visit}
+        title={liveInspection.title}
+        propertyLabel={liveInspection.visit.propertyLabel}
+        locale={value.locale}
+        onClose={closeInspection}
+        returnFocus={() =>
+          visitOwner.current === owner && liveInspection.trigger.isConnected ? liveInspection.trigger : null
+        }
+      />
+    </Suspense>
   ) : null;
   const credits = !!creditVisit || items.some((item) => (item.qualified?.length ?? 0) > 0);
   const occurrences = new Map<string, number>();

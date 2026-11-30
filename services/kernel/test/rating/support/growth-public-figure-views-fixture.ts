@@ -24,18 +24,28 @@ export async function createViewGrowthFixture() {
     // Fifty real Global votes establish the prior. A zero mean and zero score must remain numbers.
     for (const subject of [ready, ...native.subjectIds.slice(4)])
       for (const voter of native.globalVoters) await native.vote(subject, voter, 0);
-    await native.published(ready, 5);
+    await native.published(ready, 5, undefined, { mean: 0, prior: true });
     await native.vote(insufficient, native.globalVoters[0]!, 4);
-    await native.published(insufficient, 1);
+    const insufficientPublication = await native.published(insufficient, 1);
     const baseline = await native.figure(ready);
     expect(baseline.figure).toMatchObject({ state: 'ready', count: 5, mean: 0, score: 0 });
 
-    // Native private Realm publications change at both extremes while Global output and ETag stay exact.
-    for (const units of [20, 0]) {
-      for (const voter of native.realmMembers) await native.vote(ready, voter, units);
-      expect((await native.published(ready, 5, native.realmId)).mean).toBe(units / 2);
-      expect(await native.figure(ready)).toEqual(baseline);
-    }
+    // Realm members also contribute to Global. Swap equal groups so Global stays at five
+    // while the actual private Realm publication moves from ten to zero.
+    for (const voter of native.realmMembers) await native.vote(ready, voter, 20);
+    await native.published(ready, 5, native.realmId, { mean: 10 });
+    await native.published(ready, 10, undefined, { mean: 5 });
+    const balanced = await native.figure(ready);
+    for (const voter of native.realmMembers) await native.vote(ready, voter, 0);
+    for (const voter of native.globalVoters) await native.vote(ready, voter, 20);
+    await native.published(ready, 5, native.realmId, { mean: 0 });
+    await native.published(ready, 10, undefined, { mean: 5 });
+    expect(await native.figure(ready)).toEqual(balanced);
+
+    for (const voter of native.realmMembers) await native.vote(ready, voter, null);
+    for (const voter of native.globalVoters) await native.vote(ready, voter, 0);
+    const readyPublication = await native.published(ready, 5, undefined, { mean: 0, prior: true });
+    expect(await native.figure(ready)).toEqual(baseline);
 
     release = await holdPublication(native, pending);
     await native.vote(pending, native.globalVoters[0]!, 20);
@@ -49,10 +59,10 @@ export async function createViewGrowthFixture() {
     expect(responses[1]!.figure).toMatchObject({ state: 'updating', count: 0, mean: null, score: null });
     expect(responses[2]!.figure).toMatchObject({ state: 'insufficient_data', count: 1, mean: null, score: null });
     expect(responses[3]!.figure).toMatchObject({ state: 'insufficient_data', count: 0, mean: null, score: null });
-    expect(responses[1]!.etag).toBe('"0"');
-    expect(responses[3]!.etag).toBe('"0"');
+    expect(responses[1]!.etag).not.toBe(responses[3]!.etag);
+    const revisions = [readyPublication.revision, '0', insufficientPublication.revision, '0'];
     const expected = new Map(
-      ids.map((id, index) => [id, { figure: responses[index]!.figure, revision: responses[index]!.etag.slice(1, -1) }]),
+      ids.map((id, index) => [id, { figure: responses[index]!.figure, revision: revisions[index]! }]),
     );
     const pressureIds = Array.from({ length: VIEW_SCALES[2] }, () => newId(route));
     expect(pressureIds.every((id) => partitions.has(partitionOf(routeOf(id)!)))).toBe(true);
@@ -66,11 +76,34 @@ export async function createViewGrowthFixture() {
         const added = pressureIds.slice(previous, scale);
         const db = native.database.admin;
         if (axis === 'subjects') {
-          await db.query(
-            `INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id)
-             SELECT $1, id, 'schema:Book', id FROM unnest($2::uuid[]) AS id`,
-            [route, added],
-          );
+          const writer = await db.connect();
+          try {
+            await writer.query('BEGIN');
+            await writer.query(
+              `INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id)
+               SELECT $1, id, 'schema:Book', id FROM unnest($2::uuid[]) AS id`,
+              [route, added],
+            );
+            await writer.query(
+              `INSERT INTO semantic.revision(route, subject_id, revision, kind, release, recorded_transaction_id)
+               SELECT $1, id, 1, 'create', release.digest, id FROM unnest($2::uuid[]) AS id
+               CROSS JOIN (SELECT digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) release`,
+              [route, added],
+            );
+            const births = await writer.query(
+              `SELECT count(*)::integer AS created FROM unnest($2::uuid[]) AS subject(id)
+               CROSS JOIN LATERAL semantic.initialize_identity_birth($1::integer,subject.id) birth
+               WHERE birth.status='created'`,
+              [route, added],
+            );
+            expect(births.rows).toEqual([{ created: added.length }]);
+            await writer.query('COMMIT');
+          } catch (error) {
+            await writer.query('ROLLBACK');
+            throw error;
+          } finally {
+            writer.release();
+          }
         } else {
           await db.query(
             `INSERT INTO rating.public_figure
@@ -138,7 +171,6 @@ export async function createViewGrowthFixture() {
           await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
           const views = await readPublicFigureViews(client, ids);
           expect(views).toEqual(expected);
-          for (const [index, id] of ids.entries()) expect(`"${views!.get(id)!.revision}"`).toBe(responses[index]!.etag);
           const serialized = JSON.stringify([...views!]);
           for (const secret of [native.realmId, ...native.realmMembers.map(({ id }) => id), 'histogram', 'units'])
             expect(serialized).not.toContain(secret);

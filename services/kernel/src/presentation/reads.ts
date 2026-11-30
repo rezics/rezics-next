@@ -14,11 +14,12 @@ import { MAX_DOCUMENT_BYTES } from '../content/document.ts';
 import { SESSION_HEADER } from '../http/request.ts';
 import { ProblemError, problemResponse } from '../http/problem.ts';
 import type { FieldError } from '../http/problem.ts';
-import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
+import { bindDispatchDeadline, deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { bookTypeListRequest } from '../search/request.ts';
 import type { BookCatalogueReader } from '../search/http/catalogue-search.ts';
 import { runComposedPageReads } from '../search/composed-book-reads.ts';
 import { validateSearchLimit } from '../search/hits.ts';
+import { withComposedLinkPreparation } from '../semantic/composed-link-preparation.ts';
 import { withPublicStatementReader } from '../semantic/statement-disclosure.ts';
 import { decodeSession, encodeSession, mergeSession } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -545,7 +546,7 @@ export class PageReadLifetime {
     const incoming = new Request(request, { signal: this.signal });
     this.check();
     // Keep settlement when an injected dispatcher cannot stop on cancellation; never race away its custody.
-    const response = await dispatch(incoming);
+    const response = await dispatch(bindDispatchDeadline(incoming, this.deadline));
     this.own(response);
     this.check();
     return response;
@@ -922,12 +923,14 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
   );
   const completed = new Array<DispatchResult | undefined>(distinctReads.length);
   await withPublicStatementReader(() =>
-    runComposedPageReads(
-      distinctReads,
-      async (read, index) => {
-        completed[index] = await execute(read);
-      },
-      () => lifetime.check(),
+    withComposedLinkPreparation(() =>
+      runComposedPageReads(
+        distinctReads,
+        async (read, index) => {
+          completed[index] = await execute(read);
+        },
+        () => lifetime.check(),
+      ),
     ),
   );
 

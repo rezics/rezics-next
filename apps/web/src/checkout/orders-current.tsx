@@ -1,5 +1,5 @@
 import { purchaseHistorySearch, type PurchaseHistoryPosition } from './purchase-return';
-import { orderHistoryAddress, OrderHistoryAddressPage, type OrderHistorySearch } from './order-history-address';
+import { orderHistoryAddress, type OrderHistorySearch } from './order-history-address';
 import { useBuyerHistoryFocus, useBuyerHistoryNavigation } from './buyer-history-visit';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -8,7 +8,7 @@ import { personalRead } from '../kernel/query';
 import { PendingPage } from '../shell/pending';
 import { ErrorPage, NotFoundPage } from '../shell/shell';
 import { readBuyerOrdersCurrent, type BuyerOrdersAddress, type BuyerOrdersCurrentRead } from './orders';
-import { OrdersPage } from './orders-page';
+import { OrderHistoryAddressPage, OrdersPage } from './orders-page';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';
 
 function matches(

@@ -1,6 +1,7 @@
 import { encodedBytes } from './encoding';
-import { pickText } from '@rezics/composition';
-import { RELEASE_LIMITS, type Release } from '@rezics/definitions';
+import { pickText } from '@rezics/composition/display';
+import { RELEASE_LIMITS } from '@rezics/definitions/release-contract';
+import type { Release } from '@rezics/definitions';
 import type { SubjectRead } from '@rezics/client';
 
 export const releaseTypes = ['bf:Instance', 'rezics:AnimeRelease', 'wd:Q20631656'] as const;

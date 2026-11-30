@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { queryOptions } from '@tanstack/react-query';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
+import { parseSearch, stringifySearch } from '../src/router-search';
 import type { SearchLoaderDeps } from '../src/search/search-params';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
 import { searchPageForRecovery, searchUnavailablePage } from '../src/search/search-recovery';
@@ -49,8 +50,10 @@ window.scrollTo = () => undefined;
 const globals = {
   window,
   document: window.document,
+  Element: window.Element,
   HTMLElement: window.HTMLElement,
   Node: window.Node,
+  getComputedStyle: window.getComputedStyle.bind(window),
   scrollTo: window.scrollTo,
   IS_REACT_ACT_ENVIRONMENT: true,
 };
@@ -97,6 +100,8 @@ async function mount(path: string) {
     routeTree: parent.addChildren([Route]),
     context: { queryClient: client },
     history: createMemoryHistory({ initialEntries: [path] }),
+    parseSearch,
+    stringifySearch,
     defaultPendingMs: 0,
     defaultPendingMinMs: 0,
   });
@@ -204,12 +209,7 @@ test('the mounted Search route retains multiple errors and a protected filter th
   expect(host.textContent).toContain('Order');
   expect(host.textContent).toContain('Condition');
   expect(host.textContent).not.toContain('Protected filter');
-  expect(router.state.location.search.filter).toEqual({
-    and: [
-      { realm: { id: '018f0000-0000-7000-8000-00a000000001' } },
-      { statement: { property: 'schema:genre', in: ['fantasy'] } },
-    ],
-  });
+  expect(router.state.location.search.filter).toBe(params.get('filter'));
   expect(document.activeElement).not.toBe(host.querySelector('[data-search-input-first] textarea'));
 
   const languageIssue = host.querySelector('[data-search-input-key="language"][data-search-input-occurrence="1"]')!;
@@ -218,18 +218,13 @@ test('the mounted Search route retains multiple errors and a protected filter th
   expect(router.state.location.search.language).toEqual(['ja', 'fr', 'zh-Hant']);
   expect(router.state.location.search.kinds).toEqual(['schema:Book', 'catalogue:Atlas']);
   expect(router.state.location.search['f.schema:genre']).toEqual(['mystery', 'mystery']);
-  expect(router.state.location.search.filter).toEqual({
-    and: [
-      { realm: { id: '018f0000-0000-7000-8000-00a000000001' } },
-      { statement: { property: 'schema:genre', in: ['fantasy'] } },
-    ],
-  });
+  expect(router.state.location.search.filter).toBe(params.get('filter'));
   const firstRemainingInput = host.querySelector('[data-search-input-first] textarea');
   expect(document.activeElement === firstRemainingInput).toBe(true);
   expect(router.state.location.search.cursor).toBeUndefined();
 
-  router.history.back();
   await act(async () => {
+    router.history.back();
     await router.load();
     await Promise.resolve();
   });
@@ -261,6 +256,11 @@ test('the mounted Search route retains multiple errors and a protected filter th
   expect(reads[0]?.languages).toEqual(['ja', 'zh-CN', 'zh-Hant']);
   expect(reads[0]?.kinds).toEqual(['schema:Book', 'catalogue:Atlas']);
   expect(reads[0]?.facets['schema:genre']).toEqual(['mystery', 'mystery']);
+  expect(
+    Array.from(host.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="f.schema:genre"]'), (input) => input.value),
+  ).toEqual(['mystery', 'mystery']);
+  const details = [...host.querySelectorAll('[data-search-constraint-details] code')];
+  expect(details.filter((item) => item.textContent?.includes('"value": "mystery"'))).toHaveLength(1);
   expect(reads[0]?.resourceScope).toEqual({ kind: 'realm', id: '018f0000-0000-7000-8000-00a000000001' });
 
   const repairedAddress = router.state.location.publicHref;
@@ -272,12 +272,19 @@ test('the mounted Search route retains multiple errors and a protected filter th
   expect(host.querySelector('[data-search-input-recovery]')).toBeNull();
 });
 
+test('a literal visit with too many operands opens the editor without sending a Search request', async () => {
+  const q = Array.from({ length: 65 }, () => '花').join(' ');
+  await mount('/search?' + new URLSearchParams({ q }));
+  expect(reads).toHaveLength(0);
+  expect(host.querySelector('[data-search-input-key="q"]')).not.toBeNull();
+});
+
 test('over-budget visits hide the submitted payload and offer only an explicit request restart', async () => {
   setLocale('en', { reload: false });
   const payload = 'payload-secret-'.repeat(9000);
   await mount(`/search?q=${encodeURIComponent(payload)}`);
   expect(reads).toHaveLength(0);
-  expect(host.textContent).toContain('longer than Search can safely inspect');
+  expect(host.textContent).toContain(m.search_input_recovery_over_budget());
   expect(host.textContent).not.toContain('payload-secret');
   const restart = host.querySelector<HTMLButtonElement>('[data-search-input-restart]')!;
   await act(async () => user.click(restart));

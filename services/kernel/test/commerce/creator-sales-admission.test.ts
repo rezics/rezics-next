@@ -1,10 +1,17 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { nextLiveCopyRecoveryHome, recoverLiveCopyPartition } from '../../src/access/live-copy-work.ts';
+import { runOperationalTransaction } from '../../src/command/operational.ts';
 import { bindExecutionContract } from '../../src/command/execution-contract.ts';
 import { EFFECTS_CONSUMER, relayEffects } from '../../src/events/effects.ts';
 import { historyExecutionPort } from '../../src/history/application/index.ts';
 import { authoritativeTimeValue, runCommand } from '../../src/command/command.ts';
-import { backfillCreatorSales, runCreatorSaleWorkPage } from '../../src/commerce/creator-sales-work.ts';
+import {
+  backfillCreatorSales,
+  emptyCreatorSalesBootstrapHome,
+  nextCreatorSaleSweepPartition,
+  runCreatorSaleWorkPage,
+} from '../../src/commerce/creator-sales-work.ts';
 import { advanceCommerceErasure } from '../../src/commerce/erasure-participant.ts';
 import { insertOrder } from '../../src/commerce/store.ts';
 import type { Offer } from '../../src/commerce/model.ts';
@@ -291,10 +298,39 @@ test('exact event recovery survives a covered frontier, replay and terminal buye
   const buyer = people.bob.accountId;
   const route = routeOf(buyer)!;
   const home = partitionOf(route);
+  const lastHome = 4095;
+  expect(await nextLiveCopyRecoveryHome(db.pool, lastHome)).toBe(lastHome);
+  await recoverLiveCopyPartition(context, lastHome);
+  expect(
+    (
+      await db.pool.query(
+        'SELECT covered,sales_covered,work_covered,receipts_covered FROM access.live_copy_bootstrap WHERE partition_no=$1',
+        [lastHome],
+      )
+    ).rows,
+  ).toEqual([{ covered: true, sales_covered: true, work_covered: true, receipts_covered: true }]);
+  expect(await nextLiveCopyRecoveryHome(db.pool, lastHome)).toBe(4096);
+  expect(await nextLiveCopyRecoveryHome(db.pool, lastHome - 1)).toBe(lastHome - 1);
   await checkpointEffectsThroughCurrentHead(home);
+  expect(await nextCreatorSaleSweepPartition(db.pool, 0)).toBeNull();
 
   const anchor = await seed(people.alice.accountId, buyer, { orderId: orderId(route, '20000000') });
+  expect(await nextCreatorSaleSweepPartition(db.pool, 0)).toBe(home);
+  expect(await nextCreatorSaleSweepPartition(db.pool, home + 1)).toBeNull();
   await admit(anchor.event);
+  expect(
+    await runOperationalTransaction(
+      db.pool,
+      {
+        mode: 'work-step',
+        partition: home,
+        kind: 'commerce.role-coverage-fixture',
+        accounts: [],
+        workClient: client,
+      },
+      (tx) => emptyCreatorSalesBootstrapHome(tx, home),
+    ),
+  ).toBe(false);
   expect(await backfillCreatorSales(context, home)).toBe(true);
   expect(
     (await db.pool.query('SELECT phase FROM commerce.creator_sales_frontier WHERE partition_no=$1', [home])).rows,

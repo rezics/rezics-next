@@ -19,6 +19,7 @@ for (const [key, value] of Object.entries(globals))
 
 const { createRoot } = await import('react-dom/client');
 const { DiscoveryKinds } = await import('../src/search/discovery-kinds');
+const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 type Props = ComponentProps<typeof DiscoveryKinds>;
 type Loaded = Awaited<ReturnType<Props['load']>>;
@@ -107,7 +108,7 @@ test('32 explicit reads replace one eight-option window, preserve exact selectio
   }
   expect(calls).toEqual(Array.from({ length: 32 }, (_, index) => `cursor-${index + 1}`));
   expect(host.textContent).toContain('browsing limit');
-  await click('Return to the directory start');
+  await click(m.result_kind_window_restart({}, { locale: 'en' }));
   expect(visible()).toEqual(ids(0));
   expect(more()).toBeUndefined();
   expect(calls).toHaveLength(32);
@@ -147,7 +148,7 @@ test('pending reads and transport retries retain the window, cursor and native c
   expect(visible()).toEqual([...ids(0), ...ids(2)]);
   expect(calls).toEqual(['opaque+/=', 'exact-next', 'exact-next', 'exact-next']);
   expect(hiddenKinds()).toEqual(['schema:1-0']);
-  await click('Return to the directory start');
+  await click(m.result_kind_window_restart({}, { locale: 'en' }));
   expect(submitted()).toEqual(['schema:1-0']);
 });
 
@@ -166,8 +167,8 @@ test('cycles and duplicate or empty progress stop explicit paging and permit ret
     await click();
     await click();
     expect(visible()).toEqual([...ids(0), ...ids(2)]);
-    expect(host.textContent).toContain('did not advance');
-    await click('Return to the directory start');
+    expect(host.textContent).toContain(m.result_kind_window_progress({}, { locale: 'en' }));
+    await click(m.result_kind_window_restart({}, { locale: 'en' }));
     expect(visible()).toEqual(ids(0));
     expect(submitted()).toEqual(['schema:1-0']);
     expect(more()).toBeDefined();
@@ -254,7 +255,7 @@ test('preparation retries the exact cursor after Retry-After, while changed chec
   );
   await click();
   expect(visible()).toEqual([]);
-  expect(host.textContent).toContain('The result type directory changed. Refresh it to continue.');
+  expect(host.textContent).toContain(m.result_kind_refresh_required({}, { locale: 'en' }));
   expect(hiddenKinds()).toEqual(['selected-outside-window']);
   expect(host.textContent).not.toContain('123');
   await click('Refresh result types');

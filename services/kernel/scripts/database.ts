@@ -8,7 +8,7 @@ import { cgroupArgs, containerMemoryArgs } from './search.ts';
 export { validateMigrationVersions } from './migration-versions.ts';
 
 const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const POSTGRES_IMAGE = 'postgres:19rc1@sha256:b3cb7405059fd06f9ebae4aad4780b3788dfdd2acef1ac248ad9d56ced8abb06';
+export const POSTGRES_IMAGE = 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e';
 // src/events/effects.ts launches DBOS on this schema.
 const DBOS_SCHEMA = 'dbos';
 const container = process.env.KERNEL_DATABASE_CONTAINER ?? 'rezics-kernel-dev';
@@ -18,7 +18,7 @@ const port = Number(process.env.KERNEL_DATABASE_PORT ?? '54329');
 function command(
   program: string,
   args: string[],
-  options: { input?: string; env?: NodeJS.ProcessEnv; cwd?: string } = {},
+  options: { input?: string; env?: NodeJS.ProcessEnv; cwd?: string; maxBuffer?: number } = {},
 ): string {
   const result = spawnSync(program, args, {
     cwd: options.cwd ?? directory,
@@ -26,6 +26,7 @@ function command(
     input: options.input,
     env: { ...process.env, ...options.env },
     stdio: ['pipe', 'pipe', 'pipe'],
+    maxBuffer: options.maxBuffer,
   });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${program} ${args.join(' ')} failed: ${result.stderr.trim()}`);
@@ -156,45 +157,53 @@ export function migrate(url: string, root = directory): void {
   );
 }
 
-function schemaDumpWith(url: string, options: string[] = [], root = directory): string {
+function readSchemaDumps(url: string, root: string, includeModules: boolean): Record<string, string> {
+  const names = modules(root);
+  const selections: Array<[string, string[]]> = [
+    ['db/schema.sql', [...names, DBOS_SCHEMA].map((name) => `--exclude-schema=${name}`)],
+  ];
+  if (includeModules) {
+    for (const name of names) selections.push([`db/${name}/schema.sql`, [`--schema=${name}`]]);
+  }
+
   const container = process.env.KERNEL_DATABASE_CONTAINER;
-  const dumpArgs = ['pg_dump', '--schema-only', '--no-owner', '--no-privileges', ...options];
   const database = new URL(url);
-  database.hostname = '127.0.0.1';
-  database.port = '5432';
-  const dump = container
-    ? command('docker', ['exec', '-e', 'PGPASSWORD=rezics', container, ...dumpArgs, database.href], { cwd: root })
-    : command(
-        'docker',
-        ['run', '--rm', '--network', 'host', '-e', 'PGPASSWORD=rezics', POSTGRES_IMAGE, ...dumpArgs, url],
-        { cwd: root },
-      );
-  return dump
-    .split('\n')
-    .filter((line) => !/^\\(?:un)?restrict\b/.test(line) && !/^-- Dumped (?:from|by)\b/.test(line))
-    .join('\n');
+  if (container) {
+    database.hostname = '127.0.0.1';
+    database.port = '5432';
+  }
+  // All flags are built from validated module names. A SQL text dump cannot contain a NUL.
+  // Reuse the same tool container for all selections, including direct TCP databases.
+  const commands = selections.map(
+    ([, flags]) => `pg_dump --schema-only --no-owner --no-privileges ${flags.join(' ')} "$PGDATABASE" && printf '\\000'`,
+  );
+  const envArgs = ['-e', 'PGPASSWORD=rezics', '-e', 'PGDATABASE'];
+  const args = container
+    ? ['exec', ...envArgs, container]
+    : ['run', '--rm', '--network', 'host', ...envArgs, POSTGRES_IMAGE];
+  const output = command('docker', [...args, 'sh', '-ec', commands.join(' &&\n')], {
+    cwd: root,
+    env: { PGDATABASE: database.href },
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const parts = output.split('\0');
+  if (parts.pop() !== '' || parts.length !== selections.length) throw new Error('Incomplete database schema dump');
+  return Object.fromEntries(
+    selections.map(([path], index) => [
+      path,
+      parts[index]!.split('\n')
+        .filter((line) => !/^\\(?:un)?restrict\b/.test(line) && !/^-- Dumped (?:from|by)\b/.test(line))
+        .join('\n'),
+    ]),
+  );
 }
 
 export function schemaDumps(url: string, root = directory): Record<string, string> {
-  const moduleNames = modules(root);
-  const dumps: Record<string, string> = {};
-  dumps['db/schema.sql'] = schemaDumpWith(
-    url,
-    [...moduleNames, DBOS_SCHEMA].map((name) => `--exclude-schema=${name}`),
-    root,
-  );
-  for (const name of moduleNames) {
-    dumps[`db/${name}/schema.sql`] = schemaDumpWith(url, [`--schema=${name}`], root);
-  }
-  return dumps;
+  return readSchemaDumps(url, root, true);
 }
 
 export function schemaDump(url: string, root = directory): string {
-  return schemaDumpWith(
-    url,
-    [...modules(root), DBOS_SCHEMA].map((name) => `--exclude-schema=${name}`),
-    root,
-  );
+  return readSchemaDumps(url, root, false)['db/schema.sql']!;
 }
 
 function docker(args: string[]): string {
@@ -234,6 +243,8 @@ export function databaseRunArgs(env: NodeJS.ProcessEnv = process.env): string[] 
     '-e',
     'POSTGRES_DB=rezics',
     POSTGRES_IMAGE,
+    '-c',
+    'wal_compression=lz4',
     ...(env.KERNEL_DATABASE_BOUNDED === '1' ? [...boundedPostgres] : []),
   ];
 }

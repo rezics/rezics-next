@@ -44,15 +44,6 @@ function jsonModule<Value>(loaded: Value): Value {
   return value && typeof value === 'object' ? value : loaded;
 }
 
-function relativeSpecifiers(source: string): string[] {
-  const specifiers: string[] = [];
-  for (const match of source.matchAll(/(?:from\s+|import\(\s*)['"]([^'"]+)['"]/g)) {
-    const specifier = match[1];
-    if (specifier?.startsWith('.')) specifiers.push(specifier);
-  }
-  return specifiers;
-}
-
 function takeRoute(modules: Record<string, RouteModule>, suffix: string): RouteModule {
   const entry = Object.entries(modules).find(([file]) => file.endsWith(suffix));
   return entry?.[1] ?? {};
@@ -65,6 +56,8 @@ function takeRoute(modules: Record<string, RouteModule>, suffix: string): RouteM
  */
 async function availableCopiedFiles(files: string[]): Promise<string[]> {
   const root = import.meta.dir;
+  const ts = new Bun.Transpiler({ loader: 'ts' });
+  const tsx = new Bun.Transpiler({ loader: 'tsx' });
   const prefix = root.endsWith('/') ? root : `${root}/`;
   const known = new Map<string, boolean>();
   const visiting = new Set<string>();
@@ -89,8 +82,9 @@ async function availableCopiedFiles(files: string[]): Promise<string[]> {
       }
       const source = await Bun.file(path).text();
       const dir = path.replace(/[/\\][^/\\]+$/, '') || path;
-      for (const inner of relativeSpecifiers(source)) {
-        if (!(await moduleAvailable(inner, dir))) {
+      const transpiler = path.endsWith('x') ? tsx : ts;
+      for (const { path: inner } of transpiler.scanImports(source)) {
+        if (inner.startsWith('.') && !(await moduleAvailable(inner, dir))) {
           known.set(path, false);
           return false;
         }

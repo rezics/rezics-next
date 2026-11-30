@@ -5082,6 +5082,7 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

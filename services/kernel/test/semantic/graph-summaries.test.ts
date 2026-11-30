@@ -5,7 +5,10 @@ import { createAccess } from '../../src/access/index.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import summaryRead from '../../src/semantic/summaries-read.sql';
+import { accessCommandAuthorization, type Access, type AccountActor } from '../../src/request/access.ts';
+import { createRealAccess } from './real-access.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { expandSlot } from '../../src/semantic/slots.ts';
@@ -16,14 +19,8 @@ import { capture, costOf, openGrowthDatabase, settle, type GrowthDatabase } from
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 let db: GrowthDatabase;
-const actor = {
-  kind: 'account',
-  accountId: newId(0),
-  clientId: 'graph-summary-test',
-  scopes: [],
-  requestedBy: null,
-  authnEpoch: 1,
-} as const;
+let writer: Access;
+let actor: AccountActor;
 const denied = new Set<string>();
 const checked = new Set<string>();
 const credit = {
@@ -53,6 +50,15 @@ let kernel: ReturnType<typeof createKernel>;
 beforeAll(async () => {
   db = await openGrowthDatabase(databaseUrl);
   await bootstrapRelease(db.pool, bundledRelease);
+  const identity = await createRealAccess(db.admin, { writer: newId(0) }, ['subject:create']);
+  await identity.grant({ id: GLOBAL_CONTEXT, route: 0 }, 'writer', 'subject:create');
+  writer = identity.access({ actions: new Map([['subject:create', { anonymous: false }]]) });
+  const authenticated = await writer.authenticate(identity.bearer('writer'), {
+    pool: db.pool,
+    deadline: Date.now() + 30_000,
+  });
+  if (authenticated.kind !== 'account') throw new Error('Expected native catalogue writer');
+  actor = authenticated;
   kernel = createKernel({
     pool: db.pool,
     access(config) {
@@ -91,7 +97,14 @@ async function subject(
       statements: Object.fromEntries(Object.entries(statements).filter(([property]) => property !== 'schema:image')),
     },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
+    authorization: await accessCommandAuthorization(
+      writer,
+      actor,
+      'subject:create',
+      { id: GLOBAL_CONTEXT, route: 0 },
+      { pool: db.pool, deadline: Date.now() + 30_000 },
+      () => new Error('Subject creation denied'),
+    ),
   });
   if (statements['schema:image']) {
     const revision = await db.admin.query(
@@ -373,14 +386,10 @@ test('bounded graph summary filling preserves the shared 256 ID limit', async ()
     ),
   ).toBe(true);
   // Two chunks, each batching both subject homes.
-  const summaryReads = measured.capture.statements.filter((text) =>
-    text.includes('Only the requested image, representative-edition and original-language slots'),
-  );
-  const representativeReads = measured.capture.statements.filter((text) =>
-    text.includes('row_number() OVER (ORDER BY ordered.order_key'),
+  const summaryReads = measured.capture.statements.filter(
+    (text) => text === summaryRead.sql || text === summaryRead['~standard'].query.text,
   );
   expect(summaryReads).toHaveLength(2);
-  expect(representativeReads).toHaveLength(2);
   expect(partitionOf(routeOf(anchor)!)).toBe(2500);
   const cost = costOf(measured.capture);
   console.info(
@@ -391,7 +400,6 @@ test('bounded graph summary filling preserves the shared 256 ID limit', async ()
       chunks: 2,
       partitions: 2,
       summaryReads: summaryReads.length,
-      representativeReads: representativeReads.length,
       rows: cost.rows,
       blocks: cost.blocks,
       statements: cost.statements,

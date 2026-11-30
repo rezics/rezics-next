@@ -165,7 +165,7 @@ test('Statement consent composes the complete family with isolated confirmation,
     for (const scope of [left, right]) {
       expect(scope.querySelector('h1')?.textContent).toBe(m.statement_consent_title());
       const assertion = scope.querySelector<HTMLElement>('[data-consent-part="assertion"]')!;
-      expect(assertion.className).toContain('before:rounded-xl');
+      expect(assertion.className).toContain('list-row-overlay');
       expect(assertion.querySelector('h2[data-content-item-slot="title"]')?.textContent).toBe('pen name of');
       expect(assertion.parentElement?.tagName).toBe('SECTION');
       expect(assertion.parentElement?.getAttribute('aria-label')).toBe('pen name of');

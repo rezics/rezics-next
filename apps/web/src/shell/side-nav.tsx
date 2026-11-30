@@ -1,64 +1,74 @@
-import { createContext, useContext, useId, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Globe, Settings2, Users } from 'lucide-react';
+import { Globe, PanelsTopLeft, Settings2, Users } from 'lucide-react';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { useReaderCurrentOrigin } from '../session/reader';
 import { navigationPathMatches } from './navigation';
 import { shellNavigationLinkClass } from './navigation-view';
 import { useLocation } from '@tanstack/react-router';
-import type { ShellCommunities } from './community-navigation';
+import { ShellNavigationGroup } from './navigation-group';
+import type { ShellCommunity } from './community-navigation';
 
-const CommunitiesContext = createContext<ReactNode>(null);
+const CommunitiesContext = createContext<{ communities: ReactNode; zones: ReactNode }>({
+  communities: null,
+  zones: null,
+});
 export function SideNavProvider({ communities, children }: { communities?: ReactNode; children: ReactNode }) {
   return communities === undefined ? (
     <FollowedCommunities>{children}</FollowedCommunities>
   ) : (
-    <CommunitiesContext value={communities}>{children}</CommunitiesContext>
+    <CommunitiesContext value={{ communities, zones: null }}>{children}</CommunitiesContext>
   );
 }
-export const useSideNavCommunities = () => useContext(CommunitiesContext);
+export const useSideNavCommunities = () => useContext(CommunitiesContext).communities;
+export const useSideNavZones = () => useContext(CommunitiesContext).zones;
+
+function FollowLinks({ items, pathname }: { items: readonly ShellCommunity[]; pathname: string }) {
+  const locale = getLocale();
+  if (!items.length) return null;
+  return (
+    <ul className="grid min-w-0 gap-1">
+      {items.map((item) => {
+        const Icon = item.kind === 'zone' ? PanelsTopLeft : item.kind === 'realm' ? Globe : Users;
+        const current = navigationPathMatches({ locale, pathname }, item.path, 'prefix');
+        return (
+          <li key={item.id} className="min-w-0">
+            <a
+              href={`/${locale}${item.path}`}
+              title={item.title}
+              aria-current={current ? 'page' : undefined}
+              className={shellNavigationLinkClass}
+            >
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span
+                data-community-label
+                lang={item.titleLanguage}
+                className="min-w-0 wrap-anywhere group-data-[collapsible=icon]:sr-only"
+              >
+                {item.title}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function SideNav({
   items,
   pathname,
   footer,
 }: {
-  items: ShellCommunities['items'];
+  items: readonly ShellCommunity[];
   pathname: string;
   footer?: ReactNode;
 }) {
   const locale = getLocale();
-  const context = { locale, pathname };
-  const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="mt-3 min-w-0 border-t border-border/60 pt-3">
-      <h2 id={headingId} className="px-3 pb-2 text-xs font-semibold wrap-anywhere text-muted-foreground">
-        {m.library_following_heading()}
-      </h2>
-      {items.length > 0 ? (
-        <ul className="grid min-w-0 gap-1">
-          {items.map((item) => {
-            const Icon = item.kind === 'realm' ? Globe : Users;
-            const current = navigationPathMatches(context, item.path, 'prefix');
-            return (
-              <li key={item.id} className="min-w-0">
-                <a
-                  href={`/${locale}${item.path}`}
-                  title={item.title}
-                  aria-current={current ? 'page' : undefined}
-                  className={shellNavigationLinkClass}
-                >
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  <span data-community-label lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
-                    {item.title}
-                  </span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+    <ShellNavigationGroup label={m.library_following_heading()} icon={Users}>
+      <FollowLinks items={items} pathname={pathname} />
       <div data-community-footer className="min-w-0 empty:hidden">
         {footer}
       </div>
@@ -68,11 +78,11 @@ export function SideNav({
         className={`${shellNavigationLinkClass} mt-1 text-muted-foreground`}
       >
         <Settings2 aria-hidden="true" className="size-4 shrink-0" />
-        <span data-community-label className="min-w-0 wrap-anywhere">
+        <span data-community-label className="min-w-0 wrap-anywhere group-data-[collapsible=icon]:sr-only">
           {m.shell_manage_following()}
         </span>
       </a>
-    </section>
+    </ShellNavigationGroup>
   );
 }
 
@@ -110,16 +120,17 @@ function FollowedCommunities({ children }: { children: ReactNode }) {
   const visible = origin.hydrated && !!origin.subject && origin.allowed[0] && current();
   const data = read.isSuccess && read.data.subject === origin.subject && read.data.locale === locale ? read.data : null;
   const loading = !read.isError && !data;
-  const status = read.isError
-    ? m.library_follow_unavailable()
-    : loading
-      ? m.library_follow_loading()
-      : data && data.items.length === 0
-        ? m.library_following_page_empty()
-        : null;
+  const status =
+    read.isError || (data && data.communities === null)
+      ? m.library_follow_unavailable()
+      : loading
+        ? m.library_follow_loading()
+        : data?.communities?.items.length === 0
+          ? m.library_following_page_empty()
+          : null;
   const communities = visible ? (
     <SideNav
-      items={data?.items ?? []}
+      items={data?.communities?.items ?? []}
       pathname={pathname}
       footer={
         status ? (
@@ -134,5 +145,17 @@ function FollowedCommunities({ children }: { children: ReactNode }) {
       }
     />
   ) : null;
-  return <CommunitiesContext value={communities}>{children}</CommunitiesContext>;
+  const zones =
+    visible && data?.zones ? (
+      <>
+        <FollowLinks items={data.zones.items} pathname={pathname} />
+        {data.zones.more ? (
+          <a href={`/${locale}/library/following?kind=zone`} className={shellNavigationLinkClass}>
+            <Settings2 aria-hidden="true" className="size-4 shrink-0" />
+            <span className="group-data-[collapsible=icon]:sr-only">{m.shell_manage_following()}</span>
+          </a>
+        ) : null}
+      </>
+    ) : null;
+  return <CommunitiesContext value={{ communities, zones }}>{children}</CommunitiesContext>;
 }

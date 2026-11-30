@@ -1,4 +1,4 @@
-import { pickText } from '@rezics/composition';
+import { pickText } from '@rezics/composition/display';
 import type { Fact } from '../results';
 import { hitCalendarDate } from '../release-search-date';
 

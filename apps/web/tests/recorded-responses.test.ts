@@ -37,8 +37,7 @@ test('each recorded JSON response type-checks against the kernel client', async 
     "type LinksResponse = NonNullable<LinksRead['data']>;",
     "type MissingResponse = Extract<NonNullable<Read['error']>, { status: 404 | '404' }>['value'];",
     "type SubjectReactionsResponse = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['subjects']>['reactions']['get']>>['data']>;",
-    // The generated client declarations do not carry the subject's own-reaction route yet.
-    "type SubjectOwnReactionResponse = { kind: 'like' | 'love' | 'laugh' | 'insightful' | 'sad' | null };",
+    "type SubjectOwnReactionResponse = Data<ReturnType<ReturnType<KernelClient['subjects']>['reaction']['get']>>;",
     "type BoardResource = ReturnType<KernelClient['boards']>;",
     "type BoardResponse = NonNullable<Awaited<ReturnType<BoardResource['get']>>['data']>;",
     "type BoardThreadsResponse = NonNullable<Awaited<ReturnType<BoardResource['threads']['get']>>['data']>;",

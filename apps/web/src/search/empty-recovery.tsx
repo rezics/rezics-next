@@ -5,6 +5,8 @@ import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { localizedLabel } from './results.tsx';
 import { discoverySearchHref, type SearchLoaderDeps } from './search-params';
+import { HeaderSearchEditLink } from './header-search/edit-link';
+import { useHasShellSearch } from './header-search/filter-region';
 import { QueryTextRecovery } from './query-text-recovery';
 import type { EmptyRecovery } from './discovery';
 
@@ -106,7 +108,8 @@ export function emptyRecoveryActionLinks(
 }
 
 export function emptyRecoveryAlternativeHref(locale: string, state: SearchLoaderDeps, query: string): string {
-  return discoverySearchHref(locale, { ...state, syntax: undefined, query, cursor: undefined });
+  const { syntax: _syntax, ...literal } = state;
+  return discoverySearchHref(locale, { ...literal, query, cursor: undefined });
 }
 
 export function EmptySearchRecovery({
@@ -135,6 +138,7 @@ export function EmptySearchRecovery({
   const options = messageOptions(locale);
   const ids = useId().replaceAll(':', '');
   const queryId = `empty-recovery-query-${ids}`;
+  const hasShellSearch = useHasShellSearch();
   const headingId = `search-empty-recovery-title-${ids}`;
   const currentOwner: RecoveryOwner = {
     key: ownerKey ?? JSON.stringify([locale, state]),
@@ -186,18 +190,32 @@ export function EmptySearchRecovery({
           <EmptyDescription>{m.search_empty_recovery_help({}, options)}</EmptyDescription>
         </EmptyHeader>
         {actions.some((action) => action.key === 'edit-query') ? (
-          <QueryTextRecovery
-            syntax={state.syntax}
-            key={currentVisit.revision}
-            value={state.query}
-            locale={locale}
-            control="search"
-            controlId={queryId}
-            compact
-            label={m.search_empty_edit_phrase({}, options)}
-            applyLabel={m.search_empty_search({}, options)}
-            onApply={(query) => onNavigate?.(discoverySearchHref(locale, { ...state, query, cursor: undefined }))}
-          />
+          hasShellSearch ? (
+            <HeaderSearchEditLink
+              query={state.query}
+              apply={
+                onNavigate
+                  ? (query, syntax) =>
+                      onNavigate(discoverySearchHref(locale, { ...state, syntax, query, cursor: undefined }))
+                  : undefined
+              }
+            >
+              {m.search_empty_edit_phrase({}, options)}
+            </HeaderSearchEditLink>
+          ) : (
+            <QueryTextRecovery
+              syntax={state.syntax}
+              key={currentVisit.revision}
+              value={state.query}
+              locale={locale}
+              control="search"
+              controlId={queryId}
+              compact
+              label={m.search_empty_edit_phrase({}, options)}
+              applyLabel={m.search_empty_search({}, options)}
+              onApply={(query) => onNavigate?.(discoverySearchHref(locale, { ...state, query, cursor: undefined }))}
+            />
+          )
         ) : null}
         {actions.some((action) => action.key !== 'edit-query') ? (
           <ul aria-label={m.search_empty_remove_actions({}, options)} className="flex w-full flex-wrap gap-2">

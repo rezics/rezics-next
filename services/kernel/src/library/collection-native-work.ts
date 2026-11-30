@@ -548,7 +548,7 @@ function observeNativeCollectionClient(client: NativeQueryClient, pool: Pool, de
       throw error;
     }
     let settled = false;
-    const settle = (result?: QueryResult, error?: unknown) => {
+    const settle = (result?: QueryResult | QueryResult[], error?: unknown) => {
       if (settled) return;
       settled = true;
       if ((finishing || beginning) && error && 'release' in client)
@@ -556,11 +556,13 @@ function observeNativeCollectionClient(client: NativeQueryClient, pool: Pool, de
           client as PoolClient,
           error instanceof Error ? error : new Error('Native transaction cleanup failed'),
         );
+      // pg returns one result per statement in a simple-query batch. The shared
+      // reservation has no per-statement row attribution, so retain its full bound.
+      const rows = result && !Array.isArray(result) ? result.rows.length : undefined;
       reservation.settle({
-        emptySeeks:
-          !result || bound!.emptySeeks > 1 ? bound!.emptySeeks : result.rows.length === 0 ? bound!.emptySeeks : 0,
-        candidateKeys: result ? Math.min(bound!.candidateKeys, result.rows.length) : bound!.candidateKeys,
-        witnessKeys: result ? Math.min(bound!.witnessKeys, result.rows.length) : bound!.witnessKeys,
+        emptySeeks: rows === undefined || rows === 0 || bound!.emptySeeks > 1 ? bound!.emptySeeks : 0,
+        candidateKeys: rows === undefined ? bound!.candidateKeys : Math.min(bound!.candidateKeys, rows),
+        witnessKeys: rows === undefined ? bound!.witnessKeys : Math.min(bound!.witnessKeys, rows),
       });
       // A deferred COMMIT failure still needs its separately admitted ROLLBACK. Successful
       // commit, rollback, or a failed BEGIN cancels only controls that were never dispatched.
@@ -568,8 +570,8 @@ function observeNativeCollectionClient(client: NativeQueryClient, pool: Pool, de
     };
     const callbackIndex = args.findIndex((arg) => typeof arg === 'function');
     if (callbackIndex >= 0) {
-      const callback = args[callbackIndex] as (error: unknown, result: QueryResult) => void;
-      args[callbackIndex] = (error: unknown, result: QueryResult) => {
+      const callback = args[callbackIndex] as (error: unknown, result: QueryResult | QueryResult[]) => void;
+      args[callbackIndex] = (error: unknown, result: QueryResult | QueryResult[]) => {
         observing.run(active, () => {
           settle(result, error);
           callback(error, result);
@@ -585,7 +587,7 @@ function observeNativeCollectionClient(client: NativeQueryClient, pool: Pool, de
     try {
       return Promise.resolve(invokeQuery()).then(
         (result) => {
-          settle(result as QueryResult);
+          settle(result as QueryResult | QueryResult[]);
           return result;
         },
         (error) => {

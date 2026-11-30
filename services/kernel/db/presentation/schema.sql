@@ -36,6 +36,7 @@ CREATE TABLE presentation.profile (
     digest text NOT NULL,
     body jsonb NOT NULL,
     recorded_transaction_id uuid NOT NULL,
+    body_fingerprint text GENERATED ALWAYS AS (encode(sha256(jsonb_send(body)), 'hex'::text)) STORED NOT NULL,
     CONSTRAINT profile_digest_check CHECK ((digest ~ '^sha256:[0-9a-f]{64}$'::text)),
     CONSTRAINT profile_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );

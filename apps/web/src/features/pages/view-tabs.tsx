@@ -8,6 +8,19 @@ import { withSubjectVisitReturn } from './subject-visit-navigation';
 
 export type ViewTabLabels = { views: string; names: Record<View, string> };
 
+export type ViewNavigation = {
+  tabs: readonly ViewTab[];
+  locale: string;
+  base: string;
+  labels: ViewTabLabels;
+  realm?: string | undefined;
+  returnTo?: string | undefined;
+};
+
+export function viewNavigationHref({ base, realm, returnTo, locale }: ViewNavigation, view: View) {
+  return withSubjectVisitReturn(contextHref(subjectUrlForView({ href: base }, view), realm), returnTo ?? '', locale);
+}
+
 const barClass = 'sticky top-[var(--shell-header-height,4rem)] z-30 min-w-0 border-b border-border bg-background';
 // The inactive color is the muted foreground: the 60% foreground the component defaults to does not clear 4.5:1.
 const triggerClass =
@@ -17,24 +30,8 @@ const triggerClass =
  * The views a subject page offers, as links styled as tabs. The bar stays in view under the top bar, scrolls
  * sideways on a narrow screen instead of wrapping, and brings the active view into sight once the page hydrates.
  */
-export function ViewTabs({
-  tabs,
-  active,
-  locale,
-  base,
-  labels,
-  realm,
-  returnTo,
-}: {
-  tabs: readonly ViewTab[];
-  active: View;
-  locale: string;
-  /** The overview's address; a view lives under it. */
-  base: string;
-  labels: ViewTabLabels;
-  realm?: string | undefined;
-  returnTo?: string | undefined;
-}) {
+export function ViewTabs({ active, ...navigation }: ViewNavigation & { active: View }) {
+  const { tabs, locale, labels } = navigation;
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const rail = bar.current;
@@ -57,11 +54,7 @@ export function ViewTabs({
                 data-view={view}
                 data-active={view === active ? '' : undefined}
                 aria-current={view === active ? 'page' : undefined}
-                href={withSubjectVisitReturn(
-                  contextHref(subjectUrlForView({ href: base }, view), realm),
-                  returnTo ?? '',
-                  locale,
-                )}
+                href={viewNavigationHref(navigation, view)}
               >
                 {labels.names[view]}
                 {count && (

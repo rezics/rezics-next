@@ -1,3 +1,5 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { useEffect, useMemo, useState } from 'react';
 import { csrfHeaders } from '../../threads/composer';
 import { validatePageRealm } from '../../features/pages/view-cursor';

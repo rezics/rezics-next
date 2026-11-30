@@ -19,7 +19,11 @@ binding AS MATERIALIZED (
          THEN i.catalogue_text_keys ELSE '{}'::text[] END AS pending_keys,
     s.source_id,s.configuration,s.owner_epoch,s.route_digest,
     d.release_digest,d.capture,d.dependency_keys,d.coverage_keys,
-    e.execution,e.consumer_window,st.id AS start_id,st.start_generation,st.deadline AS start_deadline,
+    -- A page returns every complete child in page_children, including its tail. Standalone and
+    -- publication maintenance executions have no page and still need these original payloads.
+    CASE WHEN pg.id IS NULL THEN e.execution END AS execution,
+    CASE WHEN pg.id IS NULL THEN e.consumer_window END AS consumer_window,
+    st.id AS start_id,st.start_generation,st.deadline AS start_deadline,
     pg.id AS page_id,pg.state AS page_state,pg.rounds AS page_rounds,pg.boundary,pg.boundary_consumed,pg.boundary_window,
     pg.charged AS page_charged,pg.ceiling AS page_ceiling,pg.tail AS page_tail,pg.tail_consumed
   -- Each observation names one row at every hop. Resolve those primary keys before evaluating
@@ -98,6 +102,7 @@ binding AS MATERIALIZED (
     AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
     AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation
     AND b.state='adopted' AND b.queried=o.observation AND b.owner_epoch=p.epoch AND b.coverage_generation IS NOT NULL
+    AND (r.physical_target !~ 'discovery-g[1-9][0-9]*$' OR access.account_discovery_additions_visible(b.native_snapshot))
     AND c.after_home=4096 AND c.population_protocol=1
     AND (
       (b.coverage_publication IS NULL AND b.account_after=4096 AND b.coverage_sealed AND b.coverage_after=4096

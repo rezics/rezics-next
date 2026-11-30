@@ -1,3 +1,4 @@
+import type { FeedPostPhoto } from './contract/feed.ts';
 import type { Static } from 'typebox';
 import type { AccountDiscoverySummary } from '../search/index.ts';
 import type { ViewerReactionKind } from './reads.ts';
@@ -29,9 +30,8 @@ export type FeedReactionAdvice = Readonly<{
     state: 'sign_in' | 'unavailable';
 }>;
 /** Feed-local only: Semantic summaries and public Search caches carry no viewer slot. */
-declare const subjectReactionKinds: readonly ['like', 'love', 'laugh', 'insightful', 'sad'];
-export type FeedSubjectReactionKind = (typeof subjectReactionKinds)[number];
-export declare const FeedSubjectReactionKindSchema: import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">;
+export type FeedSubjectReactionKind = ViewerReactionKind;
+export declare const FeedSubjectReactionKindSchema: import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">;
 export declare const FeedSubjectReactionsSchema: import("typebox").TObject<{
     target: import("typebox").TObject<{
         targetKind: import("typebox").TLiteral<"subject">;
@@ -39,13 +39,7 @@ export declare const FeedSubjectReactionsSchema: import("typebox").TObject<{
     }>;
     counts: import("typebox").TUnion<[import("typebox").TObject<{
         state: import("typebox").TLiteral<"available">;
-        values: import("typebox").TObject<{
-            like: import("typebox").TOptional<import("typebox").TInteger>;
-            love: import("typebox").TOptional<import("typebox").TInteger>;
-            laugh: import("typebox").TOptional<import("typebox").TInteger>;
-            insightful: import("typebox").TOptional<import("typebox").TInteger>;
-            sad: import("typebox").TOptional<import("typebox").TInteger>;
-        }>;
+        values: import("typebox").TUnsafe<Partial<Record<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote", number>>>;
         asOf: import("typebox").TUnion<[import("typebox").TUnsafe<Readonly<{
             epoch: number;
             position: string;
@@ -55,7 +49,7 @@ export declare const FeedSubjectReactionsSchema: import("typebox").TObject<{
     }>]>;
     viewer: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
         state: import("typebox").TLiteral<"available">;
-        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
     }>, import("typebox").TObject<{
         state: import("typebox").TLiteral<"unavailable">;
     }>]>>;
@@ -63,6 +57,7 @@ export declare const FeedSubjectReactionsSchema: import("typebox").TObject<{
 }>;
 export type FeedSubjectReactions = Static<typeof FeedSubjectReactionsSchema>;
 export type FeedContentSummary = {
+    photos?: readonly FeedPostPhoto[];
     author?: FeedAuthor;
     excerpt?: string;
     reviewContext?: FeedReviewContext;

@@ -1,32 +1,27 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
+import { CurrentSubjectPurchaseProvider } from '../-subject-purchase';
 import {
   subjectGraphVisitReturn,
   subjectRouteSearchLimit,
   subjectVisitReturn,
 } from '../../features/pages/subject-visit-navigation';
+import { subjectBody } from '../../features/pages/subject-read';
 import { contextSubjectAddress } from '../../features/pages/context-subject';
 import { validatePageBoard, validatePageNode, validatePageRealm } from '../../features/pages/view-cursor';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
-import { createServerFn } from '@tanstack/react-start';
-import { getRequest } from '@tanstack/react-start/server';
-import { isView } from '@rezics/composition';
+import { isView } from '@rezics/composition/display';
 import { catalogueFileSourceId } from '../../features/catalogue/catalogue-file-reader/navigation';
-import { subjectHead } from '../../features/pages/subject-head';
 import { subjectTabs } from '../../features/pages/views';
-import { postSubjectRatingForm, type SubjectRatingFormHint } from '../../features/pages/rating-actions';
+import type { SubjectRatingFormHint } from '../../features/pages/rating-actions';
 import {
   subjectCanonicalQuery,
   subjectRequestReader,
-  subjectKernelClient,
-  canonicalRedirect,
-  accountHref,
-  keepSearch,
   subjectPageQuery,
-  subjectUrlForView,
   readSubjectDocumentLabels,
-  subjectLabelUndoFromSearch,
 } from '../../features/pages/subject-queries';
-import { labelUndoRevisionParam } from '../../library/labels-address';
-import { submitSubjectLabelForm } from '../../library/subject-slot-form-action';
+import { accountHref, canonicalRedirect, keepSearch, subjectUrlForView } from '../../subject/subject-href';
+import { labelUndoRevisionParam, subjectLabelUndoFromSearch } from '../../library/labels-address';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { env } from 'cloudflare:workers';
@@ -34,74 +29,6 @@ import type { SessionEnv } from '../../session/client';
 import { pageHeadContext } from '../../shell/head-context';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
 import { SubjectOverview } from './-overview';
-
-// Page documents type their props as unknown. The kernel already returned JSON.
-const readSubject = createServerFn({ method: 'GET', strict: false })
-  .validator((input: unknown) => {
-    if (
-      !input ||
-      typeof input !== 'object' ||
-      !('id' in input) ||
-      typeof input.id !== 'string' ||
-      input.id.length > 128 ||
-      !('slug' in input) ||
-      typeof input.slug !== 'string' ||
-      input.slug.length > 128 ||
-      !('locale' in input) ||
-      typeof input.locale !== 'string' ||
-      !('search' in input) ||
-      typeof input.search !== 'string' ||
-      input.search.length > subjectRouteSearchLimit(input.search) ||
-      !('loadCollections' in input) ||
-      typeof input.loadCollections !== 'boolean' ||
-      !('slotResult' in input) ||
-      (input.slotResult !== undefined && typeof input.slotResult !== 'string') ||
-      !('view' in input) ||
-      (input.view !== undefined && !isView(input.view))
-    )
-      throw notFound();
-    return {
-      realm: validatePageRealm('realm' in input ? input.realm : undefined),
-      reader: 'reader' in input && typeof input.reader === 'string' ? input.reader : null,
-      id: input.id,
-      slug: input.slug,
-      locale: input.locale,
-      search: input.search,
-      loadCollections: input.loadCollections,
-      slotResult: input.slotResult as string | undefined,
-      view: input.view as string | undefined,
-    };
-  })
-  .handler(async ({ data }) => {
-    const signal = getRequest().signal;
-    signal.throwIfAborted();
-    let paths;
-    if (!data.realm) {
-      const { client } = await subjectKernelClient(data.locale, undefined, undefined, signal);
-      signal.throwIfAborted();
-      const { loadContextSubject } = await import('../../features/pages/context-subject');
-      signal.throwIfAborted();
-      const canonical = await loadContextSubject(client, data.id, data.locale, { signal });
-      signal.throwIfAborted();
-      if (canonical.kind === 'missing') throw notFound();
-      const requestedView = canonical.value.slug === data.slug ? undefined : data.view;
-      if (canonical.value.id !== data.id || canonical.value.slug !== data.slug || canonical.value.href.includes('/@'))
-        throw redirect(canonicalRedirect(subjectUrlForView(canonical.value, requestedView), data.search));
-      paths = canonical.value.paths;
-    }
-
-    const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
-    const verification = {
-      sitekey: config.TURNSTILE_SITE_KEY ?? '',
-      scriptUrl:
-        (import.meta.env.DEV && config.TURNSTILE_SCRIPT_URL) ||
-        'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
-    };
-    return {
-      verification,
-      paths,
-    };
-  });
 
 export const Route = createFileRoute('/subjects/$id_/$slug')({
   staticData: { publicCache: false },
@@ -130,6 +57,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
             ? intents[0]
             : null;
         if (intent) {
+          const { submitSubjectLabelForm } = await import('../../library/subject-slot-form-action');
           const result = await submitSubjectLabelForm(request);
           if (result instanceof Response) return result;
           const url = new URL(request.url);
@@ -168,7 +96,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
             headers: { location: url.pathname + url.search, 'cache-control': 'private, no-store' },
           });
         }
-        const { kernelClient } = await import('../../kernel/client');
+        const [{ kernelClient }, { postSubjectRatingForm }] = await Promise.all([
+          import('../../kernel/client'),
+          import('../../features/pages/rating-actions'),
+        ]);
         const result = await postSubjectRatingForm(kernelClient(), request, env as Partial<SessionEnv>);
         const url = new URL(request.url);
         if (result === 'signed-out')
@@ -274,30 +205,39 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     const reader = await awaitSubjectRoute(signal, () =>
       subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
     );
-    const data = await awaitSubjectRoute(signal, () =>
-      readSubject({
-        data: {
-          realm: deps.realm,
-          reader,
-          id: params.id,
-          slug: params.slug,
-          locale: getLocale(),
-          search: keepSearch('', location.searchStr, location.hash),
-          loadCollections: deps.slot === 'collections',
-          slotResult: deps.slotResult,
-          view: isView(params.slug) && params.slug !== 'overview' ? params.slug : undefined,
-        },
-        signal,
-      }),
-    );
     const view = 'overview' as const;
+    const requestedView = isView(params.slug) && params.slug !== view ? params.slug : undefined;
+    const search = keepSearch('', location.searchStr, location.hash);
+    if (params.id.length > 128 || params.slug.length > 128 || search.length > subjectRouteSearchLimit(search))
+      throw notFound();
+    // A board can admit a different reader from the public canonical address.
+    let boardPaths;
+    if (!deps.realm && deps.board) {
+      const canonical = await readSubjectCanonicalQuery(
+        context.queryClient,
+        subjectCanonicalQuery(params.id, getLocale()),
+        signal,
+      );
+      if (canonical.kind === 'missing') throw notFound();
+      if (
+        canonical.value.id !== params.id ||
+        canonical.value.slug !== params.slug ||
+        canonical.value.href.includes('/@')
+      ) {
+        const view = canonical.value.slug === params.slug ? undefined : requestedView;
+        throw redirect(canonicalRedirect(subjectUrlForView(canonical.value, view), search));
+      }
+      boardPaths = canonical.value.paths;
+    }
     // Fetch current native proof for both the reading and its permitted share-card projection.
     const pageQuery = subjectPageQuery(params.id, getLocale(), view, deps.realm, reader, deps.board);
     const page = await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(pageQuery));
     signal.throwIfAborted();
     if (page.kind === 'redirect') {
       if (page.target === 'account')
-        throw redirect(canonicalRedirect(accountHref(getLocale(), page.id, view), location.searchStr, location.hash));
+        throw redirect(
+          canonicalRedirect(accountHref(getLocale(), page.id, requestedView), location.searchStr, location.hash),
+        );
       const survivor = await readSubjectCanonicalQuery(
         context.queryClient,
         subjectCanonicalQuery(page.id, getLocale(), deps.realm, reader),
@@ -305,29 +245,39 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       );
       if (survivor.kind === 'missing') throw notFound();
       throw redirect({
-        href: keepSearch(subjectUrlForView(survivor.value, view), location.searchStr, location.hash),
+        href: keepSearch(subjectUrlForView(survivor.value, requestedView), location.searchStr, location.hash),
         statusCode: 301,
         headers: { 'Cache-Control': 'private, no-store' },
       });
     }
     if (page.kind !== 'page') throw notFound();
-    const address = deps.realm ? contextSubjectAddress(page.page, getLocale()) : undefined;
-    if (address && address.slug !== params.slug)
-      throw redirect(
-        canonicalRedirect(
-          subjectUrlForView(address, isView(params.slug) ? params.slug : undefined),
-          location.searchStr,
-          location.hash,
-        ),
+    let address;
+    if (deps.realm || (!deps.board && subjectBody(page.page))) {
+      address = contextSubjectAddress(page.page, getLocale());
+    } else if (!deps.board) {
+      // A custom template may omit the Subject descriptor used to derive the public slug.
+      const canonical = await readSubjectCanonicalQuery(
+        context.queryClient,
+        subjectCanonicalQuery(params.id, getLocale(), deps.realm, reader),
+        signal,
       );
+      if (canonical.kind === 'missing') throw notFound();
+      if (canonical.value.href.includes('/@'))
+        throw redirect(
+          canonicalRedirect(subjectUrlForView(canonical.value, requestedView), location.searchStr, location.hash),
+        );
+      address = canonical.value;
+    }
+    if (address && address.slug !== params.slug)
+      throw redirect(canonicalRedirect(subjectUrlForView(address, requestedView), location.searchStr, location.hash));
     const documentLabels = await awaitSubjectRoute(signal, () =>
       readSubjectDocumentLabels(page.page.subject!, getLocale(), deps.labelResult, deps.labelUndo, deps.undoKey),
     );
     return {
-      ...data,
+      verification: page.verification,
       shareCard: page.shareCard,
       realm: deps.realm,
-      paths: address?.paths ?? data.paths,
+      paths: address?.paths ?? boardPaths,
       reader,
       page: page.page,
       communityQueryKey: pageQuery.queryKey,
@@ -336,9 +286,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       documentLabels,
     };
   },
-  head: ({ loaderData, match }) =>
+  head: async ({ loaderData, match }) =>
     loaderData
-      ? subjectHead(loaderData.page, {
+      ? (await import('../../features/pages/subject-head')).subjectHead(loaderData.page, {
           ...pageHeadContext(match.pathname),
           ...(loaderData.paths ? { paths: loaderData.paths } : {}),
           shareCard: loaderData.shareCard,
@@ -351,5 +301,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
 });
 
 function SubjectRoute() {
-  return <SubjectOverview data={Route.useLoaderData()} search={Route.useSearch()} />;
+  return (
+    <CurrentSubjectPurchaseProvider>
+      <SubjectOverview data={Route.useLoaderData()} search={Route.useSearch()} />
+    </CurrentSubjectPurchaseProvider>
+  );
 }

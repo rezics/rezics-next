@@ -2,7 +2,7 @@ import { withCompiledPermissionChecks } from '../access/permission.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentReadSnapshot } from './read.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
-import { globalReadPreparation } from '../access/global-read-preparation.ts';
+import { globalReadPreparation, pageSubjectEligibility } from '../access/global-read-preparation.ts';
 import { createResourcePublicEligibility, type ResourceEligibility } from '../access/eligibility.ts';
 import type {
   ResourceEligibilityPrepareContext,
@@ -11,7 +11,7 @@ import type {
 import { addAccessWork, EMPTY_ACCESS_WORK, type AccessWork, type AccessWorkProducer } from '../access/work.ts';
 import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import type { AccessCheck, ReadDecisionEligibility, Resource } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -20,6 +20,7 @@ import contextPublicEvidence from './context-public-evidence.sql';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import detailEligibility from './detail-eligibility.sql';
 import subjectPublicEvidence from './scope-leaf-evidence-eligibility.sql';
+import subjectPublicOpening from './subject-public-opening.sql';
 import readSubjectRelatedStates from './read-subject-related-states.sql';
 
 const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value) ?? 'null');
@@ -263,6 +264,17 @@ export function relatedReadEligibility(
 
 const identityReads = new AsyncLocalStorage<{ pool: Pool; client: PoolClient; subject: string; revision: string }>();
 
+/** Evaluate Access against the current visible native revision from this same held snapshot. */
+export function authorizeVisibleSubjectInSnapshot(
+  pool: Pool,
+  client: PoolClient,
+  subject: string,
+  revision: string,
+  authorize: (client: PoolClient) => Promise<boolean>,
+): Promise<boolean> {
+  return identityReads.run({ pool, client, subject, revision }, () => authorize(client));
+}
+
 /** The detail reader owns this repeatable-read snapshot. Its identity row supplies the
  * same visibility and security revision as the public-floor point on this client. */
 export async function readAuthorizedSubjectIdentity(
@@ -272,15 +284,18 @@ export async function readAuthorizedSubjectIdentity(
   subject: string,
   authorize: (client: PoolClient) => Promise<boolean>,
 ) {
-  const identity = await readSubjectIdentity.run(client, {
+  const reader = preparedStatementClient(
+    client,
+    readSubjectIdentity['~standard'].query.text,
+    'semantic_authorized_subject_identity_v1',
+  );
+  const identity = await readSubjectIdentity.run(reader, {
     route,
     subject_id: subject,
     partition_no: partitionOf(route),
   });
   if (identity?.visibility !== 'visible') return null;
-  const allowed = await identityReads.run({ pool, client, subject, revision: identity.securityRevision }, () =>
-    authorize(client),
-  );
+  const allowed = await authorizeVisibleSubjectInSnapshot(pool, client, subject, identity.securityRevision, authorize);
   return allowed ? identity : null;
 }
 
@@ -326,11 +341,29 @@ export function subjectReadEligibility(
 ): ResourceEligibility {
   const prepare = measured<Prepare, PublicState>(
     ({ resource }) => pointWork(resource, publicStateBytes, true),
-    ({ pool, resource, deadline, work }) =>
-      withBoundedReadConnection(
+    ({ pool, resource, deadline, work }) => {
+      const peers = !observeTermCandidate && !work ? globalReadPreparation(pool) : undefined;
+      const opening = peers && pageSubjectStates.get(peers);
+      if (opening) return opening.then(({ value }) => ({ value, usage: EMPTY_ACCESS_WORK }));
+      const read = withBoundedReadConnection(
         pool,
         deadline,
         async (client) => {
+          if (peers) {
+            const observedAt = Date.now();
+            const row = await nativeSourceQuery(
+              client,
+              subjectPublicOpening,
+              { route: resource.route, subject_id: resource.id },
+              { name: 'semantic_subject_public_opening_v1' },
+            );
+            if (row) peers.subjectPoint = { databaseAt: row.databaseAt, observedAt };
+            const value = row && { visibility: row.visibility, security_revision: row.security_revision };
+            return {
+              value,
+              usage: { ...pointWork(resource, bytes(row), true), emptySeeks: row ? 0 : 1 },
+            };
+          }
           if (!observeTermCandidate || work) return publicState(client, resource, true);
           const row = await point(client, detailEligibility, { route: resource.route, subject_id: resource.id });
           observeTermCandidate(row?.no_statements === true);
@@ -347,7 +380,10 @@ export function subjectReadEligibility(
           };
         },
         eligibilityReadOptions(deadline),
-      ),
+      );
+      if (peers) pageSubjectStates.set(peers, read);
+      return read;
+    },
   );
   const verify = measured<Verify<PublicState>, boolean>(
     ({ resource, evidence }) =>
@@ -359,6 +395,7 @@ export function subjectReadEligibility(
       if (
         observed &&
         observed.subject === resource.id &&
+        routeOf(observed.subject) === resource.route &&
         currentReadSnapshot(observed.pool) === observed.client &&
         (observed.client === client || Object.prototype.isPrototypeOf.call(observed.client, client))
       ) {
@@ -372,11 +409,14 @@ export function subjectReadEligibility(
       };
     },
   );
-  return createResourcePublicEligibility({
+  const token = createResourcePublicEligibility({
     resource,
     action,
     work: { prepare: prepare.producer, verify: verify.producer },
     prepare: prepare.run,
     verify: verify.run,
   });
+  return action === 'subject:read' && !observeTermCandidate ? pageSubjectEligibility(token) : token;
 }
+
+const pageSubjectStates = new WeakMap<object, ReturnType<typeof publicState>>();

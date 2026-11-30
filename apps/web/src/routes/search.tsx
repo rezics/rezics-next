@@ -16,6 +16,8 @@ import {
 import { SearchInputRecovery } from '../search/search-input-recovery';
 import { SearchPage } from '../search/search';
 import { searchQueryOptions } from '../search/search-query-options';
+import { readSearchFacetOptions } from '../search/refinement/search-page';
+import { withSearchFacetPage } from '../search/search-application';
 import { searchSessionOwner } from '../search/search-session-owner';
 import { searchRequiresCurrentReader, searchSessionLifetime } from '../search/scoped-search-lifetime';
 import { searchUnavailablePage } from '../search/search-recovery';
@@ -25,6 +27,7 @@ import { PageHeading } from '../shell/page-heading';
 import { pageHead } from '../shell/head';
 import { validatePublicOrigin } from '../shell/origin';
 import { sessionQuery, useSession } from '../session/query';
+import { searchFiltersFragment } from '../search/header-search/filter-entry';
 import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
 
@@ -41,18 +44,29 @@ const publicOrigin = createIsomorphicFn()
 export const Route = createFileRoute('/search')({
   staticData: { publicCache: true },
   validateSearch: searchParams,
-  loaderDeps: ({ search }) => ({ fingerprint: searchInputDependency(search) }),
-  loader: ({ context, location }) => {
+  loaderDeps: ({ search }) => ({ fingerprint: searchInputDependency(search), showOptions: search.filters === 'open' }),
+  loader: ({ context, deps, location, abortController }) => {
     const intake = searchUrlIntake(location.search, location.searchStr, location.publicHref);
     if (intake.kind !== 'ready') return { query: '' };
     const params = intake.request;
     // Scoped reads start in the session-bound client query so private results never enter the public route cache.
     if (searchRequiresCurrentReader(params)) return { query: params.query };
     const locale = getLocale();
+    const options = searchQueryOptions(locale, params);
     return Promise.all([
-      context.queryClient.fetchQuery(searchQueryOptions(locale, params)),
+      context.queryClient.fetchQuery(options),
       isRealmDiscoverySearch(params) ? context.queryClient.fetchQuery(realmDiscoveryQueryOptions(locale)) : undefined,
-    ]).then(() => ({ query: params.query }));
+    ]).then(async ([page]) => {
+      // A plain link lets readers without JavaScript request the full options form.
+      const requested = page.refinement?.initialRequest;
+      if (deps.showOptions && requested && !page.refinement?.initial) {
+        const source = context.queryClient.getQueryData(options.queryKey);
+        const facets = await readSearchFacetOptions(params, locale, null, requested, abortController.signal);
+        if (!abortController.signal.aborted && context.queryClient.getQueryData(options.queryKey) === source)
+          context.queryClient.setQueryData(options.queryKey, withSearchFacetPage(page, facets, locale));
+      }
+      return { query: params.query };
+    });
   },
   head: ({ loaderData }) => {
     const locale = getLocale();
@@ -146,14 +160,14 @@ function SearchRoute() {
         syntax={search.syntax === 'advanced' ? 'advanced' : undefined}
         issues={intake.issues}
         locale={locale}
-        onApply={(issue, value) => {
-          const next = correctSearchInput(search, issue.key, value, issue.occurrence);
+        onApply={(issue, value, syntax) => {
+          const corrected = (prior: typeof search) =>
+            correctSearchInput(issue.key === 'q' ? { ...prior, syntax } : prior, issue.key, value, issue.occurrence);
+          const next = corrected(search);
           focusAfterNavigation(next, () =>
             navigate({
               search: (previous) =>
-                searchInputFingerprint(previous) === baseFingerprint
-                  ? correctSearchInput(previous, issue.key, value, issue.occurrence)
-                  : previous,
+                searchInputFingerprint(previous) === baseFingerprint ? corrected(previous) : previous,
             }),
           );
         }}
@@ -171,17 +185,26 @@ function SearchRoute() {
       />
     );
   }
-  return <SearchResults deps={intake.request} locale={locale} searchHref={location.publicHref} />;
+  return (
+    <SearchResults
+      deps={intake.request}
+      locale={locale}
+      searchHref={location.publicHref}
+      initiallyOpenFilters={location.hash.replace(/^#/, '') === searchFiltersFragment}
+    />
+  );
 }
 
 function SearchResults({
   deps,
   locale,
   searchHref,
+  initiallyOpenFilters,
 }: {
   deps: ReturnType<typeof searchLoaderDeps>;
   locale: string;
   searchHref: string;
+  initiallyOpenFilters: boolean;
 }) {
   const sessionState = useSession();
   const reader = searchSessionOwner(sessionState);
@@ -193,12 +216,14 @@ function SearchResults({
         locale={locale}
         session={null}
         searchHref={searchHref}
+        initiallyOpen={initiallyOpenFilters}
       />
     ) : (
       <LoadedSearchResults
         deps={deps}
         locale={locale}
         searchHref={searchHref}
+        initiallyOpenFilters={initiallyOpenFilters}
         key={searchSessionLifetime(locale, { ...deps, cursor: undefined }, reader ?? undefined)}
         {...(searchRequiresCurrentReader(deps) && reader ? { reader } : {})}
         session={reader}
@@ -215,12 +240,14 @@ function LoadedSearchResults({
   deps,
   locale,
   searchHref,
+  initiallyOpenFilters,
   reader,
   session,
 }: {
   deps: ReturnType<typeof searchLoaderDeps>;
   locale: string;
   searchHref: string;
+  initiallyOpenFilters: boolean;
   reader?: string;
   session: string | null;
 }) {
@@ -232,6 +259,7 @@ function LoadedSearchResults({
       data={data}
       locale={locale}
       searchHref={searchHref}
+      initiallyOpen={initiallyOpenFilters}
       onRetry={retry}
       readerOwner={readerOwner}
       session={session}

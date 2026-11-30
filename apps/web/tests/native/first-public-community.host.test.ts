@@ -217,7 +217,9 @@ nativeAfterAll(lifecycle, 240_000);
 
 for (const id of selected) {
   nativeTest(
-    id === 'W29' ? 'W29 creates and verifies the exact mounted reply' : 'W31 adds the exact Realm member',
+    id === 'W29'
+      ? 'W29 browses the Board directory, publishes a thread and verifies its exact reply'
+      : 'W31 adds the exact Realm member',
     300_000,
     async () => {
       const started = performance.now();

@@ -30,8 +30,9 @@ import readLinkCheckpoint from '../../src/semantic/read-link-checkpoint.sql';
 import readPendingMember from '../../src/semantic/links-read-pending-member.sql';
 import readPartitionBatch from '../../src/partition/read-batch.sql';
 import readSubjectIdentity from '../../src/semantic/read-subject-identity.sql';
-import readSubjectReference from '../../src/semantic/read-subject-reference.sql';
+import readSubjectReference from '../../src/semantic/read-anchored-subject-reference.sql';
 import readSubjectStatement from '../../src/semantic/read-subject.sql';
+import readPrivateLinks from '../../src/semantic/private-links.sql';
 import readPropertySources from '../../src/semantic/read-subject-property-sources.sql';
 import readSummaries from '../../src/semantic/summaries-read.sql';
 import readPermissionTimeEmptyInverse from '../../src/access/permission-time-empty-inverse.sql';
@@ -44,7 +45,7 @@ const subjectSql = readSubjectStatement['~standard'].query.text;
 const permissionTimeSql = readPermissionTime['~standard'].query.text;
 const detailTimeStatements = new Set([permissionTimeSql, readPermissionTimeEmptyInverse.sql]);
 const partitionBatchSql = readPartitionBatch['~standard'].query.text;
-const referenceSql = readSubjectReference['~standard'].query.text;
+const referenceSql = readSubjectReference.sql;
 const summarySql = readSummaries['~standard'].query.text;
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -197,6 +198,38 @@ async function catchUpLinks(partition: number): Promise<void> {
   }
   throw new Error(`Semantic link projection did not catch up for partition ${partition}`);
 }
+
+test('an active empty home covers a position-zero read before relay enrollment only in its observed epoch', async () => {
+  const {
+    rows: [home],
+  } = await admin.query<{ partition_no: number; epoch: number }>(
+    `SELECT partition_no,epoch FROM core.partition p WHERE write_state='active' AND position=0
+       AND NOT EXISTS (SELECT FROM core.consumer_checkpoint c WHERE c.partition_no=p.partition_no AND c.consumer='semantic_links')
+       AND partition_no BETWEEN 1024 AND 4095 ORDER BY partition_no LIMIT 1`,
+  );
+  expect(home).toBeDefined();
+  const { partition_no: partition, epoch } = home!;
+  const route = partition * 16;
+  const subject = newId(route);
+  const behind = (seenEpoch: number, position: bigint) =>
+    readLinkCheckpoint.run(pool, {
+      consumer: 'semantic_links',
+      partitions: [partition],
+      epochs: [seenEpoch],
+      positions: [position],
+      observe_missing: false,
+      include_pending: true,
+      route,
+      subject_id: subject,
+    });
+  expect(await behind(epoch, 0n)).toBeNull();
+  expect((await behind(epoch + 1, 0n))?.partition_no).toBe(partition);
+  expect((await behind(epoch, 1n))?.partition_no).toBe(partition);
+  const created = await createFixed(partition, 'schema:Book', 'New work on a previously empty home');
+  expect((await behind(epoch, created.component.position))?.partition_no).toBe(partition);
+  await catchUpLinks(partition);
+  expect(await behind(epoch, created.component.position)).toBeNull();
+});
 
 async function call(
   method: string,
@@ -433,13 +466,14 @@ test('a covered Subject reads its authorized identity, checkpoints, pending merg
     expect(result.response.status).toBe(200);
     expect(result.body.subject.id).toBe(book.id);
     const records = observer.records;
-    const positions = [identitySql, checkpointSql, pendingMemberSql, subjectSql].map((sql) =>
+    const positions = [identitySql, checkpointSql, subjectSql].map((sql) =>
       records.findIndex(({ statement }) => statement === sql),
     );
     expect(positions[0]).toBeGreaterThanOrEqual(0);
     for (let index = 1; index < positions.length; index++)
       expect(positions[index]).toBeGreaterThan(positions[index - 1]!);
     const span = records.slice(positions[0], positions.at(-1)! + 1);
+    expect(span.some(({ statement }) => statement === pendingMemberSql)).toBe(false);
     expect(new Set(span.map(({ connectionId }) => connectionId)).size).toBe(1);
     expect(span.some(({ statement }) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/i.test(statement))).toBe(false);
   } finally {
@@ -482,6 +516,7 @@ test('Subject GET sees the applied relation while the link checkpoint trails its
     const current = await read(session);
     expect(current.response.status).toBe(200);
     expect(current.body.subject.statements['schema:author'][0].value.content).toBe(author.id);
+    expect(observer.records.map(({ statement }) => statement)).not.toContain(readPrivateLinks['~standard'].query.text);
     const identity = observer.records.findIndex(({ statement }) => statement === identitySql);
     const detail = observer.records.findIndex(({ statement }) => statement === subjectSql);
     expect(identity).toBeGreaterThanOrEqual(0);
@@ -690,7 +725,13 @@ test('live subject construction preserves projection freshness and final authori
     expect(liveRequest.body.subject.statements['schema:author'][0].value.content).toBe(target.id);
     const liveWaits = projectionWaitReads(observer);
     expect(liveWaits.some(({ statement }) => statement === checkpointSql)).toBe(true);
-    expect(liveWaits.some(({ statement }) => statement === pendingMemberSql)).toBe(true);
+    // The covered checkpoint statement now includes the exact unfinished-merge probe.
+    expect(
+      liveWaits.some(
+        ({ statement, parameters }) =>
+          statement === checkpointSql && parameters.includes(live.id) && statement.includes('semantic.merge_member'),
+      ),
+    ).toBe(true);
     expect(observer.records.some(({ statement }) => statement.includes('semantic.outbound_link'))).toBe(true);
 
     const deniedPartition = freshPartition();
@@ -881,7 +922,7 @@ test('Library FULL refreshes its Access proof before final summary disclosure wh
   const reader = await libraryActor('reader');
   const observer = observeSql(pool);
   // This is the summary observation's final source-home query, after its initial Access check.
-  const source = observer.hold({ statement: partitionBatchSql, occurrence: 2 }, 'after');
+  const source = observer.hold({ statement: partitionBatchSql }, 'after');
   const request = withRequestDeadline(Date.now() + DEFAULT_REQUEST_DEADLINE_MS, () =>
     fullView({ routeKey, pool, access: libraryAccess, tokens }, reader, 'FULL', { entries: [{ subjectId: live.id }] }),
   );
@@ -958,18 +999,16 @@ test('Library FULL classifies one late summary Access SQL point per live subject
     expect(captured.capture.statementBackends).toHaveLength(statements.length);
     expect(referenceReads).toHaveLength(subjects.length * 4);
     expect(summaryReads).toHaveLength(subjects.length);
-    // Initial and final summary snapshots each bind homes and read their components.
-    expect(sourceReads).toHaveLength(subjects.length * 4);
+    // Each snapshot reads its source homes and their components in one batch.
+    expect(sourceReads).toHaveLength(subjects.length * 2);
     // Two references and one summary check per phase each prepare and authorize at native time.
     expect(permissionTimes).toHaveLength(subjects.length * 12);
     for (const [index, summary] of summaryReads.entries()) {
-      const bound = sourceReads[index * 4]!;
-      const observed = sourceReads[index * 4 + 1]!;
-      const current = sourceReads[index * 4 + 2]!;
-      const checked = sourceReads[index * 4 + 3]!;
+      const observed = sourceReads[index * 2]!;
+      const current = sourceReads[index * 2 + 1]!;
       expect(summary).toBeGreaterThan(referenceReads[index * 4 + 1]!);
-      expect(bound).toBeGreaterThan(summary);
-      expect(checked).toBeLessThan(referenceReads[index * 4 + 2]!);
+      expect(observed).toBeGreaterThan(summary);
+      expect(current).toBeLessThan(referenceReads[index * 4 + 2]!);
       expect(permissionTimes.filter((position) => position > observed && position < current)).toHaveLength(1);
     }
   } finally {

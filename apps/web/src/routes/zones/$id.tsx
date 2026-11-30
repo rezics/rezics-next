@@ -1,9 +1,12 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ZoneComposedPage, ZoneReadBoundary } from '../../zones/zone-shell';
 import { zonePageTitle } from '../../zones/zone-title';
-import { readZonePageRequest, zoneLocationSearch, zonePageSearch } from '../../zones/zone-read';
+import { readZonePageRequest } from '../../zones/zone-read';
+import { zoneLocationSearch, zonePageSearch } from '../../zones/visit';
 
 export const Route = createFileRoute('/zones/$id')({
   staticData: { sessionReread: true },

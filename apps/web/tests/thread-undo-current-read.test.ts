@@ -16,7 +16,7 @@ import { RemovedPost } from '../src/threads/post-removed';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const actions = await import('../src/threads/actions');
-const { ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+const { ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
 const originalContentActions = contentActions.ContentActions;
 afterEach(() => mock.restore());
 

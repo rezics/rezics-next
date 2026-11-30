@@ -10,11 +10,14 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window();
+// This driver delivers browser success/failure explicitly for each derivative attempt.
+Object.defineProperty(window.HTMLImageElement.prototype, 'complete', { configurable: true, get: () => false });
 for (const [key, value] of Object.entries({
   window,
   document: window.document,
   navigator: window.navigator,
   Event: window.Event,
+  HTMLElement: window.HTMLElement,
   IS_REACT_ACT_ENVIRONMENT: true,
 }))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
@@ -136,7 +139,9 @@ describe('Document image attribution interface', () => {
     await act(async () => third.dispatchEvent(new window.Event('load')));
     expect(host.querySelector('figure')!.getAttribute('data-state')).toBe('ready');
     expect(third.closest('picture')!.hidden).toBe(false);
-    expect(host.querySelector('button')).toBeNull();
+    expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.document_image_retry())).toBe(
+      false,
+    );
     expect(host.querySelector('a')!.getAttribute('href')).toBe(viaUrl);
     expect(host.textContent).toContain(rightsHolder);
     await act(async () => root.unmount());

@@ -1,7 +1,12 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { operationIsAdmitted, type GatedOperation } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerObservation } from '../kernel/viewer-exposure';
+import {
+  viewerExposureLifetime,
+  useViewerExposure,
+  viewerExposureQuery,
+  type ViewerObservation,
+} from '../kernel/viewer-exposure';
 import { sessionQuery, useSession } from '../session';
 
 export type ReadingAdmission = { readonly id: string; readonly allowed: boolean; retired: boolean };
@@ -179,6 +184,6 @@ export function useReadingAuthority(operations: readonly GatedOperation[]) {
   );
   const store = useMemo(() => new ReadingAuthority(client, operations), [client, operations]);
   const snapshot = useSyncExternalStore(store.subscribe, store.read, store.server);
-  useQuery({ ...viewerExposureQuery(snapshot.observation), enabled: browser && !!snapshot.observation });
+  useViewerExposure(snapshot.observation, browser);
   return { client, browser, store, snapshot };
 }

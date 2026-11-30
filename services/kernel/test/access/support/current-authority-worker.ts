@@ -186,6 +186,8 @@ export async function startCurrentAuthorityWorker(config: AuthorityWorkerConfig)
 }
 
 async function runWorker() {
+  const { installNativeHistoryPreload } = await import('../../../src/composition/preload.ts');
+  installNativeHistoryPreload();
   const { Pool } = await import('pg');
   const { createWorkerAuthorization } = await import('../../../src/work/authorization.ts');
   const { createWorkClient } = await import('../../../src/work/client.ts');

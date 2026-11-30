@@ -18,18 +18,6 @@ import { isolatePublicZonePage, receiveZonePage } from '../src/zones/receive';
 import { projectZoneSlots, zoneTypeListTarget } from '../src/zones/slots';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('../src/paraglide/runtime.js', () => ({
-  locales: ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'],
-  getLocale: () => 'en',
-}));
-mock.module('../src/paraglide/messages.js', () => ({
-  m: new Proxy(
-    {},
-    {
-      get: () => () => '',
-    },
-  ),
-}));
 
 const { readZonePage } = await import('../src/zones/zone-read');
 const { ZoneComposedPage } = await import('../src/zones/page');
@@ -50,6 +38,7 @@ test('routed Zone TypeList keeps native order, one canonical card and Zone conti
   const body = slots.reads.r0?.body as { subjects: { id: string }[]; next: string | null };
   expect(body.subjects.map((row) => row.id)).toEqual([subjectId]);
   expect(body.next).toBe('next_members-2');
+  expect(slots.listHref('books')).toBeUndefined();
   expect(slots.listHref('books', body.next ?? undefined)).toBe(`/en/zones/${zoneId}?cursor=next_members-2`);
   expect(slots.memberHref({ id: subjectId, label: 'The Little Prince' })).toBe(
     `/en/zones/${zoneId}/subjects/${subjectId}`,
@@ -65,6 +54,7 @@ test('routed Zone TypeList keeps native order, one canonical card and Zone conti
   expect(html).toContain(`href="/en/zones/${zoneId}/subjects/${subjectId}"`);
   expect(html).toContain(`href="/en/zones/${zoneId}?cursor=next_members-2"`);
   expect(html).not.toContain('/search/list');
+  expect(html).not.toContain('data-slot="see-all"');
   expect(html.match(new RegExp(subjectId, 'g'))?.length).toBeGreaterThan(0);
 });
 

@@ -20,6 +20,6 @@ export function partitionOf(route: number): number {
 
 export function routeOf(id: string): number | null {
   if (typeof id !== 'string' || !ROUTABLE_UUID.test(id)) return null;
-  const bytes = uuidBytes(id);
-  return (bytes[10]! << 8) | bytes[11]!;
+  // Bytes 10 and 11 occupy the first four hex digits after the last hyphen.
+  return Number.parseInt(id.slice(24, 28), 16);
 }

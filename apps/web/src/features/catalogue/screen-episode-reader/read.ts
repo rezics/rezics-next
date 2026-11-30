@@ -24,6 +24,7 @@ export type ScreenEpisodeEntry = {
   language?: string;
   typeLabel: { text: string; lang: string | null };
   position?: string;
+  cover?: NonNullable<LinkRow['summary']>['cover'];
   statement?: MembershipStatement;
   related?: SubjectRead['related'];
 };
@@ -95,6 +96,7 @@ function rowEntries(
         context,
         id: summary.id,
         type,
+        ...(summary.cover ? { cover: summary.cover } : {}),
         ...(summary.label?.value ? { label: summary.label.value } : {}),
         ...(summary.label?.language ? { language: summary.label.language } : {}),
         typeLabel: pickText(release.types[type]?.labels ?? {}, locale),

@@ -1,13 +1,15 @@
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
 import { TopBar, ShellTopActions } from './top-bar';
-import { SideNavProvider, useSideNavCommunities } from './side-nav';
+import { SideNavProvider, useSideNavCommunities, useSideNavZones } from './side-nav';
+import { ShellNavigationGroup } from './navigation-group';
 import { RezicsMark } from './mobile-mark';
 import { PhoneNavigation, PhoneCreationProvider, PhoneUnreadDot, phoneTabClass } from './phone-navigation';
+import { ExposureCredentialContext } from '../kernel/viewer-exposure';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
 import { subjectHref } from '../subject/subject-href';
 import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Toaster } from '@rezics/ui/shadcn/toast';
+import { Toaster } from '@rezics/ui/toaster';
 import { Menu } from '@rezics/ui/menu';
 import {
   Sidebar,
@@ -21,10 +23,9 @@ import {
   useSidebar,
 } from '@rezics/ui/shadcn/sidebar';
 import { Link, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
-import { createServerFn } from '@tanstack/react-start';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { PageHeading } from './page-heading';
 import { RouteState } from './route-state';
 import { ShellSearch } from '../search/header-search/shell-search';
@@ -39,14 +40,14 @@ import {
   LogIn,
   LogOut,
   Menu as MenuIcon,
+  PanelsTopLeft,
   Settings,
   Wrench,
   ShieldCheck,
   UserRound,
   Users,
 } from 'lucide-react';
-import type { SessionEnv } from '../session/client.ts';
-import { NavigationEntries, NavigationLinks, NavigationProvider, shellNavigationLinkClass } from './navigation-view';
+import { NavigationEntries, NavigationLinks, NavigationProvider } from './navigation-view';
 import {
   navigationPathMatches,
   navigationPathname,
@@ -57,8 +58,8 @@ import {
 import { FeatureSlotsProvider } from './feature-slots';
 import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { useSession } from '../session/query';
+import { documentSession } from '../session/browser-state';
 import manropeFontUrl from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
-import { resolveAccountSecurity } from './account-menu-security';
 import { PhoneNavigationClearance } from './phone-navigation-clearance';
 import { ShellStyleNonceProvider, useShellStyleNonce } from './csp-rendering/style-nonce';
 import {
@@ -77,11 +78,6 @@ const skipLink = cn(
 );
 const accountMenuLinkClass =
   'flex min-h-7 min-w-0 items-center gap-1 rounded-md px-2 text-xs wrap-anywhere whitespace-normal outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 [&_svg]:size-3.5 [&_svg]:shrink-0';
-const readAuthIssuer = createServerFn({ method: 'GET' }).handler(async () => {
-  const { env } = await import('cloudflare:workers');
-  return (env as Partial<SessionEnv>).AUTH_ISSUER ?? '';
-});
-
 // False on the server and while the page hydrates, true afterwards. Controls that need script stay disabled until then.
 const noSubscription = () => () => {};
 function useHydrated(): boolean {
@@ -94,62 +90,91 @@ function useHydrated(): boolean {
 
 function Logo() {
   return (
-    <Link to="/" aria-label="REZICS" className="flex shrink-0 items-center gap-2 px-1.5">
+    <Link to="/" aria-label="REZICS" className="hidden shrink-0 items-center gap-2 px-1.5 md:flex">
       <RezicsMark />
-      <span className="hidden font-extrabold text-[15px] text-foreground tracking-[0.28em] sm:inline">REZICS</span>
+      <span className="font-extrabold text-[15px] text-foreground tracking-[0.28em]">REZICS</span>
     </Link>
   );
 }
 function Navigation({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const communities = useSideNavCommunities();
-  const { open } = useSidebar();
+  const zones = useSideNavZones();
+  const { open, toggleSidebar } = useSidebar();
+  const navigationId = useId();
+  const hydrated = useHydrated();
   return (
     <nav
       aria-label={m.shell_navigation()}
       className="fixed top-(--shell-header-height) start-0 z-10 w-(--sidebar-width) group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
     >
-      <SidebarContent className="max-h-[calc(100svh-var(--shell-header-height))] overflow-y-auto!">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="absolute end-0 top-3 z-10 translate-x-1/2 bg-background shadow-xs rtl:-translate-x-1/2 dark:bg-background"
+        disabled={!hydrated}
+        aria-expanded={open}
+        aria-controls={navigationId}
+        aria-label={open ? m.shell_collapse_navigation() : m.shell_expand_navigation()}
+        onClick={toggleSidebar}
+      >
+        <MenuIcon aria-hidden="true" />
+      </Button>
+      <SidebarContent id={navigationId} className="max-h-[calc(100svh-var(--shell-header-height))] overflow-y-auto!">
         <SidebarGroup>
-          <SidebarMenu>
-            <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
-              {(item) => {
-                const Icon = item.icon;
-                return (
-                  <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton
-                      className="h-auto min-h-10 text-sm whitespace-normal data-active:font-semibold group-data-[collapsible=icon]:min-h-8 [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip"
-                      isActive={item.current}
-                      aria-current={item.current ? 'page' : undefined}
-                      aria-disabled={item.unavailable || undefined}
-                      tooltip={item.unavailable ? `${item.label}: ${m.library_subject_unavailable()}` : item.label}
-                      render={
-                        item.unavailable ? (
-                          <span role="link" />
-                        ) : /[?#]/.test(item.path) ? (
-                          <a href={item.href} />
-                        ) : (
-                          <Link<AnyRouter> to={item.path} activeOptions={{ exact: item.match !== 'prefix' }} />
-                        )
-                      }
-                    >
-                      {Icon && <Icon aria-hidden="true" />}
-                      <span className="min-w-0 flex-1 wrap-anywhere group-data-[collapsible=icon]:sr-only">
-                        {item.label}
-                      </span>
-                      {item.unavailable && <span className="sr-only">{`: ${m.library_subject_unavailable()}`}</span>}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              }}
-            </NavigationEntries>
-          </SidebarMenu>
+          <DesktopNavigationItems visit={visit} session={session} placement="global-sidebar" />
+          <ShellNavigationGroup label={m.following_kind_zone()} icon={PanelsTopLeft}>
+            <DesktopNavigationItems visit={visit} session={session} placement="zone-shortcuts" />
+            {zones}
+          </ShellNavigationGroup>
           {open && <ShellContextNavigationOutlet />}
-          <div className="group-data-[collapsible=icon]:[&_h2]:sr-only group-data-[collapsible=icon]:[&_[data-community-label]]:sr-only group-data-[collapsible=icon]:[&_[data-community-footer]]:sr-only">
-            {communities}
-          </div>
+          <div className="group-data-[collapsible=icon]:[&_[data-community-footer]]:sr-only">{communities}</div>
         </SidebarGroup>
       </SidebarContent>
     </nav>
+  );
+}
+function DesktopNavigationItems({
+  visit,
+  session,
+  placement,
+}: {
+  visit: NavigationVisit;
+  session: ShellSession;
+  placement: 'global-sidebar' | 'zone-shortcuts';
+}) {
+  return (
+    <SidebarMenu>
+      <NavigationEntries context={visit} session={session} placement={placement} desktop>
+        {(item) => {
+          const Icon = item.icon;
+          return (
+            <SidebarMenuItem key={item.id}>
+              <SidebarMenuButton
+                className="h-auto min-h-10 text-sm whitespace-normal data-active:font-semibold group-data-[collapsible=icon]:min-h-8 [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip"
+                isActive={item.current}
+                aria-current={item.current ? 'page' : undefined}
+                aria-disabled={item.unavailable || undefined}
+                tooltip={item.unavailable ? `${item.label}: ${m.library_subject_unavailable()}` : item.label}
+                render={
+                  item.unavailable ? (
+                    <span role="link" />
+                  ) : /[?#]/.test(item.path) ? (
+                    <a href={item.href} />
+                  ) : (
+                    <Link<AnyRouter> to={item.path} activeOptions={{ exact: item.match !== 'prefix' }} />
+                  )
+                }
+              >
+                {Icon && <Icon aria-hidden="true" />}
+                <span className="min-w-0 flex-1 wrap-anywhere group-data-[collapsible=icon]:sr-only">{item.label}</span>
+                {item.unavailable && <span className="sr-only">{`: ${m.library_subject_unavailable()}`}</span>}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          );
+        }}
+      </NavigationEntries>
+    </SidebarMenu>
   );
 }
 function NavigationColumn({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
@@ -166,98 +191,65 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
   return (
     <noscript>
       <nav aria-label={m.shell_navigation()} className="border-b border-border/60 px-3 py-2 md:hidden">
-        <ul className="flex flex-wrap gap-1">
-          <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
-            {(item) => {
-              const Icon = item.icon;
-              if (item.unavailable)
-                return (
-                  <li key={item.id}>
-                    <span
-                      role="link"
-                      aria-disabled="true"
-                      className={`${shellNavigationLinkClass} text-muted-foreground`}
-                    >
-                      {item.label}
-                    </span>
-                  </li>
-                );
-              return (
-                <li key={item.id}>
-                  <a
-                    href={item.href}
-                    aria-current={item.current ? 'page' : undefined}
-                    className={shellNavigationLinkClass}
-                  >
-                    {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
-                    {item.label}
-                  </a>
-                </li>
-              );
-            }}
-          </NavigationEntries>
-        </ul>
+        <NavigationLinks context={visit} session={session} placement="global-sidebar" />
+        <ZoneShortcuts visit={visit} session={session} />
       </nav>
       <style nonce={nonce}>{'[data-open-navigation]{display:none!important}'}</style>
     </noscript>
   );
 }
-export function NavigationToggle({
-  collapsed,
-  onToggle,
+function ZoneShortcuts({
   visit,
   session,
+  children,
 }: {
-  collapsed: boolean;
-  onToggle: () => void;
   visit: NavigationVisit;
   session: ShellSession;
+  children?: React.ReactNode;
 }) {
+  return (
+    <ShellNavigationGroup label={m.following_kind_zone()} icon={PanelsTopLeft}>
+      <NavigationLinks context={visit} session={session} placement="zone-shortcuts" />
+      {children}
+    </ShellNavigationGroup>
+  );
+}
+export function PhoneNavigationToggle({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const hydrated = useHydrated();
   const navigationScope = useShellContextNavigationMenuScope();
   const { isMobile } = useSidebar();
   const communities = useSideNavCommunities();
-  const navigation = (
-    <div className="grid gap-3">
-      <NavigationLinks context={visit} session={session} placement="global-sidebar" label={m.shell_navigation()} />
-      <ShellContextNavigationOutlet />
-      {communities}
-    </div>
-  );
+  const zones = useSideNavZones();
+  if (!isMobile) return null;
   return (
-    <>
-      {isMobile && (
-        <Menu
-          title={m.shell_navigation()}
-          closeOnNavigation
-          navigationScope={navigationScope}
-          content={navigation}
-          trigger={
-            <Button
-              className="relative md:hidden"
-              variant="ghost"
-              size="icon"
-              data-open-navigation
-              disabled={!hydrated}
-              aria-label={m.shell_open_navigation()}
-            >
-              <MenuIcon aria-hidden="true" />
-              <PhoneUnreadDot session={session} />
-            </Button>
-          }
-        />
-      )}
-      <Button
-        className="hidden md:inline-flex"
-        variant="ghost"
-        size="icon"
-        disabled={!hydrated}
-        aria-label={collapsed ? m.shell_expand_navigation() : m.shell_collapse_navigation()}
-        onClick={onToggle}
-      >
-        <MenuIcon aria-hidden="true" />
-      </Button>
-    </>
+    <Menu
+      title={m.shell_navigation()}
+      closeOnNavigation
+      navigationScope={navigationScope}
+      content={
+        <nav aria-label={m.shell_navigation()} className="grid gap-1">
+          <NavigationLinks context={visit} session={session} placement="global-sidebar" />
+          <ZoneShortcuts visit={visit} session={session}>
+            {zones}
+          </ZoneShortcuts>
+          <ShellContextNavigationOutlet />
+          {communities}
+        </nav>
+      }
+      trigger={
+        <Button
+          className="relative size-11 md:hidden"
+          variant="ghost"
+          size="icon"
+          data-open-navigation
+          disabled={!hydrated}
+          aria-label={m.shell_open_navigation()}
+        >
+          <MenuIcon aria-hidden="true" className="size-5" />
+          <PhoneUnreadDot session={session} />
+        </Button>
+      }
+    />
   );
 }
 // The account slot is reserved while the browser reads its private session.
@@ -265,27 +257,18 @@ export function AccountMenu({
   session,
   csrfToken,
   phone = false,
-  readIssuer = readAuthIssuer,
+  securitySettingsHref = null,
 }: {
   session: ShellSession;
   csrfToken: string | null;
   phone?: boolean;
-  readIssuer?: () => Promise<string>;
+  securitySettingsHref?: string | null;
 }) {
   const location = useLocation();
   const returnTo = location.publicHref.split('#')[0]!;
-  const { subject } = useSession();
-  const lifecycle = useMemo(() => ({}), [session, subject, csrfToken, readIssuer]);
-  const [security, setSecurity] = useState<{ lifecycle: object; href: string | null } | null>(null);
-  // Hide the previous destination during the transition render, before effect cleanup runs.
-  const securitySettingsHref = session === 'signed-in' && security?.lifecycle === lifecycle ? security.href : null;
   const canOpenLibrary = useOperation('library_entry.list');
   const canOpenCollections = useOperation('collection.list');
   const canOpenFollowing = useOperation('follow.list');
-  useEffect(() => {
-    if (session !== 'signed-in') return;
-    return resolveAccountSecurity(readIssuer, (href) => setSecurity({ lifecycle, href }));
-  }, [session, lifecycle, readIssuer]);
   const settings = (
     <div className="space-y-4 border-t border-border pt-4">
       {phone && <h2 className="text-base font-semibold">{m.settings_heading()}</h2>}
@@ -502,13 +485,15 @@ export function AppShell({ children, navigation, subjectPurchase, search, commun
           <FeatureSlotsProvider {...(subjectPurchase ? { subjectPurchase } : {})}>
             <Toaster closeLabel={m.shell_dismiss_notification()} viewportLabel={m.settings_notifications_heading()}>
               <AppearancePreferenceSync />
-              <SideNavProvider communities={communities}>
-                <ShellContextNavigationProvider>
-                  <ShellContent search={search} notifications={notifications}>
-                    {children}
-                  </ShellContent>
-                </ShellContextNavigationProvider>
-              </SideNavProvider>
+              <ExposureCredentialContext value="fresh">
+                <SideNavProvider communities={communities}>
+                  <ShellContextNavigationProvider>
+                    <ShellContent search={search} notifications={notifications}>
+                      <ExposureCredentialContext value="refresh">{children}</ExposureCredentialContext>
+                    </ShellContent>
+                  </ShellContextNavigationProvider>
+                </SideNavProvider>
+              </ExposureCredentialContext>
             </Toaster>
           </FeatureSlotsProvider>
         </NavigationProvider>
@@ -521,7 +506,7 @@ function ShellContent({
   search,
   notifications,
 }: Pick<AppShellProps, 'children' | 'search' | 'notifications'>) {
-  const { state: session, csrfToken } = useSession();
+  const { state: session, csrfToken, securityHref } = useSession(documentSession);
   const location = useLocation();
   const visit = { locale: getLocale(), pathname: location.pathname, searchStr: location.searchStr };
   const router = useRouter();
@@ -554,7 +539,7 @@ function ShellContent({
         <PhoneCreationProvider>
           <HeaderSearchFilterProvider>
             <SidebarProvider
-              className="flex-col"
+              className="flex-col [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)]"
               open={!railCollapsed}
               onOpenChange={(open) => {
                 setCollapsed(!open);
@@ -567,16 +552,11 @@ function ShellContent({
               <a href="#main-content" className={skipLink}>
                 {m.shell_skip_to_content()}
               </a>
-              <link rel="preload" href={manropeFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" />
+              {import.meta.env.PROD && (
+                <link rel="preload" href={manropeFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" />
+              )}
               <TopBar
-                navigation={
-                  <NavigationToggle
-                    collapsed={railCollapsed}
-                    onToggle={() => setCollapsed(!railCollapsed)}
-                    visit={visit}
-                    session={session}
-                  />
-                }
+                navigation={<PhoneNavigationToggle visit={visit} session={session} />}
                 logo={<Logo />}
                 search={search ?? <ShellSearch />}
                 actions={
@@ -585,7 +565,13 @@ function ShellContent({
                     session={session}
                     pathname={location.pathname}
                     returnTo={location.publicHref.split('#')[0]!}
-                    account={<AccountMenu session={session} csrfToken={csrfToken} />}
+                    account={
+                      <AccountMenu
+                        session={session}
+                        csrfToken={csrfToken}
+                        securitySettingsHref={securityHref ?? null}
+                      />
+                    }
                   />
                 }
               />
@@ -633,7 +619,14 @@ function ShellContent({
                 csrfToken={csrfToken}
                 pathname={location.pathname}
                 returnTo={location.publicHref.split('#')[0]!}
-                account={<AccountMenu session={session} csrfToken={csrfToken} phone />}
+                account={
+                  <AccountMenu
+                    session={session}
+                    csrfToken={csrfToken}
+                    securitySettingsHref={securityHref ?? null}
+                    phone
+                  />
+                }
               />
             </SidebarProvider>
           </HeaderSearchFilterProvider>

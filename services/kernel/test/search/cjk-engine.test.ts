@@ -1,12 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createCurrentTextDisclosure } from '../../src/search/current-text-adapter.ts';
 import { applySubjectKeys } from '../../src/search/indexer.ts';
-import { createSubjectIndex, subjectAlias, subjectIndexName } from '../../src/search/indices.ts';
+import { createSubjectIndex, readSubjectIndexUuid, subjectAlias, subjectIndexName } from '../../src/search/indices.ts';
+import { queryPublicFilterConsumerPit } from '../../src/search/public-filter-consumer.ts';
 import { compileMatchEvidence, projectMatchEvidence } from '../../src/search/match-evidence.ts';
 import { projectHit } from '../../src/search/hits.ts';
 import {
   analyzeInstalled,
   CJK_ANALYZER,
+  NAME_PREFIX_ANALYZER,
   requireDevelopmentAnalyzer,
   sourceSpan,
 } from '../../src/search/engine-analysis.ts';
@@ -81,6 +83,10 @@ test('the documented development analyzer is OpenSearch 3.x with analysis-icu an
   expect(mapping.body[index]!.mappings.properties.names.index_options).toBe('offsets');
   expect(await tokens(index, '魔法禁書目錄')).toEqual(['魔法', '法禁', '禁书', '书目', '目录']);
   expect(await tokens(index, '命運石之門')).toEqual(await tokens(index, '命运石之门'));
+  for (const text of ['しゅたいんず・げーと', 'シュタインズ・ゲート', 'ｼｭﾀｲﾝｽﾞ・ｹﾞｰﾄ']) {
+    const prefixTokens = await analyzeInstalled(search, index, { analyzer: NAME_PREFIX_ANALYZER, text });
+    expect(prefixTokens.map(({ token }) => token)).toEqual(['シュタインズ', 'ゲート']);
+  }
   const originalName = '命運石之門';
   expect(
     (await analyzeInstalled(search, index, { analyzer: CJK_ANALYZER, text: originalName })).map((token) => ({
@@ -215,7 +221,10 @@ test('released names go through the ordinary writer into the physical index and 
     expect(await disclosure.matchesText(original, parseText(query))).toBe(true);
   for (const prefixText of ['命運', 'しゅた', 'Mingyun Sh', 'Absent']) {
     const hits = await suggestSubjects(search, prefix, { text: prefixText, size: 10 });
-    expect(hits.map((hit) => hit.id)).toEqual(prefixText === 'Absent' ? [] : [RELEASED_NAME_ID]);
+    expect(
+      hits.map((hit) => hit.id),
+      prefixText,
+    ).toEqual(prefixText === 'Absent' ? [] : [RELEASED_NAME_ID]);
     expect(await disclosure.matchesPrefix(original, prefixText)).toBe(prefixText !== 'Absent');
   }
   expect(await disclosure.matchesPrefix(original, '命运')).toBe(true);
@@ -253,4 +262,71 @@ test('released names go through the ordinary writer into the physical index and 
     }).labels,
   ).toEqual({ 'zh-Hant': '命運石之門 Elite' });
   expect(await disclosure.matchesText(RELEASED_CURRENT_PUBLICATION, parseText('shutage'))).toBe(false);
+});
+
+test('duplicate public text retains its two native languages in ordinary indexed evidence', async () => {
+  const prefix = `atom-${crypto.randomUUID().slice(0, 8)}-`;
+  prefixes.push(prefix);
+  await createSubjectIndex(search, prefix, 1);
+  await installTemplates(search, prefix);
+  const index = subjectIndexName(prefix, 1);
+  await search.request('POST', '/_aliases', { actions: [{ add: { index, alias: subjectAlias(prefix) } }] });
+  const source = createFakeSource();
+  const value = 'Same Harbor';
+  const subject = releasedMultilingualSubject({
+    labels: [],
+    aliases: [
+      { language: 'fr', value },
+      { language: 'ja', value },
+    ],
+    statements: [],
+  });
+  source.put(subject);
+  await publish(prefix, source, 1n);
+  const compiled = compileText(parseText('"Same Harbor"'), { field: 'search_text', prefix: 't' });
+  const plan = compileMatchEvidence(compiled);
+  const ranked = await searchSubjects(search, prefix, { query: compiled.query, sort: 'relevance', size: 2 });
+  const result = await searchSubjects(search, prefix, {
+    query: plan.query,
+    matchEvidence: plan,
+    sort: 'relevance',
+    size: 2,
+  });
+  expect(result.hits.map(({ id, sort }) => [id, sort])).toEqual(ranked.hits.map(({ id, sort }) => [id, sort]));
+  const hit = result.hits[0]!;
+  expect(hit.id).toBe(subject.id);
+  const evidence = projectMatchEvidence(subject, hit.engineEvidence, plan);
+  expect(evidence.state).toBe('current');
+  if (evidence.state === 'current')
+    expect(evidence.reasons.map(({ field, language, text }) => [field, language, text]).sort()).toEqual([
+      ['alias', 'fr', value],
+      ['alias', 'ja', value],
+    ]);
+  const opened = await search.request<{ pit_id: string }>('POST', `/${index}/_search/point_in_time?keep_alive=1m`);
+  let pit = opened.body.pit_id;
+  try {
+    const consumer = {
+      physicalTarget: index,
+      incarnation: await readSubjectIndexUuid(search, prefix, 1),
+      consumerGeneration: '1',
+      projectionGeneration: '1',
+      meaningDigest: null,
+      readDefinition: null,
+    };
+    const retained = await queryPublicFilterConsumerPit(
+      search,
+      { consumer, snapshot: { kind: 'pit', observation: 'captured-text', pit } },
+      { text: parseText('"Same Harbor"'), query: compiled.query, sort: 'relevance', size: 2, generation: 1 },
+      { deadline: Date.now() + 5000 },
+      async (renewed) => {
+        pit = renewed;
+      },
+    );
+    expect(retained.result.hits.map(({ id, sort }) => [id, sort])).toEqual(
+      ranked.hits.map(({ id, sort }) => [id, sort]),
+    );
+    expect(projectMatchEvidence(subject, retained.result.hits[0]!.engineEvidence, plan)).toEqual(evidence);
+  } finally {
+    await search.request('DELETE', '/_search/point_in_time', { pit_id: [pit] });
+  }
 });

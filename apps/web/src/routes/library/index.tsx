@@ -13,7 +13,6 @@ import { readPersonalLibraryCurrent } from '../../library/personal-library-serve
 import { loadCurrentLabelShelfPage, type CurrentLabelShelfData } from '../../library/label-shelf-read';
 import { labelUndoRevisionParam } from '../../library/labels-address';
 import { resolveShelfPresentation } from '../../library/shelf-preferences';
-import { submitSubjectLabelForm } from '../../library/subject-slot-form-action';
 import type { SessionEnv } from '../../session/client';
 import { shelfAddressIssues, shelfCursor, validateShelfSearch, type ShelfSearch } from '../../library/shelf-params';
 import { LibraryPresentationBoundary } from '../../library/shelf-preferences-current';
@@ -83,6 +82,7 @@ export const Route = createFileRoute('/library/')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const { submitSubjectLabelForm } = await import('../../library/subject-slot-form-action');
         const form = await request.clone().formData();
         const result = await submitSubjectLabelForm(request);
         if (result instanceof Response) return result;

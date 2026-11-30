@@ -1,4 +1,4 @@
-import { isView, UI_LOCALES, type View } from '@rezics/composition';
+import { isView, UI_LOCALES, type View } from '@rezics/composition/display';
 
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

@@ -232,6 +232,12 @@ test('the mounted action keeps its destination while stale or missing private ro
     expect(host.textContent).toContain('8 / 10');
     expect(host.querySelector(`a[href="${destination}"]`)).not.toBeNull();
     expect(host.querySelector('[data-slot="home-work-library-entry-unavailable"]')).not.toBeNull();
+    const unavailable = host.querySelector('[data-slot="home-work-library-unavailable"]')!;
+    expect(unavailable.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
+    expect(unavailable.querySelector('[aria-hidden="true"]')?.textContent).toBe('Unavailable');
+    const reasons = [...unavailable.querySelectorAll('.sr-only')].map((element) => element.textContent.trim());
+    expect(reasons).toHaveLength(2);
+    expect(unavailable.getAttribute('title')).toBe(reasons.join(' '));
     await act(async () => root.render(render({ ...scope, observation: 'withdrawn' })));
     await act(async () => root.render(render()));
     expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();

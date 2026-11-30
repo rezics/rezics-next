@@ -1,4 +1,4 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   Select,
   SelectContent,
@@ -7,8 +7,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@rezics/ui/shadcn/select';
-import { Loader2Icon } from 'lucide-react';
-import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Bookmark, Loader2Icon } from 'lucide-react';
+import { Fragment, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { WorkLibraryHeaderContext } from '../subject-slot-presentation';
 import { m } from '../../paraglide/messages.js';
 import type { LibraryStateChoice } from '../profiles';
 import type { SubjectSlotEntry, SubjectLibraryMutationResponse, LibraryEntryStateWrite } from '../subject-slot';
@@ -100,6 +102,7 @@ type Props = {
   busy: boolean;
   uncertain: boolean;
   conflict: EntryStateConflictIntent | null;
+  currentReviewContainer?: HTMLElement | null;
   onSave: (review: ReviewedEntryState) => Promise<SubjectLibraryMutationResponse | undefined>;
   onRemove: () => void;
   onDismissConflict: () => void;
@@ -130,6 +133,7 @@ function LibraryStateSelect({
   onRemove: () => void;
   control: (node: HTMLDivElement | null) => void;
 }) {
+  const workHeader = useContext(WorkLibraryHeaderContext);
   const selectedState = draft?.state ?? entry?.state ?? '';
   const knownState = stateOptions.some(({ id }) => id === selectedState);
   const unknownLabel = draft?.label ?? receivedLabel;
@@ -157,8 +161,17 @@ function LibraryStateSelect({
           aria-busy={busy ? true : undefined}
           aria-label={m.library_subject_entry()}
           data-entry-state-trigger
-          className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+          className={
+            workHeader
+              ? buttonVariants({
+                  size: 'lg',
+                  className:
+                    'h-auto min-h-10 max-w-full justify-between border-primary py-2 text-start whitespace-normal pointer-coarse:min-h-11 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none dark:bg-primary dark:hover:bg-primary/90 [&_svg]:text-primary-foreground',
+                })
+              : 'max-w-full whitespace-normal [overflow-wrap:anywhere]'
+          }
         >
+          {workHeader && !busy && <Bookmark aria-hidden className="size-4" />}
           {busy ? <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}
           <SelectValue placeholder={m.library_subject_add()} />
         </SelectTrigger>
@@ -237,12 +250,7 @@ function ConflictReview({
         <p className="mt-2 mb-0">{m.library_entry_review_conflict_unavailable()}</p>
       )}
       {canReview ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto min-h-7 mt-3 max-w-full whitespace-normal"
-          onClick={onReview}
-        >
+        <Button type="button" variant="outline" className="mt-3 max-w-full whitespace-normal" onClick={onReview}>
           {m.library_entry_review_conflict_review()}
         </Button>
       ) : null}
@@ -263,6 +271,7 @@ export function SubjectEntryStateReview({
   busy,
   uncertain,
   conflict,
+  currentReviewContainer,
   onSave,
   onRemove,
   onDismissConflict,
@@ -469,6 +478,19 @@ export function SubjectEntryStateReview({
     !uncertain &&
     lifetime.current('library_entry.get', 'library_entry.put');
 
+  const reviewCurrent =
+    !draft && entry && !uncertain ? (
+      <Button
+        type="button"
+        variant="outline"
+        className="max-w-full whitespace-normal"
+        disabled={disabled || busy || saving}
+        onClick={keepCurrent}
+      >
+        {m.library_entry_review_keep_current()}
+      </Button>
+    ) : null;
+
   return (
     <div data-library-entry data-entry-state-review className="flex min-w-0 max-w-full flex-wrap items-start gap-2">
       {draft && stage === 'review' ? (
@@ -490,7 +512,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="default"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="max-w-full whitespace-normal"
               disabled={
                 disabled || busy || uncertain || saving || !lifetime.current('library_entry.get', 'library_entry.put')
               }
@@ -504,7 +526,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="max-w-full whitespace-normal"
               disabled={disabled || busy || uncertain || saving}
               onClick={editChoice}
             >
@@ -513,7 +535,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="max-w-full whitespace-normal"
               disabled={saving}
               onClick={discardChoice}
             >
@@ -546,7 +568,7 @@ export function SubjectEntryStateReview({
               <Button
                 type="button"
                 variant="default"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="max-w-full whitespace-normal"
                 disabled={disabled || busy || uncertain || saving}
                 onClick={() => {
                   if (
@@ -564,7 +586,7 @@ export function SubjectEntryStateReview({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="max-w-full whitespace-normal"
                 disabled={saving}
                 onClick={discardChoice}
               >
@@ -572,17 +594,9 @@ export function SubjectEntryStateReview({
               </Button>
             </div>
           ) : null}
-          {!draft && entry && !uncertain ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
-              disabled={disabled || busy || saving}
-              onClick={keepCurrent}
-            >
-              {m.library_entry_review_keep_current()}
-            </Button>
-          ) : null}
+          {currentReviewContainer === undefined
+            ? reviewCurrent
+            : currentReviewContainer && createPortal(reviewCurrent, currentReviewContainer)}
         </>
       ) : null}
 

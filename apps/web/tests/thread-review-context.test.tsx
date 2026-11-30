@@ -101,6 +101,51 @@ test('the cited zero remains readable while exact identifiers stay in closed lab
   expect(html.indexOf(`/en/posts/${postId}/revisions/${revisionId}`)).toBeGreaterThan(summaryEnd);
 });
 
+test('the opening renders each admitted rating against its own current question scale', () => {
+  const first = context.citations.items[0]!.citation;
+  if (first.state !== 'available') throw new Error('A recorded citation is required');
+  const secondId = '88888888-8888-4888-8888-888888888888';
+  const compared = {
+    ...context,
+    citations: {
+      ...context.citations,
+      items: [
+        {
+          ...context.citations.items[0]!,
+          citations: [
+            {
+              ...first,
+              units: 8,
+              currentQuestion: {
+                id: first.questionId,
+                label: 'Character writing',
+                revision: 1,
+                scale: { min: 0, max: 10, displayStep: 1 },
+              },
+            },
+            {
+              ...first,
+              questionId: secondId,
+              units: 3,
+              currentQuestion: {
+                id: secondId,
+                label: 'Pacing',
+                revision: 2,
+                scale: { min: 0, max: 5, displayStep: 1 },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const html = view(compared);
+  expect(html.split(m.conversation_inspect_citation()).length - 1).toBe(1);
+  expect(html.split(m.search_review_historical_question_unavailable()).length - 1).toBe(1);
+  expect(html.indexOf(m.search_review_historical_question_unavailable())).toBeGreaterThan(html.indexOf('<details'));
+  for (const label of ['Character writing', 'Pacing', '8/10', '3/5']) expect(html).toContain(label);
+});
+
 test('withheld targets and absent citations stay explicit, and stale revisions never borrow a citation', () => {
   const hidden: ThreadReviewContextValue = {
     ...context,
@@ -111,7 +156,7 @@ test('withheld targets and absent citations stay explicit, and stale revisions n
     },
   };
   const hiddenHtml = view(hidden);
-  expect(hiddenHtml).toContain('Target presentation is withheld.');
+  expect(hiddenHtml).toContain(m.post_history_target_concealed());
   expect(hiddenHtml).toContain('No rating was cited for this post.');
   expect(hiddenHtml).not.toContain(subjectId);
 
@@ -121,7 +166,7 @@ test('withheld targets and absent citations stay explicit, and stale revisions n
   const staleHtml = view(changedContext, [changedPost]);
   expect(staleHtml).not.toContain(`href="/en/posts/${postId}/revisions/${revisionId}"`);
   expect(staleHtml).not.toContain('data-cited-value="0"');
-  expect(staleHtml).toContain('Some required context could not be loaded. Retry this history page.');
+  expect(staleHtml).toContain(m.post_history_context_failed());
 });
 
 test('a review context from another thread is not displayed on this visit', () => {

@@ -427,7 +427,7 @@ test.serial(
       const steps = (await client.listWorkflowSteps(workflowId))?.map((step) => step.name) ?? [];
       const segmentCount = steps.filter((name) => name === 'community.member-count.segment').length;
       expect(segmentCount).toBeLessThanOrEqual(50);
-      if (f.partition + 50 < 4096) expect(steps).toContain('community.member-count.enqueue');
+      if (segmentCount < 50) expect(steps).not.toContain('community.member-count.enqueue');
       const completed = await f.database.admin.query<{ complete: boolean }>(
         'SELECT complete FROM community.realm_member_count_install WHERE partition_no=$1',
         [f.partition],

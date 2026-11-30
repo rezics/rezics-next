@@ -16,6 +16,7 @@ import accountsRecording from '../src/kernel/recorded/accounts.json';
 const root = join(import.meta.dir, '../src');
 const board = await readFile(join(root, 'routes/boards/$id.tsx'), 'utf8');
 const thread = await readFile(join(root, 'routes/threads/$id_.$slug.tsx'), 'utf8');
+const readingParts = await readFile(join(root, 'threads/thread-reading-parts.tsx'), 'utf8');
 const threadCaller = await readFile(join(root, 'threads/thread-page-caller.tsx'), 'utf8');
 const community = await readFile(join(root, 'threads/board-community.tsx'), 'utf8');
 const feed = await readFile(join(root, 'threads/board-feed.tsx'), 'utf8');
@@ -26,7 +27,7 @@ const topBar = await readFile(join(root, 'shell/top-bar.tsx'), 'utf8');
 test('board and thread titles use the shared page heading size, not the display size', () => {
   expect(board).toContain('<BoardCommunity');
   expect(community).toMatch(/<PageHeading\b[^>]*>\{title\}<\/PageHeading>/);
-  expect(thread).toContain('{title ? <PageHeading>{title}</PageHeading> : null}');
+  expect(readingParts).toContain('{title ? <PageHeading>{title}</PageHeading> : null}');
   expect(thread).toContain('renderHeader={(title, visiblePage) => (');
   expect(thread).toContain('<ThreadReadingHeader');
   expect(thread).toContain('boardReturn={boardReturn}');
@@ -34,7 +35,7 @@ test('board and thread titles use the shared page heading size, not the display 
 });
 
 test('a post shows edited only when it was revised after it was published', () => {
-  expect(thread).toContain('revisedAt={post.revisedAt}');
+  expect(readingParts).toContain('revisedAt={post.revisedAt}');
   expect(byline).toMatch(/revisedAt && new Date\(revisedAt\)\.getTime\(\) > new Date\(createdAt\)\.getTime\(\)/);
 });
 
@@ -147,7 +148,7 @@ test('the Board feed keeps its continuation route-owned and performs no per-card
   expect(feed).toContain('search={boardContinuationSearch(');
   expect(feed).toContain('ordinary.next,');
   expect(feed).not.toMatch(/\b(?:fetch|useQuery|useInfiniteQuery|kernelClient)\(/);
-  expect(feed).not.toMatch(/divide-y|border-y/);
+  expect(feed).toContain('className="divide-y divide-border/60"');
 });
 
 test('Page reading journeys explicitly bind the shared selected and cancelled parent plays', async () => {

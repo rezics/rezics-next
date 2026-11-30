@@ -1,3 +1,4 @@
+import { SubjectLibraryOptions, WorkLibraryHeaderContext } from './subject-slot-presentation';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
 import type { SubjectLabelStep } from './subject-label-step';
@@ -9,7 +10,7 @@ import { undoToast } from '@rezics/ui/undo-toast';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { Menu } from '@rezics/ui/menu';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
 import { SubjectLabelNotice } from './subject-labels.tsx';
@@ -89,10 +90,13 @@ type SubjectSlotProps = {
 // The state action is the page's one filled primary button; every other control here is a secondary (outline) button.
 const buttonClass = buttonVariants({ variant: 'outline' });
 const primaryClass = buttonVariants({ variant: 'default' });
+const workSignInClass = buttonVariants({
+  size: 'lg',
+  className: 'max-w-full whitespace-normal pointer-coarse:min-h-11',
+});
 const linkClass = 'text-sm text-primary underline-offset-4 hover:underline';
-const labelButtonClass = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
-const labelChoiceClass =
-  'h-auto min-h-7 w-full min-w-0 justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
+const labelButtonClass = 'min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const labelChoiceClass = 'w-full min-w-0 justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
 const subscribe = () => () => {};
 type SlotAdmission = {
   signature: string;
@@ -320,6 +324,8 @@ function SubjectLibrarySlotView({
   const currentHref = useLocation({ select: (location) => location.publicHref });
   const returnTo = subjectSlotReturnTo(currentHref, subject, locale);
   const router = useRouter();
+  const workHeader = useContext(WorkLibraryHeaderContext);
+  const [currentReviewContainer, setCurrentReviewContainer] = useState<HTMLDivElement | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [pending, setPending] = useState(false);
   const [actionResult, setActionResult] = useState(data.result);
@@ -1705,8 +1711,35 @@ function SubjectLibrarySlotView({
   }
 
   const undoReceipt = uncertainRestore.current?.input ?? entryUndo;
-  return (
-    <section ref={slotSection} aria-label={m.library_subject_heading()} className="flex flex-wrap items-center gap-2">
+  const entryHistory =
+    hydrated &&
+    data.session === 'signed-in' &&
+    data.entryAvailable &&
+    entry &&
+    historyProvenance &&
+    entryHistoryAdmissions.list &&
+    entryLifetime.current('library_entry.get', 'library_entry_state_history.list') ? (
+      <EntryStateHistory
+        key={entryReviewOrigin}
+        entry={entry}
+        stateOptions={data.stateOptions ?? []}
+        provenance={historyProvenance}
+        lifetime={entryLifetime}
+        canReview={entryHistoryAdmissions.review}
+        canRestore={entryHistoryAdmissions.restore}
+        onReadback={(current) => {
+          if (!entryLifetime.current('library_entry.get', 'library_entry_state_history.list')) return;
+          setEntry(current);
+          setEntryStateLabel(
+            (data.stateOptions ?? []).find(({ id }) => id === current.state)?.label.text ?? m.library_other(),
+          );
+          setEntryConflict(null);
+        }}
+        onRefresh={() => void router.invalidate()}
+      />
+    ) : null;
+  const entryControls = (
+    <>
       {undoReceipt && data.entryAvailable ? (
         <div
           onSubmit={(event) => {
@@ -1765,6 +1798,7 @@ function SubjectLibrarySlotView({
               busy={pending}
               uncertain={uncertainEntry.current !== null}
               conflict={entryConflict}
+              {...(workHeader ? { currentReviewContainer } : {})}
               onSave={saveReviewedEntry}
               onRemove={openEntryRemovalReview}
               onDismissConflict={() => setEntryConflict(null)}
@@ -1817,32 +1851,7 @@ function SubjectLibrarySlotView({
         </div>
       ) : null}
 
-      {hydrated &&
-      data.session === 'signed-in' &&
-      data.entryAvailable &&
-      entry &&
-      historyProvenance &&
-      entryHistoryAdmissions.list &&
-      entryLifetime.current('library_entry.get', 'library_entry_state_history.list') ? (
-        <EntryStateHistory
-          key={entryReviewOrigin}
-          entry={entry}
-          stateOptions={data.stateOptions ?? []}
-          provenance={historyProvenance}
-          lifetime={entryLifetime}
-          canReview={entryHistoryAdmissions.review}
-          canRestore={entryHistoryAdmissions.restore}
-          onReadback={(current) => {
-            if (!entryLifetime.current('library_entry.get', 'library_entry_state_history.list')) return;
-            setEntry(current);
-            setEntryStateLabel(
-              (data.stateOptions ?? []).find(({ id }) => id === current.state)?.label.text ?? m.library_other(),
-            );
-            setEntryConflict(null);
-          }}
-          onRefresh={() => void router.invalidate()}
-        />
-      ) : null}
+      {!workHeader && entryHistory}
 
       {hydrated &&
       !pending &&
@@ -1889,6 +1898,30 @@ function SubjectLibrarySlotView({
         </Button>
       ) : null}
 
+      {data.session === 'signed-out' ? (
+        <Exposure operation="library_entry.put">
+          <a
+            data-library-sign-in
+            className={workHeader ? workSignInClass : primaryClass}
+            href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
+          >
+            {workHeader ? m.library_subject_add() : m.account_sign_in()}
+          </a>
+        </Exposure>
+      ) : null}
+    </>
+  );
+  const libraryOptions = (
+    <>
+      {workHeader && entryHistory}
+      {workHeader &&
+      entry &&
+      data.session === 'signed-in' &&
+      data.entryAvailable &&
+      stateOptions.length > 0 &&
+      entryPutAdmitted ? (
+        <div ref={setCurrentReviewContainer} className="contents" />
+      ) : null}
       {data.session === 'signed-in' && (!hydrated || collectionLifetime.current()) ? (
         <Exposure operation="collection.list">
           <Menu
@@ -1927,16 +1960,6 @@ function SubjectLibrarySlotView({
               />
             }
           />
-        </Exposure>
-      ) : data.session === 'signed-out' ? (
-        <Exposure operation="library_entry.put">
-          <a
-            data-library-sign-in
-            className={primaryClass}
-            href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
-          >
-            {m.account_sign_in()}
-          </a>
         </Exposure>
       ) : null}
 
@@ -2325,7 +2348,7 @@ function SubjectLibrarySlotView({
                   type="submit"
                   variant="link"
                   disabled={!data.csrfToken || labelActionBlocked}
-                  className="h-auto min-h-7 whitespace-normal"
+                  className="whitespace-normal"
                 >
                   {m.library_subject_label_undo()}
                 </Button>
@@ -2334,6 +2357,12 @@ function SubjectLibrarySlotView({
           </div>
         </Exposure>
       ) : null}
+    </>
+  );
+  return (
+    <section ref={slotSection} aria-label={m.library_subject_heading()} className="flex flex-wrap items-center gap-2">
+      {entryControls}
+      <SubjectLibraryOptions>{libraryOptions}</SubjectLibraryOptions>
       {entryRemovalMessage ? (
         <p role="status" aria-live="polite" className="basis-full text-sm text-muted-foreground">
           {entryRemovalMessage}

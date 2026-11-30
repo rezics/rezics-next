@@ -6,7 +6,15 @@ import readCompactRelationCandidates from './current-relations-compact.sql';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { hiddenCandidateKeys, slotView } from './slots.ts';
 import type { FactRow } from './item.ts';
-import { redirectOf } from './subject-redirect.ts';
+
+const targetRedirects = `SELECT wanted.id::text, head.target::text
+  FROM unnest($1::integer[], $2::uuid[]) AS wanted(route, id)
+  CROSS JOIN LATERAL (
+    SELECT target FROM semantic.redirect
+    WHERE route = wanted.route AND subject_id = wanted.id
+    ORDER BY sequence DESC LIMIT 1
+  ) AS head
+  WHERE head.target IS NOT NULL`;
 
 export type CurrentRelationCandidate = {
   subject: string;
@@ -42,11 +50,7 @@ function externalValue(fact: FactRow): string | null {
   return typeof sameAs === 'string' ? sameAs : null;
 }
 
-async function matchesCandidate(
-  client: CommandTransaction,
-  fact: FactRow,
-  candidate: CurrentRelationCandidate,
-): Promise<boolean> {
+function matchesCandidate(fact: FactRow, candidate: CurrentRelationCandidate): boolean {
   if (fact.kind !== 'statement' || fact.property !== candidate.property || fact.statement_id !== candidate.candidate)
     return false;
   const body = fact.body as {
@@ -56,16 +60,7 @@ async function matchesCandidate(
   const value = body.value;
   const expectedValue = candidate.value ?? (candidate.target === null ? 'somevalue' : 'value');
   if (value?.type !== expectedValue) return false;
-  if (candidate.anyResolvedTarget) {
-    if (value?.type !== 'value') return false;
-  } else if (candidate.target !== null && value?.content !== candidate.target) {
-    if (
-      typeof value?.content !== 'string' ||
-      routeOf(value.content) === null ||
-      (await redirectOf(client, value.content)) !== candidate.target
-    )
-      return false;
-  }
+  if (candidate.anyResolvedTarget && value?.type !== 'value') return false;
   if (!candidate.anyResolvedTarget && candidate.target === null && (candidate.external ?? null) !== externalValue(fact))
     return false;
   if (
@@ -95,6 +90,19 @@ export async function currentRelationFacts(
 ): Promise<Map<string, FactRow>> {
   if (candidates.length > 500) throw new RangeError('Current relation checks accept at most 500 candidates');
   const facts = new Map<string, FactRow>();
+  const redirects: { key: string; original: string; target: string }[] = [];
+  function retain(fact: FactRow, candidate: CurrentRelationCandidate) {
+    if (!matchesCandidate(fact, candidate)) return;
+    const key = currentRelationKey(candidate);
+    if (!candidate.anyResolvedTarget && candidate.target !== null) {
+      const original = (fact.body as { value?: { content?: unknown } }).value?.content;
+      if (original !== candidate.target) {
+        if (typeof original !== 'string' || routeOf(original) === null) return;
+        redirects.push({ key, original, target: candidate.target });
+      }
+    }
+    facts.set(key, fact);
+  }
   const valid: { candidate: CurrentRelationCandidate; route: number }[] = [];
   const seen = new Set<string>();
   for (const candidate of candidates) {
@@ -191,7 +199,7 @@ export async function currentRelationFacts(
       fact_release: row.fact_release,
       fact_revision: row.fact_revision,
     };
-    if (await matchesCandidate(client, fact, candidate.candidate)) facts.set(key, fact);
+    retain(fact, candidate.candidate);
   }
 
   if (fallback.length) {
@@ -223,9 +231,23 @@ export async function currentRelationFacts(
       );
       for (const entry of group) {
         const fact = view.facts.find((candidate) => candidate.statement_id === entry.candidate.candidate);
-        if (fact && (await matchesCandidate(client, fact, entry.candidate)))
-          facts.set(currentRelationKey(entry.candidate), fact);
+        if (fact) retain(fact, entry.candidate);
       }
+    }
+  }
+
+  if (redirects.length) {
+    // Merged targets carry their original ID in the selected fact. Check every
+    // distinct original on this same snapshot before disclosing any of them.
+    const ids = [...new Set(redirects.map(({ original }) => original))];
+    const { rows } = await client.query<{ id: string; target: string }>({
+      name: 'semantic_current_relation_target_redirects_v1',
+      text: targetRedirects,
+      values: [ids.map(routeOf), ids],
+    });
+    const current = new Map(rows.map(({ id, target }) => [id, target]));
+    for (const { key, original, target } of redirects) {
+      if (current.get(original) !== target) facts.delete(key);
     }
   }
 

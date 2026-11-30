@@ -27,6 +27,7 @@ export function VoteControl({
   if (reaction && href)
     return (
       <ThreadReactions
+        key={reaction.reactionOrigin?.key}
         {...reaction}
         signedIn={signedIn}
         returnTo={href}
@@ -36,12 +37,15 @@ export function VoteControl({
       />
     );
   const signIn = websiteSignInHref(href ?? `/${locale}`);
+  const feed = presentation === 'feed';
+  const size = feed ? 'icon-lg' : 'icon-sm';
+  const hitArea = feed ? 'rounded-full max-sm:size-11 pointer-coarse:size-11' : undefined;
   const arrow = (direction: 'upvote' | 'downvote') => {
     const Icon = direction === 'upvote' ? ArrowBigUpIcon : ArrowBigDownIcon;
     const label = direction === 'upvote' ? m.reaction_upvote({}, options) : m.reaction_downvote({}, options);
-    const className = buttonVariants({ variant: 'ghost', size: 'icon-sm' });
+    const className = buttonVariants({ variant: 'ghost', size, className: hitArea });
     return signedIn ? (
-      <Button type="button" variant="ghost" size="icon-sm" disabled aria-label={label}>
+      <Button type="button" variant="ghost" size={size} className={hitArea} disabled aria-label={label}>
         <Icon aria-hidden />
       </Button>
     ) : (
@@ -57,10 +61,10 @@ export function VoteControl({
       data-slot="vote-unavailable"
       data-plain={plain ? 'true' : undefined}
       title={m.feed_action_votes_unavailable({}, options)}
-      className="inline-flex items-center"
+      className={feed ? 'inline-flex items-center rounded-full bg-muted' : 'inline-flex items-center'}
     >
       {arrow('upvote')}
-      <span className="min-w-8 px-1 text-center text-sm" aria-label={m.feed_action_votes_unavailable({}, options)}>
+      <span className="min-w-5 px-1 text-center text-sm" aria-label={m.feed_action_votes_unavailable({}, options)}>
         —
       </span>
       {arrow('downvote')}

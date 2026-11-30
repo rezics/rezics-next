@@ -205,8 +205,8 @@ test("the subject header shows the cover at the type's ratio, the title in the r
   expect(frame).toContain('data-ratio="5:7"');
   expect(html).toMatch(/<img[^>]*fetchpriority="high"[^>]*>/i);
   expect(html).toContain(`/media/${mediaId}/webp-480 480w`);
-  // A phone gets a thumbnail beside the title instead.
-  expect(html).toMatch(/data-slot="cover"[^>]*data-size="sm"/);
+  // The same cover and viewer resize with the work header.
+  expect(html.match(/data-slot="cover"/g)).toHaveLength(1);
   // The title in the reader's language, the original language's title quietly beside it.
   expect(html).toMatch(/<h1[^>]*>The Little Prince<\/h1>/);
   const original = tag(html, /<[a-z]+[^>]*lang="fr"[^>]*>Le Petit Prince<\/[a-z]+>/);
@@ -219,16 +219,26 @@ test("the subject header shows the cover at the type's ratio, the title in the r
   expect(text(header)).toContain('April 6, 1943');
   expect(text(header)).not.toContain('schema:Book');
   // The principal creator is linked from the header, before any fact row.
-  expect(header).toMatch(
-    new RegExp(`href="/en/subjects/${authorId}/${slug('Antoine de Saint-Exupéry')}"[^>]*>Antoine de Saint-Exupéry</a>`),
+  const author = /href="([^"]+)"[^>]*>Antoine de Saint-Exupéry<\/a>/.exec(header)?.[1];
+  expect(author).toBeDefined();
+  expect(decodeURIComponent(new URL(author!, 'https://rezics.invalid').pathname)).toBe(
+    `/en/subjects/${authorId}/${slug('Antoine de Saint-Exupéry')}`,
   );
+});
 
-  // The frame follows the subject's type: a character is a 3:4 portrait, a recipe 4:3.
+test('subject cover ratios, fallback artwork and language labels use the reader presentation', () => {
+  const read = {
+    subject: subject([]),
+    summary: summary(['schema:Book', 'schema:CreativeWork', 'schema:Thing']),
+  };
+  // The frame follows the ratio supplied by the released type descriptor.
   const character = render(
     pageOf({
       subject: subject([], { type: 'wd:Q95074' }),
       summary: summary(['wd:Q95074', 'schema:Thing'], null),
     }),
+    'en',
+    { ratio: '3:4' },
   );
   expect(character).toMatch(/data-ratio="3:4"[^>]*/);
   expect(character).not.toContain('data-ratio="5:7"');
@@ -278,7 +288,12 @@ test("the cover's credit is absent from captions and remains in Sources at the e
   expect(section).toContain('href="https://openlibrary.org/"');
   expect(section).toContain('href="https://example.com/isbn"');
   expect(text(section)).toContain('978-0156012195');
-  expect(section).toContain(`href="/en/subjects/${subjectId}/${slug('The Little Prince')}/details"`);
+  const details = section.match(/href="([^"]+\/details(?:\?[^"]*)?)"/)?.[1];
+  expect(details).toBeDefined();
+  const target = new URL(details!, 'https://rezics.invalid');
+  const workPath = `/en/subjects/${subjectId}/${slug('The Little Prince')}`;
+  expect(target.pathname).toBe(`${workPath}/details`);
+  expect(target.searchParams.get('via')).toBe(`${workPath}#literary-reader`);
   // A source is listed once, not under its fact as well.
   expect(html.match(/href="https:\/\/example\.com\/isbn"/g)).toHaveLength(1);
 
@@ -286,10 +301,9 @@ test("the cover's credit is absent from captions and remains in Sources at the e
   const plain = render(pageOf({ subject: subject([]), summary: null }));
   expect(plain).not.toContain('<figcaption');
   expect(plain).not.toContain('data-slot="subject-sources"');
-  expect(plain).not.toContain(`href="/en/subjects/${subjectId}/${slug('The Little Prince')}/details"`);
 });
 
-test('a media value renders through Cover and a document value through the document renderer, never as an id or an empty row', () => {
+test('media and document values render through the artwork and document readers, never as an id or an empty row', () => {
   const abstract = statement('schema:abstract', 'document', value(document('A pilot meets a prince.')));
   const read = {
     subject: subject([
@@ -301,13 +315,12 @@ test('a media value renders through Cover and a document value through the docum
     summary: summary(['schema:Book', 'schema:CreativeWork']),
   };
   const html = render(pageOf(read));
-  // The summary's own cover is the header's; the other image is a Cover too, with its placeholder.
+  // The identity cover appears once. Remaining image statements use the artwork viewer.
   expect(html).not.toContain(otherMediaId);
   expect(html).not.toContain(`>${mediaId}<`);
-  const frames = html.match(/data-slot="cover"/g) ?? [];
-  expect(frames.length).toBe(3);
+  expect(html.match(/data-slot="cover"/g)).toHaveLength(1);
   expect(html).toMatch(/<dt[^>]*>Image<\/dt>/);
-  expect(html).toMatch(/<dd[^>]*>(?:(?!<\/dd>)[\s\S])*data-slot="cover"/);
+  expect(html).toMatch(/<dd[^>]*>(?:(?!<\/dd>)[\s\S])*data-slot="subject-artwork"/);
   // The abstract is the document's paragraphs, not an empty labelled row.
   expect(html).toMatch(/<dt[^>]*>Abstract<\/dt>/);
   expect(html).toMatch(/<p[^>]*>A pilot meets a prince\.<\/p>/);
@@ -363,18 +376,20 @@ test("a value or entry above the reader's spoiler level is hidden behind a revea
   expect(hidden).not.toContain('minor-twist');
   expect(hidden).not.toContain('major-twist');
   expect(hidden).toContain('plain');
-  const controls = hidden.match(/<button[^>]*aria-expanded="false"[^>]*>/g) ?? [];
-  expect(controls).toHaveLength(2);
-  expect(hidden.match(/Show or hide spoilers/g)?.length).toBeGreaterThanOrEqual(2);
+  const spoilerControls = (markup: string) =>
+    (markup.match(/<button\b[^>]*aria-expanded="false"[^>]*>[\s\S]*?<\/button>/g) ?? []).filter((button) =>
+      text(button).includes('Show spoilers'),
+    );
+  expect(spoilerControls(hidden)).toHaveLength(2);
 
   const minor = render0({ spoilerLevel: 1, suitability: 'blur' });
   expect(minor).toContain('minor-twist');
   expect(minor).not.toContain('major-twist');
-  expect(minor.match(/<button[^>]*aria-expanded="false"[^>]*>/g)).toHaveLength(1);
+  expect(spoilerControls(minor)).toHaveLength(1);
 
   const all = render0({ spoilerLevel: 2, suitability: 'show' });
   expect(all).toContain('major-twist');
-  expect(all).not.toMatch(/<button[^>]*aria-expanded="false"[^>]*>/);
+  expect(spoilerControls(all)).toHaveLength(0);
 
   // The level is a gate, not a fact: no qualifier row names it or prints its number. Other qualifiers stay.
   for (const html of [hidden, minor, all]) {
@@ -395,7 +410,7 @@ test("a value or entry above the reader's spoiler level is hidden behind a revea
   );
 });
 
-test('Book Overview puts the admitted rating and reading action by identity, then synopsis and three real reviews', () => {
+test('Book Overview keeps its reading action by identity and orders synopsis, ratings and three real reviews', () => {
   const synopsis = 'A pilot meets a young traveller in the desert.';
   const page = pageOf({
     subject: subject([
@@ -490,7 +505,9 @@ test('Book Overview puts the admitted rating and reading action by identity, the
   expect(html).toContain('Antoine de Saint-Exupéry');
   expect(html).toContain('8.4');
   expect(html).toContain('12');
-  expect(html.indexOf('data-slot="book-identity-ratings"')).toBeLessThan(html.indexOf('data-slot="reading-action"'));
+  const ratingsOffset = html.indexOf('data-slot="work-ratings"');
+  expect(ratingsOffset).toBeGreaterThan(html.indexOf(synopsis));
+  expect(ratingsOffset).toBeLessThan(html.indexOf('Admitted review 0'));
   expect(html.indexOf('data-slot="reading-action"')).toBeLessThan(html.indexOf(synopsis));
   expect(html.indexOf(synopsis)).toBeLessThan(html.indexOf('Admitted review 0'));
   expect(html).not.toContain('data-slot="summary-disclosure"');

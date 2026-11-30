@@ -680,16 +680,25 @@ test('equal-delivery original and native origins traverse into distinct held Sou
       )
     ).rows;
     expect(holds.map((row) => row.origin_key)).toEqual(expected);
+    const missingPosition = (
+      await f.db.admin.query<{ position: string }>(
+        `SELECT (max(source_position)+1)::text AS position FROM semantic.erasure_source_record
+         WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND store='revision' AND record_key=$3`,
+        [partition, author.accountId, revision.key],
+      )
+    ).rows[0]!.position;
+    // The inherited delivery keeps its distinct directory and hold key above. The outbox
+    // obligation for the revision's transaction always belongs to the original Book command.
+    const custody = await f.db.admin.query<{ origin: string }>(
+      `SELECT transaction_id::text || '/' || outbox_position::text AS origin FROM semantic.erasure_shared_custody
+       WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND transaction_id=ANY($3::uuid[])
+       ORDER BY origin`,
+      [partition, author.accountId, [revision.transaction_id, captured.transactionId]],
+    );
+    expect(custody.rows.map((row) => row.origin)).toEqual(
+      [`${revision.transaction_id}/${revision.position}`, `${captured.transactionId}/${captured.position}`].sort(),
+    );
     for (const origin of captured.value) {
-      expect(
-        (
-          await f.db.admin.query(
-            `SELECT 1 FROM semantic.erasure_shared_custody WHERE partition_no=$1 AND account_id=$2
-          AND role='actor' AND transaction_id=$3 AND outbox_position=$4`,
-            [partition, author.accountId, origin.transaction_id, origin.position],
-          )
-        ).rowCount,
-      ).toBe(1);
       // Replay identifies the stored origin even when the physical queue most
       // recently carried the other transaction. No current actor/body is borrowed.
       const replay = await runCommand(
@@ -731,7 +740,7 @@ test('equal-delivery original and native origins traverse into distinct held Sou
               author.accountId,
               revision.key,
               origin.transaction_id,
-              (BigInt(origin.position) + 1n).toString(),
+              missingPosition,
             ]);
             return noEffect(true);
           },

@@ -1,6 +1,7 @@
 import { readWorkerConfig, startWorker, workerShutdownDeadline, type WorkerConfig } from '../../../src/worker.ts';
 import type { WorkContext, WorkModule } from '../../../src/work/registry.ts';
-import { rebuildSubjects, RebuildError } from '../../../src/search/generations.ts';
+import { rebuildSubjects } from '../../../src/search/generations.ts';
+import { requestSubjectRebuild } from './request-rebuild.ts';
 import { createOpenSearch } from '../../../src/search/opensearch.ts';
 import { readSearchConfig } from '../../../src/search/work.ts';
 import { subjectGenerations } from '../../../src/search/indices.ts';
@@ -588,26 +589,15 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
       const config = readSearchConfig(context.env);
       if (!config) throw new Error('Default search configuration is missing');
       const routeKey = readMembershipRouteKey(context.env);
-      const rebuilding = rebuildSubjects({
+      const rebuild = method === 'requestRebuild' ? requestSubjectRebuild : rebuildSubjects;
+      return rebuild({
         publication: 'native',
-        ...(method === 'requestRebuild' ? { timeoutMs: 0 } : {}),
         pool: context.pool,
         search: createOpenSearch(config.url),
         prefix: config.prefix,
         source: createRatedSubjectSource(context.pool, routeKey).source,
         runner,
       });
-      if (method === 'requestRebuild') {
-        try {
-          const result = await rebuilding;
-          return { generation: result.generation };
-        } catch (error) {
-          // The ordinary CLI timed out after allocation/refresh; maintenance retains its work.
-          if (error instanceof RebuildError && error.reason === 'timeout') return { generation: error.generation };
-          throw error;
-        }
-      }
-      return rebuilding;
     });
   }
 

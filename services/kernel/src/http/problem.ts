@@ -131,6 +131,26 @@ export function logInternalError(options: {
   );
 }
 
+/** Admission refusals share a cause. Count each refusal, retaining one sample per second for correlation. */
+export function createOverloadReporter() {
+  let count = 0;
+  return (requestId: string, method: string, route?: string) => {
+    if (++count > 1) return;
+    setTimeout(() => {
+      console.error(
+        JSON.stringify({
+          event: 'overloaded',
+          count,
+          sample_request_id: requestId,
+          sample_method: method,
+          sample_route: route,
+        }),
+      );
+      count = 0;
+    }, 1000).unref();
+  };
+}
+
 export function logDeadlineExceeded(context: { method: string; id: string; route?: string | undefined }): void {
   const timing = commandTimingSnapshot(true);
   if (timing)

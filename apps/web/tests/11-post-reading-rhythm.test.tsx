@@ -54,7 +54,7 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createRootRoute, createRouter, createMemoryHistory, RouterProvider } = await import('@tanstack/react-router');
   const { ThreadReading, focusThreadPostLocation } = await import('../src/threads/thread-reading');
-  const { ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+  const { ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
   const { ExactRevisionView } = await import('../src/threads/exact-revision-view');
   const { exactRevisionHref } = await import('../src/threads/exact-revision-href');
   const { threadLocation } = await import('../src/threads/thread-href');

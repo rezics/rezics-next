@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { cn } from '@rezics/ui/utils';
+import { ArrowRight, BookCopy, BookOpen, GitFork } from 'lucide-react';
 import { useLiteraryVisitLocation } from '../literary-visit/location';
 import type { SelectedContext } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
@@ -7,20 +7,26 @@ import { literaryAddress } from './navigation';
 import { literaryStyle } from './style';
 import { HostedBookSubjectReaderLink } from '../../../books/reader/route';
 import { BookShelfLink } from '../../../books/catalogue/shelf-link';
+import type { ViewTab } from '../../pages/views';
+import { formatCount } from '../../count';
 
 /** Fresh destinations deliberately omit preview node/cursor: the full view owns its native plan. */
 export function LiteraryOverviewDestinations({
   subject,
+  label = '',
   locale,
   views,
+  tabs,
   context,
   realm,
   anchor = false,
   readingType,
 }: {
   subject: string;
+  label?: string;
   locale: string;
   views: readonly string[];
+  tabs?: readonly ViewTab[] | undefined;
   context?: SelectedContext | null | undefined;
   realm?: string | undefined;
   anchor?: boolean;
@@ -34,53 +40,61 @@ export function LiteraryOverviewDestinations({
   }, [missingFocus, subject]);
   const o = { locale: locale as never };
   const destinations = [
-    { view: 'contents', label: m.subject_contents({}, o) },
-    { view: 'editions', label: m.subject_editions({}, o) },
-    { view: 'relations', label: m.subject_relations({}, o) },
+    {
+      view: 'contents',
+      title: readingType === 'schema:BookSeries' ? m.literary_reader_volumes({}, o) : m.subject_contents({}, o),
+      Icon: BookOpen,
+    },
+    { view: 'editions', title: m.literary_reader_editions({}, o), Icon: BookCopy },
+    { view: 'relations', title: m.subject_relations({}, o), Icon: GitFork },
   ].filter(({ view }) => views.includes(view));
   if (!destinations.length && !missingFocus && !readingType) return null;
   return (
     <nav
       id={anchor ? 'literary-reader' : undefined}
       data-slot="literary-overview-destinations"
-      aria-label={m.literary_reader_explore({}, o)}
-      className={literaryStyle.separator}
+      aria-label={m.literary_reader_explore_book({}, o)}
+      className="min-w-0 border-t border-border pt-6 sm:pt-8"
     >
       <h2
         ref={heading}
         id={anchor ? 'literary-reader-title' : undefined}
         tabIndex={-1}
-        className={literaryStyle.heading}
+        className="text-2xl font-semibold leading-tight tracking-tight focus-visible:outline-2 focus-visible:outline-ring sm:text-3xl"
       >
-        {m.literary_reader_explore({}, o)}
+        {m.literary_reader_explore_book({}, o)}
       </h2>
       {missingFocus && (
         <p role="status" className={literaryStyle.muted}>
           {m.literary_visit_currentness({}, o)}
         </p>
       )}
-      <ul className="divide-y divide-border">
-        {readingType && (
-          <li className="flex flex-wrap gap-x-6">
-            <HostedBookSubjectReaderLink subjectId={subject} locale={locale} />
-            <BookShelfLink locale={locale} type={readingType} />
-          </li>
-        )}
-        {destinations.map(({ view, label }) => (
-          <li key={view}>
+      <ul className="mt-4 divide-y divide-border/70">
+        {destinations.map(({ view, title, Icon }) => (
+          <li key={view} className="min-w-0">
             <a
-              className={cn(literaryStyle.link, 'w-full justify-between gap-4')}
-              href={literaryAddress({ id: subject, label: '', locale, view, realm, context }).replace(
+              className="group flex min-h-14 min-w-0 items-center gap-3 py-3 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4"
+              href={literaryAddress({ id: subject, label, locale, view, realm, context }).replace(
                 /#literary-reader$/,
                 view === 'relations' ? '' : '#literary-reader',
               )}
             >
-              {label}
-              <span aria-hidden="true">→</span>
+              <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{title}</span>
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {formatCount(tabs?.find((tab) => tab.view === view)?.count, locale)}
+              </span>
+              <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
             </a>
           </li>
         ))}
       </ul>
+      {readingType && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 [&_a]:min-h-10">
+          <HostedBookSubjectReaderLink subjectId={subject} locale={locale} />
+          <BookShelfLink locale={locale} type={readingType} />
+        </div>
+      )}
     </nav>
   );
 }

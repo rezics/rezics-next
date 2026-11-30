@@ -175,7 +175,7 @@ function useRelationIncarnation(): string {
 }
 
 const actionClass =
-  'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'max-w-full whitespace-normal wrap-anywhere text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function failure(status: number | undefined, locale: string, retrySeconds?: number): string {
   const options = { locale: locale as never };

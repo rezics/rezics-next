@@ -66,6 +66,28 @@ test('available route filters report active conditions while preserving the one 
 // Retained existing regression for the sibling toolbar, which this slice does not change.
 const source = async (path: string) => Bun.file(new URL(path, import.meta.url)).text();
 
+test('the header filter link carries the draft and admitted fields but starts a new result window', () => {
+  const state = reduceHeaderSearchState(initialHeaderSearchState(undefined, 'A book'), { type: 'focus' });
+  const markup = renderToStaticMarkup(
+    createElement(HeaderSearchView, {
+      id: 'filters',
+      state,
+      locale: 'en',
+      region: null,
+      fields: [
+        ['type', 'schema:Book'],
+        ['language', 'ja'],
+        ['language', 'en'],
+        ['cursor', 'retired'],
+      ],
+    }),
+  );
+  expect(markup).toContain(
+    'href="/en/search?q=A+book&amp;type=schema%3ABook&amp;language=ja&amp;language=en#search-filters"',
+  );
+  expect(markup).not.toContain('retired');
+});
+
 test('the shelf toolbar no longer renders a second text search box', async () => {
   const toolbar = await source('../../../packages/ui/src/components/shelf-toolbar.tsx');
   expect(toolbar).not.toContain('<Input');
@@ -88,7 +110,9 @@ test('phone search exposes a named modal container around one ordinary named GET
   );
   const form = markup.match(/<form\b[^>]*>[\s\S]*?<\/form>/)?.[0];
   expect(form).toBeDefined();
-  expect(form).toContain(`role="search" aria-label="${m.search_label()}" method="get" action="/en/search"`);
+  expect(form).toContain(`role="search" aria-label="${m.search_label()}"`);
+  expect(form).toContain('method="get"');
+  expect(form).toContain('action="/en/search"');
   expect(form).not.toContain('role="dialog"');
   expect(form).not.toContain('aria-modal');
   expect(form).toContain('name="type" value="schema:Book"');
@@ -114,7 +138,7 @@ test('desktop search remains one named search form at rest and while expanded wi
   }
 });
 
-test('expanded composer uses the panel top rounding and outlines the actual input', () => {
+test('desktop expansion keeps a reserved entrance and confines keyboard focus to the query row', () => {
   const markup = renderToStaticMarkup(
     createElement(HeaderSearchView, {
       id: 'desktop',
@@ -123,12 +147,11 @@ test('expanded composer uses the panel top rounding and outlines the actual inpu
       region: null,
     }),
   );
-  const composer = markup.match(/<div data-search-composer="true" class="([^"]*)"/u)?.[1];
-  expect(composer).toContain('rounded-t-3xl');
-  expect(composer).not.toContain('rounded-full');
+  expect(markup).toContain('relative min-h-11');
+  expect(markup.match(/<form\b[^>]*>/u)?.[0]).not.toContain('focus-visible');
+  expect(markup).toContain('has-[input:focus-visible]:outline-2');
   const input = markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/u)?.[0];
-  expect(input).toContain('focus-visible:outline-solid');
-  expect(input).toContain('focus-visible:outline-foreground');
+  expect(input).toContain('focus-visible:ring-0');
 });
 
 function renderConnected(node: ReactNode) {
@@ -142,7 +165,7 @@ test('separate HeaderSearch instances keep their shortcut help and form referenc
     createElement(
       'div',
       null,
-      createElement(HeaderSearch, { locale: 'en', keyboardShortcut: true }),
+      createElement(HeaderSearch, { locale: 'en', keyboardShortcut: true, editEntry: true }),
       createElement(HeaderSearch, {
         locale: 'en',
         keyboardShortcut: true,
@@ -153,6 +176,7 @@ test('separate HeaderSearch instances keep their shortcut help and form referenc
   const ids = [...markup.matchAll(/\bid="([^"]+)"/gu)].map(([, id]) => id!);
   expect(ids.length).toBeGreaterThan(0);
   expect(new Set(ids).size).toBe(ids.length);
+  expect(ids.filter((id) => id === 'header-search-entry')).toHaveLength(1);
 
   const references = [...markup.matchAll(/\baria-(?:controls|describedby|activedescendant)="([^"]+)"/gu)]
     .flatMap(([, value]) => value!.split(/\s+/u))

@@ -27,7 +27,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ExactRevisionView } = await import('../src/threads/exact-revision-view');
 const { RevisionEntry } = await import('../src/threads/post-history');
 const { ThreadReading } = await import('../src/threads/thread-reading');
-const { ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+const { ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
 
 const sourceId = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
 const questionId = `${sourceId}-question-${'citation-'.repeat(8)}`;

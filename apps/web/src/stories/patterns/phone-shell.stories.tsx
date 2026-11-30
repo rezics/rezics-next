@@ -290,10 +290,11 @@ async function globalNavigation(context: { canvasElement: HTMLElement }) {
 export const PersonalNavigation: Story = {
   play: async (context) => {
     const navigation = await globalNavigation(context);
-    await expect(await navigation.findByRole('link', { name: m.nav_library() })).toHaveAttribute(
+    await expect(await navigation.findByRole('link', { name: m.nav_books() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/library`,
+      `/${getLocale()}/books`,
     );
+    await expect(navigation.queryByRole('link', { name: m.nav_library(), exact: true })).toBeNull();
     if (phone()) await userEvent.keyboard('{Escape}');
     const header = within(within(context.canvasElement).getByRole('banner'));
     await expect(header.getByRole('link', { name: m.settings_notifications_heading() })).toHaveAttribute(
@@ -306,11 +307,10 @@ export const PersonalUnavailable: Story = {
   parameters: { admitted: [] },
   play: async (context) => {
     const navigation = await globalNavigation(context);
-    const library = await navigation.findByRole('link', {
-      name: `${m.nav_library()}: ${m.library_subject_unavailable()}`,
-    });
-    await expect(library).toHaveAttribute('aria-disabled', 'true');
-    await expect(library).not.toHaveAttribute('href');
+    await expect(await navigation.findByRole('link', { name: m.nav_books() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/books`,
+    );
     if (phone()) await userEvent.keyboard('{Escape}');
     const header = within(within(context.canvasElement).getByRole('banner'));
     await expect(header.getByRole('link', { name: m.settings_notifications_heading() })).toHaveAttribute(

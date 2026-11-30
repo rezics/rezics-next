@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 export { EVENT_TYPES } from './catalogue.ts';
 export declare const BATCH_ENVELOPES = 64;
 export type CloudEvent = {
@@ -62,6 +62,8 @@ export type ProjectionProgress = {
     blocked?: ReturnType<typeof logPoint>;
     reason?: StopReason;
 };
+/** Certify a finite, contiguous suffix on the caller's current snapshot without changing its checkpoint. */
+export declare function readUnaffectingProjectionSuffix(client: PoolClient, partition: number, epoch: number, after: bigint, through: bigint, noEffects: (envelopes: readonly Envelope[]) => boolean): Promise<boolean>;
 /**
  * Reads and applies one short transactional batch. `apply` runs inside the open transaction, whose
  * session becomes idle in a transaction after five seconds, so effects should only record or enqueue work.
@@ -81,4 +83,6 @@ export declare function projectBatch(pool: Pool, options: {
     observe?: (progress: ProjectionProgress) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
+    /** Opt into read-only scheduled classification, including while another consumer holds the checkpoint. */
+    classifyBeforeLock?: true;
 }): Promise<BatchResult>;

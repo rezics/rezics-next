@@ -1,5 +1,5 @@
 -- With no actor, principal, assignment or membership keys the grant and denial probes have no operands.
--- Keep the ordinary decision projection, including NULL for branches absent from this request.
+-- All selected UUIDs share this projection and database observation. Return the native target set once.
 WITH input AS MATERIALIZED (
  SELECT :resource_ids::uuid[] AS ids, :include_global::boolean AS include_global,
    COALESCE(:include_public::nullable(boolean), false) AS include_public,
@@ -9,7 +9,7 @@ WITH input AS MATERIALIZED (
  SELECT COALESCE(NULLIF(:at::nullable(text), '')::timestamptz, transaction_timestamp()) AS at,
         clock_timestamp() AS observed_at
 )
-SELECT id::text AS "resourceId",
+SELECT ARRAY(SELECT DISTINCT id::text FROM unnest(i.ids) id) AS "resourceIds",
        CASE WHEN NOT i.policy_core THEN t.observed_at < i.deadline AND i.floor END AS allowed,
        false AS "governanceReach",
        CASE WHEN NOT i.policy_core THEN false END AS explicit,
@@ -52,4 +52,4 @@ SELECT id::text AS "resourceId",
        NULL::boolean AS "explicitGlobalPrincipalOwnAccountGrant",
        NULL::boolean AS "explicitGlobalPrincipalAuthenticatedBenefitGrant",
        t.at::text AS at, t.observed_at < i.deadline AS live
-FROM input i CROSS JOIN authority t CROSS JOIN LATERAL (SELECT DISTINCT id FROM unnest(i.ids) id) target;
+FROM input i CROSS JOIN authority t LIMIT 1;

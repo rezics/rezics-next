@@ -1,9 +1,11 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { PublicAccountState } from '../accounts/public-profile/view';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
-import { agentPageHead, agentPagePaths } from '../features/pages/agent-page';
+import { agentPagePaths } from '../features/pages/agent-page';
 import { canonicalRedirect, keepSearch } from '../subject/subject-href';
 import { agentPath } from '../features/pages/agent';
 import { agentPageQuery } from '../features/pages/agent-queries';
@@ -54,9 +56,9 @@ export const Route = createFileRoute('/@{$handle}')({
       paths: agentPagePaths(canonicalHandle),
     };
   },
-  head: ({ loaderData }) =>
+  head: async ({ loaderData }) =>
     loaderData?.kind === 'page'
-      ? agentPageHead(
+      ? (await import('../features/pages/agent-page')).agentPageHead(
           { ...loaderData.overview, account: loaderData.page.account! },
           getLocale(),
           publicOrigin(),

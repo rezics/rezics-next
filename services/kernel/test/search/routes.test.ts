@@ -5,6 +5,8 @@ import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { createApp } from '../../src/http/app.ts';
 import { searchRoutes } from '../../src/search/http/routes.ts';
+import { createCatalogueResponseAdapter } from '../../src/search/http/catalogue.ts';
+import { deriveAccess } from '../../src/access/derived-access.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { ProblemError } from '../../src/http/problem.ts';
@@ -186,6 +188,32 @@ const both = [
   ['POST', '/v1/subjects:search', { text: 'a' }],
   ['GET', '/v1/subjects:suggest?q=a', undefined],
 ] as const;
+
+test('catalogue summary checks preserve a derived reader’s per-resource decision', async () => {
+  const inherited: Access = {
+    ...access,
+    async prepareReadDecisions() {
+      throw new Error('Expected the mounted reader to decide');
+    },
+  };
+  const mounted = deriveAccess(inherited, {
+    async authorize(_client, actor, action, resource) {
+      return actor === reader && action === 'subject:read' && resource.id === result.id;
+    },
+  });
+  const other = Bun.randomUUIDv7();
+  const catalogue = createCatalogueResponseAdapter({ pool, routeKey });
+  const decisions = await catalogue.readAllowedSubjects(
+    [other, result.id],
+    Date.now() + 10_000,
+    async (resource) => (client) => mounted.authorize(client, reader, 'subject:read', resource),
+    { access: mounted, actor: reader },
+  );
+  expect([...decisions]).toEqual([
+    [other, false],
+    [result.id, true],
+  ]);
+});
 
 test('search and suggest pass the caller, the body and the query to the service, authorizing once on the Global Context', async () => {
   calls.length = 0;

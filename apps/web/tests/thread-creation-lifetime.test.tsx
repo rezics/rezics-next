@@ -75,7 +75,7 @@ async function mountPage(initial: PageConfig) {
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { sessionQuery } = await import('../src/session/query');
   const { observeThreadCreationReader, threadCreationPreset } = await import('../src/threads/thread-creation-lifetime');
-  const { NewThreadComposition } = await import('../src/routes/boards/$id_.new');
+  const { NewThreadComposition } = await import('../src/threads/new-thread-composition');
   const actions = await import('../src/threads/actions');
   const voteRead = await import('../src/threads/review-vote-read');
   const { m } = await import('../src/paraglide/messages.js');

@@ -396,7 +396,7 @@ function costs() {
       register(membership.sql, fixed(32, 5, 1024));
       // PostgreSQL folds the dependency-bound empty inverse to one Result and visits no ACL rows.
       register(emptyCandidates.sql, fixed(1, 0, 0));
-      // Anonymous decisions scan only the supplied UUIDs and return one fixed-width decision per distinct target.
+      // Anonymous decisions return the native target UUID set and one shared policy observation.
       register(anonymousPermissions.sql, (values) => {
         const ids = values[anonymousPermissions.params.indexOf('resource_ids')];
         const targets = Array.isArray(ids)

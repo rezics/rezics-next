@@ -1,3 +1,4 @@
+import { mediumUtcDate, mediumUtcDateTime, preciseNumber } from '@rezics/ui/utils';
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
 import { LanguageTag, SpoilerGate } from '../pages/values';
 import { accountHref, subjectHref } from '../../subject/subject-href';
@@ -17,21 +18,38 @@ export function feedCardTime(value: string | null | undefined, locale: string): 
   return {
     value,
     text:
-      new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(instant) +
+      mediumUtcDateTime(locale).format(instant) +
       ' UTC',
   };
 }
 
-function FeedCardTime({ value, locale, label }: { value: string | null | undefined; locale: string; label: string }) {
-  const time = feedCardTime(value, locale);
+function FeedCardTimes({
+  occurredAt,
+  createdAt,
+  locale,
+}: {
+  occurredAt: string | null;
+  createdAt?: string | null | undefined;
+  locale: string;
+}) {
+  const options = { locale: locale as Locale };
+  const facts = [
+    { time: feedCardTime(occurredAt, locale), label: m.home_card_occurrence({}, options) },
+    { time: feedCardTime(createdAt, locale), label: m.home_card_created({}, options) },
+  ].flatMap(({ time, label }) => (time ? [{ ...time, label }] : []));
+  if (!facts.length) return null;
+  const date = mediumUtcDate(locale);
   return (
-    <span className="inline-flex min-w-0 flex-wrap gap-x-1" data-feed-card-time={label}>
-      <span>{label}</span>
-      {time ? (
-        <time dateTime={time.value}>{time.text}</time>
-      ) : (
-        <span>{m.home_card_time_unknown({}, { locale: locale as Locale })}</span>
-      )}
+    <span title={facts.map(({ label, text }) => `${label} ${text}`).join(' · ')}>
+      {facts.map(({ label, value, text }, index) => (
+        <span key={label} data-feed-card-time={label} className={index ? 'sr-only' : undefined}>
+          <span className="sr-only">{label} </span>
+          <time dateTime={value}>
+            <span className="sr-only">{text}</span>
+            {index === 0 && <span aria-hidden>{date.format(new Date(value))}</span>}
+          </time>
+        </span>
+      ))}
     </span>
   );
 }
@@ -50,7 +68,7 @@ function FeedCardAuthor({ item, locale }: { item: FeedItem; locale: string }) {
   const identity = (
     <span className="inline-flex min-w-0 max-w-full items-center gap-2 [overflow-wrap:anywhere]">
       {authorAvatar ? (
-        <span className="block w-8 shrink-0 overflow-hidden rounded-full">
+        <span className="block w-5 shrink-0 overflow-hidden rounded-full">
           <Cover
             subject={{ id: item.id, title: name, types: [] }}
             cover={{ ...authorAvatar, variants: [...authorAvatar.variants] }}
@@ -156,7 +174,7 @@ export function PublicReviewDetails({ context: supplied, locale }: { context: un
           ? m.post_history_score_failed({}, options)
           : undefined;
   if (!subjectId && !question && !status) return null;
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 });
+  const number = preciseNumber(locale);
   return (
     <section className="min-w-0 space-y-1" data-feed-review-context>
       {subjectId ? (
@@ -388,8 +406,22 @@ export function FeedCardImageCredit({
 
 export function FeedCardAttribution({ item, kind, locale }: { item: FeedItem; kind: FeedCardKind; locale: string }) {
   const summary = item.summary;
-  const options = { locale: locale as Locale };
   const content = kind === 'discussion' || kind === 'reply' || kind === 'review';
+  return (
+    <div className="contents" data-feed-card-attribution>
+      {content ? <FeedCardAuthor item={item} locale={locale} /> : null}
+      {kind === 'account' ? <FeedCardAccount item={item} locale={locale} /> : null}
+      <FeedCardTimes
+        occurredAt={item.occurredAt}
+        createdAt={'createdAt' in summary ? summary.createdAt : undefined}
+        locale={locale}
+      />
+    </div>
+  );
+}
+
+export function FeedCardCredits({ item, locale }: { item: FeedItem; locale: string }) {
+  const summary = item.summary;
   const cover =
     'cover' in summary
       ? summary.cover
@@ -401,17 +433,9 @@ export function FeedCardAttribution({ item, kind, locale }: { item: FeedItem; ki
   const authorCover =
     'author' in summary && summary.author && 'avatar' in summary.author ? summary.author.avatar : undefined;
   return (
-    <div className="flex min-w-0 w-full flex-col gap-1" data-feed-card-attribution>
-      {content ? <FeedCardAuthor item={item} locale={locale} /> : null}
-      {kind === 'account' ? <FeedCardAccount item={item} locale={locale} /> : null}
-      <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <FeedCardTime value={item.occurredAt} locale={locale} label={m.home_card_occurrence({}, options)} />
-        {'createdAt' in summary ? (
-          <FeedCardTime value={summary.createdAt} locale={locale} label={m.home_card_created({}, options)} />
-        ) : null}
-      </div>
+    <>
       <FeedCardImageCredit cover={cover} locale={locale} />
       <FeedCardImageCredit cover={authorCover} locale={locale} />
-    </div>
+    </>
   );
 }

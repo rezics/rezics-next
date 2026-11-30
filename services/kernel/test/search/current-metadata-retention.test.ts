@@ -1,9 +1,11 @@
-import { expect, test } from 'bun:test';
-import type { Pool } from 'pg';
+import { afterAll, expect, test } from 'bun:test';
+import type { QueryConfig } from 'pg';
+import { createPool } from '../../src/database/pool.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
-import { subjectAlias, subjectIndexName, SUBJECT_SORT_FORMAT } from '../../src/search/indices.ts';
+import { subjectAlias, subjectIndexDefinition, subjectIndexName } from '../../src/search/indices.ts';
 import { compileKinds, CURRENT_METADATA_RETENTION, kindDigest } from '../../src/search/query.ts';
 import { createSearchService } from '../../src/search/service.ts';
+import { resolveIdentityAdapterRuntime } from '../../src/semantic/identity-adapter-runtime.ts';
 import { subjectConsumer } from '../../src/search/runner.ts';
 import freshness from '../../src/search/freshness.sql';
 import { createFakeSource } from './support/fake-source.ts';
@@ -43,7 +45,7 @@ test('successive catalogue digests cannot grow the kind snapshot cache without b
   });
   const retained = later[later.length - 1]!;
   expect(compileKinds(catalogue(CURRENT_METADATA_RETENTION), retained.digest)).toBe(retained);
-  expect(compileKinds(first, digest)).not.toBe(pinned);
+  expect(compileKinds({ ...first, types }, digest)).not.toBe(pinned);
   expect(enumerations).toBe(2);
   expect(pinned.page(undefined, ['en']).values).toHaveLength(8);
   expect(pinned.page(undefined, ['en']).values[0]).toMatchObject({
@@ -67,26 +69,48 @@ function heldFreshness(prefix: string) {
   const consumerOf = (generation: number) => subjectConsumer(prefix, generation);
   const started = new Map<string, { count: number; waiters: ((count: number) => void)[] }>();
   const held = new Map<string, { open: () => void }[]>();
-  const pool = {
-    async query(_text: string, values?: unknown[]) {
-      const consumer = values?.[freshness.params.indexOf('consumer')];
-      if (typeof consumer !== 'string') throw new Error('unexpected query');
-      const state = started.get(consumer) ?? { count: 0, waiters: [] };
-      state.count++;
-      started.set(consumer, state);
-      for (const waiter of state.waiters) waiter(state.count);
-      let open!: () => void;
-      const wait = new Promise<void>((resolve) => {
-        open = resolve;
-      });
-      const queue = held.get(consumer) ?? [];
-      queue.push({ open });
-      held.set(consumer, queue);
-      await wait;
-      const generation = Number(/g(\d+)$/.exec(consumer)?.[1]);
-      return { rows: [{ now: new Date(Date.UTC(2026, 0, 1, 0, 0, generation)), behind: 0, oldest: null }] };
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
+  const native = createPool(databaseUrl);
+  afterAll(() => native.end());
+  const pool = new Proxy(native, {
+    get(target, key) {
+      if (key !== 'connect') return Reflect.get(target, key, target);
+      return async () => {
+        const raw = await target.connect();
+        return new Proxy(raw, {
+          get(client, property) {
+            if (property !== 'query') return Reflect.get(client, property, client);
+            return async (input: QueryConfig | string, positional?: unknown[]) => {
+              const result = await Reflect.apply(client.query, client, [input, positional]);
+              const text = typeof input === 'string' ? input : input.text;
+              if (text !== freshness['~standard'].query.text) return result;
+              const consumer = (typeof input === 'string' ? positional : input.values)?.[0];
+              if (typeof consumer !== 'string') throw new TypeError('Expected a named generation');
+              const state = started.get(consumer) ?? { count: 0, waiters: [] };
+              state.count++;
+              started.set(consumer, state);
+              for (const waiter of state.waiters) waiter(state.count);
+              let open!: () => void;
+              const wait = new Promise<void>((resolve) => {
+                open = resolve;
+              });
+              const queue = held.get(consumer) ?? [];
+              queue.push({ open });
+              held.set(consumer, queue);
+              await wait;
+              const generation = Number(/g(\d+)$/.exec(consumer)?.[1]);
+              result.rows[0].now = new Date(Date.UTC(2026, 0, 1, 0, 0, generation));
+              result.rows[0].behind = 0;
+              result.rows[0].oldest = null;
+              result.rows[0].empty_cut = null;
+              return result;
+            };
+          },
+        });
+      };
     },
-  } as unknown as Pool;
+  });
   return {
     pool,
     count(generation: number) {
@@ -124,9 +148,10 @@ function catalogueEngine(prefix: string) {
           return { status: 200, body: { acknowledged: true } };
         }
         const stored = scripts.get(path);
+        if (!stored) return { status: 404, body: { _id: path.slice('/_scripts/'.length), found: false } };
         return {
           status: 200,
-          body: { _id: path.slice('/_scripts/'.length), found: true, script: stored?.script },
+          body: { _id: path.slice('/_scripts/'.length), found: true, script: stored.script },
         };
       }
       if (path.startsWith('/_resolve/index/')) {
@@ -146,7 +171,7 @@ function catalogueEngine(prefix: string) {
           status: 200,
           body: {
             [index]: {
-              mappings: { properties: { type: { type: 'keyword' } }, _meta: { name_sort_format: SUBJECT_SORT_FORMAT } },
+              mappings: subjectIndexDefinition().mappings,
             },
           },
         };
@@ -185,6 +210,7 @@ function catalogueEngine(prefix: string) {
 }
 
 test('successive physical generations cannot grow retained freshness readers without bound', async () => {
+  resolveIdentityAdapterRuntime();
   const prefix = 'retn-';
   const freshnessPool = heldFreshness(prefix);
   const engine = catalogueEngine(prefix);

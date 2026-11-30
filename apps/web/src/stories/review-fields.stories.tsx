@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { ratingsFixtures, selectRatingsFixture } from '../kernel/fake/ratings';
 import boardRecording from '../kernel/recorded/board.json';
 import searchRecording from '../kernel/recorded/search.json';
 import subjectRecording from '../kernel/recorded/subject.json';
@@ -20,9 +21,15 @@ import { Button } from '@rezics/ui/shadcn/button';
 
 // Illustrative only: existing Storybook session/request and recorded vote fixtures, never native proof.
 // All plays, physical target/focus checks and 390/1280 locale/theme observations are authored UNRUN.
+const exampleFixture = 'subject-ratings-realms';
+const expectedScore = `${ratingsFixtures[exampleFixture].vote!.units / 2} / 10`;
 const meta = {
   title: 'Subjects/Community/Review Fields',
   id: 'patterns-review-fields',
+  beforeEach: ({ parameters }) => {
+    selectRatingsFixture(parameters.emptyVote ? 'subject-ratings-empty' : exampleFixture);
+    return () => selectRatingsFixture();
+  },
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -153,7 +160,7 @@ export const IndependentForms: Story = {
       await expect(checkboxes[index]!).toHaveAttribute('aria-labelledby', label.id);
       await userEvent.click(label.lastElementChild!);
       await expect(checkboxes[index]!).toBeChecked();
-      await expect(canvas.getByLabelText(`Illustrative citation ${index + 1}`)).toHaveTextContent('8 / 10');
+      await expect(canvas.getByLabelText(`Illustrative citation ${index + 1}`)).toHaveTextContent(expectedScore);
       if (index === 0) await expect(checkboxes[1]!).not.toBeChecked();
     }
     await expect(canvas.getAllByRole('combobox', { name: m.thread_review_subject() })).toHaveLength(2);
@@ -170,12 +177,16 @@ export const KeyboardAndDisabled: Story = {
     await userEvent.keyboard('[Space]');
     await expect(checkboxes[0]!).toBeChecked();
     await expect(checkboxes[1]!).not.toBeChecked();
+    await userEvent.keyboard('[Space]');
+    await expect(checkboxes[0]!).not.toBeChecked();
+    await userEvent.keyboard('[Space]');
+    await expect(checkboxes[0]!).toBeChecked();
     await userEvent.click(canvas.getByRole('button', { name: 'Lock illustrative fields' }));
     for (const control of checkboxes) await expect(control).toHaveAttribute('aria-disabled', 'true');
     for (const control of canvas.getAllByRole('combobox')) await expect(control).toBeDisabled();
     await userEvent.click(canvas.getAllByRole('form')[1]!.querySelector('label')!.lastElementChild!);
     await expect(checkboxes[1]!).not.toBeChecked();
-    await expect(canvas.getByLabelText('Illustrative citation 1')).toHaveTextContent('8 / 10');
+    await expect(canvas.getByLabelText('Illustrative citation 1')).toHaveTextContent(expectedScore);
   },
 };
 
@@ -184,7 +195,7 @@ export const LongTextRtl: Story = {
   play: async ({ canvasElement }) => {
     const { checkboxes } = await controls(canvasElement);
     for (const control of checkboxes) {
-      const label = control.closest('label')!;
+      const label = canvasElement.ownerDocument.getElementById(control.getAttribute('aria-labelledby')!)!;
       await expect(label.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       const help = canvasElement.ownerDocument.getElementById(control.getAttribute('aria-describedby')!)!;
       await expect(help).toHaveTextContent(m.thread_review_details_citation_help());
@@ -198,11 +209,13 @@ export const LongTextRtl: Story = {
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
     checkboxes[0]!.focus();
     await expect(checkboxes[0]!).toHaveFocus();
-    await expect(getComputedStyle(checkboxes[0]!.closest('label')!).outlineStyle).not.toBe('none');
+    const focusStyle = getComputedStyle(checkboxes[0]!);
+    await expect(focusStyle.boxShadow !== 'none' || focusStyle.outlineStyle !== 'none').toBe(true);
   },
 };
 
 export const NoCurrentVote: Story = {
+  parameters: { emptyVote: true },
   render: () => <Examples noVote />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -1,15 +1,5 @@
-type Visitor = 'Signed In' | 'Signed Out';
-type StoryContext = { visitor: Visitor; url: string; accountId?: string | undefined };
-
-type StoryGlobals = typeof globalThis & { __rezicsStoryContext?: StoryContext };
-
-export function setStoryRequestContext(context: StoryContext): void {
-  (globalThis as StoryGlobals).__rezicsStoryContext = context;
-}
-
-export function storyAccountId(): string {
-  return (globalThis as StoryGlobals).__rezicsStoryContext?.accountId ?? 'story-viewer';
-}
+import { storyRequestContext } from '../src/kernel/fake/identities';
+export { setStoryRequestContext, storyAccountId } from '../src/kernel/fake/identities';
 
 // A browser drops Cookie when constructing a Request. Only local server-function requests
 // carry this metadata. Explicitly built network requests still use the native constructor.
@@ -55,7 +45,7 @@ function withStoryHeaders(request: Request, headers: Headers, cookie: string | n
 
 export function requestForStory(input?: RequestInfo | URL, init?: RequestInit): Request {
   supportServerRequestCopies();
-  const storyContext = (globalThis as StoryGlobals).__rezicsStoryContext;
+  const storyContext = storyRequestContext();
   const page = new URL(storyContext?.url ?? window.location.href, window.location.origin);
   const target = input instanceof Request ? input : new URL(input === undefined ? page.href : String(input), page);
   const credentials = init?.credentials ?? (input instanceof Request ? input.credentials : undefined);
@@ -92,7 +82,7 @@ export function createServerFn() {
           result = handler((input ?? {}) as never);
         }
         return Promise.resolve(result).then((value) => {
-          const context = (globalThis as StoryGlobals).__rezicsStoryContext;
+          const context = storyRequestContext();
           // Label read envelopes carry CSRF too; preserve their page-state discriminant.
           if (
             value &&

@@ -1,9 +1,12 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createHomeFeedWindow, type FeedInput, type HomeFeedResult } from '../src/features/pages/home-feed-read';
 import { homeFeedDestination } from '../src/features/pages/home-feed-destination';
 import { homeFeedItemPresentation } from '../src/features/feed/home-feed-item';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
+
+mock.module('cloudflare:workers', () => ({ env: {} }));
+const { HomeFeedActions } = await import('../src/features/feed/action-bar');
 
 function card(activity: unknown) {
   const item = homeFeedStoryPage('en', true, 'mixed').feedItems.find((candidate) => candidate.key.owner === 'content')!;
@@ -12,7 +15,9 @@ function card(activity: unknown) {
   const presentation = homeFeedItemPresentation(item, 'en');
   const metadata = renderToStaticMarkup(<>{presentation.metadata}</>);
   const start = metadata.search(/<(?:p|div) data-slot="conversation-activity"/);
-  return { html: start < 0 ? '' : metadata.slice(start), href: homeFeedDestination(item, 'en') };
+  const footer = renderToStaticMarkup(<HomeFeedActions item={item} signedIn={false} locale="en" />);
+  const reply = footer.match(/aria-label="(Reply[^"]*)" data-slot="feed-reply-action"/)?.[1];
+  return { html: start < 0 ? '' : metadata.slice(start), reply, href: homeFeedDestination(item, 'en') };
 }
 
 test('Home keeps absent activity distinct from withheld after a current card', () => {
@@ -22,7 +27,7 @@ test('Home keeps absent activity distinct from withheld after a current card', (
     count: { kind: 'exact', value: 7 },
     lastActivityAt: '2026-11-04T00:00:00.000Z',
   });
-  expect(current.html).toContain('Replies: 7');
+  expect(current.reply).toBe('Reply 7');
   const absent = card(undefined);
   expect(absent.html).not.toContain('data-slot="conversation-activity"');
   expect(absent.href).toEqual(current.href);
@@ -34,7 +39,7 @@ test('Home keeps absent activity distinct from withheld after a current card', (
 
 test('Home distinguishes exact zero, lower-bound activity and withheld retry without losing its conversation target', () => {
   const zero = card({ state: 'current', cohort: 'public', count: { kind: 'exact', value: 0 }, lastActivityAt: null });
-  expect(zero.html).toContain('Replies: 0');
+  expect(zero.reply).toBe('Reply 0');
   expect(zero.html).not.toContain('<time');
   expect(zero.href).toContain('/threads/');
 
@@ -44,8 +49,7 @@ test('Home distinguishes exact zero, lower-bound activity and withheld retry wit
     count: { kind: 'lower-bound', value: 10_000 },
     lastActivityAt: '2026-11-04T00:00:00.000Z',
   });
-  expect(lowerBound.html).toContain('Replies: 10,000+');
-  expect(lowerBound.html).toContain('aria-label="At least 10,000 replies"');
+  expect(lowerBound.reply).toBe('Reply 10,000+');
   expect(lowerBound.html).toContain('<time dateTime="2026-11-04T00:00:00.000Z"');
 
   const withheld = card({ state: 'withheld' });

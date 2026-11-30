@@ -1,3 +1,5 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { contextSubjectAddress } from '../../features/pages/context-subject';
 import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
@@ -33,7 +35,6 @@ import {
 } from '../../features/pages/subject-queries';
 import { m } from '../../paraglide/messages.js';
 import { validateViewCursor, validatePageRealm, validatePageNode } from '../../features/pages/view-cursor';
-import { subjectHead } from '../../features/pages/subject-head';
 import { pageHeadContext } from '../../shell/head-context';
 import { subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
@@ -274,9 +275,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relations')({
       via: deps.via,
     };
   },
-  head: ({ loaderData, match }) =>
+  head: async ({ loaderData, match }) =>
     loaderData
-      ? subjectHead(loaderData.page, {
+      ? (await import('../../features/pages/subject-head')).subjectHead(loaderData.page, {
           ...pageHeadContext(match.pathname),
           paths: loaderData.paths,
           ...(loaderData.type.label ? { typeLabel: loaderData.type.label } : {}),

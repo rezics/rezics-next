@@ -1,4 +1,5 @@
 import { startDevServer } from './support/dev-server.ts';
+import { discoveryCataloguePath } from '../src/search/search-params';
 import { waitForPersonalRead } from './session-token';
 import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
@@ -194,13 +195,13 @@ afterAll(async () => {
 type Destination = { name: string; href: string };
 type FoundLink = Destination & { current: string | null; icon: boolean };
 
-function shellDestinations(own: Messages, locale: string, signed: boolean): Destination[] {
+function shellDestinations(own: Messages, locale: string): Destination[] {
   const entry = (key: string, path: string) => ({ name: own[key]!, href: `/${locale}${path}` });
   return [
     entry('nav_home', ''),
-    entry('books_catalogue_title', '/books'),
-    entry('nav_search', '/search'),
-    ...(signed ? [entry('nav_library', '/library')] : []),
+    entry('nav_books', '/books'),
+    entry('nav_screen_catalogue', discoveryCataloguePath(['schema:Movie', 'schema:TVSeries'])),
+    entry('nav_game_catalogue', discoveryCataloguePath(['schema:VideoGame'])),
   ];
 }
 
@@ -208,16 +209,19 @@ async function navigationLinks(page: Page, name: string, expected: Destination[]
   const navigation = page.getByRole('navigation', { name, exact: true });
   await navigation.waitFor();
   const destinations = isPhone(page) ? navigation : navigation.locator('[data-sidebar="menu"]');
-  // Library becomes an anchor once the signed-in viewer's exposure read admits it.
   for (const { name } of expected) await destinations.getByRole('link', { name, exact: true }).waitFor();
-  expect(await destinations.getByRole('link').count()).toBe(expected.length);
-  return destinations.locator('a').evaluateAll((anchors) =>
-    anchors.map((anchor) => ({
-      name: (anchor.textContent ?? '').replace(/\s+/g, ' ').trim(),
-      href: new URL(anchor.getAttribute('href') ?? '', location.origin).pathname,
-      current: anchor.getAttribute('aria-current'),
-      icon: anchor.querySelector('svg') !== null,
-    })),
+  expect(await navigation.locator('a[href="/en/search"], a[href="/ja/search"]').count()).toBe(0);
+  return destinations.locator('a').evaluateAll(
+    (anchors, names) =>
+      anchors
+        .filter((anchor) => names.includes((anchor.textContent ?? '').trim()))
+        .map((anchor) => ({
+          name: (anchor.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          href: anchor.getAttribute('href') ?? '',
+          current: anchor.getAttribute('aria-current'),
+          icon: anchor.querySelector('svg') !== null,
+        })),
+    expected.map((entry) => entry.name),
   );
 }
 
@@ -314,12 +318,12 @@ test.serial(
     for (const locale of ['en', 'ja'] as const) {
       const own = await messages(locale);
       const home = { name: own.nav_home!, href: `/${locale}` };
-      const books = { name: own.books_catalogue_title!, href: `/${locale}/books` };
-      const search = { name: own.nav_search!, href: `/${locale}/search` };
-      const library = { name: own.nav_library!, href: `/${locale}/library` };
+      const books = { name: own.nav_books!, href: `/${locale}/books` };
+      const search = { name: null, href: `/${locale}/search` };
+      const library = { name: null, href: `/${locale}/library` };
       for (const viewport of [desktop, phone])
         for (const signed of [false, true]) {
-          const expected = shellDestinations(own, locale, signed);
+          const expected = shellDestinations(own, locale);
           const where = `${locale} ${viewport.width}px ${signed ? 'signed in' : 'signed out'}`;
           const page = await open(`/${locale}`, {
             viewport,
@@ -366,7 +370,7 @@ test.serial(
       await expectDestinations(
         collapsed,
         own.shell_navigation!,
-        shellDestinations(own, locale, true),
+        shellDestinations(own, locale),
         home.name,
         `${locale} collapsed`,
       );
@@ -374,7 +378,7 @@ test.serial(
       await expectDestinations(
         collapsed,
         own.shell_navigation!,
-        shellDestinations(own, locale, true),
+        shellDestinations(own, locale),
         library.name,
         `${locale} collapsed library`,
       );
@@ -391,7 +395,7 @@ test.serial(
     for (const locale of ['en', 'ja'] as const) {
       const own = await messages(locale);
       for (const signed of [false, true]) {
-        const expected = shellDestinations(own, locale, signed);
+        const expected = shellDestinations(own, locale);
         const storageState = signed ? session : undefined;
         const where = `${locale} ${signed ? 'signed in' : 'signed out'}`;
         const wide = await open(`/${locale}/no-such-page`, storageState ? { storageState } : {});
@@ -463,18 +467,18 @@ test.serial(
 );
 
 test.serial(
-  'signed-in desktop navigation retains Library in the rail and Inbox in the header',
+  'signed-in desktop navigation keeps Books in the rail and Inbox in the header',
   async () => {
     const session = await signedInState();
     for (const locale of ['en', 'ja'] as const) {
       const own = await messages(locale);
       const page = await open(`/${locale}`, { storageState: session });
       const navigation = page.getByRole('navigation', { name: own.shell_navigation!, exact: true });
-      const library = navigation.getByRole('link', { name: own.nav_library!, exact: true });
+      const books = navigation.getByRole('link', { name: own.nav_books!, exact: true });
       // The unread badge can add a status to the notification link's accessible name.
       const inbox = page.getByRole('banner').getByRole('link', { name: own.settings_notifications_heading! });
       for (const [link, href] of [
-        [library, `/${locale}/library`],
+        [books, `/${locale}/books`],
         [inbox, `/${locale}/inbox`],
       ] as const) {
         await link.waitFor();
@@ -482,8 +486,8 @@ test.serial(
         expect(await link.getAttribute('aria-current')).toBeNull();
       }
       for (const [path, current, other] of [
-        ['/library/collections', library, inbox],
-        ['/inbox', inbox, library],
+        ['/books', books, inbox],
+        ['/inbox', inbox, books],
       ] as const) {
         await visit(page, `/${locale}${path}`);
         await current.waitFor();
@@ -493,7 +497,7 @@ test.serial(
       }
       await page.getByRole('button', { name: own.shell_collapse_navigation!, exact: true }).click();
       await page.getByRole('button', { name: own.shell_expand_navigation!, exact: true }).waitFor();
-      expect(await library.isVisible()).toBe(true);
+      expect(await books.isVisible()).toBe(true);
       expect(await inbox.isVisible()).toBe(true);
       await page.context().close();
     }

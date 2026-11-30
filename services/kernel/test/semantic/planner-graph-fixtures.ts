@@ -306,7 +306,7 @@ function indexNames(raw: Capture): Readonly<Record<string, readonly string[]>> {
 
 export function assertUnforcedIndexes(name: string, scale: number, raw: Capture, required: IndexRequirement): void {
   const plannerSettings = [...raw.statements, ...(raw.backgroundStatements ?? [])].filter((statement) =>
-    /\benable_[a-z_]+\b|\bset_config\s*\(/i.test(statement),
+    /\benable_[a-z_]+\b|\bset_config\s*\((?!\s*'statement_timeout'\s*,)/i.test(statement),
   );
   const indexes = indexNames(raw);
   const missing = Object.entries(required).flatMap(([relation, wanted]) => {

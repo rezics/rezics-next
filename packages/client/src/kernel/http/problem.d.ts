@@ -16,6 +16,8 @@ export declare function logInternalError(options: {
     postgresFailure?: WalkPostgresFailure | undefined;
     event?: 'internal_error' | 'dependency_unavailable';
 }): void;
+/** Admission refusals share a cause. Count each refusal, retaining one sample per second for correlation. */
+export declare function createOverloadReporter(): (requestId: string, method: string, route?: string) => void;
 export declare function logDeadlineExceeded(context: {
     method: string;
     id: string;

@@ -5071,6 +5071,7 @@ export declare function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourc
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

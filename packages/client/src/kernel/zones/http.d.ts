@@ -5083,6 +5083,7 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

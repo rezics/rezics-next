@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
-import { renderToString } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import { slug } from '@rezics/definitions/slug';
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
@@ -9,19 +7,13 @@ import fixtures from '../src/kernel/fixtures.json';
 import type { PageMessages } from '../src/features/pages/data.tsx';
 import { readRelationsPage, RelationsView } from '../src/features/pages/relations-view.tsx';
 import { PlainLink } from '../src/features/pages/shared.tsx';
-import {
-  loadViewPages,
-  SubjectFrame,
-  subjectFrame,
-  SubjectViewPage as SubjectViewPageContent,
-} from '../src/features/pages/subject-frame.tsx';
+import { loadViewPages, SubjectFrame, subjectFrame, SubjectViewPage } from '../src/features/pages/subject-frame.tsx';
 import type { SubjectPageData } from '../src/features/pages/subject.tsx';
 import type { ViewTabLabels } from '../src/features/pages/view-tabs.tsx';
 import { subjectTabs } from '../src/features/pages/views.ts';
 import { defaultReader } from '../src/subject/reader.ts';
-import { withPageVisitHost } from './helpers/subject-render';
-
-const SubjectViewPage = withPageVisitHost(SubjectViewPageContent);
+import { GREGORIAN_CALENDAR } from '../src/subject/time-presentation';
+import { renderSubject } from './helpers/subject-render';
 
 const kokoro = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const sent: string[] = [];
@@ -83,7 +75,11 @@ function withSubject(page: SubjectPageData): SubjectPageData {
   body.subject.statements = {
     'schema:name': [statement('schema:name', { text: 'こころ', language: 'ja' })],
     'schema:datePublished': [
-      statement('schema:datePublished', { time: '+1914-04-20T00:00:00Z', precision: 11, calendarmodel: 'x' }),
+      statement('schema:datePublished', {
+        time: '+1914-04-20T00:00:00Z',
+        precision: 11,
+        calendarmodel: GREGORIAN_CALENDAR,
+      }),
     ],
   };
   body.summary = { id: kokoro, type: 'schema:Book', types: ['schema:Book'], cover: null };
@@ -128,7 +124,7 @@ const linksBody = {
 };
 
 const relationsHtml = (page: SubjectPageData) =>
-  renderToString(
+  renderSubject(
     createElement(RelationsView, {
       locale: 'en',
       subject: kokoro,
@@ -144,25 +140,23 @@ const relationsHtml = (page: SubjectPageData) =>
         spoilerShow: 'Show',
       },
     } as never),
+    overviewHref + '/relations',
   );
 
 async function viewHtml(overview: SubjectPageData, view: Parameters<typeof SubjectFrame>[0]['view']) {
   const result = await client.pages.$read.post({ target: { subject: kokoro, view: view as never } });
   const page = result.data as unknown as SubjectPageData;
-  return renderToString(
-    createElement(
-      QueryClientProvider,
-      { client: new QueryClient() },
-      createElement(SubjectViewPage, {
-        page,
-        locale: 'en',
-        messages,
-        view,
-        frame: frameFor(overview, view),
-        label: labels.names[view],
-        renderJsonLd: false,
-      } as never),
-    ),
+  return renderSubject(
+    createElement(SubjectViewPage, {
+      page,
+      locale: 'en',
+      messages,
+      view,
+      frame: frameFor(overview, view),
+      label: labels.names[view],
+      renderJsonLd: false,
+    } as never),
+    overviewHref + '/' + view,
   );
 }
 
@@ -178,7 +172,7 @@ test('every subject view URL renders the compact subject header: xs cover, title
     .map((tab) => tab.view)
     .filter((view) => view !== 'overview' && view !== 'relations');
   expect(views.length).toBeGreaterThan(0);
-  const pages = [...(await Promise.all(views.map((view) => viewHtml(overview, view)))), relationsHtml(overview)];
+  const pages = [...(await Promise.all(views.map((view) => viewHtml(overview, view)))), await relationsHtml(overview)];
   for (const html of pages) {
     const head = header(html);
     expect(head).not.toBe('');
@@ -186,9 +180,10 @@ test('every subject view URL renders the compact subject header: xs cover, title
     expect(head).toMatch(new RegExp(`<a[^>]*href="${overviewHref}"[^>]*>The Little Prince</a>`));
     expect(head).toMatch(/<[a-z]+[^>]*lang="ja"[^>]*>こころ</);
     expect(head).toContain('Book');
-    expect(head).toContain('April 20, 1914');
-    // No summary, reactions or library controls: those stay on the overview.
-    expect(head).not.toContain('<button');
+    expect(head).toContain('1914-04-20');
+    expect(head).toContain('Gregorian');
+    expect(head).not.toContain('data-slot="subject-library"');
+    expect(head).not.toContain('data-slot="reactions"');
     // The view's own heading follows the frame, and the bare back link is gone.
     expect(html.indexOf('data-slot="subject-header"')).toBeLessThan(html.search(/<h[12][^>]*>/));
     expect(html.match(new RegExp(`<a[^>]*href="${overviewHref}"[^>]*>The Little Prince</a>`, 'g'))).toHaveLength(1);
@@ -200,10 +195,10 @@ test('every subject view URL renders the compact subject header: xs cover, title
 test('every subject view renders the same sticky view tabs as the overview with the current view marked active', async () => {
   const overview = await overviewOf();
   const tabs = subjectTabs(overview);
-  const reference = tabLinks(renderToString(frameFor(overview, 'overview')));
+  const reference = tabLinks(await renderSubject(frameFor(overview, 'overview'), overviewHref));
   expect(reference.length).toBe(tabs.length);
   for (const { view } of tabs.filter((tab) => tab.view !== 'overview')) {
-    const html = view === 'relations' ? relationsHtml(overview) : await viewHtml(overview, view);
+    const html = view === 'relations' ? await relationsHtml(overview) : await viewHtml(overview, view);
     const nav = /<nav[^>]*data-slot="view-tabs"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
     expect(nav).toContain('sticky');
     expect(tabLinks(html)).toEqual(reference);
@@ -239,7 +234,7 @@ test('the compact header and tabs render without JavaScript and add no kernel re
   sent.length = 0;
   const overview = await overviewOf();
   const before = sent.length;
-  const html = renderToString(frameFor(overview, 'details'));
+  const html = await renderSubject(frameFor(overview, 'details'), overviewHref + '/details');
   expect(sent).toHaveLength(before);
   expect(html).toContain('data-slot="subject-header"');
   expect(html).toContain('data-slot="view-tabs"');

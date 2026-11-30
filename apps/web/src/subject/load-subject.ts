@@ -1,5 +1,5 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import { pickText } from '@rezics/composition';
+import { pickText } from '@rezics/composition/display';
 import type { PagePaths } from '../shell/head';
 import { m } from '../paraglide/messages.js';
 import { locales, type Locale } from '../paraglide/runtime.js';

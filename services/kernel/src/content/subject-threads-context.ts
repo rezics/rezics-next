@@ -6,9 +6,7 @@ import { routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { SubjectRedirectError } from '../semantic/merges.ts';
-import { withReadTransaction } from '../semantic/read.ts';
-import { readSubjectReference } from '../semantic/references.ts';
-import { prepareEditionSubjectIdentities } from './edition-subject.ts';
+import { readLabeledSubjectReference } from '../semantic/references.ts';
 import type { ReadContext } from './model.ts';
 import { ContentNotFoundError, type ContentReadDependencies } from './reads.ts';
 
@@ -35,38 +33,27 @@ export async function prepareSubjectThreadContext(
   const route = routeOf(subjectId);
   if (route === null || routeOf(placeId) === null) throw new ContentNotFoundError();
   requireAccessDeadline(context.deadline);
-  // Reuse the installed current label disclosure. No images, inferred labels,
-  // redirected identities or new Semantic display resolver enter this list.
-  const identities = await prepareEditionSubjectIdentities(deps, [subjectId], context);
+  // Prepare before the first source observation and verify the same authority in both independent snapshots.
+  const check = await accessCheck(
+    deps.access,
+    context.actor,
+    'subject:read',
+    { route, id: subjectId, eligibility: subjectReadEligibility({ route, id: subjectId }) },
+    { pool: deps.pool, deadline: context.deadline },
+  );
   async function subject(): Promise<SubjectThreadContext['subject']> {
-    const check = await accessCheck(
-      deps.access,
-      context.actor,
-      'subject:read',
-      { route: route!, id: subjectId, eligibility: subjectReadEligibility({ route: route!, id: subjectId }) },
-      { pool: deps.pool, deadline: context.deadline },
-    );
     try {
-      return await withReadTransaction(
-        deps.pool,
-        async () => {
-          const reference = await readSubjectReference(deps.pool, subjectId, check);
-          if (!reference) throw new ContentNotFoundError();
-          // Both native readers inherit the same released Subject-home snapshot.
-          const identity = (await identities()).get(subjectId);
-          if (!identity || identity.kind === 'withheld') throw new ContentNotFoundError();
-          return {
-            id: reference.id,
-            label: identity.label,
-            source: {
-              partition: reference.component.partition,
-              epoch: reference.component.epoch,
-              position: reference.component.position.toString(),
-            },
-          };
+      const reference = await readLabeledSubjectReference(deps.pool, subjectId, check, context.deadline);
+      if (!reference) throw new ContentNotFoundError();
+      return {
+        id: reference.id,
+        label: reference.label,
+        source: {
+          partition: reference.component.partition,
+          epoch: reference.component.epoch,
+          position: reference.component.position.toString(),
         },
-        context.deadline,
-      );
+      };
     } catch (error) {
       // The original selection is never silently rewritten to a merge target.
       if (error instanceof SubjectRedirectError) throw new ContentNotFoundError();

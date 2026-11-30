@@ -26,6 +26,7 @@ const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) };
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let app: ReturnType<typeof createKernel>;
 let bearer: string;
+let viewer: string;
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
@@ -56,7 +57,7 @@ beforeAll(async () => {
   if (!fetchGetter) throw new Error('Elysia fetch getter is unavailable');
   fetchGetter.call(app);
   await bootstrapRelease(db.pool, bundledRelease);
-  const viewer = newId(authorRoute);
+  viewer = newId(authorRoute);
   await db.admin.query(
     `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
     VALUES ($1,$2,'actor','active',$2)`,
@@ -339,8 +340,7 @@ test('author routes return board summaries and reply entries newest first with s
   await invalid(path(author, 'threads', { cursor: stale }));
 });
 
-test('author pages conceal protected Realms, drafts, takedowns and erasure with a four-limit scan cap', async () => {
-  const author = newId(authorRoute);
+async function fixtureRealm(author: string, visibility: 'public' | 'protected') {
   const realm = newId(boardRoute),
     space = newId(boardRoute),
     sr = newId(boardRoute),
@@ -383,7 +383,7 @@ test('author pages conceal protected Realms, drafts, takedowns and erasure with 
             state: 'active',
             head_revision_id: rr,
             creator: author,
-            visibility: 'protected',
+            visibility,
             context_id: contextId,
           },
         ],
@@ -394,10 +394,10 @@ test('author pages conceal protected Realms, drafts, takedowns and erasure with 
             realm_id: realm,
             revision_id: rr,
             predecessor: null,
-            title: 'Protected',
+            title: visibility,
             summary: '',
             author,
-            visibility: 'protected',
+            visibility,
             context_id: contextId,
           },
         ],
@@ -405,6 +405,12 @@ test('author pages conceal protected Realms, drafts, takedowns and erasure with 
     },
     { from: 0, to: 1 },
   );
+  return realm;
+}
+
+test('author pages conceal protected Realms, drafts, takedowns and erasure with a four-limit scan cap', async () => {
+  const author = newId(authorRoute);
+  const realm = await fixtureRealm(author, 'protected');
   for (const reply of [false, true]) {
     const list = reply ? 'posts' : 'threads';
     const hidden: string[] = [];
@@ -444,6 +450,65 @@ test('author pages conceal protected Realms, drafts, takedowns and erasure with 
       expect(next.body[list].map((v: { id: string }) => v.id)).toEqual([reply ? visible.post : visible.thread]);
     }
   }
+});
+
+test('author contribution searches are exact to the admitted Realm, including sparse and empty pages', async () => {
+  const author = newId(authorRoute);
+  const wanted = await fixtureRealm(author, 'public');
+  const other = await fixtureRealm(author, 'public');
+  const protectedRealm = await fixtureRealm(author, 'protected');
+  for (const reply of [false, true]) {
+    const list = reply ? 'posts' : 'threads';
+    const target = await fixture(author, '2026-10-17T00:00:00Z', 'discussion', reply, wanted);
+    for (let day = 18; day <= 21; day++)
+      await fixture(author, `2026-10-${day}T00:00:00Z`, 'discussion', reply, day % 2 ? other : null);
+    for (const token of [undefined, bearer]) {
+      const first = await get(path(author, list, { realmId: wanted, limit: '1' }), token);
+      expect(first.status).toBe(200);
+      expect(first.body[list]).toEqual([]);
+      expect(first.body.next).toEqual(expect.any(String));
+      const cursor = first.body.next;
+      await invalid(path(author, list, { realmId: other, cursor }), token);
+      await invalid(path(author, list, { cursor }), token);
+      const next = await get(path(author, list, { realmId: wanted, cursor, limit: '1' }), token);
+      expect(next.status).toBe(200);
+      expect(next.body[list].map((item: { id: string }) => item.id)).toEqual([reply ? target.post : target.thread]);
+      expect(next.body.next).toBeNull();
+      for (const absent of [protectedRealm, newId(boardRoute)]) {
+        const concealed = await get(path(newId(authorRoute), list, { realmId: absent }), token);
+        expect(concealed.status).toBe(404);
+        expect(concealed.body).not.toHaveProperty(list);
+      }
+    }
+  }
+});
+
+test('a settled member can find authored replies inside a protected Realm', async () => {
+  const author = newId(authorRoute);
+  const realm = await fixtureRealm(author, 'protected');
+  const item = await fixture(author, '2026-10-19T00:00:00Z', 'discussion', true, realm);
+  const pathInRealm = path(author, 'posts', { realmId: realm });
+  expect((await get(pathInRealm, bearer)).status).toBe(404);
+  const reservation = newId(boardRoute);
+  await db.admin.query(
+    `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
+     VALUES ($1,$2,'identity',$3,'','community.realm.member','(,)'::tstzrange,$4)`,
+    [boardRoute, realm, viewer, reservation],
+  );
+  await db.admin.query(
+    `INSERT INTO access.membership_inverse(route,account_id,kind,group_id,reservation_id,transaction_id)
+     VALUES ($1,$2,'realm',$3,$4,$4)`,
+    [authorRoute, viewer, realm, reservation],
+  );
+  await db.admin.query(
+    `INSERT INTO community.realm_member(route,realm_id,account_id,role,valid,reservation_id,transaction_id)
+     VALUES ($1,$2,$3,'member','(,)'::tstzrange,$4,$4)`,
+    [boardRoute, realm, viewer, reservation],
+  );
+  expect((await get(pathInRealm)).status).toBe(404);
+  const member = await get(pathInRealm, bearer);
+  expect(member.status).toBe(200);
+  expect(member.body.posts.map((post: { id: string }) => post.id)).toEqual([item.post]);
 });
 
 test('author pages set no planner method settings and read content.author_item through its keyset index', async () => {

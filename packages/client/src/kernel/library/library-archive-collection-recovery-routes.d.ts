@@ -5081,6 +5081,7 @@ export declare function libraryArchiveCollectionRecoveryRoutes(app: ReturnType<t
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 // A tagged canonical tree preserves bigint/undefined without collisions with user JSON objects.
 type Tree = [string, unknown?];
 type ScalarTag = 'scalar' | 'value';
@@ -50,8 +52,16 @@ function untree(value: Tree, references: readonly unknown[] = []): unknown {
     }
     case 'array':
       return (value[1] as Tree[]).map((entry) => untree(entry, references));
-    case 'object':
-      return Object.fromEntries((value[1] as [string, Tree][]).map(([key, entry]) => [key, untree(entry, references)]));
+    case 'object': {
+      const object: Record<string, unknown> = {};
+      for (const [key, entry] of value[1] as [string, Tree][]) {
+        const decoded = untree(entry, references);
+        if (key === '__proto__') {
+          Object.defineProperty(object, key, { value: decoded, enumerable: true, writable: true, configurable: true });
+        } else object[key] = decoded;
+      }
+      return object;
+    }
     case 'value': // Existing consumer_work encoding.
     case 'scalar':
       return value[1];
@@ -89,6 +99,8 @@ export function encodeWithReferences(
   return JSON.stringify(['references', [table, pack(value, scalarTag, references)]]);
 }
 
+export const publicFilterDigest = (value: unknown) => createHash('sha256').update(encode(value)).digest('hex');
+
 export function decode<T>(value: string): T {
   const packed = JSON.parse(value) as Tree;
   if (packed[0] !== 'references') return untree(packed) as T;
@@ -103,34 +115,4 @@ export function requireValue(value: unknown): asserts value {
   if (!value) throw new TypeError('Invalid public filter custody input');
 }
 
-const escaped = /["\\\u0000-\u001f\ud800-\udfff]/u;
-function stringBytes(text: string) {
-  return escaped.test(text) ? Buffer.byteLength(JSON.stringify(text)) : 2 + Buffer.byteLength(text);
-}
-
-/** Count the canonical UTF-8 encoding while charging work. Object member order has no effect on its size. */
-export function treeByteLength(value: unknown, scalarTag: 'scalar' | 'value' = 'scalar'): number {
-  if (value === undefined) return '["undefined"]'.length;
-  if (typeof value === 'bigint') return '["bigint",""]'.length + value.toString().length;
-  if (Array.isArray(value)) {
-    let size = '["array",[]]'.length + Math.max(0, value.length - 1);
-    for (let i = 0; i < value.length; i++) size += i in value ? treeByteLength(value[i], scalarTag) : 'null'.length;
-    return size;
-  }
-  if (typeof value === 'object' && value !== null) {
-    let size = '["object",[]]'.length;
-    const keys = Object.keys(value);
-    for (const key of keys) {
-      size += '[,]'.length + stringBytes(key) + treeByteLength((value as Record<string, unknown>)[key], scalarTag);
-    }
-    return size + Math.max(0, keys.length - 1);
-  }
-  const overhead = scalarTag === 'scalar' ? '["scalar",]'.length : '["value",]'.length;
-  if (typeof value === 'string') return overhead + stringBytes(value);
-  if (typeof value === 'number' && (scalarTag === 'value' || Number.isFinite(value)))
-    return overhead + (Number.isFinite(value) ? String(value).length : 'null'.length);
-  if (typeof value === 'boolean') return overhead + (value ? 'true'.length : 'false'.length);
-  if (value === null) return overhead + 'null'.length;
-  if (scalarTag === 'scalar') throw new TypeError('Invalid public filter custody input');
-  return Buffer.byteLength(JSON.stringify([scalarTag, value]));
-}
+export { treeByteLength } from '../request/tagged-byte-length.ts';

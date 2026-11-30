@@ -80,7 +80,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { sessionQuery } = await import('../src/session/query');
   const actions = await import('../src/threads/actions');
-  const { ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+  const { ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
   const storybookRequire = (await import('node:module')).createRequire(
     (await import('node:module')).createRequire(import.meta.url).resolve('storybook/test'),
   );

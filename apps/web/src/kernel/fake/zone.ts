@@ -1,4 +1,10 @@
-import { exploreZonePreviewId, readExploreZonePreview } from './zone-explore';
+import {
+  exploreBookPage,
+  exploreZoneBook,
+  exploreZonePreviewId,
+  exploreZoneSubjects,
+  readExploreZonePreview,
+} from './zone-explore';
 import { readStaticEdition } from './zone-static-editions';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
@@ -212,7 +218,12 @@ async function response(request: Request, match: RegExpExecArray | null): Promis
   const target = isRecord(body) ? body.target : undefined;
   if (!isRecord(target)) return { status: 400, code: 'invalid_request' };
   if (typeof target.subject === 'string') {
-    if (id === exploreZonePreviewId) return problem(404, { 'cache-control': 'no-store' });
+    if (id === exploreZonePreviewId) {
+      const page =
+        request.headers.get('authorization') !== 'Bearer suspended' &&
+        (await exploreZoneBook(request, body, target.subject));
+      return page || problem(404, { 'cache-control': 'no-store' });
+    }
     if (target.view !== undefined && target.view !== 'overview' && target.view !== 'details')
       return problem(404, { 'cache-control': 'no-store' });
     const requestedLanguages = isRecord(body) ? body.languages : undefined;
@@ -261,8 +272,8 @@ async function response(request: Request, match: RegExpExecArray | null): Promis
       ? { status: 200, ...configuredStaticPrivate }
       : problem(404, { 'cache-control': 'no-store' });
   if (id === exploreZonePreviewId) {
-    const preview = readExploreZonePreview(target.route);
-    return preview ? { status: 200, ...preview } : problem(404, { 'cache-control': 'no-store' });
+    const language = isRecord(body) && Array.isArray(body.languages) ? body.languages[0] : undefined;
+    return readExploreZonePreview(target.route, language, cursor) ?? problem(404, { 'cache-control': 'no-store' });
   }
   const edition = readStaticEdition(id, target.route);
   if (edition !== undefined)
@@ -357,6 +368,7 @@ async function subjectPageResponse(request: Request): Promise<KernelRecording | 
 async function subjectsResponse(request: Request, match: RegExpExecArray | null): Promise<KernelRecording | undefined> {
   const id = match?.[1] ? decodeURIComponent(match[1]) : undefined;
   if (!id) return undefined;
+  if (id === exploreZonePreviewId) return exploreZoneSubjects(new URL(request.url).searchParams);
   if (readStaticEdition(id, '') !== undefined) return sourceClosedProblem();
   if (id === hiddenZoneId) return problem(404, { 'cache-control': 'no-store' });
   if (id === unavailableZoneId) return problem(503, { 'cache-control': 'no-store', 'retry-after': '1' });
@@ -382,6 +394,13 @@ const subjectPageRoute: FakeRoute = {
   method: 'POST',
   path: '/v1/pages:read',
   story: ({ request }) => subjectPageResponse(request),
+  fixture: async ({ request }) => {
+    const body: unknown = await request
+      .clone()
+      .json()
+      .catch(() => null);
+    return isRecord(body) && isRecord(body.target) ? exploreBookPage(request, body.target.subject) : undefined;
+  },
 };
 
 const subjectReactionsRoute: FakeRoute = {

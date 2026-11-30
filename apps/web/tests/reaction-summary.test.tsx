@@ -50,8 +50,17 @@ test('recorded public reaction totals render without a viewer slot', () => {
   expect(html).toContain('Insightful 8');
   expect(html).toContain('Sad 1');
   expect(html).not.toContain('role="alert"');
-  expect(html).not.toContain('upvote');
   expect(html).not.toContain('viewer');
+});
+
+test('subject votes appear in the public reaction totals', () => {
+  const counts = [
+    { kind: 'upvote', count: 8 },
+    { kind: 'downvote', count: 3 },
+  ];
+  const html = render({ ok: true, read, body: { ...body, counts } });
+  expect(html).toContain('Upvote 8');
+  expect(html).toContain('Downvote 3');
 });
 
 test('a mismatched producer or malformed counts leaf is unavailable as a whole', () => {

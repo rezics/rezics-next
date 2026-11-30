@@ -1,4 +1,4 @@
-import { pickText } from '@rezics/composition';
+import { pickText } from '@rezics/composition/display';
 import type { Release } from '@rezics/definitions';
 import type { SubjectRead } from '@rezics/client';
 import {

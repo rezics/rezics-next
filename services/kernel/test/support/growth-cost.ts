@@ -14,7 +14,7 @@ import {
   type PlanNode,
   type PlanWalkSession,
 } from './growth-plan-walk.ts';
-import { classifyGrowthSql } from './growth-sql-kind.ts';
+import { classifyGrowthSql, growthControlCount } from './growth-sql-kind.ts';
 import { validateCaptureEvidence } from './growth-capture-evidence.ts';
 import {
   keyedRelationEntries,
@@ -922,7 +922,7 @@ function costOfAt(capture: Capture, planCollection: string, session = createPlan
           ? nativeCatalogIndexes?.has(index) !== true
           : !isCatalogQuery(catalog, statement, capture.statementBackends?.[index])),
     ).length,
-    controlStatements: capture.statements.filter(isControlStatement).length,
+    controlStatements: capture.statements.reduce((sum, sql) => sum + growthControlCount(sql), 0),
     catalogStatements: catalog.catalogStatements,
     plans,
     rows: Math.round(rows),

@@ -209,6 +209,7 @@ if (import.meta.main) {
       } else if (message.op === 'schedule') {
         const handle = await client!.triggerSchedule(COPY_RETENTION_SCHEDULE);
         await handle.getResult();
+        value = handle.workflowID;
       } else if (message.op === 'stop') {
         park = undefined;
         release?.();

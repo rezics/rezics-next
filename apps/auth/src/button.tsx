@@ -15,21 +15,12 @@ export function useHydrated() {
 type ButtonSize = NonNullable<ComponentProps<typeof Button>['size']>;
 type ButtonVariant = NonNullable<ComponentProps<typeof Button>['variant']>;
 
-const wrapMinHeight: Record<ButtonSize, string> = {
-  default: 'min-h-7',
-  xs: 'min-h-5',
-  sm: 'min-h-6',
-  lg: 'min-h-8',
-  icon: '',
-  'icon-xs': '',
-  'icon-sm': '',
-  'icon-lg': '',
-};
-
-/** Official Mira size, with room for wrapped labels. Icon sizes stay on their size prop. */
 export function authControlClass(size: ButtonSize = 'default', className?: string) {
-  const icon = size.startsWith('icon');
-  return cn(icon ? null : 'h-auto min-w-0 max-w-full shrink whitespace-normal', wrapMinHeight[size], className);
+  return cn(
+    !size.startsWith('icon') && 'min-h-min min-w-0 max-w-full shrink whitespace-normal',
+    (size === 'default' || size === 'lg') && 'pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:py-2',
+    className,
+  );
 }
 
 type AuthButtonProps = Omit<ComponentProps<typeof Button>, 'className'> & { className?: string };

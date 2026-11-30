@@ -1,6 +1,6 @@
-import { HomeCatalogue, homeCatalogueObservation } from './home-catalogue';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { Suspense, useCallback } from 'react';
+import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime.js';
 import {
@@ -11,6 +11,8 @@ import {
   readHomeSpaceChoice,
   readHomeQuestions,
 } from './home-queries';
+import { HomeCatalogue } from './home-catalogue-component';
+import { homeCatalogueObservation } from './home-catalogue-observation';
 import { HomeFeedConsumer } from './home-feed';
 import type { HomeSpaceRequest } from './home-feed-spaces';
 import { homeFeedViewer, type FeedInput } from './home-feed-read';
@@ -76,7 +78,11 @@ export function Home() {
       key={`${locale}:${viewer?.scope ?? 'public'}`}
       initial={loaded.feed}
       catalogue={
-        loaded.catalogue === undefined ? undefined : <HomeCatalogue result={loaded.catalogue} locale={locale} />
+        loaded.catalogue === undefined ? undefined : (
+          <Suspense fallback={<p role="status">{m.home_feed_loading({}, { locale })}</p>}>
+            <HomeCatalogue result={loaded.catalogue} locale={locale} />
+          </Suspense>
+        )
       }
       locale={locale}
       signedIn={viewer !== null}

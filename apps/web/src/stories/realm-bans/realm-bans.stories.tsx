@@ -116,8 +116,8 @@ async function observeWrappingAndControls(context: Parameters<NonNullable<Story[
   for (const control of [unban, confirm, cancel]) {
     control.scrollIntoView({ block: 'center' });
     const bounds = control.getBoundingClientRect();
-    await expect(getComputedStyle(control).minHeight).toBe('28px');
-    await expect(bounds.height).toBeGreaterThanOrEqual(28);
+
+    await expect(bounds.height).toBeGreaterThanOrEqual(window.matchMedia('(pointer: coarse)').matches ? 44 : 36);
     const centerX = (bounds.left + bounds.right) / 2;
     for (const y of [bounds.top + 1, bounds.bottom - 1]) {
       await expect(control.contains(control.ownerDocument.elementFromPoint(centerX, y))).toBe(true);

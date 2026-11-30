@@ -38,6 +38,8 @@ type DiscoveryConfiguration = {
         limit: number;
         countCandidateLimit: number;
     }>): Promise<ConceptFilterExecution | undefined>;
+    /** The installed text matcher only consumes public names, aliases and descriptions. */
+    currentTextProjection?: 'terms';
     currentTextMatches?: (physicalTarget: string, subject: IndexedSubject, query: TextNode) => Promise<RelationFacetMatch>;
     prepare?(job: PublicFilterConsumerJob): Promise<void>;
 };

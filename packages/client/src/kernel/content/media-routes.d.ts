@@ -5075,6 +5075,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

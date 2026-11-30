@@ -160,10 +160,10 @@ function isDate(value: unknown): value is string {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function isRatingQuestion(value: unknown): value is RatingQuestion {
+export function isRatingQuestion(value: unknown, questionId: string = QUESTION): value is RatingQuestion {
   if (!isRecord(value) || !isRecord(value.scale)) return false;
   return (
-    value.id === QUESTION &&
+    value.id === questionId &&
     isInteger(value.revision) &&
     value.revision >= 1 &&
     value.revision <= 2_147_483_647 &&

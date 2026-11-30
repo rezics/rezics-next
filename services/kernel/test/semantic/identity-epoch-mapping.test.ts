@@ -70,7 +70,8 @@ test('multi-home mapping batches exact keys into two physical snapshots and dete
         ...caps.read,
         async withReadStatement(pool, read, deadline) {
           const result = await withReadStatement!(pool, read, deadline);
-          reads++;
+          if (++reads === 1 && admit)
+            job = await f.admit({ kind: 'merge', redirected, survivor, release: release.digest });
           return result;
         },
         async withPhysicalReadSnapshot(pool, read, deadline) {

@@ -1,3 +1,4 @@
+import { withNamePrefixAnalysis } from './name-prefix-analysis.ts';
 import { matchAtomIndexFormat } from './match-atoms.ts';
 import discovery from '../../db/search/indices/discovery.json';
 import subjects from '../../db/search/indices/subjects.json';
@@ -78,7 +79,7 @@ export function subjectAlias(prefix: string): string {
 }
 
 export function subjectIndexDefinition(): SubjectIndexDefinition {
-  return (definition ??= creditSearchIndexDefinition(calendarIndexDefinition(subjects)));
+  return (definition ??= creditSearchIndexDefinition(calendarIndexDefinition(withNamePrefixAnalysis(subjects))));
 }
 
 export async function createSubjectIndex(
@@ -459,6 +460,11 @@ async function readSubjectIndexSettings(
 /** Read the UUID of one immutable physical generation, never through its mutable alias. */
 export async function readSubjectIndexUuid(search: OpenSearch, prefix: string, generation: number): Promise<string> {
   return (await readSubjectIndexSettings(search, prefix, generation, INDEX_UUID_QUERY)).uuid;
+}
+
+/** Every predicate compiled entirely into the index can use its native name/id order. */
+export function supportsSubjectIndexOrder(plan: { sort: string; overflowProperties?: readonly string[] }): boolean {
+  return plan.sort === 'name' && !plan.overflowProperties?.length;
 }
 
 /** Historical generations retain their own layout until a new generation is published. */

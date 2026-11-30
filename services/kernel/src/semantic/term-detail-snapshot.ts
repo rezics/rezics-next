@@ -27,7 +27,11 @@ function correlate(statement: { sql: string; params: readonly string[] }, column
 
 export function termDetailSql() {
   return memoizedValue(termDetailSql, () => {
-    const terms = correlate(subjectTerms, { route: 'eligible.route', subject_id: 'eligible.subject_id' });
+    const terms = correlate(subjectTerms, {
+      route: 'eligible.route',
+      subject_id: 'eligible.subject_id',
+      probe_global_properties: 'false',
+    });
     const sources = correlate(detailSources, {
       route: 'k.route',
       subject_id: 'k.subject_id',
@@ -58,11 +62,9 @@ export function termDetailSql() {
           AND NOT EXISTS (SELECT 1 FROM semantic.term_head WHERE route=k.route AND subject_id=k.subject_id AND active OFFSET 32)
       )
       SELECT terms.*, eligible.epoch, eligible.position, eligible.digest,
-             terms.slot_id IS NULL OR (support.revision IS NOT NULL AND (support.source IS NULL OR support.source='null'::jsonb)) AS supported
+             terms.slot_id IS NULL OR terms.native_revision IS TRUE AS supported
       FROM eligible
       CROSS JOIN LATERAL (${terms}) terms
-      LEFT JOIN semantic.revision support ON support.route=eligible.route AND support.subject_id=eligible.subject_id
-                                        AND support.revision=terms.fact_revision
       ORDER BY terms.slot_id, terms.log_seq LIMIT 33`;
   });
 }

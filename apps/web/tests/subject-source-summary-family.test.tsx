@@ -220,7 +220,7 @@ test('Subject source record summaries use the shared item family with complete a
           expect(row.querySelector('[data-content-item-slot="context"]')?.textContent).toBe(
             m.subject_source({}, options),
           );
-          expect(heading.parentElement?.className).toContain('has-[:focus-visible]:before:opacity-100');
+          expect(heading.parentElement?.className).toContain('list-row-overlay');
           for (const link of row.querySelectorAll<HTMLAnchorElement>('a')) {
             expect(link.classList.contains('min-h-11')).toBe(true);
             expect(link.classList.contains('focus-visible:outline-2')).toBe(true);

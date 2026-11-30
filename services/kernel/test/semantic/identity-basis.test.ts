@@ -148,6 +148,22 @@ test('an unbound ranked page accepts only certified fresh self births between in
         });
         return created.subject.id;
       }
+      // A compact, analyzed shard table is the worst case for a point writer's predicate.
+      await db.admin.query('VACUUM (FULL, ANALYZE) semantic.identity_basis_shard');
+      await db.admin.query(`
+        CREATE FUNCTION public.check_birth_predicate() RETURNS trigger LANGUAGE plpgsql AS $guard$
+        BEGIN
+          IF EXISTS (SELECT FROM pg_locks WHERE pid=pg_backend_pid() AND mode='SIReadLock'
+            AND relation='semantic.identity_basis_shard'::regclass AND locktype='relation') THEN
+            RAISE EXCEPTION 'Birth acquired a predicate on all identity shards';
+          END IF;
+          RETURN NULL;
+        END $guard$;
+        CREATE CONSTRAINT TRIGGER check_birth_predicate AFTER INSERT ON semantic.subject
+          DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_birth_predicate()
+      `);
+      await createBook('Check the native birth predicate');
+      await db.admin.query('DROP TRIGGER check_birth_predicate ON semantic.subject');
       const native = nativeIdentityCapabilities();
       async function between(freshSearch: boolean, commit: () => Promise<unknown>) {
         let snapshots = 0;
@@ -260,11 +276,20 @@ test('forward migration captures retained redirects and off-page claims and foll
   try {
     const f = await createIdentityMappingFixture({ poolMax: 1, url: db.url });
     try {
-      const [up, down] = (
-        await Bun.file(
-          new URL('../../db/semantic/migrations/20261119004704_identity_basis.sql', import.meta.url),
-        ).text()
-      ).split('-- migrate:down');
+      const topologyMigrations = await Promise.all(
+        [
+          '20261119004704_identity_basis',
+          '20261120211300_identity_basis_shard_update',
+          '20261121030000_identity_basis_birth',
+          '20261122120000_certify_identity_birth_intervals',
+          '20261124135500_seek_identity_birth_owner',
+        ].map(async (name) => {
+          const file = new URL(`../../db/semantic/migrations/${name}.sql`, import.meta.url);
+          const [install, revert] = (await Bun.file(file).text()).split('-- migrate:down');
+          if (!install || !revert) throw new Error(`Invalid topology migration ${name}`);
+          return { install, revert };
+        }),
+      );
       const page = (await f.create('Selected original', 0x3410)).id;
       const alias = (await f.create('Retained redirect', 0x5210)).id;
       const oldBasis = await ready(db.pool);
@@ -300,9 +325,8 @@ test('forward migration captures retained redirects and off-page claims and foll
       const committed = await ready(db.pool);
       expect(committed).not.toBe(groupBasis);
       expect((await decodeSearchCursor(ring, binding(committed), token)).ok).toBe(false);
-      const [guardUp, guardDown] = (await Bun.file(birthIntervalMigration).text()).split('-- migrate:down');
-      await db.admin.query(guardDown!);
-      await db.admin.query(down!);
+      // Keep the native Subject writer installed while reconstructing the topology migration's input.
+      for (const migration of topologyMigrations.toReversed()) await db.admin.query(migration.revert);
       const {
         job,
         survivor,
@@ -321,7 +345,7 @@ test('forward migration captures retained redirects and off-page claims and foll
       ).rows;
       expect(expected.some((row) => BigInt(row.pending) > 0n)).toBe(true);
       expect(await f.nativeDirectRedirect(alias)).toBe(target);
-      await db.admin.query(`BEGIN;\n${up}\n${guardUp}\nCOMMIT;`);
+      await db.admin.query(`BEGIN;\n${topologyMigrations.map((migration) => migration.install).join('\n')}\nCOMMIT;`);
       expect(
         (
           await db.admin.query(

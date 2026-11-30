@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { fromPlainText } from '@rezics/document';
 import { ThreadReading, type ThreadReadingPage } from '../threads/thread-reading';
-import { ThreadReadingPost } from '../routes/threads/$id_.$slug';
+import { ThreadReadingPost } from '../threads/thread-reading-parts';
 import { m } from '../paraglide/messages.js';
 import recording from '../kernel/recorded/thread.json';
 import accounts from '../kernel/recorded/accounts.json';

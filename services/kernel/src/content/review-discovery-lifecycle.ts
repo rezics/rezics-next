@@ -1,8 +1,9 @@
-import type { Pool } from 'pg';
-import { noEffect, runCommand } from '../command/command.ts';
+import type { Pool, PoolClient } from 'pg';
+import { noEffect, runCommand, type CommandEvent, type CommandTransaction } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import { lookupEventType } from '../events/catalogue.ts';
-import type { Effect } from '../events/effects.ts';
+import type { Effect, NativeEffect } from '../events/effects.ts';
+import type { Relay } from '../events/relays.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
@@ -173,9 +174,15 @@ export function assertReviewDiscoveryWork(ref: ReviewDiscoveryWork): void {
     throw new TypeError('Invalid review discovery work reference');
 }
 
+async function reviewInput(client: CommandTransaction, event: CloudEvent) {
+  if (!(REVIEW_DISCOVERY_SOURCE_TYPES as readonly string[]).includes(event.type))
+    throw new TypeError('Unsupported review discovery original');
+  return { origin: await original(client, event), selected: scopes(event) };
+}
+
 /** Verify the retained original before opening any work. Missing/minimized evidence is
  * unavailable, never an empty successful invalidation. Pool checkout ends before commands. */
-async function original(pool: Pool, event: CloudEvent): Promise<ReviewDiscoveryOrigin> {
+async function original(client: CommandTransaction, event: CloudEvent): Promise<ReviewDiscoveryOrigin> {
   if (!lookupEventType(event.type)?.Check(event.data)) throw new TypeError('Invalid review discovery original data');
   const parsed = /^urn:rezics:log:(0|[1-9][0-9]*)\.([1-9][0-9]*)$/.exec(event.source);
   const partition = Number(parsed?.[1]);
@@ -195,74 +202,117 @@ async function original(pool: Pool, event: CloudEvent): Promise<ReviewDiscoveryO
   )
     throw new TypeError('Invalid review discovery original envelope');
   const position = BigInt(event.sequence).toString();
-  const found = await withConnection(
-    pool,
-    async (client) =>
-      (
-        await client.query<{ event_seq: number }>(
-          `SELECT event_seq FROM core.outbox WHERE partition_no=$1 AND epoch=$2 AND position=$3
-       AND id=$4 AND type=$5 AND subject IS NOT DISTINCT FROM $6 AND data=$7::jsonb`,
-          [partition, epoch, position, event.id, event.type, event.subject ?? null, JSON.stringify(event.data)],
-        )
-      ).rows[0],
-  );
+  const found = (
+    await client.query<{ event_seq: number }>(
+      `SELECT event_seq FROM core.outbox WHERE partition_no=$1 AND epoch=$2 AND position=$3
+       AND id=$4 AND type=$5 AND subject IS NOT DISTINCT FROM $6 AND data=$7::jsonb AND payload_state='present'`,
+      [partition, epoch, position, event.id, event.type, event.subject ?? null, JSON.stringify(event.data)],
+    )
+  ).rows[0];
   if (!found) throw new Error('Review discovery original envelope unavailable');
   return { partition, epoch, position, eventIndex: found.event_seq, id: event.id, type: event.type };
 }
 
-/** Idempotent admission, independent of effect delivery order. No user receipt or permission is minted. */
+async function retainReviewInput(client: CommandTransaction, origin: ReviewDiscoveryOrigin, selected: Scope[]) {
+  const route = origin.partition * 16;
+  const values = [route, origin.id, JSON.stringify(origin), JSON.stringify(selected)];
+  const inserted = await client.query(
+    `INSERT INTO content.review_discovery_work(route,id,origin,scopes,announcement_pending,gate_empty_at_intake)
+     VALUES($1,$2,$3::jsonb,$4::jsonb,true,content.review_discovery_gate_empty($4::jsonb)) ON CONFLICT (route,id) DO NOTHING`,
+    values,
+  );
+  if (!inserted.rowCount) {
+    const existing = await client.query(
+      'SELECT 1 FROM content.review_discovery_work WHERE route=$1 AND id=$2 AND origin=$3::jsonb AND scopes=$4::jsonb',
+      values,
+    );
+    if (!existing.rowCount) throw new Error('Review discovery original differs from retained work');
+  }
+}
+
+/** The source-home command settles at most 32 openings. A direct thread can invalidate a missing
+ * document. Only a single dependency gate can certify an empty range on this serializable snapshot. */
+async function announceReviewInputs(tx: CommandTransaction, route: number, id: string | null): Promise<CommandEvent[]> {
+  const opened = await tx.query<{ id: string; complete: boolean; version: string }>(
+    `WITH selected AS MATERIALIZED (
+       SELECT w.id,w.scopes FROM content.review_discovery_work w
+       WHERE route=$1 AND announcement_pending AND ($2::uuid IS NULL OR id=$2)
+       ORDER BY id LIMIT 32 FOR UPDATE
+     ), checked AS MATERIALIZED (
+       SELECT id,content.review_discovery_gate_empty(scopes) AS complete
+       FROM selected
+     ), announced AS (
+       UPDATE content.review_discovery_work w SET announcement_pending=false, gate_empty_at_intake=false, complete=c.complete,
+         scope_no=CASE WHEN c.complete THEN 1 ELSE 0 END, version=CASE WHEN c.complete THEN 2 ELSE 1 END
+       FROM checked c WHERE w.route=$1 AND w.id=c.id RETURNING w.id,w.complete,w.version
+     )
+     SELECT id,complete,version::text FROM announced ORDER BY id`,
+    [route, id],
+  );
+  return opened.rows.map((row) => {
+    const ref = { route, id: row.id };
+    return row.complete
+      ? { type: REVIEW_DISCOVERY_PROGRESS, subject: row.id, data: { ...ref, version: row.version, complete: true } }
+      : { type: REVIEW_DISCOVERY_OPENED, subject: row.id, data: ref };
+  });
+}
+
+/** Direct callers and previously queued workflows retain their original synchronous result. */
 export async function openReviewDiscoveryWork(pool: Pool, event: CloudEvent): Promise<ReviewDiscoveryWork | null> {
-  if (!(REVIEW_DISCOVERY_SOURCE_TYPES as readonly string[]).includes(event.type))
-    throw new TypeError('Unsupported review discovery original');
-  const origin = await original(pool, event);
-  const selected = scopes(event);
-  if (selected.length === 0) return null;
+  const { origin, selected } = await withConnection(pool, (client) => reviewInput(client, event));
+  if (!selected.length) return null;
   const ref = { route: origin.partition * 16, id: origin.id };
   await runCommand(pool, { partition: origin.partition, deadline: Date.now() + 30_000 }, async (tx) => {
-    // A direct thread original can remove a missing document. Source fences have a separate
-    // Semantic cursor. A single dependency gate can finish here when its real directory is empty.
-    const scope = selected.length === 1 ? selected[0] : undefined;
-    const gate = scope && 'id' in scope && scope.kind !== 'thread' ? scope : undefined;
-    const inserted = await tx.query<{ complete: boolean; version: string }>(
-      `WITH opening AS MATERIALIZED (
-         SELECT CASE WHEN $5::text IS NULL THEN false
-           WHEN $5='resource' THEN NOT EXISTS (
-             SELECT 1 FROM content.review_discovery_dependency WHERE gate_key=$6::uuid
-           )
-           ELSE NOT EXISTS (
-             SELECT 1 FROM content.review_discovery_dependency WHERE gate_kind=$5 AND gate_key=$6::uuid
-           ) END AS complete
-       )
-       INSERT INTO content.review_discovery_work(route,id,origin,scopes,scope_no,version,complete)
-       SELECT $1,$2,$3::jsonb,$4::jsonb,CASE WHEN complete THEN 1 ELSE 0 END,
-              CASE WHEN complete THEN 2 ELSE 1 END,complete FROM opening
-       ON CONFLICT DO NOTHING RETURNING complete,version::text`,
-      [ref.route, ref.id, JSON.stringify(origin), JSON.stringify(selected), gate?.kind ?? null, gate?.id ?? null],
-    );
-    const admitted = inserted.rows[0];
-    if (!admitted) return noEffect(null);
-    if (admitted.complete)
-      return {
-        value: null,
-        events: [
-          {
-            type: REVIEW_DISCOVERY_PROGRESS,
-            subject: ref.id,
-            data: { ...ref, version: admitted.version, complete: true },
-          },
-        ],
-      };
-    return { value: null, events: [{ type: REVIEW_DISCOVERY_OPENED, subject: ref.id, data: ref }] };
+    await retainReviewInput(tx, origin, selected);
+    const events = await announceReviewInputs(tx, ref.route, ref.id);
+    return events.length ? { value: null, events } : noEffect(null);
   });
   return ref;
 }
 
-export function createReviewDiscoveryEffect(pool: Pool): Effect {
+export function createReviewDiscoveryEffect(pool: Pool): NativeEffect & { run: Effect['run'] } {
   return {
     name: 'content_review_discovery_source',
     types: [...REVIEW_DISCOVERY_SOURCE_TYPES],
+    delivery: 'native',
+    async admit(client: PoolClient, event: CloudEvent) {
+      const { origin, selected } = await reviewInput(client, event);
+      if (!selected.length) return 'completed' as const;
+      await retainReviewInput(client, origin, selected);
+    },
     async run(event) {
       await openReviewDiscoveryWork(pool, event);
+    },
+  };
+}
+
+export function reviewDiscoveryInputRelay(pool: Pool): Relay {
+  let after = -1;
+  return {
+    consumer: 'content_review_discovery_inputs',
+    async scanInventory(client) {
+      const { rows } = await client.query<{ route: number }>(
+        `SELECT route FROM (
+           (SELECT route,0 AS segment FROM content.review_discovery_work
+            WHERE announcement_pending AND route>$1 ORDER BY route,id LIMIT 32)
+           UNION ALL
+           (SELECT route,1 AS segment FROM content.review_discovery_work
+            WHERE announcement_pending AND route<=$1 ORDER BY route,id LIMIT 32)
+         ) inputs ORDER BY segment,route LIMIT 32`,
+        [after],
+      );
+      if (rows.length) after = rows.at(-1)!.route;
+      return [...new Set(rows.map((row) => row.route))].map((route) => ({
+        partition_no: partitionOf(route),
+        position: 0n,
+      }));
+    },
+    async run(partition) {
+      const result = await runCommand(pool, { partition }, async (tx) => {
+        const events = await announceReviewInputs(tx, partition * 16, null);
+        return events.length ? { value: events.length, events } : noEffect(0);
+      });
+      return { status: 'read', envelopes: result.value, position: result.position };
     },
   };
 }
@@ -275,7 +325,7 @@ async function readWork(pool: Pool, ref: ReviewDiscoveryWork): Promise<WorkRow> 
       (
         await client.query<WorkRow>(
           `SELECT route,id,origin,scopes,scope_no,after_route,after_id,source_subject,after_subject,
-       version::text,complete FROM content.review_discovery_work WHERE route=$1 AND id=$2`,
+       version::text,complete FROM content.review_discovery_work WHERE route=$1 AND id=$2 AND NOT announcement_pending`,
           [ref.route, ref.id],
         )
       ).rows[0],
@@ -462,7 +512,7 @@ export function createReviewDiscoveryDispatchEffect(
     types: [REVIEW_DISCOVERY_OPENED],
     async run(event) {
       if (event.type !== REVIEW_DISCOVERY_OPENED) throw new TypeError('Invalid review discovery work event');
-      const origin = await original(pool, event);
+      const origin = await withConnection(pool, (client) => original(client, event));
       const ref = event.data as ReviewDiscoveryWork;
       assertReviewDiscoveryWork(ref);
       if (origin.partition !== partitionOf(ref.route) || event.subject !== ref.id)

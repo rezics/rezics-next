@@ -84,6 +84,8 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { LibraryApplicationContext } = await import('../src/library/application');
+const { libraryApplication } = await import('../src/session/library-application');
 const { subjectOf } = await import('../src/library/reads');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -194,11 +196,13 @@ async function mounted(kind: 'page' | 'occurrence' = 'page') {
     <StrictMode>
       <QueryClientProvider client={client}>
         <RouterContextProvider router={router}>
-          {kind === 'page' ? (
-            <CollectionPage {...props} />
-          ) : (
-            <CollectionAddMembers collectionId={props.page.id} onAdded={onAdded} onClose={onClose} />
-          )}
+          <LibraryApplicationContext value={libraryApplication}>
+            {kind === 'page' ? (
+              <CollectionPage {...props} />
+            ) : (
+              <CollectionAddMembers collectionId={props.page.id} onAdded={onAdded} onClose={onClose} />
+            )}
+          </LibraryApplicationContext>
         </RouterContextProvider>
       </QueryClientProvider>
     </StrictMode>

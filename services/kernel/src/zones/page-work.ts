@@ -18,10 +18,14 @@ import read from './page-work-read.sql';
 import save from './page-work-save.sql';
 import remove from './page-work-delete.sql';
 
-export type ZonePagePosition = {
-  reads: Record<string, ZoneUnionPosition>;
-  predecessor?: { generation: string; revision: string };
-};
+export type ZonePagePosition = { reads: Record<string, ZoneUnionPosition> };
+type Coordinate = { generation: string; revision: string };
+type DeliveredReads = Record<string, Pick<ZoneUnionPosition, 'basis' | 'rows' | 'exhausted'>>;
+type Transition = { origin?: Coordinate } & (
+  | { kind: 'preparing'; next: string }
+  | { kind: 'page'; next: string | null; reads: DeliveredReads }
+);
+type RetainedPosition = ZonePagePosition & { predecessor?: Coordinate; transition?: Transition };
 
 export type ZonePageWorkInput = {
   id: string;
@@ -34,9 +38,10 @@ export type ZonePageWorkInput = {
   profile?: ListCursorProfile;
   query?: ListCursorBinding['query'];
   unusable?: 'restart' | 'stale';
+  replay?: boolean;
 };
 
-function storedPosition(value: unknown): ZonePagePosition {
+function storedPosition(value: unknown): RetainedPosition {
   return Value.Decode(ZonePagePositionSchema, value);
 }
 
@@ -69,64 +74,82 @@ export async function zonePageWork(deps: { pool: Pool; tokens: KeyRing; clock: (
   const retained = await input.work.bounded({ statements: 1, nativePoints: 1, nativeRows: 1, bytes: 1049600 }, () =>
     read.run(deps.pool, key),
   );
-  const current =
+  const matched =
     decoded?.ok &&
     decoded.epoch === 1 &&
     decoded.after.length === 3 &&
     decoded.after[0] === input.basis &&
     retained?.request === request &&
-    retained.basis === input.basis &&
-    decoded.after[1] === retained.generation &&
-    decoded.after[2] === retained.revision;
-  const stored = retained ? storedPosition(retained.position) : undefined;
-  const predecessor =
-    decoded?.ok &&
-    stored?.predecessor &&
-    decoded.epoch === 1 &&
-    decoded.after.length === 3 &&
-    decoded.after[0] === input.basis &&
-    retained?.request === request &&
-    retained.basis === input.basis &&
-    decoded.after[1] === stored.predecessor.generation &&
-    decoded.after[2] === stored.predecessor.revision;
-  const usable = Boolean(current || predecessor);
+    retained.basis === input.basis;
+  const stored = matched ? storedPosition(retained!.position) : undefined;
+  const matches = (coordinate: Coordinate | undefined) =>
+    Boolean(
+      coordinate && matched && decoded.after[1] === coordinate.generation && decoded.after[2] === coordinate.revision,
+    );
+  const current = matches(retained ?? undefined);
+  const predecessor = matches(stored?.predecessor);
+  const transition = stored?.transition;
+  const replay = input.replay && (predecessor || matches(transition?.origin)) ? transition : undefined;
+  const usable = current || (!input.replay && predecessor);
   if (input.cursor && input.unusable === 'stale' && decoded?.ok && !usable) zoneCursorFailure('stale');
   const generation = usable ? retained!.generation : randomUUID();
-  const position: ZonePagePosition = usable ? { reads: stored!.reads } : { reads: {} };
-  const revision = retained?.revision;
+  const position: ZonePagePosition = usable || replay?.kind === 'preparing' ? { reads: stored!.reads } : { reads: {} };
+  const revision = retained?.revision ?? '0';
+  const coordinate = usable ? { generation, revision } : undefined;
+  // Web can follow preparation internally while the visit keeps the cursor that opened this window.
+  const origin = (transition?.kind === 'preparing' ? transition.origin : undefined) ?? coordinate;
+  const originField = origin ? { origin } : {};
+
+  async function savePosition(next: RetainedPosition) {
+    input.work.select('control', 'id', 1);
+    const [saved] = await input.work.bounded({ statements: 1, nativePoints: 2, nativeRows: 3, bytes: 1049600 }, () =>
+      save.run(deps.pool, {
+        ...key,
+        request,
+        basis: input.basis,
+        generation,
+        expected: revision,
+        expected_generation: retained?.generation ?? generation,
+        position: jsonParameter(next),
+      }),
+    );
+    if (!saved) return zoneUnavailable();
+  }
+
+  function successor() {
+    // The CAS either writes exactly this revision or fails without publishing the token.
+    return encodeListCursor(
+      deps.tokens,
+      binding,
+      { epoch: 1, after: [input.basis, generation, (BigInt(revision) + 1n).toString()] },
+      deps.clock(),
+      { profile },
+    );
+  }
+
   return {
     position,
     usable,
+    replay,
     async progress(next: ZonePagePosition) {
-      const writes = { reads: next.reads };
-      if (zoneDigest(writes) === zoneDigest({ reads: position.reads })) return zoneUnavailable();
-      input.work.select('control', 'id', 1);
-      const [saved] = await input.work.bounded({ statements: 1, nativePoints: 2, nativeRows: 3, bytes: 1049600 }, () =>
-        save.run(deps.pool, {
-          ...key,
-          request,
-          basis: input.basis,
-          generation,
-          expected: revision ?? '0',
-          position: jsonParameter({
-            ...writes,
-            ...(usable && retained
-              ? { predecessor: { generation: retained.generation, revision: retained.revision } }
-              : {}),
-          }),
-        }),
-      );
-      if (!saved) return zoneUnavailable();
-      return encodeListCursor(
-        deps.tokens,
-        binding,
-        {
-          epoch: 1,
-          after: [input.basis, generation, saved.revision],
-        },
-        deps.clock(),
-        { profile },
-      );
+      if (zoneDigest(next.reads) === zoneDigest(position.reads)) return zoneUnavailable();
+      const token = await successor();
+      await savePosition({
+        reads: next.reads,
+        ...(coordinate ? { predecessor: coordinate } : {}),
+        ...(input.replay ? { transition: { kind: 'preparing', ...originField, next: token } } : {}),
+      });
+      return token;
+    },
+    async complete(following: ZonePagePosition | null, delivered: DeliveredReads) {
+      if (!following && !usable) return null;
+      const token = following ? await successor() : null;
+      await savePosition({
+        reads: following?.reads ?? {},
+        ...(coordinate ? { predecessor: coordinate } : {}),
+        ...(coordinate ? { transition: { kind: 'page', ...originField, next: token, reads: delivered } } : {}),
+      });
+      return token;
     },
     async finish() {
       input.work.select('control', 'id', 1);

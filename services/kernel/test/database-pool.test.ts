@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 import { ConfigError, readConfig, startServer } from '../src/server.ts';
-import { createPool, NestedPoolCheckoutError, withConnection } from '../src/database/pool.ts';
+import {
+  createPool,
+  NestedPoolCheckoutError,
+  withBoundedReadConnection,
+  withConnection,
+} from '../src/database/pool.ts';
 import { newId } from '../src/route/route.ts';
 import { testReceiptKeysEnv } from './support/receipt-keys.ts';
 import { withIndependentReadSnapshots, withReadTransaction, withRequestDeadline } from '../src/semantic/read.ts';
@@ -44,6 +49,41 @@ async function poolTimeout(value?: string, explicit?: number): Promise<number> {
     await pool.end();
   }
 }
+
+test('an expired kernel read releases its PostgreSQL backend while its blocker still holds the lock', async () => {
+  const pool = createPool(databaseUrl!, { max: 2 });
+  const blocker = await pool.connect();
+  try {
+    const lock = (await blocker.query<{ key: number }>('SELECT pg_backend_pid() AS key')).rows[0]!.key;
+    await blocker.query('SELECT pg_advisory_lock(184673, $1)', [lock]);
+    // The blocker holds the other connection, so the timed read will receive this backend.
+    const pid = (await pool.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+    const outcome = withBoundedReadConnection(pool, Date.now() + 1000, (client) =>
+      client.query('SELECT pg_advisory_xact_lock(184673, $1)', [lock]),
+    ).catch((error: unknown) => error);
+    const status = async () =>
+      (
+        await blocker.query<{ blocked: boolean }>(
+          'SELECT $2::int = ANY(pg_blocking_pids(pid)) AS blocked FROM pg_stat_activity WHERE pid = $1',
+          [pid, lock],
+        )
+      ).rows[0];
+    const observe = async (until: () => Promise<boolean>, timeoutMs: number) => {
+      const deadline = performance.now() + timeoutMs;
+      do {
+        if (await until()) return true;
+        await Bun.sleep(20);
+      } while (performance.now() < deadline);
+      return false;
+    };
+    expect(await observe(async () => (await status())?.blocked === true, 900)).toBe(true);
+    expect(await outcome).toBeInstanceOf(Error);
+    expect(await observe(async () => (await status()) === undefined, 1500)).toBe(true);
+  } finally {
+    blocker.release(true);
+    await pool.end();
+  }
+});
 
 test('pool acquisition timeout defaults to 200 ms, accepts bounded integers, and allows explicit overrides', async () => {
   expect(readConfig(baseEnv).poolAcquireTimeoutMillis).toBe(200);
@@ -200,3 +240,93 @@ test('independent snapshots preserve per-step background deadlines and the share
     await pool.end();
   }
 });
+
+test('replicas divide the existing deployment budgets, including uneven queues', async () => {
+  const { httpReplicaCapacity } = await import('../src/http/replicas.ts');
+  const plans = Array.from({ length: 3 }, (_, i) =>
+    httpReplicaCapacity(3, i, { pool: 10, health: 4, permits: 11, normalQueue: 5 }),
+  );
+  expect(plans.map((p) => p.pool)).toEqual([4, 3, 3]);
+  expect(plans.map((p) => p.admission)).toEqual([
+    { permits: 4, reserved: 2, bearer: 2, queue: 11, normalQueue: 2 },
+    { permits: 4, reserved: 1, bearer: 1, queue: 11, normalQueue: 2 },
+    { permits: 3, reserved: 1, bearer: 1, queue: 10, normalQueue: 1 },
+  ]);
+  const total = { pool: 4, permits: 4, health: 4 };
+  for (const [count, index] of [
+    [0, 0],
+    [5, 0],
+    [2, 2],
+    [2, -1],
+    [2, 0.5],
+  ] as const)
+    expect(() => httpReplicaCapacity(count, index, total)).toThrow('KERNEL_HTTP_PROCESSES');
+  for (const key of ['pool', 'permits', 'health'] as const)
+    expect(() => httpReplicaCapacity(4, 0, { ...total, [key]: 3 })).toThrow(ConfigError);
+  expect(() => readConfig({ ...baseEnv, KERNEL_PORT: '0', KERNEL_HTTP_PROCESSES: '2' })).toThrow(
+    'KERNEL_HTTP_PROCESSES',
+  );
+});
+
+test.skipIf(process.platform !== 'linux')(
+  'the normal HTTP entry point serves with shared listeners and drains its peers on failure',
+  async () => {
+    const reserve = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
+    const port = reserve.port;
+    reserve.stop();
+    const processGroup = Bun.spawn([process.execPath, '--no-env-file', 'src/server.ts'], {
+      cwd: `${import.meta.dir}/..`,
+      env: {
+        ...process.env,
+        ...baseEnv,
+        KERNEL_HOSTNAME: '127.0.0.1',
+        KERNEL_PORT: String(port),
+        KERNEL_HTTP_PROCESSES: '2',
+        KERNEL_HTTP_POOL_SIZE: '7',
+        KERNEL_HTTP_PERMITS: '5',
+        OPENSEARCH_URL: '',
+        REZICS_KERNEL_TELEMETRY: '0',
+      },
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'inherit',
+    });
+    let output = '';
+    const pump = (async () => {
+      const decoder = new TextDecoder();
+      for await (const chunk of processGroup.stdout) output += decoder.decode(chunk, { stream: true });
+    })();
+    try {
+      const until = Date.now() + 45_000;
+      while (!output.includes('All 2 kernel HTTP processes ready')) {
+        if (Date.now() >= until || processGroup.exitCode !== null)
+          throw new Error('The two kernel listeners did not become ready');
+        await Bun.sleep(30);
+      }
+      const address = `http://127.0.0.1:${port}/health`;
+      for (let i = 0; i < 5; i++) {
+        const response = await fetch(address, { headers: { connection: 'close' } });
+        expect(response.status).toBe(200);
+        await response.arrayBuffer();
+      }
+      const children = Bun.spawnSync(['ps', '--no-headers', '-o', 'pid,args', '--ppid', String(processGroup.pid)]);
+      expect(children.exitCode).toBe(0);
+      const pids = children.stdout
+        .toString()
+        .trim()
+        .split('\n')
+        .filter((line) => /--http-replica [01]$/.test(line))
+        .map((line) => Number(line.trim().split(/\s+/)[0]));
+      expect(pids).toHaveLength(2);
+      process.kill(pids[0]!, 'SIGKILL');
+      expect(await processGroup.exited).toBe(1);
+      for (const pid of pids) expect(() => process.kill(pid, 0)).toThrow();
+      await expect(fetch(address, { signal: AbortSignal.timeout(500) })).rejects.toThrow();
+    } finally {
+      if (processGroup.exitCode === null) processGroup.kill('SIGTERM');
+      await processGroup.exited;
+      await pump;
+    }
+  },
+  90_000,
+);

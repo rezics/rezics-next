@@ -61,11 +61,12 @@ export function getFollowList(
   client: KernelClient,
   authorization: string,
   query: NonNullable<FollowListQuery>,
+  signal?: AbortSignal,
 ): Promise<ListCall> {
   return followsList(client).get({
     query,
     headers: { authorization },
-    fetch: noStore,
+    fetch: signal ? { ...noStore, signal } : noStore,
   });
 }
 

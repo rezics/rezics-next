@@ -9,7 +9,7 @@ target AS MATERIALIZED (
   SELECT t.partition_no,i.* FROM input CROSS JOIN target t
   JOIN search.public_filter_registration r USING(partition_no,physical_target)
   JOIN jsonb_to_recordset(input.claims) AS i(registration text,bootstrap uuid,observation text,
-    consumer text,queried text,covered text,expires bigint,hash text,pit text,previous_work text,retained_work text)
+    consumer text,queried text,covered text,expires bigint,hash text,pit text,witness text,physical_expires bigint,created boolean,previous_work text,retained_work text)
     ON i.registration=r.id AND i.consumer=r.consumer
   WHERE r.state='active'
   ORDER BY r.id,i.bootstrap FOR SHARE OF r
@@ -30,8 +30,8 @@ target AS MATERIALIZED (
     FROM claimed c JOIN registered i USING(partition_no,bootstrap)
   RETURNING partition_no,observation
 ), owned AS (
-  INSERT INTO search.public_filter_pit(partition_no,observation,id,locator,state)
-  SELECT o.partition_no,o.observation,i.hash,i.pit,'owned'
+  INSERT INTO search.public_filter_pit(partition_no,observation,id,locator,state,physical)
+  SELECT o.partition_no,o.observation,i.hash,i.pit,'owned',search.attach_physical_pit(i.hash,i.pit,i.witness,i.physical_expires,i.created)
     FROM retained o JOIN registered i USING(partition_no,observation)
   RETURNING observation
 )

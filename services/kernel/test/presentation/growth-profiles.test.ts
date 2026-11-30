@@ -174,7 +174,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await db.admin.query(
-    'TRUNCATE presentation.profile_activation, presentation.profile, core.outbox, editorial.write_basis, core.receipt',
+    'TRUNCATE presentation.profile_activation, presentation.profile, core.outbox, library.collection_source_output_publication, library.collection_retained_output, editorial.write_basis, core.receipt',
   );
 });
 afterAll(async () => {

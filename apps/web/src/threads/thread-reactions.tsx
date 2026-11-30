@@ -15,14 +15,9 @@ import {
 import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
-import { csrfHeaders } from './composer';
+import { csrfHeaders } from '../reader/lifetime/session-cache';
 import { changeReaction, readReaction } from './reactions';
-import {
-  subjectReactionKinds,
-  type ChangeReactionInput,
-  type ReactionFailure,
-  type ReactionSnapshot,
-} from './reaction-request';
+import type { ChangeReactionInput, ReactionFailure, ReactionSnapshot } from './reaction-request';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactionCommandRecovery } from './contract/reaction-recovery';
 import { observeReactionSession } from './reaction-session';
@@ -88,6 +83,10 @@ function installSingleReactionMenu() {
 export type ThreadReactionsProps = {
   target: { kind: 'thread' | 'post' | 'subject'; id: string };
   counts: Partial<Record<ReactionKind, number>>;
+  /** A new work may accept a vote before its public counts have been projected. */
+  countsAvailable?: boolean;
+  /** False until the page can identify the viewer's current selection. */
+  viewerAvailable?: boolean;
   value: ReactionKind | null;
   signedIn: boolean;
   returnTo: string;
@@ -106,7 +105,7 @@ export type ThreadReactionsProps = {
   /** Native advice can withhold the signed-out entry without granting a writable viewer slot. */
   signInAllowed?: boolean;
   reactionOrigin?: { key: string; reader: string | null; isCurrent(): boolean };
-  presentation?: 'chips' | 'vote' | 'vote-plain';
+  presentation?: 'chips' | 'vote' | 'vote-plain' | 'feed';
   /** Override the Subject phone picker collapse; null keeps every admitted kind in the row. */
   subjectCollapse?: number | null;
   /** Home exposes every admitted Subject kind inline, including kinds with known zero counts. */
@@ -127,16 +126,21 @@ export type ThreadReactionsProps = {
 
 export function ThreadReactions(props: ThreadReactionsProps) {
   const client = useContext(QueryClientContext);
-  const observation = useMemo(() => observeReactionSession(client), [client]);
+  // Public links and unavailable controls cannot dispatch a command or own a reader lease.
+  const publicControls =
+    !props.signedIn && !props.reactionOrigin && (props.signInAllowed !== false || props.personalReady === false);
+  const sessionClient = publicControls ? undefined : client;
+  const observation = useMemo(() => observeReactionSession(sessionClient), [sessionClient]);
   const revision = useSyncExternalStore(observation.subscribe, observation.snapshot, observation.serverSnapshot);
   // A provider replacement is also a new caller, even if its initial session fields happen to match.
   const [provider, setProvider] = useState({ observation, visit: 0 });
   if (provider.observation !== observation) setProvider({ observation, visit: provider.visit + 1 });
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
+    if (publicControls) return;
     setHydrated(true);
     if (props.signedIn) installSingleReactionMenu();
-  }, [props.signedIn]);
+  }, [publicControls, props.signedIn]);
 
   const session = observation.read();
   // Standalone prepared views keep their explicit admission; a real client must have a known browser session.
@@ -159,7 +163,7 @@ export function ThreadReactions(props: ThreadReactionsProps) {
     props.readAuthority ? null : props.sourceWatermark,
     props.optimistic ?? true,
     props.allowedKinds,
-    hydrated,
+    !publicControls && hydrated,
   ]);
   const desiredKey = useRef(key);
   desiredKey.current = key;
@@ -183,6 +187,8 @@ export function ThreadReactions(props: ThreadReactionsProps) {
 function ReactionCaller({
   target,
   counts,
+  countsAvailable = true,
+  viewerAvailable = true,
   value,
   signedIn,
   returnTo,
@@ -273,6 +279,7 @@ function ReactionCaller({
     (reactionOrigin?.isCurrent() ?? true);
 
   useEffect(() => {
+    if (!admitted) return;
     const onPointerDown = () => {
       keyboardFocus.current = null;
     };
@@ -286,7 +293,7 @@ function ReactionCaller({
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
     };
-  }, []);
+  }, [admitted]);
 
   function retain(intent: Intent, message: string = m.candidate_unavailable()) {
     if (!current()) return;
@@ -364,8 +371,11 @@ function ReactionCaller({
         retain(intent, snapshot.reason === 'unavailable' ? undefined : message);
         throw new Error(message);
       }
+      const awaitingFirstProjection =
+        target.kind === 'subject' && !countsAvailable && !sourceWatermark && snapshot.reactionsAsOf === null;
       if (
         requireWatermark &&
+        !awaitingFirstProjection &&
         (!snapshot.reactionsAsOf ||
           (sourceWatermark &&
             (snapshot.reactionsAsOf.epoch < sourceWatermark.epoch ||
@@ -504,11 +514,12 @@ function ReactionCaller({
         key={generation}
         queueChanges={queueChanges}
         counts={resolved?.snapshot.counts ?? counts}
+        countsAvailable={resolved ? !requireWatermark || resolved.snapshot.reactionsAsOf !== null : countsAvailable}
+        viewerAvailable={resolved ? true : viewerAvailable}
         disabled={disabled || !canStart || discarded || recovery !== null || recovering}
         {...(allowedKinds ? { allowedKinds } : {})}
         {...(target.kind === 'subject'
           ? {
-              kinds: subjectReactionKinds,
               ...(subjectCollapse === null ? {} : { collapse: subjectCollapse ?? 2 }),
               ...(inlineKinds ? { inlineKinds: true } : {}),
             }

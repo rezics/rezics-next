@@ -107,7 +107,7 @@ test('two revisions retain their references/citations after a vote change; only 
     expect(votes).toEqual({});
     expect(markup(0, votes)).toContain('First edition');
     expect(markup(1, votes)).toContain(id(21));
-    expect(markup(1, votes)).not.toContain('<a');
+    expect(markup(1, votes)).not.toContain('<a ');
     expect(markup(0, votes)).not.toContain(m.thread_provenance_current_vote());
   }
   expect(reads.filter((call) => call.url.endsWith('/vote'))).toHaveLength(0);

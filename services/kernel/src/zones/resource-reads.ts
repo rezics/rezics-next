@@ -91,7 +91,7 @@ export async function zoneReadTransaction<T>(
 
 /** Copy the admitted document, never the retained original. Appearance tokens are omitted;
  * covered text is empty safe text. Unexpected covered subtrees conceal the page. */
-function publicDocument(row: ZoneHead, index: number): CompositionDocument {
+export function publicDocument(row: ZoneHead, index: number): CompositionDocument {
   const document = structuredClone(row.configuration!.pages[index]!.document);
   const base = `/pages/${index}/document`;
   const appearance = `${base}/root/props/appearance`;

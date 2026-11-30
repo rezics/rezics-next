@@ -287,6 +287,7 @@ export async function readFacetDiscovery(
   }
   const reads: FacetNativeRead[] = [];
   let preparing = false;
+  const continuing = positions.some(Boolean);
   for (const [index, facet] of input.facets.entries()) {
     checkDeadline();
     const plan: FacetNativePlan = {
@@ -309,6 +310,9 @@ export async function readFacetDiscovery(
         positions[index]
       )
         throw restart();
+      // A first page has no later cursor to validate. One missing population
+      // withholds every value, so later captures cannot complete this response.
+      if (!continuing) throw ready();
       preparing = true;
       continue;
     }

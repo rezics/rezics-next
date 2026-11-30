@@ -663,8 +663,11 @@ test('mounted phone, following and Subject readers publish query changes after s
   const following = spyOn(communities, 'readShellCommunities').mockResolvedValue({
     subject: 'reader-one',
     locale: 'en',
-    more: false,
-    items: [{ id: 'space', kind: 'space', title: 'Following space', path: '/spaces/space' }],
+    communities: {
+      more: false,
+      items: [{ id: 'space', kind: 'space', title: 'Following space', path: '/spaces/space' }],
+    },
+    zones: { more: false, items: [] },
   });
   const count = spyOn(inbox, 'readUnreadCount').mockResolvedValue({
     signedIn: true,

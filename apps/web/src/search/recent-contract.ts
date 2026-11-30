@@ -1,6 +1,7 @@
 /** Dependency-free Recent Search vocabulary: native request/result, journal, errors and host capabilities. */
 
 export const RECENT_HISTORY_CHANGED = 'rezics-search-history-changed';
+export const RECENT_FRESH_CREDENTIAL_HEADER = 'X-Rezics-Fresh-Credential';
 export const RECENT_NATIVE_REVISION_MAX = 2_147_483_646;
 export const RECENT_NATIVE_QUERY_TEXT_LIMIT = 256;
 export const RECENT_HISTORY_LIMIT = 32;
@@ -74,8 +75,8 @@ export type RecentWriteResult =
   | { ok: true; value: { id: string | null; revision: number; lastUsed: string } };
 
 export type RecentSearchTransport = {
-  read(cursor: string | undefined, signal: AbortSignal): Promise<RecentReadResult>;
-  write(input: RecentWrite, signal: AbortSignal): Promise<RecentWriteResult>;
+  read(cursor: string | undefined, signal: AbortSignal, freshOnly?: boolean): Promise<RecentReadResult>;
+  write(input: RecentWrite, signal: AbortSignal, freshOnly?: boolean): Promise<RecentWriteResult>;
 };
 
 export type RecentSyncFailure = 'unavailable' | 'conflict';

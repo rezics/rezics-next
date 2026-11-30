@@ -1,11 +1,11 @@
 import { createSpaceEntryCommands, type SpaceEntryCommands } from './space-entry/commands';
 import { SpaceEntryControls } from './space-entry/controls';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useQuery, QueryClient, QueryClientContext } from '@tanstack/react-query';
+import { QueryClient, QueryClientContext } from '@tanstack/react-query';
 import { AnonymousSessionContext, sessionQuery } from '../session/query';
 import { personalRead } from '../kernel/query';
 import { normalizeSessionObservation, subscribeBrowserSession, sessionStateSnapshot } from '../session/browser-state';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureLifetime, useViewerExposure, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { operationIsAdmitted } from '../kernel/exposure';
 import { CollectionFollowControl } from './collection-context/follow';
 import { AccountFollowControl } from './account-context/follow';
@@ -103,8 +103,7 @@ export function useDiscoveryPersonalResults(input: {
     exposureLifetime.getServerSnapshot,
   );
   const exposureOwner = exposure.state === 'signed-in' ? exposure.observation : undefined;
-  const exposureQuery = viewerExposureQuery(exposureOwner);
-  const exposureResult = useQuery({ ...exposureQuery, enabled: !!connected && !!exposureOwner }, client);
+  const exposureResult = useViewerExposure(exposureOwner, !!connected, client);
   const admitted = exposureResult.data;
   const requestKey = JSON.stringify(input.request);
   const signature = JSON.stringify([
@@ -214,7 +213,7 @@ export function useDiscoveryPersonalResults(input: {
         now.csrfToken === session.csrfToken &&
         latest.state === 'signed-in' &&
         latest.observation === exposureOwner &&
-        client.getQueryData(exposureQuery.queryKey) === admitted
+        client.getQueryData(viewerExposureQuery(exposureOwner).queryKey) === admitted
       );
     };
     const ready =

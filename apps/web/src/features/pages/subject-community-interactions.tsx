@@ -4,15 +4,15 @@ import { m } from '../../paraglide/messages.js';
 import { normalizeSessionObservation } from '../../session/browser-state';
 import { browserObservation, type BrowserObservationSnapshot } from '../../session';
 import { SignInPrompt } from '../../threads/write-prompts';
-import { ThreadReactions, type ThreadReactionsProps } from '../../threads/thread-reactions';
+import { type ThreadReactionsProps } from '../../threads/thread-reactions';
 import { ThreadWatch, type ThreadWatchProps } from '../../threads/thread-watch';
 import type { CommunityReactionFreshness, CommunityThread } from './subject-community';
 import { useSubjectCommunityLifetime } from './subject-community-lifetime';
 import { PostActions } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 
-const actionClass =
-  'inline-flex max-w-full items-center text-sm font-medium whitespace-normal [overflow-wrap:anywhere] text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+import { FeedActionBar, type FeedCardLayout } from '../feed/action-bar';
+import { conversationActivity, threadActivity } from '../../threads/activity';
 
 // Standalone lists have no QueryClient. React requires the same snapshot until the store changes.
 const UNKNOWN_OBSERVATION: BrowserObservationSnapshot = { state: 'unknown' };
@@ -33,6 +33,13 @@ export function SubjectCommunityInteractions({
   preparedWatch,
   refreshAdvice,
   verification,
+  renderCard = (menu, footer) => (
+    <>
+      {menu}
+      {footer}
+    </>
+  ),
+  boardHref,
 }: {
   thread: CommunityThread;
   subject: { id: string; label: string };
@@ -46,6 +53,8 @@ export function SubjectCommunityInteractions({
   preparedWatch?: ThreadWatchProps['native'];
   refreshAdvice?: ThreadWatchProps['refreshAdvice'];
   verification?: VerificationConfig;
+  renderCard?: FeedCardLayout;
+  boardHref?: string;
 }) {
   const client = useContext(QueryClientContext);
   const observationStore = client ? browserObservation(client) : undefined;
@@ -106,35 +115,61 @@ export function SubjectCommunityInteractions({
     (advice?.reply === 'sign_in_required' && reader === null);
   const showOverflow = advice?.overflow === true;
 
-  if (!showReply && !canReact && !reactionSignIn && !canWatch && !canShowWatchAdvice && !watchSignIn && !showOverflow)
-    return null;
+  const activity = conversationActivity(thread.nativeCard?.comments ?? undefined);
+  const replyCount =
+    activity.state === 'current'
+      ? activity.count
+      : thread.nativeCard
+        ? undefined
+        : thread.card?.activity
+          ? (threadActivity(thread.card.activity).replyCount ?? undefined)
+          : undefined;
   return (
-    <div data-slot="community-actions" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      {showReply && advice?.reply === 'available' ? (
-        <a className={actionClass} href={replyHref}>
-          {m.feed_action_reply({}, options)}
-        </a>
-      ) : showReply ? (
-        <SignInPrompt returnTo={replyHref} label={m.feed_action_reply({}, options)} compact />
-      ) : null}
-      {canReact ? (
-        <ThreadReactions
-          target={{ kind: 'thread', id: thread.id }}
-          counts={thread.reactions!}
-          value={thread.viewerReaction!}
-          signedIn
-          returnTo={replyHref}
-          personalReady
-          reactionOrigin={lifetime}
-          settleWithRead
-          sourceWatermark={reactionsAsOf!}
-          presentation="chips"
-          locale={locale}
-          {...(preparedTransport ? { preparedTransport } : {})}
-        />
-      ) : reactionSignIn ? (
-        <SignInPrompt returnTo={replyHref} label={m.reaction_react({}, options)} compact />
-      ) : null}
+    <FeedActionBar
+      locale={locale}
+      title={thread.title ?? m.threads_untitled({}, options)}
+      href={href}
+      publicShareHref={href}
+      signedIn={reader !== null}
+      reply={showReply ? { href: replyHref } : undefined}
+      replyUnavailable={!showReply}
+      replyCount={replyCount}
+      reaction={{
+        target: { kind: 'thread', id: thread.id },
+        counts: reactionsAsOf ? (thread.reactions ?? {}) : {},
+        countsAvailable: reactionsAsOf !== null && thread.reactions !== undefined,
+        value: sessionMatches && reactionsAsOf ? (thread.viewerReaction ?? null) : null,
+        viewerAvailable: sessionMatches && thread.viewerReaction !== undefined,
+        personalReady: canReact || reactionSignIn,
+        signInAllowed: reactionSignIn,
+        ...(canReact
+          ? {
+              reactionOrigin: lifetime,
+              sourceWatermark: reactionsAsOf!,
+              ...(preparedTransport ? { preparedTransport } : {}),
+            }
+          : {}),
+      }}
+      reactionPresentation="feed"
+      renderCard={(menu, footer) =>
+        renderCard(
+          <div data-slot="feed-card-menu">{menu}</div>,
+          <div data-slot={advice ? 'community-actions' : undefined}>{footer}</div>,
+        )
+      }
+      overflow={
+        showOverflow && verification
+          ? (readEntries) => (
+              <PostActions
+                target={{ kind: 'thread', id: thread.id }}
+                canonicalHref={href}
+                verification={verification}
+                extraEntries={readEntries}
+              />
+            )
+          : undefined
+      }
+    >
       {canWatch ? (
         <ThreadWatch
           threadId={thread.id}
@@ -168,13 +203,14 @@ export function SubjectCommunityInteractions({
       ) : watchSignIn ? (
         <SignInPrompt returnTo={replyHref} label={m.thread_watch_anonymous({}, options)} compact />
       ) : null}
-      {showOverflow && verification ? (
-        <PostActions target={{ kind: 'thread', id: thread.id }} canonicalHref={href} verification={verification} />
-      ) : showOverflow ? (
-        <a className={actionClass} href={href}>
-          {m.report_more({}, options)}
+      {boardHref && (
+        <a
+          className="inline-flex min-h-8 items-center text-xs text-muted-foreground hover:underline focus-visible:outline-ring pointer-coarse:min-h-11"
+          href={boardHref}
+        >
+          {m.subject_community_board({}, options)}
         </a>
-      ) : null}
-    </div>
+      )}
+    </FeedActionBar>
   );
 }

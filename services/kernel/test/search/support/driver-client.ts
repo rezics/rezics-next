@@ -110,6 +110,7 @@ export function createDriverClient(
   const actualEndpoint = endpoint;
   const child = fork(`${import.meta.dir}/outcome-supervisor.ts`, [], {
     execPath: process.execPath,
+    execArgv: ['--no-env-file'],
     env: process.env,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });

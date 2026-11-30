@@ -40,6 +40,7 @@ export const CATALOGUE_ACTIVATED = 'com.rezics.definitions.catalogue.activated.v
 export const SUBJECT_MERGED = 'com.rezics.subject.merged.v1' as const;
 export const SUBJECT_REVISED = 'com.rezics.subject.revised.v1' as const;
 export const SEMANTIC_ERASURE_PROGRESS = 'com.rezics.semantic.erasure.progress.v1' as const;
+export const PUBLIC_SOURCE_ADVANCED = 'com.rezics.semantic.public-source.advanced.v1' as const;
 export const CANONICAL_GENERATION_COMMITTED = 'com.rezics.semantic.canonical-generation.committed.v1' as const;
 export const CANONICAL_GENERATION_CONTINUATION = 'com.rezics.semantic.canonical-generation.continuation.v1' as const;
 export const CANONICAL_GENERATION_REBUILD_CONTINUED =
@@ -203,7 +204,7 @@ export const SEMANTIC_EVENTS = {
     },
     { additionalProperties: false },
   ),
-  'com.rezics.semantic.public-source.advanced.v1': Type.Object(
+  [PUBLIC_SOURCE_ADVANCED]: Type.Object(
     { id: UUID, bootstrap: UUID, execution: Type.String({ minLength: 1, maxLength: 4096 }) },
     { additionalProperties: false },
   ),

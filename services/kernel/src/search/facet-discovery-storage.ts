@@ -689,7 +689,7 @@ export function createFacetDiscoveryStorage(
           ],
         );
         meter.frontierWrites++;
-        return publish;
+        return publish ? true : ('progress' as const);
       });
     } catch (error) {
       failed = true;

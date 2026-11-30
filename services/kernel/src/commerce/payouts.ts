@@ -235,7 +235,7 @@ export function createPayouts({ pool, clock }: { pool: Pool; clock?: (() => Date
     if (buyerRoute === null) return { changed: false };
     // One order anchor and only the event's immutable transaction keys in the buyer's partition.
     const order = await readOrder(pool, buyerRoute, orderId);
-    if (!order || order.settlement !== 'paid') return { changed: false };
+    if (!order || order.workBuyout || order.settlement !== 'paid') return { changed: false };
     const transactions = await readNamedOrderTransactions(pool, buyerRoute, orderId, ids);
     if (transactions.length !== ids.length) throw new MoneyInterpretationUnavailable();
     const integration = await checkoutIntegrationMoney(pool, buyerRoute, order);

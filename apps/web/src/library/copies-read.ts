@@ -1,7 +1,6 @@
 import { isCalendarDate } from '@rezics/filter';
-import { libraryCopyStatusLabel } from './profiles';
-import definitions from '../kernel/recorded/definitions-release.json';
-import type { Release } from '../subject/definitions';
+import { pickText } from '@rezics/composition';
+import { bundledLegacyCopyStatusLabels } from '@rezics/definitions/bundled-display';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import type { CopyProfile } from './copies-profiles';
@@ -191,10 +190,7 @@ function statusWriteOf(value: unknown): CopyStatusWrite | undefined {
 }
 
 export function copyStatusLabel(status: CopyStatusRead): string {
-  return (
-    libraryCopyStatusLabel(definitions.release as unknown as Release, '', 'legacy-unspecified', status, getLocale())
-      ?.text ?? m.library_other()
-  );
+  return pickText(bundledLegacyCopyStatusLabels(status) ?? {}, getLocale()).text || m.library_other();
 }
 
 function textOf(value: unknown, max: number): string | null | undefined {

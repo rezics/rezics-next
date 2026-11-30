@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import defaultFixtures from '../fixtures.json' with { type: 'json' };
+import releaseRecording from '../recorded/definitions-release.json' with { type: 'json' };
 import type { Fixtures, KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
 import { chosenLabels, isRecord, languageList, localizeRecording, originalLanguage } from './languages.ts';
@@ -11,17 +12,26 @@ type SearchResponse = Extract<
 type SuggestionResponse = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$suggest']['get']>>['data']>;
 
 const storyFixtures = defaultFixtures as unknown as Fixtures;
+let workCredits: Fixtures | undefined;
 
-function requestType(filter: unknown): string | undefined {
-  if (!isRecord(filter)) return undefined;
+export function prepareWorkCreditSearch(subjects: Fixtures['subjects']) {
+  workCredits = { ...storyFixtures, subjects };
+  return () => {
+    workCredits = undefined;
+  };
+}
+
+function requestTypes(filter: unknown): string[] | undefined {
+  if (!isRecord(filter)) return;
   if (isRecord(filter.type) && Array.isArray(filter.type.in))
-    return filter.type.in.find((value): value is string => typeof value === 'string');
-  if (Array.isArray(filter.and))
-    for (const clause of filter.and) {
-      const type = requestType(clause);
-      if (type) return type;
-    }
-  return undefined;
+    return filter.type.in.filter((value): value is string => typeof value === 'string');
+  if (!Array.isArray(filter.and)) return;
+  let types: string[] | undefined;
+  for (const clause of filter.and) {
+    const selected = requestTypes(clause);
+    if (selected) types = types?.filter((type) => selected.includes(type)) ?? selected;
+  }
+  return types;
 }
 
 function statementFilters(filter: unknown): { property: string; values: string[] }[] {
@@ -107,12 +117,14 @@ function subjectHit(
 function fixtureSearch(fixtures: Fixtures, body: Record<string, unknown>): SearchResponse {
   const languages = languageList(body.languages);
   const query = typeof body.text === 'string' ? body.text.trim() : '';
-  const type = requestType(body.filter);
+  const types = requestTypes(body.filter);
   const properties = statementFilters(body.filter);
   const matched = fixtures.subjects
     .filter(
       (subject) =>
-        (!type || subject.type === type) && matchesText(subject, query) && matchesStatements(subject, properties),
+        (!types || types.includes(subject.type)) &&
+        matchesText(subject, query) &&
+        matchesStatements(subject, properties),
     )
     .sort((left, right) => {
       const byLabel = (left.labels.en ?? '').localeCompare(right.labels.en ?? '');
@@ -181,8 +193,42 @@ async function searchStory(
   const languages = languageList(body.languages);
   if (languages.length === 0) return undefined;
   const query = typeof body.text === 'string' ? body.text : undefined;
-  const type = requestType(body.filter);
-  if (query === undefined) return undefined;
+  const types = requestTypes(body.filter);
+  if (workCredits) {
+    const result = fixtureSearch(workCredits, body);
+    if (body.representation !== 'discovery-v1') return { ...result, status: 200 };
+    const hits = result.subjects.map((hit) => ({
+      key: { owner: 'semantic', kind: hit.type, route: Number.parseInt(hit.id.slice(24, 28), 16), id: hit.id },
+      summary: { kind: 'subject', value: hit.summary },
+      labels: hit.labels,
+      descriptions: hit.descriptions,
+      matchEvidence: { state: 'unavailable' },
+    }));
+    const kinds = [...new Set(result.subjects.map((s) => s.type))];
+    const typeLabels: Record<string, { labels: Record<string, string> }> = releaseRecording.release.types;
+    const icons: Record<string, string> = {
+      'schema:Book': 'book',
+      'schema:Movie': 'film',
+      'schema:TVSeries': 'tv',
+      'schema:VideoGame': 'gamepad',
+    };
+    return {
+      status: 200,
+      hits,
+      next: result.next,
+      as_of: result.as_of,
+      kinds: {
+        values: kinds.map((id) => ({
+          id,
+          labels: typeLabels[id]?.labels ?? {},
+          icon: icons[id] ?? 'shapes',
+        })),
+        next: null,
+      },
+    };
+  }
+  if (query === undefined || (types && types.length !== 1)) return undefined;
+  const type = types?.[0];
   const baseName = type ? 'search-typed' : 'search';
   const recording = [...languages.map((language) => recordings[`${baseName}-${language}`]), recordings[baseName]].find(
     (candidate) =>
@@ -202,6 +248,13 @@ async function suggestionStory(
   const languages = languageList(url.searchParams.getAll('languages'));
   const query = url.searchParams.get('q')?.trim().toLocaleLowerCase() ?? '';
   if (languages.length === 0 || query.length === 0) return undefined;
+  if (workCredits) {
+    const filter = JSON.parse(url.searchParams.get('filter') ?? 'null') as unknown;
+    const types =
+      isRecord(filter) && isRecord(filter.type) && Array.isArray(filter.type.in) ? filter.type.in : undefined;
+    const subjects = workCredits.subjects.filter((subject) => !types || types.includes(subject.type));
+    return { ...fixtureSuggestions({ ...workCredits, subjects }, request), status: 200 };
+  }
   const source = recordings.search;
   if (!source || !Array.isArray(source.subjects)) return undefined;
   const subjects = source.subjects.filter(

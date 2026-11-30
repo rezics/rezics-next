@@ -12,6 +12,7 @@ import {
   type GrowthReport,
 } from '../support/growth.ts';
 import { observeSql } from './support/sql-observer.ts';
+import { COLD_BACKEND_DISCARD_LIMIT } from '../support/growth-config.ts';
 import {
   createGrowthReportNativeRelayFixture,
   seedAxis,
@@ -24,7 +25,8 @@ import {
 const scales = [64, 512, 4096] as const;
 const repetitions = 3;
 const warmups = 1;
-const runsPerScale = repetitions + warmups;
+// A discarded measurement still submits a real report and needs a distinct target.
+const runsPerScale = repetitions + warmups + COLD_BACKEND_DISCARD_LIMIT;
 const bounds = { rows: 'constant', blocks: 'logarithmic', statements: 'constant' } as const;
 const sourceType = 'com.rezics.content.report.created.v1';
 const projectedType = 'com.rezics.content.report-target.projected.v1';
@@ -217,7 +219,6 @@ async function runSubmissionGrowth(): Promise<void> {
   const inputs = new Map<number, RunInput>();
   const reportIds = new Map<number, string>();
   const operationSql: RawObservation[] = [];
-  let runOffset = 0;
   const observer = observeSql(db.pool);
   let report: GrowthReport;
   try {
@@ -232,10 +233,9 @@ async function runSubmissionGrowth(): Promise<void> {
           usedTargetPartitions,
           usedBoardPartitions,
           usedSourcePartitions,
-          runOffset,
+          reportIds.size,
           inputs,
         );
-        runOffset += plans.length;
         await seedAxis(database.admin, 'source', plans, scale, unrelatedSourceRoute);
         await relay!.drainToHead();
       },
@@ -299,7 +299,6 @@ async function runRelayGrowth(axis: Axis, replayOnly = false): Promise<ReportSou
   const inputs = new Map<number, RunInput>();
   const sources = new Map<number, ReportSource>();
   const operationSql: RawObservation[] = [];
-  let runOffset = 0;
   const observer = observeSql(db.pool);
   let report: GrowthReport;
   try {
@@ -316,10 +315,9 @@ async function runRelayGrowth(axis: Axis, replayOnly = false): Promise<ReportSou
           usedTargetPartitions,
           usedBoardPartitions,
           usedSourcePartitions,
-          runOffset,
+          sources.size,
           inputs,
         );
-        runOffset += plans.length;
         if (axis === 'outbox') {
           for (const plan of plans)
             await seedOutboxHistory(

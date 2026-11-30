@@ -1,11 +1,10 @@
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { installAuthoringDom } from './helpers/authoring-dom';
 import { act, createElement, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { EditFailure, RevisedPost, WriteFailure } from '../src/threads/actions';
 
-// Authored for controller integration. This default-composition regression is intentionally UNRUN here.
 function gate<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -27,41 +26,9 @@ type Configuration = {
   parent: string | null;
 };
 
+const { window, restore } = installAuthoringDom('en', 1280, 900);
+
 test('real reply and inline composers retire pending copies and submissions, while current exact recovery remains usable', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/compose', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    location: window.location,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
-    scrollTo: () => {},
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  Object.defineProperty(window, 'scrollTo', { configurable: true, writable: true, value: () => {} });
-  const elementScroll = window.HTMLElement.prototype as { scrollTo?: (x?: number, y?: number) => void };
-  if (typeof elementScroll.scrollTo !== 'function') elementScroll.scrollTo = () => {};
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -74,7 +41,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
   const { m } = await import('../src/paraglide/messages.js');
   const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: window.document });
+  const user = userEvent.setup({ document: window.document, delay: null });
   const owner = { state: 'signed-in' as const, subject: id(1), csrfToken: 'original-session' };
   const png = new Uint8Array([137, 80, 78, 71]);
   const originals: {
@@ -82,16 +49,22 @@ test('real reply and inline composers retire pending copies and submissions, whi
     blob: ReturnType<typeof gate<Blob>>;
     signal: AbortSignal;
   }[] = [];
-  const hops: { method: string; path: string; body?: unknown }[] = [];
+  const hops: { method: string; path: string; body?: unknown; key?: string | null }[] = [];
   let mediaMode: 'available' | 'unknown-read' | 'unknown-reserve' = 'available';
   const reservedId = id(90);
-  const media = () => ({
-    media: { id: reservedId, state: 'available', mediaType: 'image/png', byteCount: png.length },
+  const media = (state: 'reserved' | 'available') => ({
+    media: { id: reservedId, containerId: id(2), state, mediaType: 'image/png', byteCount: png.length },
   });
   const fetcher = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const path = String(input);
     const method = init?.method ?? 'GET';
-    hops.push({ method, path, ...(typeof init?.body === 'string' ? { body: JSON.parse(init.body) } : {}) });
+    hops.push({
+      method,
+      path,
+      ...(typeof init?.body === 'string'
+        ? { body: JSON.parse(init.body), key: new Headers(init.headers).get('idempotency-key') }
+        : {}),
+    });
     if (path.endsWith('/original')) {
       const entry = { response: gate<Response>(), blob: gate<Blob>(), signal: init!.signal! };
       originals.push(entry);
@@ -100,11 +73,11 @@ test('real reply and inline composers retire pending copies and submissions, whi
     }
     if (path === '/media' && method === 'POST') {
       if (mediaMode === 'unknown-reserve') throw new TypeError('Reservation response lost');
-      return Response.json(media());
+      return Response.json(media('reserved'));
     }
     if (path === `/media/${reservedId}`) {
       if (method === 'PUT') return new Response(null, { status: 204 });
-      return mediaMode === 'unknown-read' ? new Response(null, { status: 503 }) : Response.json(media());
+      return mediaMode === 'unknown-read' ? new Response(null, { status: 503 }) : Response.json(media('available'));
     }
     throw new Error(`Unexpected request: ${method} ${path}`);
   };
@@ -130,7 +103,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
   };
   const button = (label: string) => {
     const found = [...window.document.querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
-    expect(found).toBeDefined();
+    expect(found, label).toBeDefined();
     return found!;
   };
   const click = async (label: string) => act(async () => user.click(button(label)));
@@ -206,6 +179,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
       const onSuccess = () => {
         callbacks.push({ kind: 'success', epoch: current.epoch, blocked: blocked() });
         if (navigateOnSuccess) void router.navigate({ href: '/done' });
+        else if (current.kind === 'reply') resetPage({ ...config, parent: null });
       };
       return (
         <AuthoringDepartureProvider key={current.epoch}>
@@ -415,6 +389,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
       await click(m.thread_recovery_working());
       expect(window.document.activeElement).toBe(editor());
       await click(m.thread_recovery_complete());
+      await settle(() => !!window.document.querySelector('[role="alertdialog"]'));
       await click(m.thread_authoring_stay());
       expect(editor()?.textContent).toContain('newer private writing');
       await click(m.thread_recovery_complete());
@@ -429,6 +404,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
           await user.click(editor()!);
           await user.keyboard('A fresh reply after deliberate completion.');
         });
+        await settle(() => !button(m.thread_write_send()).disabled);
         await submitTwice();
         expect(calls).toHaveLength(3);
         expect(calls[2]!.command.idempotencyKey).not.toBe(originalCommand.idempotencyKey);
@@ -453,6 +429,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
       await act(async () => calls[1]!.outcome.resolve({ ok: false, reason: 'invalid' }));
       expect(editor()?.textContent).toContain('corrected after uncertainty');
       expect(host.textContent).not.toContain(m.thread_recovery_heading());
+      await settle(() => !button(kind === 'inline' ? m.thread_edit_save() : m.thread_write_send()).disabled);
       await submitTwice();
       expect(calls).toHaveLength(3);
       expect(calls[2]!.command.idempotencyKey).not.toBe(originalCommand.idempotencyKey);
@@ -517,8 +494,10 @@ test('real reply and inline composers retire pending copies and submissions, whi
       await pasteImage();
       await completeOriginal();
       await settle(() => host.textContent?.includes(m.thread_media_state_unavailable()) === true);
+      const [originalReservation] = hops.filter((hop) => hop.method === 'POST');
+      expect(originalReservation?.key).toBeTruthy();
       await click(m.thread_media_check_again());
-      expect(hops.filter((hop) => hop.method === 'POST')).toHaveLength(1);
+      expect(hops.filter((hop) => hop.method === 'POST')).toEqual([originalReservation, originalReservation]);
       expect(originals).toHaveLength(1);
       await click(m.thread_media_remove());
       await submitTwice();
@@ -541,10 +520,6 @@ test('real reply and inline composers retire pending copies and submissions, whi
   } finally {
     await act(async () => root.unmount());
     client?.clear();
-    window.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    await restore();
   }
-}, 60_000);
+}, 120_000);

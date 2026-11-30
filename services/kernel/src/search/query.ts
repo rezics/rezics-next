@@ -15,15 +15,11 @@ import {
   validateSearchAfter,
 } from './query-payload.ts';
 import { subjectAlias, subjectIndexName } from './indices.ts';
-import { type OpenSearch, type SearchRequestWork, SearchUnavailableError } from './opensearch.ts';
+import { type OpenSearch, OpenSearchError, type SearchRequestWork, SearchUnavailableError } from './opensearch.ts';
 import type { RatingPhase } from './rating-cursor.ts';
 import { searchRatingSubjectHits, searchRatingSubjects } from './rating-query.ts';
 import type { PublicRatingEpoch } from './rating-source.ts';
-import {
-  readSubjectMatchEvidencePage,
-  type EngineMatchEvidence,
-  type MatchEvidenceQuery,
-} from './match-evidence.ts';
+import { readSubjectMatchEvidencePage, type EngineMatchEvidence, type MatchEvidenceQuery } from './match-evidence.ts';
 
 import {
   HIT_TEMPLATE,
@@ -148,6 +144,33 @@ function subjectHit(hit: StoredHit): SubjectHit {
     partition: hit._source.partition,
     securityRevision: hit._source.security_revision,
   };
+}
+
+/** A new API process can observe the released scripts left by the normal installer. Each keyed,
+ * current native body must exactly match the release before this caller can skip installation. */
+export async function ensureTemplates(search: OpenSearch, prefix: string): Promise<void> {
+  subjectAlias(prefix);
+  try {
+    for (const { name, body } of templates) {
+      const id = prefix + name;
+      const result = await search.request('GET', '/_scripts/' + id).catch((error: unknown) => {
+        if (error instanceof OpenSearchError && error.status === 404) return { status: error.status, body: error.body };
+        throw error;
+      });
+      if (result.status === 404 && isDeepStrictEqual(result.body, { _id: id, found: false })) {
+        return await installTemplates(search, prefix);
+      }
+      const existing = result.body as { _id?: unknown; found?: unknown; script?: unknown } | null;
+      if (result.status !== 200 || existing?._id !== id || existing.found !== true || !existing.script) {
+        throw new SearchUnavailableError();
+      }
+      if (!isDeepStrictEqual(existing, { _id: id, found: true, script: (body as { script: unknown }).script })) {
+        return await installTemplates(search, prefix);
+      }
+    }
+  } catch {
+    throw new SearchUnavailableError('OpenSearch template startup is unavailable');
+  }
 }
 
 export async function installTemplates(search: OpenSearch, prefix: string): Promise<void> {

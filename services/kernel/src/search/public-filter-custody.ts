@@ -1,12 +1,25 @@
-import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
+import {
+  completePhysicalShards,
+  physicalPitStatsQuery,
+  physicalPitWitness,
+  pitSharingWindowMs,
+  type PhysicalPitStats,
+} from './physical-pit.ts';
+import {
+  bookBindingStep,
+  bookCostShare,
+  hasBookBindingSteps,
+  type BindingStep,
+} from '../request/book-binding-steps.ts';
 import { lockPublicationAdmission, readPublicationFence } from './publication-admission.ts';
-import { encode, decode, requireValue, treeByteLength } from './public-filter-codec.ts';
+import { encode, decode, publicFilterDigest as digest, requireValue, treeByteLength } from './public-filter-codec.ts';
 import { encodeGenerationPublicationQueried } from './generation-publication-pin.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { canonicalDiscoveryCatalogue, publicFilterCatalogue } from './discovery-catalogue.ts';
+import { DISCOVERY_FORMAT_IDENTITY_QUERY, matchesDiscoveryFormatIdentity } from './discovery-format-identity.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import { readRepairWinnerCheckpoint } from './public-filter-repair-checkpoint.ts';
-import { withNativePublicFilterRepairReadBatch } from './native-bindings.ts';
+import { nativePublicFilterRepairTerminal, withNativePublicFilterRepairReadBatch } from './native-bindings.ts';
 import repairTransaction from './public-filter-custody-repair-transaction.sql';
 import repairFinish from './public-filter-custody-repair-finish.sql';
 import repairWriters from './public-filter-custody-repair-writers.sql';
@@ -20,7 +33,7 @@ import repairEffect from './public-filter-custody-repair-effect.sql';
 import repairPages from './public-filter-custody-repair-pages.sql';
 import repairState from './public-filter-custody-repair-state.sql';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Pool, PoolClient, QueryResult } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
@@ -43,6 +56,7 @@ import releaseExists from '../semantic/definitions-exists.sql';
 import compositeReference from '../semantic/composite-read.sql';
 import { discardConnection, withConnection, withoutQueryAccounting } from '../database/pool.ts';
 import { withBoundedReadLifetime, type NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
+import { newPitOpening } from '../request/pit-opening.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { compileFilter } from './filter.ts';
@@ -73,7 +87,9 @@ import type {
   CustodyRetainedDefinition,
   CustodyReleaseReference,
   CustodyRegistration,
+  CustodyPitPreflight,
   PublicFilterCustody,
+  CustodyUse,
 } from './public-filter-custody-contract.ts';
 import {
   insertSegmentRows,
@@ -87,6 +103,9 @@ const retainServing = readFileSync(new URL('./public-filter-custody-retain-servi
 const readSql = readFileSync(new URL('./public-filter-custody-read.sql', import.meta.url), 'utf8');
 // Process-local hints span factories (and wrapped pools). No hint can establish durable drain.
 const drainWaiters = new Map<string, Set<() => void>>();
+type PhysicalPitAttachment = { witness: string; physical_expires: number; created: boolean };
+const openingPhysicalPits = new WeakMap<Pool, Map<string, Promise<void>>>();
+
 function drainSignal(observation: string) {
   let signalled = false;
   let resume: (() => void) | undefined;
@@ -130,7 +149,6 @@ export {
   encode as encodePublicFilterNativeState,
   decode as decodePublicFilterNativeState,
 } from './public-filter-codec.ts';
-const digest = (value: unknown) => createHash('sha256').update(encode(value)).digest('hex');
 function text(value: unknown): asserts value is string {
   requireValue(typeof value === 'string' && value.length > 0 && value.length <= 65536 && !value.includes('\0'));
 }
@@ -156,6 +174,13 @@ function rows(value: CustodyExecution['ownRows']) {
     text(row.original);
     text(row.terminal);
   }
+}
+/** Validate the original START and each owned row before persisting an execution. */
+export function encodeCustodyExecution(execution: CustodyExecution): string {
+  text(execution.id);
+  text(execution.start.observation);
+  rows(execution.ownRows);
+  return encode(execution);
 }
 function queried(value: PublicFilterQueriedObservation) {
   publicFilterCatalogue(value.consumer);
@@ -207,6 +232,19 @@ function operationCost(pool: Pool, context: PublicFilterConsumerContext): Meter 
   return meter;
 }
 
+function observeCustodyQueries(raw: PoolClient): PoolClient {
+  const observed = Object.create(raw) as PoolClient;
+  observed.query = ((query: NativeReadQueryConfig | string, values?: unknown[]) => {
+    const complete = queryCompletion.getStore();
+    // Account the physical reply even when its caller already expired.
+    return raw.query(query, values).then((result) => {
+      complete?.(result);
+      return result;
+    });
+  }) as PoolClient['query'];
+  return observed;
+}
+
 /** Keep the original Pool's checkout/release custody, including a checkout arriving after expiry. */
 function connection<T>(meter: Meter, work: (client: PoolClient) => Promise<T>, unfinished?: () => boolean): Promise<T> {
   const { pool, context } = lifetimes.get(meter)!;
@@ -216,15 +254,7 @@ function connection<T>(meter: Meter, work: (client: PoolClient) => Promise<T>, u
       withoutQueryAccounting(() =>
         withConnection(pool, async (raw) => {
           physical = raw;
-          const observed = Object.create(raw) as PoolClient;
-          observed.query = ((query: NativeReadQueryConfig) => {
-            const complete = queryCompletion.getStore();
-            // Observe the physical reply even when its caller has already expired.
-            return raw.query(query).then((result) => {
-              complete?.(result);
-              return result;
-            });
-          }) as PoolClient['query'];
+          const observed = observeCustodyQueries(raw);
           try {
             return await bounded(observed);
           } finally {
@@ -297,6 +327,11 @@ class Failure extends Error {
     super(reason);
   }
 }
+class DiscoveryGenerationChanged extends Failure {
+  constructor() {
+    super('binding_mismatch');
+  }
+}
 function check(context: PublicFilterConsumerContext) {
   requireValue(Number.isFinite(context.deadline));
   if (context.deadline <= Date.now()) throw new Failure('deadline');
@@ -312,6 +347,7 @@ function failure(error: unknown, meter: CustodyCost): CustodyFailure {
   return {
     status: reason === 'deadline' || reason === 'owner_unavailable' ? 'unavailable' : 'unready',
     reason,
+    ...(error instanceof DiscoveryGenerationChanged && { physicalChanged: true as const }),
     cost: meter,
   };
 }
@@ -364,7 +400,7 @@ function storedDefinition(definition: CustodyDefinition<PublicCanonicalCaptureIn
   if (!embedded) throw new Failure('definition_missing');
   return embedded;
 }
-function encodeInstalledDefinition(definition: CustodyDefinition<PublicCanonicalCaptureInput>) {
+function encodeInstalledDefinition(definition: CustodyDefinition<PublicCanonicalCaptureInput>, checkSize = true) {
   // Installed releases share the same immutable owner reference at every size.
   const retained: CustodyRetainedDefinition = {
     ...definition,
@@ -374,7 +410,7 @@ function encodeInstalledDefinition(definition: CustodyDefinition<PublicCanonical
     },
   };
   const encoded = encode({ digest: digest(retained), data: retained });
-  requireValue(Buffer.byteLength(encoded) <= 1_048_576);
+  if (checkSize) requireValue(Buffer.byteLength(encoded) <= 1_048_576);
   return encoded;
 }
 async function engine<T>(
@@ -384,7 +420,7 @@ async function engine<T>(
   method: Parameters<OpenSearch['request']>[0],
   path: string,
   body?: unknown,
-  options?: { onDispatch?: () => void; query?: Record<string, string> },
+  options?: { onDispatch?: () => void; query?: Record<string, string>; requiredStatus?: number },
 ) {
   check(context);
   meter.engineRequests++;
@@ -397,6 +433,8 @@ async function engine<T>(
     timeoutMs: Math.max(1, context.deadline - Date.now()),
   });
   meter.bytes += treeByteLength(response.body);
+  if (options?.requiredStatus !== undefined && response.status !== options.requiredStatus)
+    throw new Failure('owner_unavailable');
   if (path.endsWith('/_search'))
     meter.engineIteratorSteps += (response.body as { _shards: { total: number } })._shards.total;
   return response.body;
@@ -406,8 +444,17 @@ async function native(
   meter: Meter,
   context: PublicFilterConsumerContext,
   target: string,
+  discoveryGeneration?: Readonly<{ uuid: string; incarnation: string }>,
 ): Promise<string> {
   requireValue(/^[a-z0-9][a-z0-9_-]{0,254}$/.test(target));
+  if (discoveryGeneration) {
+    const metadata = await engine<unknown>(search, meter, context, 'GET', `/${target}`, undefined, {
+      query: DISCOVERY_FORMAT_IDENTITY_QUERY,
+      requiredStatus: 200,
+    });
+    if (!matchesDiscoveryFormatIdentity(metadata, target, discoveryGeneration)) throw new DiscoveryGenerationChanged();
+    return discoveryGeneration.uuid;
+  }
   const metadata = await engine<Record<string, { settings: { index: { uuid: string } } }>>(
     search,
     meter,
@@ -629,9 +676,11 @@ export async function readWithPublicationWriterRepair<T>(job: string, read: () =
 }
 
 /** The sole native guard: owner verification runs between released and freshly reopened local homes. */
-type VerificationRow = { revision: string; progress: string | null };
+type VerificationRow = { revision: string; evidence_revision: string; progress: string | null };
 type RepairVerificationProgress = {
   identity: string;
+  linkIdentity?: string;
+  privacyIdentity?: string | null;
   linked: number;
   linkFrontier: string | null;
   after: number;
@@ -660,6 +709,7 @@ export async function readPublicFilterRepairSettlement(
     queried: PublicFilterQueriedObservation;
     execution: string;
     commitReceiverManifest?: true;
+    terminalReceipt?: object;
   }>,
   context: PublicFilterConsumerContext,
 ): Promise<PublicFilterRepairSettlementResult> {
@@ -680,8 +730,9 @@ export async function readPublicFilterRepairSettlement(
     const transport = createOpenSearch(url);
     const capacity = () => {
       const inputs = spent.inputKeys + meter.inputKeys;
-      // The owning publication meter charges maintenance by native inputs.
-      const width = Math.max(allowance?.maintenance ? inputs : spent.candidates + meter.candidates, 1);
+      // An independent settlement verifies original repair inputs, including empty windows.
+      // An enclosing serving role keeps its own candidate-based allowance.
+      const width = Math.max(allowance?.maintenance === false ? spent.candidates + meter.candidates : inputs, 1);
       return {
         keys: inputLimit - inputs,
         bytes: 4 * 1024 * 1024 - spent.bytes - meter.bytes,
@@ -755,22 +806,43 @@ export async function readPublicFilterRepairSettlement(
         'BEGIN ISOLATION LEVEL REPEATABLE READ',
         admit,
       );
-    const authority = async (db: Queryable, targets: string[], lock = false) => {
+    const readAuthorities = async (db: Queryable, targets: string[], lock = false) => {
       const points = targets.length * 4;
       // Each target is one bounded range probe over four native revision rows.
       meter.inputKeys += points - 1;
       meter.dependencyPoints += targets.length;
       meter.rows += points - 1;
-      const result = await db.query<{ revisions: string[] }>(
-        `SELECT array_agg(revision::text ORDER BY physical_target,lane) AS revisions
+      const result = await db.query<{ physical_target: string; revisions: string[] }>(
+        `SELECT physical_target,array_agg(revision::text ORDER BY lane) AS revisions
          FROM (
            SELECT physical_target,lane,revision FROM search.public_filter_repair_authority
            WHERE physical_target=ANY($1::text[]) ORDER BY physical_target,lane ${lock ? 'FOR SHARE' : ''}
-         ) authority`,
+         ) authority GROUP BY physical_target`,
         [targets],
       );
-      if (result.rows[0]?.revisions?.length !== points) throw new Failure('owner_unavailable');
-      return digest(result.rows[0].revisions);
+      return new Map(result.rows.map((row) => [row.physical_target, row.revisions]));
+    };
+    const authorityDigest = (rows: Map<string, string[]>, targets: string[]) =>
+      digest(
+        [...targets].sort().flatMap((target) => {
+          const revisions = rows.get(target);
+          if (revisions?.length !== 4) throw new Failure('owner_unavailable');
+          return revisions;
+        }),
+      );
+    const authority = async (db: Queryable, targets: string[], lock = false) =>
+      authorityDigest(await readAuthorities(db, targets, lock), targets);
+    const sourceAuthority = async (db: Queryable, targets: string[], lock = false) => {
+      const rows = await readAuthorities(db, [...targets, '@privacy'], lock);
+      return {
+        sourceVersion: authorityDigest(rows, targets),
+        privacyVersion: rows.has('@privacy')
+          ? authorityDigest(
+              rows,
+              targets.map((target) => (target === '@source' ? '@privacy' : target)),
+            )
+          : null,
+      };
     };
     const load = async (db: Queryable, raw: Queryable) => {
       const stateRow = await repairState.run(db, keys);
@@ -846,10 +918,9 @@ export async function readPublicFilterRepairSettlement(
       )
         throw new Failure('binding_mismatch');
       const sourceTargets = ['', '@source', ...('representation' in retained.definition.capture ? ['@accounts'] : [])];
-      const sourceVersion = await authority(db, sourceTargets);
-      const identity = digest({
+      const { sourceVersion, privacyVersion } = await sourceAuthority(db, sourceTargets);
+      const original = {
         ...state,
-        sourceVersion,
         fence: null,
         definition: retained.definition,
         execution: retained.execution,
@@ -857,10 +928,10 @@ export async function readPublicFilterRepairSettlement(
         // Current work may record a subsequent query on the same immutable observation.
         // The original is bound above by its own closed execution, cut and native fence.
         registration: stateRow.registration,
-      });
+      };
       let row = (
         await db.query<VerificationRow>(
-          `SELECT revision::text,progress FROM search.public_filter_repair_verification
+          `SELECT revision::text,evidence_revision::text,progress FROM search.public_filter_repair_verification
            WHERE (partition_no,observation,execution)=($1,$2,$3) FOR UPDATE`,
           keyValues,
         )
@@ -869,21 +940,60 @@ export async function readPublicFilterRepairSettlement(
         row = (
           await db.query<VerificationRow>(
             `INSERT INTO search.public_filter_repair_verification(partition_no,observation,execution)
-             VALUES ($1,$2,$3) RETURNING revision::text,progress`,
+             VALUES ($1,$2,$3) RETURNING revision::text,evidence_revision::text,progress`,
             keyValues,
           )
         ).rows[0]!;
       }
+      // Changing any original page or effect clears the row's progress and advances
+      // evidence_revision. A different owner's projection can change Source authority,
+      // but cannot change these retained ordinal/predecessor links.
+      const linkIdentity = digest({ original, evidenceRevision: row.evidence_revision });
+      const identity = digest({ linkIdentity, sourceVersion, ...(privacyVersion && { privacyVersion }) });
+      const privacyIdentity = privacyVersion ? digest({ linkIdentity, privacyVersion }) : undefined;
+      const initialProgress: RepairVerificationProgress = {
+        identity,
+        linkIdentity,
+        ...(privacyIdentity && { privacyIdentity }),
+        linked: -1,
+        linkFrontier: null,
+        after: -1,
+        page: null,
+        item: 0,
+        winners: null,
+      };
       let progress = row.progress ? decode<RepairVerificationProgress>(row.progress) : null;
+      // Existing completed proofs carry the former digest, which covered both the
+      // original and live authority. Adopt them only under that exact current digest.
+      if (
+        progress &&
+        !privacyVersion &&
+        !progress.linkIdentity &&
+        progress.identity === digest({ ...original, sourceVersion })
+      )
+        progress = { ...progress, identity, linkIdentity };
+      // Every accepted native Source step in this prefix used retained complete
+      // dependencies. Replacing a mutable projection build cannot change those steps.
+      if (progress && privacyIdentity && progress.privacyIdentity === privacyIdentity)
+        progress = { ...progress, identity };
       if (progress && progress.identity !== identity) {
-        row = (
-          await db.query<VerificationRow>(
-            `UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=NULL
-             WHERE (partition_no,observation,execution)=($1,$2,$3) RETURNING revision::text,progress`,
-            keyValues,
-          )
-        ).rows[0]!;
-        progress = null;
+        const sameLinks = progress.linkIdentity === linkIdentity;
+        const hasLiveProgress = progress.after >= 0 || progress.page !== null || progress.winners !== null;
+        progress = sameLinks
+          ? { ...initialProgress, linked: progress.linked, linkFrontier: progress.linkFrontier }
+          : initialProgress;
+        if (!sameLinks || hasLiveProgress) {
+          // Folded Subject effects are keyed by revision. Retire them before
+          // restarting live verification. No effects exist during link-only work.
+          row = (
+            await db.query<VerificationRow>(
+              `UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=$4
+               WHERE (partition_no,observation,execution)=($1,$2,$3)
+               RETURNING revision::text,evidence_revision::text,progress`,
+              [...keyValues, encode(progress)],
+            )
+          ).rows[0]!;
+        }
       }
       return {
         state,
@@ -891,21 +1001,16 @@ export async function readPublicFilterRepairSettlement(
         retained,
         identity,
         sourceVersion,
+        privacyVersion,
+        privacyIdentity,
         sourceTargets,
         revision: row.revision,
         rowProgress: row.progress,
-        progress: progress ?? {
-          identity,
-          linked: -1,
-          linkFrontier: null,
-          after: -1,
-          page: null,
-          item: 0,
-          winners: null,
-        },
+        progress: progress ?? initialProgress,
       };
     };
     const verifySource = async (state: RetainedRepairSettlement, page: RetainedRepairPage) => {
+      let retainedDependencies = false;
       const execution = {
         bootstrap: state.bootstrap,
         queried: q,
@@ -919,12 +1024,17 @@ export async function readPublicFilterRepairSettlement(
             page,
             context,
             charge,
+            undefined,
+            (usesProjectionBuild) => {
+              retainedDependencies = usesProjectionBuild === false;
+            },
           ),
         );
       await (withNativePublicFilterRepairReadBatch?.(binding, execution, context, verify, {
         ids: page.account ? [page.account.id] : [],
         charge,
       }) ?? verify());
+      return retainedDependencies;
     };
     const save = async (
       db: Queryable,
@@ -1301,9 +1411,12 @@ export async function readPublicFilterRepairSettlement(
           ? await winner(db, current, physical, cursor.superseded.subject, cursor.superseded)
           : undefined;
       if (cursor.done && cursor.superseded && !superseded) throw new Failure('identity_pending');
+      const lockedWriter = await authority(db, [physical_target], true);
+      const lockedSource = await sourceAuthority(db, current.sourceTargets, true);
       if (
-        authorityVersion !== (await authority(db, [physical_target], true)) ||
-        current.sourceVersion !== (await authority(db, current.sourceTargets, true)) ||
+        authorityVersion !== lockedWriter ||
+        current.sourceVersion !== lockedSource.sourceVersion ||
+        current.privacyVersion !== lockedSource.privacyVersion ||
         engineVersion !== (await checkpoint()) ||
         !isDeepStrictEqual(await physicalFor(db), physical)
       )
@@ -1418,21 +1531,43 @@ export async function readPublicFilterRepairSettlement(
         const page = decode<RetainedRepairPage>(row.intent);
         validatePage(page, row.ordinal, terminal);
         if (row.ordinal <= progress.after && row.ordinal !== terminal) throw new Failure('binding_mismatch');
+        if (request.terminalReceipt && progress.after === terminal && row.ordinal === terminal) {
+          const witness = nativePublicFilterRepairTerminal?.(
+            binding,
+            request.terminalReceipt,
+            state.bootstrap,
+            input.execution,
+            q,
+          );
+          if (witness) {
+            // Both owners have independently verified this immutable terminal under the current
+            // revision. Reopen the live writer, engine and registration fences in this transaction.
+            if (page.sourceStep !== witness.step || page.predecessor !== witness.predecessor || coordinates(page))
+              throw new Failure('binding_mismatch');
+            const result = await reopen(db, raw, current);
+            return result ? { kind: 'settled' as const, result } : { kind: 'advanced' as const };
+          }
+        }
         return { kind: 'source' as const, row, page, current };
       });
       if (stage.kind === 'settled') return confirmed(stage.result);
       if (stage.kind === 'source') {
-        await verifySource(stage.current.state, stage.page);
+        const retainedDependencies = await verifySource(stage.current.state, stage.page);
         const result = await local(async (db, raw) => {
           const current = await load(db, raw);
+          const samePrivacy =
+            retainedDependencies &&
+            !!current.privacyIdentity &&
+            current.privacyIdentity === stage.current.progress.privacyIdentity;
           if (
-            stage.current.identity !== current.identity ||
+            (stage.current.identity !== current.identity && !samePrivacy) ||
             stage.current.revision !== current.revision ||
             stage.current.rowProgress !== current.rowProgress
           )
             throw new Failure('binding_mismatch');
-          const { progress, state } = current;
-          if (progress.after === state.pages - 1) return reopen(db, raw, current);
+          const { state } = current;
+          const progress = retainedDependencies ? current.progress : { ...current.progress, privacyIdentity: null };
+          if (progress.after === state.pages - 1) return reopen(db, raw, { ...current, progress });
           const { ordinal } = stage.row;
           const next = coordinates(stage.page)
             ? { ...progress, page: ordinal, item: 0 }
@@ -1461,6 +1596,24 @@ export function createPublicFilterCustody(
 ): PublicFilterCustody {
   if (sourceBinding) repairSources.set(pool, sourceBinding);
   const pending = new Set<Promise<unknown>>();
+  const newlyRegistered = new WeakMap<
+    CustodyRegistration,
+    { id: string; partition: number; encoding: string; deadline: number }
+  >();
+  const handoffAdmissions = new WeakMap<PoolClient, string>();
+  const pitPreflights = new WeakMap<
+    CustodyPitPreflight,
+    {
+      registration: CustodyRegistration;
+      search: OpenSearch;
+      keepAliveMs: number;
+      deadline: number;
+      encoding: string;
+      witness: string | undefined;
+      candidate: { locator: string; expires_at: string } | undefined;
+      consume(): void;
+    }
+  >();
   let closed = false;
   function run<T>(
     context: PublicFilterConsumerContext,
@@ -1546,6 +1699,35 @@ export function createPublicFilterCustody(
     publicFilterCatalogue(consumer);
     return consumer;
   }
+  const shareableTarget = (target: string) => /(?:subjects|discovery)-g[1-9][0-9]*$/.test(target);
+  async function physicalCut(
+    search: OpenSearch,
+    meter: Meter,
+    context: PublicFilterConsumerContext,
+    consumer: PublicFilterConsumer,
+  ) {
+    const target = consumer.physicalTarget;
+    const stats = await engine<PhysicalPitStats>(
+      search,
+      meter,
+      context,
+      'GET',
+      `/${target}/_stats/refresh`,
+      undefined,
+      {
+        query: physicalPitStatsQuery,
+      },
+    );
+    if (stats.indices?.[target]?.uuid !== consumer.incarnation) throw new Failure('binding_mismatch');
+    return physicalPitWitness(stats, target, consumer.incarnation);
+  }
+  const storedPhysicalPit = (meter: Meter, witness: string, expires: number) =>
+    sql(
+      pool,
+      meter,
+      'SELECT locator,expires_at FROM search.public_filter_physical_pit WHERE witness=$1 AND NOT closing AND expires_at>=$2 ORDER BY expires_at DESC LIMIT 1',
+      [witness, expires],
+    );
   async function retain(
     value: CustodyRegistration,
     q: PublicFilterQueriedObservation,
@@ -1555,6 +1737,7 @@ export function createPublicFilterCustody(
     meter: Meter,
     db: PoolClient,
     preparedKey?: Readonly<{ build: string; generation: bigint }>,
+    physical?: PhysicalPitAttachment,
   ) {
     const inserted = await sql(
       db,
@@ -1563,7 +1746,7 @@ export function createPublicFilterCustody(
         (partition_no,observation,registration,queried,covered,expires_at,state,prepared_rows,prepared_build,prepared_generation)
       SELECT r.partition_no,$3,r.id,$4,$5,$6,'open',$7,$11,$12
       FROM search.public_filter_registration r JOIN search.public_filter_target t USING (partition_no,physical_target)
-      WHERE (r.partition_no,r.id)=($1,$2) AND r.state='active' AND t.incarnation=$8 FOR SHARE OF r,t RETURNING partition_no,observation), owned AS (INSERT INTO search.public_filter_pit SELECT partition_no,observation,$9,$10,'owned' FROM retained WHERE $10::text IS NOT NULL) SELECT observation FROM retained`,
+      WHERE (r.partition_no,r.id)=($1,$2) AND r.state='active' AND t.incarnation=$8 FOR SHARE OF r,t RETURNING partition_no,observation), owned AS (INSERT INTO search.public_filter_pit SELECT partition_no,observation,$9,$10,'owned',search.attach_physical_pit($9,$10,$13,$14,$15) FROM retained WHERE $10::text IS NOT NULL) SELECT observation FROM retained`,
       [
         value.partition,
         value.id,
@@ -1577,10 +1760,69 @@ export function createPublicFilterCustody(
         q.snapshot.kind === 'pit' ? q.snapshot.pit : null,
         preparedKey?.build ?? null,
         preparedKey?.generation.toString() ?? null,
+        physical?.witness ?? null,
+        physical?.physical_expires ?? null,
+        physical?.created ?? false,
       ],
     );
     if (!inserted.rowCount) throw new Failure('binding_mismatch');
     return { status: 'retained' as const, queried: q, cost: meter };
+  }
+  async function retainSegmentObservation(
+    input: Parameters<PublicFilterCustody['retainPreparedSegments']>[0],
+    consumer: PublicFilterConsumer,
+    meter: Meter,
+    client: PoolClient,
+    recover: boolean,
+  ) {
+    if (recover) {
+      const prior = await sql(
+        client,
+        meter,
+        `SELECT queried,covered FROM search.public_filter_observation
+         WHERE (partition_no,registration,prepared_build,prepared_generation)=($1,$2,$3,$4::numeric)
+           AND state='open' ORDER BY observation DESC LIMIT 1`,
+        [input.registration.partition, input.registration.id, input.build, input.generation.toString()],
+      );
+      if (prior.rowCount) {
+        const queriedValue = decode<PublicFilterQueriedObservation>(prior.rows[0]!.queried);
+        queried(queriedValue);
+        if (
+          !isDeepStrictEqual(queriedValue.consumer, consumer) ||
+          !isDeepStrictEqual(decode(prior.rows[0]!.covered), input.covered) ||
+          queriedValue.snapshot.kind !== 'prepared' ||
+          queriedValue.snapshot.build !== input.build ||
+          queriedValue.snapshot.generation !== input.generation
+        )
+          throw new Failure('binding_mismatch');
+        return { status: 'retained' as const, queried: queriedValue, cost: meter };
+      }
+    }
+    const marker = {
+      storage: 'segments-v1',
+      build: input.build,
+      generation: input.generation,
+      rawCount: input.rawCount,
+      outputCount: input.outputCount,
+    };
+    return retain(
+      input.registration,
+      {
+        consumer,
+        snapshot: {
+          kind: 'prepared',
+          observation: `${input.registration.partition}:${randomUUID()}`,
+          build: input.build,
+          generation: input.generation,
+        },
+      },
+      input.covered,
+      input.expiresAt,
+      marker,
+      meter,
+      client,
+      { build: input.build, generation: input.generation },
+    );
   }
   async function lockCopyAdmission(client: PoolClient, meter: Meter, target: string) {
     await sql(client, meter, lockPublicationAdmission, [target]);
@@ -1590,20 +1832,23 @@ export function createPublicFilterCustody(
     client: PoolClient,
     meter: Meter,
     input: Readonly<{ registration: CustodyRegistration; consumer: PublicFilterConsumer }>,
+    updateRegistration = false,
   ) {
-    if ((await lockCopyAdmission(client, meter, input.consumer.physicalTarget)).rowCount)
-      throw new Failure('binding_mismatch');
-    // The database locks the original incarnation consistently with the active enrollment protocol.
+    // Take a fresh snapshot after the target admission lock. The fence must clear before enrollment locks the copy.
+    await sql(client, meter, lockPublicationAdmission, [input.consumer.physicalTarget]);
     const active = await sql(
       client,
       meter,
-      `WITH target AS MATERIALIZED (
-         SELECT partition_no,physical_target,incarnation FROM search.lock_retained_copy_target($1,$3)
+      `WITH admitted AS MATERIALIZED (
+         SELECT $1::text AS physical_target WHERE NOT EXISTS (${readPublicationFence})
+       ), target AS MATERIALIZED (
+         SELECT t.partition_no,t.physical_target,t.incarnation FROM admitted a
+         CROSS JOIN LATERAL search.lock_retained_copy_target($2,a.physical_target) t
        )
        SELECT r.consumer,t.incarnation FROM target t
        JOIN search.public_filter_registration r USING(partition_no,physical_target)
-       WHERE r.id=$2 AND r.state='active' FOR SHARE OF r`,
-      [input.registration.partition, input.registration.id, input.consumer.physicalTarget],
+       WHERE r.id=$3 AND r.state='active' FOR ${updateRegistration ? 'NO KEY UPDATE' : 'SHARE'} OF r`,
+      [input.consumer.physicalTarget, input.registration.partition, input.registration.id],
     );
     if (
       !active.rowCount ||
@@ -1641,7 +1886,7 @@ export function createPublicFilterCustody(
     const rows = await sql(
       pool,
       meter,
-      `SELECT r.id,r.consumer_work
+      `SELECT r.id,r.consumer_work,r.consumer_bootstrap
        FROM unnest($4::text[],$5::text[],$6::text[]) AS i(id,consumer,definition)
        JOIN search.public_filter_registration r ON (r.partition_no,r.id)=($1,i.id)
        JOIN search.public_filter_target t USING(partition_no,physical_target)
@@ -1656,9 +1901,120 @@ export function createPublicFilterCustody(
         members.map((m) => m.definition),
       ],
     );
-    return new Map(rows.rows.map((r) => [r.id as string, r.consumer_work as string | null]));
+    return retainedRegistrations(rows.rows);
+  }
+  function retainedRegistrations(rows: readonly { [key: string]: unknown }[]) {
+    return new Map(rows.map((row) => [row.id as string, {
+      consumerWork: row.consumer_work as string | null,
+      consumerBootstrap: row.consumer_bootstrap as string | null,
+    }]));
   }
   const api: PublicFilterCustody = {
+    preflightPit(registration, keepAliveMs, search, context) {
+      const registered = { ...registration };
+      const prior = newlyRegistered.get(registration);
+      newlyRegistered.delete(registration);
+      const expected =
+        prior && prior.id === registered.id && prior.partition === registered.partition && prior.deadline === context.deadline
+          ? prior.encoding
+          : undefined;
+      lifetime(keepAliveMs);
+      return run(context, async (meter, context) => {
+        // For the registration just read by this instance, the immutable identity locates its
+        // physical metadata. The current registration is still required before issuing a plan.
+        const encoding = expected ?? (await registeredEncoding(registered, meter));
+        const consumer = decode<PublicFilterConsumer>(encoding);
+        publicFilterCatalogue(consumer);
+        let witness: string | undefined;
+        if (shareableTarget(consumer.physicalTarget)) {
+          try {
+            witness = await physicalCut(search, meter, context, consumer);
+          } catch (error) {
+            if (!(error instanceof OpenSearchError && error.status === 403)) throw error;
+          }
+        }
+        if (!witness && (await native(search, meter, context, consumer.physicalTarget)) !== consumer.incarnation)
+          throw new Failure('binding_mismatch');
+        let candidate: { locator: string; expires_at: string } | undefined;
+        if (expected !== undefined) {
+          const current = await sql(
+            pool,
+            meter,
+            {
+              name: 'search_registered_pit_candidate_v1',
+              text: `SELECT found.locator,found.expires_at FROM search.public_filter_registration r
+              JOIN search.public_filter_target t USING(partition_no,physical_target)
+              LEFT JOIN LATERAL (SELECT p.locator,p.expires_at FROM search.public_filter_physical_pit p
+                WHERE p.witness=$5 AND NOT p.closing AND p.expires_at>=$6 ORDER BY p.expires_at DESC LIMIT 1) found ON true
+              WHERE (r.partition_no,r.id)=($1,$2) AND r.consumer=$3 AND r.state='active' AND t.incarnation=$4`,
+            },
+            [registered.partition, registered.id, encoding, consumer.incarnation, witness ?? null, Date.now() + keepAliveMs],
+            { points: 3, keys: 6, writes: 0 },
+          );
+          const row = current.rows[0];
+          if (!row) throw new Failure('definition_missing');
+          if (row.locator !== null) candidate = { locator: row.locator, expires_at: row.expires_at };
+        } else if (witness) {
+          candidate = (await storedPhysicalPit(meter, witness, Date.now() + keepAliveMs)).rows[0] as
+            | { locator: string; expires_at: string } | undefined;
+        }
+        const pending = openingPhysicalPits.get(pool) ?? new Map<string, Promise<void>>();
+        openingPhysicalPits.set(pool, pending);
+        const newReader = !candidate && (!witness || !pending.has(witness));
+        const claim = newReader ? newPitOpening() : undefined;
+        let consumed = false;
+        let done: (() => void) | undefined;
+        if (newReader && witness) {
+          const key = witness;
+          const opening = Promise.withResolvers<void>();
+          pending.set(key, opening.promise);
+          done = () => {
+            if (pending.get(key) === opening.promise) pending.delete(key);
+            opening.resolve();
+          };
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const preflight = Object.freeze({
+          ...(candidate && { hasCandidate: true as const }),
+          ...(claim && {
+            original: Object.freeze({
+              claim,
+              async cancelUndispatched() {
+                if (consumed) return;
+                const cleanup = { deadline: Date.now() + 5_000 };
+                const retirement = operationCost(pool, cleanup);
+                await withRequestDeadline(cleanup.deadline, () =>
+                  settleUnretainedServingPit(pool, retirement, registered.id, '0:' + claim.id),
+                );
+                return retirement;
+              },
+            }),
+          }),
+          release() {
+            pitPreflights.delete(preflight);
+            clearTimeout(timer);
+            done?.();
+          },
+        });
+        if (done) {
+          timer = setTimeout(preflight.release, Math.max(1, context.deadline - Date.now()));
+          timer.unref();
+        }
+        pitPreflights.set(preflight, {
+          registration: registered,
+          search,
+          keepAliveMs,
+          deadline: context.deadline,
+          encoding,
+          witness,
+          candidate,
+          consume: () => {
+            consumed = true;
+          },
+        });
+        return { status: 'planned' as const, preflight, cost: meter };
+      });
+    },
     register(request, search, context) {
       // Copy before the first await, so concurrent caller mutation never changes persisted identity.
       const meaning = nativePublicFilterMeaning(request.definition.meaning);
@@ -1668,6 +2024,13 @@ export function createPublicFilterCustody(
       );
       const input = meaning ? { ...snapshot, definition: { ...snapshot.definition, meaning } } : snapshot;
       validateDefinition(input.definition);
+      if (input.discoveryGeneration) {
+        requireValue(
+          'representation' in input.definition.capture && /discovery-g[1-9][0-9]*$/.test(input.physicalTarget),
+        );
+        text(input.discoveryGeneration.uuid);
+        text(input.discoveryGeneration.incarnation);
+      }
       text(input.consumerGeneration);
       text(input.projectionGeneration);
       canonicalDiscoveryCatalogue(input.catalogue ?? null);
@@ -1724,7 +2087,7 @@ export function createPublicFilterCustody(
                           client,
                           shared,
                           fenced
-                            ? `SELECT r.id,r.consumer_work FROM jsonb_to_recordset($1) i(id text,consumer text,definition text)
+                            ? `SELECT r.id,r.consumer_work,r.consumer_bootstrap FROM jsonb_to_recordset($1) i(id text,consumer text,definition text)
                      JOIN search.public_filter_registration r ON (r.partition_no,r.id)=($2,i.id)
                      JOIN search.public_filter_target t USING(partition_no,physical_target)
                      WHERE r.physical_target=$3 AND t.incarnation=$4 AND r.consumer=i.consumer
@@ -1734,7 +2097,7 @@ export function createPublicFilterCustody(
                        i(id text,consumer text,definition text) ORDER BY i.id
                      ON CONFLICT(partition_no,id) DO UPDATE SET id=EXCLUDED.id
                        WHERE public_filter_registration.consumer=EXCLUDED.consumer AND public_filter_registration.definition=EXCLUDED.definition
-                         AND public_filter_registration.state='active' RETURNING id,consumer_work`,
+                         AND public_filter_registration.state='active' RETURNING id,consumer_work,consumer_bootstrap`,
                           [
                             JSON.stringify(members.map((m) => m.row)),
                             home,
@@ -1742,7 +2105,7 @@ export function createPublicFilterCustody(
                             ...(fenced ? [incarnation] : []),
                           ],
                         );
-                        return new Map(rows.rows.map((r) => [r.id, r.consumer_work as string | null]));
+                        return retainedRegistrations(rows.rows);
                       });
                 return members.map(({ consumer, identity }, i) => ({
                   consumer,
@@ -1765,26 +2128,67 @@ export function createPublicFilterCustody(
               status: 'registered' as const,
               registration: result.identity,
               consumer: result.consumer,
-              consumerWork: result.work,
+              ...result.work,
               cost: meter,
             };
           // The scalar owner handles legacy embedded definitions and reports its exact replay error.
         }
-        const incarnation = await native(search, meter, context, input.physicalTarget);
+        const incarnation = await native(search, meter, context, input.physicalTarget, input.discoveryGeneration);
         const { consumer, identity } = registrationIdentity(input, incarnation);
-        const installed = await hasReleaseAuthority(pool, meter, input.definition.meaning.digest);
-        const encodedDefinition = storedDefinition(input.definition, installed);
         const encodedConsumer = encode(consumer);
-        const current = await registeredWork(meter, identity.partition, consumer.physicalTarget, incarnation, [
-          { id: identity.id, consumer: encodedConsumer, definition: encodedDefinition },
-        ]);
-        const consumerWork = current.get(identity.id);
-        if (consumerWork !== undefined) {
+        // Read the installed release and its exact retained registration in one snapshot.
+        // Embedded definitions still need their original full comparison when the release is absent.
+        const compact = encodeInstalledDefinition(input.definition, false);
+        const boundedCompact = Buffer.byteLength(compact) <= 1_048_576 ? compact : null;
+        const checked = await sql(
+          pool,
+          meter,
+          {
+            name: 'search_registered_release_work_v2',
+            text: `WITH authority AS (
+            SELECT EXISTS (SELECT FROM semantic.definition_release WHERE route=0 AND digest=$7)
+                OR EXISTS (SELECT FROM semantic.release_composite WHERE digest=$7) AS installed
+          )
+          SELECT a.installed, x.id, x.consumer_work, x.consumer_bootstrap FROM authority a LEFT JOIN (
+            SELECT r.id,r.consumer_work,r.consumer_bootstrap FROM search.public_filter_registration r
+            JOIN search.public_filter_target t USING (partition_no,physical_target)
+            WHERE (r.partition_no,r.id,r.physical_target)=($1,$2,$3) AND t.incarnation=$4
+              AND r.consumer=$5 AND r.definition=$6 AND r.state='active'
+          ) x ON a.installed`,
+          },
+          [
+            identity.partition,
+            identity.id,
+            consumer.physicalTarget,
+            incarnation,
+            encodedConsumer,
+            boundedCompact,
+            input.definition.meaning.digest,
+          ],
+          { points: 4, keys: 9, writes: 0 },
+        );
+        const registered = checked.rows[0];
+        if (!registered) throw new Failure('definition_missing');
+        const installed = registered.installed === true;
+        if (installed) requireValue(boundedCompact !== null);
+        const encodedDefinition = installed ? compact : storedDefinition(input.definition, false);
+        let retained = registered.id === identity.id ? {
+          consumerWork: registered.consumer_work as string | null,
+          consumerBootstrap: registered.consumer_bootstrap as string | null,
+        } : undefined;
+        if (!installed) {
+          const current = await registeredWork(meter, identity.partition, consumer.physicalTarget, incarnation, [
+            { id: identity.id, consumer: encodedConsumer, definition: encodedDefinition },
+          ]);
+          retained = current.get(identity.id);
+        }
+        if (retained) {
+          newlyRegistered.set(identity, { ...identity, encoding: encodedConsumer, deadline: context.deadline });
           return {
             status: 'registered' as const,
             registration: identity,
             consumer,
-            consumerWork,
+            ...retained,
             cost: meter,
           };
         }
@@ -1834,14 +2238,26 @@ export function createPublicFilterCustody(
           );
           if (!upgraded.rowCount) throw new Failure('binding_mismatch');
         });
+        newlyRegistered.set(identity, { ...identity, encoding: encodedConsumer, deadline: context.deadline });
         return { status: 'registered' as const, registration: identity, consumer, cost: meter };
       });
     },
-    openPit(request, search, context, admitPhysicalOpen, claimWork) {
+    openPit: function openPit(
+      request,
+      search,
+      context,
+      admitPhysicalOpen,
+      claimWork,
+      preflight,
+      materialization,
+      openNewReader = false,
+    ): ReturnType<PublicFilterCustody['openPit']> {
       const input = decode<typeof request>(encode(request));
       lifetime(input.keepAliveMs);
       requireValue((input.claim !== undefined) === (admitPhysicalOpen !== undefined));
       if (claimWork) requireValue(input.claim !== undefined);
+      const preparation = materialization && { ...materialization };
+      if (preparation) requireValue(!input.claim && preparation.bootstrap === input.covered.observation);
       if (input.claim !== undefined) {
         requireValue(
           input.registration.partition === 0 &&
@@ -1851,24 +2267,44 @@ export function createPublicFilterCustody(
       }
       text(input.covered.observation);
       return run(context, async (meter, context) => {
-        const owners = bookRows(
-          'pitOwner',
-          String(input.registration.partition),
-          input.registration.id,
-          input.registration.id,
-          meter,
-          (ids, shared) =>
-            sql(
-              pool,
-              shared,
-              `SELECT r.id,r.consumer FROM search.public_filter_registration r JOIN search.public_filter_target t USING(partition_no,physical_target)
+        const plan = preflight && pitPreflights.get(preflight);
+        if (
+          preflight &&
+          (!plan ||
+            !isDeepStrictEqual(plan.registration, input.registration) ||
+            plan.search !== search ||
+            plan.keepAliveMs !== input.keepAliveMs ||
+            plan.deadline !== context.deadline ||
+            !input.claim ||
+            hasBookBindingSteps())
+        )
+          throw new Failure('binding_mismatch');
+        if (preflight && plan) {
+          if (preflight.original && input.claim !== '0:' + preflight.original.claim.id)
+            throw new Failure('binding_mismatch');
+          pitPreflights.delete(preflight);
+        }
+        const owners = plan
+          ? undefined
+          : bookRows(
+              'pitOwner',
+              String(input.registration.partition),
+              input.registration.id,
+              input.registration.id,
+              meter,
+              (ids, shared) =>
+                sql(
+                  pool,
+                  shared,
+                  `SELECT r.id,r.consumer FROM search.public_filter_registration r JOIN search.public_filter_target t USING(partition_no,physical_target)
              WHERE r.partition_no=$1 AND r.id=ANY($2::text[]) AND r.state='active'`,
-              [input.registration.partition, ids],
-            ),
-        );
+                  [input.registration.partition, ids],
+                ),
+            );
         const owner = await owners;
         if (owners && !owner) throw new Failure('definition_missing');
-        const encoding: string = owner?.consumer ?? (await registeredEncoding(input.registration, meter));
+        const encoding: string =
+          plan?.encoding ?? owner?.consumer ?? (await registeredEncoding(input.registration, meter));
         const consumer = decode<PublicFilterConsumer>(encoding);
         publicFilterCatalogue(consumer);
         const checkTarget = async (step: 'beforePit' | 'afterPit') => {
@@ -1896,29 +2332,122 @@ export function createPublicFilterCustody(
           if ('reason' in result) throw new Failure(result.reason);
           return result.incarnation;
         };
-        if ((await checkTarget('beforePit')) !== consumer.incarnation) throw new Failure('binding_mismatch');
-        // Before this grant, the durable intent proves the physical request could never have run.
-        const fund = admitPhysicalOpen && (await admitPhysicalOpen());
-        if (admitPhysicalOpen && !fund) throw new Failure('binding_mismatch');
+        const target = consumer.physicalTarget;
+        const readCut = () => physicalCut(search, meter, context, consumer);
+        let witness = plan?.witness;
+        if (!plan && shareableTarget(target)) {
+          try {
+            witness = await readCut();
+          } catch (error) {
+            if (!(error instanceof OpenSearchError && error.status === 403)) throw error;
+          }
+        }
+        if (!plan && !witness && (await checkTarget('beforePit')) !== consumer.incarnation)
+          throw new Failure('binding_mismatch');
+        let fund: (() => void) | undefined;
+        const grant = async (client?: PoolClient) => {
+          if (!admitPhysicalOpen) return;
+          fund = await admitPhysicalOpen(client);
+          if (!fund) throw new Failure('binding_mismatch');
+        };
+        const staged = hasBookBindingSteps();
+        if (staged) await grant();
         let dispatched = false;
+        let borrowed = false;
+        let materializingCommit: CustodyUse | undefined;
+        let physical: PhysicalPitAttachment | undefined;
+        let finishOpen: (() => void) | undefined;
         const openedAt = Date.now();
         let opened: { pit_id: string; _shards: { failed: number } };
         try {
-          fund?.();
-          opened = await engine<typeof opened>(
-            search,
-            meter,
-            context,
-            'POST',
-            `/${consumer.physicalTarget}/_search/point_in_time?keep_alive=${input.keepAliveMs}ms`,
-            undefined,
-            {
-              onDispatch: () => {
-                dispatched = true;
+          if (witness && !openNewReader) {
+            const pending = openingPhysicalPits.get(pool) ?? new Map<string, Promise<void>>();
+            openingPhysicalPits.set(pool, pending);
+            const lookup = async () => (await storedPhysicalPit(meter, witness!, openedAt + input.keepAliveMs)).rows[0];
+            let candidate =
+              plan?.candidate && Number(plan.candidate.expires_at) >= openedAt + input.keepAliveMs
+                ? plan.candidate
+                : preflight?.original
+                  ? undefined
+                  : await lookup();
+            // A coordinated catalogue child may have to reach its next named stage before a
+            // sibling can commit. Only independently scheduled callers can wait for that commit.
+            if (!candidate && !preflight?.original && !hasBookBindingSteps()) {
+              const prior = pending.get(witness);
+              if (prior) {
+                let timeout: ReturnType<typeof setTimeout> | undefined;
+                try {
+                  await Promise.race([
+                    prior,
+                    new Promise<void>((_, reject) => {
+                      timeout = setTimeout(
+                        () => reject(new Failure('deadline')),
+                        Math.max(1, context.deadline - Date.now()),
+                      );
+                    }),
+                  ]);
+                } finally {
+                  clearTimeout(timeout);
+                }
+                candidate = await lookup();
+              }
+              if (!candidate && !pending.has(witness)) {
+                const key = witness;
+                const promise = new Promise<void>((done) => {
+                  finishOpen = () => {
+                    pending.delete(key);
+                    done();
+                  };
+                });
+                pending.set(key, promise);
+              }
+            }
+            if (candidate) {
+              // A writer can advance the index during the durable lookup. No physical dispatch
+              // or ownership has happened yet, so a fresh request can still open its own cut.
+              if ((await readCut()) === witness) {
+                if (staged) fund?.();
+                borrowed = true;
+                physical = { witness, physical_expires: openedAt + input.keepAliveMs, created: false };
+                opened = { pit_id: candidate.locator, _shards: { failed: 0 } };
+              } else witness = undefined;
+            }
+          }
+          if (!borrowed) {
+            if (!staged) await grant();
+            let share = witness;
+            if (share) {
+              // Expose the complete replicated prefix before taking a reusable PIT. Subsequent
+              // borrowers need only the native history and sequence witness for that same prefix.
+              const refreshed = await engine<{ _shards: PhysicalPitStats['_shards'] }>(
+                search,
+                meter,
+                context,
+                'POST',
+                `/${target}/_refresh`,
+              );
+              if (!completePhysicalShards(refreshed._shards)) share = undefined;
+            }
+            const lifetime = input.keepAliveMs + (share ? pitSharingWindowMs : 0);
+            opened = await engine<typeof opened>(
+              search,
+              meter,
+              context,
+              'POST',
+              `/${target}/_search/point_in_time?keep_alive=${lifetime}ms&allow_partial_pit_creation=false`,
+              undefined,
+              {
+                onDispatch: () => {
+                  fund?.();
+                  plan?.consume();
+                  dispatched = true;
+                },
               },
-            },
-          );
+            );
+            if (share) physical = { witness: share, physical_expires: openedAt + lifetime, created: true };
+          }
         } catch (error) {
+          finishOpen?.();
           // A granted caller that exhausted its deadline or budget before dispatch has
           // the same proof of absence as the exact opener with a confirmed deletion.
           if (fund && input.claim && !dispatched) {
@@ -1929,26 +2458,34 @@ export function createPublicFilterCustody(
               await withRequestDeadline(cleanup.deadline, () =>
                 settleUnretainedServingPit(pool, retirement, input.registration.id, claim),
               );
+              plan?.consume();
             } finally {
               addCost(meter, retirement);
             }
           }
           throw error;
         }
-        text(opened.pit_id);
         try {
-          if (opened._shards.failed) throw new Failure('observation_lost');
-          if ((await checkTarget('afterPit')) !== consumer.incarnation) throw new Failure('binding_mismatch');
+          text(opened!.pit_id);
+          // A newly opened PIT is reusable only when the native reader stayed at its original cut.
+          if (physical?.created && (await readCut()) !== physical.witness) physical = undefined;
+          if (opened!._shards.failed) throw new Failure('observation_lost');
+          if (!physical && (await checkTarget('afterPit')) !== consumer.incarnation)
+            throw new Failure('binding_mismatch');
           const q: PublicFilterQueriedObservation = {
             consumer,
             snapshot: {
               kind: 'pit',
               observation: input.claim ?? `${input.registration.partition}:${randomUUID()}`,
-              pit: opened.pit_id,
+              pit: opened!.pit_id,
             },
           };
           if (input.claim) {
             const retainedWork = claimWork?.retained(q);
+            // Coordinated callers need their independent named stages. An ordinary
+            // fresh claim can hand off this same retained receipt before its commit.
+            const handoff = staged ? undefined : claimWork?.handoff;
+            if (handoff) await handoff.checkTarget(q, meter);
             const item = {
               previous_work: claimWork?.previous,
               retained_work: retainedWork,
@@ -1959,26 +2496,46 @@ export function createPublicFilterCustody(
               queried: encode(q),
               covered: encode(input.covered),
               expires: openedAt + input.keepAliveMs,
-              hash: digest(opened.pit_id),
-              pit: opened.pit_id,
+              hash: digest(opened!.pit_id),
+              pit: opened!.pit_id,
+              ...physical,
             };
             const persist = (items: readonly (typeof item)[], shared: Meter) =>
               transaction(shared, async (client) => {
-                // Read the gate in a fresh snapshot after acquiring the publication lock.
-                await sql(client, shared, lockPublicationAdmission, [consumer.physicalTarget]);
+                await handoff?.prepareTransaction?.(client);
+                // Install the first window's planner setting on the real admission lock.
+                // The subsequent gate and grant still take a fresh snapshot after that lock.
+                const admission = handoff?.genericPlans
+                  ? lockPublicationAdmission + ", set_config('plan_cache_mode','force_generic_plan',true)"
+                  : lockPublicationAdmission;
+                await sql(client, shared, admission, [consumer.physicalTarget]);
+                // A borrowed reader has no external open to recover. Its original
+                // grant and this logical ownership can share a durable transaction.
+                if (borrowed && !staged) {
+                  await grant(client);
+                  fund?.();
+                }
                 // The gate and target are shared. Each opener retains its own registration,
                 // bootstrap, claim, observation and PIT locator by their complete native keys.
                 const count = items.length;
                 const result = await sql(
                   client,
                   shared,
-                  { name: 'search_retain_serving_pit_v1', text: retainServing },
+                  { name: 'search_retain_serving_pit_v2', text: retainServing },
                   [consumer.physicalTarget, consumer.incarnation, JSON.stringify(items), Date.now()],
                   { points: 2 + 5 * count, keys: 4 + 12 * count, writes: 0 },
                 );
                 shared.resultWrites += 3 * (result.rowCount ?? 0);
+                if (handoff && result.rows[0]?.id === q.snapshot.observation) {
+                  handoffAdmissions.set(client, consumer.physicalTarget);
+                  try {
+                    await handoff.adopt(client, q, retainedWork!, shared);
+                  } finally {
+                    handoffAdmissions.delete(client);
+                  }
+                }
                 return result;
-              });
+              }, 'BEGIN ISOLATION LEVEL READ COMMITTED');
             const group = bookRows(
               'retain',
               JSON.stringify(['serving', consumer.physicalTarget, consumer.incarnation]),
@@ -1996,7 +2553,7 @@ export function createPublicFilterCustody(
               cost: meter,
             };
           }
-          const batch = bookRows(
+          const batch = !preparation && bookRows(
             'retain',
             JSON.stringify([input.registration.partition, consumer.physicalTarget, consumer.incarnation]),
             input.registration.id,
@@ -2007,8 +2564,9 @@ export function createPublicFilterCustody(
               consumer: encode(consumer),
               covered: encode(input.covered),
               expires: openedAt + input.keepAliveMs,
-              pit: opened.pit_id,
-              hash: digest(opened.pit_id),
+              pit: opened!.pit_id,
+              ...physical,
+              hash: digest(opened!.pit_id),
             },
             meter,
             (items, shared) =>
@@ -2022,11 +2580,11 @@ export function createPublicFilterCustody(
                 WHERE incarnation=$4 AND NOT EXISTS (SELECT 1 FROM search.identity_writer_gate
                     WHERE partition_no=0 AND physical_target=$3 AND publication_fence IS NOT NULL)), admitted AS MATERIALIZED (
                 SELECT r.partition_no,i.* FROM target t JOIN search.public_filter_registration r USING(partition_no,physical_target)
-                JOIN jsonb_to_recordset($1) i(id text, observation text, queried text, consumer text, covered text, expires bigint, pit text, hash text)
+                JOIN jsonb_to_recordset($1) i(id text, observation text, queried text, consumer text, covered text, expires bigint, pit text, hash text, witness text, physical_expires bigint, created boolean)
                   ON i.id=r.id AND i.consumer=r.consumer WHERE r.state='active' ORDER BY r.id FOR SHARE OF r), retained AS (
                 INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state)
                 SELECT partition_no,observation,id,queried,covered,expires,'open' FROM admitted RETURNING partition_no,observation,registration),
-                owned AS (INSERT INTO search.public_filter_pit SELECT r.partition_no,r.observation,i.hash,i.pit,'owned'
+                owned AS (INSERT INTO search.public_filter_pit SELECT r.partition_no,r.observation,i.hash,i.pit,'owned',search.attach_physical_pit(i.hash,i.pit,i.witness,i.physical_expires,i.created)
                   FROM retained r JOIN admitted i USING(observation)) SELECT registration AS id FROM retained`,
                   [JSON.stringify(items), input.registration.partition, consumer.physicalTarget, consumer.incarnation],
                 );
@@ -2037,12 +2595,112 @@ export function createPublicFilterCustody(
             return { status: 'retained' as const, queried: q, cost: meter };
           }
           return await transaction(meter, async (client) => {
-            await admitPreparationWrite(client, meter, { registration: input.registration, consumer });
-            return retain(input.registration, q, input.covered, openedAt + input.keepAliveMs, null, meter, client);
+            await admitPreparationWrite(client, meter, { registration: input.registration, consumer }, !!preparation);
+            const retained = await retain(
+              input.registration,
+              q,
+              input.covered,
+              openedAt + input.keepAliveMs,
+              null,
+              meter,
+              client,
+              undefined,
+              physical,
+            );
+            if (!preparation) return retained;
+            const work = preparation.retained(retained.queried);
+            const use = { observation: q.snapshot.observation, token: randomUUID() };
+            const expiresAt = openedAt + input.keepAliveMs;
+            // This transaction just admitted the active target and created its immutable PIT.
+            // The exact registration CAS grants the first reader of the retained materializer.
+            const enrolled = await sql(
+              client,
+              meter,
+              `WITH moved AS (
+                UPDATE search.public_filter_registration SET consumer_work=$5
+                WHERE (partition_no,id,consumer_bootstrap,consumer_work)=($1,$2,$3,$4) AND state='active'
+                  AND $8::bigint > $9::bigint RETURNING partition_no
+              ) INSERT INTO search.public_filter_reference (partition_no,observation,token,expires_at)
+                SELECT partition_no,$6,$7,$8 FROM moved RETURNING token`,
+              [
+                input.registration.partition,
+                input.registration.id,
+                preparation.bootstrap,
+                preparation.previous,
+                work,
+                use.observation,
+                use.token,
+                Math.min(context.deadline, expiresAt, Date.now() + 300_000),
+                Date.now(),
+              ],
+              { points: 2, keys: 4, writes: 2 },
+            );
+            if (enrolled.rowCount !== 1) throw new Failure('observation_lost');
+            materializingCommit = use;
+            return { ...retained, materializing: { work, use, expiresAt } };
           });
         } catch (error) {
+          // The last owner can close a candidate between the reader inventory and the
+          // exact native attachment. The failed transaction owns no reference and any
+          // inline grant rolled back. Retain the same Source cut and fund one real open.
+          if (
+            !staged &&
+            borrowed &&
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'P0001' &&
+            error.message === 'Physical PIT is no longer available' &&
+            'where' in error &&
+            typeof error.where === 'string' &&
+            error.where.includes('attach_physical_pit(')
+          ) {
+            const retried = await openPit(input, search, context, admitPhysicalOpen, claimWork, undefined, preparation, true);
+            addCost(meter, retried.cost);
+            return { ...retried, cost: meter };
+          }
           if (!input.claim) {
-            await deletePit(opened.pit_id, search, context, meter);
+            if (materializingCommit) {
+              // COMMIT may already have accepted this recovery locator. Serialize with the
+              // original registration write, then read its outcome in a fresh statement snapshot.
+              const use = materializingCommit;
+              const cleanup = { deadline: Date.now() + 5_000 };
+              const retirement = operationCost(pool, cleanup);
+              try {
+                const retained = await transaction(retirement, async (client) => {
+                  await sql(
+                    client,
+                    retirement,
+                    `SELECT id FROM search.public_filter_registration
+                    WHERE (partition_no,id)=($1,$2) FOR NO KEY UPDATE`,
+                    [input.registration.partition, input.registration.id],
+                  );
+                  return sql(
+                    client,
+                    retirement,
+                    `WITH retained AS MATERIALIZED (
+                      SELECT p.partition_no,p.observation FROM search.public_filter_pit p
+                      JOIN search.public_filter_observation o USING(partition_no,observation)
+                      WHERE (p.partition_no,p.observation,p.id,p.locator,o.registration)=($1,$2,$3,$4,$5)
+                    ), released AS (
+                      DELETE FROM search.public_filter_reference f USING retained r
+                      WHERE (f.partition_no,f.observation,f.token)=(r.partition_no,r.observation,$6)
+                    ) SELECT observation FROM retained`,
+                    [
+                      input.registration.partition,
+                      use.observation,
+                      digest(opened!.pit_id),
+                      opened!.pit_id,
+                      input.registration.id,
+                      use.token,
+                    ],
+                  );
+                });
+                if (!borrowed && !retained.rowCount)
+                  await discardUnattachedPit(opened!.pit_id, search, cleanup, retirement, !!physical);
+              } finally {
+                addCost(meter, retirement);
+              }
+            } else if (!borrowed) await discardUnattachedPit(opened!.pit_id, search, context, meter, !!physical);
           } else {
             // Only the sole physical opener can supply this exact deletion receipt.
             // A late response can settle an uncertain slot even after the caller timed out.
@@ -2051,7 +2709,7 @@ export function createPublicFilterCustody(
             const retirement = operationCost(pool, cleanup);
             try {
               await withRequestDeadline(cleanup.deadline, async () => {
-                await deletePit(opened.pit_id, search, cleanup, retirement);
+                if (!borrowed) await discardUnattachedPit(opened!.pit_id, search, cleanup, retirement, !!physical);
                 await settleUnretainedServingPit(pool, retirement, input.registration.id, claim);
               });
             } finally {
@@ -2059,6 +2717,8 @@ export function createPublicFilterCustody(
             }
           }
           throw error;
+        } finally {
+          finishOpen?.();
         }
       });
     },
@@ -2106,29 +2766,35 @@ export function createPublicFilterCustody(
         });
       });
     },
-    readPreparationFrontier(request, context) {
+    readPreparationFrontier(request, context, roleClient) {
       const input = decode<typeof request>(encode(request));
       registration(input.registration);
       text(input.build);
       requireValue(typeof input.generation === 'bigint' && input.generation > 0n);
       return run(context, async (meter) => {
-        await registered(input.registration, meter);
         const result = await sql(
-          pool,
+          roleClient ? observeCustodyQueries(roleClient) : pool,
           meter,
-          `SELECT population_job,population_verified,segment_state,raw_count,output_count,source_cursor,raw_exhausted
-           FROM search.public_filter_prepared
-           WHERE (partition_no,registration,build,generation)=($1,$2,$3,$4::numeric)`,
+          `SELECT r.consumer,p.generation,p.population_job,p.population_verified,p.segment_state,p.raw_count,
+              p.output_count,p.source_cursor,p.raw_exhausted
+           FROM search.public_filter_registration r JOIN search.public_filter_target t USING (partition_no,physical_target)
+           LEFT JOIN search.public_filter_prepared p
+             ON (p.partition_no,p.registration,p.build,p.generation)=(r.partition_no,r.id,$3,$4::numeric)
+           WHERE (r.partition_no,r.id)=($1,$2) AND r.state='active'`,
           [input.registration.partition, input.registration.id, input.build, input.generation.toString()],
+          { points: 3, keys: 6, writes: 0 },
         );
+        const row = result.rows[0];
+        if (!row) throw new Failure('definition_missing');
+        publicFilterCatalogue(decode<PublicFilterConsumer>(row.consumer));
         return {
           status: 'found' as const,
-          frontier: preparationFrontier(result.rows[0]),
+          frontier: preparationFrontier(row.generation === null ? undefined : row),
           cost: meter,
         };
       });
     },
-    appendPreparationSegment(request, context) {
+    appendPreparationSegment(request, context, completion) {
       const input = decode<typeof request>(encode(request));
       registration(input.registration);
       text(input.consumer.physicalTarget);
@@ -2141,29 +2807,49 @@ export function createPublicFilterCustody(
         requireValue(entry.rawOrdinal === input.expected.rawCount + index);
         if (entry.outputOrdinal !== null) requireValue(Number.isInteger(entry.outputOrdinal));
       }
+      if (input.retain) {
+        requireValue(input.rawExhausted);
+        text(input.retain.covered.observation);
+        requireValue(Number.isSafeInteger(input.retain.expiresAt) && input.retain.expiresAt > Date.now());
+      }
+      const original = completion && {
+        use: { ...completion.use },
+        queried: encode(completion.materializing),
+        close: completion.closeMaterializer === true,
+        previous: completion.previous,
+        retained: completion.retained,
+      };
+      if (original) {
+        requireValue(input.retain && !input.populationJob);
+        requireValue(completion!.materializing.snapshot.kind === 'pit');
+        requireValue(original.use.observation === completion!.materializing.snapshot.observation);
+        requireValue(isDeepStrictEqual(completion!.materializing.consumer, input.consumer));
+        text(original.use.token);
+      }
       return run(context, async (meter) => {
-        const known = await registered(input.registration, meter);
-        if (!isDeepStrictEqual(known, input.consumer)) throw new Failure('binding_mismatch');
         const result = await transaction(meter, async (client) => {
-          await admitPreparationWrite(client, meter, input);
+          await admitPreparationWrite(client, meter, input, !!original);
           const key = preparationKey(input.registration, input.build, input.generation);
-          await sql(
+          const columns = 'population_job,state,segment_state,raw_count,output_count,source_cursor,raw_exhausted';
+          const createdBuild = await sql(
             client,
             meter,
             `INSERT INTO search.public_filter_prepared
               (partition_no,registration,build,generation,rows,state,segment_state,raw_count,output_count,raw_exhausted,source_cursor)
              VALUES ($1,$2,$3,$4,$5,'active','building',0,0,false,NULL)
-             ON CONFLICT (partition_no,registration,build,generation) DO NOTHING`,
+             ON CONFLICT (partition_no,registration,build,generation) DO NOTHING RETURNING ${columns}`,
             [input.registration.partition, input.registration.id, input.build, input.generation.toString(), encode([])],
           );
-          const saved = await sql(
-            client,
-            meter,
-            `SELECT population_job,state,segment_state,raw_count,output_count,source_cursor,raw_exhausted
+          const saved = createdBuild.rowCount
+            ? createdBuild
+            : await sql(
+                client,
+                meter,
+                `SELECT ${columns}
              FROM search.public_filter_prepared
              WHERE (partition_no,registration,build,generation)=($1,$2,$3,$4::numeric) FOR UPDATE`,
-            [input.registration.partition, input.registration.id, input.build, input.generation.toString()],
-          );
+                [input.registration.partition, input.registration.id, input.build, input.generation.toString()],
+              );
           const row = saved.rows[0];
           if (
             !row ||
@@ -2177,6 +2863,60 @@ export function createPublicFilterCustody(
           const nextRaw = input.expected.rawCount + input.entries.length;
           const nextOutput =
             input.expected.outputCount + input.entries.filter((entry) => entry.outputOrdinal !== null).length;
+          const completed = async (status: 'replayed' | 'appended') => {
+            if (!input.retain) return { status };
+            const retained = await retainSegmentObservation(
+              { ...key, registration: input.registration, ...input.retain, rawCount: nextRaw, outputCount: nextOutput },
+              input.consumer,
+              meter,
+              client,
+              status === 'replayed',
+            );
+            if (!original) return { status, queried: retained.queried };
+            const work = original.retained(retained.queried);
+            // A terminal caller that already owns immediate drainage can gate this exact
+            // materializer here. Existing sibling tokens still drain through normal custody.
+            const gate = original.close
+              ? `, gated AS (
+                 UPDATE search.public_filter_observation o SET state='closing' FROM live,moved
+                 WHERE moved.partition_no=live.partition_no AND (o.partition_no,o.observation)=
+                   (live.partition_no,live.observation) AND o.state='open' RETURNING o.partition_no
+               )`
+              : '';
+            const receipt = await sql(
+              client,
+              meter,
+              `WITH live AS MATERIALIZED (
+                 SELECT o.partition_no,o.observation,f.token FROM search.public_filter_observation o
+                 JOIN search.public_filter_reference f USING(partition_no,observation)
+                 WHERE (o.partition_no,o.registration,o.observation,o.queried,o.covered)=($1,$2,$6,$7,$9)
+                   AND f.token=$8 AND o.state='open' AND o.expires_at>$10 AND f.expires_at>$10
+                 FOR UPDATE OF o,f
+               ), moved AS (
+                 UPDATE search.public_filter_registration r SET consumer_work=$5 FROM live
+                 WHERE (r.partition_no,r.id,r.consumer_bootstrap,r.consumer_work)=(live.partition_no,$2,$3,$4)
+                   AND r.state='active' RETURNING r.partition_no
+               )${gate} DELETE FROM search.public_filter_reference f USING live,moved
+                 WHERE moved.partition_no=live.partition_no AND (f.partition_no,f.observation,f.token)=
+                   (live.partition_no,live.observation,live.token)
+                   ${original.close ? 'AND EXISTS (SELECT FROM gated)' : ''} RETURNING f.token`,
+              [
+                input.registration.partition,
+                input.registration.id,
+                input.build,
+                original.previous,
+                work,
+                original.use.observation,
+                original.queried,
+                original.use.token,
+                encode(input.retain.covered),
+                Date.now(),
+              ],
+              { points: original.close ? 4 : 3, keys: original.close ? 8 : 6, writes: original.close ? 3 : 2 },
+            );
+            if (receipt.rowCount !== 1) throw new Failure('observation_lost');
+            return { status, queried: retained.queried, retainedWork: work };
+          };
           const nextCursor = preparationCursor(input.after);
           const sameNext =
             current.rawCount === nextRaw &&
@@ -2205,7 +2945,7 @@ export function createPublicFilterCustody(
                 );
               })
             )
-              return 'replayed' as const;
+              return completed('replayed');
             throw new Failure('binding_mismatch');
           }
           if (
@@ -2281,9 +3021,11 @@ export function createPublicFilterCustody(
           );
           if (advanced.rowCount !== 1) throw new Failure('observation_lost');
           meter.frontierWrites++;
-          return 'appended' as const;
+          return completed('appended');
         });
-        return { status: result, cost: meter };
+        if (original && 'retainedWork' in result)
+          for (const wake of drainWaiters.get(original.use.observation) ?? []) wake();
+        return { ...result, cost: meter };
       });
     },
     retainPreparedSegments(request, context) {
@@ -2321,55 +3063,11 @@ export function createPublicFilterCustody(
             frontier.outputCount !== input.outputCount
           )
             throw new Failure('observation_lost');
-          const prior = await sql(
-            client,
-            meter,
-            `SELECT queried FROM search.public_filter_observation
-             WHERE (partition_no,registration,prepared_build,prepared_generation)=($1,$2,$3,$4::numeric)
-               AND state='open' ORDER BY observation DESC LIMIT 1`,
-            [input.registration.partition, input.registration.id, input.build, input.generation.toString()],
-          );
-          if (prior.rowCount) {
-            const queriedValue = decode<PublicFilterQueriedObservation>(prior.rows[0]!.queried);
-            queried(queriedValue);
-            if (
-              queriedValue.consumer.incarnation !== consumer.incarnation ||
-              queriedValue.snapshot.kind !== 'prepared' ||
-              queriedValue.snapshot.build !== input.build ||
-              queriedValue.snapshot.generation !== input.generation
-            )
-              throw new Failure('binding_mismatch');
-            return { status: 'retained' as const, queried: queriedValue, cost: meter };
-          }
-          const marker = {
-            storage: 'segments-v1',
-            build: input.build,
-            generation: input.generation,
-            rawCount: input.rawCount,
-            outputCount: input.outputCount,
-          };
-          return retain(
-            input.registration,
-            {
-              consumer,
-              snapshot: {
-                kind: 'prepared',
-                observation: `${input.registration.partition}:${randomUUID()}`,
-                build: input.build,
-                generation: input.generation,
-              },
-            },
-            input.covered,
-            input.expiresAt,
-            marker,
-            meter,
-            client,
-            { build: input.build, generation: input.generation },
-          );
+          return retainSegmentObservation(input, consumer, meter, client, true);
         });
       });
     },
-    completePreparationBuild(request, context) {
+    completePreparationBuild(request, context, roleClient) {
       const input = decode<typeof request>(encode(request));
       queried(input.queried);
       requireValue(input.queried.snapshot.kind === 'prepared');
@@ -2382,7 +3080,7 @@ export function createPublicFilterCustody(
       return run(context, async (meter) => {
         const q = input.queried;
         if (q.snapshot.kind !== 'prepared') throw new Failure('binding_mismatch');
-        return transaction(meter, async (client) => {
+        const complete = async (client: PoolClient) => {
           const snapshot = q.snapshot;
           if (snapshot.kind !== 'prepared') throw new Failure('binding_mismatch');
           const found = await sql(
@@ -2528,7 +3226,8 @@ export function createPublicFilterCustody(
           if (completed.rowCount !== 1) throw new Failure('observation_lost');
           meter.frontierWrites++;
           return { status: 'complete' as const, cost: meter };
-        });
+        };
+        return roleClient ? complete(observeCustodyQueries(roleClient)) : transaction(meter, complete);
       });
     },
     readPreparedWindow(request, context) {
@@ -2539,57 +3238,42 @@ export function createPublicFilterCustody(
       requireValue(input.use.observation === input.queried.snapshot.observation);
       requireValue(Number.isInteger(input.afterOutputOrdinal) && input.afterOutputOrdinal >= 0);
       requireValue(Number.isInteger(input.size) && input.size >= 1 && input.size <= 200);
-      return run(context, async (meter) =>
-        transaction(meter, async (client) => {
-          const q = input.queried;
-          if (q.snapshot.kind !== 'prepared') throw new Failure('binding_mismatch');
-          const observation = await sql(
-            client,
-            meter,
-            `SELECT o.registration FROM search.public_filter_observation o
-           JOIN search.public_filter_reference f ON (f.partition_no,f.observation)=(o.partition_no,o.observation)
-           WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3 AND o.prepared_build=$4
-             AND o.prepared_generation=$5::numeric AND o.state='open' AND o.expires_at>$7
-             AND f.token=$6 AND f.expires_at>$7 FOR SHARE OF o,f`,
-            [
-              partition(q.snapshot.observation),
-              q.snapshot.observation,
-              encode(q),
-              q.snapshot.build,
-              q.snapshot.generation.toString(),
-              input.use.token,
-              Date.now(),
-            ],
-          );
-          if (!observation.rowCount) return { status: 'missing' as const, cost: meter };
-          const result = await readSegmentWindow(
-            (statement, values) => sql(client, meter, statement, values),
-            preparationKey(
-              { partition: partition(q.snapshot.observation), id: observation.rows[0]!.registration },
-              q.snapshot.build,
-              q.snapshot.generation,
-            ),
-            input.afterOutputOrdinal,
-            input.size,
-          );
-          const row = result.rows[0];
-          if (!row) return { status: 'missing' as const, cost: meter };
-          if (row.raw_count > 1000) return { status: 'missing' as const, cost: meter };
-          if (row.segment_state !== 'complete' || !row.raw_exhausted)
-            return { status: 'preparing' as const, cost: meter };
-          const hits = result.rows.flatMap((entry) => (entry.payload === null ? [] : [entry.payload.hit]));
-          return {
-            status: 'ready' as const,
-            hits,
-            rawCount: row.raw_count,
-            outputCount: row.output_count,
-            cost: meter,
-          };
-        }),
-      );
+      return run(context, async (meter) => {
+        const q = input.queried;
+        if (q.snapshot.kind !== 'prepared') throw new Failure('binding_mismatch');
+        // The exact live lease and immutable output window are locked and read in one statement.
+        const result = await readSegmentWindow(
+          (statement, values) => sql(pool, meter, statement, values),
+          {
+            partition: partition(q.snapshot.observation),
+            observation: q.snapshot.observation,
+            build: q.snapshot.build,
+            generation: q.snapshot.generation,
+            queried: encode(q),
+            token: input.use.token,
+            now: Date.now(),
+          },
+          input.afterOutputOrdinal,
+          input.size,
+        );
+        const row = result.rows[0];
+        if (!row) return { status: 'missing' as const, cost: meter };
+        if (row.raw_count > 1000) return { status: 'missing' as const, cost: meter };
+        if (row.segment_state !== 'complete' || !row.raw_exhausted)
+          return { status: 'preparing' as const, cost: meter };
+        const hits = result.rows.flatMap((entry) => (entry.payload === null ? [] : [entry.payload.hit]));
+        return {
+          status: 'ready' as const,
+          hits,
+          rawCount: row.raw_count,
+          outputCount: row.output_count,
+          cost: meter,
+        };
+      });
     },
-    acquire(q, context, readConsumerWork = false) {
-      const input = decode<typeof q>(encode(q));
+    acquire(q, context, readConsumerWork = false, roleClient) {
+      const encoded = encode(q);
+      const input = decode<typeof q>(encoded);
       queried(input);
       return run(context, async (meter, context) => {
         const token = randomUUID();
@@ -2597,13 +3281,14 @@ export function createPublicFilterCustody(
         const home = partition(input.snapshot.observation);
         const bootstrap = repairBootstrap(input);
         const batch =
+          !roleClient &&
           input.snapshot.kind === 'pit' &&
           bootstrap === null &&
           bookRows(
             'reference',
             JSON.stringify([home, input.consumer.physicalTarget, input.consumer.incarnation, readConsumerWork]),
             input.snapshot.observation,
-            { observation: input.snapshot.observation, queried: encode(input), token, deadline: context.deadline },
+            { observation: input.snapshot.observation, queried: encoded, token, deadline: context.deadline },
             meter,
             (items, shared) =>
               transaction(shared, async (client) => {
@@ -2638,9 +3323,10 @@ export function createPublicFilterCustody(
             cost: meter,
           };
         }
-        return transaction(meter, async (client) => {
+        const enroll = async (client: PoolClient) => {
           // Serialize reader enrollment with the ordinary publication admission fence.
-          await sql(client, meter, lockPublicationAdmission, [input.consumer.physicalTarget]);
+          if (!roleClient || handoffAdmissions.get(roleClient) !== input.consumer.physicalTarget)
+            await sql(client, meter, lockPublicationAdmission, [input.consumer.physicalTarget]);
           const token = randomUUID();
           const result = await sql(
             client,
@@ -2666,7 +3352,7 @@ export function createPublicFilterCustody(
             [
               partition(input.snapshot.observation),
               input.snapshot.observation,
-              encode(input),
+              encoded,
               Date.now(),
               token,
               Math.min(context.deadline, Date.now() + 300_000),
@@ -2683,14 +3369,13 @@ export function createPublicFilterCustody(
             consumerWork: result.rows[0].work as string | null,
             cost: meter,
           };
-        });
+        };
+        return roleClient ? enroll(observeCustodyQueries(roleClient)) : transaction(meter, enroll);
       });
     },
     appendExecution(request, context) {
       const input = decode<typeof request>(encode(request));
-      text(input.execution.id);
-      text(input.execution.start.observation);
-      rows(input.execution.ownRows);
+      const encodedExecution = encodeCustodyExecution(input.execution);
       return run(context, async (meter) => {
         const result = await sql(
           pool,
@@ -2706,56 +3391,65 @@ export function createPublicFilterCustody(
             input.use.token,
             Date.now(),
             input.execution.id,
-            encode(input.execution),
+            encodedExecution,
           ],
         );
         if (!result.rowCount) throw new Failure('execution_missing');
         return { status: 'appended' as const, cost: meter };
       });
     },
-    release(use, context) {
+    release(use, context, role) {
       return run(
         context,
         async (meter) => {
           const home = partition(use.observation);
-          const batch = bookRows('release', String(home), use.observation, use, meter, async (items, shared) => {
-            const members = JSON.stringify(items);
-            const deleted = await sql(
-              pool,
-              shared,
-              `DELETE FROM search.public_filter_reference f USING jsonb_to_recordset($1) i(observation text, token uuid)
+          const batch =
+            !role &&
+            bookRows('release', String(home), use.observation, use, meter, async (items, shared) => {
+              const members = JSON.stringify(items);
+              const deleted = await sql(
+                pool,
+                shared,
+                `DELETE FROM search.public_filter_reference f USING jsonb_to_recordset($1) i(observation text, token uuid)
               WHERE (f.partition_no,f.observation,f.token)=($2,i.observation,i.token)`,
-              [members, home],
-            );
-            // Only a local closer can use the signal. A new closer reads durable leases itself.
-            if (!items.some((item) => drainWaiters.has(item.observation))) return deleted;
-            return sql(
-              pool,
-              shared,
-              `SELECT i.observation AS id FROM jsonb_to_recordset($1) i(observation text)
+                [members, home],
+              );
+              // Only a local closer can use the signal. A new closer reads durable leases itself.
+              if (!items.some((item) => drainWaiters.has(item.observation))) return deleted;
+              return sql(
+                pool,
+                shared,
+                `SELECT i.observation AS id FROM jsonb_to_recordset($1) i(observation text)
               WHERE NOT EXISTS (SELECT 1 FROM search.public_filter_reference f
                 WHERE (f.partition_no,f.observation)=($2,i.observation) AND f.expires_at>$3)`,
-              [members, home, Date.now()],
-            );
-          });
+                [members, home, Date.now()],
+              );
+            });
           if (batch) {
             if (await batch) for (const wake of drainWaiters.get(use.observation) ?? []) wake();
             return { status: 'released' as const, cost: meter };
           }
+          const db = role ? observeCustodyQueries(role.client) : pool;
           await sql(
-            pool,
+            db,
             meter,
             'DELETE FROM search.public_filter_reference WHERE (partition_no,observation,token)=($1,$2,$3)',
             [partition(use.observation), use.observation, use.token],
           );
           if (!drainWaiters.has(use.observation)) return { status: 'released' as const, cost: meter };
           const active = await sql(
-            pool,
+            db,
             meter,
             'SELECT expires_at FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2) AND expires_at>$3 ORDER BY expires_at DESC LIMIT 1',
             [partition(use.observation), use.observation, Date.now()],
           );
-          if (!active.rowCount) for (const wake of drainWaiters.get(use.observation) ?? []) wake();
+          if (!active.rowCount) {
+            const notify = () => {
+              for (const wake of drainWaiters.get(use.observation) ?? []) wake();
+            };
+            if (role) role.afterCommit(notify);
+            else notify();
+          }
           return { status: 'released' as const, cost: meter };
         },
         true,
@@ -2835,7 +3529,8 @@ export function createPublicFilterCustody(
       });
     },
     renewPit(q, keepAliveMs, search, context) {
-      const input = decode<typeof q>(encode(q));
+      const encoded = encode(q);
+      const input = decode<typeof q>(encoded);
       queried(input);
       lifetime(keepAliveMs);
       return run(context, async (meter, context) => {
@@ -2874,7 +3569,7 @@ export function createPublicFilterCustody(
                 [
                   partition(input.snapshot.observation),
                   input.snapshot.observation,
-                  encode(input),
+                  encoded,
                   old.rows[0].revision,
                 ],
               );
@@ -2905,7 +3600,7 @@ export function createPublicFilterCustody(
             [
               partition(input.snapshot.observation),
               input.snapshot.observation,
-              encode(input),
+              encoded,
               encode(successor),
               renewedAt + keepAliveMs,
               old.rows[0].revision,
@@ -2922,8 +3617,9 @@ export function createPublicFilterCustody(
         }
       });
     },
-    closeObservation(q, search, context, release) {
-      const input = decode<typeof q>(encode(q));
+    closeObservation(q, search, context, release, finish) {
+      const encoded = encode(q);
+      const input = decode<typeof q>(encoded);
       queried(input);
       if (release) requireValue(release.observation === input.snapshot.observation);
       return run(context, async (meter, context) => {
@@ -2931,6 +3627,17 @@ export function createPublicFilterCustody(
         const gate = `UPDATE search.public_filter_observation SET state=CASE WHEN state='closed' THEN 'closed' ELSE 'closing' END
           WHERE (partition_no,observation)=($1,$2) AND queried=$3
           RETURNING state,CASE WHEN state='closed' THEN consumer_work END AS consumer_work`;
+        // Closing is monotonic. A transferred or recovered reader already has a durable gate.
+        // Replaying it must not append another WAL update solely to write the same state.
+        const replayGate = `WITH prior AS MATERIALIZED (
+            SELECT state,CASE WHEN state='closed' THEN consumer_work END AS consumer_work
+            FROM search.public_filter_observation
+            WHERE (partition_no,observation)=($1,$2) AND queried=$3 AND state IN ('closing','closed')
+          ), gated AS (
+            UPDATE search.public_filter_observation SET state=CASE WHEN state='closed' THEN 'closed' ELSE 'closing' END
+            WHERE (partition_no,observation)=($1,$2) AND queried=$3 AND NOT EXISTS (SELECT FROM prior)
+            RETURNING state,CASE WHEN state='closed' THEN consumer_work END AS consumer_work
+          ) SELECT * FROM prior UNION ALL SELECT * FROM gated`;
         const barrier = await sql(
           pool,
           meter,
@@ -2939,8 +3646,8 @@ export function createPublicFilterCustody(
                DELETE FROM search.public_filter_reference WHERE (partition_no,observation,token)=($1,$2,$4)
                  AND EXISTS (SELECT FROM barrier) RETURNING token)
              SELECT barrier.*, (SELECT count(*)::integer FROM released) AS releases FROM barrier`
-            : gate,
-          [...values, encode(input), ...(release ? [release.token] : [])],
+            : replayGate,
+          [...values, encoded, ...(release ? [release.token] : [])],
         );
         if (release) meter.resultWrites += barrier.rows[0]?.releases ?? 0;
         if (!barrier.rowCount) throw new Failure('observation_lost');
@@ -2951,7 +3658,7 @@ export function createPublicFilterCustody(
             cost: meter,
           };
         let expiredReference = false;
-        let owned: { id: string; locator: string }[] | undefined;
+        let owned: OwnedPit[] | undefined;
         const signal = drainSignal(input.snapshot.observation);
         try {
           // At most three indexed maximum probes, including stale delivery and cross-process fallback.
@@ -2965,15 +3672,15 @@ export function createPublicFilterCustody(
               `WITH last_ref AS MATERIALIZED (
                  SELECT expires_at FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2)
                  ORDER BY expires_at DESC LIMIT 1)
-               SELECT expires_at,NULL::text AS id,NULL::text AS locator FROM last_ref
-               UNION ALL (SELECT NULL::bigint,id,locator FROM search.public_filter_pit
+               SELECT expires_at,NULL::text AS id,NULL::text AS locator,NULL::text AS physical FROM last_ref
+               UNION ALL (SELECT NULL::bigint,id,locator,physical FROM search.public_filter_pit
                  WHERE (partition_no,observation)=($1,$2) AND state='owned' AND NOT EXISTS (SELECT FROM last_ref)
                  ORDER BY id LIMIT 32)`,
               values,
             );
             const last = refs.rows[0]?.expires_at;
             if (last == null) {
-              owned = refs.rows as { id: string; locator: string }[];
+              owned = refs.rows as OwnedPit[];
               if (release) for (const wake of drainWaiters.get(release.observation) ?? []) wake();
               break;
             }
@@ -3020,19 +3727,27 @@ export function createPublicFilterCustody(
           await sql(
             pool,
             meter,
-            "SELECT id,locator FROM search.public_filter_pit WHERE (partition_no,observation)=($1,$2) AND state='owned' ORDER BY id LIMIT 32",
+            "SELECT id,locator,physical FROM search.public_filter_pit WHERE (partition_no,observation)=($1,$2) AND state='owned' ORDER BY id LIMIT 32",
             values,
           )
-        ).rows as { id: string; locator: string }[];
-        for (const pit of owned) await deletePit(pit.locator, search, context, meter);
+        ).rows as OwnedPit[];
+        const observation = input.snapshot.observation;
+        const tail = owned.at(-1);
+        const tailKey = tail && physicalPitKey(tail, observation);
+        for (const pit of owned) {
+          if (pit === tail && tailKey) break;
+          const receipt = await deleteOwnedPit(pool, pit, observation, search, context, meter);
+          if (receipt && !(await confirmDeletedPit(pool, meter, receipt))) throw new Failure('deadline');
+        }
         check(context);
         const ids = owned.map((row) => row.id);
         // The delete receipts and the terminal state commit together. Excluding those exact IDs
         // lets the sibling CTE see whether any other owned locator remains in the same snapshot.
-        const settled = await sql(
-          pool,
-          meter,
-          `WITH released AS (
+        const settle = (client: Queryable) =>
+          sql(
+            client,
+            meter,
+            `WITH released AS (
              UPDATE search.public_filter_pit SET state='released'
              WHERE (partition_no,observation)=($1,$2) AND state='owned' AND id=ANY($3::text[])
            ) UPDATE search.public_filter_observation o SET state='closed'
@@ -3040,11 +3755,41 @@ export function createPublicFilterCustody(
              AND NOT EXISTS (SELECT 1 FROM search.public_filter_pit p
                WHERE (p.partition_no,p.observation)=($1,$2) AND p.state='owned' AND p.id<>ALL($3::text[]) LIMIT 1)
            RETURNING o.consumer_work`,
-          [...values, ids],
-          { points: 2 * ids.length + 2, keys: ids.length + 6, writes: ids.length + 1 },
-        );
-        if (!settled.rowCount) throw new Failure('deadline');
-        return { status: 'closed' as const, consumerWork: settled.rows[0].consumer_work as string | null, cost: meter };
+            [...values, ids],
+            { points: 2 * ids.length + 2, keys: ids.length + 6, writes: ids.length + 1 },
+          );
+        // No engine call runs inside this transaction. A partial locator batch must
+        // commit its receipts even when the observation still needs another pass.
+        async function finishOn(client: PoolClient) {
+          const settled = await settle(client);
+          const finished = settled.rowCount === 1 && !!finish && (await finish(client, settled.rows[0]!.consumer_work));
+          return { settled, finished };
+        }
+        const { settled, finished } = await (async () => {
+          if (!tailKey) return finish ? transaction(meter, finishOn) : { settled: await settle(pool), finished: false };
+          const release = await transaction(meter, async (client) => {
+            if (await needsPhysicalDelete(client, meter, tailKey)) return;
+            // A sibling owns the same physical cut. Its lock and our exact logical
+            // release, closed observation and original cleanup receipt commit together.
+            return finishOn(client);
+          });
+          if (release) return release;
+          // The final physical owner committed its closing gate. Only confirmed external
+          // deletion can now settle this observation; a lost reply leaves it recoverable.
+          const receipt = await deletePhysicalAliases(pool, meter, tailKey, search, context);
+          return transaction(meter, async (client) =>
+            (await confirmDeletedPit(client, meter, receipt))
+              ? finishOn(client)
+              : { settled: undefined, finished: false },
+          );
+        })();
+        if (!settled?.rowCount) throw new Failure('deadline');
+        return {
+          status: 'closed' as const,
+          consumerWork: settled.rows[0].consumer_work as string | null,
+          ...(finished ? { settled: true as const } : {}),
+          cost: meter,
+        };
       });
     },
     retire(value, context) {
@@ -3073,6 +3818,84 @@ export function createPublicFilterCustody(
 function addCost(target: Meter, value: CustodyCost) {
   for (const key of Object.keys(target) as (keyof Meter)[]) target[key] += value[key];
 }
+type OwnedPit = { id: string; locator: string; physical: string | null };
+
+type PhysicalPitKey = [reader: string, partition: number, observation: string, pit: string];
+type PhysicalPitReceipt = { key: PhysicalPitKey; aliases: string[] };
+
+function physicalPitKey(pit: OwnedPit, observation: string): PhysicalPitKey | undefined {
+  return pit.physical ? [pit.physical, partition(observation), observation, pit.id] : undefined;
+}
+
+async function needsPhysicalDelete(client: Queryable, meter: Meter, key: PhysicalPitKey) {
+  const release = await sql(client, meter, 'SELECT search.release_physical_pit($1,$2,$3,$4) AS final', key, {
+    points: 4,
+    keys: 8,
+    writes: 1,
+  });
+  return release.rows[0].final === true;
+}
+
+async function deletePhysicalAliases(
+  pool: Pool,
+  meter: Meter,
+  key: PhysicalPitKey,
+  search: OpenSearch,
+  context: PublicFilterConsumerContext,
+): Promise<PhysicalPitReceipt> {
+  const aliases = await sql(
+    pool,
+    meter,
+    'SELECT id,locator FROM search.public_filter_physical_pit_locator WHERE physical=$1 ORDER BY id LIMIT 32',
+    [key[0]],
+  );
+  for (const alias of aliases.rows) await deletePit(alias.locator, search, context, meter);
+  return { key, aliases: aliases.rows.map((row) => row.id) };
+}
+
+async function deleteOwnedPit(
+  pool: Pool,
+  pit: OwnedPit,
+  observation: string,
+  search: OpenSearch,
+  context: PublicFilterConsumerContext,
+  meter: Meter,
+): Promise<PhysicalPitReceipt | undefined> {
+  const key = physicalPitKey(pit, observation);
+  if (!key) await deletePit(pit.locator, search, context, meter);
+  else if (await needsPhysicalDelete(pool, meter, key)) return deletePhysicalAliases(pool, meter, key, search, context);
+}
+
+async function confirmDeletedPit(client: Queryable, meter: Meter, { key, aliases }: PhysicalPitReceipt) {
+  const confirmed = await sql(
+    client,
+    meter,
+    'SELECT search.confirm_physical_pit($1,$2,$3,$4,$5) AS complete',
+    [...key, aliases],
+    { points: 4 + aliases.length, keys: 8 + aliases.length, writes: 2 + aliases.length },
+  );
+  return confirmed.rows[0].complete === true;
+}
+
+async function discardUnattachedPit(
+  pit: string,
+  search: OpenSearch,
+  context: PublicFilterConsumerContext,
+  meter: Meter,
+  shareable: boolean,
+) {
+  if (shareable) {
+    const retained = await sql(
+      lifetimes.get(meter)!.pool,
+      meter,
+      'SELECT 1 FROM search.public_filter_physical_pit WHERE id=$1 AND locator=$2',
+      [digest(pit), pit],
+    );
+    if (retained.rowCount) return;
+  }
+  await deletePit(pit, search, context, meter);
+}
+
 async function deletePit(pit: string, search: OpenSearch, context: PublicFilterConsumerContext, meter: Meter) {
   const receipt = await engine(search, meter, context, 'DELETE', '/_search/point_in_time', { pit_id: [pit] });
   assertRetainedPitDeletion(pit, receipt);
@@ -3441,7 +4264,7 @@ export async function stepRetainedObservationErasure(
     const pits = await sql(
       pool,
       meter,
-      `SELECT id,locator,state FROM search.public_filter_pit
+      `SELECT id,locator,state,physical FROM search.public_filter_pit
        WHERE (partition_no,observation)=($1,$2) ORDER BY id LIMIT 1`,
       keys,
     );
@@ -3449,7 +4272,8 @@ export async function stepRetainedObservationErasure(
       const pit = pits.rows[0];
       if (pit.state === 'owned') {
         if (!search) return { state: 'pending', reason: 'configuration-unavailable', cost: meter };
-        await deletePit(pit.locator, search, context, meter);
+        const receipt = await deleteOwnedPit(pool, pit as OwnedPit, copy.observation, search, context, meter);
+        if (receipt && !(await confirmDeletedPit(pool, meter, receipt))) throw new Failure('deadline');
         check(context);
       }
       await sql(pool, meter, 'DELETE FROM search.public_filter_pit WHERE (partition_no,observation,id)=($1,$2,$3)', [
@@ -3821,19 +4645,20 @@ export async function readGenerationPublicationCustody(
                     (retained.partition_no,retained.registration,$7,1)
                     AND p.state='active' AND p.rows=retained.prepared_rows)))`;
     // Only an unpinned population may resume its registered, unfinished materialization.
+    const pinnedOriginal = original !== undefined && observation !== undefined;
     const population = recovery === 'population' && observation === undefined;
     const registered = await sql(
       pool,
       meter,
-      `SELECT r.partition_no,r.id,r.definition,o.queried,o.expires_at${original ? ',o.observation' : ''}${population ? ',r.consumer_work AS registration_work' : ''}
+      `SELECT r.partition_no,r.id,r.definition,o.queried,o.expires_at${pinnedOriginal ? ',o.matches_preparation' : ''}${original ? ',o.observation' : ''}${population ? ',r.consumer_work AS registration_work' : ''}
        FROM search.public_filter_registration r
        JOIN search.public_filter_target t USING(partition_no,physical_target)
        LEFT JOIN LATERAL (
-         SELECT queried,expires_at${original ? ',observation' : ''} FROM search.public_filter_observation${build === null ? '' : ' retained'}
+         SELECT queried,expires_at${pinnedOriginal ? `,(${preparedOwner}) AS matches_preparation` : ''}${original ? ',observation' : ''} FROM search.public_filter_observation${build === null ? '' : ' retained'}
          WHERE (partition_no,registration)=(r.partition_no,r.id)
            AND NOT $8::boolean AND ${population ? 'r.consumer_work IS NULL AND ' : ''}(observation=$5::text OR $5::text IS NULL) AND state='open'
            AND ($6::text IS NULL OR
-             (md5(covered)=md5($6) AND covered=$6 AND ${preparedOwner}))
+             (md5(covered)=md5($6) AND covered=$6${pinnedOriginal ? '' : ` AND ${preparedOwner}`}))
          ${original ? '' : 'ORDER BY observation DESC'} LIMIT (CASE WHEN $6::text IS NULL THEN 1 ELSE 2 END)
        ) o ON true
        WHERE ($1::integer IS NULL OR r.partition_no=$1) AND r.physical_target=$2 AND md5(r.consumer)=md5($3)
@@ -3854,6 +4679,7 @@ export async function readGenerationPublicationCustody(
     );
     const row = registered.rows[0];
     if (!row || registered.rows.length !== 1) throw new Failure('definition_missing');
+    if (pinnedOriginal && row.queried !== null && row.matches_preparation !== true) throw new Failure('binding_mismatch');
     const definition = decode<{ digest: string; data: CustodyRetainedDefinition }>(row.definition);
     requireValue(definition.digest === digest(definition.data));
     const registration = { partition: row.partition_no as number, id: row.id as string };

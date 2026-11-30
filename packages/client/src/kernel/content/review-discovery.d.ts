@@ -122,6 +122,8 @@ export declare const REVIEW_DISCOVERY_BOUNDS: Readonly<{
     continuationHomes: 256;
     countCandidateReads: 0;
 }>;
+/** Recertify previously exhausted, physically empty local populations. Any other installation takes its normal page. */
+export declare function refreshEmptyReviewCensusHomes(pool: Pool, homes: readonly number[], deadline: number): Promise<number[]>;
 /** A scheduling decision never advances the installation. A changed or multi-home cut takes the ordinary page. */
 export declare function pendingReviewCensusHomes(pool: Pool, homes: readonly number[], deadline: number): Promise<number[]>;
 export declare class ReviewDiscoverySourceError extends Error {

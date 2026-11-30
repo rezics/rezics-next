@@ -1,21 +1,11 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
-import { setLocale } from '../src/paraglide/runtime.js';
 import { createKernelClient } from '@rezics/client';
-import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
-import { continuationBoardId, continuationCursor } from '../src/kernel/fake/board-continuation';
 import type { BoardPinAdviceQuery, BoardPinAdviceResult } from '../src/threads/board-pins/advice';
 import type { BoardPinCommand, BoardPinProducer, BoardPinSender } from '../src/threads/board-pins/contract';
 import type { BoardFeedThread, CommunityBoardPage } from '../src/threads/board-feed-data';
 import type { SessionEnv } from '../src/session/client.ts';
-import { SESSION_COOKIE } from '../src/session/cookies';
-import { loadBoardPageWithAuthors } from '../src/identity/page-loaders';
-import {
-  changeBoardPinRequest,
-  readBoardPinAdviceRequest,
-  readBoardPinBoardRequest,
-} from '../src/threads/board-pins/native';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -49,6 +39,13 @@ const descriptors = new Map(Object.keys(globals).map((key) => [key, Object.getOw
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
+const { setLocale } = await import('../src/paraglide/runtime.js');
+const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
+const { continuationBoardId, continuationCursor } = await import('../src/kernel/fake/board-continuation');
+const { SESSION_COOKIE } = await import('../src/session/cookies');
+const { loadBoardPageWithAuthors } = await import('../src/identity/page-loaders');
+const { changeBoardPinRequest, readBoardPinAdviceRequest, readBoardPinBoardRequest } =
+  await import('../src/threads/board-pins/native');
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
@@ -169,6 +166,21 @@ async function mount(
   };
 }
 
+async function openModeration(host: HTMLElement) {
+  const manage = host.querySelector<HTMLButtonElement>('[data-board-pin-focus="manage"]');
+  expect(manage).not.toBeNull();
+  expect(manage!.closest('[data-slot="feed-card-moderation"]')).not.toBeNull();
+  await act(async () => {
+    manage!.focus();
+    manage!.click();
+  });
+  await settle(() => manage!.getAttribute('aria-expanded') === 'true');
+  await settle(() => !!document.getElementById(manage!.getAttribute('aria-controls')!));
+  const panel = document.getElementById(manage!.getAttribute('aria-controls')!);
+  expect(panel).not.toBeNull();
+  return panel!;
+}
+
 test('mounted Board pin controls use only exact current selected advice and preserve unavailable, capacity, and stale outcomes', async () => {
   setLocale('en', { reload: false });
   const page = await pageFixture();
@@ -178,7 +190,10 @@ test('mounted Board pin controls use only exact current selected advice and pres
   expect(allowed.queries[0]?.selected).toEqual([
     { threadId: ordinary.id, placeId: page.board.id, sourceRevisionId: sourceRevision(ordinary) },
   ]);
-  expect([...allowed.host.querySelectorAll('[data-board-pin-focus="toggle"]')].map((node) => node.textContent)).toEqual(
+  expect(allowed.host.querySelector('[data-board-pin-focus="toggle"]')).toBeNull();
+  expect(allowed.host.querySelectorAll('[data-board-pin-focus="manage"]')).toHaveLength(1);
+  const allowedPanel = await openModeration(allowed.host);
+  expect([...allowedPanel.querySelectorAll('[data-board-pin-focus="toggle"]')].map((node) => node.textContent)).toEqual(
     [m.board_pin_pin()],
   );
   await allowed.close();
@@ -187,7 +202,7 @@ test('mounted Board pin controls use only exact current selected advice and pres
   const unavailable = await mount(missingGeneration, async () => pinnedAdvice(page));
   expect(unavailable.queries).toHaveLength(0);
   expect(unavailable.host.textContent).toContain(m.board_pin_unavailable());
-  expect(unavailable.host.querySelector('[data-board-pin-focus="toggle"]')).toBeNull();
+  expect(unavailable.host.querySelector('[data-board-pin-focus="manage"]')).toBeNull();
   await unavailable.close();
 
   const sourcePost = ordinary.firstPost;
@@ -212,17 +227,18 @@ test('mounted Board pin controls use only exact current selected advice and pres
   const sourceUnavailable = await mount(missingSourcePage, async () => pinnedAdvice(page));
   expect(sourceUnavailable.queries).toHaveLength(0);
   expect(sourceUnavailable.host.textContent).toContain(m.board_pin_unavailable());
-  expect(sourceUnavailable.host.querySelector('[data-board-pin-focus="toggle"]')).toBeNull();
+  expect(sourceUnavailable.host.querySelector('[data-board-pin-focus="manage"]')).toBeNull();
   await sourceUnavailable.close();
 
   const full = await mount(page, async () => pinnedAdvice(page, true));
   expect(full.host.textContent).toContain(m.board_pin_full());
-  expect(full.host.querySelector('[data-board-pin-focus="toggle"]')).toBeNull();
+  expect(full.host.querySelector('[data-board-pin-focus="manage"]')).toBeNull();
   await full.close();
 
   const pinnedPage = { ...page, threads: { ...page.threads, pinnedThreads: [ordinary], threads: [] } };
   const pinnedControl = await mount(pinnedPage, async () => pinnedAdvice(pinnedPage));
-  expect(pinnedControl.host.querySelector('[data-board-pin-focus="toggle"]')?.textContent).toBe(m.board_pin_unpin());
+  const pinnedPanel = await openModeration(pinnedControl.host);
+  expect(pinnedPanel.querySelector('[data-board-pin-focus="toggle"]')?.textContent).toBe(m.board_pin_unpin());
   await pinnedControl.close();
 
   const readOnly = await mount(page, async () => {
@@ -232,18 +248,35 @@ test('mounted Board pin controls use only exact current selected advice and pres
       : result;
   });
   expect(readOnly.host.textContent).toContain(m.board_pin_read_only());
-  expect(readOnly.host.querySelector('[data-board-pin-focus="toggle"]')).toBeNull();
+  expect(readOnly.host.querySelector('[data-board-pin-focus="manage"]')).toBeNull();
   await readOnly.close();
+
+  const reportsOnly = await mount(page, async () => {
+    const result = pinnedAdvice(page);
+    return result.state === 'ready'
+      ? {
+          ...result,
+          management: 'denied',
+          threads: result.threads.map((row) => ({ ...row, actions: [], reportsReadable: true })),
+        }
+      : result;
+  });
+  const reportsPanel = await openModeration(reportsOnly.host);
+  expect(reportsPanel.querySelector('[data-board-pin-focus="toggle"]')).toBeNull();
+  expect(reportsPanel.querySelector('a')?.getAttribute('href')).toBe(
+    `/en/boards/${page.board.id}/moderation?thread=${ordinary.id}`,
+  );
+  await reportsOnly.close();
 
   const denied = await mount(page, async () => ({ state: 'denied' }));
   expect(denied.host.textContent).toContain(m.board_pin_read_denied());
-  expect(denied.host.querySelector('[data-board-pin-focus="toggle"]')).toBeNull();
+  expect(denied.host.querySelector('[data-board-pin-focus="manage"]')).toBeNull();
   await denied.close();
 
   const stale = await mount(page, async () => ({ state: 'stale' }));
   expect(stale.host.textContent).toContain(m.board_reading_restart_help());
   expect(stale.host.textContent).toContain(m.board_reading_restart());
-  expect(stale.host.querySelector('[data-board-pin-focus="toggle"]')).toBeNull();
+  expect(stale.host.querySelector('[data-board-pin-focus="manage"]')).toBeNull();
   expect(stale.host.querySelector('a[href*="cursor="]')).toBeNull();
   await stale.close();
 });
@@ -341,24 +374,25 @@ test('unknown retry keeps its original command and missing rows move focus to th
       return readBoardPinBoardRequest(query, request, sessionEnv, native, true);
     },
   });
-  const toggles = feed.host.querySelectorAll<HTMLButtonElement>('[data-board-pin-focus="toggle"]');
+  const panel = await openModeration(feed.host);
+  const toggles = panel.querySelectorAll<HTMLButtonElement>('[data-board-pin-focus="toggle"]');
   expect(toggles).toHaveLength(1);
   toggles[0]!.focus();
   await act(async () => toggles[0]!.click());
   await settle(() => toggles[0]?.getAttribute('aria-expanded') === 'true');
-  const dialog = () => feed.host.querySelector<HTMLElement>('[data-slot="board-pin-confirmation"]');
+  const dialog = () => document.querySelector<HTMLElement>('[data-slot="board-pin-confirmation"]');
   await settle(() => !!dialog());
   const confirmation = dialog();
   expect(confirmation?.textContent).toContain(m.board_pin_confirm_title_pin());
   const confirm = confirmation?.querySelectorAll<HTMLButtonElement>('button').item(1);
   expect(confirm).toBeDefined();
   await act(async () => confirm!.click());
-  await settle(() => feed.host.textContent?.includes(m.board_pin_unknown()) === true);
-  expect(feed.host.textContent).toContain(m.board_pin_unknown());
-  const retry = feed.host.querySelector<HTMLButtonElement>('[data-board-pin-focus="retry"]');
+  await settle(() => panel.textContent?.includes(m.board_pin_unknown()) === true);
+  expect(panel.textContent).toContain(m.board_pin_unknown());
+  const retry = panel.querySelector<HTMLButtonElement>('[data-board-pin-focus="retry"]');
   expect(retry).toBeDefined();
   await act(async () => retry!.click());
-  await settle(() => feed.host.querySelector('[data-board-pin-focus="toggle"]')?.textContent === m.board_pin_unpin());
+  await settle(() => inspections.length === 2 && !!feed.host.querySelector('[data-board-pin-focus="manage"]'));
   expect(commands).toHaveLength(2);
   expect(commands[1]).toBe(commands[0]);
   expect(requests.map((request) => `${request.method} ${new URL(request.url).pathname}`)).toEqual([
@@ -382,12 +416,14 @@ test('unknown retry keeps its original command and missing rows move focus to th
     { threadId: ordinary.id, placeId: page.board.id, sourceRevisionId: sourceRevision(ordinary) },
   ]);
   expect(inspections.map((inspection) => inspection.pinRevision)).toEqual(['12', '13']);
-  const toggle = feed.host.querySelector<HTMLElement>('[data-board-pin-focus="toggle"]');
+  const movedTrigger = feed.host.querySelector<HTMLButtonElement>('[data-board-pin-focus="manage"]');
+  expect(document.activeElement).toBe(movedTrigger);
+  const movedPanel = await openModeration(feed.host);
+  const toggle = movedPanel.querySelector<HTMLElement>('[data-board-pin-focus="toggle"]');
   expect(toggle?.textContent).toBe(m.board_pin_unpin());
-  expect(document.activeElement).toBe(toggle);
   await act(async () => toggle!.click());
   await settle(() => toggle?.getAttribute('aria-expanded') === 'true');
-  const unpinConfirmation = feed.host.querySelector<HTMLElement>('[data-slot="board-pin-confirmation"]');
+  const unpinConfirmation = movedPanel.querySelector<HTMLElement>('[data-slot="board-pin-confirmation"]');
   expect(unpinConfirmation?.textContent).toContain(m.board_pin_confirm_title_unpin());
   const confirmUnpin = unpinConfirmation?.querySelectorAll<HTMLButtonElement>('button').item(1);
   expect(confirmUnpin).toBeDefined();

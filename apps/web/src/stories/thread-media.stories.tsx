@@ -17,7 +17,7 @@ import accounts from '../kernel/recorded/accounts.json';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { ThreadReading, type ThreadReadingPage } from '../threads/thread-reading';
-import { ThreadReadingHeader, ThreadReadingPost } from '../routes/threads/$id_.$slug';
+import { ThreadReadingHeader, ThreadReadingPost } from '../threads/thread-reading-parts';
 import { loadThreadPageWithAuthors } from '../identity/page-loaders';
 import { authoredReadingPage } from '../kernel/fake/thread-reading-page';
 import type { ReadingPage, ThreadPost } from '../threads/thread-page';

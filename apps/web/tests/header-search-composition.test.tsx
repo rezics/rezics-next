@@ -58,7 +58,7 @@ test('Header search stays centered and forms one coherent surface across desktop
       await page.locator('html[data-hydrated]').waitFor();
       await page.getByRole('main').getByRole('heading', { level: 1 }).waitFor();
       const owner = page.locator('[data-header-search]');
-      const input = owner.getByRole('combobox');
+      const input = owner.getByRole('combobox', { includeHidden: true });
       await input.waitFor();
       const originalInput = await input.elementHandle();
       const originalQuery = await input.inputValue();
@@ -100,7 +100,18 @@ test('Header search stays centered and forms one coherent surface across desktop
         expect(bounds.right).toBeLessThan(bounds.rightStart);
       }
       await page.setViewportSize({ width: 1280, height: 900 });
-      await input.focus();
+      const before = await input.boundingBox();
+      await input.click();
+      const after = await input.boundingBox();
+      expect(before?.height).toBe(44);
+      expect(after?.height).toBe(44);
+      expect(after?.y).toBe(before?.y);
+      expect(after?.x).toBe(before?.x);
+      expect(await input.evaluate((element: HTMLInputElement) => element.selectionStart === element.selectionEnd)).toBe(
+        true,
+      );
+      const fieldRow = input.locator('..');
+      expect(await fieldRow.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('none');
       await page.keyboard.press('Tab');
       await page.keyboard.press('Shift+Tab');
       expect(await input.evaluate((element) => element === document.activeElement)).toBe(true);
@@ -111,17 +122,24 @@ test('Header search stays centered and forms one coherent surface across desktop
           const color = getComputedStyle(node).backgroundColor;
           return color === 'rgba(0, 0, 0, 0)' || color === 'transparent' ? background(node.parentElement!) : color;
         };
-        const focus = getComputedStyle(element);
+        const focus = getComputedStyle(element.parentElement!);
         return {
           composer: background(composer),
           panel: background(panel),
           shadow: getComputedStyle(composer).boxShadow,
+          panelOutline: getComputedStyle(panel).outlineStyle,
+          text: getComputedStyle(element).color,
+          surfaceText: getComputedStyle(panel).color,
+          placeholder: getComputedStyle(element, '::placeholder').color,
           outline: focus.outlineStyle,
           width: parseFloat(focus.outlineWidth),
         };
       });
       expect(paint.composer).toBe(paint.panel);
       expect(paint.shadow).toBe('none');
+      expect(paint.panelOutline).toBe('none');
+      expect(paint.text).toBe(paint.surfaceText);
+      expect(paint.placeholder).not.toBe(paint.text);
       expect(paint.outline).toBe('solid');
       expect(paint.width).toBeGreaterThanOrEqual(2);
 
@@ -132,15 +150,16 @@ test('Header search stays centered and forms one coherent surface across desktop
         return action && !action.hasAttribute('disabled');
       });
       await filters.click();
-      await page.waitForFunction(() =>
-        document.querySelector('#desktop-filter-form')?.contains(document.activeElement),
-      );
+      await page.waitForFunction(() => document.querySelector('#search-filters')?.contains(document.activeElement));
       expect(await input.inputValue()).toBe(originalQuery);
+      await page.keyboard.press('Escape');
+      await page.locator('#search-filters').waitFor({ state: 'hidden' });
 
       await page.setViewportSize({ width: 390, height: 844 });
       const trigger = owner.locator('.header-search-trigger');
       await trigger.click();
       await owner.getByRole('search').waitFor();
+      expect(await fieldRow.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('none');
       expect(await owner.getAttribute('role')).toBe('dialog');
       expect(await owner.getAttribute('aria-modal')).toBe('true');
       expect(
@@ -154,6 +173,7 @@ test('Header search stays centered and forms one coherent surface across desktop
       expect(await back.evaluate((element) => element === document.activeElement)).toBe(true);
       await page.keyboard.press('Tab');
       expect(await input.evaluate((element) => element === document.activeElement)).toBe(true);
+      expect(await fieldRow.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
 
       // A reduced visual viewport keeps the composer visible and the remaining panel internally scrollable.
       await page.setViewportSize({ width: 390, height: 360 });

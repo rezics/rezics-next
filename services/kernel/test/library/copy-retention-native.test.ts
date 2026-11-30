@@ -133,6 +133,36 @@ async function restore(id: string, body: { deletionId: string; revision: number 
   return commands.restoreCopy(owner.actor, id, body, key);
 }
 
+test('scheduled retention produces no child on an empty index and finds a sparse late home', async () => {
+  const parent = await f.identity(scopes, 4094);
+  const copy = await made(parent);
+  const worker = await copyRetentionRuntime(now);
+  try {
+    const empty = await worker.call('schedule');
+    expect(typeof empty).toBe('string');
+    const children = await reader.query('SELECT workflow_uuid FROM dbos.workflow_status WHERE workflow_uuid=$1', [
+      `${empty}:0:start`,
+    ]);
+    expect(children.rows).toHaveLength(0);
+    parent.actor = await authenticateAccount(f.access, { pool: f.pool, deadline: deadlineFor(30_000) }, parent.actor);
+    await commands.deleteCopy(parent.actor, copy.value.id, 1, entryKey());
+    const key = await due(copy.value.id);
+    await worker.call('time', { time: Date.parse(key.restoreUntil) });
+    const root = await worker.call('schedule');
+    const work = await createWorkClient(process.env.DATABASE_URL!, f.pool);
+    try {
+      const id = `${root}:0:start`;
+      expect(await work.getWorkflow(id)).toBeDefined();
+      await work.retrieveWorkflow(id).getResult();
+    } finally {
+      await work.close();
+    }
+    expect(await row(copy.value.id)).toBeUndefined();
+  } finally {
+    await worker.close();
+  }
+}, 180_000);
+
 test('Undo keeps the retained original subject when its current identity redirects', async () => {
   const subjects = [await f.createSubject('game'), await f.createSubject('game')].sort();
   const terminal = subjects[0]!;
@@ -396,7 +426,7 @@ test('strict original expiry and native exact due purge survive parked stale epi
   // Native fact versions are invalidation only; the whole participant owns their head-last cleanup.
   expect(await readOwnerFactVersion(reader, terminal.actor.accountId)).toBe(terminalVersion! + 1n);
   // The installed real scheduler dispatches the same ordinary default module/queue.
-  const scheduledOwner = await f.identity(scopes, 0);
+  const scheduledOwner = await f.identity(scopes, 4094);
   const scheduled = await made(scheduledOwner);
   await commands.deleteCopy(scheduledOwner.actor, scheduled.value.id, 1, entryKey());
   now += 720 * 60 * 60 * 1000;

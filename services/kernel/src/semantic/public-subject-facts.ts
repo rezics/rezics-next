@@ -1,5 +1,5 @@
-import type { Partition } from '../partition/partition.ts';
 /** Public visible-subject type and label reads for Access identity presentation. */
+import type { Partition } from '../partition/partition.ts';
 import type { Pool, PoolClient } from 'pg';
 import { chooseLabel, languageRanges } from '@rezics/definitions';
 import { partitionOf, routeOf } from '../route/route.ts';

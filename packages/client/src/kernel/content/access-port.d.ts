@@ -3,6 +3,7 @@
  * No Access implementation is loaded when Content imports these forwarding functions. */
 import type * as NativeAccess from '../access/content-adapter.ts';
 export interface ContentAccessPort {
+    readonly accessRoot: typeof NativeAccess.accessRoot;
     readonly accessCheck: typeof NativeAccess.accessCheck;
     readonly accessExplicitCheck: typeof NativeAccess.accessExplicitCheck;
     readonly accessCommandAuthorization: typeof NativeAccess.accessCommandAuthorization;
@@ -46,6 +47,7 @@ export interface ContentAccessPort {
 }
 export declare function bindContentAccess(port: ContentAccessPort): ContentAccessPort;
 export declare function contentAccess(): ContentAccessPort;
+export declare const accessRoot: typeof NativeAccess.accessRoot;
 export declare const accessCheck: typeof NativeAccess.accessCheck;
 export declare const accessExplicitCheck: typeof NativeAccess.accessExplicitCheck;
 export declare const accessCommandAuthorization: typeof NativeAccess.accessCommandAuthorization;

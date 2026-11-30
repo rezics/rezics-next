@@ -91,8 +91,8 @@ const nativeEffect: NativeEffect = {
   admit: insertOwnerItem,
 };
 const subscribers = [ownerEffect, legacyEffect, rollbackEffect, nativeEffect];
-const effects = registerEffects(subscribers);
-const enqueue = effects.enqueue.bind(effects);
+const effects = registerEffects(subscribers, relayPool);
+const enqueue = effects.enqueue;
 
 beforeAll(async () => {
   await relayPool.query(`CREATE TEMP TABLE effect_admission_owner_item (
@@ -216,7 +216,7 @@ test.serial('a sealed subscription set skips empty admissions and still transfer
     ownerEffect.types.pop();
     subscribers.pop();
   }
-  expect(checkouts).toBe(2);
+  expect(checkouts).toBe(1);
   expect(await checkpoint(partition)).toBe(String(absent.position));
   expect(
     (
@@ -374,6 +374,22 @@ test.serial(
     );
     expect(legacyRuns).toHaveLength(work.length);
     expect(new Set(legacyRuns)).toEqual(new Set(work));
+    const ids = [
+      effectWorkflowId(envelopeAt(partition, first.epoch, first.position), 0, 'admission_owner'),
+      effectWorkflowId(envelopeAt(partition, first.epoch, first.position), 1, 'admission_owner'),
+      effectWorkflowId(envelopeAt(partition, second.epoch, second.position), 0, 'admission_owner'),
+    ];
+    const queued = await admin.query(
+      `SELECT workflow_uuid,queue_partition_key FROM dbos.workflow_status
+       WHERE workflow_uuid=ANY($1::text[]) ORDER BY created_at`,
+      [ids],
+    );
+    expect(queued.rows).toEqual(
+      ids.map((workflow_uuid) => ({
+        workflow_uuid,
+        queue_partition_key: `admission_owner:${partition}`,
+      })),
+    );
   },
 );
 

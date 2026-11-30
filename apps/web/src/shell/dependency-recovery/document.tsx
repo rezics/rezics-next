@@ -18,6 +18,12 @@ import { DependencyUnavailablePage } from './page';
 type DocumentFailureIntent = 'sign-in' | 'callback' | 'command';
 const formRoutes = new Set(['/checkout', '/library/entry', ...locales.map((locale) => `/${locale}/settings`)]);
 
+/** Standalone documents share the root route's compiled CSS with the router. */
+export async function documentStylesheet(): Promise<string> {
+  if (import.meta.env.DEV) return '/@tanstack-start/styles.css?routes=__root__';
+  return (await import('../../styles.css?url')).default;
+}
+
 export type DocumentRecoveryOptions = {
   fallbackLocale: (request: Request) => Locale | Promise<Locale>;
   stylesheet: () => string | Promise<string>;

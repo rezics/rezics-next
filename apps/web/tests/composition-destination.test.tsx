@@ -187,7 +187,7 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
     import('../src/paraglide/runtime.js'),
     import('../src/paraglide/messages.js'),
     import('../src/threads/thread-creation-lifetime'),
-    import('../src/routes/boards/$id_.new'),
+    import('../src/threads/new-thread-composition'),
     import('../src/threads/actions'),
     import('../src/threads/review-vote-read'),
   ]);

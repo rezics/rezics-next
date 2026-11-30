@@ -17,7 +17,7 @@ import {
   claimDuePublicClose,
   createPublicPreparationStore,
   readPublicClose,
-  readExpiredPreparedRepair,
+  readExpiredServingRepair,
   PUBLIC_PREPARATION_BUDGET_MS,
   type PopulationFrontier,
   type PreparationLocator,
@@ -144,14 +144,14 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     record: PreparationRecord,
     state: PopulationFrontier,
     deliveryDeadline: number,
-    mayContinue: (sourceAdvanced: boolean) => boolean,
+    mayContinue: (frontierAdvanced: boolean) => boolean,
   ): Promise<string | undefined> {
     const context = { deadline: deliveryDeadline - preparationHandoffMs };
     const advance = async (
       locator: PopulationFrontier | null,
       delayMs = 0,
       ready = false,
-      sourceAdvanced = false,
+      frontierAdvanced = false,
       waiting?: string,
     ) => {
       if (locator) {
@@ -162,7 +162,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
           delayMs = retry.delayMs;
         } else if (
           ready &&
-          !sourceAdvanced &&
+          !frontierAdvanced &&
           state.retry?.reason.startsWith('activate:') &&
           state.phase === 'native' &&
           locator.phase === 'activate'
@@ -170,7 +170,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
           locator = { ...frontier, retry: state.retry };
         } else locator = frontier;
       }
-      const continueInline = ready && mayContinue(sourceAdvanced);
+      const continueInline = ready && mayContinue(frontierAdvanced);
       const revision = await store.advance(record, locator, delayMs, deliveryDeadline, continueInline);
       return continueInline ? (revision ?? undefined) : undefined;
     };
@@ -244,7 +244,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       const reconciliation =
         retained.rows[0]!.subscription_protocol === 1
           ? await options.runtime.enrollPublication(job, context, () => !paused && !stopped)
-          : await options.runtime.publication.step(job, context, { enrollSource: true });
+          : await options.runtime.publication.step(job, context, { enrollSource: true, batchSource: true });
       if (reconciliation.status === 'unavailable') reportUnavailable('step', state.generation, reconciliation);
       else unavailable.delete('step');
       const ready = reconciliation.status === 'progress' || reconciliation.status === 'reconciled';
@@ -252,7 +252,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         { ...state, phase: reconciliation.status === 'reconciled' ? 'activate' : 'native' },
         ready ? 0 : 1000,
         ready,
-        ready && reconciliation.sourceAdvanced === true,
+        ready && (reconciliation.sourceAdvanced === true || reconciliation.publicationFrontierAdvanced === true),
         'reason' in reconciliation ? `step:${reconciliation.reason}` : undefined,
       );
     }
@@ -266,7 +266,8 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         next,
         activated.advanced ? 0 : 1000,
         activated.advanced === true,
-        activated.sourceAdvanced === true,
+        // Both native owners commit their own bounded frontier before requesting another turn.
+        activated.sourceAdvanced === true || activated.publicationFrontierAdvanced === true,
         activated.advanced ? undefined : `activation:${next.phase}`,
       );
     }
@@ -351,13 +352,13 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
             return;
           }
           try {
-            const mayContinue = (sourceAdvanced: boolean) => {
+            const mayContinue = (frontierAdvanced: boolean) => {
               const now = Date.now();
               longestTurnMs = Math.max(longestTurnMs, now - started);
               return (
                 !paused &&
                 !stopped &&
-                (turn < publicationTurnsPerDelivery || sourceAdvanced) &&
+                (turn < publicationTurnsPerDelivery || frontierAdvanced) &&
                 now + 2 * longestTurnMs < context.deadline - preparationHandoffMs
               );
             };
@@ -371,7 +372,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 mixed ? { deadline: context.deadline - preparationHandoffMs } : context,
               );
               if (!mixed && 'reason' in outcome && outcome.reason !== 'deadline') {
-                const expired = await readExpiredPreparedRepair(options.pool, record.locator.job, context.deadline);
+                const expired = await readExpiredServingRepair(options.pool, record.locator.job, context.deadline);
                 if (expired) {
                   for (const queried of expired) await options.runtime.closeRetainedObservation(queried, context);
                   await store.advance(record, null, 0, context.deadline);
@@ -417,8 +418,9 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
             const receipt = await claimDuePublicClose(options.pool, options.prefix, closeDeadline);
             if (!receipt) break;
             const queried = await readPublicClose(options.pool, receipt.locator, closeDeadline);
-            if (queried) await options.runtime.closeRetainedObservation(queried, { deadline: closeDeadline });
-            await receipt.complete();
+            await receipt.complete(
+              queried ? (cleanup) => options.runtime.closeRetainedObservation(queried, cleanup) : undefined,
+            );
             failures.delete('close');
           }
         })

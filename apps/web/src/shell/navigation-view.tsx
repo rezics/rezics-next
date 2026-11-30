@@ -9,7 +9,6 @@ import {
   Inbox,
   Library,
   ReceiptText,
-  Search,
   ShieldCheck,
 } from 'lucide-react';
 import { useOperation } from '../kernel/exposure';
@@ -59,15 +58,6 @@ export const defaultNavigation = createNavigation([
     href: '/',
     label: ({ locale }) => m.nav_home({}, { locale }),
     icon: House,
-  },
-  {
-    id: 'shell.search',
-    kind: 'navigation',
-    group: 'primary',
-    order: 10,
-    href: '/search',
-    label: ({ locale }) => m.nav_search({}, { locale }),
-    icon: Search,
   },
   {
     id: 'shell.library',
@@ -228,18 +218,19 @@ function NavigationEntry({
 }
 
 export const shellNavigationLinkClass =
-  'flex min-h-10 min-w-0 items-center gap-2 rounded-md p-2 text-sm wrap-anywhere whitespace-normal outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground';
+  'flex min-h-10 min-w-0 items-center gap-2 rounded-md p-2 text-sm wrap-anywhere whitespace-normal select-none outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground';
 
 export function NavigationLinks({
   label,
   className,
   ...props
 }: Omit<Parameters<typeof NavigationEntries>[0], 'children'> & {
-  label: string;
+  label?: string;
   className?: string;
 }) {
+  const Container = label ? 'nav' : 'div';
   return (
-    <nav aria-label={label} className={className ?? 'grid min-w-0 gap-1'}>
+    <Container aria-label={label} className={className ?? 'grid min-w-0 gap-1'}>
       <NavigationEntries {...props}>
         {(entry) => {
           const Icon = entry.icon;
@@ -265,6 +256,6 @@ export function NavigationLinks({
           );
         }}
       </NavigationEntries>
-    </nav>
+    </Container>
   );
 }

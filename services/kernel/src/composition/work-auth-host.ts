@@ -82,7 +82,8 @@ export async function startAuthBoundKernelWorker(options: {
   if (options.signal?.aborted) throw new Error('Auth-bound Kernel worker startup cancelled');
   const child = fork(new URL('../work-auth-worker.ts', import.meta.url), [], {
     execPath: process.execPath,
-    execArgv: [],
+    // The host already selected the Kernel environment for this deployment.
+    execArgv: process.versions.bun ? ['--no-env-file'] : [],
     cwd: new URL('../../', import.meta.url),
     env: options.env,
     stdio: ['ignore', 'inherit', 'inherit', 'ipc'],

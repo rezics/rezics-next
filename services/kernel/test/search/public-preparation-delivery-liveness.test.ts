@@ -314,6 +314,29 @@ test('a terminal pre-claim population delivery gets one fresh claim after restar
     const originalSteps = await work.listWorkflowSteps(originalId);
     expect(originalSteps?.some((step) => step.error)).toBe(true);
 
+    // An upgrade can strand a delivery before it acquires the native lease.
+    const otherOwner = prefix();
+    const upgraded = createPublicPreparationStore(pool, work, otherOwner);
+    const stranded = track(await upgraded.retain(population('versioned'), Date.now() + 86_400_000));
+    const previous = (await read(otherOwner, stranded))!.revision;
+    const previousId = identity(stranded, previous, 'population');
+    await pool.query("UPDATE dbos.workflow_status SET status='PENDING',application_version=$2 WHERE workflow_uuid=$1", [
+      previousId, `retired-${crypto.randomUUID()}`,
+    ]);
+    await upgraded.due();
+    expect((await read(otherOwner, stranded))?.revision).toBe(previous);
+    await pool.query(
+      'UPDATE search.public_preparation SET due_at=$2,lease_until=$3 WHERE partition_no=0 AND id=$1',
+      [stranded, Date.now() - 60_000, Date.now() + 60_000],
+    );
+    await upgraded.due();
+    expect((await read(otherOwner, stranded))?.revision).toBe(previous);
+    await pool.query('UPDATE search.public_preparation SET lease_until=0 WHERE partition_no=0 AND id=$1', [stranded]);
+    await Promise.all([upgraded.due(), upgraded.due()]);
+    const replacement = (BigInt(previous) + 1n).toString();
+    expect(await workflows(stranded)).toEqual([previousId, identity(stranded, replacement, 'population')]);
+    expect(await upgraded.claim(stranded, previous, Date.now() + 30_000)).toBeNull();
+
     // The stopped worker leaves older live maintenance deliveries at the front. An
     // unwitnessed terminal population behind a full discovery page must still recover.
     const queued = await Promise.all(

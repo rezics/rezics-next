@@ -1,8 +1,8 @@
+import { cn, decimalNumber } from '@rezics/ui/utils';
 import { websiteSignInHref } from '../../../session/return-target';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { LibraryBigIcon } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
 import { QueryClientContext } from '@tanstack/react-query';
 import { browserObservation } from '../../../session/observation';
 import { m } from '../../../paraglide/messages.js';
@@ -161,27 +161,22 @@ export function HomeWorkLibraryAction({
     row?.score.state === 'present' && row.score.value.kind === 'ready'
       ? row.score.value.units === null
         ? m.subject_rating_control_unrated({}, options)
-        : `${new Intl.NumberFormat(locale).format(row.score.value.units / 2)} / 10`
+        : `${decimalNumber(locale).format(row.score.value.units / 2)} / 10`
       : row?.score.state === 'absent'
         ? m.subject_rating_control_unrated({}, options)
         : null;
-  const entryUnavailable = signedIn && entry === null;
-  const scoreUnavailable = signedIn && score === null;
+  const unavailable: { slot: string; reason: string }[] = [];
+  if (signedIn && entry === null)
+    unavailable.push({ slot: 'entry', reason: m.library_rich_entry_unavailable({}, options) });
+  if (signedIn && score === null)
+    unavailable.push({ slot: 'score', reason: m.library_my_ratings_unavailable({}, options) });
+  if (signedIn && row?.actions.state === 'unavailable')
+    unavailable.push({ slot: 'actions', reason: m.collection_viewer_actions_unavailable({}, options) });
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" data-slot="home-work-library-action">
       {entry !== null ? (
         <span className="text-xs" data-slot="home-work-library-entry">
           {entry}
-        </span>
-      ) : null}
-      {entryUnavailable ? (
-        <span
-          className="text-xs text-muted-foreground"
-          role="status"
-          aria-label={m.library_rich_entry_unavailable({}, options)}
-          data-slot="home-work-library-entry-unavailable"
-        >
-          {m.library_subject_unavailable({}, options)}
         </span>
       ) : null}
       {score !== null ? (
@@ -193,24 +188,27 @@ export function HomeWorkLibraryAction({
           {score}
         </span>
       ) : null}
-      {scoreUnavailable ? (
+      {unavailable.length ? (
         <span
           className="text-xs text-muted-foreground"
           role="status"
-          aria-label={m.library_my_ratings_unavailable({}, options)}
-          data-slot="home-work-library-score-unavailable"
+          title={unavailable.map(({ reason }) => reason).join(' ')}
+          data-slot="home-work-library-unavailable"
         >
-          {m.library_subject_unavailable({}, options)}
-        </span>
-      ) : null}
-      {signedIn && row?.actions.state === 'unavailable' ? (
-        <span role="status" className="text-xs text-muted-foreground" data-slot="home-work-library-actions-unavailable">
-          {m.feed_action_unavailable({}, options)}
+          <span aria-hidden>{m.library_subject_unavailable({}, options)}</span>
+          {unavailable.map(({ slot, reason }) => (
+            <span className="sr-only" key={slot} data-slot={`home-work-library-${slot}-unavailable`}>
+              {reason}{' '}
+            </span>
+          ))}
         </span>
       ) : null}
       <a
         href={signedIn ? href : signIn}
-        className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'h-auto min-h-6 max-w-full whitespace-normal')}
+        className={cn(
+          buttonVariants({ variant: 'secondary', size: 'lg' }),
+          'h-auto min-h-8 max-w-full rounded-full whitespace-normal max-sm:min-h-11 pointer-coarse:min-h-11',
+        )}
         data-slot="feed-library-action"
       >
         <LibraryBigIcon aria-hidden />

@@ -4,9 +4,12 @@ import { authRequest } from '../src/session/routes.ts';
 import {
   cachePublicPage,
   cachedNoncePlaceholder,
+  consumeDehydratedPageData,
   createPageEtag,
+  duringPublicCacheRender,
   isPublicCacheRoute,
   privateServerFunctionResponse,
+  recordDehydratedPageData,
   recordPageReadCacheControl,
   recordPublicPageCachePolicy,
   recordPublicPageFailure,
@@ -15,6 +18,26 @@ import { cookie } from '../src/session/cookies.ts';
 import { prepareSession, requestCsrfToken } from '../src/session/request.ts';
 
 type CacheEntry = { request: Request; response: Response };
+
+test('only cache-eligible renders capture router and query data for the page validator', async () => {
+  let captures = 0;
+  for (const scenario of ['public', 'cookie', 'native-private', 'failed'] as const) {
+    const request = new Request('https://rezics.test/en', {
+      headers: scenario === 'cookie' ? { cookie: 'theme=dark' } : {},
+    });
+    await duringPublicCacheRender(request, async () => {
+      if (scenario === 'native-private') recordPageReadCacheControl(request, 'private, no-store');
+      if (scenario === 'failed') recordPublicPageFailure(request, 503);
+      recordDehydratedPageData(request, () => {
+        captures++;
+        return { locale: 'en' };
+      });
+      expect(consumeDehydratedPageData(request)).toEqual(scenario === 'public' ? { locale: 'en' } : null);
+    });
+  }
+  expect(captures).toBe(1);
+});
+
 class MemoryCache {
   readonly entries = new Map<string, CacheEntry>();
   matches = 0;

@@ -54,6 +54,25 @@ export const Default: Story = {
   },
 };
 
+export const InlineAction: Story = {
+  render: () => (
+    <form className="grid max-w-sm gap-2" onSubmit={(event) => event.preventDefault()}>
+      <Label htmlFor="new-shelf">New shelf</Label>
+      <div className="flex items-start gap-2">
+        <Input id="new-shelf" className="flex-1" />
+        <Button type="submit">Add shelf</Button>
+      </div>
+    </form>
+  ),
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole('textbox', { name: 'New shelf' });
+    const action = canvas.getByRole('button', { name: 'Add shelf' });
+    await expect(action.getBoundingClientRect().height).toBe(field.getBoundingClientRect().height);
+    await expect(action.getBoundingClientRect().top).toBe(field.getBoundingClientRect().top);
+  },
+};
+
 export const Disabled: Story = {
   args: { disabled: true, defaultValue: 'Locked shelf' },
   async play({ canvasElement }) {

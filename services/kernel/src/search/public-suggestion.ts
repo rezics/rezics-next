@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { INDEX_UUID_QUERY } from './opensearch.ts';
+import { ownsNativePopulationPage } from './native-bindings.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { ProblemError } from '../http/problem-error.ts';
 import { BoundedReadDeadlineError, withBoundedReadConnection } from '../database/pool.ts';
 import type { PublicFilterNativeSource } from '../semantic/index.ts';
 import type { PublicFilterCost, PublicFilterSource } from '../semantic/index.ts';
 import { openPublicFilterCoveragePage, type PublicFilterCoveragePage } from './public-filter-coverage-page.ts';
-import { createPublicFilterConsumerOperations } from './public-filter-consumer.ts';
-import { createPublicFilterCustody } from './public-filter-custody.ts';
+import { createPublicFilterConsumerOperations, standaloneSuggestionWork } from './public-filter-consumer.ts';
+import { createPublicFilterCustody, encodeCustodyExecution } from './public-filter-custody.ts';
+import type { CustodyUse } from './public-filter-custody-contract.ts';
 import { encode, encodeRetainedWindow } from './public-filter-codec.ts';
 import type {
+  PublicDiscoveryConsumerOperations,
   PublicFilterConsumerCapture,
   PublicFilterConsumerContext,
   PublicFilterConsumerOperationsFactory,
@@ -42,6 +45,7 @@ export interface PublicSuggestionOperations {
     request: Readonly<{ queried: PublicFilterQueriedObservation; execution?: string }>,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerStatus>;
+  retireObservation?(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext): Promise<void>;
   closeObservation(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext): Promise<void>;
   close(context?: PublicFilterConsumerContext): Promise<void>;
 }
@@ -65,10 +69,23 @@ function nativeSource(source: PublicFilterSource): source is PublicFilterNativeS
  */
 export async function createPublicSuggestionOperations(
   config: Parameters<PublicFilterConsumerOperationsFactory>[0],
+  requestHandle?: PublicDiscoveryConsumerOperations,
 ): Promise<PublicSuggestionOperations> {
-  const operations = await createPublicFilterConsumerOperations(config);
+  const operations = requestHandle ?? (await createPublicFilterConsumerOperations(config));
   const custody = createPublicFilterCustody(config.pool);
   const pending = new Set<Promise<unknown>>();
+  // Shared factories outlive HTTP handles. Keep the handle's original captures
+  // until exact close or durable transfer, including a deadline after capture.
+  const captures = new Map<string, { queried: PublicFilterQueriedObservation; deadline: number }>();
+  // The HTTP handle owns one verified raw query until it has hydrated and rechecked
+  // the response. Its exact token can leave custody with the terminal close receipt.
+  let retainedUse: { use: CustodyUse; queried: PublicFilterQueriedObservation; deadline: number } | undefined;
+  function takeUse(queried: PublicFilterQueriedObservation) {
+    if (!retainedUse || !isDeepStrictEqual(retainedUse.queried, queried)) return;
+    const { use } = retainedUse;
+    retainedUse = undefined;
+    return use;
+  }
   let closed = false;
   let closing: Promise<void> | undefined;
   function track<T>(run: () => Promise<T>): Promise<T> {
@@ -84,7 +101,15 @@ export async function createPublicSuggestionOperations(
       validatePublicSuggestionInput(request);
       // Copy before asynchronous native admission; no subsequent caller mutation changes the plan.
       const plan = structuredClone(request);
-      return track(() => operations.capture({ plan, snapshot: 'pit' }, context));
+      return track(async () => {
+        const capture = await operations.capture({ plan, snapshot: 'pit' }, context);
+        if (requestHandle && capture.status === 'captured')
+          captures.set(capture.queried.snapshot.observation, {
+            queried: structuredClone(capture.queried),
+            deadline: context.deadline,
+          });
+        return capture;
+      });
     },
     query(input, incoming) {
       const queried = structuredClone(input);
@@ -110,9 +135,10 @@ export async function createPublicSuggestionOperations(
         const preparing = (): PublicSuggestionQuery => ({ status: 'preparing', queried, cost });
         if (!Number.isSafeInteger(context.deadline) || context.deadline <= Date.now()) return unavailable('deadline');
         if (!nativeSource(config.source)) return unavailable('source_pending');
-        const acquired = await custody.acquire(queried, context);
+        const acquired = await custody.acquire(queried, context, true);
         add(acquired.cost);
         if (acquired.status !== 'acquired') return unavailable('observation_lost');
+        let transferred = false;
         try {
           const retained = await custody.read({ queried }, context);
           add(retained.cost);
@@ -182,7 +208,12 @@ export async function createPublicSuggestionOperations(
             '/_search/template',
             {
               id: `${prefix}subjects-suggest-v2`,
-              params: { query: compilePublicSuggestion(plan), size: plan.size, pit: queried.snapshot.pit },
+              params: {
+                query: compilePublicSuggestion(plan),
+                size: plan.size,
+                // The released Mustache toJson tag emits a scalar string verbatim.
+                pit: JSON.stringify(queried.snapshot.pit),
+              },
             },
             { query: { allow_partial_search_results: false }, timeoutMs: Math.max(1, context.deadline - Date.now()) },
           );
@@ -190,15 +221,11 @@ export async function createPublicSuggestionOperations(
           // A changed native PIT locator is an owned resource even when the response cannot be used.
           // This port never substitutes an unretained successor into an immutable observation.
           if (typeof response.body?.pit_id === 'string' && response.body.pit_id !== queried.snapshot.pit) {
-            await config.search.request(
-              'DELETE',
-              '/_search/point_in_time',
-              { pit_id: [response.body.pit_id] },
-              {
-                timeoutMs: Math.max(1, context.deadline - Date.now()),
-              },
+            const successor = await custody.retainPit(
+              { queried, use: acquired.use, pit: response.body.pit_id },
+              context,
             );
-            add({ ...emptyCost(), engineSearches: 1 });
+            add(successor.cost);
             return unavailable('observation_lost');
           }
           assertCompleteSearch(response.body);
@@ -214,41 +241,59 @@ export async function createPublicSuggestionOperations(
           add({ ...emptyCost(), candidates: hits.length, outputSlots: hits.length });
           if (new Set(hits.map((hit) => hit.id)).size !== hits.length) return unavailable('observation_lost');
           const ownRows: { original: string; terminal: string }[] = [];
+          // The prefix definition depends only on intrinsic Subject fields. Bind every
+          // engine candidate, including those later rejected by current text or Access.
+          const readIdentities = ownsNativePopulationPage?.(config.binding, config.source)
+            ? config.source.readPublicFilterSubjectIdentities
+            : undefined;
+          const remaining = 1000 - cost.inputKeys;
+          if (remaining < hits.length) return preparing();
+          const identities =
+            readIdentities && hits.length
+              ? await readIdentities({
+                  subjects: hits.map((hit) => hit.id),
+                  meaning: config.meaning,
+                  inputLimit: remaining,
+                  context,
+                })
+              : undefined;
+          if (identities) {
+            add(identities.cost);
+            if (identities.status !== 'observed' || identities.rows.length !== hits.length || cost.inputKeys > 1000)
+              return preparing();
+          }
+          const bySubject =
+            identities?.status === 'observed' ? new Map(identities.rows.map((row) => [row.subject, row])) : undefined;
           for (const hit of hits) {
             if (context.deadline <= Date.now()) return unavailable('deadline');
-            const remaining = 1000 - cost.inputKeys;
-            if (remaining < 1) return preparing();
-            const page = await config.source.readPublicFilterProjectionPage({
-              subject: hit.id,
-              meaning: config.meaning,
-              inputLimit: remaining,
-              frontier: null,
-              context,
-            });
-            add(page.cost);
-            if (cost.inputKeys > 1000 || page.status !== 'complete') return preparing();
+            let source = bySubject?.get(hit.id);
+            if (!bySubject) {
+              const inputLimit = 1000 - cost.inputKeys;
+              if (inputLimit < 1) return preparing();
+              const page = await config.source.readPublicFilterProjectionPage({
+                subject: hit.id,
+                meaning: config.meaning,
+                inputLimit,
+                frontier: null,
+                context,
+              });
+              add(page.cost);
+              if (cost.inputKeys > 1000 || page.status !== 'complete') return preparing();
+              source = page.source;
+            }
             if (
-              page.source.subject !== hit.id ||
-              page.source.partition !== hit.partition ||
-              page.source.securityRevision !== String(hit.securityRevision) ||
-              page.source.currentRelease !== config.meaning.digest
+              !source ||
+              source.subject !== hit.id ||
+              source.partition !== hit.partition ||
+              source.securityRevision !== String(hit.securityRevision) ||
+              source.currentRelease !== config.meaning.digest
             )
               return preparing();
-            ownRows.push({ original: hit.id, terminal: page.source.terminal });
+            ownRows.push({ original: hit.id, terminal: source.terminal });
           }
           const execution = randomUUID();
           const retainedExecution = { id: execution, start: started.start, ownRows };
-          const appended = await custody.appendExecution(
-            {
-              use: acquired.use,
-              execution: retainedExecution,
-            },
-            context,
-          );
-          add(appended.cost);
-          if (appended.status !== 'appended') return unavailable('observation_lost');
           if (context.deadline <= Date.now()) return unavailable('deadline');
-          if (cost.inputKeys + 3 > 1000) return preparing();
           // Keep every admitted native candidate, including an empty window. Own rows
           // alone cannot establish which bounded engine response this execution covered.
           // The v2 template supplies no sort tuples, so this window cannot seed refill.
@@ -262,17 +307,35 @@ export async function createPublicSuggestionOperations(
             charged: hits.length,
             continuation: false,
           });
+          const claim = standaloneSuggestionWork(acquired.consumerWork, queried, execution);
+          if (claim === null) return unavailable('observation_lost');
           const retainWindow = {
-            text: `WITH locked AS (
+            text: `WITH locked AS MATERIALIZED (
               SELECT o.partition_no,o.observation FROM search.public_filter_observation o
               JOIN search.public_filter_reference f USING (partition_no,observation)
               WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3
                 AND o.state='open' AND o.expires_at>$4 AND f.token=$5 AND f.expires_at>$4
-              FOR UPDATE OF o)
-            UPDATE search.public_filter_execution e SET consumer_window=$8
-            FROM locked l WHERE (e.partition_no,e.observation)=(l.partition_no,l.observation)
-              AND e.id=$6 AND e.execution=$7 AND e.consumer_window IS NULL AND e.page_id IS NULL
-            RETURNING e.id`,
+              FOR UPDATE OF o), retained AS (
+            INSERT INTO search.public_filter_execution AS e(partition_no,observation,id,execution,consumer_window)
+            SELECT partition_no,observation,$6,$7,$8 FROM locked
+            ON CONFLICT (partition_no,observation,id) DO UPDATE SET consumer_window=EXCLUDED.consumer_window
+            WHERE e.execution=EXCLUDED.execution AND e.consumer_window IS NULL AND e.page_id IS NULL
+            RETURNING e.id)
+            ${
+              claim
+                ? `, owned AS MATERIALIZED (
+              SELECT c.partition_no,c.registration,c.bootstrap FROM search.public_filter_pit_claim c
+              JOIN retained e ON e.id=$6 WHERE (c.partition_no,c.registration,c.bootstrap)=($1,$9,substring($2 from 3)::uuid)
+                AND c.state='handed' AND c.deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint FOR UPDATE OF c
+            ), saved AS (
+              UPDATE search.public_filter_observation o SET consumer_work=$11 FROM owned c
+              WHERE (o.partition_no,o.registration,o.observation)=(c.partition_no,c.registration,$2)
+                AND o.consumer_bootstrap=$2 AND o.consumer_work=$10 AND o.queried=$3 AND o.state='open'
+              RETURNING c.partition_no,c.bootstrap
+            ) DELETE FROM search.public_filter_pit_claim c USING saved s
+              WHERE (c.partition_no,c.bootstrap)=(s.partition_no,s.bootstrap) RETURNING c.bootstrap`
+                : 'SELECT id FROM retained'
+            }`,
             values: [
               Number(queried.snapshot.observation.split(':')[0]),
               queried.snapshot.observation,
@@ -280,11 +343,14 @@ export async function createPublicSuggestionOperations(
               Date.now(),
               acquired.use.token,
               execution,
-              encode(retainedExecution),
+              encodeCustodyExecution(retainedExecution),
               window,
+              ...(claim ? [claim.registration, claim.previous, claim.next] : []),
             ],
           };
-          add({ ...emptyCost(), inputKeys: 3, dependencyPoints: 3, resultWrites: 1 });
+          const windowKeys = claim ? 6 : 3;
+          if (cost.inputKeys + windowKeys > 1000) return preparing();
+          add({ ...emptyCost(), inputKeys: windowKeys, dependencyPoints: windowKeys, resultWrites: claim ? 3 : 1 });
           const retainedWindow = await withBoundedReadConnection(
             config.pool,
             context.deadline,
@@ -304,13 +370,16 @@ export async function createPublicSuggestionOperations(
           const finalIncarnation = await sameIncarnation();
           if (context.deadline <= Date.now()) return unavailable('deadline');
           if (!finalIncarnation) return unavailable('incarnation_changed');
+          if (requestHandle?.retireObservation && !retainedUse && !closed) {
+            retainedUse = { use: acquired.use, queried: structuredClone(queried), deadline: context.deadline };
+            transferred = true;
+          }
           return { status: 'queried', queried, execution, start: started.start, result: hits, cost };
         } catch (error) {
           if (error instanceof BoundedReadDeadlineError) return unavailable('deadline');
           throw error;
         } finally {
-          const released = await custody.release(acquired.use, context);
-          add(released.cost);
+          if (!transferred) add((await custody.release(acquired.use, context)).cost);
         }
       });
     },
@@ -341,8 +410,26 @@ export async function createPublicSuggestionOperations(
     readStatus(request, context) {
       return track(() => operations.readStatus(request, context));
     },
+    retireObservation(queried, context) {
+      return track(async () => {
+        const use = takeUse(queried);
+        try {
+          if (operations.retireObservation) await operations.retireObservation(queried, context, use);
+          else await operations.closeObservation(queried, context);
+          captures.delete(queried.snapshot.observation);
+        } catch (error) {
+          if (use) await custody.release(use, context);
+          throw error;
+        }
+      });
+    },
     closeObservation(queried, context) {
-      return track(() => operations.closeObservation(queried, context));
+      return track(async () => {
+        const use = takeUse(queried);
+        if (use) await custody.release(use, context);
+        await operations.closeObservation(queried, context);
+        captures.delete(queried.snapshot.observation);
+      });
     },
     close(context) {
       if (closing) return closing;
@@ -350,7 +437,22 @@ export async function createPublicSuggestionOperations(
       return (closing = (async () => {
         await Promise.allSettled([...pending]);
         try {
-          await operations.close(context);
+          if (retainedUse) {
+            const { use, deadline } = retainedUse;
+            retainedUse = undefined;
+            await custody.release(use, context ?? { deadline });
+          }
+          try {
+            const drained = await Promise.allSettled(
+              [...captures.values()].map(({ queried, deadline }) =>
+                operations.closeObservation(queried, context ?? { deadline }),
+              ),
+            );
+            const failed = drained.find((result) => result.status === 'rejected');
+            if (failed?.status === 'rejected') throw failed.reason;
+          } finally {
+            await operations.close(context);
+          }
         } finally {
           await custody.close();
         }

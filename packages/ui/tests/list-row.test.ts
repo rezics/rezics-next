@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
@@ -13,13 +14,18 @@ test('a list row has no divider or border at rest and shows its rounded overlay 
       children: createElement(ListRowLink, { href: '/book', children: 'Book' }),
     }),
   );
-  expect(html).toContain('before:rounded-xl');
-  expect(html).toContain('before:bg-foreground/[0.03]');
-  expect(html).toContain('[@media(hover:hover)_and_(pointer:fine)]:hover:before:opacity-100');
-  expect(html).toContain('has-[:focus-visible]:before:opacity-100');
-  expect(html).toContain('active:before:opacity-100');
-  expect(html).toContain('before:-inset-1');
-  expect(html).toContain('before:opacity-0');
+  expect(html).toContain('list-row-overlay');
+  const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  const overlay = styles.match(/@utility list-row-overlay \{([^}]+)\}/)?.[1];
+  expect(overlay).toContain('before:rounded-xl');
+  expect(overlay).toContain('before:bg-foreground/[0.03]');
+  expect(overlay).toContain('[@media(hover:hover)_and_(pointer:fine)]:hover:before:opacity-100');
+  expect(overlay).toContain('has-[:focus-visible]:before:opacity-100');
+  expect(overlay).toContain('active:before:opacity-100');
+  expect(overlay).toContain('before:-inset-1');
+  expect(overlay).toContain('before:opacity-0');
+  expect(overlay).toContain('data-[overlay=visible]:before:opacity-100');
+  expect(overlay).toContain('motion-reduce:before:transition-none');
   expect(html).not.toContain('divide-y');
   expect(html).not.toMatch(/(?:^|\s)border(?:-|\s|\")/);
 });

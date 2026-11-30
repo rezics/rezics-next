@@ -1,7 +1,7 @@
+import { guideAddress } from '../../features/catalogue/definition-guide-address';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { DefinitionGuide } from '../../features/catalogue/definition-guide-view';
 import {
-  guideAddress,
   readDefinitionGuide,
   readDefinitionGuideDirectory,
   readDefinitionGuideType,

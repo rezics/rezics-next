@@ -113,7 +113,7 @@ export async function finishDiscoveryDisclosure(
   project: () => Promise<DiscoveryPage>,
 ): Promise<DiscoveryPage> {
   const page = await project();
-  await coverage.finish();
+  await coverage.finish(page.next !== null, page.next === null);
   return page;
 }
 

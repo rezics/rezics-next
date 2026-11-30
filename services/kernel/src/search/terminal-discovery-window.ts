@@ -5,7 +5,7 @@ import { discoveryAlias, discoveryIndexName, readDiscoveryPhysicalIdentity } fro
 import { compileText } from './text.ts';
 import { compileMatchEvidence, readSubjectMatchEvidencePage } from './match-evidence.ts';
 import { prepareTerminalPostings, terminalMatchedHit, terminalProfileQuery } from './terminal-postings.ts';
-import { measurePublicFilterIteratorSteps } from './public-filter-consumer.ts';
+import { measurePublicFilterIteratorSteps } from './public-filter-query-profile.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { discoveryNativeQuery } from './discovery-native-query.ts';
 import { readDiscoveryEngineResult } from './discovery-query.ts';

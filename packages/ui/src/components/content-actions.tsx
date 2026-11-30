@@ -36,6 +36,8 @@ interface ContentActionsCommonProps {
   onCopyLink: () => void | Promise<void>;
   labels?: Partial<ContentActionsLabels>;
   triggerRef?: Ref<HTMLButtonElement>;
+  triggerClassName?: string | undefined;
+  closeOnNavigation?: boolean;
   extraEntries?: MenuEntry[];
 }
 
@@ -56,6 +58,7 @@ export interface OtherContentActionsProps extends ContentActionsCommonProps {
   maxDetails?: number;
   reportLabels?: Partial<ReportDialogLabels>;
   /** Supply `reportOpen` and this callback when the host owns the dialog's open state. */
+  inlineActions?: boolean;
   reportOpen?: boolean;
   onReportOpenChange?: (open: boolean) => void;
 }
@@ -178,35 +181,53 @@ export function ContentActions(props: ContentActionsProps) {
 
   return (
     <>
-      <Menu
-        title={labels.moreActions}
-        backLabel={labels.cancel}
-        trigger={
-          <Button aria-label={labels.moreActions} ref={triggerRef} size="icon-sm" variant="ghost">
-            <EllipsisIcon aria-hidden="true" />
+      {!props.ownsContent && props.inlineActions ? (
+        <>
+          <Button type="button" variant="ghost" ref={triggerRef} data-copy-content-link onClick={props.onCopyLink}>
+            {labels.copyLink}
           </Button>
-        }
-        entries={[
-          { type: 'item', label: `${labels.copyLink}`, onSelect: props.onCopyLink },
-          ...(props.extraEntries?.length ? [...props.extraEntries, { type: 'separator' as const }] : []),
-          ...(props.ownsContent
-            ? [{ type: 'item' as const, label: labels.edit, onSelect: props.onEdit }]
-            : [{ type: 'item' as const, label: labels.report, onSelect: () => changeReportOpen(true) }]),
-          ...(props.ownsContent && props.onDelete
-            ? [
-                { type: 'separator' as const },
-                {
-                  type: 'destructive' as const,
-                  label: labels.delete,
-                  onSelect: () => {
-                    setDeleteFailure('');
-                    setDeleteOpen(true);
+          <Button type="button" variant="ghost" onClick={() => changeReportOpen(true)}>
+            {labels.report}
+          </Button>
+        </>
+      ) : (
+        <Menu
+          title={labels.moreActions}
+          closeOnNavigation={props.closeOnNavigation ?? false}
+          backLabel={labels.cancel}
+          trigger={
+            <Button
+              aria-label={labels.moreActions}
+              ref={triggerRef}
+              className={props.triggerClassName}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <EllipsisIcon aria-hidden="true" />
+            </Button>
+          }
+          entries={[
+            { type: 'item', label: `${labels.copyLink}`, onSelect: props.onCopyLink },
+            ...(props.extraEntries?.length ? [...props.extraEntries, { type: 'separator' as const }] : []),
+            ...(props.ownsContent
+              ? [{ type: 'item' as const, label: labels.edit, onSelect: props.onEdit }]
+              : [{ type: 'item' as const, label: labels.report, onSelect: () => changeReportOpen(true) }]),
+            ...(props.ownsContent && props.onDelete
+              ? [
+                  { type: 'separator' as const },
+                  {
+                    type: 'destructive' as const,
+                    label: labels.delete,
+                    onSelect: () => {
+                      setDeleteFailure('');
+                      setDeleteOpen(true);
+                    },
                   },
-                },
-              ]
-            : []),
-        ]}
-      />
+                ]
+              : []),
+          ]}
+        />
+      )}
 
       {props.ownsContent ? (
         props.onDelete ? (

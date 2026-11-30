@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import pg, { type Pool, type PoolClient } from 'pg';
+import pg, { type Pool, type PoolClient, type QueryConfig } from 'pg';
 import { ConfigError } from '../commerce/config.ts';
 import { bindKernelTelemetry, kernelTelemetryEnabled } from '../telemetry.ts';
 import { observePostgresClient } from './telemetry.ts';
@@ -8,7 +8,7 @@ import {
   withBoundedReadLifetime,
   type BoundedReadLifetimeOptions,
 } from './bounded-read-lifetime.ts';
-export { partitionReadClient, partitionReadClientObservation, partitionReadClients } from './read-snapshot.ts';
+export { partitionReadClient, partitionReadClientObservation, partitionReadClients, readSnapshotPartitions } from './read-snapshot.ts';
 export { boundedReadWindow } from './bounded-read-window.ts';
 export {
   BoundedReadDeadlineError,
@@ -39,6 +39,7 @@ export class NestedPoolCheckoutError extends Error {
   }
 }
 
+const nativeReadPools = new WeakSet<Pool>();
 const heldPools = new AsyncLocalStorage<ReadonlySet<Pool>>();
 const brokenClients = new WeakMap<PoolClient, Error>();
 const checkedOutClients = new WeakMap<PoolClient, { released: boolean }>();
@@ -54,7 +55,8 @@ export function createPool(
     ...(options.min === undefined ? {} : { min: options.min }),
     connectionTimeoutMillis: options.connectionTimeoutMillis ?? readPoolAcquireTimeoutMillis(),
     idleTimeoutMillis: options.idleTimeoutMillis ?? 30_000,
-    options: '-c idle_in_transaction_session_timeout=5000',
+    // Notice a retired socket even while its backend is blocked waiting for a lock.
+    options: '-c idle_in_transaction_session_timeout=5000 -c client_connection_check_interval=100',
     types: {
       getTypeParser(oid, format) {
         // pg omits name[] (1003); it uses the same wire representation as text[] (1009).
@@ -92,6 +94,7 @@ export function accountPoolQueries(pool: Pool): Pool {
     const dispatch = () => Reflect.apply(originalQuery, pool, args);
     return accounting ? accountQuery(accounting, args, () => accounting.connection(dispatch)) : dispatch();
   }) as Pool['query'];
+  nativeReadPools.add(pool);
   return pool;
 }
 
@@ -116,6 +119,13 @@ function accountQuery<T>(accounting: QueryAccounting, args: unknown[], dispatch:
   const operands =
     typeof statement === 'string' ? ((args[1] as readonly unknown[] | undefined) ?? []) : (statement.values ?? []);
   return accounting.query(sql, operands, dispatch);
+}
+
+/** Run an owner's metered statement on a peer's already bounded transaction. */
+export function queryOnAccountedClient(client: PoolClient, statement: QueryConfig) {
+  const accounting = queryAccounting.getStore();
+  const submit = () => client.query(statement);
+  return accounting ? accountQuery(accounting, [statement], submit) : submit();
 }
 
 const checkoutQueues = new WeakMap<Pool, Map<string, Promise<void>>>();
@@ -241,6 +251,11 @@ export function withBoundedCommandConnection<T>(
   });
 }
 
+/** External meters and alternate transports observe each transaction command independently. */
+export function supportsCombinedTransactionSetup(pool: Pool): boolean {
+  return nativeReadPools.has(pool) && !queryAccounting.getStore();
+}
+
 /** Opt in to a finite read-only repeatable-read transaction on one checkout. */
 export function withBoundedReadOnlyTransaction<T>(
   pool: Pool,
@@ -254,7 +269,14 @@ export function withBoundedReadOnlyTransaction<T>(
     (client, error) => retireConnection(client, error),
     deadline,
     read,
-    { ...options, transaction: 'repeatable-read-read-only' },
+    {
+      ...options,
+      // An owner-supplied transport can account for each control statement and its individual reply.
+      ...(options.transactionTimeout && !supportsCombinedTransactionSetup(pool)
+        ? { transactionTimeout: 'separate' as const }
+        : {}),
+      transaction: 'repeatable-read-read-only',
+    },
   );
 }
 

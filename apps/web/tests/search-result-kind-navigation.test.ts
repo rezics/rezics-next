@@ -13,7 +13,7 @@ const app = join(import.meta.dir, '..');
 
 // Deferred browser acceptance; only the route's returned data is controlled here.
 test('default mixed SearchPage offers direct result-kind navigation that retains other constraints and resets continuation', async () => {
-  const directory = join(app, '../../.temp/search-result-kind-navigation');
+  const directory = join(app, '.temp/search-result-kind-navigation');
   await mkdir(directory, { recursive: true });
   const entry = join(directory, 'entry.tsx');
   await writeFile(
@@ -195,10 +195,11 @@ test('mixed discovery keeps subject and account destinations distinct while subj
   const html = renderToStaticMarkup(
     createElement(DiscoveryResults, { state: { status: 'ready', page }, locale: 'en' }),
   );
-  expect(html.match(/<li\b/g)).toHaveLength(4);
+  const routable = page.hits.filter(({ summary }) => summary.kind !== 'account' || summary.value.handle);
+  expect(html.match(/data-slot="list-row-link"/g)).toHaveLength(routable.length);
   expect(html).toContain('href="/en/@mira"');
   expect(html).toContain(`href="/en/subjects/${subject.key.id}/mira-s-atlas"`);
-  const bookRow = html.split('<li').find((row) => row.includes('Mira’s Atlas'))!;
+  const bookRow = html.slice(html.indexOf(`data-book-result="${subject.key.id}"`));
   expect(bookRow.match(/data-slot="list-row-link"/g)).toHaveLength(1);
   const primary = bookRow.match(/<a\b[^>]*data-slot="list-row-link"[^>]*>[\s\S]*?<\/a>/)![0];
   expect(primary).toContain('Mira’s Atlas');

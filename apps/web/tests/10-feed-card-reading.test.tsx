@@ -117,6 +117,13 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
     ]);
     for (const [index, item] of items.entries()) {
       const row = rows[index]!;
+      const reading = row.querySelector('[data-content-item-slot="reading"]');
+      const footer = row.querySelector('[data-content-item-slot="footer"]');
+      expect(footer?.previousElementSibling).toBe(reading);
+      expect(footer?.querySelector('[data-content-item-slot="actions"]')).not.toBeNull();
+      const kind = row.querySelector('[data-feed-card-kind]')?.getAttribute('data-feed-card-kind');
+      const hasVisual = kind === 'work' || kind === 'collection' || kind === 'account';
+      expect(Boolean(row.querySelector('[data-content-item-slot="visual"]'))).toBe(hasVisual);
       expect(row.querySelectorAll('h2')).toHaveLength(1);
       const primary = row.querySelector('a[data-slot="list-row-link"]') ?? row.querySelector('a');
       expect(primary?.getAttribute('href')).toBe(homeFeedDestination(item, locale));
@@ -143,7 +150,9 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
     expect(rows[7]!.querySelector('[data-content-item-slot="actions"] a')?.getAttribute('href')).toBe(
       homeFeedResume(items[7]!, locale),
     );
-    expect(rows[7]!.querySelector('[data-content-item-slot="state"]')?.textContent).toBeTruthy();
+    expect(
+      rows[7]!.querySelector('[data-content-item-slot="metadata"] [data-slot="feed-card-progress"]')?.textContent,
+    ).toBeTruthy();
     expect(rows[5]!.textContent).toContain(m.home_card_automated({}, { locale }));
     const followedWork = render([{ ...items[0]!, source: 'following' } as FeedItem], locale);
     expect(followedWork.document.querySelector('[data-feed-card-source]')?.textContent).toBe(
@@ -184,15 +193,50 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
   }
 });
 
+test('Following threads and replies and Discovery reviews render the granted gallery at their own destinations', () => {
+  const [discussion, reply, review] = preparedFeedCardReading().slice(1, 4);
+  const rows = [discussion!, reply!, review!].map((item, index) => {
+    if (item.key.owner !== 'content') throw new Error('Expected native content');
+    const photos = ['first', 'second'].map((alt, slot) => ({
+      alt,
+      image: {
+        id: `01a17a3b-09b4-77bf-a24b-1234ebeab5b${slot}`,
+        containerId: item.key.id,
+        width: 640,
+        height: 480,
+        digest: 'a'.repeat(64),
+        variants: [{ format: 'webp' as const, width: 640, height: 480 }],
+        placeholder: null,
+        focalPoint: null,
+        credit: null,
+      },
+    }));
+    return {
+      ...item,
+      summary: { ...item.summary, photos },
+      source: index === 2 ? 'discovery' : 'following',
+    } as FeedItem;
+  });
+  const page = render(rows);
+  const galleries = [...page.document.querySelectorAll('[data-slot="post-image-gallery"]')];
+  expect(galleries).toHaveLength(3);
+  for (const [index, gallery] of galleries.entries()) {
+    expect([...gallery.querySelectorAll('img')].map((image) => image.alt)).toEqual(['first', 'second']);
+    const links = [...gallery.querySelectorAll('a[href]')];
+    expect(links).toHaveLength(2);
+    expect(links.every((link) => link.getAttribute('href') === homeFeedDestination(rows[index]!, 'en'))).toBe(true);
+  }
+  page.happyDOM.abort();
+});
+
 test('occurrence and creation stay distinct, null does not borrow creation, and absent metadata is unknown', () => {
   const items = preparedFeedCardReading();
   const discussion = items[1]!;
   const window = render([{ ...discussion, occurredAt: null }]);
   const times = [...window.document.querySelectorAll('[data-feed-card-time]')];
-  expect(times[0]!.textContent).toBe('Feed occurrence:Unknown');
-  expect(times[0]!.querySelector('time')).toBeNull();
-  expect(times[1]!.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-01T09:00:00.000Z');
-  expect(times[1]!.textContent).toContain('Created:');
+  expect(times).toHaveLength(1);
+  expect(times[0]!.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-01T09:00:00.000Z');
+  expect(times[0]!.textContent).toContain('Created:');
   expect(feedCardTime('not-a-date', 'en')).toBeNull();
   expect(feedCardTime('', 'en')).toBeNull();
   expect(feedCardTime('2026-11-03T00:00:00Z', 'ja')?.text).toEndWith(' UTC');
@@ -281,7 +325,9 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
       expect(window.document.querySelectorAll('li')).toHaveLength(size);
       expect(window.document.querySelectorAll('img').length).toBeLessThanOrEqual(size * 2);
       expect(window.document.querySelector('h2')?.getAttribute('lang')).toBe('ja');
-      expect(window.document.querySelector('[data-feed-card-image-credit]')?.textContent).toContain('Prepared artist');
+      expect(
+        window.document.querySelector('[data-content-item-slot="metadata"] [data-feed-card-image-credit]')?.textContent,
+      ).toContain('Prepared artist');
       expect(window.document.querySelector('[data-feed-card-image-credit] a')?.getAttribute('href')).toBe(
         'https://example.com/credit',
       );
@@ -304,6 +350,11 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
   expect(retired.document.body.innerHTML).not.toContain('prepared-image');
   expect(retired.document.body.textContent).not.toContain('Prepared artist');
   expect(retired.document.querySelector('img')).toBeNull();
+  const cover = retired.document.querySelector(
+    '[data-content-item-slot="visual"] [data-slot="cover-placeholder-title"]',
+  );
+  expect(cover?.textContent).toBe(work.summary.label.value);
+  expect(homeFeedItemPresentation(work, 'en').railPlacement).toBe('footer');
   unsafe.happyDOM.abort();
   retired.happyDOM.abort();
 });
@@ -389,7 +440,9 @@ test('independent card controls survive long names, row retirement and review-po
       );
       expect(host.querySelectorAll('li[data-feed-id]')).toHaveLength(8);
       await act(async () => root.render(<HomeFeed locale="en" result={{ state: 'loading', code: 'loading' }} />));
-      expect(host.querySelectorAll('li[data-feed-id], img, a')).toHaveLength(0);
+      expect(
+        host.querySelector('[data-feed-result-state="loading"]')?.querySelectorAll('li[data-feed-id], img, a'),
+      ).toHaveLength(0);
       expect(host.textContent).not.toContain('Prepared reader');
       expect(host.textContent).not.toContain('Prepared carrier Realm');
 

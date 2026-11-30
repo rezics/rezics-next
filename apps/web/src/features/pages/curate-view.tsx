@@ -5,7 +5,7 @@ import { useLocation } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useContext, useLayoutEffect, useRef, useCallback } from 'react';
 import { getLocale } from '../../paraglide/runtime';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../reader/lifetime/session-cache';
 import {
   activateCuration,
   publishCuration,

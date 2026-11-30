@@ -1,79 +1,33 @@
-import { diagnoseText, readTextDiagnostic, type TextDiagnostic } from '../../../../packages/search-text/src/index.ts';
+import { diagnoseText, readTextDiagnostic } from '../../../../packages/search-text/src/index.ts';
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { parseDiscoveryPage, parseLegacySearchPage, type DiscoveryState, type LegacySearchPage } from './discovery';
-import { facetProblem, type FacetState } from './refinement/request';
+import type { FacetState } from './refinement/request';
 import type { SearchPageData } from './search-query-contract';
 import type { SearchLoaderDeps } from './search-params';
-import { narrowSearchRetryAt, searchRetryAt } from './search-recovery-retry';
+import { narrowSearchRetryAt } from './search-recovery-retry';
+import {
+  searchRecoveryFromResponse,
+  type SearchRecoveryState,
+  type SearchWireResponse,
+} from './search-response-status';
+
+export {
+  searchRecoveryFromResponse,
+  suggestionFailureFromSearchRecovery,
+  type SearchRecoveryState,
+  type SearchWireResponse,
+  type SuggestionRecoveryFailure,
+} from './search-response-status';
 
 export { narrowSearchRetryAt, searchRetryAt } from './search-recovery-retry';
 
 type Request = NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>;
-export type SearchWireResponse = {
-  status: number;
-  data?: unknown;
-  error?: unknown;
-  response?: { headers: Headers };
-};
-export type SearchRecoveryState =
-  | { status: 'ready' }
-  | { status: 'sparse' | 'exhausted'; asOf?: string }
-  | {
-      status:
-        | 'loading'
-        | 'invalid'
-        | 'invalid-cursor'
-        | 'session'
-        | 'closed'
-        | 'denied'
-        | 'restart'
-        | 'index-not-ready'
-        | 'source-not-ready'
-        | 'unavailable';
-      problem?: NonNullable<ReturnType<typeof facetProblem>>;
-      retryAt?: number;
-      textError?: { query: string; diagnostic: TextDiagnostic };
-    };
 export type SearchOutcome = {
   recovery: SearchRecoveryState;
   discovery?: DiscoveryState;
   result?: LegacySearchPage;
 };
-
-export type SuggestionRecoveryFailure =
-  | 'error'
-  | 'unavailable'
-  | 'preparing'
-  | 'closed'
-  | 'restart'
-  | 'invalid'
-  | 'credentials';
-
-/** Typeahead consumes the same native families as Search; unexpected 2xx bodies stay local errors. */
-export function suggestionFailureFromSearchRecovery(
-  recovery: SearchRecoveryState,
-  status: number,
-): SuggestionRecoveryFailure {
-  switch (recovery.status) {
-    case 'session':
-      return 'credentials';
-    case 'closed':
-      return 'closed';
-    case 'restart':
-      return 'restart';
-    case 'invalid':
-    case 'invalid-cursor':
-      return 'invalid';
-    case 'index-not-ready':
-    case 'source-not-ready':
-      return 'preparing';
-    case 'denied':
-      return 'unavailable';
-    default:
-      return status >= 500 || status === 403 || status === 404 ? 'unavailable' : 'error';
-  }
-}
 
 /** Ready binds to a parsed current-generation page, never a reconstructed empty success. */
 export function nativeSearchObservation(outcome: SearchOutcome): object | undefined {
@@ -86,46 +40,6 @@ export function nativeSearchCheckpoint(outcome: SearchOutcome): string | undefin
   return outcome.result?.as_of;
 }
 
-/** Keep HTTP admission, credentials, current authority and dependency failures distinct. */
-export function searchRecoveryFromResponse(
-  response: SearchWireResponse,
-  now = Date.now(),
-  cursor?: string,
-): SearchRecoveryState {
-  const problem = facetProblem(response.error ?? response.data);
-  const code = problem?.code;
-  const status: Exclude<SearchRecoveryState['status'], 'ready'> =
-    response.status === 401
-      ? 'session'
-      : response.status === 403 || response.status === 404
-        ? code === 'platform_closed'
-          ? 'closed'
-          : 'denied'
-        : response.status === 409
-          ? 'restart'
-          : response.status === 422
-            ? 'invalid'
-            : response.status === 400
-              ? problem?.errors?.some(
-                  ({ pointer }) =>
-                    pointer === '/cursor' ||
-                    pointer.startsWith('/cursor/') ||
-                    pointer === '/kindPage/cursor' ||
-                    pointer.startsWith('/kindPage/cursor/'),
-                ) ||
-                (cursor !== undefined && !problem?.errors?.length)
-                ? 'invalid-cursor'
-                : 'invalid'
-              : response.status === 503 && code === 'index_not_ready'
-                ? 'index-not-ready'
-                : response.status === 503 && code === 'semantic_not_ready'
-                  ? 'source-not-ready'
-                  : 'unavailable';
-  const retryAt = searchRetryAt(response.response?.headers.get('retry-after') ?? null, now);
-  return { status, ...(problem ? { problem } : {}), ...(retryAt !== undefined ? { retryAt } : {}) };
-}
-
-/** A later native Retry-After replaces only a shorter wait on the same recovery owner. */
 export function retainSearchRetryAt<T extends { retryAt?: number }>(current: T | undefined, next: T): T {
   const retryAt = narrowSearchRetryAt(current?.retryAt, next.retryAt);
   if (retryAt === undefined) {
@@ -243,7 +157,14 @@ export function facetSearchInvalidation(
 /** Never keep protected rows, kind labels or facet pages behind a recovery message or a pending read. */
 export function searchPageForRecovery(data: SearchPageData, recovery = data.recovery): SearchPageData {
   if (!recovery || recovery.status === 'ready') return data;
-  const { result: _result, discovery: _discovery, refinement: _refinement, problem: _problem, ...retained } = data;
+  const {
+    result: _result,
+    discovery: _discovery,
+    refinement: _refinement,
+    resourceLanguage: _resourceLanguage,
+    problem: _problem,
+    ...retained
+  } = data;
   return {
     ...retained,
     recovery,

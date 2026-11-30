@@ -92,11 +92,6 @@ export const GROWTH_BASELINE: readonly GrowthBaselineEntry[] = [
     file: 'services/kernel/test/rating/voter-realms.test.ts',
     reason: 'T: docs/research/growth-shadow-triage-other.md',
   },
-  {
-    name: 'effects relay discovery',
-    file: 'services/kernel/test/relay-effects.test.ts',
-    reason: 'B: docs/research/growth-shadow-triage-other.md',
-  },
 ] as const;
 
 const repositoryRoot = resolve(import.meta.dir, '../../../../');

@@ -2,12 +2,18 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { LifecycleDeniedError } from '../../../src/access/lifecycle-20261025094010-command.ts';
 import { enqueueIntent, runOperationalTransaction } from '../../../src/command/operational.ts';
+import { installNativeHistory } from '../../../src/composition/history.ts';
+import { bindExecutionContract } from '../../../src/command/execution-contract.ts';
+import { historyExecutionPort } from '../../../src/history/application/index.ts';
+import { workExecutionPort } from '../../../src/work/selected-runtime.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { composeWork } from '../../../src/work/registry.ts';
 
+installNativeHistory();
 const databaseUrl = process.env.DATABASE_URL!;
 const pool = new pg.Pool({ connectionString: databaseUrl });
 const client = await createWorkClient(databaseUrl, pool);
+bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
 type Input = { key: string; partition: number; accounts: string[] };
 if (process.argv[2] === 'produce') {
   const input = JSON.parse(process.env.OPERATIONAL_INPUT!) as Input;

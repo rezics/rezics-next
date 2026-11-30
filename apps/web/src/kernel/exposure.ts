@@ -2,7 +2,7 @@ import { queryOptions, useQuery, QueryClient, QueryClientContext } from '@tansta
 import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { Fragment, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { useSession } from '../session/query';
-import { viewerExposureLifetime, viewerExposureQuery, type ExposureReadState } from './viewer-exposure';
+import { viewerExposureLifetime, useViewerExposure, type ExposureReadState } from './viewer-exposure';
 
 /** The site's gated operations. Controls name an operation; OpenAPI owns its group. */
 export const operationGroups = {
@@ -185,7 +185,7 @@ export const prepareExposure = createIsomorphicFn()
 const subscribe = () => () => {};
 // Standalone server-rendered previews have no query provider and remain closed.
 const previewClient = new QueryClient();
-export function useOperationAdmission(
+function useBrowserOperationAdmission(
   operation: ExposureOperation,
   documentAdmitted?: readonly string[],
 ): OperationAdmission {
@@ -201,15 +201,8 @@ export function useOperationAdmission(
   const admission = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const publicQuery = useQuery({ ...anonymousQuery, enabled: hydrated && admission.state === 'signed-out' }, client);
   const observation = admission.state === 'signed-in' ? admission.observation : undefined;
-  const viewerQuery = useQuery(
-    { ...viewerExposureQuery(observation), enabled: hydrated && observation !== undefined },
-    client,
-  );
-  // A private document may supply its operation proof for the HTML and the matching hydration render.
-  if (!hydrated) {
-    if (!documentAdmitted) return 'unknown';
-    return operationIsAdmitted(operation, documentAdmitted) ? 'available' : 'denied';
-  }
+  const viewerQuery = useViewerExposure(observation, hydrated && observation !== undefined, client);
+  if (!hydrated) return documentOperationAdmission(operation, documentAdmitted);
   if (admission.state === 'unknown' || admission.state === 'inactive') return 'unknown';
   if (admission.state === 'signed-out') {
     if (publicQuery.isError) return 'unavailable';
@@ -226,6 +219,19 @@ export function useOperationAdmission(
   if (result.state === 'denied') return 'denied';
   return operationIsAdmitted(operation, result.admitted) ? 'available' : 'denied';
 }
+
+// The HTML and the first hydration render can only use the admission on this document.
+function documentOperationAdmission(
+  operation: ExposureOperation,
+  documentAdmitted?: readonly string[],
+): OperationAdmission {
+  if (!documentAdmitted) return 'unknown';
+  return operationIsAdmitted(operation, documentAdmitted) ? 'available' : 'denied';
+}
+
+export const useOperationAdmission = createIsomorphicFn()
+  .server(documentOperationAdmission)
+  .client(useBrowserOperationAdmission);
 
 export function useOperation(operation: ExposureOperation): boolean {
   return useOperationAdmission(operation) === 'available';

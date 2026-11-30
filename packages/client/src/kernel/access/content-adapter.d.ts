@@ -1,6 +1,7 @@
 export type { accessCheck, accessExplicitCheck, accessCommandAuthorization, actorOf, prepareReadDecisions, } from '../request/access.ts';
 /** Native Access producer for Content's chosen operations. Composition installs it before use. */
 import type { ContentAccessPort } from '../content/access-port.ts';
+export type { accessRoot } from './derived-access.ts';
 export type { readAccount, readPublicIdentities, readPublicIdentityObservations } from './account-data.ts';
 export type { readAccountDiscoverySummaries } from './account-discovery-source.ts';
 export type { accountStandingCheck } from './account-standing.ts';

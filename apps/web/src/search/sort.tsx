@@ -74,8 +74,8 @@ export function SearchSort({
       action={action.pathname}
       className="grid w-full min-w-0 grid-cols-2 items-start gap-2 sm:grid-cols-[auto_minmax(0,24rem)_auto] sm:justify-end"
     >
-      {[...action.searchParams].map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
+      {[...action.searchParams].map(([name, value], occurrence) => (
+        <input key={JSON.stringify([name, occurrence])} type="hidden" name={name} value={value} />
       ))}
       <Field orientation="vertical" className="min-w-0 gap-1">
         <FieldLabel htmlFor={sortId} className="text-sm text-muted-foreground">
@@ -117,6 +117,7 @@ export function SearchSort({
       {disabled && sort === 'rating' && <input type="hidden" name="sort" value="rating" />}
       {state &&
         searchFormFields({
+          syntax: state.syntax,
           kinds: state.kinds,
           language: state.languages,
           filter: state.filter,
@@ -125,12 +126,14 @@ export function SearchSort({
           ...Object.fromEntries(
             Object.entries(state.ranges ?? {}).map(([property, range]) => [`r.${property}`, JSON.stringify(range)]),
           ),
-        }).map(([name, value]) => <input key={`${name}:${value}`} type="hidden" name={name} value={value} />)}
+        }).map(([name, value], occurrence) => (
+          <input key={JSON.stringify([name, occurrence])} type="hidden" name={name} value={value} />
+        ))}
       {query && <input type="hidden" name="q" value={query} />}
       {type && <input type="hidden" name="type" value={type} />}
       {Object.entries(facets).flatMap(([property, values]) =>
-        values.map((value) => (
-          <input key={`${property}:${value}`} type="hidden" name={`f.${property}`} value={value} />
+        values.map((value, occurrence) => (
+          <input key={JSON.stringify([property, occurrence])} type="hidden" name={`f.${property}`} value={value} />
         )),
       )}
       <Button

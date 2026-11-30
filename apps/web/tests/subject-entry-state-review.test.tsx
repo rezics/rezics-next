@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
+import { m } from '../src/paraglide/messages.js';
 import type { LibraryStateChoice } from '../src/library/profiles';
 import type { SubjectSlotEntry, SubjectLibraryMutationResponse } from '../src/library/subject-slot';
 import type { SlotLifetime } from '../src/library/subject-library-current-origin';
@@ -90,6 +91,12 @@ test('state choice stays unsent through review and correction; exact current bas
   };
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
+  const tools = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = m.library_subject_more_options();
+  const reviewContainer = document.createElement('div');
+  tools.append(summary, reviewContainer);
+  host.after(tools);
   const root = createRoot(host);
   const render = async (options = choices) =>
     act(async () => {
@@ -106,6 +113,7 @@ test('state choice stays unsent through review and correction; exact current bas
           busy={false}
           uncertain={false}
           conflict={conflict}
+          currentReviewContainer={reviewContainer}
           onSave={async (review) => {
             saves.push(review);
             return response;
@@ -215,13 +223,15 @@ test('state choice stays unsent through review and correction; exact current bas
     expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Other');
     expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Planned');
     await act(async () => button(host, 'Discard choice').click());
-    await act(async () => button(host, 'Review current state').click());
+    expect(host.textContent).not.toContain(m.library_entry_review_keep_current());
+    tools.open = true;
+    await act(async () => button(reviewContainer, m.library_entry_review_keep_current()).click());
     const noChange = host.querySelector<HTMLElement>('[data-entry-state-review-card]')!;
     expect(noChange.textContent).toContain('Other');
-    expect(noChange.textContent).toContain('No change will be sent.');
+    expect(noChange.textContent).toContain(m.library_entry_review_no_change_prompt());
     await act(async () => button(host, 'Confirm no change').click());
     expect(host.querySelector('[data-entry-state-no-change-result]')?.textContent).toBe(
-      'No change made. No request was sent.',
+      m.library_entry_review_no_change_result(),
     );
     expect(saves).toHaveLength(1);
 
@@ -236,6 +246,7 @@ test('state choice stays unsent through review and correction; exact current bas
     });
 
     entry = { subjectId: subject.id, state: 'completed', revision: 8, incarnationId: 'incarnation-b' };
+    receivedLabel = 'Completed';
     originKey = 'subject-a/en/entry-a3';
     active = lifetime('entry-a3');
     conflict = {
@@ -266,6 +277,7 @@ test('state choice stays unsent through review and correction; exact current bas
     await act(async () => root.unmount());
     host.remove();
   } finally {
+    tools.remove();
     if (host.isConnected) {
       await act(async () => root.unmount());
       host.remove();
@@ -316,7 +328,7 @@ test('missing profile options offer only truthful received fallback and no local
     await act(async () => button(host, 'Review current state').click());
     await act(async () => button(host, 'Confirm no change').click());
     expect(writes).toBe(0);
-    expect(host.textContent).toContain('No change made. No request was sent.');
+    expect(host.textContent).toContain(m.library_entry_review_no_change_result());
   } finally {
     await act(async () => root.unmount());
     host.remove();

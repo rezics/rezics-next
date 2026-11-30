@@ -1,5 +1,7 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
+import { Shield } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import {
   createElement,
@@ -461,6 +463,7 @@ export function BoardPinThreadControls({
   discussionTitle,
   row,
   management,
+  reportsHref,
   sender,
   status,
   onChange,
@@ -470,6 +473,7 @@ export function BoardPinThreadControls({
   discussionTitle: string;
   row?: BoardPinThread;
   management: 'allowed' | 'denied' | null;
+  reportsHref?: string;
   sender: BoardPinSender | null;
   status?: BoardPinRowStatus;
   onChange(action: BoardPinAction): void;
@@ -477,6 +481,7 @@ export function BoardPinThreadControls({
   onRefresh(): void;
 }): ReactNode {
   const confirmationId = useId();
+  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<BoardPinAction | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLSpanElement>(null);
@@ -515,7 +520,9 @@ export function BoardPinThreadControls({
               ? m.board_pin_unknown()
               : m.board_pin_action_unavailable()
     : null;
-  return createElement(
+  const label = m.board_card_moderation({ title: discussionTitle });
+  if (!actionable && !reportsHref && !status) return null;
+  const controls = createElement(
     'div',
     {
       className: 'flex min-w-0 max-w-full flex-wrap items-center gap-2',
@@ -529,8 +536,8 @@ export function BoardPinThreadControls({
           {
             ref: toggleRef,
             type: 'button',
-            variant: 'outline',
-            className: 'h-auto min-h-7 max-w-full whitespace-normal',
+            variant: 'ghost',
+            className: 'h-auto min-h-9 w-full justify-start whitespace-normal text-sm pointer-coarse:min-h-11',
             ...{ 'data-board-pin-focus': 'toggle' },
             'aria-expanded': pending === action,
             'aria-controls': confirmationId,
@@ -616,5 +623,40 @@ export function BoardPinThreadControls({
             m.board_pin_refresh(),
           )
         : null,
+  );
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setPending(null);
+      }}
+    >
+      {statusText && !open && (
+        <span role="status" className="me-1 text-xs text-muted-foreground">
+          {statusText}
+        </span>
+      )}
+      <PopoverTrigger
+        render={<Button type="button" variant="ghost" size="icon" />}
+        aria-label={label}
+        title={label}
+        data-board-pin-focus="manage"
+        className="size-8 rounded-full text-muted-foreground hover:text-foreground pointer-coarse:size-11"
+      >
+        <Shield aria-hidden="true" className="size-4" />
+      </PopoverTrigger>
+      <PopoverContent align="end" aria-label={label} className="w-64 max-w-[calc(100vw-1rem)] gap-2">
+        {(actionable || status) && controls}
+        {reportsHref && (
+          <a
+            href={reportsHref}
+            className="flex min-h-9 items-center rounded-md px-2 text-sm hover:bg-muted focus-visible:outline-ring pointer-coarse:min-h-11"
+          >
+            {m.moderation_reports_heading()}
+          </a>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

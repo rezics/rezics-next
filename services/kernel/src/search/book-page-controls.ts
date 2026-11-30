@@ -24,7 +24,8 @@ const saveObservation = control(
 const saveRegistration = control(
   { home: 'integer', registration: 'text', work: 'text', previous: 'text', bootstrap: 'text' },
   `UPDATE search.public_filter_registration r SET consumer_work=i.work,consumer_bootstrap=i.bootstrap FROM input i
-   WHERE (r.partition_no,r.id)=(i.home,i.registration) AND r.consumer_work IS NOT DISTINCT FROM i.previous RETURNING r.id`,
+   WHERE (r.partition_no,r.id)=(i.home,i.registration) AND r.consumer_work IS NOT DISTINCT FROM i.previous
+     AND (r.consumer_bootstrap IS NULL OR r.consumer_bootstrap=i.bootstrap) AND r.state='active' RETURNING r.id`,
 );
 const completeColumns = {
   home: 'integer',
@@ -47,6 +48,21 @@ const completeExecution = `, locked AS MATERIALIZED (
 const advanceTail = `UPDATE search.public_filter_coverage_page p SET tail=c.id,tail_consumed=NULL,pending=NULL,charged=p.charged-c.unused,
       revision=p.revision+1,work=c.work FROM completed c
     WHERE (p.partition_no,p.id)=(c.partition_no,c.page_id)`;
+const savedWindowColumns = {
+  ...completeColumns,
+  registration: 'text',
+  bootstrap: 'text',
+  previous: 'text',
+  next_work: 'text',
+  now: 'bigint',
+  queried: 'text',
+  covered: 'text',
+};
+const finishExactWindow = `${completeExecution},e.consumer_window IS NOT NULL AND e.page_status='complete' AS ready,
+        e.execution=i.payload AS exact_execution), finished AS (
+      ${advanceTail} RETURNING p.partition_no,p.id,p.observation,
+        p.state='open' AND p.pending IS NULL AND p.tail=c.id AND c.exact_execution AS exact_tail
+    )`;
 export const pageControls = {
   previousWindow: control(
     { home: 'integer', observation: 'text', execution: 'text' },
@@ -151,12 +167,21 @@ export const pageControls = {
     WHERE CASE WHEN i.engine THEN search.fence_reserved_page(p.partition_no,p.observation,p.execution,p.id) ELSE true END`,
   ),
   complete: control(completeColumns, `${completeExecution}) ${advanceTail} RETURNING p.id`),
+  completeWindow: control(
+    savedWindowColumns,
+    `${finishExactWindow}, saved AS (
+       UPDATE search.public_filter_observation o SET consumer_work=i.next_work,consumer_bootstrap=i.bootstrap
+       FROM finished f JOIN completed e ON (e.partition_no,e.page_id)=(f.partition_no,f.id) AND e.ready
+         JOIN input i ON (i.home,i.page)=(f.partition_no,f.id)
+       WHERE (o.partition_no,o.observation,o.registration)=(f.partition_no,f.observation,i.registration)
+         AND o.state='open' AND o.consumer_work IS NOT DISTINCT FROM i.previous
+       RETURNING f.id,f.exact_tail AND o.queried=i.queried AND o.covered=i.covered AS confirmed
+     ) SELECT f.id,s.id IS NOT NULL AS saved,s.confirmed FROM finished f LEFT JOIN saved s USING(id)`,
+  ),
   completeFirstWindow: control(
-    { ...completeColumns, registration: 'text', bootstrap: 'text', previous: 'text', next_work: 'text', now: 'bigint' },
-    `${completeExecution},e.consumer_window IS NOT NULL AND e.page_status='complete' AS ready), finished AS (
-      ${advanceTail} RETURNING p.partition_no,p.id,p.observation
-    ), owned AS MATERIALIZED (
-      SELECT f.id,c.partition_no,c.bootstrap,c.registration,c.deadline FROM finished f JOIN completed e
+    savedWindowColumns,
+    `${finishExactWindow}, owned AS MATERIALIZED (
+      SELECT f.id,f.exact_tail,c.partition_no,c.bootstrap,c.registration,c.deadline FROM finished f JOIN completed e
         ON (e.partition_no,e.page_id)=(f.partition_no,f.id) AND e.ready JOIN input i
         ON (i.home,i.page,i.bootstrap)=(f.partition_no,f.id,f.observation)
       CROSS JOIN LATERAL (
@@ -170,11 +195,11 @@ export const pageControls = {
       WHERE (o.partition_no,o.registration,o.observation)=(c.partition_no,c.registration,i.bootstrap)
         AND o.consumer_work=i.previous AND o.consumer_bootstrap=i.bootstrap AND o.state='open'
         AND c.deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
-      RETURNING c.partition_no,c.bootstrap,c.id
+      RETURNING c.partition_no,c.bootstrap,c.id,c.exact_tail AND o.queried=i.queried AND o.covered=i.covered AS confirmed
     ), released AS (
       DELETE FROM search.public_filter_pit_claim c USING saved s
-      WHERE (c.partition_no,c.bootstrap)=(s.partition_no,s.bootstrap) RETURNING s.id
-    ) SELECT f.id,r.id IS NOT NULL AS saved FROM finished f LEFT JOIN released r USING(id)`,
+      WHERE (c.partition_no,c.bootstrap)=(s.partition_no,s.bootstrap) RETURNING s.id,s.confirmed
+    ) SELECT f.id,r.id IS NOT NULL AS saved,r.confirmed FROM finished f LEFT JOIN released r USING(id)`,
   ),
   consume: control(
     { home: 'integer', page: 'uuid', execution: 'text', consumed: 'integer', work: 'text' },
@@ -204,13 +229,17 @@ export type ControlPhase = keyof typeof pageControls;
 export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
-    { name: `search_page_${phase}_1_${phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`, text: statement(1) },
+    {
+      name: `search_page_${phase}_1_${['reserve', 'seal', 'completeFirstWindow'].includes(phase) ? 'v2' : 'v1'}`,
+      text: statement(1),
+    },
   ]),
 ) as Record<ControlPhase, Readonly<{ name: string; text: string }>>;
 
 export type ControlRow = {
   id: string;
   saved?: boolean;
+  confirmed?: boolean;
   rounds?: number;
   charged?: number;
   consumer_window?: string | null;

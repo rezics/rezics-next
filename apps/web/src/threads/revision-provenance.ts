@@ -9,7 +9,7 @@ export type StoredRevision = NonNullable<
 >['revisions'][number];
 
 export type RevisionReferences = Pick<StoredRevision, 'id'> &
-  Partial<Pick<StoredRevision, 'authorId' | 'subjectIds' | 'voteCitation'>>;
+  Partial<Pick<StoredRevision, 'authorId' | 'subjectIds' | 'voteCitation' | 'voteCitations' | 'revisionId'>>;
 export type RevisionVotes = Record<string, VoteCitation>;
 
 /** One page-level label batch, sharing the existing four-subject cap rather than reading per revision. */
@@ -38,21 +38,26 @@ export async function readAuthorRevisionVotes(
   if (!viewer) return {};
   const reads = new Map<string, ReturnType<typeof loadCurrentReviewVote>>();
   const values = await Promise.all(
-    revisions.map(async (revision) => {
-      if (revision.authorId !== viewer.id || !revision.voteCitation || revision.subjectIds?.length !== 1) return null;
+    revisions.flatMap((revision) => {
+      if (revision.authorId !== viewer.id || revision.subjectIds?.length !== 1) return [];
       const subjectId = revision.subjectIds[0]!;
-      const questionId = revision.voteCitation.questionId;
-      const key = `${subjectId}:${questionId}`;
-      let pending = reads.get(key);
-      if (!pending) {
-        pending = loadCurrentReviewVote(client, subjectId, viewer.authorization, questionId, signal);
-        reads.set(key, pending);
-      }
-      const vote = await pending;
-      return vote && !isCurrentReviewVoteUnavailable(vote) ? ([revision.id, vote] as const) : null;
+      const citations = revision.voteCitations ?? (revision.voteCitation ? [revision.voteCitation] : []);
+      return citations.map(async ({ questionId }, index) => {
+        const key = `${subjectId}:${questionId}`;
+        let pending = reads.get(key);
+        if (!pending) {
+          pending = loadCurrentReviewVote(client, subjectId, viewer.authorization, questionId, signal);
+          reads.set(key, pending);
+        }
+        const vote = await pending;
+        if (!vote || isCurrentReviewVoteUnavailable(vote)) return [];
+        const keys = [`${revision.revisionId ?? revision.id}/${questionId}`];
+        if (!index) keys.push(revision.id);
+        return keys.map((id) => [id, vote] as const);
+      });
     }),
   );
-  return Object.fromEntries(values.filter((value) => value !== null));
+  return Object.fromEntries(values.flat());
 }
 
 /** Missing/cleared private reads and unchanged votes add no comparison to the immutable citation. */

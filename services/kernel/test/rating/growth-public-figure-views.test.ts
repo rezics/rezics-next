@@ -41,7 +41,7 @@ for (const axis of VIEW_AXES) {
         expect(sample.repetitions).toHaveLength(2);
         for (const cost of sample.repetitions) {
           const evidence = JSON.stringify({ axis, scale: sample.scale, cost });
-          expect(cost.statements, evidence).toBe(2);
+          expect(cost.statements, evidence).toBe(1);
           expect(cost.plans, evidence).toBe(2);
           expect(cost.controlStatements, evidence).toBe(2);
           expect(cost.rows, evidence).toBeGreaterThan(0);

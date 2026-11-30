@@ -3,9 +3,9 @@ import { deadlineClient, readViewerActions, readRealmPresentationImages } from '
 import type { ViewerActionBindings, ViewerActionResources } from '../access/viewer-actions.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Actor } from '../request/access.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { routeOf } from '../route/route.ts';
 import { readActiveSpaceAddressClaims } from './space-address.ts';
-import { prepareSpaceDiscovery, spaceDiscoveryRound } from './space-discovery-read.ts';
+import { prepareSpaceDiscovery, readSpaceDiscoveryCardBatch } from './space-discovery-read.ts';
 import type { SpaceDiscoveryDependencies, SpaceDiscoveryKey } from './space-discovery.ts';
 import type { SpaceEntryCard, SpaceEntryPresentation } from './space-discovery-entry-contract.ts';
 
@@ -25,22 +25,13 @@ export async function readSpaceDiscoveryEntryBatch(
   if (ids.length > 100 || new Set(ids).size !== ids.length)
     throw new RangeError('Space entry accepts at most 100 unique native keys');
   if (!ids.length) return new Map();
-  const groups = new Map<number, SpaceDiscoveryKey[]>();
-  for (const id of ids) {
+  const keys = ids.map((id): SpaceDiscoveryKey => {
     const route = routeOf(id);
     if (route === null) throw new TypeError('Invalid Space entry identity');
-    const partition = partitionOf(route);
-    groups.set(partition, [...(groups.get(partition) ?? []), { route, id }]);
-  }
+    return { route, id };
+  });
   const decisions = await prepareSpaceDiscovery(deps, deadline);
-  const cards = new Map<
-    string,
-    Awaited<ReturnType<typeof spaceDiscoveryRound>>['cards'] extends Map<string, infer C> ? C : never
-  >();
-  for (const [partition, keys] of groups) {
-    const round = await spaceDiscoveryRound(deps, decisions, partition, keys, deadline);
-    for (const [id, card] of round.cards) cards.set(id, card);
-  }
+  const cards = await readSpaceDiscoveryCardBatch(deps, decisions, keys, deadline);
   const addressed = [...cards.values()].flatMap(({ indexed }) =>
     indexed.address ? [{ spaceId: indexed.id, address: indexed.address }] : [],
   );
@@ -130,9 +121,7 @@ export async function readSpaceDiscoveryEntryBatch(
     });
   }
   // A changed/occupied concealed carrier invalidates the original row, never turns it into standalone.
-  for (const [partition, keys] of groups) {
-    const final = await spaceDiscoveryRound(deps, decisions, partition, keys, deadline);
-    for (const key of keys) if (cards.get(key.id)?.binding !== final.cards.get(key.id)?.binding) result.delete(key.id);
-  }
+  const final = await readSpaceDiscoveryCardBatch(deps, decisions, keys, deadline);
+  for (const { id } of keys) if (cards.get(id)?.binding !== final.get(id)?.binding) result.delete(id);
   return result;
 }
