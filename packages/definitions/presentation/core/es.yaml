@@ -4,6 +4,7 @@ types:
   schema:Person: 'persona'
   schema:Organization: 'organización'
   schema:SoftwareApplication: 'aplicación de software'
+  schema:ProductModel: Modelo de dispositivo
   rezics:ReleaseGroup: 'grupo de publicación'
   schema:Place: 'lugar'
   schema:AdministrativeArea: 'área administrativa'

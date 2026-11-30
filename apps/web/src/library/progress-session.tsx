@@ -2021,7 +2021,18 @@ function SessionEditor({
   return (
     <ProgressSessionWorkspace
       identity={identity}
-      returnControls={<ProgressSessionReturnControls session={session} returnContext={returnContext} />}
+      returnControls={
+        <>
+          <ProgressSessionReturnControls session={session} returnContext={returnContext} />
+          <Link
+            to="/my/footprints"
+            search={{ progressSessionId: session.id }}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            {m.footprint_title()}
+          </Link>
+        </>
+      }
       taskHeading={session.state === 'active' ? m.library_progress_update() : m.library_progress_clear()}
       taskStatus={taskStatus}
       taskActions={taskActions}

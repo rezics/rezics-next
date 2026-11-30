@@ -1,0 +1,67 @@
+# Personal Footprints
+
+Footprint owns private, user-directed activity records for catalogue Subjects. Library owns progress and
+completion. Semantic owns Subject identities. One progress occurrence can be associated with several
+footprints. People can record time spent with software, media or any other readable Subject directly.
+
+A record has one target and may have a device, software and platform Subject. These roles are independently
+filterable in one query and a Subject may appear in more than one role. Store the exact original IDs. Display
+resolves current Subject disclosure. Catalogue and public Search contain no personal footprint relationships.
+Creating a footprint has no Library membership or progress effect.
+
+Time can be an explicit UTC interval, a reported calendar day, or a duration without a known date. Unknown
+duration differs from zero. Occurrence order is interval start, reported day at UTC midnight, then undated
+records. Filtering by time selects starting instants and reported days. Whole-record duration is credited once
+to the record. Separate measurement groups preserve reported and process elapsed duration. A process run is
+recorded once per stable Launcher run ID. A person can correct a record or delete a duplicate explicitly.
+
+A platform total is an independent observation identified by platform, source account, external title and
+window. A later observation replaces the current one for that key, including a corrected lower total. A
+provider total supplies no historical interval and is displayed beside the measured totals. The provider stream
+may be supplied by the user, with the source account and external title they observed. Steam lookup uses
+[Steamworks GetOwnedGames](https://partner.steamgames.com/doc/webapi/IPlayerService#GetOwnedGames) when
+the Kernel has a `FOOTPRINT_STEAM_API_KEY`. The user specifies the account and app, reviews the result and
+saves the observation. A private or omitted source result returns unavailable. Xbox, PlayStation and Epic use
+user-supplied observations.
+
+Footprint commands are account-scoped and use revision checks on record changes and idempotency on retries.
+Pages seek within the exact owner and Subject-role scope with an opaque, bound continuation. Each record
+contributes to at most 32 indexed role and progress scopes and two sets of projections on correction. Aggregate reads
+address at most two measurement rows by exact scope. The application may show either total or provider
+observation without substituting one for the other.
+
+## Local game capture
+
+Launcher can record completed, Subject-linked process runs with explicit opt-in. It persists one record per
+completed run and offers a versioned JSON Lines export. The authenticated website imports those records through
+the ordinary Footprint create operation. The run identity is stable across repeated imports. A person can apply
+the matching device and Launcher Subjects during import. Game capture uses monotonic elapsed time and the
+recorded wall-clock start. It requires an observed process exit.
+
+## Measurements and lifecycle
+
+A bounded UTC calendar range reads at most 366 daily buckets per measurement. Days group by reported
+date or UTC interval start. A record also contributes to an independent all-time bucket. Each write changes
+at most 32 timeline keys and 64 aggregate keys for one revision. A correction removes the previous contributions
+and adds the new ones in the same transaction. Erasure pages keyset-seek original records and provider
+observations by owner. Record deletion removes timeline rows and decrements associated aggregate buckets.
+
+## API
+
+Every operation requires the acting account and its `footprint:read` or `footprint:write` scope. Footprint
+writes use a structured `Idempotency-Key` header. Reads and failures are private and uncacheable.
+
+| Operation | Method and path |
+| --- | --- |
+| Read timeline or create a record | `GET` or `POST /v1/footprints` |
+| Read or correct a record | `GET` or `PUT /v1/footprints/{id}` |
+| Remove a record at its current revision | `POST /v1/footprints/{id}:retire` |
+| Read recorded duration | `GET /v1/footprintTotals` |
+| Read or save provider totals | `GET` or `PUT /v1/footprintProviderTotals` |
+| Remove a provider total | `DELETE /v1/footprintProviderTotals/{id}` |
+| Preview one Steam app's lifetime duration | `POST /v1/footprintSteamPreview` |
+
+The timeline and recorded totals accept `targetId`, `deviceId`, `softwareId`, `platformId` and
+`progressSessionId` as exact filters on one entry. The timeline also accepts the inclusive `from` and exclusive
+`before` UTC instants. Totals accept an inclusive `fromDay` and exclusive `beforeDay` UTC calendar range.
+The timeline and provider totals each return up to twenty records per page.

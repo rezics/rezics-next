@@ -1,0 +1,36 @@
+export const subjectRoles = ['targetId', 'deviceId', 'softwareId', 'platformId'] as const;
+export type SubjectRole = (typeof subjectRoles)[number];
+export type FootprintScope = Partial<Record<SubjectRole, string>>;
+export type FootprintAddress = Partial<Record<SubjectRole, string | undefined>> & {
+  progressSessionId?: string | undefined;
+  cursor?: string | undefined;
+  providerCursor?: string | undefined;
+  fromDay?: string | undefined;
+  beforeDay?: string | undefined;
+  add?: true | undefined;
+};
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
+
+export function footprintAddress(value: Record<string, unknown>): FootprintAddress {
+  const validId = (value: unknown) => (typeof value === 'string' && uuid.test(value) ? value : undefined);
+  const validCursor = (value: unknown) =>
+    typeof value === 'string' && value.length > 0 && value.length <= 2048 ? value : undefined;
+  const validDay = (value: unknown) => (typeof value === 'string' && dayPattern.test(value) ? value : undefined);
+  return {
+    targetId: validId(value.targetId),
+    deviceId: validId(value.deviceId),
+    softwareId: validId(value.softwareId),
+    platformId: validId(value.platformId),
+    progressSessionId: validId(value.progressSessionId),
+    cursor: validCursor(value.cursor),
+    providerCursor: validCursor(value.providerCursor),
+    fromDay: validDay(value.fromDay),
+    beforeDay: validDay(value.beforeDay),
+    add: value.add === true || value.add === 'true' ? true : undefined,
+  };
+}
+
+export function footprintScope(address: FootprintAddress): FootprintScope {
+  return Object.fromEntries(subjectRoles.flatMap((role) => (address[role] ? [[role, address[role]]] : [])));
+}

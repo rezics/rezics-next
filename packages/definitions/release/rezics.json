@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.12"
+    "version": "1.0.13"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -1019,6 +1019,36 @@
         "zh-Hans": "以地点表示的具名行政区域，与其中的活动场所分别识别。",
         "zh-Hant": "以地點表示的具名行政區域，與其中的活動場所分別識別。"
       }
+    },
+    "schema:ProductModel": {
+      "iri": "http://schema.org/ProductModel",
+      "labels": {
+        "de": "Gerätemodell",
+        "en": "Device model",
+        "es": "Modelo de dispositivo",
+        "fr": "Modèle d’appareil",
+        "ja": "機器モデル",
+        "ko": "기기 모델",
+        "zh-Hans": "设备型号",
+        "zh-Hant": "裝置型號"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:Thing"
+      ],
+      "properties": [
+        "schema:image",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url"
+      ],
+      "facets": [],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": []
+      },
+      "schemaOrgType": "https://schema.org/ProductModel"
     },
     "schema:Event": {
       "iri": "http://schema.org/Event",

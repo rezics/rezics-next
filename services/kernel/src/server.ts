@@ -14,6 +14,7 @@ import { createWriteRateStage, type WriteRateStageOptions } from './access/write
 import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './database/pool.ts';
 import type { Pool } from 'pg';
 import { createKernel } from './http/kernel.ts';
+import { createSteamPlaytimeLookup } from './footprint/steam.ts';
 import { startKernelTelemetry } from './telemetry.ts';
 import type { KeyRing } from './tokens/seal.ts';
 import { ConfigError, readCommerceConfig, type CommerceConfig } from './commerce/config.ts';
@@ -78,6 +79,7 @@ export type ServerConfig = {
   port: number;
   routeKey: Uint8Array;
   tokens: KeyRing;
+  footprintSteamKey?: string;
   searchNativePorts?: SearchNativePorts;
   observeDiscoveryServing?(observation: DiscoveryServingObservation): void;
   receiptKeys?: KeyRing;
@@ -125,6 +127,9 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   }
   const search = readSearchConfig(env);
   const commerce = readCommerceConfig(env);
+  const footprintSteamKey = env.FOOTPRINT_STEAM_API_KEY;
+  if (footprintSteamKey !== undefined && !/^[0-9a-fA-F]{32}$/.test(footprintSteamKey))
+    throw new ConfigError('FOOTPRINT_STEAM_API_KEY');
   const economyBookId = env.KERNEL_ECONOMY_BOOK_ID;
   if (economyBookId !== undefined && !isEconomyBookId(economyBookId)) throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
   const economyNode = env.KERNEL_ECONOMY_NODE;
@@ -145,6 +150,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     port,
     routeKey,
     tokens: defaults.tokens,
+    ...(footprintSteamKey === undefined ? {} : { footprintSteamKey }),
     receiptKeys: defaults.receiptKeys,
     writeRate: defaults.writeRate,
     rateAttribution: defaults.rateAttribution,
@@ -338,6 +344,9 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       routeKey: config.routeKey,
       subjectReading: defaults.subjectReading,
       tokens: defaults.tokens,
+      ...(config.footprintSteamKey === undefined
+        ? {}
+        : { footprintSteamPlaytime: createSteamPlaytimeLookup(config.footprintSteamKey) }),
       receiptKeys: defaults.receiptKeys,
       writeRate: defaults.writeRate,
       rateAttribution: defaults.rateAttribution,

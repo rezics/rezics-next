@@ -163,6 +163,12 @@ classes:
     annotations:
       cover_ratio: 5:7
       schema_org_type: https://schema.org/SoftwareApplication
+  DeviceModel:
+    is_a: Thing
+    class_uri: schema:ProductModel
+    description: A model of equipment or hardware.
+    annotations:
+      schema_org_type: https://schema.org/ProductModel
 slots:
   madeFromMaterial:
     slot_uri: wdt:P186

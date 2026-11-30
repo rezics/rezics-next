@@ -26,6 +26,7 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
 import {
   ADDITIONAL_NATIVE_ERASURE_GROUPS,
+  nativeErasureTable,
   nativeErasurePageValid,
   nativeMinimization,
   nativeResiduePredicate,
@@ -504,13 +505,13 @@ export async function advanceNativeErasure(
         await tx.query(
           minimize
             ? `UPDATE access.${store} SET ${minimize} WHERE ${where} AND ${owner}`
-            : `DELETE FROM access.${store} WHERE ${where} AND ${owner}`,
+            : `DELETE FROM ${nativeErasureTable(store)} WHERE ${where} AND ${owner}`,
           params,
         );
       }
       // Prove the exact selected ownership is absent before advancing destructive progress.
       const residue = await tx.query(
-        `SELECT 1 FROM access.${store} WHERE ${where} AND ${owner} AND ${nativeResiduePredicate(store, role)}`,
+        `SELECT 1 FROM ${nativeErasureTable(store)} WHERE ${where} AND ${owner} AND ${nativeResiduePredicate(store, role)}`,
         params,
       );
       allow(residue.rowCount === 0);

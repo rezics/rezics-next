@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:034965da264a1ccb08758c500969f0723d240a2ce5fb0ed8e7c1346c7b6f0441",
+  "digest": "sha256:8dbf37b1bdc1bec1cd68d026a559220ad597e070aebeccf0d7ad672ba22e2b4a",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -2239,6 +2239,26 @@
           "zh-Hans": "用于音乐演出的具体地点，与在此举办的音乐活动分别识别。",
           "zh-Hant": "用於音樂演出的具體場所，與在此舉辦的音樂活動分別識別。"
         }
+      },
+      "schema:ProductModel": {
+        "iri": "http://schema.org/ProductModel",
+        "labels": {
+          "de": "Gerätemodell",
+          "en": "Device model",
+          "es": "Modelo de dispositivo",
+          "fr": "Modèle d’appareil",
+          "ja": "機器モデル",
+          "ko": "기기 모델",
+          "zh-Hans": "设备型号",
+          "zh-Hant": "裝置型號"
+        },
+        "mappings": [],
+        "bases": ["schema:Thing"],
+        "properties": ["schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "facets": [],
+        "coverRatio": "5:7",
+        "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
+        "schemaOrgType": "https://schema.org/ProductModel"
       }
     },
     "format": "https://rezics.com/definitions/release/1",
@@ -2761,7 +2781,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.12" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.13" },
     "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
     "properties": {
       "wdt:P31": {

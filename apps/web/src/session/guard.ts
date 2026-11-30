@@ -35,7 +35,7 @@ const signedInPaths = [
   /^\/boards\/[^/]+\/moderation(?:\/|$)/,
   /^\/moderation\/(?:cases|reports|decisions|workbench)(?:\/|$)/,
   /^\/realms(?:\/?$|\/new(?:\/|$)|\/[^/]+\/(?:questions|claims|claim-requests)(?:\/|$))/,
-  /^\/my\/contexts(?:\/|$)/,
+  /^\/my\/(?:contexts|footprints)(?:\/|$)/,
   /^\/editions\/?$/,
   /^\/editions\/new(?:\/|$)/,
   /^\/imports\/review(?:\/|$)/,

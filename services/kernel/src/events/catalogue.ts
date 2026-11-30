@@ -7,6 +7,7 @@ import { ACCESS_EVENTS } from '../access/events.ts';
 import { COMMERCE_EVENTS } from '../commerce/events.ts';
 import { COMMUNITY_EVENTS } from '../community/events.ts';
 import { contentDeclaredEvents } from '../content/declared-catalogue.ts';
+import { FOOTPRINT_EVENTS } from '../footprint/events.ts';
 import { LIBRARY_EVENTS } from '../library/events.ts';
 import { launcherEvents } from '../launcher/events.ts';
 import { RATING_EVENTS } from '../rating/events.ts';
@@ -37,6 +38,7 @@ function productEventTypes() {
         ...COMMERCE_EVENTS,
         ...COMMUNITY_EVENTS(),
         ...contentDeclaredEvents(),
+        ...FOOTPRINT_EVENTS,
         ...LIBRARY_EVENTS,
         ...launcherEvents(),
         ...RATING_EVENTS(),

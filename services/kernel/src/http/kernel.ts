@@ -151,6 +151,10 @@ import { createSubjectPageFeed, type SubjectPageFeed } from '../semantic/subject
 import { subjectPageRoutes } from '../semantic/http/subject-pages.ts';
 import { createApp } from './app.ts';
 import { launcherDistributionRoutes } from '../launcher/routes.ts';
+import { canLinkFootprintProgress } from '../library/footprint-progress-link.ts';
+import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
+import { footprintRoutes } from '../footprint/routes.ts';
+import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
 import { actionCatalogue, bindKernelActionCatalogue, type MountedRoute } from './request.ts';
 import { declareKernelWriteRates } from './write-rate-routes.ts';
 import { historyExecutionPort } from '../history/application/index.ts';
@@ -198,6 +202,7 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   resourceRoles?: import('../access/resource-roles.ts').ResourceRoleCatalogue;
   /** Trusted domain time only; authentication and request budgets retain real time. */
   clock?: () => Date;
+  footprintSteamPlaytime?: SteamPlaytimeLookup;
   /** Real wall time for request deadlines; defaults to the system clock at composition. */
   deadlineNow?: () => number;
   commerce?: CommerceDependencies;
@@ -1103,6 +1108,24 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     clock,
     tokens,
   });
+  footprintRoutes(zones as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    clock,
+    tokens,
+    canLinkProgress: canLinkFootprintProgress,
+    ...(dependencies.footprintSteamPlaytime ? { steamPlaytime: dependencies.footprintSteamPlaytime } : {}),
+    subjectSummaries: (actor, deadline, ids) =>
+      readCurrentSubjectSummaries(
+        {
+          pool: dependencies.pool,
+          actor,
+          deadline,
+          routeKey: dependencies.routeKey,
+          access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
+        },
+        ids,
+      ),
+  });
   for (const module of dependencies.modules ?? []) module(zones as unknown as ReturnType<typeof createApp>);
   viewerActionsRoutes(zones as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
@@ -1200,6 +1223,7 @@ type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
 
 type KernelComposition = ZoneComposition &
   ReturnType<typeof launcherDistributionRoutes> &
+  ReturnType<typeof footprintRoutes> &
   ReturnType<typeof recentSearchRoutes> &
   ReturnType<typeof viewerActionsRoutes> &
   RatingHttpApp &

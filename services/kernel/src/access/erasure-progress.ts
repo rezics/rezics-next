@@ -1,4 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
+import { nativeErasureTable } from './erasure-native-stores.ts';
 import { prepareLiveCopyDiscovery } from './live-copy-erasure.ts';
 import type { Pool } from 'pg';
 import { defineQuery } from 'reylo';
@@ -38,6 +39,8 @@ export const ERASURE_DISCOVERY_ROLES: readonly (readonly [string, string, Routin
     '',
   ],
   ['live_copy_business_inventory', 'account_id', 'partitions', 'route:int,account_id:uuid,kind:text,locator:jsonb', ''],
+  ['footprint_entry', 'account_id', 'owner', 'route:int,account_id:uuid,id:uuid', ''],
+  ['footprint_provider_total', 'account_id', 'owner', 'route:int,account_id:uuid,id:uuid', ''],
   ['account', 'account_id', 'owner', 'route:int,account_id:uuid', ''],
   ['account', 'operator_account_id', 'partitions', 'route:int,account_id:uuid', ''],
   ['account', 'controller_id', 'partitions', 'route:int,account_id:uuid', ''],
@@ -341,7 +344,7 @@ export async function discoverErasurePage(
         : '';
       const selected = await tx.query<{ key: string[] }>(
         `SELECT ARRAY[${columns.map(({ name }) => `${name}::text`).join(',')}] AS key
-         FROM access.${store}
+         FROM ${nativeErasureTable(store)}
          WHERE ${role}=$1::uuid AND ${routePredicate}
          ${predicate ? `AND ${predicate}` : ''} ${after}
          ORDER BY ${seekColumns.map(({ name }) => name).join(',')} LIMIT 101`,

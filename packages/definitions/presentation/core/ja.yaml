@@ -4,6 +4,7 @@ types:
   schema:Person: 人物
   schema:Organization: 組織
   schema:SoftwareApplication: ソフトウェアアプリケーション
+  schema:ProductModel: 機器モデル
   rezics:ReleaseGroup: 'リリースグループ'
   schema:Place: '場所'
   schema:AdministrativeArea: '行政区域'

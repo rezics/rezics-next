@@ -6,6 +6,9 @@ outcomes and completion; the [Commerce Goal](goals/commerce.md) keeps this work 
 Buying an offer neither creates a personal fact nor grants protected use; Library presence and Undo never change a
 payment or entitlement.
 
+[Personal Footprints](footprint.md) owns activity periods, usage context, and elapsed time. A footprint may link to
+a specific Library progress occurrence.
+
 ## Ownership and behavior contracts
 
 Web owns the shell, navigation, shared presentation patterns, Storybook and visual review. Existing producers remain

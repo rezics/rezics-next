@@ -81,7 +81,15 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['agent_identity_reversal_settlement', 'account_id'],
   ['live_copy_inventory', 'account_id'],
   ['live_copy_business_inventory', 'account_id'],
+  ['footprint_entry', 'account_id'],
+  ['footprint_provider_total', 'account_id'],
 ] as const;
+
+export function nativeErasureTable(store: string): string {
+  if (store === 'footprint_entry') return 'footprint.entry';
+  if (store === 'footprint_provider_total') return 'footprint.provider_total';
+  return 'access.' + store;
+}
 
 export type NativeStoreBlocker =
   | 'membership-terminal-consumer'

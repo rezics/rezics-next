@@ -761,7 +761,8 @@
         "services/kernel/src/library/semantic-observation.ts",
         "services/kernel/src/library/hosted-reading.ts",
         "services/kernel/src/library/hosted-reading-routes.ts",
-        "services/kernel/src/library/hosted-reading-bind.ts"
+        "services/kernel/src/library/hosted-reading-bind.ts",
+        "services/kernel/src/library/footprint-progress-link.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -948,6 +949,7 @@
         "services/kernel/src/semantic/identity-rating-admission.ts",
         "services/kernel/src/semantic/statement-disclosure.ts",
         "services/kernel/src/semantic/subject-source-key-pages.ts",
+        "services/kernel/src/semantic/current-subject-summaries.ts",
         "services/kernel/src/semantic/summaries.ts",
         "services/kernel/src/semantic/context.ts",
         "services/kernel/src/semantic/copy-work-application.ts",
@@ -1028,6 +1030,20 @@
       ],
       "capabilities": ["zones"],
       "postgresPaths": ["services/kernel/src/zones/**"]
+    },
+    {
+      "id": "kernel-footprint",
+      "kind": "adapter",
+      "owner": "footprint",
+      "paths": ["services/kernel/src/footprint/**", "services/kernel/db/footprint/**"],
+      "publicEntries": [
+        "services/kernel/src/footprint/routes.ts",
+        "services/kernel/src/footprint/events.ts",
+        "services/kernel/src/footprint/steam.ts"
+      ],
+      "allowedDependencies": ["kernel-platform"],
+      "capabilities": ["personal-footprint"],
+      "postgresPaths": ["services/kernel/src/footprint/**"]
     },
     {
       "id": "kernel-platform",
@@ -1145,6 +1161,7 @@
         "kernel-economy-core",
         "kernel-community",
         "kernel-content",
+        "kernel-footprint",
         "kernel-history-application",
         "kernel-history-contract",
         "kernel-library",
@@ -1203,6 +1220,7 @@
         "kernel-community-application",
         "kernel-community-contract",
         "kernel-community-core",
+        "kernel-footprint",
         "kernel-history-adapters",
         "kernel-history-application",
         "kernel-history-contract",

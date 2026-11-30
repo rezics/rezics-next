@@ -2,7 +2,7 @@ import { SubjectConnections } from '../../features/pages/subject-connections-vie
 import { contextHref } from '../../features/pages/context-navigation';
 import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
-import { useLocation, useRouter } from '@tanstack/react-router';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SubjectPage } from '../../features/pages/subject';
 import { pageRelationProperties, subjectPageTitle, subjectPageType } from '../../features/pages/subject-page-summary';
@@ -229,6 +229,25 @@ export function SubjectOverview({
                     returnTo={returnTo}
                     verification={verification}
                   >
+                    {session === 'signed-in' && (
+                      <Link
+                        to="/my/footprints"
+                        search={{ targetId: id, add: true }}
+                        className="inline-flex items-center rounded-md border px-3 py-2 text-sm"
+                      >
+                        {m.footprint_add()}
+                      </Link>
+                    )}
+                    {session === 'signed-in' &&
+                      (subject.type === 'schema:SoftwareApplication' || subject.type === 'schema:ProductModel') && (
+                        <Link
+                          to="/my/footprints"
+                          search={subject.type === 'schema:SoftwareApplication' ? { softwareId: id } : { deviceId: id }}
+                          className="inline-flex items-center rounded-md border px-3 py-2 text-sm"
+                        >
+                          {m.footprint_usage()}
+                        </Link>
+                      )}
                     <SubjectLibrarySlot
                       subject={{ id: subject.id, type: subject.type, label: subjectPageTitle(page, subject.locale) }}
                       locale={subject.locale}

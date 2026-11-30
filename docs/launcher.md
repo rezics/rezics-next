@@ -5,7 +5,7 @@ and owns game sessions, local saves and installed add-ons. Overlay is an indepen
 startable Rust host for a bundled React panel over the active game window. Windowed and borderless modes are
 supported targets.
 
-Launcher can export completed process periods for REZICS Footprints.
+Launcher can export completed process periods for [REZICS Footprints](footprint.md#local-game-capture).
 
 ## Desktop ownership
 

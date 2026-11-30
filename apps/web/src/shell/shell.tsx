@@ -397,6 +397,9 @@ export function AccountMenu({
                 {m.library_nav_following()}
               </a>
             ) : null}
+            <Link to="/my/footprints" className={accountMenuLinkClass}>
+              {m.footprint_title()}
+            </Link>
             <Link to="/realms" className={accountMenuLinkClass}>
               <Globe aria-hidden="true" className="size-3.5" />
               {m.realms_heading()}

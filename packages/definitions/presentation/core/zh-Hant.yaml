@@ -4,6 +4,7 @@ types:
   schema:Person: 人物
   schema:Organization: 組織
   schema:SoftwareApplication: 軟體應用程式
+  schema:ProductModel: 裝置型號
   rezics:ReleaseGroup: '發佈組'
   schema:Place: '地點'
   schema:AdministrativeArea: '行政區'

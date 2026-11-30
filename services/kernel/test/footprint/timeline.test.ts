@@ -1,0 +1,129 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { createProfileEntryFixture, type NativeProfileFixture } from '../library/support/profile-entry-fixture.ts';
+
+const path = '/v1/footprints';
+const scopes = [
+  'footprint:read',
+  'footprint:write',
+  'subject:read',
+  'progress_session:read',
+  'progress_session:create',
+];
+let native: NativeProfileFixture;
+let owner: Awaited<ReturnType<NativeProfileFixture['identity']>>;
+let other: typeof owner;
+
+beforeAll(async () => {
+  native = await createProfileEntryFixture({ projectLinks: false });
+  [owner, other] = await Promise.all([native.identity(scopes), native.identity(scopes)]);
+}, 120_000);
+afterAll(async () => native?.close());
+
+async function send(method: string, path: string, body?: unknown, status = 200, bearer = owner.bearer, key?: string) {
+  const response = await native.send(bearer, method, path, body, key);
+  const value = await response.json();
+  expect({ status: response.status, value }).toMatchObject({ status });
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  return value;
+}
+
+test('owners record indexed context, correct totals and keep provider and process hours separate', async () => {
+  const targetId = await native.createSubject('game', 'Footprint target');
+  const softwareId = await native.createSubject('recipe', 'Footprint software role');
+  const deviceId = await native.createSubject('recipe', 'Footprint device role');
+  const interval = { startedAt: '2026-11-20T19:00:00Z', endedAt: '2026-11-20T19:45:00Z' };
+  const manual = { targetId, softwareId, deviceId, ...interval };
+  const reported = await send('POST', path, manual, 201);
+  const originId = randomUUID();
+  const processRun = { targetId, softwareId, originId, ...interval };
+  const collected = await send('POST', path, processRun, 201);
+  expect(await send('POST', path, processRun, 201)).toEqual(collected);
+  await send('POST', path, { targetId: softwareId, durationSeconds: 1200 }, 201);
+  const page = await send('GET', `${path}?deviceId=${deviceId}&softwareId=${softwareId}`);
+  expect(page.entries.map((item: { id: string }) => item.id)).toEqual([reported.id]);
+  expect(page.entries[0]).toMatchObject({ targetId, deviceId, softwareId, durationSeconds: 2700 });
+  expect(await send('GET', `${path}/${reported.id}`, undefined, 404, other.bearer)).toMatchObject({
+    code: 'not_found',
+  });
+  expect((await send('GET', path, undefined, 200, other.bearer)).entries).toEqual([]);
+
+  await send('PUT', `${path}/${reported.id}`, { ...manual, durationSeconds: 900, revision: 1 });
+  await send('PUT', `${path}/${reported.id}`, { ...manual, revision: 1 }, 409);
+  expect(await send('GET', `/v1/footprintTotals?targetId=${targetId}`)).toEqual([
+    { measurement: 'process_elapsed', entries: '1', measuredEntries: '1', seconds: '2700' },
+    { measurement: 'reported', entries: '1', measuredEntries: '1', seconds: '900' },
+  ]);
+
+  const provider = {
+    targetId,
+    provider: 'steam',
+    sourceAccount: 'test account',
+    externalTitle: 'test app id',
+    window: 'lifetime',
+    durationSeconds: 360000,
+    observedAt: '2026-11-20T20:00:00Z',
+  };
+  const saved = await send('PUT', '/v1/footprintProviderTotals', provider);
+  await send('PUT', '/v1/footprintProviderTotals', {
+    ...provider,
+    durationSeconds: 345600,
+    observedAt: '2026-11-20T21:00:00Z',
+  });
+  await send('PUT', '/v1/footprintProviderTotals', provider, 409);
+  const observations = (await send('GET', `/v1/footprintProviderTotals?targetId=${targetId}`)).observations;
+  expect(observations).toMatchObject([{ ...saved, durationSeconds: 345600 }]);
+
+  await send('POST', `${path}/${reported.id}:retire`, { revision: 2 });
+  expect(await send('GET', `/v1/footprintTotals?deviceId=${deviceId}`)).toEqual([]);
+  expect((await send('GET', `${path}?targetId=${softwareId}`)).entries[0]).toMatchObject({ durationSeconds: 1200 });
+}, 45_000);
+
+test('the released book, media and software Subjects use the same timeline and optional progress link', async () => {
+  await native.activate(await native.publish(bundledRelease));
+  await native.send('steward', 'POST', '/v1/platform/exposure/reading_progress:open');
+  const create = async (type: string, label: string) => {
+    const response = await native.send('owner', 'POST', '/v1/subjects', { type, labels: { en: label } });
+    const value = await response.json();
+    expect({ status: response.status, value }).toMatchObject({ status: 201 });
+    return value.subject.id as string;
+  };
+  const book = await create('schema:Book', 'Novel');
+  const episode = await create('schema:Episode', 'Media episode');
+  const software = await create('schema:SoftwareApplication', 'Legado');
+  const device = await create('schema:ProductModel', 'Galaxy S24');
+  const progress = await send(
+    'POST',
+    '/v1/progressSessions',
+    { subjectId: book, mode: 'scalar_amount', unit: 'page' },
+    201,
+  );
+  const selected = {
+    targetId: book,
+    deviceId: device,
+    softwareId: software,
+    progressSessionId: progress.progressSession.id,
+  };
+  const first = await send('POST', path, { ...selected, day: '2026-11-20', durationSeconds: 2700 }, 201);
+  await send('POST', path, { ...selected, day: '2026-11-21', durationSeconds: 1200 }, 201);
+  await send('POST', path, { targetId: episode, day: '2026-11-20' }, 201);
+  await send('POST', path, { targetId: software, durationSeconds: 600 }, 201);
+  const linked = await send('GET', `${path}?progressSessionId=${progress.progressSession.id}`);
+  expect(linked.entries).toHaveLength(2);
+  expect(linked.titles).toMatchObject({ [book]: 'Novel', [device]: 'Galaxy S24', [software]: 'Legado' });
+  const asSoftware = await send(
+    'GET',
+    `${path}?softwareId=${software}&deviceId=${device}&from=2026-11-20T00:00:00Z&before=2026-11-21T00:00:00Z`,
+  );
+  expect(asSoftware.entries).toMatchObject([{ id: first.id, targetId: book, durationSeconds: 2700 }]);
+  const dateTotals = await send(
+    'GET',
+    `/v1/footprintTotals?softwareId=${software}&fromDay=2026-11-20&beforeDay=2026-11-21`,
+  );
+  expect(dateTotals).toEqual([{ measurement: 'reported', entries: '1', measuredEntries: '1', seconds: '2700' }]);
+  const unknown = await send('GET', `/v1/footprintTotals?targetId=${episode}`);
+  expect(unknown).toEqual([{ measurement: 'reported', entries: '1', measuredEntries: '0', seconds: '0' }]);
+  const linkWrongTarget = await send('POST', path, { ...selected, targetId: software, durationSeconds: 30 }, 404);
+  expect(linkWrongTarget).toMatchObject({ code: 'not_found' });
+}, 60_000);

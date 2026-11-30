@@ -1312,6 +1312,9 @@ export declare function EVENT_TYPES(): Readonly<{
         disclosureId: Type.TString;
         catalogueId: Type.TString;
     }>;
+    readonly 'com.rezics.footprint.changed.v1': Type.TObject<{
+        id: Type.TString;
+    }>;
     readonly 'com.rezics.library.bangumi.changed.v1': Type.TObject<{
         operation: Type.TString;
     }>;
