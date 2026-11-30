@@ -214,6 +214,26 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
+    'com.rezics.community.publication-subject-candidate.projected.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.community.publication-intent.opened.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.community.publication-intent.aborted.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.community.publication-subject-reservation.recorded.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.community.publication-subject-reservation.dispatched.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.community.realm.ban.v1': EventClassification;
     'com.rezics.community.realm.board-scheme.v1': Readonly<{
         kind: 'non-personal';
