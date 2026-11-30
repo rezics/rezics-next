@@ -42,6 +42,13 @@ export declare function identityScopeAddress(key: S.IdentityScopeKey): {
 };
 export declare function createIdentityScopedObservations(pool: Pool, suppliedNativePublicOutput?: NativePublicOutputPort): S.IdentityScopedObservations & {
     advanceFrozenLibrarySourceRetirement(input: FrozenLibrarySource): Promise<boolean>;
+    advanceTerminalEverythingRetirement(input: {
+        route: number;
+        accountId: string;
+        collectionId: string;
+        captureId: string;
+        deadline: number;
+    }): Promise<'progress' | 'released' | 'waiting'>;
 };
 export declare function nextIdentityScopeRepairHomes(pool: Pool): Promise<number[]>;
 export declare function nextIdentityScopeRepairTarget(pool: Pool, partition: number): Promise<S.IdentityScopeKey | null>;

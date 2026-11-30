@@ -21,6 +21,10 @@ export type AchievementUnlock = {
     key: string;
     version: number;
 };
+export type AchievementActiveWindow = Readonly<{
+    startsOn: string;
+    endsOn: string;
+}>;
 export type AchievementEvidenceResult = {
     receipt: Pick<AchievementEvidence, 'accountId' | 'source' | 'sourceId' | 'eventId'> | null;
     unlocks: readonly AchievementUnlock[];
@@ -33,6 +37,7 @@ export type AchievementDefinition = AchievementUnlock & {
     inboxEligible: boolean;
     approvedPosts: number;
     adoptedCorrections: number;
+    activeWindow?: AchievementActiveWindow;
 };
 export type AchievementDefinitionState = 'draft' | 'published' | 'retired';
 export type AchievementRequirement = {
@@ -41,7 +46,10 @@ export type AchievementRequirement = {
     required: number;
 };
 export declare function requiredContributions(definition: AchievementDefinition, source: AchievementSource): number;
+export declare function validAchievementActiveWindow({ startsOn, endsOn }: AchievementActiveWindow): boolean;
 export declare class AchievementConflict extends Error {
+}
+export declare class InvalidAchievementActiveWindow extends Error {
 }
 export declare class AchievementNotFound extends Error {
 }

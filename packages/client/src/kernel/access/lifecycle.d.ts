@@ -56,8 +56,12 @@ export type LifecycleCommand = {
     accountId: string;
     key: string;
 };
+export type EmailChangeManagement = {
+    prepare(attempt: CommandAttempt): Promise<object>;
+    authorize(tx: AccessClient, attempt: CommandAttempt, proof: object): Promise<void>;
+};
 export type AuthenticationBarrierCommand = LifecycleCommand & {
-    purpose: 'consent-reduction' | 'recovery';
+    purpose: 'consent-reduction' | 'recovery' | 'email-change';
     expectedMinimumAuthnEpoch: number;
     proofReference: string;
     proofDigest: string;
@@ -345,12 +349,24 @@ export declare function createLifecycleInternals(config: Boundary & {
      * attempt, including receipt replay; floor comparison holds the account lock.
      * A later floor can never authorize an earlier operation's receipt.
      */
-    advanceAuthenticationFloor(value: AuthenticationBarrierCommand, verifyAtAttempt: () => Promise<boolean>, management?: OpeningManagement): Promise<import("../command/command.ts").CommandOutcome<{
+    advanceAuthenticationFloor(value: AuthenticationBarrierCommand, verifyAtAttempt: () => Promise<boolean>, management?: OpeningManagement, emailManagement?: EmailChangeManagement): Promise<import("../command/command.ts").CommandOutcome<{
         receiptId: string;
         accountId: string;
         minimumAuthnEpoch: string;
         kind: "fence" | "tombstone";
         priorOperatorAccountId: string | null;
+    }>>;
+    confirmEmailChangeBarrier(value: AuthenticationBarrierReceipt): Promise<boolean>;
+    /** Auth's exact applied address CAS is resolved outside the account lock on
+     * every attempt. This never establishes a session: the new address must sign in.
+     */
+    completeEmailChangeBarrier(value: AuthenticationBarrierReceipt & {
+        proofReference: string;
+        proofDigest: string;
+    }, verifyAtAttempt: () => Promise<boolean>): Promise<import("../command/command.ts").CommandOutcome<{
+        accountId: string;
+        receiptId: string;
+        minimumAuthnEpoch: string;
     }>>;
     raiseFence(input: LifecycleCommand): Promise<import("../command/command.ts").CommandOutcome<LifecycleFenceReceipt>>;
     confirmBarrier: (value: AuthenticationBarrierReceipt) => Promise<boolean>;

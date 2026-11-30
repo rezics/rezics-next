@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { type AchievementAuthorization, type AchievementRequirement, type AchievementSource } from './contract.ts';
+import { type AchievementActiveWindow, type AchievementAuthorization, type AchievementRequirement, type AchievementSource } from './contract.ts';
 import type { AchievementPostPublication, AchievementPostPublicationLocator } from './post-observation.ts';
 export type AchievementBadge = {
     key: string;
@@ -20,6 +20,7 @@ type AchievementProfileReadOptions = Readonly<{
 export type AchievementMemberRow = Omit<AchievementBadge, 'earnedAt'> & {
     version: number;
     hidden: boolean;
+    activeWindow?: AchievementActiveWindow;
     requirements: AchievementRequirement[];
     canShowProfile: boolean;
     canShowInbox: boolean;
