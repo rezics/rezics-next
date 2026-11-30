@@ -449,35 +449,22 @@ Home uses this port now. Board can optionally adopt it while retaining its page-
 
 ## Shelves
 
-A person's library follows what mature shelf apps share ([research](../../docs/research/library-shelves.md)). Work on
-the shelf or its cover tiles starts by reading the reference source kept in the main checkout's `.reference/shelves/`
-(index in `.reference/INDEX.md`): Readest `apps/readest-app/src/app/library/components/` (`BookItem.tsx`,
-`Bookshelf.tsx`, `ReadingProgress`), Koodo Reader `src/components/bookCoverItem/` and `bookCardItem/`, Kavita
-`UI/Web/src/app/cards/`, Komga `next-ui/src/components/book/card/BookCard.vue` and Stump
-`packages/browser/src/components/book/BookCard.tsx`. Learn the density, spacing and progress placement there and
-implement them in this stack.
+The UI Library groups reusable shelf components under `Data Display / Shelves`. The Web catalogue owns complete
+Library and Collection routes. Their owner document covers membership, route state, permissions and persistence.
+[Library and Collections](../../docs/library-and-collections.md)
 
-- **Structure.** Continue appears above Collection shortcuts and one paged list of tracked entries. Each tile shows a
-  status chip when web knows its label; state filters the same list. A type filter row (books, anime, …) appears when
-  the library holds more than one type. Collection shortcuts show the first eight owner Collections and link to All
-  Collections.
-- **Layouts.** Grid (default), List, and Table on wide screens; on narrow screens Table shows as List. The grid has
-  three sizes (small, medium by default, large), each with a minimum card width. Columns follow the container width
-  as [Cover cards](#cover-cards) describes; at wide widths small fits more cards and large fits fewer.
-- **Grid.** [Cover cards](#cover-cards) with the [progress row](#progress) for items in progress; the secondary line
-  shows the active sort key ("Finished 3 days ago"); a badge counts new episodes or chapters past the reader's
-  progress.
-- **List.** Thumbnail, title, a status chip that opens the status menu, the progress row with a −/+ step, relative
-  last activity, and the item menu.
-- **Table.** Status, progress and rating editable in place, a column picker, a sticky header and sorting by column.
-- **Controls.** Each tab offers the sorts that suit it (Completed defaults to date finished, Planned to date added);
-  active filters show as removable chips with Clear filters; selection by a Select button, a visible checkbox, a
-  long press or shift-click ranges, with a bottom bar for Select all matching, status, collections and remove.
-- **Persistence.** Tab, sort, filters, layout and position live in the URL; layout, sort and grid size are also saved
-  to the reader's account and follow them across devices; a URL value wins.
-- **Phone.** Sort, filter and display share one bottom sheet; menus open as bottom sheets; nothing depends on hover.
-- **Empty and dates.** "Nothing here yet" (with Browse and Import) is distinct from "nothing matches these filters"
-  (with Clear filters); dates are relative within a week, with the exact time on hover.
+- `ShelfList` supplies list semantics. Each `ShelfListRow` displays one supplied entry with independent links,
+  progress, selection and actions. [List row](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-list-row--independent-controls)
+- `ShelfTable` renders supplied cells, sortable headers and selection. `ShelfColumnPicker` changes the caller's
+  column visibility and order. [Table columns](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-table-columns--reorder-and-show)
+- `ShelfTabs`, `ShelfTypeChips` and `ShelfToolbar` take caller-owned options and report changes. The toolbar groups
+  sort, filter and display in the phone View sheet. `LayoutSelect` can be used on its own for a bounded set of layouts.
+  [Toolbar](https://storybook.rezics.com/ui/?path=/story/data-display-shelf-page--configurable)
+- `ShelfEmpty` displays supplied copy and recovery actions for a new shelf, an empty status or a filtered result.
+  `SelectionBar` keeps secondary actions in the phone More sheet when the caller supplies them.
+  [Empty state](https://storybook.rezics.com/ui/?path=/docs/feedback-shelf-empty--docs)
+
+Browse each example at both toolbar widths. [Cover cards](#cover-cards) explains the tile and container contract.
 
 ## Media image
 

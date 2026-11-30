@@ -59,8 +59,9 @@ export const Default: Story = {
 };
 
 export const Small: Story = {
+  name: 'Heading and description',
   render: () => (
-    <ContentSection className="max-w-xs space-y-2 pt-3">
+    <ContentSection className="max-w-sm">
       <ContentSectionHeader>
         <ContentSectionTitle>Reading goal</ContentSectionTitle>
         <ContentSectionDescription>You are 3 books ahead of schedule.</ContentSectionDescription>
