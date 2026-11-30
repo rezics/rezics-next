@@ -7,6 +7,8 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - Use English for code, comments, docs and commits. Rewrite adopted topics without machine translation, attribution
   or superseded material. Include task and ticket IDs in commits. Keep temporary files in `.temp/` and durable
   decisions in owner documents.
+- Keep development credentials, including the local Telegram bot configuration, in the primary checkout's
+  `.temp/.vault/`. Preserve that directory during cleanup and keep its contents out of Git and tool output.
 - Use `legacy`, `legacy-final` and `legacy-main-final` as read-only behaviour references outside merges.
   Port only code the new contract needs, add tests and cite `legacy-final:<path>` in the commit.
 - REZICS is pre-production. Update contracts, fixtures and local data directly, without shims or migrations for
