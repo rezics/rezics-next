@@ -92,7 +92,11 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
     currentHref: zoneVisitHref(visit),
     listHref: (node, cursor) => {
       if (visit.target.kind !== 'route') return undefined;
-      void node;
+      // A routed TypeList is already open. Its next window needs the owner's cursor;
+      // an authored Section can separately link to another disclosed directory page.
+      const key = plan.nodes[node];
+      if (cursor === undefined && key && plan.reads[key]?.kind === 'search' && reads[key]?.status === 200)
+        return undefined;
       return zoneListHref(routeVisit, cursor);
     },
     memberHref: (subject) => {
