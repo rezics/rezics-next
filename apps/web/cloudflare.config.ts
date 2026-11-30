@@ -12,6 +12,8 @@ const nativeSitemapExportToken =
   process.env.REZICS_TEST_RUNTIME === '1' && process.env.WEB_TEST_STATE_INSTANCE_DIR
     ? process.env.NATIVE_WEB_SITEMAP_EXPORT_TOKEN
     : undefined;
+const nativeCollectionFilters =
+  process.env.REZICS_TEST_RUNTIME === '1' && process.env.NATIVE_WEB_COLLECTION_FILTERS === '1';
 
 export default {
   worker: {
@@ -31,6 +33,7 @@ export default {
       ...(nativeSitemapExportToken
         ? { NATIVE_WEB_SITEMAP_EXPORT_TOKEN: { type: 'text', value: nativeSitemapExportToken } }
         : {}),
+      ...(nativeCollectionFilters ? { COLLECTION_FILTERS: { type: 'text', value: 'true' } } : {}),
       BUILD_ID: { type: 'text', value: process.env.BUILD_ID ?? process.env.GITHUB_SHA ?? 'development' },
       PUBLIC_ORIGIN: fixtureBinding(process.env.PUBLIC_ORIGIN ?? ''),
       SITE_ORIGINS: fixtureBinding(process.env.SITE_ORIGINS ?? ''),
