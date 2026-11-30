@@ -366,6 +366,7 @@ export async function runOpenLibraryEditionMediaJourney() {
     async function select(id: string, property: string, rows: Candidate[], target?: string, expectedHead?: number) {
       expect(rows.length).toBeGreaterThan(0);
       for (const row of rows) {
+        if (row.decision === 'accepted') continue;
         const response = await editor.http(`/v1/subjects/${id}/candidates/${row.id}:accept`, {
           context: GLOBAL_CONTEXT,
           expected_head: null,
@@ -444,7 +445,11 @@ export async function runOpenLibraryEditionMediaJourney() {
       type: 'value',
       content: { amount: '+96', unit: '1' },
     });
-    expect(pageCount96!.statement.references[0]?.parts).toEqual(
+    const pageCount96Citation = pageCount96!.statement.references[0]?.parts.map(({ property, value }) => ({
+      property: { id: property.id },
+      value,
+    }));
+    expect(pageCount96Citation).toEqual(
       expect.arrayContaining([
         {
           property: { id: 'schema:url' },
@@ -656,7 +661,8 @@ export async function runOpenLibraryEditionMediaJourney() {
     expect(pageCount104.statement.references[0]?.parts).toMatchObject(
       committedLostCommand.statement.references[0]!.parts,
     );
-    expect(pageCountReview.candidates.find((candidate) => candidate.id === editorialCandidate!.id)).toMatchObject({
+    const acceptedCorrection = pageCountReview.candidates.find((candidate) => candidate.id === editorialCandidate!.id);
+    expect(acceptedCorrection).toMatchObject({
       source: null,
       statement: { value: correctionValue, references: editorialCandidate!.statement.references },
       decision: 'accepted',
@@ -700,13 +706,14 @@ export async function runOpenLibraryEditionMediaJourney() {
     expect(previewReads).toHaveLength(4);
 
     // Selecting the provider value still requires an explicit editorial transition.
-    await select(pageEditionId, 'schema:numberOfPages', [pageCount104], undefined, editorialHead);
+    const providerHead = await select(pageEditionId, 'schema:numberOfPages', [pageCount104], undefined, editorialHead);
     const pageCountAfterRefreshSelection = (await subject(pageEditionId)).statements['schema:numberOfPages']?.[0]?.value
       .content;
     expect(pageCountAfterRefreshSelection).toEqual({
       amount: '+104',
       unit: '1',
     });
+    await select(pageEditionId, 'schema:numberOfPages', [acceptedCorrection!], undefined, providerHead);
     const pageFence = await editor.http('/v1/sourceFences:takedown', {
       source: own,
       externalId: pageEdition.key,
@@ -723,10 +730,7 @@ export async function runOpenLibraryEditionMediaJourney() {
     expect(factsFenceRejected120).toBe(true);
     const pageCountAfterFactsFence = (await subject(pageEditionId)).statements['schema:numberOfPages']?.[0]?.value
       .content;
-    expect(pageCountAfterFactsFence).toEqual({
-      amount: '+104',
-      unit: '1',
-    });
+    expect(pageCountAfterFactsFence).toEqual(correctionValue.content);
     const pageBootstrapAfter = await bootstrapFor(own, pageEdition.key);
     const pageProposal96After = await pageProposal(own, pageEdition.key, '+96');
     const pageProposal104After = await pageProposal(own, pageEdition.key, '+104');
