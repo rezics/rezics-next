@@ -129,7 +129,7 @@ export type Report = {
   reason: string;
   evidence: string | null;
   createdAt: string;
-  outcome: 'actioned' | 'dismissed' | null;
+  outcome: 'actioned' | 'dismissed' | 'withdrawn' | null;
   resolvedAt: string | null;
 };
 type ReportRecord = Omit<Report, 'target'> & { target: { kind: string; id: string } };
@@ -460,7 +460,7 @@ function reportInspectionEnvelope(
       rawTarget.kind !== 'space' &&
       rawTarget.kind !== 'realm') ||
     typeof rawReport.reason !== 'string' ||
-    !['actioned', 'dismissed', null].includes(rawReport.outcome as string | null) ||
+    !['actioned', 'dismissed', 'withdrawn', null].includes(rawReport.outcome as string | null) ||
     typeof rawReport.createdAt !== 'string' ||
     typeof viewer.canDismiss !== 'boolean' ||
     typeof viewer.canTakeDown !== 'boolean' ||

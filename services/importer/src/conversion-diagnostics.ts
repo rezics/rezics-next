@@ -1,4 +1,6 @@
 import { Database, type SQLQueryBindings, type Statement } from 'bun:sqlite';
+import { createHash } from 'node:crypto';
+import { ConversionError, type SourceRecord } from '@rezics/conversion';
 import { BATCH_LIMIT } from '@rezics/definitions/bulk';
 import { sourceVocabularyLimits } from '@rezics/conversion/source-vocabulary';
 
@@ -19,7 +21,7 @@ export const CONVERSION_DIAGNOSTIC_LIMITS = Object.freeze({
   maxVectorBytes: PUBLIC_ENVELOPE_BYTES,
 });
 
-export const CONVERSION_DIAGNOSTIC_PHASES = ['staging', 'application'] as const;
+export const CONVERSION_DIAGNOSTIC_PHASES = ['staging', 'application', 'quarantine'] as const;
 export type ConversionDiagnosticPhase = (typeof CONVERSION_DIAGNOSTIC_PHASES)[number];
 
 export type SanitizedConversionDiagnostic = {
@@ -27,6 +29,46 @@ export type SanitizedConversionDiagnostic = {
   code: string;
   category?: string;
 };
+
+export type StagingQuarantine = Readonly<{
+  recordKey: string;
+  recordRevision: string;
+  converterRevision: string;
+  digest: string;
+  diagnostic: SanitizedConversionDiagnostic;
+}>;
+
+// An independent field error can be isolated only after admission establishes the source identity.
+const identityPointers = new Set([
+  '',
+  '/record',
+  '/id',
+  '/external_id',
+  '/key',
+  '/revision',
+  '/lastrevid',
+  '/type',
+  '/type/key',
+  '/vn/id',
+]);
+
+export function quarantineConversionField(
+  record: SourceRecord,
+  converterRevision: string,
+  error: unknown,
+): StagingQuarantine | null {
+  if (!(error instanceof ConversionError) || identityPointers.has(error.pointer)) return null;
+  const { source, key: recordKey } = record;
+  const recordRevision = record.revision ?? 'unversioned';
+  admitRecordKey(recordKey);
+  admitRevision(recordRevision, 256);
+  admitRevision(converterRevision, 128);
+  const [diagnostic] = sanitizeConversionDiagnostics([{ pointer: error.pointer, code: error.code }]);
+  const digest = createHash('sha256')
+    .update(JSON.stringify(['quarantine', source, recordKey, recordRevision, converterRevision, diagnostic]))
+    .digest('hex');
+  return { recordKey, recordRevision, converterRevision, digest, diagnostic: diagnostic! };
+}
 
 export type ConversionDiagnosticCoverage = 'recorded' | 'unavailable' | 'unsupported';
 
@@ -231,6 +273,11 @@ export function importInvocationShape(): string {
     '--api <https-origin> --account-key <key-path> --account <account-uuid>',
     '--client <client-id> --auth <https-origin>',
   ].join(' ');
+}
+
+export function quarantineReviewHint(run: { quarantineSource?: string; runId?: string }): string {
+  if (!run.quarantineSource || !run.runId) return '';
+  return `Review quarantined records with rezics-import diagnostics --source ${escapeDiagnosticText(run.quarantineSource)} --state <state-path> --generation ${run.runId} --phase quarantine\n`;
 }
 
 const LIVE_STATUS = new Set(['staging', 'ready', 'finalizing']);

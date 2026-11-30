@@ -2,8 +2,12 @@ import type { Kernel } from '@rezics/client';
 
 type ReporterHistoryRoute = Kernel['~Routes']['v1']['reports']['me']['get'];
 export type ReporterHistoryQuery = ReporterHistoryRoute['query'];
-export type ReporterHistoryPage = ReporterHistoryRoute['response'][200];
-export type ReporterHistoryEntry = ReporterHistoryPage['entries'][number];
+type NativeReporterHistoryPage = ReporterHistoryRoute['response'][200];
+type NativeReporterHistoryEntry = NativeReporterHistoryPage['entries'][number];
+export type ReporterHistoryEntry = Omit<NativeReporterHistoryEntry, 'outcome'> & {
+  outcome: NativeReporterHistoryEntry['outcome'] | 'withdrawn';
+};
+export type ReporterHistoryPage = Omit<NativeReporterHistoryPage, 'entries'> & { entries: ReporterHistoryEntry[] };
 type Action = ReporterHistoryEntry['actions']['open'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function invalid(): never {
@@ -88,7 +92,8 @@ function entry(value: unknown): ReporterHistoryEntry {
       : advice.target === null
         ? null
         : invalid();
-  if (row.outcome !== null && row.outcome !== 'actioned' && row.outcome !== 'dismissed') return invalid();
+  if (row.outcome !== null && row.outcome !== 'actioned' && row.outcome !== 'dismissed' && row.outcome !== 'withdrawn')
+    return invalid();
   const resolvedAt = row.resolvedAt === null ? null : timestamp(row.resolvedAt);
   if ((row.outcome === null) !== (resolvedAt === null)) return invalid();
   return {

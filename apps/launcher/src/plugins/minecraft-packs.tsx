@@ -9,6 +9,7 @@ import {
   type MinecraftSelection,
   type ModrinthPackPreview,
   type ModrinthPackRelease,
+  type ModrinthPackUpdatePreview,
 } from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -85,6 +86,60 @@ function PackContents({ pack }: { pack: ModrinthPackPreview }) {
         )}
       </details>
     </div>
+  );
+}
+
+const packNumbers = new Intl.NumberFormat();
+
+function PackUpdateContents({ update }: { update: ModrinthPackUpdatePreview }) {
+  const [showPaths, setShowPaths] = useState(false);
+  const groups: { label: string; files: { path: string; bytes: number; beforeBytes?: number }[] }[] = [
+    { label: 'Added', files: update.added },
+    { label: 'Changed', files: update.changed },
+    { label: 'Removed', files: update.removed },
+  ];
+  const changed = groups.some(({ files }) => files.length > 0);
+  return (
+    <section aria-label="Required file changes" className="grid min-w-0 gap-2 rounded-lg border p-3">
+      <h3 className="text-sm font-semibold">Required file changes</h3>
+      {update.installed ? (
+        <p className="wrap-anywhere text-sm">
+          Installed pack · {update.installed.name} {update.installed.versionId}
+        </p>
+      ) : (
+        <p className="text-sm">First pack for this instance</p>
+      )}
+      <MetaLine items={groups.map(({ label, files }) => `${label} ${files.length}`)} />
+      {changed ? (
+        <details onToggle={(event) => setShowPaths(event.currentTarget.open)}>
+          <summary className="cursor-pointer rounded-sm text-sm focus-visible:ring-2 focus-visible:ring-ring">
+            View changed paths
+          </summary>
+          {showPaths && (
+            <ul className="mt-2 grid max-h-56 gap-1 overflow-y-auto pr-1 text-sm" aria-label="Changed paths">
+              {groups.flatMap(({ label, files }) =>
+                files.map(({ path, bytes, beforeBytes }) => (
+                  <li key={path} className="flex min-w-0 flex-wrap items-center gap-2 wrap-anywhere">
+                    <Badge variant="outline">{label}</Badge>
+                    <span>{path}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {beforeBytes !== undefined && `${packNumbers.format(beforeBytes)} → `}
+                      {packNumbers.format(bytes)} bytes
+                    </span>
+                  </li>
+                )),
+              )}
+            </ul>
+          )}
+        </details>
+      ) : (
+        update.installed && <p className="text-sm">Required files match the installed pack.</p>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {packNumbers.format(update.downloadBytes)} bytes for added and changed required files. Missing unchanged files
+        can add to the download.
+      </p>
+    </section>
   );
 }
 
@@ -211,6 +266,9 @@ export function PackImport({
       <Heading>{instance ? 'Apply a Modrinth pack' : 'Import Modrinth pack'}</Heading>
       {browsing && <ModrinthPackBrowser api={api} disabled={action.pending} select={choose} />}
       {selected && <PackContents key={selected.token} pack={selected.preview} />}
+      {selected?.preview.update && !separateInstance && (
+        <PackUpdateContents key={selected.token} update={selected.preview.update} />
+      )}
       {selected && !separateInstance && (
         <p className="text-sm text-muted-foreground">
           Your custom settings stay in place. The pack applies defaults to new settings files and unchanged pack

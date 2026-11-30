@@ -5,7 +5,7 @@ import { readerSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -518,6 +518,20 @@ export function HostedBookVisitView({
     <div className="min-w-0">
       {downloadHref && visit.address.kind === 'chapter' && offlineBookHref(visit.address, locale) === downloadHref ? (
         <NativeBookDownload key={downloadHref} href={downloadHref} locale={locale} />
+      ) : null}
+      {visit.epubExportHref || visit.printHref ? (
+        <div className="mx-auto flex max-w-[52rem] flex-wrap gap-2 px-4 pt-4 sm:px-8">
+          {visit.epubExportHref ? (
+            <a className={buttonVariants({ variant: 'outline' })} href={visit.epubExportHref} download>
+              {m.book_reader_epub_export({}, options)}
+            </a>
+          ) : null}
+          {visit.printHref ? (
+            <a className={buttonVariants({ variant: 'outline' })} href={visit.printHref}>
+              {m.book_reader_print_view({}, options)}
+            </a>
+          ) : null}
+        </div>
       ) : null}
       {catalogueReturnLink ? (
         <nav

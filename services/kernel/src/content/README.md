@@ -1265,6 +1265,14 @@ retain their independently authorized moderator DTO with required partition and 
 otherwise private report reads return 404. The report GET advertises `account:read` and describes the moderator
 alternative.
 
+The current account can withdraw its own pending report with `POST /v1/reports/{id}:withdraw` and an idempotency
+key. The command requires native `account:update` on that account and locks the one exact report owned by it
+before checking for a replay. Withdrawal, moderator dismissal and action projection update the same report
+outcome from null. The first terminal write wins. Withdrawal commits the `withdrawn` outcome, timestamp,
+command receipt and `com.rezics.content.report.withdrawn.v1` audit event together. The submission and evidence
+remain available under the existing retention and erasure rules. Exact receipt reads and My reports show the
+current outcome. The report leaves pending queues and self-withdrawal emits no moderator decision notice.
+
 When the effect runs, reply precedence excludes the reply recipient before preferences. Each optional candidate
 passes the current Access post read, including the thread, ancestors, independently anchored board and Realm.
 Every source and Access checkout is released before recipient finalization. Mention source selection reads the
@@ -1290,20 +1298,23 @@ Delivery decisions share the existing 180-day retention and recipient-erasure pa
 1000 total records per page). Events older than that horizon cannot reopen an expired decision. Notice cleanup
 remains separate from account lifecycle authority; a late redrive cannot recreate erased recipient state.
 
-`GET /v1/accounts/{accountId}/notifications?limit=&cursor=&selection=` lists the authenticated account's inbox;
+`GET /v1/accounts/{accountId}/notifications?limit=&cursor=&selection=&kind=` lists the authenticated account's inbox;
 `GET /v1/accounts/{accountId}/notifications/count` returns its bounded current-visible unread summary,
 `POST /v1/accounts/{accountId}/notifications:markSeen` advances its seen marker with `{ through: <notice id> }` and an
 `Idempotency-Key`. `POST /v1/accounts/{accountId}/notifications/{noticeId}:markSeen` acknowledges exactly one
 owned item; it never advances the bulk marker. The inbox is private to its account. Naming another account returns 404
 for list, count and either seen action. The GET list returns newest first, using an immutable notice ordering to break
 time ties. `limit` is 1–50, default 20. `selection` is `all` or `unread`, default `all`. Unread seeks the recipient home
-index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget; it does not
-walk already-read pages in the consumer. Its opaque shared list cursor (`src/tokens/list-cursor.ts`) binds the account,
-selection, limit, current client and authentication epoch. It contains the last raw candidate examined, so retrying an unavailable
-source repeats the same page. Changing selection starts without a cursor. An account replacement cannot reuse its old cursor.
-The page returns the current viewer, the applied selection and owner-admitted page actions. Bulk `markSeen.through` is a
-displayed notice identity on this page, never a guessed timestamp; unread continuation omits that action so later unseen
-notices cannot be marked from the loaded array.
+index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget. Optional
+`kind=mention` seeks the recipient's ordered Mention index before applying the candidate cap. Both selections still
+apply current disclosure to every result. The opaque list cursor (`src/tokens/list-cursor.ts`) binds the account,
+selection, requested kind when present, limit, current client and authentication epoch. It contains the last raw
+candidate examined, so retrying an unavailable source repeats the same page. Changing either filter starts without
+a cursor. An account replacement cannot reuse its old cursor.
+
+The page returns the current viewer, applied selection, applied kind when requested and owner-admitted actions.
+Bulk `markSeen.through` is a displayed notice identity. An unread continuation omits this global action. Any Mention
+page offers only individual acknowledgement because a global through mark could include other kinds.
 
 Each item contains its installed kind, a current actor projection, current board/thread labels where disclosed, an
 exact target action, a one-item seen action and `unread`. Current actor names come from bounded Accounts identity observations on this

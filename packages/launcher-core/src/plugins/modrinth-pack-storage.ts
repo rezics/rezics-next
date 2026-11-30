@@ -168,7 +168,39 @@ export class PackStorage {
   }
 
   async read(): Promise<PackLedger | undefined> {
-    const raw = await readMetadata(this.ledger);
+    return this.readLedger(this.ledger);
+  }
+
+  async readPrevious(transaction: string) {
+    const previous = await this.readLedger(join(await this.rollbackRoot(transaction), 'ledger.json'));
+    if (previous?.transaction === transaction) throw new Error('The previous Modrinth pack record is invalid.');
+    return previous;
+  }
+
+  async previousFile(transaction: string, path: string) {
+    return new GamePackPaths(join(await this.rollbackRoot(transaction), 'files')).file(path);
+  }
+
+  stagedPreviousFile(path: string) {
+    return join(this.original, '.rollback', 'files', ...packPath(path));
+  }
+
+  async stagePrevious(ledger: PackLedger) {
+    // The existing publication journal moves the originals and the prior release together.
+    await writeJson(join(this.original, '.rollback', 'ledger.json'), ledger);
+  }
+
+  private async rollbackRoot(transaction: string) {
+    await directory(this.content);
+    const generation = join(this.content, transaction);
+    await directory(generation);
+    const root = join(generation, '.rollback');
+    await directory(root);
+    return root;
+  }
+
+  private async readLedger(path: string): Promise<PackLedger | undefined> {
+    const raw = await readMetadata(path);
     if (raw === undefined) return;
     const data = v.parse(ledgerSchema, raw);
     const manifest = parsePackManifest(data.manifest);
@@ -324,13 +356,12 @@ export class PackStorage {
     const published = target && next && (await sameFile(target, incoming)) ? target : undefined;
     const restore = original && (await this.game.file(path, true));
     if (original && restore) {
-      if (!published) {
-        if (await sameFile(restore, backup)) return;
-        if (await matchesPackFile(restore, original)) return;
-        if (await fileInfo(restore)) throw new Error(`A different file occupies the Modrinth recovery path (${path}).`);
-      }
+      if (!published && (await matchesPackFile(restore, original))) return;
       if (!(await matchesPackFile(backup, original))) {
         throw new Error(`A Modrinth recovery file is damaged (${path}).`);
+      }
+      if (!published && (await fileInfo(restore))) {
+        throw new Error(`A different file occupies the Modrinth recovery path (${path}).`);
       }
     } else if (previous && published) {
       throw new Error(`A Modrinth recovery file is missing (${path}).`);
@@ -342,7 +373,10 @@ export class PackStorage {
       }
       await rm(published);
     }
-    if (restore) await link(backup, restore);
+    if (restore) {
+      const destination = await this.game.file(path, true, true);
+      await link(backup, destination);
+    }
   }
 }
 

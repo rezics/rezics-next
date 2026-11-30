@@ -34,6 +34,11 @@ import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
 import { offlineBookOfferPath, offlineBookOfferResponse } from './books/reader/offline-offer.server';
+import { hostedEpubPath, type HostedEpubBinding } from './books/reader/epub-offer';
+import { hostedBookEpubResponse } from './books/reader/epub.server';
+import { chapterPrintPath, type ChapterPrintBinding } from './books/reader/chapter-print-offer';
+import { chapterPrintResponse } from './books/reader/chapter-print.server';
+import { boardAtomId, boardAtomResponse } from './threads/board-atom.server.ts';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
 import { orderStatusResponse } from './checkout/order.server.ts';
 import { startCheckout } from './checkout/start.ts';
@@ -56,6 +61,7 @@ import { createHostedCatalogueApi } from './books/reader/native-api';
 import { createNonce, requestNonce } from './security/nonce.ts';
 import { adaptUnavailableDocument } from './shell/dependency-recovery/document';
 import {
+  baseLocale,
   defineCustomServerStrategy,
   extractLocaleFromRequestAsync,
   extractLocaleFromRequestWithStrategies,
@@ -413,7 +419,29 @@ async function fetchRequest(request: Request): Promise<Response> {
   const publicEnv = env as Partial<SitemapEnv> & { PUBLIC_ORIGIN?: string };
   const crawlerFile = await sitemapResponse(request, publicEnv);
   if (crawlerFile) return crawlerFile;
+  const atomBoard = boardAtomId(url.pathname);
+  if (atomBoard !== undefined) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `board-atom:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return (
+      refused ??
+      boardAtomResponse(request, atomBoard, publicEnv.PUBLIC_ORIGIN, baseLocale, () =>
+        configuredKernelOrigin() ? kernelClient(baseLocale) : undefined,
+      )
+    );
+  }
   const sessionEnv = env as Partial<SessionEnv>;
+  if (url.pathname === hostedEpubPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `book-epub:${readLimitKey(request)}`,
+    );
+    return refused ?? hostedBookEpubResponse(request, env as Partial<SessionEnv> & HostedEpubBinding);
+  }
   if (url.pathname === offlineBookOfferPath) {
     const refused = await limitRead(
       request,
@@ -427,6 +455,14 @@ async function fetchRequest(request: Request): Promise<Response> {
       (locale, signal) =>
         configuredKernelOrigin() ? createHostedCatalogueApi(kernelClient(locale), null, signal) : undefined,
     );
+  }
+  if (url.pathname === chapterPrintPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `book-chapter-print:${readLimitKey(request)}`,
+    );
+    return refused ?? chapterPrintResponse(request, env as Partial<SessionEnv> & ChapterPrintBinding);
   }
   if (url.pathname === nativeHandoffCompletePath) {
     const refused = await limitRead(

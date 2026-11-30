@@ -5,6 +5,7 @@ import {
   createElement,
   useContext,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -103,6 +104,7 @@ type DocumentRenderValue = {
   labels: DocumentBodyLabels;
   revealed: ReadonlySet<number>;
   footnoteTargets: ReadonlyMap<string, string>;
+  followFootnote?: (reference: HTMLAnchorElement, label: string) => void;
   reveal: (index: number) => void;
   spoilerIndex: (node: object) => number;
 };
@@ -153,13 +155,37 @@ function SpoilerMark({ children, node }: { children?: ReactNode; node: object })
 }
 
 /** Local references navigate to one shared disclosure per supplied definition. */
-function FootnoteReference({ node }: { node: { attrs?: Record<string, unknown> } }) {
+function FootnoteReference({
+  node,
+  referenceId,
+}: {
+  node: { attrs?: Record<string, unknown> };
+  referenceId: string | undefined;
+}) {
   const render = useContext(DocumentRenderContext);
   const label = String(node.attrs?.label ?? '');
   const target = render?.footnoteTargets.get(label);
   if (!render || !target) return <>[{label}]</>;
   return (
-    <a href={`#${target}`} aria-label={`${render.labels.goToFootnote ?? 'Go to footnote'} ${label}`}>
+    <a
+      id={render.followFootnote ? referenceId : undefined}
+      href={`#${target}`}
+      aria-label={`${render.labels.goToFootnote ?? 'Go to footnote'} ${label}`}
+      onClick={(event) => {
+        if (
+          !render.followFootnote ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.shiftKey
+        )
+          return;
+        event.preventDefault();
+        render.followFootnote(event.currentTarget, label);
+      }}
+    >
       <sup>{label}</sup>
     </a>
   );
@@ -178,6 +204,12 @@ export type DocumentLinkAttributes = {
   ref?: Ref<HTMLAnchorElement>;
 };
 
+type FootnoteNavigation = {
+  follow: (reference: HTMLAnchorElement, summary: HTMLElement) => boolean;
+  returnToReference: (summary: HTMLElement) => void;
+  returnLabel: string;
+};
+
 export type DocumentBodyProps = {
   document: DocumentSnapshot;
   className?: string;
@@ -194,6 +226,8 @@ export type DocumentBodyProps = {
   onDisclosureChange?: (revealed: ReadonlySet<number>) => void;
   /** Reader-owned key for retiring disclosure state when an equal snapshot changes source or revision. */
   visitKey?: string;
+  /** Optional local movement within one currently admitted reading. */
+  footnoteNavigation?: FootnoteNavigation;
   /** A reader without current native derivative summaries must render explicit unavailability, never guess a URL. */
   renderImage?: DocumentImageRenderer;
   renderMedia?: DocumentMediaRenderer;
@@ -215,6 +249,7 @@ export function DocumentBody({
   mentions,
   locale = 'en',
   visitKey,
+  footnoteNavigation,
   renderImage,
   renderMedia,
   renderCodeBlock,
@@ -237,7 +272,17 @@ export function DocumentBody({
   );
   const [visit, setVisit] = useState(() => ({ semanticSnapshot, visitKey, id: 0 }));
   const [, setFootnoteRevision] = useState(false);
+  const [footnoteReturn, setFootnoteReturn] = useState<{ visitId: number; label: string } | null>(null);
+  const pendingFootnoteReturn = useRef<{ visitId: number; target: string; ownerDocument: Document } | null>(null);
   const concealment = useRef({ id: 0, revealed: new Set<number>(), revealedFootnotes: new Set<string>() });
+  useLayoutEffect(() => {
+    const pending = pendingFootnoteReturn.current;
+    if (!pending || footnoteReturn) return;
+    pendingFootnoteReturn.current = null;
+    if (pending.visitId !== visit.id || pending.visitId !== concealment.current.id) return;
+    const summary = pending.ownerDocument.getElementById(pending.target);
+    if (summary) footnoteNavigation?.returnToReference(summary);
+  }, [footnoteNavigation, footnoteReturn, visit.id]);
   if (visit.semanticSnapshot !== semanticSnapshot || visit.visitKey !== visitKey) {
     // Restart this render before its children commit so replacement text cannot paint revealed.
     const id = visit.id + 1;
@@ -263,6 +308,18 @@ export function DocumentBody({
     else concealment.current.revealedFootnotes.delete(label);
     setFootnoteRevision((revision) => !revision);
   };
+  const followFootnote = (reference: HTMLAnchorElement, label: string) => {
+    const target = footnoteTargets.get(label);
+    const summary = target && reference.ownerDocument.getElementById(target);
+    if (
+      concealment.current.id === visitId &&
+      summary &&
+      reference.closest('[data-slot="document-body"]')?.contains(summary) &&
+      footnoteNavigation?.follow(reference, summary)
+    ) {
+      setFootnoteReturn({ visitId, label });
+    }
+  };
   let spoilerIndex = 0;
   const spoilerPositions = new WeakMap<object, number>();
   const resolved = { ...documentBodyLabels, ...labels };
@@ -270,6 +327,7 @@ export function DocumentBody({
     labels: resolved,
     revealed: concealment.current.revealed,
     footnoteTargets,
+    ...(footnoteNavigation ? { followFootnote } : {}),
     reveal,
     spoilerIndex: (node) => {
       const known = spoilerPositions.get(node);
@@ -328,7 +386,17 @@ export function DocumentBody({
             <>@</>
           );
         },
-        footnoteReference: ({ node }: any) => <FootnoteReference node={node} />,
+        footnoteReference: ({ node, parent }) => {
+          // An immutable block and inline position identify a reference even when rendering replaces its anchor.
+          let referenceId: string | undefined;
+          const blockId = parent?.attrs.id;
+          if (footnoteNavigation && typeof blockId === 'string' && blockId) {
+            parent?.forEach((child, _offset, index) => {
+              if (child === node) referenceId = `${readerId}-footnote-reference-${blockId}-${index}`;
+            });
+          }
+          return <FootnoteReference node={node} referenceId={referenceId} />;
+        },
         horizontalRule: ({ node }: any) => <hr {...authoredBlockAttributes(node)} />,
         image: ({ node }: any) => {
           const image = documentImageOccurrence(node);
@@ -481,6 +549,23 @@ export function DocumentBody({
                         </div>
                       ) : null}
                     </details>
+                    {footnoteNavigation && footnoteReturn?.visitId === visitId && footnoteReturn.label === label ? (
+                      <button
+                        type="button"
+                        className="mt-2 min-h-8 text-sm font-medium underline underline-offset-4"
+                        onClick={(event) => {
+                          if (concealment.current.id !== visitId) return;
+                          pendingFootnoteReturn.current = {
+                            visitId,
+                            target,
+                            ownerDocument: event.currentTarget.ownerDocument,
+                          };
+                          setFootnoteReturn(null);
+                        }}
+                      >
+                        {footnoteNavigation.returnLabel}
+                      </button>
+                    ) : null}
                   </li>
                 );
               })}

@@ -140,9 +140,11 @@ export function ReportReviewCard({
       ? m.moderation_actioned()
       : report.outcome === 'dismissed' || confirmed?.action === 'dismiss'
         ? m.moderation_dismissed()
-        : confirmed
-          ? m.moderation_queue_takedown_confirmed()
-          : m.moderation_queue_open();
+        : report.outcome === 'withdrawn'
+          ? m.reporter_status_withdrawn()
+          : confirmed
+            ? m.moderation_queue_takedown_confirmed()
+            : m.moderation_queue_open();
 
   async function act(action: 'dismiss' | 'take-down', source: HTMLButtonElement | null) {
     if (

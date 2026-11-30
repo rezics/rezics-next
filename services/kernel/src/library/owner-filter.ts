@@ -208,7 +208,9 @@ export function leafProvider(accountId: string, filter: FilterDocument, deadline
       const key = { route, account_id: accountId, subject_id: locator.subjectId };
       switch (locator.kind) {
         case 'entry':
-          return (await nativePoint(work, entryPresence, key, 128, () => entryPresence.run(client, key))) !== null;
+          return (
+            (await nativePoint(work, entryPresence, key, 128, () => entryPresence.run(client, key), 0, 2)) !== null
+          );
         case 'label': {
           nativeId(locator.labelId);
           const input = { ...key, label_id: locator.labelId };

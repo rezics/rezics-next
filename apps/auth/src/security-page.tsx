@@ -18,6 +18,7 @@ import { failureMessage } from './api';
 import { ErrorAlert } from './alert';
 import { SecurityInventory, type InventorySource } from './security-inventory-view';
 import { ConnectedApplicationHistory } from './connected-application-review-view';
+import { loadSecurityPage, parseSecurityPage } from './security-inventory';
 import type {
   SecurityPageEnvelope,
   SecurityAdvice,
@@ -27,12 +28,18 @@ import type {
 import { privateAuthRead } from './private-auth-read';
 import { waitForSecurityAction } from './security-target-operation';
 import {
+  performOtherSessionsAction,
+  type OtherSessionsResult,
+  type OtherSessionsTarget,
+} from './security-other-sessions';
+import {
   retainSecurityTargetReturn,
   securityTargetReturnFromAttempt,
   type SecurityTargetReturnOutcome,
 } from './security-target-return';
 import { SecurityTargetReturnView } from './security-target-return-view';
 import {
+  SecurityActionReview,
   SecurityTargetReview,
   SecurityTargetRecovery,
   securityTargetRow,
@@ -74,12 +81,22 @@ import { PasswordChangeReturnController, type PasswordChangeReturnHistory } from
 import { PasswordChangeReturnView } from './password-change-return-view';
 
 type LoadState = 'loading' | 'ready' | 'signed-out' | 'failure';
+type OtherSessionsOperation = {
+  kind: 'other-sessions';
+  target: OtherSessionsTarget;
+  generation: number;
+} & (
+  | { phase: 'review'; advice: number }
+  | { phase: 'dispatch' }
+  | { phase: 'readback'; outcome: 'acknowledged' | 'unknown'; reading: boolean; unavailable: boolean }
+);
 type SecurityOperation =
   | { kind: 'password-review'; binding: PasswordReviewBinding }
   | PasswordChangeOperation
   | { kind: 'passkey-add'; attemptId?: number }
   | { kind: 'consent' }
   | { kind: 'passkey-rename' }
+  | OtherSessionsOperation
   | {
       kind: 'registration-review';
       accountId: string;
@@ -111,6 +128,8 @@ type DepartureBlocker =
   | { status: 'blocked'; proceed: () => void; reset: () => void };
 type SecurityPageSource = Omit<SecuritySource, 'load'> & {
   load?: (withPasskeys: boolean, signal?: AbortSignal) => Promise<SecurityLoadResult>;
+  revokeOthers?: (target: OtherSessionsTarget, signal: AbortSignal) => Promise<OtherSessionsResult>;
+  readOtherSessions?: typeof loadSecurityPage;
 };
 type SecurityPageProps = {
   initial?: SecurityLoadResult;
@@ -220,6 +239,8 @@ function SecurityPageView({
     operation?.kind === 'target' && operation.target.kind === 'passkey' ? operation.target.id : '';
   const targetReview = operation?.kind === 'review' ? operation : null;
   const recovery = operation?.kind === 'recovery' ? operation : null;
+  const otherSessions = operation?.kind === 'other-sessions' ? operation : null;
+  const otherSessionsRequireStepUp = page?.actions.revoke_other_sessions === 'step-up-required';
   const registrationRecovery = operation?.kind === 'registration-review' ? operation : null;
   const reading = recovery?.reading ?? false;
   const operationBlocked = operation !== null;
@@ -434,8 +455,8 @@ function SecurityPageView({
           ?.focus();
     } else if (recovery || registrationRecovery || (enrollment && enrollment.phase !== 'changed-account'))
       recoveryStatus.current?.focus();
-    else if (sessionNotice) sessionStatus.current?.focus();
-  }, [operation, recovery, registrationRecovery, sessionNotice, enrollment]);
+    else if (otherSessions?.phase === 'readback' || sessionNotice) sessionStatus.current?.focus();
+  }, [operation, recovery, registrationRecovery, sessionNotice, enrollment, otherSessions]);
 
   useLayoutEffect(() => {
     if (loadState === 'signed-out' && signedOutNotice) signedOutStatus.current?.focus();
@@ -566,13 +587,21 @@ function SecurityPageView({
     notice = '',
     returnedOutcome?: SecurityTargetReturnOutcome,
   ) {
-    const outcome = returnedOutcome ?? securityTargetReturnFromAttempt(activeOperation.current);
+    const held = activeOperation.current;
+    const otherOutcome =
+      held?.kind === 'other-sessions'
+        ? held.phase === 'readback'
+          ? held.outcome
+          : held.phase === 'dispatch'
+            ? 'unknown'
+            : null
+        : null;
+    const outcome = returnedOutcome ?? otherOutcome ?? securityTargetReturnFromAttempt(held);
     if (outcome) rememberTargetReturn(outcome);
     captureRetiredPasswordOperation();
     departureFocus.current = null;
     focusAfterStay.current = false;
     if (departure) departure.current.protected = false;
-    const held = activeOperation.current;
     if (held?.kind === 'consent' && consentHistoryValue.current === 'dispatched')
       recordConsentHistory(consentHistoryAttempt.current, 'unknown');
     if (consentHistoryValue.current !== 'none') focusConsentHistory.current = true;
@@ -662,16 +691,21 @@ function SecurityPageView({
     }
   }
 
-  function finishAction(target: SecurityTarget, result: SecurityActionResult, current: boolean) {
-    if (result.kind === 'signed-out' || result.kind === 'denied' || result.kind === 'step-up') {
+  function finishAuthorityRefusal(kind: SecurityActionResult['kind']): boolean {
+    if (kind === 'signed-out' || kind === 'denied' || kind === 'step-up') {
       clearPrivateData(
-        result.kind === 'denied' ? 'failure' : 'signed-out',
+        kind === 'denied' ? 'failure' : 'signed-out',
         m.auth_security_action_unverified(),
-        result.kind === 'signed-out' ? 'unknown' : 'refused',
+        kind === 'signed-out' ? 'unknown' : 'refused',
       );
-      if (result.kind === 'step-up') window.location.assign(STEP_UP_URL);
-      return;
+      if (kind === 'step-up') window.location.assign(STEP_UP_URL);
+      return true;
     }
+    return false;
+  }
+
+  function finishAction(target: SecurityTarget, result: SecurityActionResult, current: boolean) {
+    if (finishAuthorityRefusal(result.kind)) return;
     if (result.kind === 'accepted' || result.kind === 'unknown') {
       const outcome = result.kind === 'accepted' ? 'acknowledged' : 'unknown';
       // Native passkey removal revokes all sessions. An acknowledgement is not a later inventory read.
@@ -785,6 +819,139 @@ function SecurityPageView({
     )
       return;
     finishAction(target, result, current);
+  }
+
+  function reviewOtherSessions() {
+    if (
+      activeOperation.current ||
+      renderGeneration !== authorityGeneration.current ||
+      renderAdviceGeneration !== adviceGeneration.current ||
+      !page ||
+      page.viewer.account_id !== activeAccount.current ||
+      page.sessions.kind !== 'ready' ||
+      page.sessions.truncated ||
+      !sessions.some((session) => !session.current) ||
+      !canAct(page.actions.revoke_other_sessions)
+    )
+      return;
+    targetOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    updateOperation({
+      kind: 'other-sessions',
+      phase: 'review',
+      target: { accountId: page.viewer.account_id, sessionId: page.viewer.session_id },
+      generation: authorityGeneration.current,
+      advice: adviceGeneration.current,
+    });
+  }
+
+  function cancelOtherSessions(expected: OtherSessionsOperation) {
+    if (activeOperation.current !== expected) return;
+    returnTargetFocus.current = 'session';
+    updateOperation(null);
+  }
+
+  function sameOtherSessionsAuthority(attempt: OtherSessionsOperation) {
+    return (
+      activeOperation.current === attempt &&
+      authorityGeneration.current === attempt.generation &&
+      activeAccount.current === attempt.target.accountId
+    );
+  }
+
+  async function checkOtherSessions() {
+    const held = activeOperation.current;
+    if (held?.kind !== 'other-sessions' || held.phase !== 'readback' || held.reading) return;
+    const attempt: OtherSessionsOperation = { ...held, reading: true, unavailable: false };
+    updateOperation(attempt);
+    const caller = lifetime.current.signal;
+    const result = await (
+      securitySource?.readOtherSessions
+        ? privateAuthRead(securitySource.readOtherSessions, caller)
+        : loadSecurityPage(caller)
+    ).catch(() => ({ kind: 'unavailable' as const }));
+    if (!sameOtherSessionsAuthority(attempt)) return;
+    const current = result.kind === 'ready' ? parseSecurityPage(result.page) : null;
+    if (
+      result.kind === 'signed-out' ||
+      result.kind === 'denied' ||
+      (current &&
+        (current.viewer.account_id !== held.target.accountId || current.viewer.session_id !== held.target.sessionId))
+    ) {
+      clearPrivateData(
+        result.kind === 'signed-out' ? 'signed-out' : 'failure',
+        m.auth_security_action_unverified(),
+        held.outcome,
+      );
+      return;
+    }
+    if (!current || current.sessions.kind !== 'ready') {
+      updateOperation({ ...held, reading: false, unavailable: true });
+      return;
+    }
+    adviceGeneration.current++;
+    setPage(current);
+    setSessions(current.sessions.rows);
+    if (current.passkeys.kind === 'ready') {
+      setPasskeys(current.passkeys.rows);
+      setPasskeysLoad({ kind: 'ready', passkeys: current.passkeys.rows });
+    } else {
+      setPasskeys([]);
+      setPasskeysLoad({ kind: 'failure', message: m.auth_security_passkeys_failed() });
+    }
+    if (held.outcome === 'unknown')
+      setSessionNotice(
+        !current.sessions.truncated && current.sessions.rows.every((session) => session.current)
+          ? m.auth_security_other_sessions_only_current()
+          : m.auth_security_other_sessions_checked(),
+      );
+    targetOrigin.current = null;
+    updateOperation(null);
+  }
+
+  async function confirmOtherSessions(expected: Extract<OtherSessionsOperation, { phase: 'review' }>) {
+    if (
+      !sameOtherSessionsAuthority(expected) ||
+      expected.advice !== adviceGeneration.current ||
+      page?.viewer.session_id !== expected.target.sessionId
+    )
+      return;
+    const advice = page.actions.revoke_other_sessions;
+    if (!canAct(advice)) {
+      cancelOtherSessions(expected);
+      return;
+    }
+    if (advice === 'step-up-required') {
+      clearPrivateData('signed-out');
+      window.location.assign(STEP_UP_URL);
+      return;
+    }
+    const attempt: OtherSessionsOperation = { ...expected, phase: 'dispatch' };
+    targetReturnDismissed.current = false;
+    updateOperation(attempt);
+    setSessionNotice('');
+    setSessionError('');
+    const result = await performOtherSessionsAction(
+      attempt.target,
+      lifetime.current.signal,
+      securitySource?.revokeOthers,
+    );
+    if (!sameOtherSessionsAuthority(attempt)) return;
+    if (finishAuthorityRefusal(result.kind)) return;
+    if (result.kind === 'failure') {
+      cancelOtherSessions(attempt);
+      setSessionError(m.auth_security_sessions_failed());
+      return;
+    }
+    const outcome = result.kind === 'accepted' ? 'acknowledged' : 'unknown';
+    updateOperation({ ...attempt, phase: 'readback', outcome, reading: false, unavailable: false });
+    if (result.kind === 'accepted') {
+      setSessionNotice(
+        result.revokedCount === 0
+          ? m.auth_security_other_sessions_none()
+          : m.auth_security_other_sessions_complete({ count: result.revokedCount }),
+      );
+      void checkOtherSessions();
+    }
   }
 
   function requestPasswordReview(): PasswordReviewBinding | null {
@@ -1254,7 +1421,12 @@ function SecurityPageView({
         ) : null}
         <div
           className="auth-security-page"
-          aria-busy={loadState === 'loading' || (operationBlocked && operation?.kind !== 'review')}
+          aria-busy={
+            loadState === 'loading' ||
+            (otherSessions
+              ? otherSessions.phase === 'dispatch' || (otherSessions.phase === 'readback' && otherSessions.reading)
+              : operationBlocked && operation?.kind !== 'review')
+          }
         >
           {passwordReturnView}
           {renameUnknown ? <p role="status">{m.auth_security_passkey_rename_history()}</p> : null}
@@ -1464,6 +1636,49 @@ function SecurityPageView({
                   </div>
                 ) : null}
                 {sessionError ? <ErrorAlert>{sessionError}</ErrorAlert> : null}
+                {otherSessions?.phase === 'review' ? (
+                  <SecurityActionReview
+                    title={
+                      otherSessionsRequireStepUp ? m.auth_step_up_heading() : m.auth_security_other_sessions_review()
+                    }
+                    consequence={
+                      <p>
+                        {otherSessionsRequireStepUp
+                          ? m.auth_security_other_sessions_step_up_consequence()
+                          : m.auth_security_other_sessions_consequence()}
+                      </p>
+                    }
+                    confirmLabel={
+                      otherSessionsRequireStepUp
+                        ? m.auth_security_other_sessions_step_up_action()
+                        : m.auth_security_other_sessions_confirm()
+                    }
+                    confirm={() => void confirmOtherSessions(otherSessions)}
+                    cancel={() => cancelOtherSessions(otherSessions)}
+                  />
+                ) : null}
+                {otherSessions?.phase === 'dispatch' ? <p role="status">{m.auth_inventory_loading()}</p> : null}
+                {otherSessions?.phase === 'readback' ? (
+                  <div className="auth-login-form rounded-lg bg-card p-4 text-card-foreground ring-1 ring-foreground/10">
+                    <div role="status" tabIndex={-1} ref={sessionNotice ? undefined : sessionStatus}>
+                      {otherSessions.reading
+                        ? m.auth_security_target_checking()
+                        : otherSessions.unavailable
+                          ? otherSessions.outcome === 'unknown'
+                            ? m.auth_security_readback_unavailable()
+                            : m.auth_security_sessions_failed()
+                          : m.auth_security_session_unknown()}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={otherSessions.reading}
+                      onClick={() => void checkOtherSessions()}
+                    >
+                      {m.auth_security_check_current()}
+                    </Button>
+                  </div>
+                ) : null}
                 {page?.sessions.kind === 'unavailable' || !page ? (
                   <ErrorAlert>{m.auth_security_sessions_failed()}</ErrorAlert>
                 ) : null}
@@ -1478,6 +1693,24 @@ function SecurityPageView({
                 >
                   {m.auth_inventory_reload()}
                 </Button>
+                {page?.sessions.kind === 'ready' && orderedSessions.some((session) => !session.current) ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-describedby={
+                        page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
+                      }
+                      disabled={
+                        operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
+                      }
+                      onClick={reviewOtherSessions}
+                    >
+                      {m.auth_security_other_sessions_action()}
+                    </Button>
+                    <AdviceHint id="other-sessions-advice" advice={page.actions.revoke_other_sessions} />
+                  </>
+                ) : null}
                 {page?.sessions.kind === 'ready' && !orderedSessions.length ? (
                   <p>{m.auth_security_sessions_empty()}</p>
                 ) : null}
