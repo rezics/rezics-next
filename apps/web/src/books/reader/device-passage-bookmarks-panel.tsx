@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { quotationLengthLimit, quotationSha256, type QuotationMatch } from '../../knowledge/quotation-location';
+import { quotationLengthLimit, type QuotationMatch } from '../../knowledge/quotation-location';
 import { matchesCheckpointChapter, type ReaderPassagePosition } from './checkpoint-position';
 import {
   devicePassageBookmarks,
@@ -59,10 +59,12 @@ export function DevicePassageBookmarks({
 
   const reveal = useCallback(
     async (address: DevicePassageAddress) => {
-      const opened = address.quotation
-        ? await position.revealQuotation(address.documentPosition.blockId, address.quotation, controls.current)
-        : position.reveal(address.documentPosition, controls.current, { focus: true });
-      if (isCurrent()) setFeedback(opened ? null : 'position');
+      const state = address.quotation
+        ? (await position.revealQuotation(address.documentPosition.blockId, address.quotation, controls.current)).state
+        : position.reveal(address.documentPosition, controls.current, { focus: true })
+          ? 'opened'
+          : 'unavailable';
+      if (isCurrent() && state !== 'retired') setFeedback(state === 'opened' ? null : 'position');
     },
     [isCurrent, position],
   );
@@ -76,7 +78,7 @@ export function DevicePassageBookmarks({
     return () => cancelAnimationFrame(frame);
   }, [isCurrent, reveal, takeReopen]);
 
-  async function access(edit?: DevicePassageChange | ((signal: AbortSignal) => Promise<DevicePassageChange | null>)) {
+  async function access(edit?: DevicePassageChange | (() => Promise<DevicePassageChange | null | undefined>)) {
     if (!isCurrent() || request.current) return;
     const controller = new AbortController();
     request.current = controller;
@@ -84,8 +86,8 @@ export function DevicePassageBookmarks({
     setFeedback(null);
     const current = () => !controller.signal.aborted && isCurrent() && request.current === controller;
     try {
-      const change = typeof edit === 'function' ? await edit(controller.signal) : edit;
-      if (!current()) return;
+      const change = typeof edit === 'function' ? await edit() : edit;
+      if (!current() || (typeof edit === 'function' && change === undefined)) return;
       if (change === null) {
         setFeedback('position');
         return;
@@ -139,13 +141,18 @@ export function DevicePassageBookmarks({
   function saveQuotation({ blockId, offset }: QuotationMatch) {
     const exact = quotation.trim();
     if (!name.trim() || !exact) return;
-    void access(async (signal) => {
-      const selector = { offset, length: exact.length, sha256: await quotationSha256(exact) };
-      if (signal.aborted || !(await position.revealQuotation(blockId, selector, controls.current))) return null;
+    void access(async () => {
+      const result = await position.revealQuotation(
+        blockId,
+        { offset, length: exact.length, text: exact },
+        controls.current,
+      );
+      if (result.state === 'retired') return undefined;
+      if (result.state !== 'opened') return null;
       return {
         kind: 'save',
         name,
-        address: { ...chapter, documentPosition: { blockId, offset: 0 }, quotation: selector },
+        address: { ...chapter, documentPosition: { blockId, offset: 0 }, quotation: result.selector },
       };
     });
   }

@@ -19,9 +19,12 @@ export type CheckpointPosition = {
   reveal: (position: DocumentPosition, controls: HTMLElement | null, options?: { focus: boolean }) => boolean;
 };
 
+type QuotationTarget = { offset: number; length: number } & ({ sha256: string } | { text: string });
+type QuotationReveal = { state: 'opened'; selector: QuotationSelector } | { state: 'retired' | 'unavailable' };
+
 export type ReaderPassagePosition = CheckpointPosition & {
   findQuotation: (exact: string) => ReturnType<typeof findQuotationMatches>;
-  revealQuotation: (blockId: string, selector: QuotationSelector, controls: HTMLElement | null) => Promise<boolean>;
+  revealQuotation: (blockId: string, target: QuotationTarget, controls: HTMLElement | null) => Promise<QuotationReveal>;
 };
 
 export function matchesCheckpointChapter(address: CheckpointAddress, page: BookPage): boolean {
@@ -151,6 +154,7 @@ export function createCheckpointPosition(
       });
       const cancel = () => {
         moved = true;
+        quotationIntent = null;
       };
       const pointer = (event: Event) => {
         const target = event.target;
@@ -166,6 +170,7 @@ export function createCheckpointPosition(
         if (changedViewport(viewport)) cancel();
       };
       const key = (event: KeyboardEvent) => {
+        quotationIntent = null;
         if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) cancel();
       };
       viewport.addEventListener('wheel', cancel, { passive: true });
@@ -175,6 +180,7 @@ export function createCheckpointPosition(
       viewport.addEventListener('scroll', scroll, true);
       return () => {
         connected = false;
+        quotationIntent = null;
         viewport.cancelAnimationFrame(arm);
         if (frame !== null) viewport.cancelAnimationFrame(frame);
         viewport.removeEventListener('wheel', cancel);
@@ -206,31 +212,35 @@ export function createCheckpointPosition(
         ? findQuotationMatches(body, exact, (element) => isVisibleChapterBlock(body, element))
         : { state: 'matches', matches: [] };
     },
-    async revealQuotation(blockId, selector, controls) {
+    async revealQuotation(blockId, target, controls) {
       const intent = {};
       quotationIntent = intent;
       const body = currentArticle();
-      if (!body) return false;
+      if (!body) return { state: 'retired' };
       const anchor = checkpointAnchor(body, blockId);
-      if (!visibleAnchor(body, anchor)) return false;
+      if (!visibleAnchor(body, anchor)) return { state: 'unavailable' };
       const visible = (element: HTMLElement) => isVisibleChapterBlock(body, element);
-      const candidate = locateQuotationRange(anchor, selector, visible);
-      if (!candidate) return false;
+      const candidate = locateQuotationRange(anchor, target, visible);
+      if (!candidate || ('text' in target && candidate.text !== target.text)) return { state: 'unavailable' };
+      const stillCurrent = () => quotationIntent === intent && currentArticle() === body;
+      let sha256: string;
       try {
-        if ((await quotationSha256(candidate.text)) !== selector.sha256) return false;
+        sha256 = await quotationSha256(candidate.text);
       } catch {
-        return false;
+        return { state: stillCurrent() ? 'unavailable' : 'retired' };
       }
-      if (quotationIntent !== intent || currentArticle() !== body || !visibleAnchor(body, anchor)) return false;
-      const confirmed = locateQuotationRange(anchor, selector, visible);
-      if (confirmed?.text !== candidate.text) return false;
+      if (!stillCurrent()) return { state: 'retired' };
+      if (('sha256' in target && sha256 !== target.sha256) || !visibleAnchor(body, anchor))
+        return { state: 'unavailable' };
+      const confirmed = locateQuotationRange(anchor, target, visible);
+      if (confirmed?.text !== candidate.text) return { state: 'unavailable' };
       const rect = confirmed.range.getClientRects()[0];
-      if (!rect || rect.width <= 0 || rect.height <= 0) return false;
+      if (!rect || rect.width <= 0 || rect.height <= 0) return { state: 'unavailable' };
       revealExplicit(anchor, rect.top, controls, true);
       const selection = anchor.ownerDocument.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(confirmed.range);
-      return true;
+      return { state: 'opened', selector: { offset: target.offset, length: target.length, sha256 } };
     },
     restore(checkpoint, controls) {
       if (attempted) return;

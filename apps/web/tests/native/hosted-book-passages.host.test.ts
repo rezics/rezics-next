@@ -78,6 +78,7 @@ nativeTest(
       const blockId = await passage.evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
       if (!blockId) throw new Error('The authored passage needs a stable reading block');
       await name.fill(label);
+      await passage.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await passage.evaluate((element) => {
         const frame = document.querySelector('[data-slot="reading-position"]')!;
         window.scrollBy({
@@ -85,6 +86,14 @@ nativeTest(
           behavior: 'instant',
         });
       });
+      expect(
+        await passage.evaluate((element) => {
+          const frame = document.querySelector('[data-slot="reading-position"]')!;
+          const edge = frame.getBoundingClientRect().bottom + 16;
+          const { top, bottom } = element.getBoundingClientRect();
+          return top <= edge && bottom > edge;
+        }),
+      ).toBe(true);
       expect(
         await save.evaluate((button) => {
           const box = button.getBoundingClientRect();

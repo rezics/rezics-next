@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { quotationSha256, type QuotationLocation } from '../src/knowledge/quotation-location';
 import { hostedBookAddressHref } from '../src/books/reader/address';
@@ -116,7 +116,10 @@ test('a repeated quotation reopens only the selected second block and exact text
     const { blockId, offset } = matches.matches[1]!;
     const stored = await storedQuotation({ blockId, offset });
     const second = fixture.article.querySelector<HTMLElement>('[data-block-id="second"]')!;
-    expect(await fixture.position.revealQuotation(blockId, stored.address.quotation!, null)).toBe(true);
+    expect(await fixture.position.revealQuotation(blockId, stored.address.quotation!, null)).toEqual({
+      state: 'opened',
+      selector: stored.address.quotation,
+    });
     const selected = window.getSelection();
     const range = selected?.getRangeAt(0);
     expect(range?.startContainer).toBe(second.firstChild);
@@ -143,11 +146,36 @@ test('a moved quotation cannot replace its retained block or offset', async () =
         { blockId: 'second', offset: 'Later. '.length + secondPrefix.length },
       ],
     });
-    expect(await fixture.position.revealQuotation('second', address.quotation!, null)).toBe(false);
+    expect((await fixture.position.revealQuotation('second', address.quotation!, null)).state).toBe('unavailable');
     second.remove();
-    expect(await fixture.position.revealQuotation('second', address.quotation!, null)).toBe(false);
+    expect((await fixture.position.revealQuotation('second', address.quotation!, null)).state).toBe('unavailable');
     expect(window.getSelection()?.toString()).toBe('');
   } finally {
+    await fixture.restore();
+  }
+});
+
+test('reader input retires the pending quotation verification without moving focus or selection', async () => {
+  const fixture = mountQuotedPassages();
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(quotation));
+  const { promise, resolve } = Promise.withResolvers<ArrayBuffer>();
+  const pendingDigest = spyOn(crypto.subtle, 'digest').mockImplementationOnce(() => promise);
+  try {
+    const another = document.body.appendChild(document.createElement('button'));
+    another.focus();
+    const opening = fixture.position.revealQuotation(
+      'second',
+      { offset: secondPrefix.length, length: quotation.length, text: quotation },
+      null,
+    );
+    expect(pendingDigest).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('wheel'));
+    resolve(digest);
+    expect(await opening).toEqual({ state: 'retired' });
+    expect(document.activeElement).toBe(another);
+    expect(window.getSelection()?.toString()).toBe('');
+  } finally {
+    pendingDigest.mockRestore();
     await fixture.restore();
   }
 });
