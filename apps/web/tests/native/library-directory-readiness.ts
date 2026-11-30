@@ -58,3 +58,31 @@ export async function prepareLibraryDirectory(stack: NativeWebStack, accountId: 
     await pool.end();
   }
 }
+
+/** Drive the installed Source worker until the exact filtered fixture is published. */
+export async function prepareEverythingSource(
+  stack: NativeWebStack,
+  accountId: string,
+  collectionId: string,
+  signal: AbortSignal,
+) {
+  const work = await createWorkClient(stack.databaseUrl);
+  const workflowName = 'library.canonicalSource';
+  const deadline = performance.now() + 90_000;
+  try {
+    while (performance.now() < deadline) {
+      signal.throwIfAborted();
+      const handle = await work.enqueue(
+        { workflowName, queueName: 'workflows', workflowID: `${workflowName}:native-web:${crypto.randomUUID()}` },
+        { accounts: [accountId], collectionId },
+      );
+      const result = await settledWithin(handle.getResult(), Math.max(0, deadline - performance.now()));
+      if (result === 'ready') return;
+      if (result !== 'more') throw new Error(`Everything fixture Source returned ${result ?? 'no result'}`);
+      await Bun.sleep(250);
+    }
+    throw new Error('Everything fixture Source did not settle before the setup deadline');
+  } finally {
+    await work.close();
+  }
+}
