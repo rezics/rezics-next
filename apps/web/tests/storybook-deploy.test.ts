@@ -826,6 +826,7 @@ test('deployment fails when the live domain serves a different commit', async ()
           : 'deployed';
       },
       fetchBuild: async () => ({ commit: 'b'.repeat(40) }),
+      waitForLiveBuildRetry: async () => {},
       isTreeClean: async () => [],
       print: () => {},
     }),

@@ -103,7 +103,8 @@ native product acceptance or visual review.
 
 The [Deploy Storybook workflow](../../.github/workflows/storybook-deploy.yml) publishes on pushes to `dev`. It checks
 out the triggering commit, runs publication on the GitHub runner and verifies the live commit and both public
-catalogue indexes. Runs publish one at a time. If several pushes arrive, a newer pending run can replace an older
+catalogue indexes. Publication retries the live revision read while the new Worker version propagates. Runs publish
+one at a time. If several pushes arrive, a newer pending run can replace an older
 one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
 
 GitHub Actions caches Bun downloads by lockfile and the static Storybook artifact by its build identity and toolchain.
