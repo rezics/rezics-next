@@ -64,7 +64,21 @@ afterAll(async () => {
     console.info('Hosted currentness second pool before end', { totalCount, idleCount, waitingCount });
     await closePhase('secondPool.end()', () => secondPool.end());
   }
-  if (f) await closePhase('hostedChaptersFixture.close()', () => f.close());
+  if (f)
+    await closePhase('hostedChaptersFixture.close()', () =>
+      f.close((phase, state) => {
+        console.info(`Hosted fixture teardown: ${state} ${phase}`);
+        if (phase === 'app pool end' && state === 'starting') {
+          const snapshot = () => {
+            const { totalCount, idleCount, waitingCount } = f.native.pool;
+            return { totalCount, idleCount, waitingCount };
+          };
+          console.info('Hosted app pool before end', snapshot());
+          // pg removes its idle clients synchronously when end starts.
+          queueMicrotask(() => console.info('Hosted app pool after end request', snapshot()));
+        }
+      }),
+    );
   if (failures.length) throw new AggregateError(failures, 'Hosted currentness teardown failed');
 });
 

@@ -179,7 +179,7 @@ export async function proveSubjectRelayDispatch(
   search: OpenSearch,
   index: string,
   expected: ReadonlyMap<string, string>,
-): Promise<Map<string, IndexAction>> {
+): Promise<{ actions: Map<string, IndexAction>; missingIds: string[] }> {
   const observed = await search.request<{
     hits?: { hits?: { _id: string; _index: string; _version: number; _source: unknown }[] };
   }>(
@@ -225,10 +225,6 @@ export async function proveSubjectRelayDispatch(
       document: hit._source as SubjectDocument,
     });
   }
-  if (actions.size !== expected.size) {
-    // The caller must still verify absent or older candidates against the live document before replay.
-    const missing = [...expected.keys()].filter((id) => !actions.has(id));
-    throw new SubjectRelayProofPending('Search relay original dispatch is not visible', missing);
-  }
-  return actions;
+  // An absent or older item still requires a separate live read before replay.
+  return { actions, missingIds: [...expected.keys()].filter((id) => !actions.has(id)) };
 }

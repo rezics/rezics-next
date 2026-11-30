@@ -28,9 +28,15 @@ import { createAuthDatabase } from '../../support/auth-database.ts';
 import { dropTestDatabase } from '../../support/drop-test-database.ts';
 import { assertSetupResponse } from './setup-response.ts';
 import { grantNativeCreationAuthority } from './native-board-host.ts';
+import {
+  closeNativeContentPhases,
+  type NativeContentCloseObserver,
+  type NativeContentClosePhase,
+} from './native-system-cleanup.ts';
 import type { ContentActors, ContentCredential, ContentSystem, ContentSystemOptions } from './system.ts';
 
-export type NativeContentSystem = Omit<ContentSystem, 'actors' | 'auth'> & {
+export type NativeContentSystem = Omit<ContentSystem, 'actors' | 'auth' | 'close'> & {
+  close(observe?: NativeContentCloseObserver): Promise<void>;
   readonly actors: Omit<ContentActors, 'worker' | 'otherWorker'>;
   readonly auth: Omit<ContentSystem['auth'], 'websiteClient'>;
   /** The full fixture registers its website client on this same real Auth service. */
@@ -128,27 +134,19 @@ async function createNativeContentSystemWithOptions(
   let authCreated = false;
   let host: Awaited<ReturnType<typeof createAuthHost>> | undefined;
   let closing: Promise<void> | undefined;
-  const close = () =>
-    (closing ??= (async () => {
-      const errors: unknown[] = [];
-      const release = async (operation: () => Promise<unknown>) => {
-        try {
-          await operation();
-        } catch (error) {
-          errors.push(error);
-        }
-      };
-      if (host) await release(() => host!.stop());
-      if (closeAuthPool) await release(closeAuthPool);
-      await release(() => pool.end());
+  const close = (observe?: NativeContentCloseObserver) =>
+    (closing ??= Promise.resolve().then(() => {
+      const phases: NativeContentClosePhase[] = [];
+      if (host) phases.push(['Auth host stop', () => host!.stop()]);
+      if (closeAuthPool) phases.push(['Auth pool end', closeAuthPool]);
+      phases.push(['app pool end', () => pool.end()]);
       // Only these randomly named databases were created by this invocation.
       // Do not terminate sessions or remove any caller-owned namespace.
-      if (authCreated) await release(() => dropTestDatabase(authAdmin, authName));
-      if (appCreated) await release(() => admin.query(`DROP DATABASE ${appName}`));
-      await release(() => authAdmin.end());
-      await release(() => admin.end());
-      if (errors.length) throw new AggregateError(errors, 'Native content cleanup failed');
-    })());
+      if (authCreated) phases.push(['owned Auth database drop', () => dropTestDatabase(authAdmin, authName)]);
+      if (appCreated) phases.push(['owned app database drop', () => admin.query(`DROP DATABASE ${appName}`)]);
+      phases.push(['Auth admin pool end', () => authAdmin.end()], ['app admin pool end', () => admin.end()]);
+      return closeNativeContentPhases(phases, observe);
+    }));
 
   try {
     // Inspect the source before cloning: an unmigrated caller database may have
