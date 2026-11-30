@@ -10725,6 +10725,7 @@
   "search_context_unavailable": "無法得知索引是否為最新。",
   "search_empty_alternatives_preparing": "正在準備相近標題。",
   "search_empty_alternatives_unavailable": "無法確認相近標題。你已完成的搜尋仍可使用。",
+  "search_empty_book_family": "搜尋書籍、系列和版本",
   "search_empty_edit_phrase": "編輯搜尋詞",
   "search_empty_nearby_titles": "相近標題相符結果",
   "search_empty_no_alternatives": "沒有可確認的相近標題。",

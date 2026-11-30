@@ -10904,6 +10904,7 @@
   "search_context_unavailable": "Whether the index is up to date is unavailable.",
   "search_empty_alternatives_preparing": "Nearby titles are being prepared.",
   "search_empty_alternatives_unavailable": "Nearby titles could not be confirmed. Your completed search is still available.",
+  "search_empty_book_family": "Search books, series, and editions",
   "search_empty_edit_phrase": "Edit search phrase",
   "search_empty_nearby_titles": "Nearby title matches",
   "search_empty_no_alternatives": "No nearby title could be confirmed.",

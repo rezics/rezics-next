@@ -10725,6 +10725,7 @@
   "search_context_unavailable": "Die Aktualität des Index ist nicht verfügbar.",
   "search_empty_alternatives_preparing": "Ähnliche Titel werden vorbereitet.",
   "search_empty_alternatives_unavailable": "Ähnliche Titel konnten nicht bestätigt werden. Deine abgeschlossene Suche ist weiterhin verfügbar.",
+  "search_empty_book_family": "Bücher, Buchreihen und Ausgaben durchsuchen",
   "search_empty_edit_phrase": "Suchtext bearbeiten",
   "search_empty_nearby_titles": "Ähnliche Titel",
   "search_empty_no_alternatives": "Es konnte kein ähnlicher Titel bestätigt werden.",

@@ -10725,6 +10725,7 @@
   "search_context_unavailable": "색인이 최신인지는 확인할 수 없습니다.",
   "search_empty_alternatives_preparing": "비슷한 제목을 준비하고 있습니다.",
   "search_empty_alternatives_unavailable": "비슷한 제목을 확인할 수 없습니다. 완료된 검색은 계속 이용할 수 있습니다.",
+  "search_empty_book_family": "도서, 시리즈 및 판본 검색",
   "search_empty_edit_phrase": "검색어 수정",
   "search_empty_nearby_titles": "비슷한 제목",
   "search_empty_no_alternatives": "확인할 수 있는 비슷한 제목이 없습니다.",
