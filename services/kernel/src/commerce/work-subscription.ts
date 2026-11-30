@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { routeOf } from '../route/contract.ts';
 import { workBuyoutAcquisitionKey, type WorkBuyoutScope } from './work-buyout.ts';
 
 export type SubscriptionIntent = Readonly<{
@@ -38,6 +40,16 @@ export type SubscriptionState = Readonly<{
 type SubscriptionAdmission = Readonly<{
   state: SubscriptionState;
   attempt: SubscriptionPeriodAttempt;
+}>;
+
+export type ScheduledSubscriptionRenewal = Readonly<{
+  terms: SubscriptionIntent;
+  startsAt: string;
+}>;
+
+export type SubscriptionRenewalReservation = Readonly<{
+  attempt: SubscriptionPeriodAttempt;
+  providerKey: string;
 }>;
 
 type ScopeObserverInput = {
@@ -184,6 +196,80 @@ export function prepareSubscriptionRenewal(
     return null;
   const attempt = captureAttempt('renewal', state.terms, period);
   return { state: { ...state, pending: attempt }, attempt };
+}
+
+function privateRenewalTerms(terms: SubscriptionIntent): boolean {
+  const route = routeOf(terms.buyerAccountId);
+  return (
+    terms.livemode === false &&
+    route !== null &&
+    routeOf(terms.subscriptionId) === route &&
+    routeOf(terms.creatorAccountId) !== null
+  );
+}
+
+function renewalProviderKey(attempt: SubscriptionPeriodAttempt): string {
+  const { terms, period } = attempt;
+  // One provider key per subscription period, even if a changed operand is mistakenly retried.
+  const slot = [
+    terms.providerNamespace,
+    terms.livemode,
+    terms.buyerAccountId,
+    terms.subscriptionId,
+    period.startsAt,
+  ];
+  return `work-renewal-v1:${createHash('sha256').update(JSON.stringify(slot)).digest('hex')}`;
+}
+
+/** Plan one named test period from the original captured terms and current consent.
+ * Scheduler operands come from the buyer home's retained authorization.
+ * The buyer-home owner must persist the state and reservation together before any dispatch.
+ */
+export function prepareScheduledSubscriptionRenewal(
+  state: SubscriptionState,
+  scheduled: ScheduledSubscriptionRenewal,
+  now: string,
+): Readonly<{ state: SubscriptionState; reservation: SubscriptionRenewalReservation }> | null {
+  if (!privateRenewalTerms(scheduled.terms) || state.latest?.endsAt !== scheduled.startsAt) return null;
+  const start = utc(scheduled.startsAt);
+  if (start === null) return null;
+  const end = periodEnds(start, state.terms.cadence);
+  if (!Number.isFinite(end)) return null;
+  const prepared = prepareSubscriptionRenewal(
+    state,
+    scheduled.terms,
+    { startsAt: scheduled.startsAt, endsAt: new Date(end).toISOString() },
+    now,
+  );
+  if (!prepared) return null;
+  return {
+    state: prepared.state,
+    reservation: Object.freeze({ attempt: prepared.attempt, providerKey: renewalProviderKey(prepared.attempt) }),
+  };
+}
+
+/** Recover a previously persisted reservation for reconciliation. Current consent and
+ * time are irrelevant to matching the original attempt and grant no new dispatch.
+ */
+export function recoverScheduledSubscriptionRenewal(
+  scheduled: ScheduledSubscriptionRenewal,
+  retained: SubscriptionRenewalReservation,
+): (SubscriptionRenewalReservation & Readonly<{ kind: 'reconcile' }>) | null {
+  const { attempt, providerKey } = retained;
+  if (
+    attempt.kind !== 'renewal' ||
+    !privateRenewalTerms(attempt.terms) ||
+    !sameTerms(attempt.terms, scheduled.terms) ||
+    attempt.period.startsAt !== scheduled.startsAt ||
+    !validPeriod(attempt.period, attempt.terms.cadence) ||
+    providerKey !== renewalProviderKey(attempt)
+  )
+    return null;
+  return Object.freeze({
+    kind: 'reconcile',
+    attempt: captureAttempt('renewal', attempt.terms, attempt.period),
+    providerKey,
+  });
 }
 
 export function cancelSubscriptionRenewal(state: SubscriptionState): SubscriptionState {

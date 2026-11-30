@@ -34,6 +34,10 @@ function literalUnion<const Values extends readonly [string, ...string[]]>(
   return t.Union(literals) as unknown as TUnion<LiteralTuple<Values>>;
 }
 
+export function ZonePrimaryLanguageSchema() {
+  return memoizedValue(ZonePrimaryLanguageSchema, () => literalUnion(UI_LOCALES));
+}
+
 type OptionalLocaleProperties<Locales extends readonly string[], Value extends TSchema> = {
   [Locale in Locales[number]]: TOptional<Value>;
 };
@@ -132,7 +136,7 @@ export function ZonePublicSchema() {
         revision: revisionSchema,
         labels: publicLabelsSchema(),
         // Null preserves explicit naming when its language is withheld; omission means legacy.
-        primaryLanguage: t.Optional(t.Union([literalUnion(UI_LOCALES), t.Null()])),
+        primaryLanguage: t.Optional(t.Union([ZonePrimaryLanguageSchema(), t.Null()])),
         visibility: visibilitySchema,
         appearance: appearanceSchema(),
         headerMode: headerModeSchema,
@@ -200,7 +204,7 @@ function zoneStarterSchema() {
       t.Object(
         {
           labels: configurationLabelsSchema(),
-          primaryLanguage: t.Optional(literalUnion(UI_LOCALES)),
+          primaryLanguage: t.Optional(ZonePrimaryLanguageSchema()),
           headerMode: headerModeSchema,
           avatarMediaId: t.Optional(routedUuidSchema),
           headerArtworkMediaId: t.Optional(routedUuidSchema),
