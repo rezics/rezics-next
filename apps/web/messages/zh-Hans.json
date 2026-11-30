@@ -707,6 +707,8 @@
   "book_reader_progress_review": "查看阅读进度",
   "book_reader_progress_unavailable": "进度暂不可用，你仍可继续阅读。",
   "book_reader_publication": "已出版书籍 {number}",
+  "book_reader_offline_missing": "此章节尚未下载到这台设备。",
+  "book_reader_offline_remove": "移除下载",
   "book_reader_retry": "重试此阅读",
   "book_reader_return_chapter": "返回所选章节",
   "book_reader_root": "完整目录",

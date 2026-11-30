@@ -707,6 +707,8 @@
   "book_reader_progress_review": "Review reading progress",
   "book_reader_progress_unavailable": "Progress is unavailable. You can continue reading.",
   "book_reader_publication": "Published book {number}",
+  "book_reader_offline_missing": "This chapter is not downloaded on this device.",
+  "book_reader_offline_remove": "Remove download",
   "book_reader_retry": "Retry this reading",
   "book_reader_return_chapter": "Return to selected chapter",
   "book_reader_root": "All contents",

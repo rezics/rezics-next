@@ -413,3 +413,24 @@ unverified here; source, typing, native execution, visual review and promotion r
 Deferred transport acceptance: `hosted-book-reader.test.tsx` must prove zero body requests for Contents (including
 selected and moved chapters) and route admission, and one exact body request per opened chapter with unchanged
 byte/digest validation. Mounted native, browser, Storybook and broad checks run later in the dev verifier.
+
+## One exact chapter on a native host
+
+The existing `/${locale}/books/${id}/read` route accepts a local chapter only on the native Capacitor host
+and only with complete release, occurrence, post, revision and digest coordinates. An optional body language
+is part of the same selection. The bridge reads `RezicsOfflineBook.readExactChapter({ href })` using the
+canonical localized chapter address. It returns `{ state: 'online' }` for the normal Web path, or
+`{ state: 'offline', manifest }` for a device read. A missing or incomplete device copy stays unavailable while
+offline. The route does not fall back from an online refusal to an old copy.
+
+The V1 manifest covers one original CC0 text chapter and carries explicit retention permission, the exact
+Content publication and structure, the canonical document bytes and the owning author. The download owner
+supplies that permission independently of ordinary hosted reads. The route checks the original bytes and digest,
+then supplies the document to the existing `HostedBookReader` source. Contents, neighbours, language discovery,
+Discussion and account checkpoint writes require their live owners and have no offline adapter in this slice.
+Removing the copy is an explicit native operation. Once confirmed, it retires the visible local source.
+
+The mounted acceptance publishes one original, explicitly permitted fixture through the native Hosted API.
+It opens the chapter online, then reopens that exact chapter in the already mounted Web app after disconnect.
+This contract covers a warm app instance. A packaged cold launch also requires locally available Web bootstrap
+and matching assets, which the native bundle owns.

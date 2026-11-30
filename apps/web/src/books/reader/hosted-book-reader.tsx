@@ -43,6 +43,7 @@ import {
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
 const readingControl = 'min-h-11 sm:min-h-8';
+const offlinePublicRevision = () => 0;
 const focusable = 'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
 export type HostedBookReaderProps = {
   address: BookAddress;
@@ -51,7 +52,7 @@ export type HostedBookReaderProps = {
   /** Host publication/target/viewer admission identity; replacement retires equal body bytes. */
   readingIdentity: unknown;
   /** An admitted anonymous read survives the browser's first session lookup. */
-  credentialMode?: ReadCredentialMode;
+  credentialMode?: ReadCredentialMode | 'offline-public';
   /** Optional installed canonical route mapper. The reader invents no Content URLs. */
   hrefForAddress?: (address: BookAddress, contentsReturn?: BookContentsAddress | null) => string | null;
   /** One bounded originating contents position supplied by the route. */
@@ -88,14 +89,19 @@ export function HostedBookReader({
 }: HostedBookReaderProps) {
   const client = useContext(QueryClientContext);
   const session = useMemo(() => readerSessionSource(client), [client]);
-  const sessionRevision = credentialMode === 'anonymous' ? session.publicReadSnapshot : session.snapshot;
+  const sessionRevision =
+    credentialMode === 'offline-public'
+      ? offlinePublicRevision
+      : credentialMode === 'anonymous'
+        ? session.publicReadSnapshot
+        : session.snapshot;
   const addressKey = JSON.stringify(address);
   const boundary = useRef<{
     source: HostedBookSource;
     addressKey: string;
     locale: string;
     readingIdentity: unknown;
-    credentialMode: ReadCredentialMode;
+    credentialMode: NonNullable<HostedBookReaderProps['credentialMode']>;
     publication: BookAddress['publication'];
     languagePreference: BookAddress['languagePreference'];
     contentsNavigation: BookContentsNavigation | undefined;
@@ -159,12 +165,12 @@ export function HostedBookReader({
         return contentsNavigation?.generation();
       }
     });
-    const stopSession = session.subscribe(reader.current);
+    const stopSession = credentialMode === 'offline-public' ? undefined : session.subscribe(reader.current);
     return () => {
-      stopSession();
+      stopSession?.();
       disconnect();
     };
-  }, [reader, session]);
+  }, [reader, session, credentialMode]);
   useLayoutEffect(() => {
     if (!route.current()) reader.retire();
   });

@@ -117,6 +117,7 @@ async function createPost(
   title: string,
   text: string,
   visibility: 'draft' | 'published' = 'draft',
+  licence = 'LicenseRef-rezics-terms',
 ): Promise<JourneyPost> {
   const body = fromPlainText(text);
   const result = await author.threads.post(
@@ -124,7 +125,7 @@ async function createPost(
       boardId,
       title,
       body,
-      licence: 'LicenseRef-rezics-terms',
+      licence,
       subjectIds: [subjectId],
       visibility,
     },
@@ -217,13 +218,16 @@ export async function readNativePost(client: KernelClient, postId: string) {
 export async function createPrepublishedReaderControl(
   stack: NativeWebStack,
   chapterText = 'A separate reader control keeps its own lantern beside the harbor steps.',
+  options: { publicationTitle?: string; chapterTitle?: string; chapterLicence?: string } = {},
 ): Promise<HostedReaderControl> {
-  const base = await createJourneySubject(stack, 'Prepublished reader control');
+  const publicationTitle = options.publicationTitle ?? 'Prepublished reader control';
+  const chapterTitle = options.chapterTitle ?? 'Control chapter · Beside the harbor steps';
+  const base = await createJourneySubject(stack, publicationTitle);
   const opening = await createPost(
     base.author,
     base.board.boardId,
     base.subjectId,
-    'Prepublished reader control · Book record',
+    `${publicationTitle} · Book record`,
     'This one-chapter control exists only to exercise the mounted reader after a separate author journey.',
     'published',
   );
@@ -231,8 +235,10 @@ export async function createPrepublishedReaderControl(
     base.author,
     base.board.boardId,
     base.subjectId,
-    'Prepublished reader control · Chapter draft',
+    `${publicationTitle} · Chapter draft`,
     chapterText,
+    'draft',
+    options.chapterLicence,
   );
   const creationKey = randomUUID();
   const occurrenceId = await hostedOccurrenceId(opening.postId, creationKey);
@@ -251,7 +257,7 @@ export async function createPrepublishedReaderControl(
           occurrenceId,
           parentId: null,
           position: 0,
-          title: 'Control chapter · Beside the harbor steps',
+          title: chapterTitle,
           kind: 'chapter',
           target,
         },

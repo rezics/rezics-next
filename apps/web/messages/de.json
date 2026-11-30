@@ -707,6 +707,8 @@
   "book_reader_progress_review": "Lesefortschritt ansehen",
   "book_reader_progress_unavailable": "Der Fortschritt ist nicht verfügbar. Du kannst weiterlesen.",
   "book_reader_publication": "Veröffentlichtes Buch {number}",
+  "book_reader_offline_missing": "Dieses Kapitel wurde auf diesem Gerät nicht heruntergeladen.",
+  "book_reader_offline_remove": "Download entfernen",
   "book_reader_retry": "Leseansicht erneut laden",
   "book_reader_return_chapter": "Zum ausgewählten Kapitel zurückkehren",
   "book_reader_root": "Gesamter Inhalt",
