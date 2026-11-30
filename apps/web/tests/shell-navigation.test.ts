@@ -191,7 +191,7 @@ afterAll(async () => {
   await server?.stop();
 });
 
-type Destination = { name: string; href: string };
+type Destination = { name: string; href: string; icon?: boolean };
 type FoundLink = Destination & { current: string | null; icon: boolean };
 
 function shellDestinations(own: Messages, locale: string, signed: boolean): Destination[] {
@@ -199,7 +199,9 @@ function shellDestinations(own: Messages, locale: string, signed: boolean): Dest
   return [
     entry('nav_home', ''),
     entry('books_catalogue_title', '/books'),
-    entry('nav_search', '/search'),
+    entry('nav_screen_catalogue', '/search'),
+    entry('nav_game_catalogue', '/search'),
+    { ...entry('nav_search', '/search'), icon: false },
     ...(signed ? [entry('nav_library', '/library')] : []),
   ];
 }
@@ -207,7 +209,7 @@ function shellDestinations(own: Messages, locale: string, signed: boolean): Dest
 async function navigationLinks(page: Page, name: string, expected: Destination[]): Promise<FoundLink[]> {
   const navigation = page.getByRole('navigation', { name, exact: true });
   await navigation.waitFor();
-  const destinations = isPhone(page) ? navigation : navigation.locator('[data-sidebar="menu"]');
+  const destinations = navigation.locator('[data-shell-primary-links]');
   // Library becomes an anchor once the signed-in viewer's exposure read admits it.
   for (const { name } of expected) await destinations.getByRole('link', { name, exact: true }).waitFor();
   expect(await destinations.getByRole('link').count()).toBe(expected.length);
@@ -248,11 +250,11 @@ async function expectDestinations(
   expect(
     found.map(({ name, href }) => ({ name, href })),
     where,
-  ).toEqual(expected);
+  ).toEqual(expected.map(({ name, href }) => ({ name, href })));
   expect(
-    found.every((item) => item.icon),
+    found.map((item) => item.icon),
     where,
-  ).toBe(true);
+  ).toEqual(expected.map((item) => item.icon ?? true));
   expect(
     found.map((item) => [item.name, item.current]),
     where,
@@ -363,20 +365,17 @@ test.serial(
       const collapsed = await open(`/${locale}`, { storageState: session });
       await collapsed.getByRole('button', { name: own.shell_collapse_navigation!, exact: true }).click();
       await collapsed.getByRole('button', { name: own.shell_expand_navigation!, exact: true }).waitFor();
-      await expectDestinations(
-        collapsed,
-        own.shell_navigation!,
-        shellDestinations(own, locale, true),
-        home.name,
-        `${locale} collapsed`,
-      );
+      const rail = collapsed.getByRole('navigation', { name: own.shell_navigation!, exact: true });
+      expect(await rail.count()).toBe(0);
       await visit(collapsed, `/${locale}/library/collections`);
+      expect(await rail.count()).toBe(0);
+      await collapsed.getByRole('button', { name: own.shell_expand_navigation!, exact: true }).click();
       await expectDestinations(
         collapsed,
         own.shell_navigation!,
         shellDestinations(own, locale, true),
         library.name,
-        `${locale} collapsed library`,
+        `${locale} reopened library`,
       );
       await collapsed.context().close();
     }

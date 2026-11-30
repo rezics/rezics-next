@@ -1,10 +1,8 @@
 # Search interface
 
-AppShell mounts one ShellSearch. At desktop widths of at least 64rem, equal side tracks reserve 21rem each for
-navigation and the bounded language, theme and account controls; the middle track grows to 40rem. This centres
-global search on the viewport regardless of navigation width or sidebar state. Account labels truncate within
-their existing control. Below 64rem, search rests as a compact trigger and opens the same input in a full-screen
-search surface.
+AppShell mounts one ShellSearch. On desktop its middle track centres the input independently of the sidebar.
+Below 64rem, a compact trigger opens the same input in a full-screen search surface. Scroll-driven Zone header
+replacement keeps the same search mount, draft and focus.
 
 The expanded composer inherits the panel's `background` surface in both themes. Expanded chrome uses the panel's top
 rounding only, so the rest pill does not remain as a second card. Its separator divides entry from discovery.
@@ -48,6 +46,26 @@ Native Trending may repeat a query when distinct sources share a public label; `
 so a repeated query repeats that display, and each delivered `{query, display}` occurrence keeps its own row identity.
 Response admission copies that escaping and the 256 UTF-8-byte label bound on the closed `{trendingSearches, next:null}`
 envelope; it does not reimplement parseText, and a malformed page is unavailable as a whole.
+
+## Page presets
+
+The current admitted page can register a header search preset with its display scope, local Search action and
+the ordinary Search URL parameters. The same contract accepts a text query, nested conditions, exact kinds,
+properties, ranges, languages and sort. Search owns parsing, executing and editing those values. Use the shared
+Avatar for the scope identity. Entering a page seeds its draft. A committed result URL, including browser
+Back and Forward, supplies the committed values. Presentation changes preserve the reader's edits.
+
+Opening Filters from an entry page carries that draft to its search destination and opens the standard editor.
+Removing the scope keeps compatible conditions and the query text and retires scope-bound facets and cursors.
+An uncommitted page draft stays in the same composer. Removing scope from a committed result issues a fresh
+query with the remaining values. The current route and its admission own suggestions and actions until navigation
+or withdrawal.
+
+A Zone can supply admitted navigation links as local page suggestions. The shared composer shows up to eight
+matches and uses the same keyboard navigation as subject suggestions. This reads the bounded route menu in
+memory and makes no new request. A page-only scope submits a selected page destination. A catalogue preset
+uses the existing Search action expressly supplied by its caller. Realm catalogue entry uses the native Realm
+predicate and current reader admission.
 
 ## Filters and condition authoring
 

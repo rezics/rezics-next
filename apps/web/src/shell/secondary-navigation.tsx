@@ -1,11 +1,10 @@
 import { DEFAULT_ZONE_HEADER_MODE, type ZoneHeaderMode } from '@rezics/composition';
 import { ClientOnly } from '@tanstack/react-router';
-import { ChevronDown, ChevronRight, House, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, House } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
@@ -20,7 +19,6 @@ export type SecondaryMenu = {
   label: string;
   home: ZoneHeaderHome;
   destinations: readonly SecondaryDestination[];
-  searchLabel?: string;
   searchLinks?: readonly SecondaryLink[];
 };
 
@@ -46,6 +44,14 @@ function destinationLinks(destinations: readonly SecondaryDestination[]): Second
   return destinations.flatMap((destination) =>
     'children' in destination ? destinationLinks(branchDestinations(destination)) : [destination],
   );
+}
+
+/** Use the same disclosed destinations for navigation and search suggestions. */
+export function secondarySearchLinks({
+  searchLinks = [],
+  destinations,
+}: Pick<SecondaryMenu, 'searchLinks' | 'destinations'>): SecondaryLink[] {
+  return [...new Map([...searchLinks, ...destinationLinks(destinations)].map((link) => [link.href, link])).values()];
 }
 
 const rowControl =
@@ -123,73 +129,9 @@ function DestinationColumns({ root, close }: { root: SecondaryBranch; close: () 
   );
 }
 
-function SecondarySearch({
-  label,
-  links,
-  open,
-  onOpenChange,
-}: {
-  label: string;
-  links: readonly SecondaryLink[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const input = useRef<HTMLInputElement>(null);
-  const term = query.trim().toLocaleLowerCase();
-  const matches = links.filter(({ label }) => label.toLocaleLowerCase().includes(term)).slice(0, 12);
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setQuery('');
-        onOpenChange(next);
-      }}
-    >
-      <PopoverTrigger
-        render={<Button variant="ghost" size="icon" className="size-10 shrink-0" aria-label={label} title={label} />}
-      >
-        <Search aria-hidden="true" className="size-4" />
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={6}
-        aria-label={label}
-        initialFocus={input}
-        className="w-68 max-w-[var(--available-width)] gap-1.5"
-      >
-        <Input
-          ref={input}
-          type="search"
-          aria-label={label}
-          placeholder={label}
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
-        {matches.length ? (
-          <ul className="max-h-[min(17rem,var(--available-height))] overflow-auto">
-            {matches.map((link) => (
-              <li key={link.href}>
-                <DestinationLink link={link} className={panelControl} close={() => onOpenChange(false)} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p role="status" className="p-2 text-sm text-muted-foreground">
-            {m.zone_search_no_pages()}
-          </p>
-        )}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function MenuBar({ label, destinations, searchLabel, searchLinks = [] }: SecondaryMenu) {
-  const [open, setOpen] = useState<number | 'search' | 'all' | null>(null);
+function MenuBar({ label, destinations }: SecondaryMenu) {
+  const [open, setOpen] = useState<number | 'all' | null>(null);
   const close = () => setOpen(null);
-  const search = [
-    ...new Map([...searchLinks, ...destinationLinks(destinations)].map((link) => [link.href, link])).values(),
-  ];
   return (
     <nav
       aria-label={label}
@@ -210,7 +152,7 @@ function MenuBar({ label, destinations, searchLabel, searchLinks = [] }: Seconda
             </details>
           }
         >
-          <div className="hidden min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none] @min-[36rem]:flex">
+          <div className="hidden min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none] @min-[30rem]:flex">
             {destinations.map((destination, index) =>
               'children' in destination ? (
                 <Popover
@@ -240,7 +182,7 @@ function MenuBar({ label, destinations, searchLabel, searchLinks = [] }: Seconda
               ),
             )}
           </div>
-          <div className="min-w-0 @min-[36rem]:hidden">
+          <div className="min-w-0 @min-[30rem]:hidden">
             <Menu
               title={label}
               entries={destinations.map(menuEntry)}
@@ -255,16 +197,6 @@ function MenuBar({ label, destinations, searchLabel, searchLinks = [] }: Seconda
               }
             />
           </div>
-        </ClientOnly>
-      )}
-      {search.length > 0 && (
-        <ClientOnly>
-          <SecondarySearch
-            label={searchLabel ?? m.zone_search_pages()}
-            links={search}
-            open={open === 'search'}
-            onOpenChange={(next) => setOpen((prev) => (next ? 'search' : prev === 'search' ? null : prev))}
-          />
         </ClientOnly>
       )}
     </nav>

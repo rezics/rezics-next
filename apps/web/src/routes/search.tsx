@@ -171,17 +171,26 @@ function SearchRoute() {
       />
     );
   }
-  return <SearchResults deps={intake.request} locale={locale} searchHref={location.publicHref} />;
+  return (
+    <SearchResults
+      deps={intake.request}
+      locale={locale}
+      searchHref={location.publicHref}
+      initiallyOpen={location.hash === 'search-filters'}
+    />
+  );
 }
 
 function SearchResults({
   deps,
   locale,
   searchHref,
+  initiallyOpen,
 }: {
   deps: ReturnType<typeof searchLoaderDeps>;
   locale: string;
   searchHref: string;
+  initiallyOpen: boolean;
 }) {
   const sessionState = useSession();
   const reader = searchSessionOwner(sessionState);
@@ -193,12 +202,14 @@ function SearchResults({
         locale={locale}
         session={null}
         searchHref={searchHref}
+        initiallyOpen={initiallyOpen}
       />
     ) : (
       <LoadedSearchResults
         deps={deps}
         locale={locale}
         searchHref={searchHref}
+        initiallyOpen={initiallyOpen}
         key={searchSessionLifetime(locale, { ...deps, cursor: undefined }, reader ?? undefined)}
         {...(searchRequiresCurrentReader(deps) && reader ? { reader } : {})}
         session={reader}
@@ -215,12 +226,14 @@ function LoadedSearchResults({
   deps,
   locale,
   searchHref,
+  initiallyOpen,
   reader,
   session,
 }: {
   deps: ReturnType<typeof searchLoaderDeps>;
   locale: string;
   searchHref: string;
+  initiallyOpen: boolean;
   reader?: string;
   session: string | null;
 }) {
@@ -232,6 +245,7 @@ function LoadedSearchResults({
       data={data}
       locale={locale}
       searchHref={searchHref}
+      initiallyOpen={initiallyOpen}
       onRetry={retry}
       readerOwner={readerOwner}
       session={session}

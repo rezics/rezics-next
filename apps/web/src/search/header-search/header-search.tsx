@@ -4,7 +4,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { cn } from '@rezics/ui/utils';
-import { ArrowLeft, ArrowUp, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, ArrowUp, FileText, Search, SlidersHorizontal } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -22,7 +22,7 @@ import { coverOf, coverSubject } from '../../media/summary';
 import { subjectHref } from '../../subject/subject-href';
 import { hitYear, localizedLabel, SubjectMeta } from '../results';
 import type { SuggestionResult } from '../suggestions';
-import { headerSearchAction, removesHeaderScope } from './authority';
+import { headerSearchAction, isLocalHeaderSearchHref, removesHeaderScope } from './authority';
 import {
   isSearchResourceScope,
   parseSearchResourceScope,
@@ -39,18 +39,25 @@ import {
   reduceHeaderSearchState,
   type HeaderSearchState,
 } from './state';
-import { loadGlobalHeaderSuggestions, loadScopedHeaderSuggestions, type HeaderSuggestionLoader } from './suggestions';
+import {
+  HEADER_SUGGESTION_LIMIT,
+  loadGlobalHeaderSuggestions,
+  loadScopedHeaderSuggestions,
+  type HeaderSuggestionLoader,
+} from './suggestions';
 import { RecentPanel, type SearchDiscovery } from '../recent-panel';
 import type { SearchRealmDiscoveryLoader } from '../realm-discovery-section';
 import { applyRecentSearch, type RecentEntry, type RecentHistory } from '../recent-history';
 import { nextSuggestion, startTypeahead, validSuggestionText } from '../typeahead';
-import type { SearchScope } from './types';
+import type { HeaderSearchPage, SearchScope } from './types';
 import { SearchTextMeaning } from '../search-text-meaning';
 import { canEnterHeaderSearch } from './keyboard';
 import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
 import { headerSearchSessionKey } from './session-key';
 import { useSearchRetryWait } from '../search-recovery-retry';
+import { searchFormFields } from '../search-params';
+import { parseSearch } from '../../router-search';
 
 const compactSearch = '(max-width: 1023px)';
 const retryableSuggestions = ['error', 'unavailable', 'preparing', 'restart'];
@@ -70,6 +77,7 @@ function formatSuggestionDate(value: string, precision: 'year' | 'month' | 'day'
 
 type HeaderSuggestionOwner = {
   sessionKey: string | null;
+  draftKey: string | undefined;
   locale: string;
   query: string;
   scopeKey: string;
@@ -90,17 +98,20 @@ export function headerSearchFields(
 ): [string, string][] {
   const carried = (fields ?? []).filter(([key]) => key !== 'q' && key !== 'cursor');
   const currentFilters = carried.filter(([key]) => key === 'filter');
-  const previousScope = currentFilters.length === 1 ? parseSearchResourceScope(currentFilters[0]![1]).scope : undefined;
-  const nextScope = resourceScope(scope);
-  const other = withoutRetiredScopeFacets(
-    carried.filter(([key]) => key !== 'filter'),
-    previousScope,
-    nextScope,
-  );
   const actionFields = action
     ? [...new URL(action, 'https://rezics.invalid').searchParams].filter(([key]) => key !== 'q' && key !== 'cursor')
     : [];
   const actionFilters = actionFields.filter(([key]) => key === 'filter');
+  const nextScope = resourceScope(scope);
+  const previousScope =
+    (currentFilters.length === 1 ? parseSearchResourceScope(currentFilters[0]![1]).scope : undefined) ??
+    (scope && actionFilters.length === 1 ? parseSearchResourceScope(actionFilters[0]![1]).scope : undefined) ??
+    nextScope;
+  const other = withoutRetiredScopeFacets(
+    carried.filter(([key]) => key !== 'filter'),
+    previousScope,
+    scope && !nextScope ? previousScope : nextScope,
+  );
   if (!scope) {
     if (currentFilters.length !== 1) return [...other, ...currentFilters];
     const filter = removeSearchResourceScope(currentFilters[0]![1]);
@@ -113,7 +124,8 @@ export function headerSearchFields(
     return [...other, ...currentFilters, ...defaultFields, ...(currentFilters.length ? [] : actionFilters)];
 
   const filter = currentFilters[0]?.[1] ?? actionFilters[0]?.[1];
-  const scopedFilter = searchFilterWithScope(filter, nextScope);
+  const scopedFilter =
+    filter && parseSearchResourceScope(filter).invalidInput ? filter : searchFilterWithScope(filter, nextScope);
   return [...other, ...defaultFields, ...(scopedFilter ? [['filter', scopedFilter] as [string, string]] : [])];
 }
 
@@ -121,6 +133,7 @@ function sameHeaderSuggestionOwner(a: HeaderSuggestionOwner | null, b: HeaderSug
   return Boolean(
     a &&
     a.sessionKey === b.sessionKey &&
+    a.draftKey === b.draftKey &&
     a.locale === b.locale &&
     a.query === b.query &&
     a.scopeKey === b.scopeKey &&
@@ -142,6 +155,12 @@ export type HeaderSearchProps = {
   scope?: SearchScope | undefined;
   initialQuery?: string;
   fields?: readonly [string, string][] | undefined;
+  /** Identity of a new route draft, including a browser-history replacement. */
+  draftKey?: string;
+  /** A query already committed to the results route can be restarted directly when its native scope is removed. */
+  committed?: boolean;
+  pages?: readonly HeaderSearchPage[] | undefined;
+  isCurrentPreset?: (() => boolean) | undefined;
   loadSuggestions?: HeaderSuggestionLoader;
   /** Only supply this for an existing suggestion operation that enforces the current scope. */
   loadScopedSuggestions?: HeaderSuggestionLoader;
@@ -155,6 +174,32 @@ export type HeaderSearchProps = {
   /** Opt in only for the default ShellSearch owner; isolated instances never claim the document shortcut. */
   keyboardShortcut?: boolean;
 };
+
+function hasSearchDraft(query: string, scope: SearchScope | undefined, fields: readonly [string, string][]) {
+  return Boolean(query.trim() || scope || fields.some(([key]) => key !== 'syntax'));
+}
+
+function headerDraftHref(action: string, query: string, fields: readonly [string, string][]) {
+  const target = new URL(action, 'https://rezics.invalid');
+  const params = new URLSearchParams([...fields]);
+  if (query.trim()) params.set('q', query);
+  return `${target.pathname}${params.size ? `?${params}` : ''}`;
+}
+
+/** Local suggestions come from the active route's admitted links and retain real local anchor destinations. */
+function matchingHeaderSearchPages(pages: readonly HeaderSearchPage[], query: string, locale: string) {
+  const term = query.trim().toLocaleLowerCase(locale);
+  const matches: HeaderSearchPage[] = [];
+  const seen = new Set<string>();
+  for (const page of pages) {
+    if (!isLocalHeaderSearchHref(page.href) || seen.has(page.href)) continue;
+    if (!page.label.toLocaleLowerCase(locale).includes(term)) continue;
+    seen.add(page.href);
+    matches.push(page);
+    if (matches.length === HEADER_SUGGESTION_LIMIT) break;
+  }
+  return matches;
+}
 
 type ViewProps = Pick<
   HeaderSearchProps,
@@ -173,13 +218,19 @@ type ViewProps = Pick<
   onFilters?(): void;
   onSuggestion?(href: string): void;
   canSelectSuggestion?(): boolean;
+  pages?: readonly HeaderSearchPage[];
+  hasLocalPages?: boolean;
+  onPage?(href: string): void;
+  canSelectPage?(): boolean;
   onActive?(index: number): void;
   onRetry?(activation?: { keyboard: boolean }): void;
   onRecent?(entry: RecentEntry): void;
   onQuery?(query: string): void;
   onSyntaxChange?(value: boolean): void;
   queryLimitError?: boolean;
+  usesSearchQueryLimit?: boolean;
   iconTrigger?: boolean;
+  supportsOperators?: boolean | undefined;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   recent?: React.ReactNode;
 };
@@ -201,6 +252,10 @@ export function HeaderSearchView({
   onFilters,
   onSuggestion,
   canSelectSuggestion,
+  pages = [],
+  hasLocalPages = false,
+  onPage,
+  canSelectPage,
   onActive,
   onRetry,
   suggestionRatio,
@@ -213,7 +268,9 @@ export function HeaderSearchView({
   onQuery,
   onSyntaxChange,
   queryLimitError = false,
+  usesSearchQueryLimit,
   iconTrigger = false,
+  supportsOperators,
   keyboardShortcut = false,
 }: ViewProps) {
   const { expanded, phoneSheet, scope, query, suggestions, result, activeIndex } = state;
@@ -222,7 +279,8 @@ export function HeaderSearchView({
   const action = headerSearchAction(locale, scope);
   const messageOptions = { locale: locale as never };
   const count = new Intl.NumberFormat(locale).format(region?.activeCount ?? 0);
-  const subjects = suggestions === 'ready' ? (result?.subjects ?? []) : [];
+  const subjects =
+    suggestions === 'ready' ? (result?.subjects ?? []).slice(0, HEADER_SUGGESTION_LIMIT - pages.length) : [];
   const triggerLabel =
     query ||
     (scope
@@ -230,9 +288,14 @@ export function HeaderSearchView({
       : m.header_search_global({}, messageOptions));
   const shortcutLabel = 'Ctrl/⌘ K';
   const triggerName = keyboardShortcut ? `${triggerLabel} ${shortcutLabel}` : triggerLabel;
-  const showQueryLimitError = !scope && queryLimitError;
+  const byteLimit = usesSearchQueryLimit ?? !scope;
+  const showQueryLimitError = byteLimit && queryLimitError;
   const status = !action
-    ? m.header_search_scope_unavailable({}, messageOptions)
+    ? hasLocalPages
+      ? pages.length
+        ? ''
+        : m.zone_search_no_pages({}, messageOptions)
+      : m.header_search_scope_unavailable({}, messageOptions)
     : suggestions === 'closed'
       ? m.platform_closed_message({}, messageOptions)
       : suggestions === 'restart'
@@ -256,6 +319,39 @@ export function HeaderSearchView({
   const target = action ? new URL(action, 'https://rezics.invalid') : undefined;
   const retained = headerSearchFields(fields, scope, action);
   const advanced = retained.some(([key, value]) => key === 'syntax' && value === 'advanced');
+  const canUseOperators = supportsOperators ?? action?.split('?')[0] === headerSearchAction(locale);
+  const linkProperties = (
+    href: string,
+    canSelect: (() => boolean) | undefined,
+    select: ((href: string) => void) | undefined,
+  ): Pick<ComponentProps<'a'>, 'href' | 'tabIndex' | 'onPointerDown' | 'onClick' | 'onAuxClick' | 'onContextMenu'> => ({
+    href,
+    tabIndex: -1,
+    onPointerDown(event) {
+      if (canSelect && !canSelect()) {
+        event.preventDefault();
+        return;
+      }
+      if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
+        event.preventDefault();
+    },
+    onClick(event) {
+      if (canSelect && !canSelect()) {
+        event.preventDefault();
+        return;
+      }
+      if (select && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+        event.preventDefault();
+        select(href);
+      }
+    },
+    onAuxClick(event) {
+      if (canSelect && !canSelect()) event.preventDefault();
+    },
+    onContextMenu(event) {
+      if (canSelect && !canSelect()) event.preventDefault();
+    },
+  });
   return (
     <div
       data-header-search
@@ -361,7 +457,9 @@ export function HeaderSearchView({
               aria-expanded={advanced ? undefined : expanded}
               aria-controls={expanded && !advanced ? `${id}-suggestions` : undefined}
               aria-activedescendant={
-                expanded && !advanced && subjects[activeIndex] ? `${id}-option-${activeIndex}` : undefined
+                expanded && !advanced && (pages[activeIndex] || subjects[activeIndex - pages.length])
+                  ? `${id}-option-${activeIndex}`
+                  : undefined
               }
               aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
               aria-invalid={showQueryLimitError || undefined}
@@ -382,7 +480,7 @@ export function HeaderSearchView({
               }
               value={query}
               autoComplete="off"
-              maxLength={scope ? 256 : undefined}
+              maxLength={byteLimit ? undefined : 256}
               className="min-w-0 flex-1 border-0 bg-transparent shadow-none dark:bg-transparent"
             />
             {keyboardShortcut && (
@@ -391,7 +489,7 @@ export function HeaderSearchView({
               </Kbd>
             )}
           </div>
-          {expanded && action?.split('?')[0] === headerSearchAction(locale) && (
+          {expanded && canUseOperators && (
             <div className="space-y-1 px-3 pb-2 text-sm">
               <label className="inline-flex items-center gap-2">
                 <input
@@ -427,7 +525,7 @@ export function HeaderSearchView({
                 type="submit"
                 size="icon"
 
-                disabled={!action || (!query.trim() && !scope)}
+                disabled={!action || !hasSearchDraft(query, scope, retained)}
                 aria-label={m.search_submit({}, messageOptions)}
               >
                 <ArrowUp aria-hidden="true" />
@@ -489,7 +587,26 @@ export function HeaderSearchView({
               aria-busy={suggestions === 'loading'}
               className="px-2 py-2"
             >
-              {subjects.map((suggestion, index) => {
+              {pages.map((page, index) => (
+                <li
+                  key={page.href}
+                  id={`${id}-option-${index}`}
+                  role="option"
+                  aria-selected={activeIndex === index}
+                  onPointerMove={() => onActive?.(index)}
+                  className={cn('rounded-xl', activeIndex === index && 'bg-accent')}
+                >
+                  <a
+                    {...linkProperties(page.href, canSelectPage, onPage)}
+                    className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{page.label}</span>
+                  </a>
+                </li>
+              ))}
+              {subjects.map((suggestion, subjectIndex) => {
+                const index = pages.length + subjectIndex;
                 const label = localizedLabel(suggestion.labels, locale);
                 const subject = coverSubject(suggestion.id, label.text, suggestion.summary, suggestion.type);
                 const href = subjectHref({ id: suggestion.id, label: label.text }, locale).href;
@@ -506,37 +623,8 @@ export function HeaderSearchView({
                     className={cn('rounded-xl', activeIndex === index && 'bg-accent')}
                   >
                     <a
-                      href={href}
-                      tabIndex={-1}
-                      onPointerDown={(event) => {
-                        if (canSelectSuggestion && !canSelectSuggestion()) {
-                          event.preventDefault();
-                          return;
-                        }
-                        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
-                          event.preventDefault();
-                      }}
+                      {...linkProperties(href, canSelectSuggestion, onSuggestion)}
                       className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-                      onClick={(event) => {
-                        if (canSelectSuggestion && !canSelectSuggestion()) {
-                          event.preventDefault();
-                          return;
-                        }
-                        if (
-                          onSuggestion &&
-                          !event.metaKey &&
-                          !event.ctrlKey &&
-                          !event.shiftKey &&
-                          !event.altKey &&
-                          event.button === 0
-                        ) {
-                          event.preventDefault();
-                          onSuggestion(href);
-                        }
-                      }}
-                      onAuxClick={(event) => {
-                        if (canSelectSuggestion && !canSelectSuggestion()) event.preventDefault();
-                      }}
                     >
                       <Cover
                         subject={subject}
@@ -618,6 +706,10 @@ function HeaderSearchController({
   scope,
   initialQuery = '',
   fields,
+  draftKey,
+  committed = true,
+  pages,
+  isCurrentPreset,
   loadSuggestions = loadGlobalHeaderSuggestions,
   loadScopedSuggestions = loadScopedHeaderSuggestions,
   onNavigate,
@@ -633,11 +725,14 @@ function HeaderSearchController({
   );
   const suppliedScopeKey = headerSearchScopeKey(scope);
   const appliedScopeKey = useRef(suppliedScopeKey);
+  const appliedDraft = useRef({ key: draftKey, query: initialQuery });
+  const draftChanged = appliedDraft.current.key !== draftKey;
+  const queryChanged = draftChanged || appliedDraft.current.query !== initialQuery;
   const scopeChanged = suppliedScopeKey !== appliedScopeKey.current;
   // A new supplied scope takes ownership during render; the reducer sync follows in layout.
-  const requestScope = scopeChanged ? scope : state.scope;
+  const requestScope = scopeChanged || draftChanged ? scope : state.scope;
   const requestScopeKey = headerSearchScopeKey(requestScope);
-  const requestState = requestScope === state.scope ? state : { ...state, scope: requestScope };
+  const requestState = { ...state, scope: requestScope, query: queryChanged ? initialQuery : state.query };
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -655,17 +750,46 @@ function HeaderSearchController({
   const sessionMatches = sessionKey !== null && sessionKey === observedSession;
   const loader = requestScope ? loadScopedSuggestions : loadSuggestions;
   const routeSyntax = fields?.some(([key, value]) => key === 'syntax' && value === 'advanced') ?? false;
-  const [syntaxEdit, setSyntaxEdit] = useState<{ route: boolean; value: boolean }>();
+  const [syntaxEdit, setSyntaxEdit] = useState<{ key: string | undefined; route: boolean; value: boolean }>();
   const action = headerSearchAction(locale, requestScope);
+  const supportsOperators = Boolean(
+    action && (draftKey !== undefined || action.split('?')[0] === headerSearchAction(locale)),
+  );
+  const usesSearchQueryLimit = (scope?: SearchScope) =>
+    !scope || (draftKey !== undefined && Boolean(headerSearchAction(locale, scope)));
+  const rejectsOverlongRealmEdit =
+    draftKey !== undefined && requestScope?.kind === 'Realm' && Boolean(resourceScope(requestScope) && action);
   const advanced =
-    action?.split('?')[0] === headerSearchAction(locale) &&
-    (syntaxEdit?.route === routeSyntax ? syntaxEdit.value : routeSyntax);
-  const searchFields = (fields ?? []).filter(([key]) => key !== 'syntax');
+    supportsOperators &&
+    (syntaxEdit?.key === draftKey && syntaxEdit?.route === routeSyntax ? syntaxEdit.value : routeSyntax);
+  const startingFields =
+    draftKey !== undefined && scope && !requestScope
+      ? searchFormFields(
+          parseSearch(
+            new URLSearchParams(headerSearchFields(fields, scope, headerSearchAction(locale, scope))).toString(),
+          ),
+        )
+      : (fields ?? []);
+  const searchFields = startingFields.filter(([key]) => key !== 'syntax');
   if (advanced) searchFields.push(['syntax', 'advanced']);
   const suggestionFieldsKey = JSON.stringify(headerSearchFields(searchFields, requestScope, action));
   const suggestionFields = useMemo(() => JSON.parse(suggestionFieldsKey) as [string, string][], [suggestionFieldsKey]);
+  // The native prefix endpoint carries scope and language. Search owns the rest of the full query.
+  const scopedPrefix = requestScope?.kind === 'Realm' || requestScope?.kind === 'Collection';
+  const prefixHasFullContext =
+    draftKey === undefined ||
+    suggestionFields.every(([key]) => key === 'language' || (scopedPrefix && key === 'filter'));
+  const currentPages = requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
+  const matches = useMemo(
+    () =>
+      currentPages && !advanced && sessionMatches
+        ? matchingHeaderSearchPages(currentPages, requestState.query, locale)
+        : [],
+    [currentPages, advanced, sessionMatches, requestState.query, locale],
+  );
   const owner: HeaderSuggestionOwner = {
     sessionKey,
+    draftKey,
     locale,
     query: requestState.query,
     scopeKey: requestScopeKey,
@@ -674,6 +798,8 @@ function HeaderSearchController({
   };
   const renderedOwner = useRef(owner);
   renderedOwner.current = owner;
+  const renderedPages = useRef(pages);
+  renderedPages.current = pages;
   const committedOwner = useRef(owner);
   const suggestionsOwner = useRef<HeaderSuggestionOwner | null>(null);
   const resultOwner = useRef<HeaderSuggestionOwner | null>(null);
@@ -682,11 +808,15 @@ function HeaderSearchController({
     sessionMatches &&
     currentSession.current === sessionKey &&
     (!readSession || headerSearchSessionKey(readSession()) === sessionKey);
+  const presetIsCurrent = () =>
+    isCurrentPreset?.() !== false && sameHeaderSuggestionOwner(renderedOwner.current, owner);
+  const canSelectPage = () =>
+    matches.length > 0 && renderedPages.current === pages && sessionIsCurrent() && presetIsCurrent();
   // Mask during render as well as clearing stored state before input can select an old option.
   const canSelectSuggestion = () =>
     !advanced &&
     sessionIsCurrent() &&
-    sameHeaderSuggestionOwner(renderedOwner.current, owner) &&
+    presetIsCurrent() &&
     sameHeaderSuggestionOwner(resultOwner.current, owner) &&
     !resultsRetired.current &&
     requestState.suggestions === 'ready' &&
@@ -698,11 +828,21 @@ function HeaderSearchController({
       ? {
           ...requestState,
           result: resultCurrent ? requestState.result : undefined,
-          activeIndex: resultCurrent ? requestState.activeIndex : -1,
+          activeIndex: resultCurrent || matches[requestState.activeIndex] ? requestState.activeIndex : -1,
         }
-      : { ...requestState, suggestions: 'idle', result: undefined, retryAt: undefined, activeIndex: -1 };
+      : {
+          ...requestState,
+          suggestions: 'idle',
+          result: undefined,
+          retryAt: undefined,
+          activeIndex:
+            matches[requestState.activeIndex] && !draftChanged && !scopeChanged && !queryChanged
+              ? requestState.activeIndex
+              : -1,
+        };
   const [attempt, retry] = useReducer((value: number) => value + 1, 0);
   const [composing, setComposing] = useState(false);
+  const compositionQuery = useRef<string | undefined>(undefined);
   const [queryLimitError, setQueryLimitError] = useState(false);
   const region = useHeaderSearchFilterRegion();
   const retireRetryEntry = () => {
@@ -728,10 +868,16 @@ function HeaderSearchController({
     [subscribeSession],
   );
   useLayoutEffect(() => {
-    if (appliedScopeKey.current === suppliedScopeKey) return;
-    appliedScopeKey.current = suppliedScopeKey;
-    dispatch({ type: 'sync-scope', scope });
-  }, [suppliedScopeKey]);
+    if (scopeChanged || draftChanged) {
+      appliedScopeKey.current = suppliedScopeKey;
+      dispatch({ type: 'sync-scope', scope });
+    }
+    if (queryChanged) {
+      appliedDraft.current = { key: draftKey, query: initialQuery };
+      dispatch({ type: 'sync-query', query: initialQuery });
+      setQueryLimitError(false);
+    }
+  }, [suppliedScopeKey, draftKey, initialQuery]);
   useLayoutEffect(() => {
     if (sameHeaderSuggestionOwner(committedOwner.current, owner)) return;
     committedOwner.current = owner;
@@ -743,7 +889,7 @@ function HeaderSearchController({
     request.current?.();
     request.current = null;
     dispatch({ type: 'invalidate' });
-  }, [owner.sessionKey, owner.locale, owner.query, owner.scopeKey, owner.fieldsKey, owner.loader]);
+  }, [owner.sessionKey, owner.draftKey, owner.locale, owner.query, owner.scopeKey, owner.fieldsKey, owner.loader]);
   useLayoutEffect(() => {
     requestGeneration.current += 1;
     retireRetryEntry();
@@ -757,11 +903,9 @@ function HeaderSearchController({
   }, [sessionKey]);
   useLayoutEffect(() => retireRetryEntry, []);
   useEffect(() => {
-    dispatch({ type: 'sync-query', query: initialQuery });
-  }, [initialQuery]);
-  useEffect(() => {
-    if (!sessionIsCurrent()) return;
-    if (advanced || !requestState.expanded || !requestState.query.trim() || composing) return;
+    if (!sessionIsCurrent() || !presetIsCurrent()) return;
+    if (advanced || !prefixHasFullContext || !requestState.expanded || !requestState.query.trim() || composing) return;
+    if (currentPages && requestScope?.kind === 'Zone') return;
     if (!validSuggestionText(requestState.query)) {
       suggestionsOwner.current = owner;
       resultOwner.current = null;
@@ -781,10 +925,7 @@ function HeaderSearchController({
     resultsRetired.current = true;
     dispatch({ type: 'suggestions', state: 'loading' });
     const generation = ++requestGeneration.current;
-    const requestIsCurrent = () =>
-      generation === requestGeneration.current &&
-      sameHeaderSuggestionOwner(renderedOwner.current, owner) &&
-      sessionIsCurrent();
+    const requestIsCurrent = () => generation === requestGeneration.current && presetIsCurrent() && sessionIsCurrent();
     const contextualLoader: HeaderSuggestionLoader = (query, selectedLocale, signal, selectedScope) =>
       loader(query, selectedLocale, signal, selectedScope, suggestionFields);
     const cancel = startTypeahead(
@@ -813,6 +954,7 @@ function HeaderSearchController({
     return cancel;
   }, [
     requestState.query,
+    draftKey,
     requestScopeKey,
     suggestionFieldsKey,
     requestState.expanded,
@@ -824,6 +966,9 @@ function HeaderSearchController({
     sessionKey,
     sessionMatches,
     readSession,
+    isCurrentPreset,
+    prefixHasFullContext,
+    currentPages,
   ]);
   const close = (reason: 'escape' | 'outside', restore = false) => {
     request.current?.();
@@ -835,6 +980,7 @@ function HeaderSearchController({
     if (!restore) priorFocus.current = null;
   };
   const open = () => {
+    if (isCurrentPreset?.() === false) return;
     if (!state.expanded) {
       const active = input.current?.ownerDocument.activeElement;
       priorFocus.current = active instanceof HTMLElement ? active : null;
@@ -903,7 +1049,7 @@ function HeaderSearchController({
     };
     document.addEventListener('keydown', shortcut);
     return () => document.removeEventListener('keydown', shortcut);
-  }, [keyboardShortcut, composing, state.expanded, state.query, state.suggestions, presentation]);
+  }, [keyboardShortcut, composing, state.expanded, state.query, state.suggestions, presentation, isCurrentPreset]);
   useEffect(() => {
     if (!state.expanded) return;
     const outside = (event: PointerEvent) => {
@@ -967,8 +1113,9 @@ function HeaderSearchController({
   };
   const submitQuery = (query: string, scope: SearchScope | undefined, resumed?: RecentEntry, shorthand = false) => {
     const action = headerSearchAction(locale, scope);
-    if (!action || (!query.trim() && !scope)) return;
-    if (!scope && !isWithinGlobalSearchQueryLimit(query)) {
+    const context = headerSearchFields(resumed ? undefined : searchFields, scope, action);
+    if (!presetIsCurrent() || !action || !hasSearchDraft(query, scope, context)) return;
+    if (usesSearchQueryLimit(scope) && !isWithinGlobalSearchQueryLimit(query)) {
       setQueryLimitError(true);
       return;
     }
@@ -976,12 +1123,8 @@ function HeaderSearchController({
     const syntax = resumed?.syntax ?? (shorthand ? 'advanced' : undefined);
     history?.remember(query, scope, resumed ? resumed.languages : searchLanguages(scope), syntax);
     const url = new URL(action, window.location.origin);
-    url.searchParams.delete('q');
-    url.searchParams.delete('cursor');
     // Follow the same native GET context as the mounted form. Native routes revalidate remembered scopes.
-    const context = headerSearchFields(resumed ? undefined : fields, scope, action);
-    if (context.some(([key]) => key === 'filter')) url.searchParams.delete('filter');
-    for (const [key, value] of context) url.searchParams.append(key, value);
+    url.search = new URLSearchParams(context).toString();
     url.searchParams.delete('syntax');
     if (shorthand) url.searchParams.set('syntax', 'advanced');
     if (resumed) applyRecentSearch(url.searchParams, query, resumed.languages, resumed.syntax);
@@ -989,21 +1132,39 @@ function HeaderSearchController({
     visit(`${url.pathname}${url.search}`);
   };
   const removeSearchScope = () => {
+    if (!presetIsCurrent()) return;
     const current = requestState.scope ?? state.scope;
     request.current?.();
-    if (current?.kind === 'Realm' || current?.kind === 'Collection') {
-      const action = headerSearchAction(locale);
-      if (!action) return;
-      const url = new URL(action, window.location.origin);
-      for (const [key, value] of headerSearchFields(searchFields, undefined, action))
-        url.searchParams.append(key, value);
-      if (requestState.query.trim()) url.searchParams.set('q', requestState.query);
-      visit(`${url.pathname}${url.search}`);
+    if (committed && (current?.kind === 'Realm' || current?.kind === 'Collection')) {
+      const target = headerSearchAction(locale)!;
+      visit(headerDraftHref(target, requestState.query, headerSearchFields(suggestionFields, undefined, target)));
       return;
     }
     dispatch({ type: 'remove-scope' });
+    setQueryLimitError(false);
     input.current?.focus();
   };
+  const matchesCommittedDraft =
+    committed &&
+    requestState.query === initialQuery &&
+    advanced === routeSyntax &&
+    requestScopeKey === suppliedScopeKey;
+  const filterRegion = (draftKey === undefined ? !requestScope : matchesCommittedDraft) ? region : null;
+  const effectiveFilters =
+    filterRegion ??
+    (draftKey !== undefined && action && onNavigate
+      ? {
+          activeCount: suggestionFields.filter(([name]) => name !== 'syntax' && name !== 'sort').length,
+          open() {
+            if (usesSearchQueryLimit(requestScope) && !isWithinGlobalSearchQueryLimit(requestState.query)) {
+              setQueryLimitError(true);
+              input.current?.focus();
+              return;
+            }
+            visit(`${headerDraftHref(action, requestState.query, suggestionFields)}#search-filters`);
+          },
+        }
+      : null);
   return (
     <HeaderSearchView
       id={id}
@@ -1021,11 +1182,19 @@ function HeaderSearchController({
       }}
       state={visibleState}
       canSelectSuggestion={canSelectSuggestion}
+      hasLocalPages={currentPages !== undefined}
+      pages={matches}
+      canSelectPage={canSelectPage}
+      onPage={(href) => {
+        if (canSelectPage()) visit(href);
+      }}
       locale={locale}
-      onSyntaxChange={(value) => setSyntaxEdit({ route: routeSyntax, value })}
+      supportsOperators={supportsOperators}
+      onSyntaxChange={(value) => setSyntaxEdit({ key: draftKey, route: routeSyntax, value })}
       queryLimitError={queryLimitError}
+      usesSearchQueryLimit={usesSearchQueryLimit(requestScope)}
       fields={suggestionFields}
-      region={requestState.scope ? null : region}
+      region={effectiveFilters}
       inputRef={input}
       formRef={form}
       triggerRef={trigger}
@@ -1035,7 +1204,7 @@ function HeaderSearchController({
       onRemoveScope={removeSearchScope}
       onSuggestion={(href) => {
         if (!canSelectSuggestion()) return;
-        if (requestState.scope || isWithinGlobalSearchQueryLimit(requestState.query))
+        if (!usesSearchQueryLimit(requestState.scope) || isWithinGlobalSearchQueryLimit(requestState.query))
           history?.remember(
             requestState.query,
             requestState.scope,
@@ -1045,12 +1214,13 @@ function HeaderSearchController({
         visit(href);
       }}
       onActive={(index) => {
-        if (canSelectSuggestion()) dispatch({ type: 'active', index });
+        if (index < matches.length ? canSelectPage() : canSelectSuggestion()) dispatch({ type: 'active', index });
       }}
       onRetry={requestRetry}
       onFilters={() => {
-        close('outside');
-        region?.open();
+        if (!presetIsCurrent()) return;
+        if (filterRegion) close('outside');
+        effectiveFilters?.open();
       }}
       inputProps={{
         onFocus: () => {
@@ -1060,21 +1230,37 @@ function HeaderSearchController({
           if (!state.expanded) open();
         },
         onChange: (event) => {
+          const query = event.currentTarget.value;
+          if (rejectsOverlongRealmEdit && !composing && !isWithinGlobalSearchQueryLimit(query)) {
+            event.currentTarget.value = requestState.query;
+            setQueryLimitError(true);
+            return;
+          }
           request.current?.();
           if (!state.expanded) open();
-          const query = event.currentTarget.value;
           dispatch({ type: 'query', query });
-          if (requestState.scope || isWithinGlobalSearchQueryLimit(query)) setQueryLimitError(false);
+          if (!usesSearchQueryLimit(requestState.scope) || isWithinGlobalSearchQueryLimit(query))
+            setQueryLimitError(false);
         },
         onCompositionStart: () => {
+          compositionQuery.current = requestState.query;
           request.current?.();
           dispatch({ type: 'invalidate' });
           setComposing(true);
         },
         onCompositionEnd: (event) => {
           const query = event.currentTarget.value;
-          dispatch({ type: 'query', query });
-          if (requestState.scope || isWithinGlobalSearchQueryLimit(query)) setQueryLimitError(false);
+          const withinLimit = isWithinGlobalSearchQueryLimit(query);
+          if (rejectsOverlongRealmEdit && !withinLimit) {
+            const previous = compositionQuery.current ?? requestState.query;
+            event.currentTarget.value = previous;
+            dispatch({ type: 'query', query: previous });
+            setQueryLimitError(true);
+          } else {
+            dispatch({ type: 'query', query });
+            if (!usesSearchQueryLimit(requestState.scope) || withinLimit) setQueryLimitError(false);
+          }
+          compositionQuery.current = undefined;
           setComposing(false);
         },
         onKeyDown: (event) => {
@@ -1088,23 +1274,36 @@ function HeaderSearchController({
           if (removesHeaderScope(event.key, requestState.query, requestState.scope)) {
             event.preventDefault();
             removeSearchScope();
+            return;
           }
-          const subjects = canSelectSuggestion() ? (visibleState.result?.subjects ?? []) : [];
-          const next = nextSuggestion(event.key, visibleState.activeIndex, subjects.length);
+          const local = canSelectPage() ? matches : [];
+          const subjects = canSelectSuggestion()
+            ? (visibleState.result?.subjects ?? []).slice(0, HEADER_SUGGESTION_LIMIT - local.length)
+            : [];
+          const next = nextSuggestion(event.key, visibleState.activeIndex, local.length + subjects.length);
           if (next !== undefined && state.expanded) {
             event.preventDefault();
             dispatch({ type: 'active', index: next });
             document.getElementById(`${id}-option-${next}`)?.scrollIntoView({ block: 'nearest' });
           }
-          if (
-            event.key === 'Enter' &&
-            state.expanded &&
-            visibleState.activeIndex >= 0 &&
-            subjects[visibleState.activeIndex]
-          ) {
+          if (event.key === 'Enter' && state.expanded) {
+            const activePage =
+              local[visibleState.activeIndex] ??
+              (!action && requestState.query.trim()
+                ? local.find(
+                    (page) =>
+                      page.label.toLocaleLowerCase(locale) === requestState.query.trim().toLocaleLowerCase(locale),
+                  )
+                : undefined);
+            if (activePage) {
+              event.preventDefault();
+              visit(activePage.href);
+              return;
+            }
+            const hit = subjects[visibleState.activeIndex - local.length];
+            if (!hit) return;
             event.preventDefault();
-            const hit = subjects[visibleState.activeIndex]!;
-            if (requestState.scope || isWithinGlobalSearchQueryLimit(requestState.query))
+            if (!usesSearchQueryLimit(requestState.scope) || isWithinGlobalSearchQueryLimit(requestState.query))
               history?.remember(
                 requestState.query,
                 requestState.scope,
@@ -1118,18 +1317,25 @@ function HeaderSearchController({
       formProps={{
         onSubmit: (event) => {
           const action = headerSearchAction(locale, requestState.scope);
-          if (composing || !action || (!requestState.query.trim() && !requestState.scope)) {
+          const query = input.current?.value ?? requestState.query;
+          if (
+            composing ||
+            !presetIsCurrent() ||
+            !action ||
+            !hasSearchDraft(query, requestState.scope, suggestionFields)
+          ) {
             event.preventDefault();
             return;
           }
-          if (!requestState.scope && !isWithinGlobalSearchQueryLimit(requestState.query)) {
+          if (usesSearchQueryLimit(requestState.scope) && !isWithinGlobalSearchQueryLimit(query)) {
             event.preventDefault();
             setQueryLimitError(true);
+            input.current?.focus();
             return;
           }
           setQueryLimitError(false);
           history?.remember(
-            requestState.query,
+            query,
             requestState.scope,
             searchLanguages(requestState.scope),
             advanced ? 'advanced' : undefined,
@@ -1138,7 +1344,7 @@ function HeaderSearchController({
           event.preventDefault();
           const url = new URL(action, window.location.origin);
           url.search = new URLSearchParams(new FormData(event.currentTarget) as never).toString();
-          if (requestState.query.trim()) url.searchParams.set('q', requestState.query);
+          if (query.trim()) url.searchParams.set('q', query);
           else url.searchParams.delete('q');
           visit(`${url.pathname}${url.search}`);
         },

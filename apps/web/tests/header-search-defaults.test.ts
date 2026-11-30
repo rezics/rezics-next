@@ -37,3 +37,12 @@ test('defaults are shared by scoped destinations without implicitly retaining th
   ]);
   expect(headerSearchFields(undefined, undefined, action)).toEqual([]);
 });
+
+test('fresh Realm facets can accompany the scope before the native filter leaf is serialized', () => {
+  const action = '/en/search';
+  const scope: SearchScope = { kind: 'Realm', id, name: 'Books', searchAction: action };
+  const fields = headerSearchFields([['f.schema:genre', 'fiction']], scope, action);
+  expect(fields).toContainEqual(['f.schema:genre', 'fiction']);
+  expect(fields).toContainEqual(['filter', JSON.stringify({ realm: { id } })]);
+  expect(headerSearchFields(fields, undefined, action)).toEqual([]);
+});

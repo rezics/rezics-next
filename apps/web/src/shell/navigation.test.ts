@@ -49,6 +49,22 @@ test('global placement admits only essentials and signed-in Library without chan
       label: id,
       signedIn: id === 'shell.library',
     })),
+    {
+      id: 'zones.featured',
+      order: 0,
+      kind: 'navigation',
+      group: 'zones',
+      href: '/zones/featured',
+      label: 'Featured Zone',
+    },
+    {
+      id: 'realms.directory',
+      order: 0,
+      kind: 'navigation',
+      group: 'realms',
+      href: '/realms/directory',
+      label: 'Realm directory',
+    },
     { id: 'create.post', order: 0, kind: 'creation', group: 'create', href: '/new', label: 'Create' },
   ]);
   expect(navigationForPlacement(entries, 'global-sidebar', 'signed-in').map(({ id }) => id)).toEqual([
@@ -68,6 +84,8 @@ test('global placement admits only essentials and signed-in Library without chan
       'shell.search',
     ]);
   expect(navigationForPlacement(entries, 'contextual', 'signed-in')).toBe(entries);
+  expect(navigationForPlacement(entries, 'zones', 'signed-out').map(({ id }) => id)).toEqual(['zones.featured']);
+  expect(navigationForPlacement(entries, 'realms', 'signed-out').map(({ id }) => id)).toEqual(['realms.directory']);
   expect(navigationForPlacement(entries, 'account-tools', 'signed-in').map(({ id }) => id)).toEqual([
     'shell.orders',
     'library.import',

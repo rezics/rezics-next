@@ -64,11 +64,15 @@ export function ShellZoneHeaderProvider({ children }: { children: ReactNode }) {
       const focused = document.activeElement;
       const openControl =
         '[data-zone-panel-open], [data-expanded="true"], [aria-expanded="true"]:not([data-shell-rail-toggle]), details[open]';
+      const hasActiveControl = (region: Element | null) =>
+        region &&
+        (region.querySelector(openControl) || (focused?.matches(':focus-visible') && region.contains(focused)));
       const locked =
-        header.querySelector(openControl) ||
-        masthead.querySelector(openControl) ||
-        (focused?.matches(':focus-visible') && (header.contains(focused) || masthead.contains(focused)));
-
+        hasActiveControl(masthead) ||
+        (mode === 'replace'
+          ? hasActiveControl(header.querySelector('[data-shell-zone-header-slot]')) ||
+            hasActiveControl(header.querySelector('[data-shell-zone-header-identity]'))
+          : hasActiveControl(header));
       if (locked) {
         pivot = y;
         return;
@@ -149,7 +153,7 @@ export function ZoneHeaderTitle({ home, compact = false }: { home: ZoneHeaderHom
       className={cn(
         'line-clamp-2 rounded-sm font-semibold leading-tight wrap-anywhere focus-visible:outline-ring',
         home.href && 'hover:underline',
-        compact ? 'text-sm sm:text-base lg:text-lg' : 'text-base sm:text-xl lg:text-2xl',
+        compact ? 'text-sm/5 sm:text-base/5 xl:text-lg/5' : 'text-base sm:text-xl lg:text-2xl',
       )}
     >
       {home.label}
@@ -168,7 +172,7 @@ export function ZoneHeaderArtwork({ src, compact = false }: { src: string | unde
       className={cn(
         'block h-auto shrink-0 select-none object-contain',
         compact
-          ? 'max-h-10 w-15 max-[22.5rem]:w-12 sm:w-24 lg:w-25'
+          ? 'max-h-10 w-15 max-[22.5rem]:w-12 sm:w-20 2xl:w-25'
           : 'max-h-18 w-18 max-[22.5rem]:w-15 sm:w-36 lg:w-44',
       )}
       onError={() => setFailed(src)}

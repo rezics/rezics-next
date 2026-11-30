@@ -133,7 +133,6 @@ export function siltglassMenu(path: string): SecondaryMenu {
   return {
     home: markLink(link(archiveName, archivePath)),
     label: 'Browse archive',
-    searchLabel: 'Search the archive',
     destinations: destinations.map(markCurrent),
   };
 }

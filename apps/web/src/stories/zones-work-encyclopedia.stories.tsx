@@ -2,7 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { SiltglassEncyclopedia } from './work-encyclopedia/siltglass-encyclopedia';
+import { filterApplicationCopy } from '../search/filter-application-copy';
+import {
+  archiveSearchCondition,
+  archiveSearchLanguages,
+  SiltglassEncyclopedia,
+} from './work-encyclopedia/siltglass-encyclopedia';
 import archiveIcon from './work-encyclopedia/north-sill.webp';
 import {
   archiveName,
@@ -43,6 +48,15 @@ function archiveNavigation(canvas: ReturnType<typeof within>) {
 
 function menuPanel(canvasElement: HTMLElement) {
   return within(canvasElement.ownerDocument.body);
+}
+
+async function openHeaderSearch(header: HTMLElement) {
+  const view = within(header);
+  const name = m.search_label();
+  const field = view.queryByRole('combobox', { name });
+  if (field) await userEvent.click(field);
+  else await userEvent.click(header.querySelector<HTMLElement>('.header-search-trigger')!);
+  return view.findByRole('combobox', { name });
 }
 
 async function openArchiveBranch(canvasElement: HTMLElement, ...branches: string[]) {
@@ -209,6 +223,60 @@ export const CharacterArticle: Story = {
   args: { initialPath: entryPath('iona-venn') },
 };
 
+export const SearchArchivePages: Story = {
+  name: 'Find an archive page in the top bar',
+  args: { initialPath: cataloguePath },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { level: 1, name: directoryTitle });
+    const header = canvasElement.querySelector<HTMLElement>('[data-shell-header]')!;
+    await waitFor(() => expect(header.textContent).toContain(archiveName));
+    const input = await openHeaderSearch(header);
+    const scope = within(header).getByRole('button', { name: m.header_search_remove_scope({ scope: archiveName }) });
+    await expect(scope.parentElement?.querySelector('[data-slot="avatar"]')).toBeInTheDocument();
+    await userEvent.type(input, 'Iona Venn');
+    await within(header).findByRole('option', { name: 'Iona Venn' });
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Iona Venn' })).toBeVisible();
+  },
+};
+
+export const ArchiveCatalogueQuery: Story = {
+  name: 'Edit the archive’s preset catalogue query',
+  args: { initialPath: cataloguePath, catalogueSearch: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { level: 1, name: directoryTitle });
+    const header = canvasElement.querySelector<HTMLElement>('[data-shell-header]')!;
+    await waitFor(() => expect(header.textContent).toContain(archiveName));
+    const field = await openHeaderSearch(header);
+    await expect(field).toHaveValue(seriesTitle);
+    const initial = new FormData(within(header).getByRole<HTMLFormElement>('search'));
+    await expect(JSON.parse(String(initial.get('condition')))).toEqual(archiveSearchCondition);
+    await expect(initial.getAll('language')).toEqual(archiveSearchLanguages);
+    await userEvent.click(within(header).getByRole('button', { name: new RegExp(`^${m.search_filters()}`) }));
+    await waitFor(() => expect(canvasElement.querySelector('main h1')).toHaveTextContent(m.search_heading()));
+    const removeLanguage = await menuPanel(canvasElement).findByRole('button', {
+      name: m.condition_languages_remove({ language: 'zh-Hant' }),
+    });
+    const form = removeLanguage.closest('form')!;
+    const expected = new FormData(form);
+    await expect(JSON.parse(String(expected.get('condition')))).toEqual(archiveSearchCondition);
+    await expect(expected.getAll('language')).toEqual(archiveSearchLanguages);
+    await userEvent.click(removeLanguage);
+    const apply = within(form).getByRole('button', { name: filterApplicationCopy(getLocale()).apply });
+    await userEvent.click(apply);
+    await waitFor(() => {
+      const committed = new FormData(header.querySelector('form[role="search"]') as HTMLFormElement);
+      expect(committed.getAll('language')).toEqual(['en']);
+      expect(committed.get('q')).toBe(seriesTitle);
+      expect(JSON.parse(String(committed.get('condition')))).toEqual(archiveSearchCondition);
+    });
+    const results = within(canvasElement.querySelector('main')!);
+    await expect(await results.findByRole('link', { name: seriesTitle }, { timeout: 5000 })).toBeVisible();
+  },
+};
+
 export const ArchiveNavigationOnScroll: Story = {
   name: 'Replace the top bar',
   args: { initialPath: entryPath('iona-venn'), headerMode: 'replace' },
@@ -229,6 +297,11 @@ export const ArchiveNavigationOnScroll: Story = {
       expect(masthead).toContainElement(canvas.getByRole('navigation', { name: 'Browse archive' }));
     };
     await waitFor(checkInlineMasthead);
+    const leading = header.querySelector('[data-shell-header-leading]')!;
+    const actions = header.querySelector('[data-shell-header-actions]')!;
+    const left = leading.getBoundingClientRect().left;
+    const right = actions.getBoundingClientRect().right;
+    const search = header.querySelector('[data-header-search]')!;
     const handoff = masthead.getBoundingClientRect().bottom - header.offsetHeight;
     try {
       view.scrollTo({ top: Math.max(0, handoff - 24), behavior: 'instant' });
@@ -246,6 +319,10 @@ export const ArchiveNavigationOnScroll: Story = {
         expect(first).toBeVisible();
         expect(artwork).toBeVisible();
         expect(header).toContainElement(menu);
+        expect(header.querySelectorAll('[data-header-search]')).toHaveLength(1);
+        expect(header.querySelector('[data-header-search]')).toBe(search);
+        expect(Math.abs(leading.getBoundingClientRect().left - left)).toBeLessThan(1);
+        expect(Math.abs(actions.getBoundingClientRect().right - right)).toBeLessThan(1);
         expect(first.getBoundingClientRect().right).toBeLessThanOrEqual(artwork.getBoundingClientRect().left);
         expect(artwork.getBoundingClientRect().right).toBeLessThanOrEqual(title.getBoundingClientRect().left);
         if (view.innerWidth >= 1024)

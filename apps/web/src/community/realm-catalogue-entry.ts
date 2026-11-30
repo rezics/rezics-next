@@ -1,5 +1,4 @@
 import * as v from 'valibot';
-import { isWithinGlobalSearchQueryLimit } from '../search/query-text-limit';
 import { realmReadingSearch } from './realm-reading-return';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,17 +32,4 @@ export function realmCatalogueEntry(realmId: string | null | undefined, locale: 
     action,
     filter,
   };
-}
-
-/** Search is the authority for the UTF-8 limit. The early guard bounds work on pasted input too. */
-export function realmCatalogueQueryAdmitted(query: string): boolean {
-  return query.length <= 512 && isWithinGlobalSearchQueryLimit(query);
-}
-
-/** Preserve accepted bytes, including leading/trailing spaces; the Search owner normalizes its own defaults. */
-export function realmCatalogueQueryHref(entry: RealmCatalogueEntry, query: string): string | null {
-  if (!realmCatalogueQueryAdmitted(query)) return null;
-  const params = new URLSearchParams({ filter: entry.filter });
-  if (query) params.set('q', query);
-  return `${entry.action}?${params}`;
 }

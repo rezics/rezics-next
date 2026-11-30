@@ -2,7 +2,7 @@
 
 Every route uses `AppShell` from the root route. The root mounts Library's installed application boundary around the reader host, shell and route content, so the shell's current-reader consumer and route error or closed states use the same capabilities. Library owns this consumer composition; Session retains its installed reader and admission producers. The top bar keeps the existing header search, logo, shared Create actions, notifications and account controls. Account display controls use the existing theme, contrast and locale protocols; the shell keeps system preference listeners mounted while the menu is closed. The phone navigation and navigation drawer use the shared responsive Menu.
 
-## Compact global sidebar
+## Global sidebar
 
 Decision: desktop, script-free fallback and phone drawer share the `global-sidebar` placement policy.
 Home, Book Library, Film & TV, Games and Search are available to every visitor. Book Library uses `/books`.
@@ -15,20 +15,18 @@ import/editor destinations remain reachable there with their existing operation 
 No native authorization changes or CSS-based admission are involved. TODO: receive future user-customized sidebar
 placement through the policy seam when its native preference contract exists; there is no new preference state.
 
-The sidebar has one compact Following section in native order and one Manage following link. It requests one
-12-row FULL Follow page with the indexed `targetType=space` filter through Library's shared follow transport.
-Subject follows cannot displace Spaces before filtering. FULL supplies the current target label and canonical
-Space-address or Realm-ID destination; unavailable/withheld targets or destinations produce no link. The shell
-uses no Space/Realm point reads, UUID fallback addresses, owner-based Realm inference or invented alternate paths.
-Native label language annotations survive the projection. The drawer receives that same projection, status and
-manage link. Expanded rows use readable neutral text and icons with a neutral current-page surface in both themes.
-Rows keep visible keyboard focus and segment-boundary current-path matching, and wrap long labels. Collapsed rails retain named icons and an accessible manage
-control.
+Zones and Realms are independent disclosure groups in the desktop rail and phone drawer. Each group contains
+its directory, any registered shortcuts for that resource kind and the current viewer's matching follows.
+Ordinary followed Spaces appear in Following, with one Manage following link for all subscriptions. The Search
+directory link is a text destination. The top bar owns the search composer.
 
-The generic Follow engine is the subscription authority for Subject, Collection, Space and Zone targets.
-A Realm-backed Space can supply a Realm destination; an ordinary Space can supply its address. Zone is an
-independent identity under [Zones](../../../../docs/zones.md). This Space-filtered shell receiver accepts only
-Space and Realm destinations; other native destination kinds produce no link.
+Two parallel indexed Follow reads each request one 12-row FULL page, for `targetType=zone` and
+`targetType=space`. The shared follow response supplies the current label, language and canonical Zone, Realm
+or Space destination. The shell renders admitted destinations of the corresponding target type and can show an
+available page while the other read is unavailable. Signed-out visitors can reach both directories without a Follow
+read. Desktop and phone share disclosure state. Closing a group hides its links from focus. Collapsing the desktop
+sidebar hides the whole navigation panel and releases its width apart from a 32px reopening gutter. If focus was
+inside the panel it returns to the toggle at the left edge.
 
 Navigation reads are private and bound to the current account, locale and operation admission. Unread counts use the inbox's existing current-viewer query and blue badges. AppShell binds Inbox's shell port so the badge observes that same session query, and Settings' shell port so display, heading, subject addresses and exposure use the installed shell and kernel implementations.
 
@@ -61,7 +59,8 @@ owners do not copy its layout, menus, settings or Appearance controls. Phone Cre
 `NavigationContext`, `NavigationOperation`, `NavigationSession`, `ResolvedNavigationEntry`, `createNavigation`,
 `resolveNavigation` and `navigationPathname`. Contributions have a stable owner-namespaced `id`, `kind`, `group`,
 finite `order`, plain-text `label`, unprefixed local `href`, optional icon, `match`, `signedIn` and existing
-`operation`. Navigation groups are `primary` then `personal`; creation entries use `create`, last. Within a group,
+`operation`. Main links use `primary` or `personal`, resource disclosures use `zones` and `realms`, and creation
+entries use `create`. Within a group,
 order then id determines placement. Label/href functions receive only `{locale, pathname}` with the current locale
 prefix removed. Returning a null href omits an unsupported context. Matching is exact by default; `prefix` includes
 descendants at a path-segment boundary. Query/fragment links retain their suffix and use the path for current state.
@@ -232,20 +231,17 @@ account internals or navigation destinations. All control copy uses the existing
 `ZoneShell` supplies `SecondaryNavigation` with a breadcrumb and the disclosed route tree. A Zone can supply
 an authored menu with groups and branch landing links. Desktop exposes the main branches in a horizontal bar
 and opens adjacent columns for their children. The phone sheet uses the same tree with an explicit back control.
-The menu's search links to the Zone's available destinations. The active branch identifies the current page.
+The admitted links also provide page suggestions to the shared [header search](../search/README.md). The active
+branch identifies the current page.
 Breadcrumb rendering is off by default.
 
 The platform toolbar is visible on entry. The Zone masthead lives in the content column, with optional transparent
 artwork on the left and the Zone title and local menu stacked beside it. When configured, the active Zone's avatar
 supplies the browser tab icon. Native links remain available before hydration.
 
-`AppShell` uses the [saved Zone header mode](../../../../docs/zones.md). In `replace`, the compact toolbar takes
-over after the inline masthead scrolls behind the platform toolbar. The Rezics mark leads, followed by the Zone
-artwork, name, and local menu, with platform search and actions at the end. On narrow screens the local menu has
-its own row. Returning to the masthead restores the platform toolbar. In `auto-hide`, the platform toolbar and
-the masthead below it slide out of view while scrolling down and return on upward scroll. Both modes hold the
-header while a menu or search is open and honor reduced motion.
-
-Decision: this source batch adds focused plays to the actual shell stories and runs only the Web workspace typing
-command under the brief's final minimal-verification instruction. Runtime, keyboard, visual, native and broader
-regression execution is deferred to the dev verifier. Existing regression sources remain unchanged.
+`AppShell` uses the [saved Zone header mode](../../../../docs/zones.md). In `replace`, the Zone identity and menu
+join the top bar when the inline masthead passes it. Both states use the same full-width row frame, start inset,
+end inset and search mount. A narrow layout fits the compact navigation and search trigger on the second row.
+Returning to the masthead reverses the move. An active compact menu holds its position until dismissal.
+In `auto-hide`, the frame and the masthead below it slide vertically out of view on downward scroll and return
+on upward scroll. Open or keyboard-focused controls keep this toolbar available. Both modes honor reduced motion.

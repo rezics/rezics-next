@@ -1,78 +1,173 @@
-import { createContext, useContext, useId, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Globe, Settings2, Users } from 'lucide-react';
+import { ChevronDown, Compass, Globe, Settings2, Users } from 'lucide-react';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { useReaderCurrentOrigin } from '../session/reader';
-import { navigationPathMatches } from './navigation';
-import { shellNavigationLinkClass } from './navigation-view';
+import { useSession } from '../session/query';
+import { navigationPathMatches, type NavigationSession, type NavigationVisit } from './navigation';
+import { NavigationEntries, NavigationLink, shellNavigationLinkClass } from './navigation-view';
 import { useLocation } from '@tanstack/react-router';
 import type { ShellCommunities } from './community-navigation';
 
 const CommunitiesContext = createContext<ReactNode>(null);
+type BrowseGroup = 'zones' | 'realms';
+const BrowseGroupContext = createContext<{
+  open: Readonly<Record<BrowseGroup, boolean>>;
+  setOpen?: (group: BrowseGroup, value: boolean) => void;
+}>({ open: { zones: true, realms: true } });
+
 export function SideNavProvider({ communities, children }: { communities?: ReactNode; children: ReactNode }) {
-  return communities === undefined ? (
-    <FollowedCommunities>{children}</FollowedCommunities>
-  ) : (
-    <CommunitiesContext value={communities}>{children}</CommunitiesContext>
+  const [open, setOpen] = useState({ zones: true, realms: true });
+  const setGroupOpen = (group: BrowseGroup, value: boolean) => {
+    setOpen((previous) => (previous[group] === value ? previous : { ...previous, [group]: value }));
+  };
+  return (
+    <BrowseGroupContext value={{ open, setOpen: setGroupOpen }}>
+      {communities === undefined ? (
+        <FollowedCommunities>{children}</FollowedCommunities>
+      ) : (
+        <StaticCommunities content={communities}>{children}</StaticCommunities>
+      )}
+    </BrowseGroupContext>
   );
 }
 export const useSideNavCommunities = () => useContext(CommunitiesContext);
+
+function StaticCommunities({ content, children }: { content: ReactNode; children: ReactNode }) {
+  const { pathname } = useLocation();
+  return (
+    <CommunitiesContext value={content ?? <SideNav items={[]} pathname={pathname} showFollowing={false} />}>
+      {children}
+    </CommunitiesContext>
+  );
+}
+
+function FollowLinks({ items, context }: { items: ShellCommunities['items']; context: NavigationVisit }) {
+  return items.map((item) => {
+    const Icon = item.kind === 'zone' ? Compass : item.kind === 'realm' ? Globe : Users;
+    const current = navigationPathMatches(context, item.path, 'prefix');
+    return (
+      <li key={item.id} className="min-w-0">
+        <a
+          href={`/${context.locale}${item.path}`}
+          title={item.title}
+          aria-current={current ? 'page' : undefined}
+          className={shellNavigationLinkClass}
+        >
+          <Icon aria-hidden="true" className="size-4 shrink-0" />
+          <span lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
+            {item.title}
+          </span>
+        </a>
+      </li>
+    );
+  });
+}
+
+function BrowseSection({
+  group,
+  title,
+  items,
+  context,
+  session,
+  unavailable,
+}: {
+  group: BrowseGroup;
+  title: string;
+  items: ShellCommunities['items'];
+  context: NavigationVisit;
+  session: NavigationSession;
+  unavailable: boolean;
+}) {
+  const { open, setOpen } = useContext(BrowseGroupContext);
+  return (
+    <details
+      data-shell-navigation-group={group}
+      className="group/browse min-w-0"
+      open={open[group]}
+      onToggle={(event) => setOpen?.(group, event.currentTarget.open)}
+    >
+      <summary
+        className={`${shellNavigationLinkClass} cursor-pointer list-none justify-between font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden`}
+      >
+        <span>{title}</span>
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 -rotate-90 group-open/browse:rotate-0" />
+      </summary>
+      <ul className="grid min-w-0 gap-1 ps-2">
+        <NavigationEntries context={context} session={session} placement={group}>
+          {(entry) => (
+            <li>
+              <NavigationLink entry={entry} locale={context.locale} />
+            </li>
+          )}
+        </NavigationEntries>
+        <FollowLinks items={items} context={context} />
+      </ul>
+      {unavailable && (
+        <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+          {m.library_follow_unavailable()}
+        </p>
+      )}
+    </details>
+  );
+}
 
 export function SideNav({
   items,
   pathname,
   footer,
+  session = 'signed-out',
+  showFollowing = true,
+  unavailable = [],
 }: {
   items: ShellCommunities['items'];
   pathname: string;
   footer?: ReactNode;
+  session?: NavigationSession;
+  showFollowing?: boolean;
+  unavailable?: NonNullable<ShellCommunities['unavailable']>;
 }) {
   const locale = getLocale();
   const context = { locale, pathname };
-  const headingId = useId();
+  const spaces = items.filter((item) => item.kind === 'space');
   return (
-    <section aria-labelledby={headingId} className="mt-3 min-w-0 border-t border-border/60 pt-3">
-      <h2 id={headingId} className="px-3 pb-2 text-xs font-semibold wrap-anywhere text-muted-foreground">
-        {m.library_following_heading()}
-      </h2>
-      {items.length > 0 ? (
-        <ul className="grid min-w-0 gap-1">
-          {items.map((item) => {
-            const Icon = item.kind === 'realm' ? Globe : Users;
-            const current = navigationPathMatches(context, item.path, 'prefix');
-            return (
-              <li key={item.id} className="min-w-0">
-                <a
-                  href={`/${locale}${item.path}`}
-                  title={item.title}
-                  aria-current={current ? 'page' : undefined}
-                  className={shellNavigationLinkClass}
-                >
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  <span data-community-label lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
-                    {item.title}
-                  </span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-      <div data-community-footer className="min-w-0 empty:hidden">
-        {footer}
-      </div>
-      <a
-        href={`/${locale}/library/following`}
-        title={m.shell_manage_following()}
-        className={`${shellNavigationLinkClass} mt-1 text-muted-foreground`}
-      >
-        <Settings2 aria-hidden="true" className="size-4 shrink-0" />
-        <span data-community-label className="min-w-0 wrap-anywhere">
-          {m.shell_manage_following()}
-        </span>
-      </a>
-    </section>
+    <div className="mt-3 grid min-w-0 gap-1 border-t border-border/60 pt-3">
+      <BrowseSection
+        group="zones"
+        title={m.following_kind_zone()}
+        items={items.filter((item) => item.kind === 'zone')}
+        context={context}
+        session={session}
+        unavailable={unavailable.includes('zone')}
+      />
+      <BrowseSection
+        group="realms"
+        title={m.public_account_realms()}
+        items={items.filter((item) => item.kind === 'realm')}
+        context={context}
+        session={session}
+        unavailable={unavailable.includes('space')}
+      />
+      {showFollowing && (
+        <section aria-label={m.library_following_heading()} className="grid min-w-0 gap-1">
+          {spaces.length > 0 && (
+            <ul className="grid min-w-0 gap-1">
+              <FollowLinks items={spaces} context={context} />
+            </ul>
+          )}
+          {footer}
+          <a
+            href={`/${locale}/library/following`}
+            className={`${shellNavigationLinkClass} text-muted-foreground`}
+            aria-current={navigationPathMatches(context, '/library/following', 'exact') ? 'page' : undefined}
+          >
+            <Settings2 aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 wrap-anywhere">{m.shell_manage_following()}</span>
+          </a>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -81,6 +176,7 @@ const operations = ['follow.list'] as const;
 function FollowedCommunities({ children }: { children: ReactNode }) {
   const locale = getLocale();
   const { pathname } = useLocation();
+  const { state: session } = useSession();
   const origin = useReaderCurrentOrigin(`shell-communities:${locale}`, operations);
   const current = () => origin.current(0);
   const read = useQuery(
@@ -107,7 +203,7 @@ function FollowedCommunities({ children }: { children: ReactNode }) {
     },
     origin.client,
   );
-  const visible = origin.hydrated && !!origin.subject && origin.allowed[0] && current();
+  const visible = origin.hydrated && !!origin.subject && origin.allowed[0] === true && current();
   const data = read.isSuccess && read.data.subject === origin.subject && read.data.locale === locale ? read.data : null;
   const loading = !read.isError && !data;
   const status = read.isError
@@ -117,12 +213,15 @@ function FollowedCommunities({ children }: { children: ReactNode }) {
       : data && data.items.length === 0
         ? m.library_following_page_empty()
         : null;
-  const communities = visible ? (
+  const communities = (
     <SideNav
-      items={data?.items ?? []}
+      items={visible ? (data?.items ?? []) : []}
       pathname={pathname}
+      session={session}
+      showFollowing={visible}
+      unavailable={visible ? (data?.unavailable ?? []) : []}
       footer={
-        status ? (
+        visible && status ? (
           <p
             role="status"
             aria-busy={loading || undefined}
@@ -133,6 +232,6 @@ function FollowedCommunities({ children }: { children: ReactNode }) {
         ) : null
       }
     />
-  ) : null;
+  );
   return <CommunitiesContext value={communities}>{children}</CommunitiesContext>;
 }

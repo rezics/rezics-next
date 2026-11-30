@@ -30,11 +30,14 @@ import { NotFoundPage, StatusPage } from '../shell/shell';
 import { RouteState } from '../shell/route-state';
 import {
   SecondaryNavigation,
+  secondarySearchLinks,
   type SecondaryCrumb,
   type SecondaryDestination,
   type SecondaryMenu,
   type ZoneBranding,
 } from '../shell/secondary-navigation';
+import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
+import type { HeaderSearchPreset } from '../search/header-search/types';
 import { continueZonePageRequest, zoneReturnHref, type ZonePageInput, type ZonePageRouteOutcome } from './zone-read';
 import { zoneAppearanceAttributes, zoneImageSrc, zonePageDocument, type ZonePublic } from './appearance';
 import { advanceZoneCallback, type ZoneCallbackIdentity } from './callback';
@@ -106,6 +109,7 @@ export function ZoneShell({
   trail: authoredTrail,
   trailLabel,
   branding,
+  searchPreset,
   children,
 }: {
   zone: ZonePublic;
@@ -117,6 +121,7 @@ export function ZoneShell({
   trail?: readonly SecondaryCrumb[];
   trailLabel?: string;
   branding?: ZoneBranding;
+  searchPreset?: Pick<HeaderSearchPreset, 'params'> & { action?: string };
   children: ReactNode;
 }) {
   const label = zoneLabel(zone, locale);
@@ -124,18 +129,57 @@ export function ZoneShell({
     ...(zone.avatar ? { avatar: zoneImageSrc(zone.avatar) } : {}),
     ...(zone.headerArtwork ? { artwork: zoneImageSrc(zone.headerArtwork) } : {}),
   };
-  const routes = zone.navigation.map(({ route: destination }) => ({
-    route: destination,
-    href: zoneRouteHref(locale, zone.id, destination),
-  }));
-  const home = routes.find(({ route }) => route === '');
-  const destinations = zoneNavigationDestinations(routes, locale, subjectTitle ? undefined : route);
-  const root = {
-    label: label?.text ?? m.zone_home(),
-    ...(label?.lang ? { lang: label.lang } : {}),
-    ...(home ? { href: home.href } : {}),
-    ...(home && !route && !subjectTitle ? { current: true } : {}),
-  };
+  const routes = useMemo(
+    () =>
+      zone.navigation.map(({ route: destination }) => ({
+        route: destination,
+        href: zoneRouteHref(locale, zone.id, destination),
+      })),
+    [zone.navigation, locale, zone.id],
+  );
+  const home = routes.find(({ route }) => route === '')?.href;
+  const name = label?.text ?? m.zone_home();
+  const language = label?.lang;
+  const currentRoute = subjectTitle ? undefined : route;
+  const root = useMemo(
+    (): SecondaryMenu['home'] => ({
+      label: name,
+      ...(language ? { lang: language } : {}),
+      ...(home ? { href: home } : {}),
+      ...(home && currentRoute === '' ? { current: true } : {}),
+    }),
+    [name, language, home, currentRoute],
+  );
+  const currentMenu = useMemo(
+    (): SecondaryMenu =>
+      menu ?? {
+        label: m.zone_navigation(),
+        home: root,
+        destinations: zoneNavigationDestinations(routes, locale, currentRoute),
+      },
+    [menu, root, routes, locale, currentRoute],
+  );
+  const avatar = identity.avatar;
+  const searchAction = searchPreset?.action;
+  const searchParams = searchPreset?.params;
+  const search = useMemo((): HeaderSearchPreset => {
+    const { home: start } = currentMenu;
+    const pages = secondarySearchLinks(currentMenu);
+    if (start.href && !pages.some((page) => page.href === start.href))
+      pages.unshift({ href: start.href, label: start.label });
+    return {
+      scope: {
+        kind: 'Zone',
+        id: zone.id,
+        name,
+        ...(avatar ? { image: avatar } : {}),
+        ...(searchAction ? { searchAction } : {}),
+      },
+      ...(searchParams ? { params: searchParams } : {}),
+      pages,
+    };
+  }, [currentMenu, zone.id, name, avatar, searchAction, searchParams]);
+  useRegisterHeaderSearchPreset(search);
   const trail: SecondaryCrumb[] = [
     root,
     ...routes
@@ -151,7 +195,7 @@ export function ZoneShell({
         branding={identity}
         {...(trailLabel ? { trailLabel } : {})}
         {...(zone.headerMode ? { headerMode: zone.headerMode } : {})}
-        menu={menu ?? { label: m.zone_navigation(), home: root, destinations }}
+        menu={currentMenu}
       >
         {returnTo ? (
           <p className="mb-4">

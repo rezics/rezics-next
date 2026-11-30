@@ -4,6 +4,7 @@ import { act, useCallback, useLayoutEffect } from 'react';
 import * as start from '../.storybook/react-start';
 import type { BrowserSession } from '../src/session/browser-state';
 import type { HeaderSuggestionLoader } from '../src/search/header-search/suggestions';
+import type { HeaderSearchProps } from '../src/search/header-search/header-search';
 import type { SearchScope } from '../src/search/header-search/types';
 import type { SuggestionResult } from '../src/search/suggestions';
 
@@ -78,6 +79,10 @@ type Props = {
   globalLoader: HeaderSuggestionLoader;
   scopedLoader?: HeaderSuggestionLoader;
   scope?: SearchScope;
+  draft?: Pick<
+    HeaderSearchProps,
+    'initialQuery' | 'draftKey' | 'committed' | 'fields' | 'pages' | 'presentation' | 'isCurrentPreset'
+  >;
 };
 
 async function mountSearch() {
@@ -145,6 +150,7 @@ async function mountSearch() {
         observeSession={observeSession}
         history={history}
         initialQuery="Prince"
+        {...props.draft}
         loadSuggestions={props.globalLoader}
         loadScopedSuggestions={props.scopedLoader}
         onNavigate={(href) => visits.push(href)}
@@ -191,6 +197,135 @@ const selectCurrent = async (app: Awaited<ReturnType<typeof mountSearch>>) => {
   expect(app.visits).toEqual([href]);
   app.visits.length = 0;
 };
+
+test('a compound Realm draft survives a presentation change and can open the same query in Filters', async () => {
+  const app = await mountSearch();
+  const id = '5a522c45-d94f-4d36-8b2a-3af80d988cff';
+  const filter = JSON.stringify({ and: [{ realm: { id } }, { type: 'schema:Book' }] });
+  const condition = JSON.stringify({ or: [{ type: 'schema:Book' }, { type: 'schema:VideoGame' }] });
+  const props: Props = {
+    locale: 'en',
+    boundary: 0,
+    globalLoader: app.loader('global'),
+    scope: { kind: 'Realm', id, name: 'Archivists', searchAction: `/en/search?filter=${encodeURIComponent(filter)}` },
+    draft: {
+      draftKey: 'realm-entry',
+      committed: false,
+      initialQuery: 'atlas',
+      fields: [
+        ['condition', condition],
+        ['f.schema:genre', 'fantasy'],
+        ['f.schema:genre', 'historical'],
+        ['kinds', 'subject'],
+        ['language', 'ja'],
+        ['language', 'en'],
+        ['r.schema:datePublished', '{"gte":2020}'],
+        ['sort', 'rating'],
+        ['cursor', 'obsolete'],
+      ],
+    },
+  };
+  const field = (name: string) =>
+    [...app.host.querySelectorAll<HTMLInputElement>('input[type="hidden"]')]
+      .filter((input) => input.name === name)
+      .map((input) => input.value);
+  try {
+    await app.render(props);
+    expect(app.input().value).toBe('atlas');
+    expect(app.host.querySelector('[data-slot="avatar-fallback"]')?.textContent).toBe('A');
+    expect(field('f.schema:genre')).toEqual(['fantasy', 'historical']);
+    expect(field('cursor')).toEqual([]);
+    const original = app.input();
+    await act(async () => original.focus());
+    await app.editQuery('handwritten atlas');
+    await app.render({ ...props, draft: { ...props.draft, presentation: 'icon' } });
+    expect(app.input()).toBe(original);
+    expect(app.input().value).toBe('handwritten atlas');
+    expect(document.activeElement).toBe(original);
+
+    const filters = [...app.host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      button.textContent?.startsWith('Filters'),
+    )!;
+    await act(async () => filters.click());
+    const url = new URL(app.visits.pop()!, 'https://site.test');
+    expect(url.hash).toBe('#search-filters');
+    expect(url.searchParams.get('q')).toBe('handwritten atlas');
+    expect(url.searchParams.get('filter')).toBe(filter);
+    expect(url.searchParams.get('condition')).toBe(condition);
+    expect(url.searchParams.getAll('language')).toEqual(['ja', 'en']);
+    expect(url.searchParams.getAll('f.schema:genre')).toEqual(['fantasy', 'historical']);
+    expect(url.searchParams.get('r.schema:datePublished')).toBe('{"gte":2020}');
+    expect(url.searchParams.get('sort')).toBe('rating');
+
+    await act(async () => app.open());
+    await act(async () =>
+      app.host.querySelector<HTMLButtonElement>('button[aria-label="Remove Archivists scope"]')!.click(),
+    );
+    expect(app.visits).toEqual([]);
+    expect(app.input().value).toBe('handwritten atlas');
+    expect(field('filter')).toEqual([JSON.stringify({ type: 'schema:Book' })]);
+    expect(field('condition')).toEqual([condition]);
+    expect(field('f.schema:genre')).toEqual([]);
+    expect(field('language')).toEqual(['ja', 'en']);
+    await app.render({ ...props, draft: { ...props.draft, draftKey: 'returned-history-entry', committed: true } });
+    expect(app.input()).toBe(original);
+    expect(app.input().value).toBe('atlas');
+    expect(field('filter')).toEqual([filter]);
+    const limit = 'a'.repeat(512);
+    await app.editQuery(limit);
+    expect(app.input().value).toBe(limit);
+    await app.editQuery('字'.repeat(171));
+    expect(app.input().value).toBe(limit);
+    expect(app.input().getAttribute('aria-invalid')).toBe('true');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the single Zone search matches admitted local pages and rejects a selection after the source retires', async () => {
+  const app = await mountSearch();
+  let admitted = true;
+  try {
+    await app.render({
+      locale: 'en',
+      boundary: 0,
+      globalLoader: app.loader('global'),
+      scope: { kind: 'Zone', id: 'archive', name: 'The Archive' },
+      draft: {
+        draftKey: 'archive-home',
+        committed: false,
+        initialQuery: 'North Sill',
+        fields: [['f.schema:genre', 'fiction']],
+        isCurrentPreset: () => admitted,
+        pages: [
+          { label: 'North Sill', href: '/en/zones/archive/north-sill' },
+          { label: 'North Sill', href: '//elsewhere.invalid/' },
+          { label: 'Archive Index', href: '/en/zones/archive/index' },
+        ],
+      },
+    });
+    await act(async () => app.input().focus());
+    expect(app.options().map((option) => option.textContent?.trim())).toEqual(['North Sill']);
+    const option = app.options()[0]!;
+    await act(async () => app.key('ArrowDown'));
+    expect(app.input().getAttribute('aria-activedescendant')).toBe(option.id);
+    admitted = false;
+    await act(async () => app.key('Enter'));
+    expect(app.visits).toEqual([]);
+    admitted = true;
+    await act(async () => app.key('Enter'));
+    expect(app.visits).toEqual(['/en/zones/archive/north-sill']);
+    expect(app.requests).toEqual([]);
+    await act(async () => app.open());
+    await act(async () =>
+      app.host.querySelector<HTMLButtonElement>('button[aria-label="Remove The Archive scope"]')!.click(),
+    );
+    expect(app.input().value).toBe('North Sill');
+    expect(app.host.querySelector<HTMLInputElement>('input[name="f.schema:genre"]')?.value).toBe('fiction');
+  } finally {
+    await app.close();
+  }
+});
 
 test('header suggestions retire at locale, scope and loader owner transitions', async () => {
   const app = await mountSearch();

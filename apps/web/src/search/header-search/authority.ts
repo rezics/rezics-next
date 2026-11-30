@@ -1,10 +1,14 @@
 import type { SearchScope } from './types';
 
+export function isLocalHeaderSearchHref(href?: string): href is string {
+  return Boolean(href?.startsWith('/') && !href.startsWith('//') && !/[\\\r\n\t]/.test(href));
+}
+
 /** A label is not search authority. Only a caller's existing local scoped route can submit a scoped query. */
 export function headerSearchAction(locale: string, scope?: SearchScope): string | undefined {
   if (!scope) return `/${locale}/search`;
   const action = scope.searchAction;
-  return action?.startsWith('/') && !action.startsWith('//') && !/[\\\r\n]/.test(action) ? action : undefined;
+  return isLocalHeaderSearchHref(action) ? action : undefined;
 }
 
 /** Empty-input Backspace is the same explicit scope removal as the chip's remove button. */

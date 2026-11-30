@@ -1,3 +1,4 @@
+import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { X } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
@@ -11,16 +12,10 @@ export function ScopeChip({ scope, locale, onRemove }: { scope: SearchScope; loc
 
   return (
     <span className="inline-flex min-w-0 max-w-40 shrink items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs text-secondary-foreground">
-      {scope.image ? (
-        <img src={scope.image} alt="" className="size-5 shrink-0 rounded-full object-cover" />
-      ) : (
-        <span
-          aria-hidden="true"
-          className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/10 font-semibold"
-        >
-          {scope.name.slice(0, 1)}
-        </span>
-      )}
+      <Avatar aria-hidden="true" size="sm" className="size-5 data-[size=sm]:size-5">
+        {scope.image && <AvatarImage src={scope.image} alt="" />}
+        <AvatarFallback>{Array.from(scope.name)[0] ?? '?'}</AvatarFallback>
+      </Avatar>
       <span className="truncate">{scope.name}</span>
       <Button type="button" variant="ghost" size="icon-xs" aria-label={removeLabel} onClick={onRemove}>
         <X aria-hidden="true" />

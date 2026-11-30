@@ -86,6 +86,7 @@ function PreparedShellPreview({
                   : 'Reading together',
                 path: '/realms/reading',
               },
+              { id: 'field-notes', kind: 'zone', title: 'Field Notes', path: '/zones/field-notes' },
               { id: 'quiet', kind: 'space', title: 'A quiet space', path: '/spaces/quiet' },
             ]}
           />
@@ -261,17 +262,57 @@ export const NotificationCount: Story = {
   },
 };
 
-// Keep the canonical ID; the adopted Following section is intentionally non-collapsible.
 export const FoldedCommunities: Story = {
-  name: 'Following communities',
+  name: 'Folding Zones and Realms',
   play: async (context) => {
     const { canvas } = await shellReady(context);
     if (compactPhone()) await userEvent.click(canvas.getByRole('button', { name: m.shell_open_navigation() }));
-    const surface = compactPhone()
-      ? within(await within(document.body).findByRole('dialog', { name: m.shell_navigation() }))
-      : canvas;
-    const section = within(surface.getByRole('region', { name: m.library_following_heading() }));
-    await expect(section.getByRole('link', { name: 'Reading together' })).toBeVisible();
+    const navigation = compactPhone()
+      ? await within(document.body).findByRole('navigation', { name: m.shell_navigation(), exact: true })
+      : await canvas.findByRole('navigation', { name: m.shell_navigation(), exact: true });
+    const surface = within(navigation);
+    const zones = navigation.querySelector<HTMLElement>('[data-shell-navigation-group="zones"]')!;
+    const realms = navigation.querySelector<HTMLElement>('[data-shell-navigation-group="realms"]')!;
+    const zone = within(zones).getByRole('link', { name: 'Field Notes' });
+    const realm = within(realms).getByRole('link', { name: 'Reading together' });
+    await expect(zone).toBeVisible();
+    await expect(realm).toBeVisible();
+    await expect(within(zones).getByRole('link', { name: m.zone_directory_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/zones`,
+    );
+    await expect(within(realms).getByRole('link', { name: m.realm_directory_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/directory`,
+    );
+
+    const search = surface.getByRole('link', { name: m.nav_search(), exact: true });
+    await expect(search.querySelector('svg')).toBeNull();
+    const homeLabel = surface.getByRole('link', { name: m.nav_home(), exact: true }).querySelector('span')!;
+    const searchLabel = search.querySelector('span')!;
+    await expect(Math.abs(homeLabel.getBoundingClientRect().x - searchLabel.getBoundingClientRect().x)).toBeLessThan(1);
+
+    const toggle = zones.querySelector('summary')!;
+    await userEvent.click(toggle);
+    await expect(zone).not.toBeVisible();
+    await expect(realm).toBeVisible();
+    if (compactPhone()) {
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(canvas.getByRole('button', { name: m.shell_open_navigation() }));
+      const reopened = await within(document.body).findByRole('navigation', {
+        name: m.shell_navigation(),
+        exact: true,
+      });
+      await expect(reopened.querySelector('[data-shell-navigation-group="zones"]')).not.toHaveAttribute('open');
+    } else {
+      await userEvent.click(toggle);
+      await expect(zone).toBeVisible();
+    }
+    const visible = compactPhone()
+      ? within(await within(document.body).findByRole('navigation', { name: m.shell_navigation(), exact: true }))
+      : surface;
+    const section = within(visible.getByRole('region', { name: m.library_following_heading() }));
+    await expect(section.getByRole('link', { name: 'A quiet space' })).toBeVisible();
     await expect(section.getByRole('link', { name: m.shell_manage_following() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library/following`,
@@ -406,9 +447,16 @@ export const CollapsedWorkspaceNavigation: Story = {
     await userEvent.clear(editor);
     await userEvent.type(editor, 'Keep this unsaved title');
     await userEvent.click(canvas.getByRole('button', { name: m.shell_collapse_navigation() }));
+    const reopen = canvas.getByRole('button', { name: m.shell_expand_navigation() });
+    await expect(reopen).toHaveFocus();
+    await expect(canvas.queryByRole('navigation', { name: m.shell_navigation(), exact: true })).toBeNull();
     await waitFor(() => expect(document.querySelector('[data-shell-context-navigation]')).toBeNull());
     await expect(editor).toHaveValue('Keep this unsaved title');
-    await userEvent.click(canvas.getByRole('button', { name: m.shell_expand_navigation() }));
+    await waitFor(() => {
+      const gap = context.canvasElement.querySelector('[data-slot="sidebar-gap"]')!;
+      expect(gap.getBoundingClientRect().width).toBe(0);
+    });
+    await userEvent.click(reopen);
     const region = await within(document.body).findByRole('region', { name: m.studio_workspace_book_navigation() });
     await expect(region).toBeVisible();
     await expect(editor).toHaveValue('Keep this unsaved title');

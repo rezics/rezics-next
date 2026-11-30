@@ -1,8 +1,11 @@
 import type { ZoneHeaderMode } from '@rezics/composition';
+import type { FilterDocument } from '@rezics/filter';
 import { Link, useLocation, type AnyRouter, type LinkComponentProps } from '@tanstack/react-router';
 import { ArrowRight, BookOpen, ChevronRight, Compass, History, MapPin, Users } from 'lucide-react';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { StoryPagePresentation } from '../../../.storybook/route-root';
+import { localizeHref } from '../../paraglide/runtime.js';
+import type { DiscoveryPage } from '../../search/discovery';
 import { PageStory } from '../page';
 import type { SecondaryCrumb } from '../../shell/secondary-navigation';
 import { ZoneShell } from '../../zones/zone-shell';
@@ -79,7 +82,66 @@ const archiveDestinations = [
   ...referenceLinks,
   seriesRecord,
 ];
-const ArchiveHeaderMode = createContext<ZoneHeaderMode>(zoneConfiguration.headerMode);
+type ArchivePresentation = { headerMode: ZoneHeaderMode; catalogueSearch: boolean };
+const ArchivePresentation = createContext<ArchivePresentation>({
+  headerMode: zoneConfiguration.headerMode,
+  catalogueSearch: false,
+});
+
+export const archiveSearchCondition = {
+  or: [{ type: { in: ['schema:Book'] } }, { type: { in: ['schema:BookSeries'] } }],
+} satisfies FilterDocument;
+export const archiveSearchLanguages = ['en', 'zh-Hant'];
+const archiveSearchDefaults = {
+  q: seriesTitle,
+  condition: JSON.stringify(archiveSearchCondition),
+  language: archiveSearchLanguages,
+};
+
+/** Illustrative native Search response for the sample's synthetic catalogue record. */
+function prepareArchiveCatalogueSearch() {
+  const previous = globalThis.fetch;
+  const id = seriesPath.split('/')[2]!;
+  const type = 'schema:BookSeries';
+  const response = {
+    hits: [
+      {
+        key: { owner: 'semantic', kind: type, route: Number.parseInt(id.slice(24, 28), 16), id },
+        summary: {
+          kind: 'subject',
+          value: {
+            id,
+            type,
+            types: [type],
+            label: { value: seriesTitle, language: 'en' },
+            creativeWork: true,
+            cover: null,
+          },
+        },
+        matchEvidence: { state: 'unavailable' },
+        labels: { en: seriesTitle },
+      },
+    ],
+    kinds: { values: [{ id: type, labels: { en: 'Book series' }, icon: 'book' }], next: null },
+    applicability: { type: 'all', statement: 'all' },
+    next: null,
+    as_of: '2026-11-01T00:00:00Z',
+  } satisfies DiscoveryPage;
+  globalThis.fetch = Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      if (request.url === 'http://kernel.local/v1/subjects:search' && request.method === 'POST') {
+        const body = (await request.clone().json()) as { representation?: string; text?: string };
+        if (body.representation === 'discovery-v1' && body.text === seriesTitle) return Response.json(response);
+      }
+      return previous(input, init);
+    },
+    { preconnect: previous.preconnect },
+  ) as typeof fetch;
+  return () => {
+    globalThis.fetch = previous;
+  };
+}
 const archiveZone = {
   id: archivePath.split('/').at(-1)!,
   revision: '1',
@@ -118,7 +180,8 @@ function archiveTrail(path: string): SecondaryCrumb[] {
 
 function SiltglassPresentation({ children }: { children: ReactNode }) {
   const path = useLocation({ select: (location) => location.pathname });
-  const headerMode = useContext(ArchiveHeaderMode);
+  const { headerMode, catalogueSearch } = useContext(ArchivePresentation);
+  const menu = useMemo(() => siltglassMenu(path), [path]);
   const view =
     path === archivePath || path.startsWith(`${archivePath}/`)
       ? configuredViews.get(path.slice(archivePath.length + 1))
@@ -134,10 +197,13 @@ function SiltglassPresentation({ children }: { children: ReactNode }) {
       <ZoneShell
         zone={{ ...archiveZone, headerMode }}
         locale="en"
-        menu={siltglassMenu(path)}
+        menu={menu}
         branding={{ avatar: northSill, artwork: headerArtwork }}
         trail={archiveTrail(path)}
         trailLabel="Archive location"
+        {...(catalogueSearch
+          ? { searchPreset: { action: localizeHref('/search'), params: archiveSearchDefaults } }
+          : {})}
       >
         <div className="siltglass py-5">
           <p className="siltglass-kicker mb-3">Original fiction sample</p>
@@ -908,15 +974,21 @@ function ConfiguredPage({ view }: { view: NonNullable<ReturnType<typeof configur
 export function SiltglassEncyclopedia({
   initialPath = archivePath,
   headerMode = zoneConfiguration.headerMode,
+  catalogueSearch = false,
 }: {
   initialPath?: string;
   headerMode?: ZoneHeaderMode;
+  catalogueSearch?: boolean;
 }) {
   return (
     <StoryPagePresentation value={SiltglassPresentation}>
-      <ArchiveHeaderMode value={headerMode}>
-        <PageStory visitor="Signed Out" path={initialPath} />
-      </ArchiveHeaderMode>
+      <ArchivePresentation value={{ headerMode, catalogueSearch }}>
+        <PageStory
+          visitor="Signed Out"
+          path={initialPath}
+          {...(catalogueSearch ? { prepareFixture: prepareArchiveCatalogueSearch } : {})}
+        />
+      </ArchivePresentation>
     </StoryPagePresentation>
   );
 }

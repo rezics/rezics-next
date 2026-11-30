@@ -1,8 +1,8 @@
 import type { KernelClient } from '@rezics/client';
 import { followListQuery, getFollowList, type FollowEdge } from '../library/follow-transport';
 
-/** This Space-filtered receiver supports only native Space and Realm destinations. */
-type NativeDestination = Extract<NonNullable<FollowEdge['destination']>, { kind: 'space' | 'realm' }>;
+type NativeDestination = Extract<NonNullable<FollowEdge['destination']>, { kind: 'space' | 'realm' | 'zone' }>;
+type ShellFollowType = 'space' | 'zone';
 export type ShellCommunity = {
   id: string;
   kind: NativeDestination['kind'];
@@ -10,10 +10,16 @@ export type ShellCommunity = {
   titleLanguage?: string;
   path: `/${string}`;
 };
-export type ShellCommunities = { subject: string; locale: string; items: ShellCommunity[]; more: boolean };
+export type ShellCommunities = {
+  subject: string;
+  locale: string;
+  items: ShellCommunity[];
+  more: boolean;
+  unavailable?: readonly ShellFollowType[];
+};
 export const SHELL_COMMUNITY_LIMIT = 12;
 
-/** Consume the FULL projection; never infer a Realm from ownership or a Space address from its UUID. */
+/** Remember the current destinations supplied by the native FULL projection. */
 export function shellFollowDestination(follow: FollowEdge): ShellCommunity | null {
   const { target, destination } = follow;
   if (
@@ -22,13 +28,13 @@ export function shellFollowDestination(follow: FollowEdge): ShellCommunity | nul
     !('label' in target) ||
     !target.label ||
     !destination ||
-    (destination.kind !== 'space' && destination.kind !== 'realm')
+    (destination.kind !== 'space' && destination.kind !== 'realm' && destination.kind !== 'zone') ||
+    follow.targetType !== (destination.kind === 'zone' ? 'zone' : 'space')
   )
     return null;
   const title = typeof target.label === 'string' ? target.label : target.label.value;
   const titleLanguage = typeof target.label === 'string' ? undefined : target.label.language;
   const path = shellDestinationPath(destination);
-  if (path === null) return null;
   return {
     id: follow.targetId,
     kind: destination.kind,
@@ -38,27 +44,45 @@ export function shellFollowDestination(follow: FollowEdge): ShellCommunity | nul
   };
 }
 
-function shellDestinationPath(destination: NativeDestination): `/${string}` | null {
+function shellDestinationPath(destination: NativeDestination): `/${string}` {
   switch (destination.kind) {
     case 'space':
       return `/spaces/${encodeURIComponent(destination.address)}`;
     case 'realm':
       return `/realms/${encodeURIComponent(destination.realmId)}`;
+    case 'zone':
+      return `/zones/${encodeURIComponent(destination.zoneId)}`;
   }
 }
 
-/** Filter before native paging so Subject follows cannot crowd Spaces out of the rail. */
+/** Each destination family gets its own bounded first page. */
 export async function loadShellCommunities(
   client: KernelClient,
   authorization: string,
-): Promise<Pick<ShellCommunities, 'items' | 'more'>> {
-  const result = await getFollowList(client, authorization, followListQuery(undefined, SHELL_COMMUNITY_LIMIT, 'space'));
-  if (result.error || !result.data) throw new Error('Community navigation unavailable');
-  return {
-    items: result.data.follows.flatMap((follow) => {
-      const item = shellFollowDestination(follow);
-      return item ? [item] : [];
+): Promise<Omit<ShellCommunities, 'subject' | 'locale'>> {
+  const types = ['space', 'zone'] as const;
+  const pages = await Promise.allSettled(
+    types.map(async (targetType) => {
+      const result = await getFollowList(
+        client,
+        authorization,
+        followListQuery(undefined, SHELL_COMMUNITY_LIMIT, targetType),
+      );
+      if (result.error || !result.data) throw new Error('Community navigation unavailable');
+      return {
+        items: result.data.follows.flatMap((follow) => {
+          const item = follow.targetType === targetType ? shellFollowDestination(follow) : null;
+          return item ? [item] : [];
+        }),
+        more: !!result.data.next,
+      };
     }),
-    more: !!result.data.next,
+  );
+  const unavailable = types.filter((_, index) => pages[index]?.status === 'rejected');
+  if (unavailable.length === types.length) throw new Error('Community navigation unavailable');
+  return {
+    items: pages.flatMap((page) => (page.status === 'fulfilled' ? page.value.items : [])),
+    more: pages.some((page) => page.status === 'fulfilled' && page.value.more),
+    ...(unavailable.length ? { unavailable } : {}),
   };
 }

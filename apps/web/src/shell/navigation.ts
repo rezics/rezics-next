@@ -24,7 +24,10 @@ export type NavigationContribution = Readonly<
     retainWhenUnavailable?: boolean;
     /** Affordance only; the native destination still authorizes every read and command. */
     operation?: NavigationOperation;
-  } & ({ kind: 'navigation'; group: 'primary' | 'personal' } | { kind: 'creation'; group: 'create' })
+  } & (
+    | { kind: 'navigation'; group: 'primary' | 'personal' | 'zones' | 'realms' }
+    | { kind: 'creation'; group: 'create' }
+  )
 >;
 
 export type ResolvedNavigationEntry = Readonly<
@@ -36,9 +39,9 @@ export type ResolvedNavigationEntry = Readonly<
     unavailable?: boolean;
   }
 >;
-const groups = { primary: 0, personal: 1, create: 2 } as const;
+const groups = { primary: 0, personal: 1, zones: 2, realms: 3, create: 4 } as const;
 
-export type NavigationPlacement = 'global-sidebar' | 'account-tools' | 'contextual';
+export type NavigationPlacement = 'global-sidebar' | 'zones' | 'realms' | 'account-tools' | 'contextual';
 const shellEssentials = [
   'shell.home',
   'books.catalogue',
@@ -55,9 +58,15 @@ export function navigationForPlacement(
   session: NavigationSession,
 ): readonly NavigationContribution[] {
   if (placement === 'contextual') return entries;
+  if (placement === 'zones' || placement === 'realms') return entries.filter((entry) => entry.group === placement);
   if (placement === 'account-tools')
     return entries.filter(
-      (entry) => entry.kind === 'navigation' && !shellEssentials.includes(entry.id) && entry.id !== 'shell.inbox',
+      (entry) =>
+        entry.kind === 'navigation' &&
+        entry.group !== 'zones' &&
+        entry.group !== 'realms' &&
+        !shellEssentials.includes(entry.id) &&
+        entry.id !== 'shell.inbox',
     );
   // TODO: receive user-customized sidebar placement here when its native contract exists.
   return entries

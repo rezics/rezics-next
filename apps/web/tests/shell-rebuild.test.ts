@@ -368,9 +368,7 @@ test.serial(
       expect(state.covered, colorScheme).toEqual([true, true, true]);
       expect(state.home.top, colorScheme).toBeGreaterThanOrEqual(0);
       expect(state.home.bottom, colorScheme).toBeLessThanOrEqual(state.inner);
-      const toggle = page
-        .getByRole('banner')
-        .getByRole('button', { name: own.shell_collapse_navigation!, exact: true });
+      const toggle = page.getByRole('button', { name: own.shell_collapse_navigation!, exact: true });
       expect(await toggle.isVisible(), colorScheme).toBe(true);
       await page.context().close();
     }
@@ -399,12 +397,21 @@ test.serial(
         expect(await navigation.count(), `${where} navigation`).toBe(1);
         expect(await sheet.getByRole('navigation').count(), `${where} inside`).toBe(1);
         const names = await navigation
-          .locator('a')
+          .locator('[data-shell-primary-links] a')
           .evaluateAll((anchors) => anchors.map((a) => (a.textContent ?? '').trim()));
-        expect(names, where).toEqual(
-          signed
-            ? [own.nav_home, own.nav_search, own.nav_library, own.library_nav_collections]
-            : [own.nav_home, own.nav_search],
+        expect(names, where).toEqual([
+          own.nav_home,
+          own.books_catalogue_title,
+          own.nav_screen_catalogue,
+          own.nav_game_catalogue,
+          own.nav_search,
+          ...(signed ? [own.nav_library] : []),
+        ]);
+        expect(await navigation.locator('[data-shell-navigation-group="zones"] a').first().getAttribute('href')).toBe(
+          `/${locale}/zones`,
+        );
+        expect(await navigation.locator('[data-shell-navigation-group="realms"] a').first().getAttribute('href')).toBe(
+          `/${locale}/realms/directory`,
         );
         expect(await sheet.getByRole('button', { name: own.shell_close_navigation!, exact: true }).count(), where).toBe(
           1,

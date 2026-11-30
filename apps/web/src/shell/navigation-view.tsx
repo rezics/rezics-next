@@ -1,15 +1,17 @@
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { cn } from '@rezics/ui/utils';
 import {
   Clapperboard,
+  Compass,
   FilePenLine,
   FileText,
   Folders,
   Gamepad2,
+  Globe,
   House,
   Inbox,
   Library,
   ReceiptText,
-  Search,
   ShieldCheck,
 } from 'lucide-react';
 import { useOperation } from '../kernel/exposure';
@@ -67,7 +69,24 @@ export const defaultNavigation = createNavigation([
     order: 10,
     href: '/search',
     label: ({ locale }) => m.nav_search({}, { locale }),
-    icon: Search,
+  },
+  {
+    id: 'shell.zones.directory',
+    kind: 'navigation',
+    group: 'zones',
+    order: 0,
+    href: '/zones',
+    label: ({ locale }) => m.zone_directory_heading({}, { locale }),
+    icon: Compass,
+  },
+  {
+    id: 'shell.realms.directory',
+    kind: 'navigation',
+    group: 'realms',
+    order: 0,
+    href: '/realms/directory',
+    label: ({ locale }) => m.realm_directory_heading({}, { locale }),
+    icon: Globe,
   },
   {
     id: 'shell.library',
@@ -229,6 +248,45 @@ function NavigationEntry({
 
 export const shellNavigationLinkClass =
   'flex min-h-10 min-w-0 items-center gap-2 rounded-md p-2 text-sm wrap-anywhere whitespace-normal outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground';
+export const shellTextOnlyNavigationLinkClass = "before:size-4 before:shrink-0 before:content-['']";
+
+export function NavigationLink({
+  entry,
+  locale,
+}: {
+  entry: ResolvedNavigationEntry;
+  locale: NavigationVisit['locale'];
+}) {
+  const Icon = entry.icon;
+  const current = entry.current ? 'page' : undefined;
+  const className = cn(shellNavigationLinkClass, entry.id === 'shell.search' && shellTextOnlyNavigationLinkClass);
+  const content = (
+    <>
+      {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
+      <span className="min-w-0 wrap-anywhere">{entry.label}</span>
+    </>
+  );
+  if (entry.unavailable) {
+    const unavailable = m.library_subject_unavailable({}, { locale });
+    return (
+      <span
+        role="link"
+        aria-disabled="true"
+        aria-current={current}
+        title={unavailable}
+        className={cn(className, 'text-muted-foreground')}
+      >
+        {content}
+        <span className="sr-only">{`: ${unavailable}`}</span>
+      </span>
+    );
+  }
+  return (
+    <a href={entry.href} aria-current={current} className={className}>
+      {content}
+    </a>
+  );
+}
 
 export function NavigationLinks({
   label,
@@ -241,29 +299,7 @@ export function NavigationLinks({
   return (
     <nav aria-label={label} className={className ?? 'grid min-w-0 gap-1'}>
       <NavigationEntries {...props}>
-        {(entry) => {
-          const Icon = entry.icon;
-          if (entry.unavailable)
-            return (
-              <span
-                role="link"
-                aria-disabled="true"
-                aria-current={entry.current ? 'page' : undefined}
-                title={m.library_subject_unavailable({}, { locale: props.context.locale })}
-                className={`${shellNavigationLinkClass} text-muted-foreground`}
-              >
-                {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
-                <span className="min-w-0 wrap-anywhere">{entry.label}</span>
-                <span className="sr-only">{`: ${m.library_subject_unavailable({}, { locale: props.context.locale })}`}</span>
-              </span>
-            );
-          return (
-            <a href={entry.href} aria-current={entry.current ? 'page' : undefined} className={shellNavigationLinkClass}>
-              {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
-              <span className="min-w-0 wrap-anywhere">{entry.label}</span>
-            </a>
-          );
-        }}
+        {(entry) => <NavigationLink entry={entry} locale={props.context.locale} />}
       </NavigationEntries>
     </nav>
   );

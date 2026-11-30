@@ -491,7 +491,10 @@ An owner can save `headerMode` through the ordinary configuration command. The v
 pages and is disclosed with the public shell. `replace` is the default. `auto-hide` reveals the header on upward scroll.
 The same command chooses or clears `avatarMediaId` and `headerArtworkMediaId` independently. A selected image
 belongs to the Zone and its declared slot. The Web shell uses the artwork alongside the title and menu, and the
-avatar as the browser tab icon. Each public optional image describes one available derivative.
+avatar as the browser tab icon and the shared search scope identity. Admitted route labels feed page
+suggestions in the [shared search composer](../apps/web/src/search/README.md#page-presets). A catalogue
+surface with an existing Search destination can also provide complete defaults for that destination.
+Each public optional image describes one available derivative.
 The media download rechecks the current selection and Zone reader access. [Media owner](../services/kernel/src/content/README.md#zone-presentation-media)
 It has no owner ID, mounts, scope IDs, source names, private configured counts, total source counts,
 configuration, deletion evidence or history. Readable Collection summaries appear only through the separate
