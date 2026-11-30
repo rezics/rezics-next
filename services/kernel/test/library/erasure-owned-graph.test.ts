@@ -517,10 +517,28 @@ test('default native erasure releases the logical Everything registration and re
   );
   if (!logical) throw new Error('Installed logical Everything registration has no exact native hold');
   expect(logical.released).toBe(false);
+  const logicalStructure = async () =>
+    (
+      await f.db.admin.query<{
+        head: boolean;
+        generation: boolean;
+        sourceReference: boolean;
+        scope: boolean;
+      }>(
+        `SELECT
+           EXISTS (SELECT 1 FROM library.canonical_source_head WHERE (route,collection_id)=($1,$2)) AS head,
+           EXISTS (SELECT 1 FROM library.canonical_source_generation WHERE (route,collection_id)=($1,$2)) AS generation,
+           EXISTS (SELECT 1 FROM library.canonical_source_reference WHERE (route,collection_id)=($1,$2)) AS "sourceReference",
+           EXISTS (SELECT 1 FROM library.canonical_source_scope WHERE (route,collection_id)=($1,$2)) AS scope`,
+        [route, collectionId],
+      )
+    ).rows[0];
+  expect(await logicalStructure()).toEqual({ head: true, generation: true, sourceReference: true, scope: true });
 
   const erasure = await deletePersona(f.options, as);
   expect(erasure.accountId).toBe(accountId);
   await terminal(as.accountId);
+  expect(await logicalStructure()).toEqual({ head: false, generation: false, sourceReference: false, scope: false });
   for (const table of ['native_source_capture', 'native_source_receipt', 'native_source_hold'])
     expect(
       (
