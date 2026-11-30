@@ -708,6 +708,8 @@
   "book_reader_progress_unavailable": "Progress is unavailable. You can continue reading.",
   "book_reader_publication": "Published book {number}",
   "book_reader_offline_download": "Download chapter",
+  "book_reader_offline_downloads": "Downloaded chapters",
+  "book_reader_offline_empty": "No chapters downloaded on this device.",
   "book_reader_offline_saving": "Downloading chapter…",
   "book_reader_offline_saved": "Chapter downloaded on this device.",
   "book_reader_offline_missing": "This chapter is not downloaded on this device.",

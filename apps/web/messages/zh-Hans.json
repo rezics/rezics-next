@@ -708,6 +708,8 @@
   "book_reader_progress_unavailable": "进度暂不可用，你仍可继续阅读。",
   "book_reader_publication": "已出版书籍 {number}",
   "book_reader_offline_download": "下载章节",
+  "book_reader_offline_downloads": "已下载章节",
+  "book_reader_offline_empty": "此设备上没有已下载的章节。",
   "book_reader_offline_saving": "正在下载章节…",
   "book_reader_offline_saved": "章节已下载到此设备。",
   "book_reader_offline_missing": "此章节尚未下载到这台设备。",

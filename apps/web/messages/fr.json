@@ -708,6 +708,8 @@
   "book_reader_progress_unavailable": "La progression est indisponible. Vous pouvez continuer à lire.",
   "book_reader_publication": "Livre publié {number}",
   "book_reader_offline_download": "Télécharger le chapitre",
+  "book_reader_offline_downloads": "Chapitres téléchargés",
+  "book_reader_offline_empty": "Aucun chapitre téléchargé sur cet appareil.",
   "book_reader_offline_saving": "Téléchargement du chapitre…",
   "book_reader_offline_saved": "Chapitre téléchargé sur cet appareil.",
   "book_reader_offline_missing": "Ce chapitre n’a pas été téléchargé sur cet appareil.",

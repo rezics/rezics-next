@@ -708,6 +708,8 @@
   "book_reader_progress_unavailable": "Der Fortschritt ist nicht verfügbar. Du kannst weiterlesen.",
   "book_reader_publication": "Veröffentlichtes Buch {number}",
   "book_reader_offline_download": "Kapitel herunterladen",
+  "book_reader_offline_downloads": "Heruntergeladene Kapitel",
+  "book_reader_offline_empty": "Auf diesem Gerät sind keine Kapitel heruntergeladen.",
   "book_reader_offline_saving": "Kapitel wird heruntergeladen …",
   "book_reader_offline_saved": "Kapitel auf diesem Gerät heruntergeladen.",
   "book_reader_offline_missing": "Dieses Kapitel wurde auf diesem Gerät nicht heruntergeladen.",

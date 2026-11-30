@@ -708,6 +708,8 @@
   "book_reader_progress_unavailable": "進度暫時無法使用，你仍可繼續閱讀。",
   "book_reader_publication": "已出版書籍 {number}",
   "book_reader_offline_download": "下載章節",
+  "book_reader_offline_downloads": "已下載章節",
+  "book_reader_offline_empty": "此裝置上沒有已下載的章節。",
   "book_reader_offline_saving": "正在下載章節…",
   "book_reader_offline_saved": "章節已下載到此裝置。",
   "book_reader_offline_missing": "此章節尚未下載到這部裝置。",
