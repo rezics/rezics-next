@@ -15,8 +15,14 @@ import {
   realmClaimStatusResponse,
   type RealmClaimStatus,
   type RealmClaimStatusRead,
+  type RealmClaimWithdrawalInput,
+  type RealmClaimWithdrawalResult,
 } from '../src/community/realm-claim-status';
-import { readRealmClaimStatus, type RealmClaimStatusEnv } from '../src/community/realm-claim-status-native';
+import {
+  readRealmClaimStatus,
+  writeRealmClaimWithdrawal,
+  type RealmClaimStatusEnv,
+} from '../src/community/realm-claim-status-native';
 import { RealmClaimStatusView } from '../src/community/realm-claim-status-page';
 import { createRealmClaimCallerLifetime } from '../src/community/realm-claim-caller-lifetime';
 import recording from '../src/kernel/recorded/realm.json';
@@ -43,7 +49,17 @@ const pending: RealmClaimStatus = {
   approvedAt: null,
   currentEpisode: true,
 };
-const approved: RealmClaimStatus = { ...pending, state: 'approved', approvedAt: '2026-10-31T12:34:56.000Z' };
+const approved: RealmClaimStatus = {
+  ...pending,
+  state: 'approved',
+  approvedAt: '2026-10-31T12:34:56.000Z',
+  currentEpisode: false,
+};
+const withdrawn: RealmClaimStatus = { ...pending, state: 'withdrawn', withdrawnAt: '2026-10-31T13:00:00.000Z' };
+function nativePage(claimRequest: RealmClaimStatus | null, current: RealmClaimSnapshot = source) {
+  const { ownershipState, orphanedAt, claimEligibleAt } = current;
+  return { claimRequest, currentRealm: { ownershipState, orphanedAt, claimEligibleAt } };
+}
 const ready: RealmClaimRead = { kind: 'ready', snapshot: source, admission: 'allowed' };
 const own: RealmClaimStatusRead = { kind: 'ready', claimRequest: pending, source };
 const origin = 'https://kernel.example.test';
@@ -69,7 +85,7 @@ function deferred<T>() {
 
 test('Return to a real own Realm claim request and current native outcome', async () => {
   let current = source;
-  let fact = pending;
+  let fact: RealmClaimStatus = pending;
   let lost = true;
   const posts: Request[] = [];
   const points: Request[] = [];
@@ -80,7 +96,7 @@ test('Return to a real own Realm claim request and current native outcome', asyn
       const path = new URL(call.url).pathname;
       if (path.endsWith(`/claimRequests/${requestId}`)) {
         points.push(call);
-        return Response.json({ claimRequest: fact });
+        return Response.json(nativePage(fact, current));
       }
       if (call.method === 'POST') {
         posts.push(call);
@@ -130,7 +146,7 @@ test('Return to a real own Realm claim request and current native outcome', asyn
   const html = display(outcome);
   expect(html).toContain('Request approved');
   expect(html).toContain(approved.approvedAt!);
-  expect(html).toContain('does not establish that you still own');
+  expect(html).toContain('earlier period when this Realm had no owner');
   expect(html).toContain(`/realms/${realmId}`);
   expect(html).not.toContain('/spaces/');
   expect(html).not.toContain('Manage Realm');
@@ -142,22 +158,24 @@ test('reload recovers one current own receipt, unknown prevents duplication, and
   let result: RealmClaimStatusRead = own;
   let reads = 0;
   let posts = 0;
-  const control = createRealmClaim(
-    realmId,
-    ready,
-    {
-      read: async () => ready,
-      mine: async () => {
-        reads++;
-        return result;
+  const createControl = () =>
+    createRealmClaim(
+      realmId,
+      ready,
+      {
+        read: async () => ready,
+        mine: async () => {
+          reads++;
+          return result;
+        },
+        request: async () => {
+          posts++;
+          return { kind: 'unavailable' };
+        },
       },
-      request: async () => {
-        posts++;
-        return { kind: 'unavailable' };
-      },
-    },
-    () => key,
-  );
+      () => key,
+    );
+  const control = createControl();
   expect(mayRequestRealmClaim(control.getSnapshot())).toBe(false);
   await control.refresh();
   expect(control.getSnapshot().recovered?.requestId).toBe(requestId);
@@ -168,16 +186,17 @@ test('reload recovers one current own receipt, unknown prevents duplication, and
   await control.submit();
   expect(posts).toBe(0);
   result = { kind: 'ready', claimRequest: null, source };
-  await control.refresh();
-  expect(mayRequestRealmClaim(control.getSnapshot())).toBe(true);
-  await control.submit();
-  expect(control.getSnapshot().intent?.idempotencyKey).toBe(key);
+  const fresh = createControl();
+  await fresh.refresh();
+  expect(mayRequestRealmClaim(fresh.getSnapshot())).toBe(true);
+  await fresh.submit();
+  expect(fresh.getSnapshot().intent?.idempotencyKey).toBe(key);
   result = own;
-  await control.refresh();
-  expect(control.getSnapshot()).toMatchObject({ outcome: 'uncertain', intent: { idempotencyKey: key } });
-  expect(mayRetryRealmClaim(control.getSnapshot())).toBe(true);
-  await control.retry();
-  expect(posts).toBe(2);
+  await fresh.refresh();
+  expect(fresh.getSnapshot()).toMatchObject({ outcome: 'pending', recovered: pending });
+  expect(mayRetryRealmClaim(fresh.getSnapshot())).toBe(false);
+  await fresh.retry();
+  expect(posts).toBe(1);
   expect(reads).toBe(4);
 });
 
@@ -243,7 +262,7 @@ test('current session credentials and before/final read and participation bind e
       const path = new URL(call.url).pathname;
       calls.push(path);
       return path.endsWith('/claimRequests/mine')
-        ? Response.json({ claimRequest: pending })
+        ? Response.json(nativePage(pending))
         : path.endsWith('/participation')
           ? new Response(null, { status: 204 })
           : Response.json({ realm: { ...recording.realm, ...source } });
@@ -265,11 +284,11 @@ test('current session credentials and before/final read and participation bind e
 test('source failures, unrelated identity, closure and revoked final access never become an empty own result', async () => {
   let round = 0;
   let finalStatus = 204;
-  let claimResponse = Response.json({ claimRequest: pending });
+  let claimResponse = Response.json(nativePage(pending));
   const client = createKernelClient(origin, {
     fetch: async (url) => {
       const path = new URL(String(url)).pathname;
-      if (path.includes('/claimRequests/')) return claimResponse;
+      if (path.includes('/claimRequests/')) return claimResponse.clone();
       if (path.endsWith('/participation')) {
         round++;
         return new Response(null, { status: round % 2 === 0 ? finalStatus : 204 });
@@ -289,11 +308,11 @@ test('source failures, unrelated identity, closure and revoked final access neve
     round = 0;
   }
   finalStatus = 403;
-  claimResponse = Response.json({ claimRequest: pending });
+  claimResponse = Response.json(nativePage(pending));
   expect(await readRealmClaimStatus(client, request(), env, { realmId, requestId })).toEqual({ kind: 'denied' });
   finalStatus = 204;
   round = 0;
-  claimResponse = Response.json({ claimRequest: null });
+  claimResponse = Response.json(nativePage(null));
   expect(await readRealmClaimStatus(client, request(), env, { realmId })).toEqual({
     kind: 'ready',
     claimRequest: null,
@@ -317,7 +336,7 @@ test('source failures, unrelated identity, closure and revoked final access neve
 
 test('historical pending differs from approval and closed DTOs exclude private identity or invented dates', () => {
   const old: RealmClaimStatusRead = { kind: 'ready', source, claimRequest: { ...pending, currentEpisode: false } };
-  expect(display(old)).toContain('earlier orphan episode');
+  expect(display(old)).toContain('earlier period with no owner');
   expect(display(old)).not.toContain('Request approved');
   for (const bad of [
     null,
@@ -404,4 +423,86 @@ test('caller retirement withholds the original status and suppresses its late po
   await refreshing;
   expect(control.getSnapshot()).toMatchObject({ read: { kind: 'unavailable' }, busy: false });
   expect(reads).toBe(1);
+});
+
+test('explicit withdrawal retries the same native command and rereads the retained exact receipt', async () => {
+  const input = { realmId, requestId };
+  const calls: { path: string; key: string | null }[] = [];
+  let reads = 0;
+  const client = createKernelClient(origin, {
+    fetch: async (url, init) => {
+      const call = new Request(url, init);
+      const path = new URL(call.url).pathname;
+      calls.push({ path, key: call.headers.get('idempotency-key') });
+      if (calls.length === 1) throw new Error('Lost native acknowledgment');
+      const { currentEpisode: _episode, approvedAt: _approval, ...receipt } = withdrawn;
+      return Response.json(receipt);
+    },
+  });
+  const terminal: RealmClaimStatusRead = { kind: 'ready', claimRequest: withdrawn, source };
+  const control = createRealmClaimStatus(
+    input,
+    own,
+    {
+      read: async () => {
+        reads++;
+        return terminal;
+      },
+      withdraw: (data) => writeRealmClaimWithdrawal(client, new Request(request(), { method: 'POST' }), env, data),
+    },
+    undefined,
+    () => key,
+  );
+  await control.send();
+  expect(calls).toHaveLength(0);
+  control.prepareWithdrawal();
+  expect(control.getSnapshot().outcome).toBe('confirming');
+  control.cancelWithdrawal();
+  await control.send();
+  expect(calls).toHaveLength(0);
+  control.prepareWithdrawal();
+  await control.send();
+  expect(control.getSnapshot()).toMatchObject({ outcome: 'uncertain', intent: { input: { idempotencyKey: key } } });
+  expect(reads).toBe(0);
+  await control.send();
+  const command = { path: `/v1/realms/${realmId}/claimRequests/${requestId}:withdraw`, key: JSON.stringify(key) };
+  expect(calls).toEqual([command, command]);
+  expect(reads).toBe(1);
+  expect(control.getSnapshot()).toMatchObject({ outcome: 'withdrawn', intent: null, read: terminal });
+  control.prepareWithdrawal();
+  expect(control.getSnapshot().outcome).toBe('withdrawn');
+  expect(display(terminal)).toContain('Request withdrawn');
+  expect(display(terminal)).toContain(withdrawn.withdrawnAt);
+});
+
+test('a retired claimant cannot publish withdrawal results or run readback', async () => {
+  const started = deferred<RealmClaimWithdrawalInput>();
+  const finishing = deferred<RealmClaimWithdrawalResult>();
+  const lifetime = createRealmClaimCallerLifetime(() => true);
+  let reads = 0;
+  const control = createRealmClaimStatus(
+    { realmId, requestId },
+    own,
+    {
+      read: async () => {
+        reads++;
+        return own;
+      },
+      withdraw: (input) => {
+        started.resolve(input);
+        return finishing.promise;
+      },
+    },
+    lifetime,
+    () => key,
+  );
+  control.prepareWithdrawal();
+  const sending = control.send();
+  expect(await started.promise).toEqual({ realmId, requestId, idempotencyKey: key });
+  lifetime.retire();
+  const { currentEpisode: _episode, approvedAt: _approval, ...receipt } = withdrawn;
+  finishing.resolve({ kind: 'withdrawn', receipt });
+  await sending;
+  expect(reads).toBe(0);
+  expect(control.getSnapshot()).toMatchObject({ read: { kind: 'unavailable' }, intent: null, outcome: 'idle' });
 });

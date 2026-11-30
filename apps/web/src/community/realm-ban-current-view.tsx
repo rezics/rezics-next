@@ -1,7 +1,7 @@
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { normalizeRealmBanTargetHandle } from './realm-ban-target';
-import { realmBanEpisodeAdvice } from './realm-ban-current';
+import { realmBanEpisodeForUnban } from './realm-ban-current';
 import type { InstalledRealmBanPage, RealmBanRow } from './realm-bans';
 import { ManagementField, ManagementReference } from './members/management-ui';
 
@@ -53,6 +53,20 @@ export function RealmBanEpisodeIdentity({ ban }: { ban: Readonly<RealmBanRow> })
   return <RealmBanIdentity accountId={ban.accountId} identity={ban.account} />;
 }
 
+export function RealmBanExpiryTime({ expiresAt }: { expiresAt: string | null | undefined }) {
+  return expiresAt ? (
+    <time dateTime={expiresAt} dir="ltr" className="[overflow-wrap:anywhere]">
+      {expiresAt
+        .replace('T', ' ')
+        .replace(/\.000Z$/, '')
+        .replace(/Z$/, '')}{' '}
+      UTC
+    </time>
+  ) : (
+    m.realm_bans_no_expiry()
+  );
+}
+
 export function RealmBanEpisodeView({
   ban,
   includeAccount = true,
@@ -82,12 +96,15 @@ export function RealmBanEpisodeView({
           {ban.at.replace('T', ' ').replace(/Z$/, '')} UTC
         </time>
       </ManagementField>
+      <ManagementField label={m.realm_bans_details_expiry()}>
+        <RealmBanExpiryTime expiresAt={ban.expiresAt} />
+      </ManagementField>
     </dl>
   );
 }
 
 export function RealmBanNativeAdvice({ ban, realmId }: { ban: Readonly<RealmBanRow>; realmId: string }) {
-  return realmBanEpisodeAdvice(ban, realmId) ? (
+  return realmBanEpisodeForUnban(ban, realmId) ? (
     <div className="space-y-2 border-s-2 ps-3 text-sm text-muted-foreground">
       <p>{m.realm_bans_native_advice()}</p>
       <p>{m.realm_bans_unban_confirm()}</p>

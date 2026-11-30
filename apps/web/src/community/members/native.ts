@@ -1,4 +1,8 @@
 import type { KernelClient } from '@rezics/client';
+import { isPlatformClosedProblem } from '../../kernel/platform-closed';
+import { validExpectedReader, type ExpectedReader } from '../../session/expected-reader';
+import { nativeMembershipEffect } from '../realm-leave-recovery.ts';
+import type { MemberRemovalIntent, MemberRemovalResult } from './source';
 
 type MembersGet = ReturnType<KernelClient['realms']>['members']['get'];
 type MembersOptions = NonNullable<Parameters<MembersGet>[0]>;
@@ -47,6 +51,70 @@ export function validateRealmMembersRead(input: unknown): RealmMembersReadInput 
   };
 }
 
+export type RealmMemberRemoveInput = MemberRemovalIntent & ExpectedReader;
+
+export function validateRealmMemberRemove(input: unknown): RealmMemberRemoveInput {
+  if (!record(input)) throw new Error('Invalid Realm member removal');
+  const { realmId, accountId, episode, authority, idempotencyKey } = input;
+  if (
+    !validExpectedReader(input) ||
+    !id(input.expectedReader) ||
+    !id(realmId) ||
+    !id(accountId) ||
+    !id(idempotencyKey) ||
+    !text(episode, 64) ||
+    !episode ||
+    !text(authority, 64) ||
+    !authority
+  )
+    throw new Error('Invalid Realm member removal');
+  return {
+    realmId,
+    accountId,
+    episode,
+    authority,
+    idempotencyKey,
+    expectedReader: input.expectedReader,
+    expectedCredential: input.expectedCredential,
+  };
+}
+
+export async function removeNativeRealmMember(
+  client: KernelClient,
+  intent: MemberRemovalIntent,
+  authorization: string,
+): Promise<MemberRemovalResult> {
+  const { realmId, accountId, episode, authority, idempotencyKey } = intent;
+  const headers = { authorization, 'idempotency-key': JSON.stringify(idempotencyKey) };
+  try {
+    const result = await client.realms({ realmId }).members({ accountId }).delete({ episode, authority }, { headers });
+    const receipt: unknown = result.data;
+    if (
+      result.status === 202 &&
+      !result.error &&
+      record(receipt) &&
+      keys(receipt, ['realmId', 'accountId', 'episode', 'workflowId']) &&
+      receipt.realmId === realmId &&
+      receipt.accountId === accountId &&
+      receipt.episode === episode &&
+      text(receipt.workflowId, 200) &&
+      receipt.workflowId
+    )
+      return { kind: 'accepted', receipt: { realmId, accountId, episode, workflowId: receipt.workflowId } };
+    if (result.status === 401 || result.status === 403 || result.status === 404) return { kind: 'denied' };
+    if (result.status === 412) return { kind: 'changed' };
+    const problem = result.error?.value;
+    if (
+      isPlatformClosedProblem(result.status, problem) ||
+      nativeMembershipEffect(result.status, problem) === 'not-applied'
+    )
+      return { kind: 'rejected' };
+  } catch {
+    // A lost response does not establish that the native command failed.
+  }
+  return { kind: 'unknown' };
+}
+
 function identity(value: unknown, accountId: string): boolean {
   if (value === null) return true;
   if (!record(value) || value.id !== accountId || !['actor', 'organization'].includes(String(value.kind))) return false;
@@ -72,6 +140,7 @@ function action(
   operation: keyof NativeRealmMember['actions'],
   realmId: string,
   accountId: string,
+  currentEpisode: string | null,
 ): value is NativeRealmMemberAction {
   if (!record(value)) return false;
   if (value.state === 'prohibited')
@@ -115,6 +184,16 @@ function action(
       value.expectedStatus === 204 &&
       value.body === null
     );
+  if (operation === 'removeMember')
+    return (
+      currentEpisode !== null &&
+      value.method === 'DELETE' &&
+      value.path === `${base}/members/${accountId}` &&
+      value.expectedStatus === 202 &&
+      record(value.body) &&
+      keys(value.body, ['episode']) &&
+      value.body.episode === currentEpisode
+    );
   return false;
 }
 const actionNames = [
@@ -143,7 +222,13 @@ function member(value: unknown, realmId: string): value is NativeRealmMember {
   return (
     keys(value.actions, [...actionNames]) &&
     actionNames.every((name) =>
-      action((value.actions as Record<string, unknown>)[name], name, realmId, value.accountId as string),
+      action(
+        (value.actions as Record<string, unknown>)[name],
+        name,
+        realmId,
+        value.accountId as string,
+        value.membership === 'member' ? (value.episode as string) : null,
+      ),
     )
   );
 }

@@ -6,7 +6,7 @@ SELECT b.board_id AS id, b.visibility='published' AS public, b.realm_id,
          SELECT 1 FROM unnest(:accounts::uuid[]) AS actor(account_id)
          JOIN community.realm_ban ban ON ban.route=b.route AND ban.realm_id=b.realm_id
            AND ban.account_id=actor.account_id
-         WHERE upper_inf(ban.valid) AND ban.valid @> input.at LIMIT 1
+         WHERE ban.valid @> input.at LIMIT 1
        ) AS unbanned
 FROM unnest(:routes::integer[], :ids::uuid[]) AS wanted(route,id)
 CROSS JOIN input

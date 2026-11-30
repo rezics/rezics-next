@@ -7,7 +7,7 @@ import { approveRealmClaim } from '../../src/access/realm-claim.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { readOwnRealmClaim, type RealmClaimStatus } from '../../src/community/realm-claim-status.ts';
 import { requestRealmClaim } from '../../src/community/realm-continuity.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority } from '../content/support/disclosure-fixtures.ts';
 import {
@@ -92,7 +92,16 @@ async function status(path: string, bearer = claimant().bearer): Promise<RealmCl
   });
   if (body.claimRequest)
     expect(Object.keys(body.claimRequest).sort()).toEqual(
-      ['realmId', 'requestId', 'state', 'orphanedAt', 'requestedAt', 'approvedAt', 'currentEpisode'].sort(),
+      [
+        'realmId',
+        'requestId',
+        'state',
+        'orphanedAt',
+        'requestedAt',
+        'approvedAt',
+        'currentEpisode',
+        ...(body.claimRequest.state === 'withdrawn' ? ['withdrawnAt'] : []),
+      ].sort(),
     );
   return body.claimRequest;
 }
@@ -262,6 +271,120 @@ test('obsolete pending and approved receipts preserve original facts across nati
     { 'if-match': JSON.stringify(realm.headRevisionId) },
   );
   expect(governance.status).toBe(403);
+});
+
+test('only the current claimant can withdraw one exact pending request, with a replayable receipt', async () => {
+  const { realmId } = await createRealm();
+  await orphan(realmId);
+  await seedGovernanceAuthority(
+    system.database.pool,
+    PLATFORM_RESOURCE.route,
+    PLATFORM_RESOURCE.id,
+    owner().actor.accountId,
+    ['realm:approve_claim'],
+  );
+  const pending = await requestRealmClaim(deps(), claimant().actor, realmId, context());
+  const exact = `${base(realmId)}/${pending.value.requestId}`;
+  const command = `${exact}:withdraw`;
+  const headers = { 'idempotency-key': JSON.stringify(crypto.randomUUID()) };
+  expect((await request('POST', command, '')).status).toBe(401);
+  expect((await request('POST', command, owner().bearer, undefined, headers)).status).toBe(404);
+  expect((await status(exact))?.state).toBe('pending');
+
+  const applied = await request('POST', command, claimant().bearer, undefined, headers);
+  expect(applied.status, await applied.clone().text()).toBe(200);
+  const receipt = await applied.json();
+  expect(receipt).toEqual({
+    realmId,
+    requestId: pending.value.requestId,
+    orphanedAt: new Date(pending.value.orphanedAt).toISOString(),
+    requestedAt: new Date(pending.value.requestedAt).toISOString(),
+    withdrawnAt: at,
+    state: 'withdrawn',
+  });
+  const replay = await request('POST', command, claimant().bearer, undefined, headers);
+  expect(replay.status).toBe(200);
+  expect(await replay.json()).toEqual(receipt);
+  const terminal = { ...receipt, currentEpisode: true, approvedAt: null };
+  expect(await status(exact)).toEqual(terminal);
+  expect(await status(`${base(realmId)}/mine`)).toEqual(terminal);
+  const read = await request('GET', exact);
+  expect((await read.json()).requestAdvice.available).toBe(false);
+  expect((await request('POST', base(realmId), claimant().bearer, {})).status).toBe(409);
+  expect((await request('POST', command)).status).toBe(409);
+  expect((await request('POST', `${exact}:approve`, owner().bearer)).status).toBe(409);
+  const queue = await request('GET', `${base(realmId)}?inspectRequestId=${pending.value.requestId}`, owner().bearer);
+  expect(queue.status, await queue.clone().text()).toBe(200);
+  expect(await queue.json()).toMatchObject({ claimRequests: [], selectedRequest: null });
+});
+
+test('simultaneous approval and withdrawal cannot both end the same exact claim', async () => {
+  const approver = system.actors.moderator;
+  await seedGovernanceAuthority(
+    system.database.pool,
+    PLATFORM_RESOURCE.route,
+    PLATFORM_RESOURCE.id,
+    approver.actor.accountId,
+    ['realm:approve_claim'],
+  );
+
+  async function prepareClaim() {
+    const { realmId } = await createRealm();
+    await orphan(realmId);
+    // Mirror the ordinary approval fixture: the orphan has no remaining owner
+    // role, and the native role frontier must establish that absence.
+    await system.database.pool.query(
+      `DELETE FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2
+        AND subject_kind='identity' AND subject_role='' AND grant_role='community.realm.owner'`,
+      [routeOf(realmId), realmId],
+    );
+    await system.database.pool.query('SELECT access.advance_current_resource_roles($1)', [at]);
+    await system.database.pool.query('SELECT access.advance_current_resource_roles($1)', [at]);
+    const pending = await requestRealmClaim(deps(), claimant().actor, realmId, context());
+    const { requestId } = pending.value;
+    return {
+      realmId,
+      requestId,
+      orphanedAt: pending.value.orphanedAt,
+      exact: `${base(realmId)}/${requestId}`,
+    };
+  }
+
+  const control = await prepareClaim();
+  const allowed = await request('POST', `${control.exact}:approve`, approver.bearer);
+  expect(allowed.status, await allowed.clone().text()).toBe(200);
+  const approval = {
+    realmId: control.realmId,
+    requestId: control.requestId,
+    claimantAccountId: claimant().actor.accountId,
+    state: 'owned',
+  };
+  expect(await allowed.json()).toEqual({
+    claim: {
+      ...approval,
+      orphanedAt: new Date(control.orphanedAt).toISOString(),
+      approvedAt: at,
+    },
+  });
+  const events = await system.database.pool.query(
+    `SELECT data FROM core.outbox WHERE partition_no=$1 AND subject=$2
+      AND type='com.rezics.access.realm.claim.approve.v1'`,
+    [partitionOf(routeOf(control.realmId)!), control.realmId],
+  );
+  expect(events.rows).toEqual([
+    { data: { ...approval, orphanedAt: control.orphanedAt, approvedAt: expect.any(String) } },
+  ]);
+  expect(new Date(events.rows[0]!.data.approvedAt).toISOString()).toBe(at);
+
+  const { exact } = await prepareClaim();
+  const [withdraw, approve] = await Promise.all([
+    request('POST', `${exact}:withdraw`),
+    request('POST', `${exact}:approve`, approver.bearer),
+  ]);
+  expect([withdraw.status, approve.status].sort(), await Promise.all([withdraw.text(), approve.text()])).toEqual([
+    200, 409,
+  ]);
+  expect((await status(exact))?.state).toBe(withdraw.status === 200 ? 'withdrawn' : 'approved');
 });
 
 test('fresh final authority and source failures never turn into a receipt or empty recovery', async () => {

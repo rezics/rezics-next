@@ -94,7 +94,7 @@ function button(host: Element, name: string, index = 0) {
 const click = async (node: HTMLElement) => {
   await act(async () => node.click());
 };
-const commandForm = 'form:not([method="get"])';
+const commandForm = '[data-slot="loan-command-form"]';
 const submit = async (host: Element) => {
   const form = host.querySelector(commandForm);
   if (!form) throw new Error('Missing selected operation form');
@@ -125,6 +125,7 @@ test('supplied rows keep their order and mount fields only for the deliberately 
     const review = button(view.host, m.library_loans_inspect());
     await click(review);
     expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
+    expect(view.host.querySelector('[data-slot="loan-calendar-form"]')).not.toBeNull();
     const extend = button(view.host, m.library_loans_extend());
     await click(extend);
     expect(view.host.querySelectorAll(commandForm)).toHaveLength(1);
@@ -165,7 +166,13 @@ test('initial Copy read preserves an edited field and deliberate refresh returns
     page: { ...source(), items: [] },
     item: null,
   };
-  const copy = { id: 'selected-copy', revision: 7 } as Parameters<typeof CopyLoanPanel>[0]['copy'];
+  const copy = {
+    id: 'selected-copy',
+    revision: 7,
+    kind: 'physical',
+    status: 'owned',
+    disposedOn: null,
+  } as Parameters<typeof CopyLoanPanel>[0]['copy'];
   const view = await mount(
     <>
       <input aria-label="Copy field" />

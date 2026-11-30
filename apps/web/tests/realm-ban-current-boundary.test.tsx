@@ -113,7 +113,7 @@ async function click(label: string) {
   });
 }
 async function select(accountId = id(999)) {
-  const input = host.querySelectorAll('input')[1]!;
+  const input = host.querySelector<HTMLInputElement>('input[maxlength="36"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, accountId);
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
@@ -139,6 +139,7 @@ test('legacy pages retain unavailable exact observations through the installed a
         actor: n % 2 ? null : id(201),
         reason: 'Actual reason',
         at: '2026-11-02T14:05:00Z',
+        expiresAt: null,
       })),
       next: 'opaque-next',
     };

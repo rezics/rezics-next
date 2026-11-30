@@ -1,3 +1,4 @@
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -71,11 +72,12 @@ const target: RealmBanTarget = {
     operatorId: null,
   },
 };
-const row = { accountId: previousAccountId, reason: fullReason, actor, at: suppliedAt };
+const facts = { accountId: previousAccountId, reason: fullReason, actor, at: suppliedAt, expiresAt: null };
+const row = realmBanEpisodeFixture(realmId, facts);
 const success: BanWriteResult = {
   ok: true,
   action: 'ban',
-  ban: { ...row, accountId, realmId, workflowId: 'private-removal-reference' },
+  ban: { ...facts, accountId, realmId, workflowId: 'private-removal-reference' },
 };
 function boundary(initial?: BanReadState) {
   const reads: (string | undefined)[] = [];
@@ -284,7 +286,7 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
     await tick();
   });
   expect(source.writes).toHaveLength(1);
-  source.setPage({ items: [{ ...row, accountId }], next: null });
+  source.setPage({ items: [realmBanEpisodeFixture(realmId, { ...facts, accountId })], next: null });
   source.setWrite(success);
   await click(m.realm_bans_retry());
   expect(source.writes).toHaveLength(2);

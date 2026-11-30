@@ -26,17 +26,17 @@ export function RealmClaimStatusExample({
 }) {
   const fixture = useMemo(() => {
     // Declared response examples, not native recordings or proof of approval.
-    const claimRequest: RealmClaimStatus = {
+    const identity = {
       realmId: receipt.realmId,
       requestId: receipt.requestId,
       orphanedAt: receipt.orphanedAt,
       requestedAt: receipt.requestedAt,
-      approvedAt: null,
-      currentEpisode: true,
-      state: 'pending',
-      ...(scenario === 'approved' ? { state: 'approved', approvedAt } : {}),
-      ...(scenario === 'obsolete' ? { currentEpisode: false } : {}),
+      currentEpisode: scenario !== 'obsolete',
     };
+    const claimRequest: RealmClaimStatus =
+      scenario === 'approved'
+        ? { ...identity, state: 'approved', approvedAt }
+        : { ...identity, state: 'pending', approvedAt: null };
     const source =
       scenario === 'approved'
         ? {

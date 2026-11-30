@@ -1,11 +1,15 @@
-import { useEffect, useId, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { ManagementField, ManagementReference, ManagementReferences } from './members/management-ui';
 import { localizeHref } from '../paraglide/runtime.js';
 import { createRealmClaimStatus, type RealmClaimStatusAdapter, type RealmClaimStatusRead } from './realm-claim-status';
-import type { RealmClaimCallerLifetime } from './realm-claim-caller-lifetime';
+import {
+  createRealmClaimCallerLifetime,
+  useRealmClaimDeparture,
+  type RealmClaimCallerLifetime,
+} from './realm-claim-caller-lifetime';
 import { RealmClaimDate } from './realm-claim-date';
 
 export function RealmClaimStatusView({
@@ -15,7 +19,7 @@ export function RealmClaimStatusView({
   adapter,
   load = false,
   ready = true,
-  lifetime,
+  lifetime: suppliedLifetime,
   connectionRevision = 0,
 }: {
   realmId: string;
@@ -28,30 +32,53 @@ export function RealmClaimStatusView({
   connectionRevision?: number;
 }) {
   const id = useId();
+  const lifetime = useMemo(
+    () => suppliedLifetime ?? createRealmClaimCallerLifetime(() => true),
+    [suppliedLifetime, realmId, requestId, adapter],
+  );
   const control = useMemo(
     () => createRealmClaimStatus({ realmId, requestId }, initial, adapter, lifetime),
     [realmId, requestId, adapter, lifetime],
   );
   const snapshot = useSyncExternalStore(control.subscribe, control.getSnapshot, control.getSnapshot);
+  useRealmClaimDeparture(lifetime, control, ready);
   useEffect(() => {
     control.reconnect();
     control.observe(initial);
     return () => control.disconnect();
   }, [control, initial]);
   useEffect(() => {
-    if (load || (lifetime && connectionRevision > 0)) {
-      const ticket = lifetime?.ticket();
+    if (load || connectionRevision > 0) {
+      const ticket = lifetime.ticket();
       queueMicrotask(() => {
-        if (lifetime && ticket !== undefined && !lifetime.owns(ticket)) return;
+        if (!lifetime.owns(ticket)) return;
         void control.refresh();
       });
     }
   }, [control, load, lifetime, connectionRevision]);
-  const active = ready && (!lifetime || lifetime.current());
+  const active = ready && lifetime.current();
   const state = active
     ? snapshot
-    : { read: initial.kind === 'signed-out' ? initial : { kind: 'unavailable' as const }, busy: false };
+    : {
+        read: initial.kind === 'signed-out' ? initial : { kind: 'unavailable' as const },
+        busy: false,
+        outcome: 'idle' as const,
+      };
   const receipt = state.read.kind === 'ready' ? state.read.claimRequest : null;
+  const canWithdraw = active && adapter.withdraw && receipt?.state === 'pending' && receipt.currentEpisode;
+  const confirming = state.outcome === 'confirming';
+  const uncertain = state.outcome === 'uncertain';
+  const withdrawn = receipt?.state === 'withdrawn';
+  const cancel = useRef<HTMLButtonElement>(null);
+  const withdrawalTrigger = useRef<HTMLButtonElement>(null);
+  const restoreTrigger = useRef(false);
+  useEffect(() => {
+    if (confirming) cancel.current?.focus();
+    else if (restoreTrigger.current) {
+      restoreTrigger.current = false;
+      withdrawalTrigger.current?.focus();
+    }
+  }, [confirming]);
   return (
     <article
       className="mx-auto min-w-0 w-full max-w-3xl space-y-7 px-4 py-8 [overflow-wrap:anywhere] sm:px-6"
@@ -78,16 +105,22 @@ export function RealmClaimStatusView({
             className="min-w-0 space-y-5 p-5 sm:p-6 [&>details>summary]:min-h-7 [&>details>summary]:focus-visible:outline-2 [&>details>summary]:focus-visible:outline-offset-2 [&>details>summary]:focus-visible:outline-ring max-md:[&>details>summary]:hitbox-y-[9px] pointer-coarse:[&>details>summary]:hitbox-y-[9px]"
           >
             <ContentItemHeading level={2} id={`${id}-case`} className="text-xl font-semibold">
-              {receipt.state === 'approved' ? m.realm_claim_status_approved() : m.realm_claim_pending()}
+              {receipt.state === 'approved'
+                ? m.realm_claim_status_approved()
+                : withdrawn
+                  ? m.realm_claim_status_withdrawn()
+                  : m.realm_claim_pending()}
             </ContentItemHeading>
             <p className="text-sm leading-7">
               {receipt.state === 'approved'
                 ? receipt.currentEpisode
                   ? m.realm_claim_status_approved_help()
                   : m.realm_claim_status_old_episode()
-                : receipt.currentEpisode
-                  ? m.realm_claim_review_help()
-                  : m.realm_claim_status_old_pending()}
+                : withdrawn
+                  ? m.realm_claim_status_withdrawn_help()
+                  : receipt.currentEpisode
+                    ? m.realm_claim_review_help()
+                    : m.realm_claim_status_old_pending()}
             </p>
             {!receipt.currentEpisode && receipt.state === 'pending' ? (
               <p className="text-sm text-muted-foreground">{m.realm_claim_status_old_episode()}</p>
@@ -104,6 +137,11 @@ export function RealmClaimStatusView({
               <ManagementField label={m.realm_claim_requested_at()}>
                 <RealmClaimDate className="select-text" value={receipt.requestedAt} />
               </ManagementField>
+              {withdrawn ? (
+                <ManagementField label={m.realm_claim_status_withdrawn_at()}>
+                  <RealmClaimDate className="select-text" value={receipt.withdrawnAt} />
+                </ManagementField>
+              ) : null}
               {receipt.approvedAt ? (
                 <ManagementField label={m.realm_claim_status_approved_at()}>
                   <RealmClaimDate className="select-text" value={receipt.approvedAt} />
@@ -129,14 +167,55 @@ export function RealmClaimStatusView({
                     : m.realm_claim_status_unavailable()}
           </p>
         )}
-        <Button
-          variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start max-md:hitbox-y-[9px] pointer-coarse:hitbox-y-[9px]"
-          disabled={!active || state.busy}
-          onClick={() => void control.refresh()}
-        >
-          {state.busy ? m.realm_claim_status_checking() : m.realm_claim_status_check_again()}
-        </Button>
+        {confirming ? <p id={`${id}-withdraw`}>{m.realm_claim_withdraw_confirmation()}</p> : null}
+        {uncertain ? <p role="status">{m.realm_claim_withdraw_uncertain()}</p> : null}
+        {state.outcome === 'conflict' ? <p role="status">{m.realm_claim_withdraw_conflict()}</p> : null}
+        {state.outcome === 'withdrawn' && !withdrawn ? <p role="status">{m.realm_claim_status_withdrawn()}</p> : null}
+        <div className="flex flex-wrap gap-3">
+          {confirming ? (
+            <>
+              <Button variant="destructive" aria-describedby={`${id}-withdraw`} onClick={() => void control.send()}>
+                {m.realm_claim_withdraw_confirm()}
+              </Button>
+              <Button
+                ref={cancel}
+                variant="outline"
+                onClick={() => {
+                  restoreTrigger.current = true;
+                  control.cancelWithdrawal();
+                }}
+              >
+                {m.realm_claim_withdraw_cancel()}
+              </Button>
+            </>
+          ) : (
+            <>
+              {canWithdraw && !uncertain ? (
+                <Button
+                  ref={withdrawalTrigger}
+                  variant="outline"
+                  disabled={state.busy}
+                  onClick={control.prepareWithdrawal}
+                >
+                  {m.realm_claim_withdraw()}
+                </Button>
+              ) : null}
+              {uncertain ? (
+                <Button variant="outline" disabled={state.busy} onClick={() => void control.send()}>
+                  {m.realm_claim_withdraw_retry()}
+                </Button>
+              ) : null}
+              <Button
+                variant="outline"
+                className="h-auto min-h-7 max-w-full whitespace-normal text-start max-md:hitbox-y-[9px] pointer-coarse:hitbox-y-[9px]"
+                disabled={!active || state.busy}
+                onClick={() => void control.refresh()}
+              >
+                {state.busy ? m.realm_claim_status_checking() : m.realm_claim_status_check_again()}
+              </Button>
+            </>
+          )}
+        </div>
       </section>
     </article>
   );

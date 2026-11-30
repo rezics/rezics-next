@@ -18,7 +18,7 @@ final tuple. QueryClient replacement is also a source replacement. It fetches no
 
 The Control captures the original Realm, readiness, parent lifetime, read/write/resolve functions and initial
 read object. Replacing any of them retires the private visit before rendering its successor. Retirement hides
-and unmounts the private list, cursor, target, selection, reason, both confirmations, uncertain command and
+and unmounts the private list, cursor, target, selection, reason, expiry, both confirmations, uncertain command and
 receipt. Returning an old tuple does not restore them. A replacement ready caller obtains a fresh ordinary
 native list. A repeated initial read object cannot seed another visit after replacement or disconnection;
 a distinct initial object is an explicitly supplied new read generation for standalone callers.
@@ -36,14 +36,14 @@ retirement marker prevents a genuinely new mount from borrowing a disconnected v
 within the synchronous effect-replay window. Default Panel mounts always perform a new native read.
 
 Read generation, target intent and connection ownership guard every queued transport and settlement. Target
-edits, selection, reason changes and cancellation invalidate old confirmation intent. Refresh replaces the
+edits, selection, reason or expiry changes and cancellation invalidate old confirmation intent. Refresh replaces the
 read generation and aborts lookup; abort is only an optimization. A single synchronous operation owner spans
 final exact identity revalidation and the resulting ban send. Repeated activation cannot slip a second
 command between them. Only the owning operation can release busy, and current recoverable failures release
 it. A retired success, denial or transport failure cannot update the successor, refresh it or turn an accepted
 receipt into an uncertain result.
 
-Only an explicit uncertain retry resends the frozen command's exact Realm, target, action, reason and
+Only an explicit uncertain retry resends the frozen command's exact Realm, target, action, reason, optional UTC expiry and
 idempotency key. It does not perform a speculative new target lookup or invent a new intent. Refresh and other
 commands remain excluded until that uncertain result is resolved or its caller retires. A current success
 refreshes the list; a recoverable refresh failure preserves its definitive receipt. Native forbidden, closed,
@@ -54,12 +54,12 @@ removal completion, and unban does not promise membership restoration or follow 
 ## Departure
 
 Ban controls register with the existing page authoring departure owner; standalone controls use its boundary.
-Nonempty target input or reason, an explicit selected account, either reviewed confirmation, and sending or
+Nonempty target input, reason or expiry, an explicit selected account, either reviewed confirmation, and sending or
 uncertain commands require the shared Stay/Leave decision. Opening management and inspecting rows are browsing.
 Cancelling an unsent confirmation clears only that confirmation; remaining draft fields still protect departure.
 Keyboard review keeps its current focus position; Cancel returns focus to the review trigger, and a successful settlement
 focuses the existing result boundary only when focus remains on the removed confirmation action.
-Stay preserves the exact reviewed identity, reason and confirmation without resolving the handle again or
+Stay preserves the exact reviewed identity, reason, expiry and confirmation without resolving the handle again or
 generating a new key. An uncertain retry retains the original immutable command and excludes refresh.
 
 Confirmed Leave synchronously retires the original visit gate, aborts lookup and invalidates operation, read
@@ -96,6 +96,15 @@ lookup remains one exact handle read, and a fresh ban uses its existing final ex
 point command. There is no polling, history/directory scan, additional role read, per-row identity read or new
 background work.
 
+The moderator may enter an exact UTC end in either existing ban form. The review freezes that instant into the
+command and the accepted receipt displays the native episode's end. Leaving the field empty makes the ban indefinite.
+The current list and exact inspection display the admitted scheduled end. A new read after expiry treats the episode
+as absent. Only the native command decides whether a new requested end remains in the future at its authoritative time.
+
+List, exact inspection and selected-member unban confirm the opening episode returned by native ban review.
+The selected-member action reads the exact episode before it opens confirmation. The DELETE query retains
+that episode on retry. A stale or elapsed review cannot lift a replacement restriction.
+
 ## Installed current ban review
 
 The installed `KernelClient.realms({ realmId }).bans.get` admits the composed response and original
@@ -115,7 +124,7 @@ Accounts completed membership removal. A missing exact observation stays unavail
 Every operational row remains visible. Disclosed target/moderator labels and handles use only the native
 identity projection. Links admit only its canonical `/@handle` destination. Concealed identities use the
 localized Account label and operational key without a link; a null native actor means an erased moderator.
-The actual reason/time, jointly disclosed Realm/Space context and episode-bound native unban advice appear
+The actual reason, start and scheduled end, jointly disclosed Realm/Space context and episode-bound native unban advice appear
 with the row. Advice describes an observation; the original command still reauthorizes, including protected
 role refusal. A removal observation cannot establish workflow completion.
 

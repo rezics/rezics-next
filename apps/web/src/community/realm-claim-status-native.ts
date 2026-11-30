@@ -1,13 +1,18 @@
 import type { KernelClient } from '@rezics/client';
+import { MediaProblem } from '../media/kernel';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { realmClaimSnapshot, sameRealmClaimSource } from './realm-claim';
 import {
   realmClaimStatusResponse,
+  realmClaimWithdrawalReceipt,
+  validateRealmClaimWithdrawal,
   validateRealmClaimStatusRead,
   type RealmClaimStatusInput,
   type RealmClaimStatusRead,
+  type RealmClaimWithdrawalInput,
+  type RealmClaimWithdrawalResult,
 } from './realm-claim-status';
 
 export type RealmClaimStatusEnv = Partial<SessionEnv>;
@@ -52,19 +57,55 @@ export async function readRealmClaimStatus(
     if (result.status === 404) return { kind: 'denied' };
     if (result.status === 403) return { kind: 'denied' };
     if (result.status !== 200 || result.error || !result.data) return { kind: 'unavailable' };
-    const claimRequest = realmClaimStatusResponse(result.data, input);
+    const claimRequest = realmClaimStatusResponse({ claimRequest: result.data.claimRequest }, input);
     if (claimRequest === undefined) return { kind: 'unavailable' };
     const final = await access();
     if (final.kind !== 'ready') return final;
-    if (!sameRealmClaimSource(before.source, final.source)) return { kind: 'unavailable' };
+    const nativeSource = result.data.currentRealm;
+    if (
+      !sameRealmClaimSource(before.source, final.source) ||
+      !nativeSource ||
+      nativeSource.ownershipState !== final.source.ownershipState ||
+      nativeSource.orphanedAt !== final.source.orphanedAt ||
+      nativeSource.claimEligibleAt !== final.source.claimEligibleAt
+    )
+      return { kind: 'unavailable' };
     if (
       claimRequest?.currentEpisode &&
-      final.source.ownershipState === 'orphaned' &&
-      claimRequest.orphanedAt !== final.source.orphanedAt
+      (final.source.ownershipState !== 'orphaned' || claimRequest.orphanedAt !== final.source.orphanedAt)
     )
       return { kind: 'unavailable' };
     return { kind: 'ready', source: final.source, claimRequest };
   } catch (error) {
+    return { kind: isPlatformClosedError(error) ? 'closed' : 'unavailable' };
+  }
+}
+
+/** The mounted native command owns claimant identity, current admission and case locks. */
+export async function writeRealmClaimWithdrawal(
+  client: KernelClient,
+  request: Request,
+  env: RealmClaimStatusEnv,
+  input: RealmClaimWithdrawalInput,
+): Promise<RealmClaimWithdrawalResult> {
+  input = validateRealmClaimWithdrawal(input);
+  try {
+    const stale = await prepareSession(request, env);
+    const authorization = viewerCredential(request);
+    if (stale || !authorization) return { kind: 'signed-out' };
+    const headers = { authorization, 'idempotency-key': JSON.stringify(input.idempotencyKey) };
+    const result = await client
+      .realms({ realmId: input.realmId })
+      .claimRequests({ requestId: input.requestId })
+      .$withdraw.post(undefined, { headers });
+    if (isPlatformClosedProblem(result.status, result.error?.value)) return { kind: 'closed' };
+    if (result.status === 401) return { kind: 'signed-out' };
+    if (result.status === 403 || result.status === 404) return { kind: 'denied' };
+    if (result.status === 409 || result.status === 422) return { kind: 'conflict' };
+    const receipt = result.status === 200 && !result.error ? realmClaimWithdrawalReceipt(result.data, input) : null;
+    return receipt ? { kind: 'withdrawn', receipt } : { kind: 'unavailable' };
+  } catch (error) {
+    if (error instanceof MediaProblem && error.problem.status === 403) return { kind: 'denied' };
     return { kind: isPlatformClosedError(error) ? 'closed' : 'unavailable' };
   }
 }

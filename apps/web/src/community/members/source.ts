@@ -44,6 +44,7 @@ export type MemberSelectionRead =
         add: 'available' | 'unavailable' | 'unknown';
         ban: 'available' | 'unavailable' | 'unknown';
         unban: 'available' | 'unavailable' | 'unknown';
+        remove?: 'available' | 'unavailable' | 'unknown';
       };
     }
   | { kind: 'concealed' | 'denied' | 'unavailable' | 'failed' | 'changed' };
@@ -68,6 +69,22 @@ export type MemberAdditionIntent = Readonly<{
 
 export type MemberAdditionResult = { kind: 'accepted'; workflowId: string } | { kind: 'rejected' | 'unknown' };
 
+export type MemberRemovalIntent = Readonly<{
+  realmId: string;
+  accountId: string;
+  episode: string;
+  authority: string;
+  idempotencyKey: string;
+}>;
+
+export type MemberRemovalReceipt = Pick<MemberRemovalIntent, 'realmId' | 'accountId' | 'episode'> & {
+  workflowId: string;
+};
+
+export type MemberRemovalResult =
+  | { kind: 'accepted'; receipt: MemberRemovalReceipt }
+  | { kind: 'denied' | 'changed' | 'rejected' | 'unknown' };
+
 export interface RealmMembersSource {
   /**
    * Optional producer-owned lifetime for one connected visit. Capture before any read.
@@ -85,6 +102,7 @@ export interface RealmMembersSource {
   readonly readSelected: (address: MemberSelectionAddress) => Promise<MemberSelectionRead>;
   /** Installed only after the membership command owner and exact selected readback are available. */
   readonly addMember?: (intent: MemberAdditionIntent) => Promise<MemberAdditionResult>;
+  readonly removeMember?: (intent: MemberRemovalIntent) => Promise<MemberRemovalResult>;
 }
 
 /** Explicitly unavailable fixture for compositions that have not installed the native source. */

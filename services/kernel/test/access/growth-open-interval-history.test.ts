@@ -18,6 +18,7 @@ const key = {
   subject_role: '',
   action: 'realm:participate',
   reason: 'realm_ban',
+  expires_at: null,
   grant_role: 'realm.member',
   transaction_id: Bun.randomUUIDv7(),
 };

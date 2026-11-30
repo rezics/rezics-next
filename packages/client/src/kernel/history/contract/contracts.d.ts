@@ -171,6 +171,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.access.organization-created.v1': EventClassification;
     'com.rezics.access.organization-handle-published.v1': EventClassification;
     'com.rezics.access.rating-counter.changed.v1': EventClassification;
+    'com.rezics.access.realm.claim.approve.v1': EventClassification;
     'com.rezics.access.registration-expired.v1': EventClassification;
     'com.rezics.access.registration-handle-released.v1': EventClassification;
     'com.rezics.access.role-grant.change.v1': EventClassification;
