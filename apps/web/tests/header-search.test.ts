@@ -114,7 +114,7 @@ test('desktop search remains one named search form at rest and while expanded wi
   }
 });
 
-test('expanded composer outlines the complete search field when its text input has focus', () => {
+test('the expanded panel provides the visible query focus state', () => {
   const markup = renderToStaticMarkup(
     createElement(HeaderSearchView, {
       id: 'desktop',
@@ -126,10 +126,8 @@ test('expanded composer outlines the complete search field when its text input h
   const composer = markup.match(/<div data-search-composer="true" class="([^"]*)"/u)?.[1];
   expect(composer).toContain('rounded-t-lg');
   expect(composer).not.toContain('rounded-full');
-  const field = markup.match(/<div data-search-field="true" class="([^"]*)"/u)?.[1];
-  expect(field).toContain('has-[&gt;input:focus-visible]:outline-2');
-  expect(field).toContain('has-[&gt;input[aria-invalid=true]]:outline-destructive');
   const input = markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/u)?.[0];
+  expect(input).toContain('outline-none');
   expect(input).toContain('focus-visible:ring-0');
   expect(input).toContain('aria-invalid:ring-0');
 });

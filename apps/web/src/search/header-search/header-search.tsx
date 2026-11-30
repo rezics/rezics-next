@@ -470,10 +470,7 @@ export function HeaderSearchView({
               data-search-composer
               className={cn(expanded ? 'shrink-0 rounded-t-lg border-b border-border/60' : 'rounded-md')}
             >
-              <div
-                data-search-field
-                className="flex min-w-0 items-center gap-2 rounded-md px-2 -outline-offset-2 outline-ring has-[>input:focus-visible]:outline-2 has-[>input[aria-invalid=true]]:outline-2 has-[>input[aria-invalid=true]]:outline-destructive"
-              >
+              <div className="flex min-w-0 items-center gap-2 px-2">
                 {expanded ? (
                   <Button
                     type="button"
