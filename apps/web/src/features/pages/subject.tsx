@@ -36,6 +36,7 @@ import { StoryArcProfileEntry } from '../catalogue/story-arc-profile-entry';
 import { MangaProfileEntry } from '../catalogue/manga-profile-entry';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { LiteraryReaderEntry } from '../catalogue/literary-reader/entry';
+import { EditionCitationExport } from '../catalogue/literary-reader/edition-citation-export';
 import { literaryGrain, literaryReaderType } from '../catalogue/literary-reader/model';
 import { literaryAddress } from '../catalogue/literary-reader/navigation';
 import { recipePublicationReading } from './recipe-publication/model';
@@ -1058,6 +1059,34 @@ export function SubjectPage({
         )}
       </>
     );
+  const citationExport =
+    overview &&
+    read &&
+    literarySubject &&
+    page.catalogue?.state === 'released' &&
+    page.catalogue.type === literarySubject.type &&
+    page.catalogue.definitions &&
+    page.catalogue.digest ? (
+      <EditionCitationExport
+        key={JSON.stringify([
+          literarySubject.id,
+          literarySubject.revision,
+          literarySubject.context,
+          page.catalogue.digest,
+          locale,
+        ])}
+        subject={literarySubject}
+        related={read.related}
+        definitions={page.catalogue.definitions}
+        directions={page.catalogue.directions}
+        digest={page.catalogue.digest}
+        reader={reader ?? defaultReader}
+        locale={locale}
+        routeLabel={subjectPageTitle(page, locale)}
+        context={page.context}
+        realm={realm}
+      />
+    ) : null;
   const jsonLd = overview ? subjectPageJsonLd(page, locale) : undefined;
   // TODO: Let readers customize the offered tabs here; retain canonical views and return addresses.
   const viewNavigation =
@@ -1296,7 +1325,14 @@ export function SubjectPage({
                 {...(ratio ? { ratio } : {})}
                 {...(relations ? { relations } : {})}
                 {...(page.catalogue?.directions !== undefined ? { directions: page.catalogue.directions } : {})}
-                {...(!page.account && renderedActions ? { headerActions: renderedActions } : {})}
+                {...(!page.account && {
+                  headerActions: (
+                    <>
+                      {renderedActions}
+                      {citationExport}
+                    </>
+                  ),
+                })}
               >
                 <div className="flex w-full flex-col gap-8">
                   {composition.header ? (

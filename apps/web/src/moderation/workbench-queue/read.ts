@@ -16,6 +16,7 @@ import {
 } from '../private-reader-lifetime';
 import { readModerationAppealPage, type Appeal, type AppealPage, type AppealProvenance } from '../appeals-read';
 import {
+  readModerationReportPage,
   readModerationReports,
   reportTargetsContainer,
   type CommunityReportTarget,
@@ -24,6 +25,7 @@ import {
 } from '../reports-read';
 import { historySource, readWorkbenchHistory, type HistoryRead, type HistorySource } from '../workbench-history/read';
 import { nativeModerationDirectory } from './native-directory';
+import type { RelatedReportSummary } from './related-reports';
 import {
   moderationDirectoryPage,
   nativeModerationDirectoryUnavailable,
@@ -81,6 +83,12 @@ export type WorkbenchRead = PrivateReaderRead & {
 };
 export type WorkbenchReader = (search: WorkbenchSearch, signal?: AbortSignal) => Promise<WorkbenchRead>;
 
+type ScopedReportPage = {
+  reports: Report[];
+  next: string | null;
+  reporters?: ReadonlyMap<string, string | null>;
+};
+
 export type WorkbenchNativeSource = {
   history?: HistorySource;
   directory?: ModerationDirectorySource;
@@ -95,13 +103,13 @@ export type WorkbenchNativeSource = {
       targetKind: WorkbenchSearch['targetKind'];
       order: WorkbenchSearch['order'];
     },
-  ) => Promise<{ reports: Report[]; next: string | null }>;
+  ) => Promise<ScopedReportPage>;
   boardAppeals: (boardId: string, cursor?: string, inspect?: string) => Promise<AppealPage>;
   containerReports?: (
     target: CommunityReportTarget,
     cursor: string | undefined,
     selection: { status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
-  ) => Promise<{ reports: Report[]; next: string | null }>;
+  ) => Promise<ScopedReportPage>;
   catalogueReports: (
     cursor: string | undefined,
     selection: { status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
@@ -328,7 +336,11 @@ function nativeSource(
         },
         { boardId, status: selection.status, targetKind: selection.targetKind, order: selection.order },
       );
-      return { ...page, next: boundedQueueContinuation(page.next) };
+      return {
+        ...page,
+        reporters: new Map(result.data.reports.map(({ id, reporterId }) => [id, reporterId])),
+        next: boundedQueueContinuation(page.next),
+      };
     },
     async containerReports(target, cursor, selection) {
       const options = {
@@ -352,6 +364,7 @@ function nativeSource(
           const { id, revisionId, reason, evidence, createdAt, outcome, resolvedAt } = row;
           return { id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt };
         }),
+        reporters: new Map(result.data.reports.map(({ id, reporterId }) => [id, reporterId])),
         next: result.data.next,
       };
     },
@@ -442,6 +455,85 @@ export const loadWorkbench = createServerFn({ method: 'GET' })
     request.signal.throwIfAborted();
     if (!authorization || !readerOrigin) return emptyRead(data, null, 'denied');
     return readWorkbenchPage(kernelClient(), data, authorization, readerOrigin, request.signal);
+  });
+
+export const loadWorkbenchRelatedReports = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => {
+    const value = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+    if (
+      typeof value.reportId !== 'string' ||
+      !value.reportId ||
+      value.reportId.length > 128 ||
+      !value.search ||
+      typeof value.search !== 'object'
+    )
+      throw new TypeError('Invalid related reports request');
+    return { reportId: value.reportId, search: workbenchSearch(value.search as Record<string, unknown>) };
+  })
+  .handler(async ({ data: { reportId, search } }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    const scope = workbenchQueueScope(search);
+    const cases: RelatedReportSummary[] = [];
+    if (
+      (scope?.kind !== 'board' && scope?.kind !== 'container') ||
+      search.history ||
+      search.case ||
+      search.queue === 'appeals'
+    )
+      return { readerOrigin: null, cases };
+
+    request.signal.throwIfAborted();
+    await prepareSession(request, env as Partial<SessionEnv>);
+    const authorization = viewerCredential(request);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+    request.signal.throwIfAborted();
+    if (!authorization || !readerOrigin) return { readerOrigin: null, cases };
+
+    const client = kernelClient();
+    const source = nativeSource(client, authorization, readerOrigin, request.signal);
+    const selection = {
+      status: search.queue === 'resolved' ? 'resolved' : 'pending',
+      order: search.order,
+    } as const;
+    const queue =
+      scope.kind === 'board'
+        ? await source.boardReports(scope.boardId, search.cursor, { ...selection, targetKind: search.targetKind })
+        : await source.containerReports?.(scope.target, search.cursor, selection);
+    if (!queue) return { readerOrigin, cases };
+
+    const listed = bounded(queue.reports);
+    const anchor = listed.find((report) => report.id === reportId);
+    if (!anchor) return { readerOrigin, cases };
+    const related = listed.filter(({ target }) => target.kind === anchor.target.kind && target.id === anchor.target.id);
+    if (related.length < 2) return { readerOrigin, cases };
+
+    // The queue authorizes each record. The exact case read confirms ordinary target disclosure and placement.
+    request.signal.throwIfAborted();
+    const exact = await readModerationReportPage(
+      client,
+      scope.kind === 'board' ? { boardId: scope.boardId, reportId } : { container: scope.target, reportId },
+      authorization,
+      readerOrigin.subject,
+      readerOrigin,
+    );
+    request.signal.throwIfAborted();
+    const report = exact.reports[0];
+    if (
+      exact.state !== 'ready' ||
+      exact.inspection?.currentState !== 'available' ||
+      report?.id !== anchor.id ||
+      report.target.kind !== anchor.target.kind ||
+      report.target.id !== anchor.target.id ||
+      (scope.kind === 'board' && exact.inspection.destination?.boardId !== scope.boardId)
+    )
+      return { readerOrigin, cases };
+
+    for (const { id, outcome } of related) {
+      const reporterId = queue.reporters?.get(id);
+      cases.push({ id, outcome, ...(reporterId ? { reporterId } : {}) });
+    }
+    return { readerOrigin, cases };
   });
 
 export async function prepareWorkbenchRead(

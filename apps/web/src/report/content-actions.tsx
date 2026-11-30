@@ -218,12 +218,23 @@ type CopyResult =
   | { kind: 'copied' }
   | { kind: 'manual'; url: string; isCurrent: () => boolean; focusIntent: CopyFocusIntent | null };
 
+export type ReportEntry = Readonly<{
+  title: string;
+  description: string;
+  detailsHint: string;
+  evidence: string;
+}>;
+
+const reportEvidenceLimit = 4096;
+const evidenceSeparator = '\n\n';
+
 /** Copy or report the exact resource shown by the current page. */
 export function PostActions({
   target,
   revisionId,
   verification,
   extraEntries,
+  reportEntry,
   canonicalHref,
   commandLease,
   labels: actionLabels,
@@ -235,6 +246,8 @@ export function PostActions({
   revisionId?: string;
   verification: VerificationConfig;
   extraEntries?: MenuEntry[];
+  /** An additional report with fixed evidence about the exact resource shown. */
+  reportEntry?: ReportEntry;
   /** An admitted feed-row destination; detail callers keep their existing local target anchor. */
   canonicalHref?: string;
   /** Optional original native operation lease for a mounted contribution action. */
@@ -257,6 +270,7 @@ export function PostActions({
     target.kind,
     target.id,
     revisionId ?? null,
+    reportEntry?.evidence ?? null,
     canonicalHref ?? null,
     verification.sitekey,
     verification.scriptUrl,
@@ -295,6 +309,7 @@ export function PostActions({
       sourceIsCurrent={sourceIsCurrent}
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
+      {...(reportEntry ? { reportEntry } : {})}
       {...(canonicalHref ? { canonicalHref } : {})}
     />
   );
@@ -311,6 +326,7 @@ function ReportActionsVisit({
   verification,
   canStartReport,
   extraEntries,
+  reportEntry,
   canonicalHref,
   commandLease,
   actionLabels,
@@ -328,10 +344,12 @@ function ReportActionsVisit({
   actionLabels: { moreActions: string; report: string } | undefined;
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
+  reportEntry?: ReportEntry;
   canonicalHref?: string;
   commandLease?: OperationLease<'report'>;
 }) {
   const [reportOpen, setReportOpen] = useState(false);
+  const [activeReportEntry, setActiveReportEntry] = useState<ReportEntry>();
   // A new open also retires retained shared form handlers from the previous ceremony.
   const [ceremony, setCeremony] = useState(0);
   const ceremonyRef = useRef(0);
@@ -557,7 +575,7 @@ function ReportActionsVisit({
   }, [currentOpen, renderIncarnation]);
 
   const changeReportOpen = useCallback(
-    (next: boolean) => {
+    (next: boolean, entry?: ReportEntry) => {
       if (!currentOwner() || renderIncarnation !== openIncarnation.current) return;
       if (next) {
         if (!canReport) return;
@@ -576,6 +594,7 @@ function ReportActionsVisit({
         setReportId(null);
         setReportError(null);
         setRetryError(null);
+        setActiveReportEntry(entry);
         setReportOpen(true);
         return;
       }
@@ -620,11 +639,13 @@ function ReportActionsVisit({
       )
         throw new Error(m.report_unavailable());
 
+      const evidence = activeReportEntry ? `${activeReportEntry.evidence}${evidenceSeparator}${details}` : details;
+      if (evidence.length > reportEvidenceLimit) throw new Error(m.report_invalid());
       const attempt: RetainedReport = {
         target: admittedTarget,
         ...(admittedRevision !== undefined ? { revisionId: admittedRevision } : {}),
         reason,
-        details,
+        details: evidence,
         token: submittedToken,
         key: submittedKey,
         sender: authority.session?.subject ?? null,
@@ -661,6 +682,7 @@ function ReportActionsVisit({
       setReportError(null);
     },
     [
+      activeReportEntry,
       admittedFingerprint,
       canReport,
       closeReportForRecovery,
@@ -714,13 +736,32 @@ function ReportActionsVisit({
     if (returnFocus && copyTrigger.current?.isConnected) copyTrigger.current.focus();
   };
 
+  const entries: MenuEntry[] | undefined =
+    reportEntry && reportEntry.evidence.length + evidenceSeparator.length < reportEvidenceLimit
+      ? [
+          ...(extraEntries ?? []),
+          {
+            type: 'item',
+            label: reportEntry.title,
+            disabled: !canReport,
+            onSelect: () => changeReportOpen(true, reportEntry),
+          },
+        ]
+      : extraEntries;
+  const dialogLabels = {
+    ...labels(activeReportEntry?.title ?? actionLabels?.report ?? m.report_title()),
+    ...(activeReportEntry
+      ? { description: activeReportEntry.description, detailsRequiredHint: activeReportEntry.detailsHint }
+      : {}),
+  };
+
   return (
     <>
       <div className="contents" onKeyDownCapture={onCopyMenuKeyDownCapture}>
         <ContentActions
           key={ceremony}
           ownsContent={false}
-          {...(extraEntries ? { extraEntries } : {})}
+          {...(entries ? { extraEntries: entries } : {})}
           onCopyLink={copyLink}
           triggerRef={copyTrigger}
           onReport={report}
@@ -731,8 +772,13 @@ function ReportActionsVisit({
             copyLink: m.report_copy(),
             report: actionLabels?.report ?? m.report_action(),
           }}
-          reportLabels={labels(actionLabels?.report ?? m.report_title())}
-          maxDetails={4096}
+          reportLabels={dialogLabels}
+          {...(activeReportEntry ? { reportReason: 'other' } : {})}
+          maxDetails={
+            activeReportEntry
+              ? reportEvidenceLimit - activeReportEntry.evidence.length - evidenceSeparator.length
+              : reportEvidenceLimit
+          }
           verified={canReport && Boolean(token.value)}
           verification={
             <Verification
