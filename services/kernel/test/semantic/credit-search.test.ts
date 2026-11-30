@@ -6,8 +6,16 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
-import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
+import { createKernelCreditSearchSource, createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
+import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
+import { subjectListingSource } from '../../src/library/listing-counts.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { CREDIT_SEARCH_LIMITS } from '../../src/search/credit-search.ts';
+import { assertNativeGenerationActionsVisible } from '../../src/search/generations.ts';
+import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
+import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
+import { createSearchWriterGuard, readSearchWriterGenerationActions } from '../../src/search/writer-guard.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
   createCreditSearchSource,
@@ -325,6 +333,81 @@ test('an empty Book credit cut survives unrelated writes and expires when the Bo
     state: 'complete',
     names: [expect.objectContaining({ targetId: author.id })],
   });
+});
+
+test('a settled empty Book credit document agrees with publication after another Subject is written', async () => {
+  const endpoint = process.env.OPENSEARCH_URL;
+  if (!endpoint) throw new Error('OPENSEARCH_URL must name the native test service');
+  const nativePorts = composeSearchNativePorts();
+  createKernelRuntimeDefaults({ searchNativePorts: nativePorts, tokens, receiptKeys: testReceiptKeys() });
+  const search = createOpenSearch(endpoint);
+  const prefix = `book-credit-${randomUUID().slice(0, 8)}-`;
+  const index = subjectIndexName(prefix, 1);
+  await createSubjectIndex(search, prefix, 1);
+  try {
+    const { subject: series } = await ok(
+      '/v1/subjects',
+      { type: 'schema:BookSeries', labels: { en: 'Greywater' } },
+      201,
+    );
+    const { subject: book } = await ok(
+      '/v1/subjects',
+      {
+        type: 'schema:Book',
+        labels: { en: 'The Last Ferry' },
+        statements: { 'wdt:P179': [statement('wdt:P179', series.id)] },
+      },
+      201,
+    );
+    const partition = subjectPartition(book.id);
+    const credit = createKernelCreditSearchSource(pool, routeKey);
+    const input = { pool, search, index, consumer: subjectConsumer(prefix, 1), listing: subjectListingSource(pool) };
+    let wroteEdition = false;
+    const writer = createSearchWriterGuard({
+      ...input,
+      source: createRatedSubjectSource(
+        pool,
+        routeKey,
+        {
+          ...credit,
+          async projectEmptyForIndex(home, ids) {
+            const projection = await credit.projectEmptyForIndex!(home, ids);
+            if (!wroteEdition && ids.includes(book.id)) {
+              expect(projection.get(book.id)).toEqual({ state: 'complete', names: [] });
+              wroteEdition = true;
+              // Write another Subject while the original empty Book credit observation is held.
+              await ok(
+                '/v1/subjects',
+                {
+                  type: 'bf:Instance',
+                  labels: { en: 'First edition' },
+                  statements: { 'schema:exampleOfWork': [statement('schema:exampleOfWork', book.id)] },
+                },
+                201,
+              );
+            }
+            return projection;
+          },
+        },
+        nativePorts,
+      ).source,
+    });
+    await writer.write(partition, [book.id], 0n);
+    expect(wroteEdition).toBe(true);
+
+    const publication = createSearchWriterGuard({
+      ...input,
+      source: createRatedSubjectSource(pool, routeKey, credit, nativePorts).source,
+    });
+    const actions = await readSearchWriterGenerationActions(publication, partition, [book.id], 0n);
+    expect(actions).toHaveLength(1);
+    const expected = actions?.[0];
+    if (expected?.op !== 'index') throw new Error('Expected a settled Book document');
+    expect(expected.document).toMatchObject({ credit_search_complete: true, credited_names: [] });
+    expect(await assertNativeGenerationActionsVisible(search, index, [expected])).toBe(1);
+  } finally {
+    await search.request('DELETE', `/${index}`);
+  }
 });
 
 test('credit, name, concealment, merge and release changes invalidate the original observation', async () => {
