@@ -1,3 +1,5 @@
+import { contributionProgressRoutes } from '../incentive/routes.ts';
+import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
 import { initializeEventTypes } from '../events/catalogue.ts';
 import {
   ensureContentApplication,
@@ -219,6 +221,7 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   economyMarketRepair?: EconomyMarketRepairPort;
   economyTestFunding?: EconomyTestFundingPort;
   economyPrediction?: PredictionReadPort;
+  contributionTrialView?: (deadline: number) => FirstPostViewPorts | null;
   moneyPolicy?: CommerceMoneyPolicy;
   content?: ContentRuntime &
     Partial<Pick<ContentBoardDependencies, 'cursorNow'>> & {
@@ -702,6 +705,10 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       pool: dependencies.pool,
       prediction: dependencies.economyPrediction,
     });
+  contributionProgressRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    trialView: dependencies.contributionTrialView ?? (() => null),
+  });
   let progress: ReturnType<typeof progressRoutes>;
   progress = progressRoutes(commercial as unknown as ReturnType<typeof definitionRoutes>, {
     routeKey: dependencies.routeKey,
@@ -1291,6 +1298,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
   ReturnType<typeof achievementRoutes> &
+  ReturnType<typeof contributionProgressRoutes> &
   ReturnType<typeof economyPredictionRoutes> &
   ReturnType<typeof progressRoutes> &
   ReturnType<typeof readingInsightsRoutes> &

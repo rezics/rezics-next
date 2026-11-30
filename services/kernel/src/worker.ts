@@ -1,3 +1,4 @@
+import type { FirstPostTrialConfig } from './composition/incentive-first-post.ts';
 import { composeRatingDependencies } from './composition/rating.ts';
 import { initializeEventTypes } from './events/catalogue.ts';
 import pg from 'pg';
@@ -78,6 +79,8 @@ export type WorkerConfig = {
   sessionRevocation?: CommittedSessionRevocationWorkflow;
   /** Native Realm work may read exact current consent through its trusted Auth host. */
   realmConsent?: CurrentConsentReader;
+  /** Trusted private test configuration. Environment startup leaves it unset. */
+  firstPostTrial?: FirstPostTrialConfig;
   /** An enclosing worker entry may own signals and channel teardown. */
   handleSignals?: boolean;
 };
@@ -142,9 +145,12 @@ export async function startWorker(
   const community = composeCommunityApplication();
   installNativeHistory();
   installIdentityRatingRepairProducer();
+  const trial = config.firstPostTrial
+    ? (await import('./composition/incentive-first-post.ts')).createFirstPostTrialComposition(config.firstPostTrial)
+    : null;
   const content = startContentApplication(config.clock ? { clock: config.clock } : undefined);
-  const composed = () =>
-    createKernelWorkModules(
+  const composed = () => {
+    const ordinary = createKernelWorkModules(
       createDiscoveryProducerEntry,
       createKernelRuntimeDefaults,
       composeSemanticDomain,
@@ -159,6 +165,8 @@ export async function startWorker(
       config.sessionRevocation,
       config.realmConsent,
     );
+    return trial ? [...ordinary, trial.work] : ordinary;
+  };
   const receiptKeys = readReceiptKeyRing(env, config.receiptKeys);
   initializeEventTypes();
   let pool: pg.Pool;

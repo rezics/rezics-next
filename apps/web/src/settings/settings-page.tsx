@@ -45,6 +45,7 @@ import { usePreferenceRetry } from './preferences';
 import { VerificationSection } from './verification';
 import { observeVerificationRead, verificationQueryKey } from './verification-recovery';
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
+import { ContributionProgressSettings } from '../features/engagement/progression-settings';
 import { ManagedAccountsSection } from './managed-accounts';
 import type { ManagedAccountsIO } from './managed-accounts-read';
 import { SectionsNavigation, settingsSections, type SettingsSection } from './sections-navigation';
@@ -539,6 +540,9 @@ function SettingsSections({
               csrfToken={csrfToken}
               onReload={() => window.location.reload()}
             />
+            {selected === 'account' && (
+              <ContributionProgressSettings accountId={page.accountId} csrfToken={csrfToken} />
+            )}
           </>
         )}
         <ManagedAccountsSection io={managedAccountsIO} initials={content.initials} />
