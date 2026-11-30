@@ -3,7 +3,7 @@ import { nativeTest } from './lifecycle.ts';
 import { startNativeModerationFixture } from './native-moderation-fixture.ts';
 
 nativeTest('a Board moderator finds their exact reports queue from Staff tools', 600_000, async () => {
-  const { stack, auth, boardId, unrelatedBoardId } = await startNativeModerationFixture();
+  const { stack, auth, boardId, realmId, unrelatedBoardId } = await startNativeModerationFixture();
   const staffPath = '/en/platform/staff';
   const workbenchPath = '/en/moderation/workbench';
   const context = await auth.newContext('appeal-moderator');
@@ -25,6 +25,7 @@ nativeTest('a Board moderator finds their exact reports queue from Staff tools',
     expect(await tools.getByRole('link', { name: 'Open catalogue reports', exact: true }).count()).toBe(0);
     await workbench.click();
     await page.waitForURL((url) => url.pathname === workbenchPath && !url.searchParams.has('board'));
+    await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 
     const directory = page.getByRole('heading', { name: 'Available moderation queues', exact: true }).locator('..');
     const board = directory.getByRole('link', { name: 'Open Moderation reports board', exact: true });
@@ -34,11 +35,17 @@ nativeTest('a Board moderator finds their exact reports queue from Staff tools',
     expect(await directory.locator(`a[href="/en/boards/${unrelatedBoardId}"]`).count()).toBe(0);
     expect(await directory.getByRole('link', { name: 'Open Global catalogue', exact: true }).count()).toBe(0);
 
-    await directory.getByRole('button', { name: 'Moderation reports board: Submitted reports', exact: true }).click();
-    await page.waitForURL(
-      (url) =>
-        url.pathname === workbenchPath && url.searchParams.get('board') === boardId && !url.searchParams.has('scope'),
-    );
+    const reports = directory.getByRole('link', { name: 'Moderation reports board: Submitted reports', exact: true });
+    const exactQueue = (url: URL) =>
+      url.pathname === workbenchPath &&
+      url.searchParams.get('board') === boardId &&
+      url.searchParams.get('realm') === realmId &&
+      url.searchParams.get('directory') === 'true' &&
+      !url.searchParams.has('scope');
+    const href = await reports.getAttribute('href');
+    expect(href && exactQueue(new URL(href, stack.web))).toBe(true);
+    await reports.click();
+    await page.waitForURL(exactQueue);
     await page.getByRole('heading', { name: 'Submitted reports', exact: true }).waitFor({ state: 'visible' });
     await page.getByText('Queue access checked', { exact: true }).waitFor({ state: 'visible' });
     await page.getByText(boardId, { exact: true }).waitFor({ state: 'visible' });
