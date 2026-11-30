@@ -2,7 +2,7 @@
 -- Indefinite bans follow it in the original Account ID order.
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :realm_id::uuid AS realm_id, :at::timestamptz AS at,
-         :after::uuid AS after, :after_expiry::timestamptz AS after_expiry,
+         :after::uuid AS after, :after_expiry::nullable(timestamptz) AS after_expiry,
          :include_finite::boolean AS include_finite, :limit::integer AS page_limit
 ), finite_keys AS MATERIALIZED (
   SELECT b.route, b.realm_id, b.account_id, b.valid, upper(b.valid) AS expiry

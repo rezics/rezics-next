@@ -1,7 +1,7 @@
 -- Close only the interval containing T, including a scheduled finite interval.
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :realm_id::uuid AS realm_id, :account_id::uuid AS account_id,
-         :at::timestamptz AS at, :expected_episode::uuid AS expected_episode
+         :at::timestamptz AS at, :expected_episode::nullable(uuid) AS expected_episode
 )
 UPDATE community.realm_ban b
 SET valid = tstzrange(lower(b.valid), i.at, '[)')

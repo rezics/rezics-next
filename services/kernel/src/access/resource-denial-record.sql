@@ -3,7 +3,7 @@ WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :resource_id::uuid AS resource_id,
          :subject_id::uuid AS subject_id, :subject_role::text AS subject_role,
          :action::text AS action, :reason::text AS reason,
-         :at::timestamptz AS at, :expires_at::timestamptz AS expires_at, :transaction_id::uuid AS transaction_id
+         :at::timestamptz AS at, :expires_at::nullable(timestamptz) AS expires_at, :transaction_id::uuid AS transaction_id
 ), candidate AS MATERIALIZED (
   SELECT d.valid
   FROM access.resource_denial d

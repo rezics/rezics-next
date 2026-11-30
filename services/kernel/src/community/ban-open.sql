@@ -1,7 +1,7 @@
 -- The temporal primary key admits at most one matching episode at T.
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :realm_id::uuid AS realm_id, :account_id::uuid AS account_id,
-         :at::timestamptz AS at, :expires_at::timestamptz AS expires_at, :reason::text AS reason,
+         :at::timestamptz AS at, :expires_at::nullable(timestamptz) AS expires_at, :reason::text AS reason,
          :actor::uuid AS actor, :transaction_id::uuid AS transaction_id
 ), existing AS MATERIALIZED (
   SELECT b.* FROM community.realm_ban b, input i
