@@ -38,7 +38,7 @@ import healthCheck from './health.sql';
 import { createWriteRateLimiter, type WriteRateLimiter } from '../access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from '../access/write-rate-stage.ts';
 import { withCommandTiming } from '../command/timing.ts';
-import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
+import { deadlineFor, httpRequestDeadline, withRequestDeadline } from '../request/deadline.ts';
 import {
   bodyLimitOf,
   bodyModeOf,
@@ -406,7 +406,7 @@ export function createApp({
       return withCommandTiming(() =>
         // The outer envelope is wall time. deadlineFor would inherit a leaked ALS
         // from a held sibling request and starve later commands of their budget.
-        withRequestDeadline(Date.now() + requestDeadlineMs, () => {
+        withRequestDeadline(httpRequestDeadline(request, requestDeadlineMs), () => {
           const url = new URL(request.url);
           const path = url.pathname;
           // Also refuse encoded dollar signs so router aliases cannot expose internal routes.
@@ -440,7 +440,7 @@ export function createApp({
         }),
       );
     }
-    return (request) => observeKernelRequest(request.method, () => handleTimedRequest(request));
+    return (request) => observeKernelRequest(request, () => handleTimedRequest(request));
   });
   return app;
 }

@@ -14,7 +14,7 @@ import { MAX_DOCUMENT_BYTES } from '../content/document.ts';
 import { SESSION_HEADER } from '../http/request.ts';
 import { ProblemError, problemResponse } from '../http/problem.ts';
 import type { FieldError } from '../http/problem.ts';
-import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
+import { bindDispatchDeadline, deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { bookTypeListRequest } from '../search/request.ts';
 import type { BookCatalogueReader } from '../search/http/catalogue-search.ts';
 import { runComposedPageReads } from '../search/composed-book-reads.ts';
@@ -545,7 +545,7 @@ export class PageReadLifetime {
     const incoming = new Request(request, { signal: this.signal });
     this.check();
     // Keep settlement when an injected dispatcher cannot stop on cancellation; never race away its custody.
-    const response = await dispatch(incoming);
+    const response = await dispatch(bindDispatchDeadline(incoming, this.deadline));
     this.own(response);
     this.check();
     return response;
