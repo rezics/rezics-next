@@ -64,7 +64,9 @@ export function DevicePassageBookmarks({
         : position.reveal(address.documentPosition, controls.current, { focus: true })
           ? 'opened'
           : 'unavailable';
-      if (isCurrent() && state !== 'retired') setFeedback(state === 'opened' ? null : 'position');
+      if (!isCurrent() || state === 'retired') return;
+      if (state === 'opened' && address.quotation && controls.current) controls.current.open = false;
+      setFeedback(state === 'opened' ? null : 'position');
     },
     [isCurrent, position],
   );
@@ -163,7 +165,8 @@ export function DevicePassageBookmarks({
       reopen(address);
       return;
     }
-    if (controls.current) controls.current.open = false;
+    // Collapsing the panel can scroll the document and retire a pending quotation verification.
+    if (controls.current && !address.quotation) controls.current.open = false;
     void reveal(address);
   }
 
