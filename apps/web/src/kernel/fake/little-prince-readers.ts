@@ -73,7 +73,7 @@ function summary(languages: readonly string[]) {
     label: { language, value },
     cover: {
       ...cover,
-      variants: cover.variants.flatMap(({ format, width }) =>
+      variants: cover.variants.flatMap<{ format: 'avif' | 'webp'; width: number }>(({ format, width }) =>
         format === 'avif' || format === 'webp' ? [{ format, width }] : [],
       ),
     },

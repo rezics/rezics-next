@@ -88,7 +88,7 @@ export const IndependentAccountLinks: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const accountLink = await canvas.findByRole('link', { name: 'Mira', exact: true });
+    const accountLink = await canvas.findByRole('link', { name: 'Mira' });
     const verifiedLink = canvas.getByRole('link', { name: m.discovery_verified_as({ name: 'Mira' }) });
     accountLink.focus();
     await userEvent.tab();
