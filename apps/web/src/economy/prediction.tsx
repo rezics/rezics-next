@@ -2,6 +2,7 @@ import { m } from '../paraglide/messages.js';
 import { formatEconomyAmount } from './amount';
 import { EconomyFacts, EconomySection, EconomyTime } from './frame';
 import type { PredictionViewData } from './native';
+import { PredictionOrderPreview } from './prediction-review/order-preview';
 
 const outcomes = {
   yes: m.economy_yes,
@@ -65,6 +66,9 @@ export function PredictionView({ market, locale }: { market: PredictionViewData;
           ]}
         />
       </EconomySection>
+      {market.state === 'open' && position === null && (
+        <PredictionOrderPreview key={market.marketId} market={market} locale={locale} />
+      )}
       <EconomySection title={m.economy_resolution()}>
         {resolution ? (
           <EconomyFacts
