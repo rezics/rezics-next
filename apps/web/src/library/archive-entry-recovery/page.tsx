@@ -1,6 +1,6 @@
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useArchiveRouteLifetime } from '../recovery-lifetime';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
@@ -11,6 +11,7 @@ import { browserArchiveRecoveryPort } from './port';
 
 import { archiveFileFromCustody, bindArchiveCustodyOwner, completedArchiveFor } from '../private-export/custody';
 import { ArchiveRecoveryDestinations } from '../private-export/destinations';
+import { PassageNotebookRestore } from '../passage-notebook/controls';
 
 import { EvidenceDetails } from '../archive-progress-recovery/review';
 import {
@@ -42,6 +43,7 @@ type FocusIntent = {
 /** Every callback consults the current query cache and address, including before React effects run. */
 export function ArchiveEntryRecoveryPage() {
   const scope = useArchiveRouteLifetime();
+  const notebookVisit = useMemo(() => ({ scope, key: crypto.randomUUID() }), [scope]);
   const [failed, setFailed] = useState<typeof scope | null>(null);
   const [connectionAttempt, retry] = useState(0);
   const [owned, setJourney] = useState<{ scope: typeof scope; journey: ArchiveEntryRecoveryJourney } | null>(null);
@@ -78,7 +80,11 @@ export function ArchiveEntryRecoveryPage() {
       mounted?.retire();
     };
   }, [scope, connectionAttempt]);
-  if (scope.current() && failed === scope)
+  const current = scope.current();
+  const passageNotebook = current ? (
+    <PassageNotebookRestore key={notebookVisit.key} scope={notebookVisit.scope} />
+  ) : null;
+  if (current && failed === scope)
     return (
       <div className="space-y-4 p-6">
         <PageHeading>{m.library_archive_title()}</PageHeading>
@@ -92,12 +98,19 @@ export function ArchiveEntryRecoveryPage() {
         >
           {m.library_archive_progress_retry()}
         </Button>
+        {passageNotebook}
       </div>
     );
-  return <ArchiveEntryRecoveryView journey={scope.current() ? journey : null} />;
+  return <ArchiveEntryRecoveryView journey={current ? journey : null} passageNotebook={passageNotebook} />;
 }
 
-export function ArchiveEntryRecoveryView({ journey }: { journey: ArchiveEntryRecoveryJourney | null }) {
+export function ArchiveEntryRecoveryView({
+  journey,
+  passageNotebook,
+}: {
+  journey: ArchiveEntryRecoveryJourney | null;
+  passageNotebook?: ReactNode;
+}) {
   const [, render] = useState(0);
   const workspace = useRef<HTMLElement>(null);
   const focusSequence = useRef(0);
@@ -245,6 +258,7 @@ export function ArchiveEntryRecoveryView({ journey }: { journey: ArchiveEntryRec
       <PageHeading>{m.library_archive_title()}</PageHeading>
       <p>{m.library_archive_intro()}</p>
       <ArchiveRecoveryDestinations current="entries" />
+      {passageNotebook}
     </>
   );
   const areaNavigation = (
