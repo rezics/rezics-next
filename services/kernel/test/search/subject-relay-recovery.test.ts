@@ -344,10 +344,15 @@ test('a request-wide HTTP breaker rejection retains replayable actions without e
     error: { type: 'circuit_breaking_exception', reason: '[parent] Data too large, data for [<http_request>]' },
   });
   const { search } = bulkReply(failure);
-  const outcome = await submitSubjectRelay(search, index, writeAlias, [action, missing]);
+  const deletion = { op: 'delete', id: missing.id, version: action.version } as const;
+  const outcome = await submitSubjectRelay(search, index, writeAlias, [action, deletion]);
   expect(outcome.kind).toBe('not_sent');
   expect(outcome.failure).toBe(failure);
-  expect(outcome.items.map((item) => decodeRejectedSubjectRelay(item!))).toEqual([action, missing]);
+  expect(outcome.items.map((item) => decodeRejectedSubjectRelay(item!))).toEqual([action, deletion]);
+  expect(JSON.parse(outcome.items[0]!)).toMatchObject({ rejected: 'http_request', proof: 'initial_index_not_sent' });
+  expect(JSON.parse(outcome.items[1]!)).not.toHaveProperty('proof');
+  const { proof: _proof, ...historical } = JSON.parse(outcome.items[0]!);
+  expect(decodeRejectedSubjectRelay(JSON.stringify(historical))).toEqual(action);
 });
 
 test('a pre-send breaker rejection leaves an earlier uncertain Subject dispatch unresolved', async () => {
@@ -369,6 +374,7 @@ test('a pre-send breaker rejection leaves an earlier uncertain Subject dispatch 
 
 test('a retained Subject retry keeps the exact action and cannot decode as a known rejection', () => {
   const stored = retainSubjectRelayRetry(action);
+  expect(JSON.parse(stored)).not.toHaveProperty('proof');
   expect(decodeSubjectRelayRetry(stored)).toEqual(action);
   expect(() => decodeRejectedSubjectRelay(stored)).toThrow('Invalid retained Subject relay rejection');
   expect(() =>

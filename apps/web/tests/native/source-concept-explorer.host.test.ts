@@ -11,6 +11,7 @@ import {
   type NativeClassificationFixture,
 } from './catalogue-classification-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { nativeSiteLocales, type NativeSiteLocale } from './native-site-foundation-fixture.ts';
 import { prepareNativeWebSearch } from './search-fixture.ts';
 
 const lifecycle = new NativeTestLifecycle('mounted source Concept visits');
@@ -55,6 +56,66 @@ async function createSourceSubject(
 async function hydrate(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
 }
+
+const worksHeadings: Record<NativeSiteLocale, string> = {
+  en: 'Works carrying this Concept',
+  'zh-Hans': '带有此概念的作品',
+  'zh-Hant': '帶有此概念的作品',
+  ja: 'この概念が付いた作品',
+  ko: '이 Concept가 붙은 작품',
+  de: 'Werke mit diesem Konzept',
+  fr: 'Œuvres portant ce concept',
+  es: 'Obras que tienen este concepto',
+};
+
+nativeTest(
+  'mounted Concept Works keeps its identity and localized heading in every launch locale',
+  300_000,
+  async () => {
+    const marker = crypto.randomUUID().slice(0, 8);
+    const label = `Localized Concept ${marker}`;
+    const scheme = await createSourceSubject('skos:ConceptScheme', `Localized Concept Scheme ${marker}`);
+    const concept = await createSourceSubject('skos:Concept', label, {
+      'skos:inScheme': [statement('skos:inScheme', 'wikibase-item', scheme)],
+    });
+    const anonymous = await fixture.auth.newContext('anonymous');
+    try {
+      const page = await anonymous.newPage();
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const works = page.locator('section[aria-labelledby="concept-tagged-works-heading"]');
+
+      async function expectLocalizedWorks(locale: NativeSiteLocale) {
+        await ui(page).toHaveURL(
+          ({ pathname }) => pathname.startsWith(`/${locale}/subjects/${concept}/`) && pathname.endsWith('/concepts'),
+        );
+        await hydrate(page);
+        await ui(page.locator('html')).toHaveAttribute('lang', locale);
+        await ui(works.getByRole('heading', { name: worksHeadings[locale], exact: true })).toBeVisible();
+      }
+
+      async function openConcept(locale: NativeSiteLocale) {
+        const path = catalogueEntries.concepts({ id: concept, label, locale }).href;
+        const response = await page.goto(new URL(path, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
+        expect(response?.status(), `${locale} Concept response`).toBe(200);
+      }
+
+      for (const locale of nativeSiteLocales) {
+        await openConcept(locale);
+        await expectLocalizedWorks(locale);
+      }
+
+      await openConcept('en');
+      await hydrate(page);
+      await page.getByRole('button', { name: 'Language: English', exact: true }).click();
+      await page.getByRole('radio', { name: '繁體中文', exact: true }).click();
+      await expectLocalizedWorks('zh-Hant');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    } finally {
+      await anonymous.close();
+    }
+  },
+  lifecycle,
+);
 
 nativeTest(
   'mounted source Concept visit reads native identity and hierarchy, recovers the exact cursor, and returns to its classification',
