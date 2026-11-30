@@ -12,3 +12,15 @@ export function summaryLanguageProofKeys(languages: readonly string[]): string[]
   }
   return [...keys];
 }
+
+/** Reuse only the complete requested-language batch plan without edition slots or publication dates. */
+export function summaryStatementName(
+  subjects: number,
+  requestedLanguage: boolean,
+  hasRepresentativeSlots: boolean,
+  hasPublicationDates: boolean,
+): string | undefined {
+  if (subjects === 1) return requestedLanguage ? 'semantic_single_summary_language_v1' : 'semantic_single_summary_v1';
+  if (requestedLanguage && subjects > 1 && !hasRepresentativeSlots && !hasPublicationDates)
+    return 'semantic_batch_summary_language_v1';
+}

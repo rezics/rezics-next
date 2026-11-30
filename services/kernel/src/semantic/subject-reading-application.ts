@@ -40,7 +40,7 @@ import { propertySlotViews, slotId, slotView } from './slots.ts';
 import { chooseLabel } from './language.ts';
 import readSummaries from './summaries-read.sql';
 import readRequestedLanguageSummaries from './summaries-requested-language.sql';
-import { summaryLanguageProofKeys } from './summary-language-proof.ts';
+import { summaryLanguageProofKeys, summaryStatementName } from './summary-language-proof.ts';
 import readRepresentativeEditions from './summaries-representative-editions.sql';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import {
@@ -710,14 +710,8 @@ async function projectSummaries(
       slots.set(id, selected);
     }
     const query = proofKeys.length ? readRequestedLanguageSummaries : readSummaries;
-    const transport =
-      subjects.length === 1
-        ? preparedStatementClient(
-            deps.client,
-            query['~standard'].query.text,
-            proofKeys.length ? 'semantic_single_summary_language_v1' : 'semantic_single_summary_v1',
-          )
-        : deps.client;
+    const name = summaryStatementName(subjects.length, proofKeys.length > 0, slots.size > 0, dateTypes.length > 0);
+    const transport = name ? preparedStatementClient(deps.client, query['~standard'].query.text, name) : deps.client;
     const input = {
       context_id: GLOBAL_SUBJECT_CONTEXT,
       subjects: subjects.map((key) => ({
