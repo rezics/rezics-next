@@ -418,6 +418,49 @@ $$;
 
 
 --
+-- Name: guard_work_subscription_renewal_attempt(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.guard_work_subscription_renewal_attempt() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF (NEW.route, NEW.subscription_id, NEW.starts_at, NEW.ends_at, NEW.provider_key,
+      NEW.transaction_id, NEW.previous_payment_transaction_id)
+     IS DISTINCT FROM
+     (OLD.route, OLD.subscription_id, OLD.starts_at, OLD.ends_at, OLD.provider_key,
+      OLD.transaction_id, OLD.previous_payment_transaction_id) THEN
+    RAISE EXCEPTION 'Work subscription renewal attempt is immutable' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: guard_work_subscription_renewal_state(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.guard_work_subscription_renewal_state() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF (NEW.route, NEW.subscription_id, NEW.buyer_account_id, NEW.creator_account_id,
+      NEW.terms, NEW.consent_transaction_id)
+     IS DISTINCT FROM
+     (OLD.route, OLD.subscription_id, OLD.buyer_account_id, OLD.creator_account_id,
+      OLD.terms, OLD.consent_transaction_id)
+     OR (OLD.cancelled_transaction_id IS NOT NULL
+         AND (NEW.cancelled_transaction_id, NEW.cancelled_at)
+             IS DISTINCT FROM (OLD.cancelled_transaction_id, OLD.cancelled_at)) THEN
+    RAISE EXCEPTION 'Work subscription terms, consent and cancellation are immutable' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: live_copy_intent_commit(); Type: FUNCTION; Schema: commerce; Owner: -
 --
 
@@ -1248,6 +1291,52 @@ CREATE TABLE commerce.work_programme_publisher_authority (
 
 
 --
+-- Name: work_subscription_renewal_attempt; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.work_subscription_renewal_attempt (
+    route integer NOT NULL,
+    subscription_id uuid NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    provider_key text NOT NULL,
+    transaction_id uuid NOT NULL,
+    previous_payment_transaction_id uuid CONSTRAINT work_subscription_renewal_a_previous_payment_transacti_not_null NOT NULL,
+    CONSTRAINT work_subscription_renewal_attempt_period CHECK ((isfinite(starts_at) AND isfinite(ends_at) AND (starts_at < ends_at))),
+    CONSTRAINT work_subscription_renewal_attempt_provider_key_check CHECK ((provider_key ~ '^work-renewal-v1:[a-f0-9]{64}$'::text))
+);
+
+
+--
+-- Name: work_subscription_renewal_state; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.work_subscription_renewal_state (
+    route integer NOT NULL,
+    subscription_id uuid NOT NULL,
+    buyer_account_id uuid NOT NULL,
+    creator_account_id uuid NOT NULL,
+    terms jsonb NOT NULL,
+    consent_transaction_id uuid NOT NULL,
+    latest_payment_transaction_id uuid CONSTRAINT work_subscription_renewal_s_latest_payment_transaction_not_null NOT NULL,
+    latest_movement_id text NOT NULL,
+    latest_starts_at timestamp with time zone NOT NULL,
+    latest_ends_at timestamp with time zone NOT NULL,
+    latest_kind text NOT NULL,
+    latest_usable boolean NOT NULL,
+    pending_starts_at timestamp with time zone,
+    cancelled_transaction_id uuid,
+    cancelled_at timestamp with time zone,
+    CONSTRAINT work_subscription_renewal_state_cancellation CHECK ((((cancelled_transaction_id IS NULL) AND (cancelled_at IS NULL)) OR ((cancelled_transaction_id IS NOT NULL) AND (cancelled_at IS NOT NULL) AND isfinite(cancelled_at)))),
+    CONSTRAINT work_subscription_renewal_state_home CHECK (((route = ((get_byte(uuid_send(subscription_id), 10) * 256) + get_byte(uuid_send(subscription_id), 11))) AND (route = ((get_byte(uuid_send(buyer_account_id), 10) * 256) + get_byte(uuid_send(buyer_account_id), 11))) AND (buyer_account_id <> creator_account_id))),
+    CONSTRAINT work_subscription_renewal_state_latest_kind_check CHECK ((latest_kind = ANY (ARRAY['initial'::text, 'renewal'::text]))),
+    CONSTRAINT work_subscription_renewal_state_latest_movement_id_check CHECK (((octet_length(latest_movement_id) >= 1) AND (octet_length(latest_movement_id) <= 256))),
+    CONSTRAINT work_subscription_renewal_state_period CHECK ((isfinite(latest_starts_at) AND isfinite(latest_ends_at) AND (latest_starts_at < latest_ends_at) AND ((pending_starts_at IS NULL) OR (pending_starts_at = latest_ends_at)))),
+    CONSTRAINT work_subscription_renewal_state_terms CHECK (((jsonb_typeof(terms) = 'object'::text) AND (octet_length((terms)::text) <= 2048) AND (((terms -> 'livemode'::text) = 'false'::jsonb) IS TRUE) AND (((terms ->> 'providerNamespace'::text) = 'rezics-work-subscription-test'::text) IS TRUE) AND (((terms ->> 'subscriptionId'::text) = (subscription_id)::text) IS TRUE) AND (((terms ->> 'buyerAccountId'::text) = (buyer_account_id)::text) IS TRUE) AND (((terms ->> 'creatorAccountId'::text) = (creator_account_id)::text) IS TRUE) AND ((length((terms ->> 'consentRevision'::text)) > 0) IS TRUE)))
+);
+
+
+--
 -- Name: work_upgrade_credit; Type: TABLE; Schema: commerce; Owner: -
 --
 
@@ -1476,6 +1565,22 @@ ALTER TABLE ONLY commerce.work_programme_publisher_authority
 
 ALTER TABLE ONLY commerce.work_programme_publisher_authority
     ADD CONSTRAINT work_programme_publisher_authority_pkey PRIMARY KEY (route, authority_id);
+
+
+--
+-- Name: work_subscription_renewal_attempt work_subscription_renewal_attempt_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_subscription_renewal_attempt
+    ADD CONSTRAINT work_subscription_renewal_attempt_pkey PRIMARY KEY (route, subscription_id, starts_at);
+
+
+--
+-- Name: work_subscription_renewal_state work_subscription_renewal_state_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_subscription_renewal_state
+    ADD CONSTRAINT work_subscription_renewal_state_pkey PRIMARY KEY (route, subscription_id);
 
 
 --
@@ -1921,6 +2026,20 @@ CREATE TRIGGER work_programme_publisher_authority_guard BEFORE INSERT OR DELETE 
 
 
 --
+-- Name: work_subscription_renewal_attempt work_subscription_renewal_attempt_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER work_subscription_renewal_attempt_guard BEFORE UPDATE ON commerce.work_subscription_renewal_attempt FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_subscription_renewal_attempt();
+
+
+--
+-- Name: work_subscription_renewal_state work_subscription_renewal_state_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER work_subscription_renewal_state_guard BEFORE UPDATE ON commerce.work_subscription_renewal_state FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_subscription_renewal_state();
+
+
+--
 -- Name: purchase_order_retained purchase_order_retained_route_order_id_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
 --
 
@@ -1942,6 +2061,22 @@ ALTER TABLE ONLY commerce.purchase_order_retention_policy
 
 ALTER TABLE ONLY commerce.work_programme_assignment
     ADD CONSTRAINT work_programme_assignment_publisher_binding FOREIGN KEY (route, publisher_authority_id, work_id, programme_id, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_revision_id, target_sha256) REFERENCES commerce.work_programme_publisher_authority(route, authority_id, work_id, programme_id, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_revision_id, target_sha256);
+
+
+--
+-- Name: work_subscription_renewal_attempt work_subscription_renewal_attempt_route_subscription_id_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_subscription_renewal_attempt
+    ADD CONSTRAINT work_subscription_renewal_attempt_route_subscription_id_fkey FOREIGN KEY (route, subscription_id) REFERENCES commerce.work_subscription_renewal_state(route, subscription_id) ON DELETE CASCADE;
+
+
+--
+-- Name: work_subscription_renewal_state work_subscription_renewal_state_pending; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_subscription_renewal_state
+    ADD CONSTRAINT work_subscription_renewal_state_pending FOREIGN KEY (route, subscription_id, pending_starts_at) REFERENCES commerce.work_subscription_renewal_attempt(route, subscription_id, starts_at);
 
 
 --
