@@ -190,3 +190,25 @@ test('native refusal is terminally classifiable while unavailable proof storage 
   await expect(refused.authorizeEmailChange(f.input)).rejects.toMatchObject({ status: 401 });
   expect(f.calls).not.toContain('receipt');
 });
+
+test('an uncertain committed receipt observation is not a terminal refusal that can release the Auth claim', async () => {
+  const f = fixture();
+  const uncertain = createEmailChangeBarrierCapabilities({
+    proofs: f.proofs,
+    lifecycle: {
+      ...f.lifecycle,
+      async readFenceReceipt() {
+        return null;
+      },
+    },
+  });
+  let caught: unknown;
+  try {
+    await uncertain.authorizeEmailChange(f.input);
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(Error);
+  expect((caught as { status?: number }).status).not.toBe(401);
+  expect(f.calls).toContain('advance');
+});

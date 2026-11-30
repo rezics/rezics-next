@@ -109,8 +109,9 @@ export function createEmailChangeBarrierCapabilities({
       );
       const receipt = await lifecycle.readFenceReceipt(input.accountId, result.value.receiptId);
       const state = await lifecycle.readFenceState(input.accountId);
-      allowed(
-        receipt &&
+      if (
+        !(
+          receipt &&
           receipt.accountId === input.accountId &&
           receipt.kind === 'fence' &&
           receipt.priorOperatorAccountId === null &&
@@ -118,8 +119,10 @@ export function createEmailChangeBarrierCapabilities({
           receipt.minimumAuthnEpoch === String(input.previousEpoch + 1) &&
           state &&
           state.receiptId === receipt.receiptId &&
-          state.minimumAuthnEpoch === receipt.minimumAuthnEpoch,
-      );
+          state.minimumAuthnEpoch === receipt.minimumAuthnEpoch
+        )
+      )
+        throw new Error('Email change committed receipt observation unavailable');
       return {
         accountId: receipt.accountId,
         receiptId: receipt.receiptId,
