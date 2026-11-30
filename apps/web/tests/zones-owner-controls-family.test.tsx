@@ -4,8 +4,12 @@ import { afterAll, expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
+import { createKernelClient } from '@rezics/client';
 import { UI_LOCALES } from '@rezics/composition';
-import type { ListOutcome, OwnedZone } from '../src/features/zones/manage/model';
+import type { DuplicateCommand, ListOutcome, OwnedZone } from '../src/features/zones/manage/model';
+import { duplicateOwnedZone } from '../src/features/zones/manage/request';
+import type { SessionEnv } from '../src/session/client';
+import { SESSION_COOKIE } from '../src/session/cookies';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -612,6 +616,132 @@ test('a late saved receipt after route retirement cannot announce, focus or relo
     release?.();
     await view.close();
     client.clear();
+  }
+});
+
+test('an owned layout uses a fresh name and retries the exact private duplicate command', async () => {
+  const source = { ...fixtureZone(), labels: { de: 'Original layout' }, primaryLanguage: 'de' as const };
+  const newId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e73';
+  const site = 'https://site.test';
+  const csrfToken = 'AAAAAAAAAAAAAAAAAAAAAA';
+  const subject = 'owner-A';
+  const env = {
+    SITE_ORIGINS: site,
+    AUTH_ISSUER: 'https://auth.test',
+    API_RESOURCE: 'https://kernel.test',
+    WEBSITE_SCOPES: 'zone:create zone:read',
+    WEBSITE_CLIENT_ID: 'fixture',
+    WEBSITE_CLIENT_KEY: 'fixture',
+    SESSIONS: {
+      idFromName: (id: string) => id,
+      get: () => ({
+        credential: async () => ({ status: 'active', subject, csrfToken, accessToken: 'fixture-owner' }),
+      }),
+    },
+  } as unknown as SessionEnv;
+  for (const settlement of ['saved', 'changed'] as const) {
+    const view = await mounted();
+    const client = new QueryClient();
+    client.setQueryData(sessionQuery.queryKey, {
+      state: 'signed-in',
+      subject,
+      csrfToken,
+    });
+    const owner = new OwnerLifetime(client, '/en/my/zones');
+    const capture = owner.capture()!;
+    const commands: DuplicateCommand[] = [];
+    const sent: Array<{
+      path: string;
+      authorization: string | null;
+      match: string | null;
+      key: string | null;
+      body: unknown;
+    }> = [];
+    const kernel = createKernelClient('https://kernel.test', {
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        sent.push({
+          path: new URL(request.url).pathname,
+          authorization: request.headers.get('authorization'),
+          match: request.headers.get('if-match'),
+          key: request.headers.get('idempotency-key'),
+          body: await request.json(),
+        });
+        if (sent.length === 1) throw new Error('Response lost');
+        return settlement === 'changed'
+          ? Response.json({ code: 'precondition_failed' }, { status: 412 })
+          : Response.json({ zone: { ...fixtureZone(), id: newId } }, { status: 201 });
+      }) as typeof fetch,
+    });
+    const destinations: string[] = [];
+    try {
+      await view.show(
+        <ZonesOwnerWorkspace
+          locale="en"
+          input={{ deleted: false }}
+          owner={owner}
+          outcome={{ ...page([source], null), ownerObservation: capture.observation }}
+          onChange={async () => {
+            throw new Error('Unexpected lifecycle command');
+          }}
+          onReload={() => {
+            throw new Error('Unexpected source reload');
+          }}
+          duplicateLayout={{
+            async submit(command, observed) {
+              expect(observed).toBe(capture);
+              commands.push(command);
+              const request = new Request(`${site}/action`, {
+                method: 'POST',
+                headers: { origin: site, cookie: `${SESSION_COOKIE}=${'a'.repeat(43)}`, 'X-CSRF-Token': csrfToken },
+              });
+              return duplicateOwnedZone(kernel, request, env, command, capture.observation);
+            },
+            navigate: (href) => destinations.push(href),
+          }}
+        />,
+      );
+      await settle(() => view.user.click(button(view.host, m.zones_duplicate_layout({}, options))));
+      const name = view.host.querySelector<HTMLInputElement>('#zone-label-en')!;
+      expect(name.value).toBe('');
+      expect(view.host.querySelector('#zone-label-de, [id$="-zone-starter"]')).toBeNull();
+      await settle(() => view.user.type(name, 'Fresh draft'));
+      await settle(() => view.user.click(button(view.host, m.zones_create_submit({}, options))));
+      const first = commands[0]!;
+      const { key, ...input } = first;
+      expect(input).toEqual({
+        id: source.id,
+        revision: source.revision,
+        labels: { en: 'Fresh draft' },
+        primaryLanguage: 'en',
+      });
+      expect(key).toMatch(/^[0-9a-f-]{36}$/);
+      expect(name.closest('fieldset')?.disabled).toBe(true);
+      await settle(() => view.user.click(button(view.host, m.zones_owner_retry({}, options))));
+      expect(commands).toEqual([first, first]);
+      expect(sent[0]).toEqual({
+        path: `/v1/zones/${source.id}:duplicate`,
+        authorization: 'Bearer fixture-owner',
+        match: `"${source.revision}"`,
+        key: JSON.stringify(key),
+        body: { labels: { en: 'Fresh draft' }, primaryLanguage: 'en' },
+      });
+      expect(sent).toEqual([sent[0], sent[0]]);
+      if (settlement === 'saved') {
+        expect(destinations).toEqual([zonePaths('en', newId).edit]);
+      } else {
+        expect(destinations).toEqual([]);
+        expect(view.host.textContent).toContain(m.zones_duplicate_changed({}, options));
+        expect(name.closest('fieldset')?.disabled).toBe(true);
+        expect(view.host.textContent).not.toContain(m.zones_owner_retry({}, options));
+        expect(link(view.host, m.zones_owner_title({}, options)).getAttribute('href')).toBe(
+          listHref('en', { deleted: false }),
+        );
+      }
+    } finally {
+      await view.close();
+      client.clear();
+    }
   }
 });
 

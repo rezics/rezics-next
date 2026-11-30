@@ -37,6 +37,7 @@ import {
   CollectionMemberSummary,
   CollectionMemberActionEvidence,
   collectionPositionScopeMessage,
+  type CollectionMemberShare,
   type CollectionReadMember,
 } from './collection-member-details';
 import {
@@ -1515,10 +1516,14 @@ function CollectionPageLifetime({
     setMembers((current) => reorderCollectionMembers(current, memberId, after, draftPage.firstPage));
   }
 
+  function writeCurrentLink(href: string) {
+    if (!mounted.current || !admission.observed()) throw new Error('Collection visit retired');
+    return navigator.clipboard.writeText(`${window.location.origin}${href}`);
+  }
+
   async function copyLink(href: string) {
-    if (!mounted.current || !admission.observed()) return;
     try {
-      await navigator.clipboard.writeText(`${location.origin}${href}`);
+      await writeCurrentLink(href);
     } catch {
       if (mounted.current && admission.observed()) setFailure(m.error_message());
     }
@@ -1563,6 +1568,13 @@ function CollectionPageLifetime({
   });
   const readPageReady = (page.memberState ?? 'ready') === 'ready';
   const readMembers = readPageReady ? (page.filteredMembers ?? page.members) : [];
+  const shareMembers =
+    page.publicMemberWindow && visibleVisibility === 'public' && readPageReady && !readingMembers
+      ? {
+          pageHref: collectionViewAddress(page.id, layout, page.firstPage ? undefined : page.cursor),
+          copy: writeCurrentLink,
+        }
+      : undefined;
   const laterMembersPage = cursor !== undefined || page.cursor !== undefined || !page.firstPage;
   const emptyMembersWindow = !editing && (laterMembersPage || page.next !== null);
   const mayContinueMembers = !editing && readPageReady && !page.filterStatus && !page.filterIgnored?.length;
@@ -2243,6 +2255,7 @@ function CollectionPageLifetime({
                   typeRatios={page.typeRatios}
                   listPresentations={page.listPresentations}
                   comparisonDefinitions={page.comparisonDefinitions}
+                  shareMembers={shareMembers}
                   onCopy={(member) => {
                     if (member.subject)
                       return navigator.clipboard.writeText(
@@ -2695,6 +2708,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   viewerProjection,
   viewerActionHref,
   collection,
+  shareMembers,
   onCopy,
 }: {
   members: readonly Member[];
@@ -2713,6 +2727,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   viewerProjection?: CollectionViewerProjection;
   viewerActionHref?: (member: Member) => string | undefined;
   collection?: { builtinKind?: string | null };
+  shareMembers?: CollectionMemberShare | undefined;
   onCopy: (member: Member) => void | Promise<void>;
 }) {
   const locale = getLocale();
@@ -2843,6 +2858,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
                 currentHref={currentHref}
                 listPresentations={listPresentations}
                 comparisonDefinitions={comparisonDefinitions}
+                share={shareMembers}
                 onCopy={onCopy}
                 onReferenceNavigate={(anchor) => {
                   admitReferenceReturn(anchor);

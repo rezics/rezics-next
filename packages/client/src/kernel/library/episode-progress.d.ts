@@ -47,7 +47,9 @@ export declare function episodeIds(value: unknown): string[];
 export declare function episodeIntent(input: unknown): EpisodeProgressIntent;
 /** Canonical completion is orthogonal to the existing session's scalar/cursor/manual value. */
 export declare function createEpisodeProgressCommands(config: Dependencies): {
-    recordEpisodes: (actor: Actor, sessionId: string, input: unknown, requestKey: string, expected?: ExpectedProgressBinding) => Promise<import("../command/command.ts").CommandOutcome<{
+    recordEpisodes: (actor: Actor, sessionId: string, input: unknown, requestKey: string, expected?: ExpectedProgressBinding, archive?: {
+        lastChangedAt: string;
+    }) => Promise<import("../command/command.ts").CommandOutcome<{
         revision: number;
     }>>;
     readEpisodes: (actor: Actor, sessionId: string, options?: {

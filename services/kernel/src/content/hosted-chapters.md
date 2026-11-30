@@ -364,6 +364,28 @@ The private witness provisions placement, assignment and source consent around n
 The buyer's right comes from the settled checkout. No author writer or public reader is mounted for this
 composition. The author workflow and its owner-issued rights remain separate work.
 
+### Purchased chapter evidence
+
+The private `createHostedChapterPurchaseReader` takes the captured Post or fixed Edition benefit, its
+seller and target Subject, the expected Work and programme, and the request's authoritative time and
+deadline. An explicit Content binding selects one canonical chapter and one current Hosted publication
+occurrence, language, and exact opening revision and digest. A Post purchase keeps its stable Post key.
+A fixed Edition also matches the captured immutable revision and digest and current Edition sale authority.
+Explicit bindings can point two translations to the same canonical chapter. A shared title, Work
+association, occurrence, or digest never creates that equivalence.
+
+The pilot prepares ordinary anonymous disclosure for the exact public Hosted opening and source and
+rechecks the catalogue's current publication pointer. It uses the existing native sale checks and a
+separate Work-owner assignment read. It returns the benefit, seller, Work, programme, canonical chapter
+ID, and an opaque revision. That revision includes the binding revision, current Content opening and
+Edition authority revisions, and exact Work assignment version. Withdrawal removes the observation.
+Rebinding, restoring a withdrawn binding, or reinstating its Work assignment changes the evidence
+revision even if a prior selection is restored.
+
+One indexed benefit key and exact source, occurrence and assignment reads bound the operation. This
+pilot provisions bindings in a native fixture. It mounts no HTTP route, author command or buyer grant.
+Commerce retains order, entitlement, settlement, deduplication and consumption authority.
+
 ## Prepared Book publication
 
 Decision: the mounted author API uses expected draft/publication IDs only as stale-intent preconditions, gives each
@@ -710,6 +732,14 @@ the default response and every other reader schema keep their existing shape. Th
 `hostedCatalogues({ id }).get` query and strict `HostedRevision` decoder must opt in and accept `title` before the
 mounted reader uses it. This projection adds no native read and selects no chapter body.
 
+The anonymous author Atom endpoint at `/feeds/authors/{accountId}/releases.atom` considers at most five
+current public discussion openings from the native author window. It requests the ordinary Hosted publication
+read with `includeTitle=1` and the public account ID in `rezics-release-author`. The result carries
+`rezics-release-published-at` only when the final native opening observation matches the author and the exact
+selected release is still the current nonempty publication. The timestamp comes from the committed revision.
+Web rechecks the same anonymous author window before emitting titles and exact reader links. Release IDs
+remain stable across fetches, and the response uses no-store.
+
 `hosted_catalogue.for_subject` lists current public publications associated with an
 existing Subject. Candidates come from indexed `subject_thread` rows and same-route
 published catalogue-post subject references. Each page inspects at most 21 raw
@@ -756,6 +786,17 @@ catalogue, original selector, selected immutable revision, kind, parent/origin, 
 client, delegation, authentication epoch and scope ceiling. They retain the original partition epoch, navigation
 origin and 15-minute lifetime. A later release or draft edit does not move a continuing page to another revision.
 Changed query bindings, invalid tokens and replaced partition epochs return 400.
+
+### Dormant stage-review preview
+
+The stage-review projection pairs one Content-owned passage and review opening with Library's current exact
+self checkpoint. It requires the same Edition, publication, occurrence, language, document and block, with the
+checkpoint at or past the passage end. After the first admitted opening it checks the checkpoint again and
+revalidates the current opening before deriving the excerpt. A withheld result carries no preview fields.
+
+Activation requires a retained Content association that keeps stage opinions outside the Global aggregate,
+the Library self-only checkpoint adapter, and a private authorization boundary. The ordinary review and
+Hosted reading routes retain their existing contracts.
 
 ## Author outline
 

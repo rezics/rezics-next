@@ -25,6 +25,7 @@ import {
 } from './inbox-query';
 import { useInboxAmbient } from './adapters/ambient-view.tsx';
 import { InboxUnreadSummary } from './unread-badge';
+import { renderInboxCatchUp, revealInboxConversation } from './conversation-catch-up';
 import { inboxViewerCsrfToken, useInboxViewer, type InboxViewer } from './inbox-viewer';
 import { InboxEntryState, retryInboxSession } from './inbox-entry-state';
 import { m } from '../paraglide/messages.js';
@@ -63,8 +64,10 @@ import {
   type ResolvedInboxPage,
 } from './inbox-read';
 import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
+import { ConversationMute } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary } from './notice-summary';
+import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 import {
   inboxAcknowledgementRecovery,
   inboxAcknowledgementRetryAllowed,
@@ -90,6 +93,15 @@ function kindLabel(item: ResolvedInboxPage['items'][number]) {
   return inboxKindLabel(item);
 }
 
+function mutableConversation(item: ResolvedInboxPage['items'][number]): string | null {
+  if (item.kind === 'moderation_decision' || item.target?.state !== 'available') return null;
+  const open = item.actions?.open;
+  if (open?.kind === 'thread' && open.threadId === item.target.threadId) return open.threadId;
+  if (open?.kind === 'thread_post' && open.threadId === item.target.threadId && open.postId === item.target.postId)
+    return open.threadId;
+  return null;
+}
+
 function accessRefused(failure: NativeInboxFailure | undefined) {
   return (
     failure?.status === 401 ||
@@ -109,6 +121,7 @@ function acknowledgementFailureMessage(failure: NativeInboxFailure) {
 export function InboxRows({
   page,
   content,
+  groupConversations = false,
   onLoadMore,
   loading = false,
   onMarkSeen,
@@ -122,9 +135,11 @@ export function InboxRows({
   confirmedNoticeId,
   returnNoticeId,
   onOpenNotice,
+  renderConversationMute,
 }: {
   page: Pick<ResolvedInboxPage, 'items' | 'next'>;
   content: InboxContentPort;
+  groupConversations?: boolean;
   onLoadMore?: () => void;
   loading?: boolean;
   onMarkSeen?: (noticeId: string) => void;
@@ -137,7 +152,8 @@ export function InboxRows({
   acknowledgementBlocked?: boolean;
   confirmedNoticeId?: string | null;
   returnNoticeId?: string | null;
-  onOpenNotice?: (noticeId: string) => void;
+  onOpenNotice?: (noticeId: string, destination?: 'preferences') => void;
+  renderConversationMute?: (item: ResolvedInboxPage['items'][number]) => ReactNode;
 }) {
   const locale = getLocale();
   const exactDate = new Intl.DateTimeFormat(locale, {
@@ -168,12 +184,17 @@ export function InboxRows({
           const row = anchor.closest<HTMLElement>('[data-notice-id]');
           const noticeId = row?.dataset.noticeId;
           const item = noticeId ? page.items.find((candidate) => candidate.id === noticeId) : undefined;
-          if (!row || !noticeId || !item?.href || anchor.getAttribute('href') !== item.href || !onOpenNotice) return;
+          if (!noticeId || !item || !onOpenNotice) return;
+          const preferences = anchor.hasAttribute('data-inbox-notice-preference');
+          const href = preferences ? inboxNoticeReason(item, !!item.href)?.preference?.href : item.href;
+          if (!href || anchor.getAttribute('href') !== href) return;
           event.preventDefault();
-          onOpenNotice?.(noticeId);
+          if (preferences) onOpenNotice(noticeId, 'preferences');
+          else onOpenNotice(noticeId);
         }}
       >
-        {page.items.map((item) => {
+        {renderInboxCatchUp(page.items, groupConversations, (item) => {
+          const conversationMute = renderConversationMute?.(item);
           const hasComposedDisclosure = !!item.actor && !!item.target && !!item.actions;
           const hiddenLegacyItem = item.unavailable && !hasComposedDisclosure;
           const href = hiddenLegacyItem ? undefined : item.href || undefined;
@@ -193,12 +214,7 @@ export function InboxRows({
             inboxNoticeSummary(item) ??
             (hiddenLegacyItem ? m.inbox_unavailable_item() : item.text) ??
             m.inbox_unavailable_item();
-          const explanation =
-            item.kind === 'thread_watch' || item.watch === 'thread'
-              ? m.inbox_thread_activity_text()
-              : item.kind === 'board_activity' || item.watch === 'board'
-                ? m.inbox_board_activity_text()
-                : undefined;
+          const reason = inboxNoticeReason(item, !!href);
           const readState = item.unread ? m.inbox_notice_unread() : m.inbox_notice_read();
           const date = exactDate.format(new Date(item.createdAt));
           const context = item.context ?? inboxTargetContext(item.target);
@@ -238,7 +254,7 @@ export function InboxRows({
                 </Button>
               )
             ) : null;
-          const primaryLinkLabel = [text, context, actor.label, kind, explanation, readState, date]
+          const primaryLinkLabel = [text, context, actor.label, kind, reason?.text, readState, date]
             .filter(Boolean)
             .join('. ');
           const fallbackVisual =
@@ -321,12 +337,12 @@ export function InboxRows({
                       text
                     )}
                   </h2>
-                  {explanation ? (
+                  {reason ? (
                     <div
                       data-content-item-slot="preview"
                       className="mt-2 max-w-prose wrap-anywhere text-sm leading-relaxed"
                     >
-                      <p>{explanation}</p>
+                      <InboxNoticeReason reason={reason} />
                     </div>
                   ) : null}
                   {context ? (
@@ -352,9 +368,10 @@ export function InboxRows({
                       </span>
                     </Badge>
                   </div>
-                  {chosenAction ? (
-                    <div data-content-item-slot="actions" className="flex min-w-0 max-w-full items-start">
+                  {chosenAction || conversationMute ? (
+                    <div data-content-item-slot="actions" className="grid min-w-0 max-w-full justify-items-start gap-1">
                       {chosenAction}
+                      {conversationMute}
                     </div>
                   ) : null}
                 </div>
@@ -561,6 +578,7 @@ export function ViewerInboxPage({
   const accessPending = useRef(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [accessCheck, setAccessCheck] = useState<'checked' | 'unavailable'>();
+  const [openMute, setOpenMute] = useState<{ intent: InboxPageIntent; noticeId: string } | null>(null);
   const pageQueryOptions = inboxPageQuery(
     viewer,
     cursor,
@@ -588,6 +606,39 @@ export function ViewerInboxPage({
       ? pageQuery.data
       : null;
   const admittedMarkSeen = page?.actions?.markSeen ?? null;
+  const isConversationMuteCurrent = (noticeId: string, threadId: string) => {
+    if (!active.current || !episodeOwnerCurrent() || pageIntentRef.current !== pageIntent) return false;
+    const current = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
+    if (
+      current?.status !== 'success' ||
+      current.fetchStatus !== 'idle' ||
+      !current.data?.signedIn ||
+      current.data.state !== 'ready' ||
+      current.data.selection !== pageIntent.selection ||
+      current.data.kind !== pageIntent.kind ||
+      current.data.viewer.accountId !== viewer.subject
+    )
+      return false;
+    const notice = current.data.items.findLast((candidate) => candidate.id === noticeId);
+    return !!notice && mutableConversation(notice) === threadId;
+  };
+  const renderConversationMute = (item: ResolvedInboxPage['items'][number]) => {
+    const threadId = mutableConversation(item);
+    if (!page || received.result !== page || pageQuery.isFetching || !csrfToken || !threadId) return null;
+    const expanded = openMute?.intent === pageIntent && openMute.noticeId === item.id;
+    return (
+      <ConversationMute
+        owner={{ viewer, csrfToken, admission: pageIntent, isCurrent: isConversationMuteCurrent }}
+        noticeId={item.id}
+        threadId={threadId}
+        expanded={expanded}
+        onToggle={() => {
+          if (isConversationMuteCurrent(item.id, threadId))
+            setOpenMute(expanded ? null : { intent: pageIntent, noticeId: item.id });
+        }}
+      />
+    );
+  };
   const operationState = pageQuery.data?.signedIn && pageQuery.data.state !== 'ready' ? pageQuery.data : null;
   const pageRetryAt = operationState
     ? preferenceRetryDeadline(operationState.failure.retryAfter, pageQuery.dataUpdatedAt)
@@ -733,13 +784,16 @@ export function ViewerInboxPage({
     setReturnNoticeState(item ? 'found' : 'missing');
     setReturnNoticeId(item ? item.id : null);
     if (!completed.restoreFocus || !episodeOwnerCurrent() || !completed.receipt.owner.isCurrent()) return;
-    if (item?.unread) {
+    const preferences = completed.receipt.source === 'preferences';
+    if (item && (preferences || item.unread)) {
       const row = Array.from(document.querySelectorAll<HTMLElement>('[data-notice-id]')).find(
         (candidate) => candidate.dataset.noticeId === item.id,
       );
-      const action = row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]');
-      if (action && !action.disabled) action.focus();
-      else boundary.current?.focus();
+      revealInboxConversation(row);
+      const action = preferences
+        ? row?.querySelector<HTMLAnchorElement>('[data-inbox-notice-preference]')
+        : row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]:not(:disabled)');
+      (action ?? boundary.current)?.focus();
     } else {
       boundary.current?.focus();
     }
@@ -905,9 +959,11 @@ export function ViewerInboxPage({
     void sendSeenAttempt(intent, false, pageIntent);
   };
 
-  const captureNoticeDeparture = (noticeId: string) => {
-    const item = readable?.items.find((candidate) => candidate.id === noticeId && candidate.href);
-    if (!item?.href) return;
+  const captureNoticeDeparture = (noticeId: string, destination?: 'preferences') => {
+    const item = readable?.items.find((candidate) => candidate.id === noticeId);
+    if (!item) return;
+    const href = destination === 'preferences' ? inboxNoticeReason(item, !!item.href)?.preference?.href : item.href;
+    if (!href) return;
     const read = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
     if (
       historyKey &&
@@ -932,6 +988,7 @@ export function ViewerInboxPage({
         ...(kind === undefined ? {} : { kind }),
         cursor,
         noticeId,
+        ...(destination === 'preferences' ? { source: destination } : {}),
         owner: {
           admitDeparture: () => {
             const current = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
@@ -962,7 +1019,7 @@ export function ViewerInboxPage({
         },
       });
     }
-    void router.navigate({ href: item.href });
+    void router.navigate({ href });
   };
 
   const chooseFilters = (nextSelection: InboxSelection, nextKind: InboxKindFilter | undefined) => {
@@ -1559,6 +1616,9 @@ export function ViewerInboxPage({
                   items: visibleItems,
                 }}
                 content={content}
+                groupConversations={
+                  page !== null && received.current?.viewer.accountId === viewer.subject && episodeOwnerCurrent()
+                }
                 onMarkSeen={markNoticeSeen}
                 onRetrySeen={retryNoticeSeen}
                 pendingNoticeId={noticePendingId}
@@ -1581,6 +1641,7 @@ export function ViewerInboxPage({
                 confirmedNoticeId={noticeConfirmedId}
                 returnNoticeId={returnNoticeId}
                 onOpenNotice={captureNoticeDeparture}
+                renderConversationMute={renderConversationMute}
               />
             )
           ) : null}

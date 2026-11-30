@@ -219,6 +219,13 @@ export type RevisionInput = Readonly<{
     voteCitation?: ReviewVoteCitation;
     voteCitations?: ReviewVoteCitation[];
 }>;
+export type PostBlockRevisionInput = Pick<RevisionInput, 'threadId' | 'itemId'> & Readonly<{
+    block: Readonly<{
+        baseRevisionId: string;
+        sourceRevisionId: string;
+        blockId: string;
+    }>;
+}>;
 export type RequestContext = Readonly<{
     idempotencyKey: string;
     deadline: number;

@@ -9674,6 +9674,15 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                             state: "none" | "unavailable";
                                             value: null;
                                         };
+                                        readingSchedule?: {
+                                            id: string;
+                                            date: string;
+                                            reading: string;
+                                            edition: {
+                                                id: string;
+                                                label: string | null;
+                                            } | null;
+                                        }[] | null;
                                     };
                                     boards: Readonly<{
                                         items: readonly (import("../content/model.ts").BoardRecord & {
@@ -11384,6 +11393,12 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                     revisionId: string;
                                 } | null;
                             };
+                            readingSchedule?: {
+                                id: string;
+                                date: string;
+                                editionId: string;
+                                reading: string;
+                            }[];
                             title?: string;
                             summary?: string;
                             visibility?: "protected" | "public";

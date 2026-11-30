@@ -378,6 +378,19 @@ advances it once. One strong ETag is the quoted revision on configuration, metad
 return 400 `invalid_request`; stale values return 412 `precondition_failed`. Never accept `*` as a revision.
 Platform hold/purge commands serialize against the latest lifecycle head and recheck holds at effect time.
 
+`POST /v1/zones/{id}:duplicate` takes new `labels` and a supported `primaryLanguage`, with the strong
+`If-Match` of the current source. In Web, choose Duplicate layout for an active entry in My Zones, then
+name the new Zone. The command checks Global creation authority and locks the source in the same command
+partition. It requires current Zone read authority, an active source owner account and the ordinary owner
+role on the source. The source must be active and readable, with neither a write fence nor a pending purge.
+
+The copied layout consists of the current page routes and documents using Stack, Section, Columns, Heading,
+Text and Slot, plus a disclosed header mode if present. A withheld part of a page or any other component
+makes the layout ineligible. Copies start at revision 1 with a fresh ID, private visibility, empty scope
+and mounts, and ordinary creator grants. Names come from the submitted fields. Introductions, presentation
+media, source grants, history and other source state stay with the source. The new Zone uses the existing
+creation receipt and event, with a request digest that includes the source ID and revision.
+
 Every command uses the existing quoted `Idempotency-Key`, canonical request digest, receipted command,
 CAS, session-token and outbox protocols. Exact replay returns the original status/body/ETag even when its
 original If-Match is now old, after current actor and action admission. Reusing a key for a different

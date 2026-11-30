@@ -326,6 +326,9 @@ function CorrectionRoute(): ReactElement {
             read,
             propose: (data) => submitFactCorrection({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
           }}
+          readRepairAuthority={(address, work) =>
+            rereadOwnContribution({ data: editorRequest(address, work), headers: csrfHeaders() })
+          }
           initialReview={
             reviewProperty && candidate && context
               ? {

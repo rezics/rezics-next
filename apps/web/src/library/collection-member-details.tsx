@@ -4,6 +4,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { pageText } from '../features/pages/shared';
+import { collectionMemberReturnAddress } from '../subject/collection-return';
 import { libraryTitleValue } from './title';
 import {
   CollectionMemberDetails as CollectionSubjectDetails,
@@ -27,6 +28,11 @@ export type CollectionReadMember = {
   subject: CollectionMember['subject'];
   facts?: CollectionMember['facts'];
   note?: string | null;
+};
+
+export type CollectionMemberShare = {
+  pageHref: string;
+  copy: (href: string) => Promise<void>;
 };
 
 export function collectionPositionScopeMessage(scope: CollectionPositionScope): string {
@@ -139,6 +145,34 @@ export function CollectionReferenceCopy({
   label: string;
   write?: (() => void | Promise<void>) | undefined;
 }) {
+  const copyLabel = m.collection_reading_copy_reference();
+  return (
+    <div data-collection-reference-id={id} className="min-w-0 space-y-1 py-1">
+      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{id}</p>
+      <CollectionLinkCopy
+        label={copyLabel}
+        ariaLabel={`${copyLabel}: ${label} (${id})`}
+        referenceId={id}
+        unavailableLabel={m.collection_reading_copy_unavailable()}
+        write={write ?? (() => navigator.clipboard.writeText(new URL(href, window.location.origin).href))}
+      />
+    </div>
+  );
+}
+
+function CollectionLinkCopy({
+  label,
+  ariaLabel,
+  referenceId,
+  unavailableLabel,
+  write,
+}: {
+  label: string;
+  ariaLabel?: string;
+  referenceId?: string;
+  unavailableLabel: string;
+  write: () => void | Promise<void>;
+}) {
   const [state, setState] = useState<'idle' | 'pending' | 'copied' | 'unavailable'>('idle');
   const active = useRef(true);
   useEffect(() => {
@@ -150,26 +184,24 @@ export function CollectionReferenceCopy({
   async function copy() {
     setState('pending');
     try {
-      if (write) await write();
-      else await navigator.clipboard.writeText(new URL(href, window.location.origin).href);
+      await write();
       if (active.current) setState('copied');
     } catch {
       if (active.current) setState('unavailable');
     }
   }
   return (
-    <div data-collection-reference-id={id} className="min-w-0 space-y-1 py-1">
-      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{id}</p>
+    <>
       <Button
         type="button"
         variant="link"
         disabled={state === 'pending'}
-        data-copy-reference={id}
-        aria-label={`${m.collection_reading_copy_reference()}: ${label} (${id})`}
+        data-copy-reference={referenceId}
+        aria-label={ariaLabel}
         className="h-auto min-h-7 max-w-full justify-start whitespace-normal text-start"
         onClick={() => void copy()}
       >
-        {m.collection_reading_copy_reference()}
+        {label}
       </Button>
       <p role="status" className="text-sm text-muted-foreground">
         {state === 'pending'
@@ -177,10 +209,10 @@ export function CollectionReferenceCopy({
           : state === 'copied'
             ? m.collection_reading_copy_done()
             : state === 'unavailable'
-              ? m.collection_reading_copy_unavailable()
+              ? unavailableLabel
               : null}
       </p>
-    </div>
+    </>
   );
 }
 
@@ -191,6 +223,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
   listPresentations,
   comparisonDefinitions,
   onReferenceNavigate,
+  share,
   onCopy,
 }: {
   member: Member;
@@ -198,14 +231,27 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
   listPresentations?: CollectionListPresentations | undefined;
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
   onReferenceNavigate?: ((anchor: HTMLAnchorElement) => void) | undefined;
+  share?: CollectionMemberShare | undefined;
   onCopy: (member: Member) => void | Promise<void>;
 }) {
   const subject = member.subject;
+  const shareHref =
+    share && subject && member.id ? collectionMemberReturnAddress(share.pageHref, member.id) : undefined;
   const title = subject?.label
     ? pageText(libraryTitleValue(subject.label), getLocale()).text
     : m.subject_value_unlabelled();
   return (
     <div data-collection-member-id={member.id} className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
+      {share && shareHref ? (
+        <div className="min-w-0 space-y-1">
+          <CollectionLinkCopy
+            key={shareHref}
+            label={m.collection_reading_share_from_here()}
+            unavailableLabel={m.collection_reading_share_from_here_failed()}
+            write={() => share.copy(shareHref)}
+          />
+        </div>
+      ) : null}
       {subject ? (
         <section className="space-y-3">
           <h4 className="font-medium">{m.collection_reading_metadata()}</h4>

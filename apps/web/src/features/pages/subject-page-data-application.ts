@@ -28,31 +28,34 @@ export async function includeReleasedWorkCatalogue(
   signal: AbortSignal,
 ): Promise<SubjectPageData> {
   if (page.catalogue || page.account || !subject || !showcaseWorkKind(subject.type)) return page;
+  const { definitions } = semanticDataPort();
+  let release;
   try {
-    const release = await semanticDataPort().definitions.readGuideRelease(
+    release = await definitions.readGuideRelease(
       client,
       subject.release,
       authorization ? { authorization } : {},
       signal,
     );
-    assertSubjectPageReadActive(signal);
-    const released = Object.hasOwn(release.types, subject.type);
-    return {
-      ...page,
-      catalogue: released
-        ? {
-            state: 'released',
-            type: subject.type,
-            digest: release.digest,
-            definitions: { types: release.types, properties: release.properties },
-          }
-        : { state: 'unsupported', type: subject.type },
-    };
   } catch (error) {
-    if (!semanticDataPort().definitions.isGuideReadError(error)) throw error;
     assertSubjectPageReadActive(signal);
+    const transportUnavailable =
+      error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError');
+    if (!transportUnavailable && !definitions.isGuideReadError(error)) throw error;
     return { ...page, catalogue: { state: 'unavailable', type: subject.type } };
   }
+  assertSubjectPageReadActive(signal);
+  return {
+    ...page,
+    catalogue: Object.hasOwn(release.types, subject.type)
+      ? {
+          state: 'released',
+          type: subject.type,
+          digest: release.digest,
+          definitions: { types: release.types, properties: release.properties },
+        }
+      : { state: 'unsupported', type: subject.type },
+  };
 }
 
 export type SubjectPageProfileSelection = {
