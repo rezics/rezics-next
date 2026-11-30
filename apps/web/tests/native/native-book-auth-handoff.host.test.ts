@@ -76,6 +76,9 @@ nativeTest(
     const browserPage = await systemBrowser.newPage();
     const appPage = await app.newPage();
     await appPage.setViewportSize({ width: 390, height: 844 });
+    // The WebView keeps its ordinary Website document while the system browser handles sign-in.
+    const appDocument = await appPage.goto(target.href, { waitUntil: 'domcontentloaded' });
+    expect(appDocument?.status()).toBe(200);
     expect(await websiteSession(systemBrowser)).toBeNull();
     expect(await websiteSession(app)).toBeNull();
 
@@ -112,9 +115,7 @@ nativeTest(
     expect(await websiteSession(systemBrowser)).toBeNull();
     expect(await websiteSession(app)).toBeNull();
 
-    // A packaged client would receive an OS app link. A clean Website document gives the independent
-    // Chromium context the app's same-origin transport without sharing a browser cookie or browser history.
-    await appPage.goto(new URL(appReturn, stack.web).href, { waitUntil: 'domcontentloaded' });
+    // A packaged client would receive the app link through the OS while keeping this Web context.
     const fields = { attempt, grant, verifier };
     expect(await refusedCompletion(appPage, { ...fields, verifier: randomBytes(32).toString('base64url') })).toBe(400);
     expect(await websiteSession(app)).toBeNull();
@@ -146,6 +147,12 @@ nativeTest(
     expect(await completion.headerValue('cache-control')).toBe('private, no-store');
     expect(await completion.headerValue('referrer-policy')).toBe('no-referrer');
     expect(await completion.headerValue('location')).toBe(exactHref);
+
+    // Test replay before loading the chapter can use up the handoff's short expiry window.
+    await browserPage.waitForURL((url) => url.origin === stack.web && url.pathname === appReturn);
+    expect(await refusedCompletion(browserPage, fields)).toBe(400);
+    expect(await websiteSession(systemBrowser)).toBeNull();
+
     await appPage.waitForURL(target.href);
     expect(await websiteSession(app)).toEqual({ httpOnly: true, secure: true, sameSite: 'Lax' });
     expect(await websiteSession(systemBrowser)).toBeNull();
@@ -155,10 +162,6 @@ nativeTest(
     const reader = appPage.locator('[data-slot="hosted-book-reader"]');
     await reader.getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true }).waitFor();
     await reader.locator('article.book-reading-display').getByText(body, { exact: true }).waitFor();
-
-    await browserPage.waitForURL((url) => url.origin === stack.web && url.pathname === appReturn);
-    expect(await refusedCompletion(browserPage, fields)).toBe(400);
-    expect(await websiteSession(systemBrowser)).toBeNull();
   },
   lifecycle,
 );
