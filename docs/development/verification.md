@@ -566,8 +566,9 @@ installed `node_modules/bun` from that workspace, or from the original candidate
 the pin or artifact source. Missing or mismatched candidate artifacts fail before a host slot
 is acquired.
 
-Run `bun scripts/gate.ts` for the landing gate and `bun run typecheck` for the root
-typecheck. The gate also runs `scripts/toolchain.test.ts` and `scripts/toolchain-workspaces.test.ts`, which check formatter
+Run `bun scripts/gate.ts` for the [root release gate](release.md#qualifying-and-publishing) and `bun run typecheck` for
+the root typecheck. The [dev verifier](#continuous-development-checks) selects checks after source integration. The
+root gate also runs `scripts/toolchain.test.ts` and `scripts/toolchain-workspaces.test.ts`, which check formatter
 compatibility, all six configured lint rules and their options, TypeScript diagnostics,
 and the SQL mapper fallback, every workspace's checker selection and the declaration compiler.
 Declaration generation continues to use tsc. The npm `latest` and `canary` tags were rechecked on

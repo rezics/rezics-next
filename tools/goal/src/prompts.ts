@@ -522,7 +522,7 @@ export function renderWorkerPrompt(input: WorkerPromptInput): RenderedPrompt {
   const extras = [
     readOnlyProof ? '' : view.unfinished,
     readOnlyProof ? '' : view.testCommands,
-    input.evidence ? `Continue from this retry manifest:\n${view.evidenceManifest}` : '',
+    input.evidence ? `## Retry evidence\n${view.evidenceManifest}` : '',
     input.landingDiagnostic
       ? `Dev landing repair diagnostic; repair the source in place, then return through normal landing preparation:\n${input.landingDiagnostic}`
       : '',

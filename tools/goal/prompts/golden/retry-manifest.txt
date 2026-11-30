@@ -29,7 +29,7 @@ Record fixture choices in the handoff. Update in-scope owner contracts. Send oth
 
 Use owner documents and the main checkout's .reference/INDEX.md for contracted research. For a necessary survey beyond scope, report `spec-conflict` starting "Research needed:".
 
-Continue from this retry manifest:
+## Retry evidence
 Retry 1: bun test src/a.test.ts exited 1.
 
 ## Current controller launch context

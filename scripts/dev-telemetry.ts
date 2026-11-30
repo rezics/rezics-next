@@ -54,7 +54,7 @@ switch (process.argv[2]) {
     const keys = await ensureAspireCredentials(credentialFile);
     await runCompose(keys, ['up', '--detach']);
     await waitForDashboard(keys.api);
-    console.log(`Aspire Dashboard: ${dashboard} (sign-in URL: go-task dev:telemetry:login)`);
+    console.log(`Aspire Dashboard: ${dashboard} (sign-in URL: bun run task --silent dev:telemetry:login)`);
     const child = Bun.spawn([process.execPath, 'services/auth/scripts/dev-stack.ts', 'start'], {
       cwd: root,
       env: {

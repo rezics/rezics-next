@@ -82,7 +82,7 @@ switch (process.argv[2]) {
     const bindings = resolve(aspireState, `frontend-bindings-${randomUUID()}.json`);
     await writeFile(bindings, JSON.stringify(await managedFrontendBindings()), { flag: 'wx', mode: 0o600 });
     try {
-      console.log(`Aspire resources dashboard: ${dashboard} (sign-in URL: go-task --silent dev:aspire:login)`);
+      console.log(`Aspire resources dashboard: ${dashboard} (sign-in URL: bun run task --silent dev:aspire:login)`);
       await runAspire('run', { ...env, REZICS_ASPIRE_FRONTEND_BINDINGS: bindings });
     } finally {
       await unlink(bindings);

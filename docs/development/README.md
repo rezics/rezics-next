@@ -14,25 +14,25 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
 
 ## Commands
 
-Run `go-task --list` from the repository root to list commands in [Taskfile.yml](../../Taskfile.yml). Wrapped
-scripts own setup, placement, cleanup and validation. Tasks put the pinned Bun first on `PATH` and read
-`.temp/goal/goal.env` when present, the private environment file shared with Goal's systemd units. Keep workspace
-settings in `.env` and Worker configuration. Install Goal services from the main checkout with
-`go-task goal:service:install` under the [Goal runbook](../../tools/goal/README.md).
+Follow [local stack setup](local-stack.md), then run `task --list` at the repository root with `node_modules/.bin`
+on `PATH`. [Taskfile.yml](../../Taskfile.yml) wraps scripts that own setup, placement, cleanup and validation.
+Tasks use the pinned Bun and read Goal's private systemd environment file when present.
+Keep workspace settings in `.env` and Worker configuration. Install Goal services from the main checkout with
+`task goal:service:install` under the [Goal runbook](../../tools/goal/README.md).
 
 ```sh
-go-task dev
+task dev
 go-task storybook -- --port 6007
 go-task storybook -- --ui --port 6008
 STORYBOOK_OUTPUT_DIR="$PWD/.temp/storybook-static" go-task storybook:build
 go-task screenshots -- --story 'pages-subjects-missing-subject--*' --locale en --theme dark --width 390 --out '/tmp/review shots'
-go-task typecheck
-go-task test -- tests/screenshots-widths.test.ts
-go-task seed:cross-media -- --help
-go-task goal:service:status
-go-task goal:service:restart
-go-task goal:service:logs
-go-task goal:cp-sync -- --dry-run
+task typecheck
+task test -- tests/check-lanes.test.ts
+task seed:cross-media -- --help
+task goal:service:status
+task goal:service:restart
+task goal:service:logs
+task goal:cp-sync -- --dry-run
 ```
 
 Arguments after `--` pass through, including repeated screenshot selectors, locales, themes and widths.

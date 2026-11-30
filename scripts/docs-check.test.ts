@@ -44,6 +44,18 @@ afterEach(() => {
 });
 
 describe('documentation budgets and registry', () => {
+  test('checks changed Markdown when the Git path list exceeds the default subprocess buffer', async () => {
+    const blob = execFileSync('git', ['rev-parse', 'HEAD:README.md'], { cwd: root, encoding: 'utf8' }).trim();
+    const prefix = `fixtures/${'long-component/'.repeat(160)}`;
+    const entries = Array.from({ length: 512 }, (_, index) => `100644 ${blob}\t${prefix}${index}.txt\n`);
+    execFileSync('git', ['update-index', '--index-info'], { cwd: root, input: entries.join('') });
+    write('README.md', '[Missing](./missing.md)\n');
+
+    const result = await runDocsCheck(root, ['--changed', 'HEAD']);
+    expect(result.exitCode).toBe(1);
+    expect(output(result)).toContain('link-target | README.md |');
+  });
+
   test('reports a new over-cap file with its rule, path, size and remedy', async () => {
     write('docs/development/oversized.md', '123456789');
     write(
