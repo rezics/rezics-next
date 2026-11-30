@@ -18,6 +18,7 @@ export {
   type EditorPreferenceControl,
 } from './components/editor-preferences.tsx';
 export { editorWorkbenchLabels, type EditorWorkbenchLabels } from './components/editor-workbench-labels.ts';
+export type { EditorEmojiPickerOptions } from './components/editor-emoji-picker.tsx';
 export type { EditorPreset } from './components/editor-workbench.tsx';
 export {
   tableControlLabels,

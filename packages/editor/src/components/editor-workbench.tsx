@@ -28,6 +28,11 @@ import { editorCommandLabel, type RichTextEditorLabels } from './editor-labels.t
 import { EditorCommandPalette, type EditorProductCommand } from './editor-command-palette.tsx';
 import { editorShortcutMatches, orderedEditorCommands } from './editor-command-preferences.ts';
 import { EditorFind, type EditorFindHandle, type EditorFindIntent } from './editor-find.tsx';
+import {
+  EditorEmojiPickerButton,
+  useEditorEmojiPicker,
+  type EditorEmojiPickerOptions,
+} from './editor-emoji-picker.tsx';
 import { EditorOutline } from './editor-outline.tsx';
 import { BlockActions, blockActionNames } from './editor-block-actions.tsx';
 import { DomainTextControls } from './editor-domain-controls.tsx';
@@ -64,6 +69,7 @@ type Props = {
   profile: DocumentProfile;
   labels: RichTextEditorLabels;
   workbenchLabels?: Partial<EditorWorkbenchLabels>;
+  emojiPicker?: EditorEmojiPickerOptions;
   preferences: EditorPreferences;
   preferencesPanelValue?: EditorPreferences;
   resolvedPreferences: ResolvedEditorPreferences;
@@ -91,6 +97,7 @@ export function EditorWorkbench({
   profile,
   labels,
   workbenchLabels,
+  emojiPicker,
   preferences,
   preferencesPanelValue,
   resolvedPreferences,
@@ -109,6 +116,7 @@ export function EditorWorkbench({
   ref,
 }: Props) {
   const text = useMemo(() => ({ ...editorWorkbenchLabels, ...workbenchLabels }), [workbenchLabels]);
+  const emoji = useEditorEmojiPicker(editor, isCurrent, text.close, emojiPicker, onInvalidContent);
   const [findIntent, setFindIntent] = useState<EditorFindIntent | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -189,6 +197,7 @@ export function EditorWorkbench({
       ...blockActions,
       ...formattingActions,
       ...mediaActions,
+      { id: 'insertEmoji', afterPaletteClose: true, label: emoji.label, disabled: !emoji.available, run: emoji.open },
       ...navigation,
       { id: 'replace', afterPaletteClose: true, label: text.replaceWith, run: () => openFind('replace') },
       { id: 'commandPalette', label: text.commandPalette, run: () => setPaletteOpen(true) },
@@ -215,6 +224,9 @@ export function EditorWorkbench({
     blockActions,
     formattingActions,
     mediaActions,
+    emoji.available,
+    emoji.label,
+    emoji.open,
     text,
     openFind,
     resolvedPreferences.keyboardBindings,
@@ -287,6 +299,7 @@ export function EditorWorkbench({
         // These inputs can be nested in a publish form. Native composition still owns its Enter.
         if (
           event.key === 'Enter' &&
+          event.currentTarget.contains(event.target as Node) &&
           (event.target as HTMLElement).tagName === 'INPUT' &&
           !event.nativeEvent.isComposing &&
           event.nativeEvent.keyCode !== 229 &&
@@ -329,6 +342,14 @@ export function EditorWorkbench({
             <CommandIcon data-icon="inline-start" />
             <span className="hidden md:inline">{text.commandPalette}</span>
           </Button>
+        ) : null}
+        {!readOnly && !toolbarHidden ? (
+          <EditorEmojiPickerButton
+            available={emoji.available}
+            label={emoji.label}
+            open={emoji.open}
+            isOpen={emoji.isOpen}
+          />
         ) : null}
         {preset !== 'compact' ? (
           <Button
@@ -469,6 +490,7 @@ export function EditorWorkbench({
           </EditorOutline>
         </div>
       ) : null}
+      {emoji.dialog}
       <EditorCommandPalette
         open={paletteOpen && !readOnly}
         onClose={() => setPaletteOpen(false)}

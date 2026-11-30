@@ -81,7 +81,11 @@ export function EditorCommandPalette({
       <Command ref={root} className="min-w-0" label={labels.commandSearch}>
         <CommandInput aria-label={labels.commandSearch} placeholder={labels.commandSearch} />
         <CommandList className="min-w-0">
-          <CommandEmpty className="min-w-0 break-words px-3">{labels.noCommands}</CommandEmpty>
+          <CommandEmpty asChild className="min-w-0 break-words px-3">
+            <div role="option" aria-disabled="true">
+              {labels.noCommands}
+            </div>
+          </CommandEmpty>
           <CommandGroup>
             {commands.map((command) => (
               <CommandItem

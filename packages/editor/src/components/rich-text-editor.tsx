@@ -46,6 +46,7 @@ import { setEditorCommandPreferences } from './editor-command-preferences.ts';
 import { recordTextReplayBatch, skipProvenTextReplay } from './editor-compact-transaction.ts';
 import { editorContentRejected } from './editor-compact-commands.ts';
 import type { EditorWorkbenchLabels } from './editor-workbench-labels.ts';
+import type { EditorEmojiPickerOptions } from './editor-emoji-picker.tsx';
 import type {
   EditorPreferencesLabels,
   EditorPreferencesScope,
@@ -124,6 +125,7 @@ export interface RichTextEditorProps {
   onPreferencesReload?: () => void;
   preferencesLabels?: Partial<EditorPreferencesLabels>;
   workbenchLabels?: Partial<EditorWorkbenchLabels>;
+  emojiPicker?: EditorEmojiPickerOptions;
   tableLabels?: Partial<TableControlLabels>;
   /** Host-owned inspection replaces the standalone outline and statistics. */
   inspection?: ReactNode;
@@ -301,6 +303,7 @@ export function RichTextEditor({
   onPreferencesReload,
   preferencesLabels,
   workbenchLabels,
+  emojiPicker,
   tableLabels,
   inspection,
   maxLength,
@@ -1258,6 +1261,7 @@ export function RichTextEditor({
           profile={value.profile}
           labels={resolvedLabels}
           {...(workbenchLabels ? { workbenchLabels } : {})}
+          {...(emojiPicker ? { emojiPicker } : {})}
           preferences={preferenceValue}
           resolvedPreferences={resolvedPreferences}
           onPreferencesChange={changePreferences}

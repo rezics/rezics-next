@@ -145,6 +145,14 @@ This shared history capability is inherited by Studio Book/Column ([workspace](.
 requiring a page-local history binding. Equal bytes from a different owner/session/source still require the host's
 existing editor key/remount; equality cannot identify a new private draft.
 
+The Emoji button and Commands entry use the [shared Unicode picker](../ui/README.md#symbol-pickers).
+The host supplies the interface locale independently of authored language. One choice inserts ordinary
+text at the captured caret or replaces a text-only selection in one textblock; it admits no markup,
+node, media or additional persistence. The selection and editing visit must still match on commit.
+The insertion is one distinct native undo event. An object selection, a cross-block selection, IME,
+or a read-only/retired visit cannot dispatch it. Library components and local locale data load only
+after opening, and closing the picker returns focus through the shared responsive dialog.
+
 The shared schema's [DOM round-trip contract](../document/README.md#interoperability) is inherited automatically by
 every `RichTextEditor` host: Studio workspace (Book and Column), native draft composer, thread/reply composer,
 Knowledge private editor, authored catalogue field, Manga field and Recipe editor. Caller workflow migrations remain

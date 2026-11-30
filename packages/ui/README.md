@@ -60,6 +60,23 @@ belongs in the rating components, not in a generic slider wrapper.
 
 Ordinary inputs, grouped comboboxes and select triggers align with the default Button in a form row. Inline combobox tokens and editor tools use compact sizes. Keep pointer targets within their own control or the space reserved for it. Grouped inputs keep their shared boundary. Focus, invalid and disabled states use the shared component styles.
 
+## Symbol pickers
+
+Use the separate leaf entries from an open surface. `@rezics/ui/emoji-picker` supplies
+`EmojiPicker`, a localized Unicode catalogue with search, keyboard selection, and skin tone.
+It uses [Frimousse](https://github.com/liveblocks/frimousse) with pinned
+[Emojibase](https://emojibase.dev/docs/datasets/) data from a same-origin bundle for the
+requested interface locale. No request leaves the application for a lookup, and the picker
+does not store any account preference or visit. Hosts receive only `{ kind: 'emoji', emoji }`.
+The normal platform emoji font renders the selection.
+
+`@rezics/ui/icon-picker` supplies `IconPicker` and `defineIconCatalogue`. Define a small
+catalogue of installed glyph components with stable, unique IDs, localized labels and optional
+keywords. The picker returns `{ kind: 'icon', id }` from that catalogue. Use the same catalogue's
+`resolve` at readback to reject unknown IDs; it never interprets an ID as CSS, HTML or a URL.
+Neither picker owns rendering of a stored avatar, document mutation, media, persistence,
+confirmation or authorization. Compose the existing host dialog/sheet and lifecycle for those.
+
 ## Dialogs and sheets
 
 `DialogContent` and `AlertDialogContent` keep their centered widths and are bounded by the dynamic viewport with safe-area gutters. Their popup is the vertical scroll container, so long forms, descriptions, the close control and final actions stay in one reachable flow. Long unbroken text wraps within the popup. `SheetContent` keeps its selected edge and width, uses the dynamic viewport between safe insets, and scrolls long content inside the panel; `SheetFooter` does not shrink when the panel is constrained. `AlertDialogAction` remains a plain button: the caller performs the confirmed action and decides whether pending work blocks dismissal.

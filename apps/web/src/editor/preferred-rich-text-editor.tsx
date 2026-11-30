@@ -6,6 +6,7 @@ import { useEditorPreferences } from './preferences';
 import { useEditorImagePresentation } from './media-presentation';
 import { localizedMediaLabels } from './media-labels';
 import { useMemo } from 'react';
+import { localizedEditorEmojiPicker } from './emoji-picker-labels';
 
 /** Every Web authoring host uses one account/device/session preference binding. */
 export function PreferredRichTextEditor(props: RichTextEditorProps) {
@@ -30,6 +31,7 @@ export function PreferredRichTextEditor(props: RichTextEditorProps) {
       }}
       preferencesLabels={localizedEditorPreferences()}
       workbenchLabels={localizedEditorWorkbench()}
+      emojiPicker={props.emojiPicker ?? localizedEditorEmojiPicker()}
       tableLabels={localizedTableLabels()}
     />
   );
