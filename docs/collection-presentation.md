@@ -92,6 +92,11 @@ keyFacts may select ONLY effective properties representable by the EXISTING Fact
 Document/media/free-text properties are rejected at authoring/compilation; they never silently become fake code or
 complete-empty facts. No new Fact variant, engine or endpoint is introduced.
 
+The Edition list selects `schema:exampleOfWork` as its fourth FULL fact. A reading guide preview can use two
+supplied Edition facts with the same Work ID as positive evidence of a shared disclosed Work. The existing FULL
+reader checks the viewer's access to the Edition, current statement and target. The curator chooses the roles
+and reading order. When a Work association is missing or ambiguous, the preview leaves it unavailable.
+
 Every default catalogue kind uses portrait 5:7, including book/edition/manga, anime/film/series/episode,
 game, album, recipe, person, character, organization and unknown or retired Types. Current effective released
 annotations, standalone Cover and list/card/Collection fallbacks agree. A missing or retired Collection kind
