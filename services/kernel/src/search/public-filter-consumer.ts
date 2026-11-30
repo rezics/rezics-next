@@ -1728,9 +1728,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const row = (
         await m.sql<{ consumer_work: string; registration: boolean }>(
           `SELECT consumer_work,false AS registration
-        FROM search.public_filter_observation WHERE partition_no=$1 AND consumer_bootstrap=$2 AND state='open'
+        FROM search.public_filter_observation WHERE partition_no=$1 AND consumer_bootstrap=$2 AND state='open' AND consumer_work IS NOT NULL
         UNION ALL SELECT consumer_work,true AS registration FROM search.public_filter_registration
-        WHERE partition_no=$1 AND consumer_bootstrap=$2 AND state='active'
+        WHERE partition_no=$1 AND consumer_bootstrap=$2 AND state='active' AND consumer_work IS NOT NULL
         UNION ALL SELECT consumer_work,true AS registration FROM search.public_filter_pit_claim
         WHERE partition_no=$1 AND bootstrap=$3 AND state IN ('new','opening','retained') AND consumer_work IS NOT NULL LIMIT 1`,
           [
@@ -1847,7 +1847,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     } else {
       const result = await m.sql(
         registration
-          ? 'UPDATE search.public_filter_registration SET consumer_work=$3,consumer_bootstrap=$5 WHERE (partition_no,id)=($1,$2) AND consumer_work IS NOT DISTINCT FROM $4 RETURNING id'
+          ? `UPDATE search.public_filter_registration SET consumer_work=$3,consumer_bootstrap=$5
+             WHERE (partition_no,id)=($1,$2) AND consumer_work IS NOT DISTINCT FROM $4
+               AND (consumer_bootstrap IS NULL OR consumer_bootstrap=$5) AND state='active' RETURNING id`
           : "UPDATE search.public_filter_observation SET consumer_work=$3,consumer_bootstrap=$5 WHERE (partition_no,observation)=($1,$2) AND consumer_work IS NOT DISTINCT FROM $4 AND state='open' RETURNING observation",
         values,
       );

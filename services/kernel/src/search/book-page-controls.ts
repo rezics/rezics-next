@@ -24,7 +24,8 @@ const saveObservation = control(
 const saveRegistration = control(
   { home: 'integer', registration: 'text', work: 'text', previous: 'text', bootstrap: 'text' },
   `UPDATE search.public_filter_registration r SET consumer_work=i.work,consumer_bootstrap=i.bootstrap FROM input i
-   WHERE (r.partition_no,r.id)=(i.home,i.registration) AND r.consumer_work IS NOT DISTINCT FROM i.previous RETURNING r.id`,
+   WHERE (r.partition_no,r.id)=(i.home,i.registration) AND r.consumer_work IS NOT DISTINCT FROM i.previous
+     AND (r.consumer_bootstrap IS NULL OR r.consumer_bootstrap=i.bootstrap) AND r.state='active' RETURNING r.id`,
 );
 const completeColumns = {
   home: 'integer',
