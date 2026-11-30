@@ -1059,7 +1059,7 @@ function sourceReplayPaths(workspace: string, args: string[]): string[] {
   return decoded ? decoded.slice(0, -1).split('\0') : [];
 }
 
-function frozenWorkingSourcePaths(workspace: string, indexTree: string): string[] {
+function frozenWorkingSourcePaths(workspace: string, indexTree: string, allowUntracked = false): string[] {
   const index = gitResult(
     workspace,
     [
@@ -1076,7 +1076,8 @@ function frozenWorkingSourcePaths(workspace: string, indexTree: string): string[
   );
   if (
     index.exitCode !== 0 ||
-    sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']).length > 0 ||
+    (!allowUntracked &&
+      sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']).length > 0) ||
     sourceReplayPaths(workspace, ['ls-files', '-v', '-z']).some((entry) => !entry.startsWith('H '))
   )
     throw new CheckRunUnavailable('check-run: frozen index differs from its record or has hidden or untracked source');
@@ -1101,6 +1102,20 @@ function frozenWorkingSourcePaths(workspace: string, indexTree: string): string[
 }
 
 const sourceReplayTree = ['--literal-pathspecs', 'ls-tree', '-r', '-z', '--full-tree'];
+
+function changedSourcePaths(workspace: string, base: string, tree: string): string[] {
+  return sourceReplayPaths(workspace, [
+    'diff-tree',
+    '--no-commit-id',
+    '--no-renames',
+    ...sourceReplayDiffOptions,
+    '--name-only',
+    '-r',
+    '-z',
+    base,
+    tree,
+  ]);
+}
 
 function hasPublishedStagedPaths(workspace: string, indexTree: string, published: string, paths: string[]): boolean {
   if (paths.length === 0) return true;
@@ -1135,17 +1150,7 @@ async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, rep
     !hasExactPublishedReplay(workspace, sourceRevision, replay, published)
   )
     throw new CheckRunUnavailable('check-run: published replay does not match the exact frozen commit sequence');
-  const staged = sourceReplayPaths(workspace, [
-    'diff-tree',
-    '--no-commit-id',
-    '--no-renames',
-    ...sourceReplayDiffOptions,
-    '--name-only',
-    '-r',
-    '-z',
-    sourceRevision,
-    indexTree,
-  ]);
+  const staged = changedSourcePaths(workspace, sourceRevision, indexTree);
   const changes = new Set([...staged, ...working]).size;
   if (changes === 0 || changes > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
     throw new CheckRunUnavailable('check-run: frozen source path count is outside the published replay bound');
@@ -1164,10 +1169,118 @@ async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, rep
     throw new CheckRunUnavailable('check-run: frozen source identity or published dev changed during replay proof');
 }
 
+type ReviewedWorkingCoverage = Extract<
+  CheckRunHistoricalSnapshotRetirement['sourceCoverage'],
+  { kind: 'reviewed-working' }
+>;
+
+function sameSourcePaths(actual: string[], reviewed: string[]): boolean {
+  const expected = new Set(reviewed);
+  return new Set(actual).size === expected.size && actual.every((path) => expected.has(path));
+}
+
+function stableSourcePatchId(workspace: string, base: string, tip: string): string | undefined {
+  const diff = gitResult(
+    workspace,
+    [
+      '-c',
+      'diff.algorithm=myers',
+      'diff-tree',
+      '--no-commit-id',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-renames',
+      ...sourceReplayDiffOptions,
+      '--binary',
+      '-p',
+      '-r',
+      base,
+      tip,
+    ],
+    sourceReplayGitEnv,
+  );
+  if (diff.exitCode !== 0 || diff.stdout.length === 0) return undefined;
+  const patch = Bun.spawnSync(['git', '-C', workspace, 'patch-id', '--stable'], {
+    cwd: workspace,
+    env: { ...process.env, ...sourceReplayGitEnv },
+    stdin: diff.stdout,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: 30_000,
+  });
+  const [id] = patch.stdout.toString().trim().split(' ');
+  return patch.exitCode === 0 && gitObjectId.test(id ?? '') ? id : undefined;
+}
+
+async function assertReviewedWorkingSnapshot(
+  record: CheckRunInvocationRecord,
+  coverage: ReviewedWorkingCoverage,
+): Promise<void> {
+  const snapshot = record.snapshot!;
+  const { workspace } = snapshot;
+  const { sourceRevision, indexTree, sourceSha256 } = record.binding;
+  const dev = ['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
+  const published = git(workspace, dev, sourceReplayGitEnv);
+  const ancestor = (base: string, tip: string) =>
+    gitResult(workspace, ['merge-base', '--is-ancestor', base, tip], sourceReplayGitEnv).exitCode === 0;
+  const publishedParent = (commit: string) =>
+    git(workspace, ['rev-parse', '--verify', `${commit}^{commit}`], sourceReplayGitEnv) === commit &&
+    ancestor(commit, published)
+      ? singleParent(workspace, commit, sourceReplayGitEnv)
+      : undefined;
+  const base = singleParent(workspace, sourceRevision, sourceReplayGitEnv);
+  const reviewedBase = publishedParent(coverage.commit);
+  const originalPatch = base && stableSourcePatchId(workspace, base, sourceRevision);
+  if (
+    !base ||
+    !reviewedBase ||
+    !originalPatch ||
+    originalPatch !== stableSourcePatchId(workspace, reviewedBase, coverage.commit) ||
+    !ancestor(base, reviewedBase) ||
+    !sameSourcePaths(
+      changedSourcePaths(workspace, base, sourceRevision),
+      changedSourcePaths(workspace, reviewedBase, coverage.commit),
+    )
+  )
+    throw new CheckRunUnavailable('check-run: reviewed published commit does not match the authored patch and paths');
+  if (
+    record.binding.sourceMode === 'committed' ||
+    git(workspace, ['rev-parse', `${sourceRevision}^{tree}`], sourceReplayGitEnv) !== indexTree
+  )
+    throw new CheckRunUnavailable('check-run: reviewed working source requires the original unstaged index');
+
+  const captured = new Set(snapshot.inputFiles);
+  const workingPaths = () => {
+    const tracked = frozenWorkingSourcePaths(workspace, indexTree, true);
+    const untracked = sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']);
+    if (untracked.some((path) => !captured.has(path)))
+      throw new CheckRunUnavailable('check-run: untracked working source is absent from the registered snapshot');
+    return [...tracked, ...untracked];
+  };
+  const reviewedPaths = coverage.working.flatMap((group) => group.paths);
+  if (!sameSourcePaths(workingPaths(), reviewedPaths))
+    throw new CheckRunUnavailable('check-run: frozen working paths do not match the exact reviewed coverage');
+  for (const { commit, paths } of coverage.working) {
+    const parent = publishedParent(commit);
+    if (!parent)
+      throw new CheckRunUnavailable('check-run: reviewed working coverage commit is outside published dev history');
+    const changed = new Set(changedSourcePaths(workspace, parent, commit));
+    if (paths.some((path) => !changed.has(path)))
+      throw new CheckRunUnavailable('check-run: published commit does not cover its reviewed working paths');
+  }
+  if (
+    (await inputFingerprint(workspace, workspaceFiles(workspace))) !== sourceSha256 ||
+    !sameSourcePaths(workingPaths(), reviewedPaths) ||
+    git(workspace, dev, sourceReplayGitEnv) !== published
+  )
+    throw new CheckRunUnavailable('check-run: reviewed working source or published dev changed during proof');
+}
+
 async function assertPublishedSnapshot(
   record: CheckRunInvocationRecord,
   coverage?: CheckRunHistoricalSnapshotRetirement['sourceCoverage'],
 ): Promise<void> {
+  if (coverage?.kind === 'reviewed-working') return assertReviewedWorkingSnapshot(record, coverage);
   const snapshot = record.snapshot!;
   const workspace = snapshot.workspace;
   const revision = record.binding.sourceRevision;

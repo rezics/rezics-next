@@ -1549,6 +1549,7 @@ const historicalTransportScenarios = [
   'watchdog',
   'base lookup',
   'interrupted run',
+  'reviewed working',
   'slot take',
   'slot take with mismatched run',
 ] as const;
@@ -1559,7 +1560,8 @@ test.each(historicalTransportScenarios)(
 );
 
 async function testHistoricalUploadRetirement(step: (typeof historicalTransportScenarios)[number]) {
-  const cancelledRun = step === 'interrupted run';
+  const reviewedWorking = step === 'reviewed working';
+  const cancelledRun = step === 'interrupted run' || reviewedWorking;
   const slotTake = step === 'slot take' || step === 'slot take with mismatched run';
   const root = fixtureRoot();
   const { candidate, sourceRevision: base } = gitCandidate(root);
@@ -1568,18 +1570,37 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   writeFileSync(join(candidate, 'source.txt'), 'verified source delta\n');
   git(candidate, ['commit', '-am', 'recover original source']);
   const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
+  const workingSource = 'original working text\n';
+  const addedFile = 'reviewed [draft].txt';
+  if (reviewedWorking) {
+    writeFileSync(join(candidate, 'source.txt'), workingSource);
+    writeFileSync(join(candidate, addedFile), 'original untracked text\n');
+  }
   const frozen = await prepareCandidateSnapshot(candidate, sourceRevision);
   const snapshot = { ...frozen, sourceSha256: frozen.sourceHash };
+  if (reviewedWorking) git(candidate, ['restore', '--', 'source.txt']);
   git(candidate, ['checkout', '-b', 'published', base]);
   writeFileSync(join(candidate, 'unrelated.txt'), 'independent published content\n');
   git(candidate, ['add', 'unrelated.txt']);
   git(candidate, ['commit', '-m', 'unrelated published change']);
   const unrelated = git(candidate, ['rev-parse', 'HEAD']);
-  if (cancelledRun || slotTake) git(candidate, ['merge', '--no-ff', '-m', 'retain the exact frozen source', sourceRevision]);
+  if (step === 'interrupted run' || slotTake)
+    git(candidate, ['merge', '--no-ff', '-m', 'retain the exact frozen source', sourceRevision]);
   else git(candidate, ['cherry-pick', sourceRevision]);
   const commit = git(candidate, ['rev-parse', 'HEAD']);
   expect(commit).not.toBe(sourceRevision);
-  git(candidate, ['update-ref', 'refs/remotes/origin/dev', commit]);
+  let wrongAuthoredCommit: string | undefined;
+  if (reviewedWorking) {
+    writeFileSync(join(candidate, 'source.txt'), 'independent change in the authored file\n');
+    git(candidate, ['commit', '-am', 'publish different patch on same authored path']);
+    wrongAuthoredCommit = git(candidate, ['rev-parse', 'HEAD']);
+    writeFileSync(join(candidate, 'source.txt'), 'reviewed working text with current formatting\n');
+    writeFileSync(join(candidate, addedFile), 'original untracked text\n');
+    git(candidate, ['add', '--', 'source.txt', addedFile]);
+    git(candidate, ['commit', '-m', 'publish reviewed working source']);
+  }
+  const published = git(candidate, ['rev-parse', 'HEAD']);
+  git(candidate, ['update-ref', 'refs/remotes/origin/dev', published]);
   const { invocationId, nonce } = await registerCheckRunInvocation(
     { ...binding(), sourceRevision, indexTree: frozen.indexTree, sourceSha256: frozen.sourceHash },
     { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
@@ -1603,15 +1624,18 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   const failure = {
     'base lookup': 'remote-check: connection to a failed during base lookup before a result',
     'interrupted run': '',
+    'reviewed working': '',
     'slot take': slotFailure,
     'slot take with mismatched run': slotFailure,
-    watchdog: 'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)',
+    watchdog:
+      'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)',
   }[step];
-  const prefix = step === 'base lookup'
-    ? 'remote-check: connection 0.823 s on a\n'
-    : cancelledRun
-      ? 'remote-check: running on a\n'
-      : '\r      3,599,248B   1%\r\n';
+  const prefix =
+    step === 'base lookup'
+      ? 'remote-check: connection 0.823 s on a\n'
+      : cancelledRun
+        ? 'remote-check: running on a\n'
+        : '\r      3,599,248B   1%\r\n';
   const transcript = `${prefix}check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
   await markCheckRunQueued(invocationId, nonce, options);
   if (cancelledRun) await beginCheckRunAllocation(invocationId, nonce, options);
@@ -1645,13 +1669,27 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     physical,
     bindingSha256: checkRunBindingHash(cleaned.binding),
     sourceSha256: frozen.sourceHash,
-    ...(cancelledRun ? { cancelledRunTranscriptSha256: digest(transcript) } : { uploadTranscriptSha256: digest(transcript) }),
-    executor: { threadId: randomUUID(), turnId: randomUUID(), itemId: `exec-${randomUUID()}`, exitCode: 75 },
-    sourceCoverage: {
-      kind: cancelledRun || slotTake ? 'exact-history' : 'exact-cherry-pick',
-      commit,
-      evidence: 'Published raw old/new objects match the source.',
+    ...(cancelledRun
+      ? { cancelledRunTranscriptSha256: digest(transcript) }
+      : { uploadTranscriptSha256: digest(transcript) }),
+    executor: {
+      threadId: randomUUID(),
+      turnId: randomUUID(),
+      itemId: `exec-${randomUUID()}`,
+      exitCode: reviewedWorking ? 143 : 75,
     },
+    sourceCoverage: reviewedWorking
+      ? {
+          kind: 'reviewed-working',
+          commit,
+          evidence: 'Authored change and working paths reviewed against published source.',
+          working: [{ commit: published, paths: ['source.txt', addedFile] }],
+        }
+      : {
+          kind: cancelledRun || slotTake ? 'exact-history' : 'exact-cherry-pick',
+          commit,
+          evidence: 'Published raw old/new objects match the source.',
+        },
   };
   const decisionFile = join(stateDirectory, 'upload-decision.json');
   const transcriptFile = join(stateDirectory, 'original-upload.log');
@@ -1694,6 +1732,27 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     expect(existsSync(frozen.workspace)).toBe(true);
     expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();
     return;
+  }
+  if (decision.sourceCoverage.kind === 'reviewed-working') {
+    expect(
+      retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: wrongAuthoredCommit! } }).stderr,
+    ).toContain('reviewed published commit does not match the authored patch and paths');
+    const missing = [{ commit: published, paths: ['source.txt'] }];
+    expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, working: missing } }).stderr).toContain(
+      'frozen working paths do not match the exact reviewed coverage',
+    );
+    const unlinked = [{ commit: sourceRevision, paths: ['source.txt', addedFile] }];
+    expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, working: unlinked } }).stderr).toContain(
+      'outside published dev history',
+    );
+    const wrongPaths = [{ commit: unrelated, paths: ['source.txt', addedFile] }];
+    expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, working: wrongPaths } }).stderr).toContain(
+      'published commit does not cover its reviewed working paths',
+    );
+    const workingPath = join(frozen.workspace, 'source.txt');
+    writeFileSync(workingPath, 'source changed after freeze\n');
+    expect(retire(decision).stderr).toContain('reviewed working source or published dev changed during proof');
+    writeFileSync(workingPath, workingSource);
   }
   expect(existsSync(frozen.workspace)).toBe(true);
   expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();

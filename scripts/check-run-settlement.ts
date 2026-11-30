@@ -282,7 +282,9 @@ export type CheckRunHistoricalSnapshotRetirement = {
   bindingSha256: string;
   sourceSha256: string;
   executor: { threadId: string; turnId: string; itemId: string; exitCode: 75 | 129 | 130 | 143 };
-  sourceCoverage: { kind: 'exact-history' | 'exact-cherry-pick' | 'reviewed-staged'; commit: string; evidence: string };
+  sourceCoverage:
+    | { kind: 'exact-history' | 'exact-cherry-pick' | 'reviewed-staged'; commit: string; evidence: string }
+    | { kind: 'reviewed-working'; commit: string; evidence: string; working: { commit: string; paths: string[] }[] };
   uploadTranscriptSha256?: string;
   cancelledRunTranscriptSha256?: string;
   unpublishedGit?: { ref: string; commit: string };
@@ -519,7 +521,12 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     'historical snapshot retirement',
   );
   const executor = closedObject(item.executor, ['threadId', 'turnId', 'itemId', 'exitCode'], 'executor observation');
-  const source = closedObject(item.sourceCoverage, ['kind', 'commit', 'evidence'], 'published source disposition');
+  const source = closedObjectWithOptional(
+    item.sourceCoverage,
+    ['kind', 'commit', 'evidence'],
+    ['working'],
+    'published source disposition',
+  );
   const { threadId, turnId, itemId, exitCode } = executor;
   const { kind, commit } = source;
   const evidence = boundedText(source.evidence, 'published source evidence', 1024);
@@ -543,8 +550,12 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     !itemId.startsWith('exec-') ||
     !UUID.test(itemId.slice(5)) ||
     (uploadTranscriptSha256 !== undefined && cancelledRunTranscriptSha256 !== undefined) ||
+    (kind !== 'reviewed-working' && source.working !== undefined) ||
     (cancelledRunTranscriptSha256
-      ? exitCode !== REMOTE_TRANSPORT_FAILURE || kind !== 'exact-history'
+      ? !(
+          (exitCode === REMOTE_TRANSPORT_FAILURE && kind === 'exact-history') ||
+          (exitCode === 143 && kind === 'reviewed-working')
+        )
       : uploadTranscriptSha256
         ? exitCode !== REMOTE_TRANSPORT_FAILURE || (kind !== 'exact-history' && kind !== 'exact-cherry-pick')
         : (exitCode !== 129 && exitCode !== 130 && exitCode !== 143) ||
@@ -554,6 +565,24 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     !evidence.trim()
   )
     throw new Error('check-run-settlement: invalid historical snapshot retirement');
+  let sourceCoverage: CheckRunHistoricalSnapshotRetirement['sourceCoverage'];
+  if (kind === 'reviewed-working') {
+    if (!Array.isArray(source.working) || source.working.length > 16)
+      throw new Error('check-run-settlement: invalid reviewed working coverage');
+    const working = source.working.map((value) => {
+      const group = closedObject(value, ['commit', 'paths'], 'published working source group');
+      const paths = validatePathList(group.paths, 'reviewed working paths', true);
+      if (typeof group.commit !== 'string' || !REVISION.test(group.commit) || paths.length === 0)
+        throw new Error('check-run-settlement: invalid reviewed working group');
+      return { commit: group.commit, paths };
+    });
+    const paths = working.flatMap((group) => group.paths);
+    if (paths.length > CHECK_RUN_SETTLEMENT_MAX_ITEMS || paths.length !== new Set(paths).size)
+      throw new Error('check-run-settlement: invalid reviewed working path coverage');
+    sourceCoverage = { kind, commit, evidence, working };
+  } else {
+    sourceCoverage = { kind, commit, evidence };
+  }
   let unpublishedGit: CheckRunHistoricalSnapshotRetirement['unpublishedGit'];
   if (item.unpublishedGit !== undefined) {
     if (uploadTranscriptSha256 || cancelledRunTranscriptSha256)
@@ -578,7 +607,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     bindingSha256: boundedHash(item.bindingSha256, 'historical retirement binding hash'),
     sourceSha256: boundedHash(item.sourceSha256, 'historical retirement frozen source hash'),
     executor: { threadId, turnId, itemId, exitCode },
-    sourceCoverage: { kind, commit, evidence },
+    sourceCoverage,
     ...(uploadTranscriptSha256 ? { uploadTranscriptSha256 } : {}),
     ...(cancelledRunTranscriptSha256 ? { cancelledRunTranscriptSha256 } : {}),
     ...(unpublishedGit ? { unpublishedGit } : {}),
@@ -3224,8 +3253,15 @@ export async function retireHistoricalCheckRunSnapshot(
     if (prior && record.snapshotCustody === 'removed') return record;
     const cancellation = record.cancellation;
     const cleanup = record.physicalCleanup;
+    const reviewedWorking = decision.sourceCoverage.kind === 'reviewed-working';
     const cleanupMatches = cancelledRun
-      ? cancellation.requested && cancellation.signal !== null && record.transportChild && cleanup?.transportChildReaped
+      ? cancellation.requested &&
+        cancellation.signal !== null &&
+        record.transportChild &&
+        cleanup?.transportChildReaped &&
+        (!reviewedWorking ||
+          (decision.executor.exitCode === 128 + cancellation.signal &&
+            cleanup.transportIdentity === 'gone-or-replaced'))
       : !record.transportChild &&
         (upload
           ? !cancellation.requested && cancellation.signal === null

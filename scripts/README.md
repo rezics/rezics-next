@@ -469,6 +469,16 @@ Both the original transport and the reconciliation transport must be verified re
 commit must be in published history, with empty returns and no pending publication journal.
 The operation removes only frozen source and preserves the unknown original result.
 
+For an original executor that exited 143 after command start with a durable SIGTERM and both transports verified reaped,
+the same operation can accept an independently reviewed working overlay. Use `sourceCoverage.kind: "reviewed-working"`.
+Set `commit` to the published counterpart of the one authored commit and supply `working` groups of `{ commit, paths }`
+for the published stages covering the tracked and untracked working paths. Supply an empty array if there is no overlay.
+The original parent must be an ancestor of the published counterpart's parent, and the authored patch ID and paths must
+match. Every covering stage must be in `origin/dev` history and touch each assigned path. Every working path must appear
+exactly once, including untracked files captured by the original snapshot. The index must equal the registered authored
+tree and the full frozen fingerprint
+must verify. The reviewer records the semantic coverage in `evidence` before applying the decision.
+
 If the original executor also proves the publisher exited after rejected pushes, the decision can identify its one retained local journal as `unpublishedGit` with the full `ref` and `commit`. Under the existing publication lease, the command checks the exact frozen source and journal, matching push and fetch Origin bindings, and a fresh exact Origin observation of absence. It then disposes of the journal locally. An advertised ref, changed journal or unavailable observation leaves the worktree held.
 
 ### Bounded returned artifacts
