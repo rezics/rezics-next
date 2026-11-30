@@ -62,6 +62,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                             title: string;
                             description: string;
                             hidden: boolean;
+                            activeWindow?: {
+                                startsOn: string;
+                                endsOn: string;
+                            };
                             requirements: {
                                 source: "adopted-catalogue-correction" | "approved-post";
                                 count: number;
@@ -581,6 +585,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                 inboxEligible: boolean;
                                 approvedPosts: number;
                                 adoptedCorrections: number;
+                                activeWindow?: {
+                                    startsOn: string;
+                                    endsOn: string;
+                                };
                                 state: "draft" | "published" | "retired";
                             }[];
                             next: string | null;
@@ -720,6 +728,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                     inboxEligible: boolean;
                                     approvedPosts: number;
                                     adoptedCorrections: number;
+                                    activeWindow?: {
+                                        startsOn: string;
+                                        endsOn: string;
+                                    };
                                     state: "draft" | "published" | "retired";
                                 };
                                 to: {
@@ -732,6 +744,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                                     inboxEligible: boolean;
                                     approvedPosts: number;
                                     adoptedCorrections: number;
+                                    activeWindow?: {
+                                        startsOn: string;
+                                        endsOn: string;
+                                    };
                                     state: "draft" | "published" | "retired";
                                 };
                             };
@@ -861,6 +877,10 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
                             inboxEligible: boolean;
                             approvedPosts: number;
                             adoptedCorrections: number;
+                            activeWindow?: {
+                                startsOn: string;
+                                endsOn: string;
+                            };
                         };
                         params: {};
                         query: unknown;
