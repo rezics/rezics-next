@@ -1,3 +1,4 @@
+import { ProfileAchievementBadges } from '../../features/achievement-live/projections';
 import { AccountPageApplication } from '../../features/pages/account-page-application';
 import type { AccountProfilePort } from '../../features/pages/account-profile-port';
 import { accountProfilePageBinding } from './page-binding';
@@ -67,7 +68,10 @@ export function PublicProfilePage({
                     />
                   )}
                   {props.page.account && (!props.view || props.view === 'overview') ? (
-                    <AccountStaffLinks accountId={props.page.account.id} />
+                    <>
+                      <ProfileAchievementBadges accountId={props.page.account.id} />
+                      <AccountStaffLinks accountId={props.page.account.id} />
+                    </>
                   ) : null}
                 </>
               }

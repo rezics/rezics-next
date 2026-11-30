@@ -181,6 +181,9 @@ export function createApp({
         const read = action?.endsWith(':read') === true;
         const effectStatus =
           read || ['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) ? 'not_applicable' : 'not_applied';
+        const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
+        const headers = new Headers({ 'content-type': 'application/problem+json' });
+        if (detail?.['x-private-response'] === true) headers.set('cache-control', 'private, no-store');
         return new Response(
           JSON.stringify({
             type: `${PROBLEM_TYPE_BASE}platform_closed`,
@@ -191,7 +194,7 @@ export function createApp({
             effect_status: effectStatus,
             request_id: idFor(request),
           }),
-          { status: 403, headers: { 'content-type': 'application/problem+json' } },
+          { status: 403, headers },
         );
       }
       // Native validation can fail before beforeHandle; retain the original body pointers.

@@ -1,0 +1,42 @@
+# Achievements
+
+The private trial recognizes approved posts and adopted catalogue corrections. Content and Catalogue authenticate
+the source facts. Achievements owns definition versions, qualification and the resulting award. Incentive can
+coordinate the result with separate owner operations. The award carries no XP or spendable value.
+
+A definition key earns at most one award per account. Published versions are immutable. Publishing a higher
+version retires the previous active version. Retirement ends qualification and preserves existing awards at
+their original version. A keyed operator correction revokes or restores an award and retains its original
+time, version and proof. Revocation clears profile and inbox selections. Restoration reuses the original
+award and leaves the member to choose its visibility again.
+
+Two bounded, typed requirements cover a single source, repeated contributions and both sources together.
+Qualification counts distinct native post and proposal IDs. It uses committed trial evidence accumulated by
+the time a new contribution is recorded. Publishing a rule never scans or awards an eligible population.
+Preview reports sample progress without writing. The next distinct applicable contribution can trigger an
+award using previous trial evidence in its proof. Replaying a recorded contribution returns the original
+result even after publication, retirement or correction.
+
+The native admission transaction serializes one account at a time and holds a shared definition policy lock.
+Evidence and all awards resulting from it commit together, ahead of relay acknowledgement. A replay after
+commit reads the existing award IDs for the triggering evidence. Evidence references stay with the awarded
+account. Own pages reveal hidden definitions after earning them. Profile is opt-in and restricted to awards
+with profile-safe evidence and definition permission. Inbox notices are opt-in, member-only and omitted
+after revocation. Hidden awards cannot enter either projection. An aggregate rarity result needs an adopted
+cohort and denominator policy.
+
+The participant page presents progress and expands proof/corrections on desktop and phone. Profile shows
+only selected badge labels. Inbox has a separate private achievements section. The operator's dedicated
+page uses the same single-column workflow at narrow widths: create a draft, preview a specific account,
+publish or retire a version, and append an award correction with a reason.
+
+There are at most 32 concurrently published definitions, each with up to 100 contributions per included
+source. Evidence access uses the account/source/time/ID index and bounded prefixes. Native evidence
+uniqueness uses (account, source, source ID), award uniqueness uses (account, definition key), and replay
+uses (account, source, triggering ID). The number of accounts, sources and definition versions can grow
+without a population scan. Member awards, correction history and operator definitions use bounded reads.
+
+Steamworks documents durable unlocks and hidden achievement metadata. Discourse documents separate
+participation scoring and competition privacy. The trial uses fixed source criteria and independent
+profile consent. [Steamworks](https://partner.steamgames.com/doc/features/achievements?l=english) ·
+[Discourse](https://meta.discourse.org/t/discourse-gamification/225916)

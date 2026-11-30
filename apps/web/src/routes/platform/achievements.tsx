@@ -1,0 +1,13 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { LiveAchievementsPage } from '../../features/achievement-live/pages';
+import { requireSignedIn } from '../../session/guard';
+import { pageHead } from '../../shell/head';
+import { pageHeadContext } from '../../shell/head-context';
+
+export const Route = createFileRoute('/platform/achievements')({
+  beforeLoad: requireSignedIn,
+  staticData: { publicCache: false },
+  head: ({ match }) =>
+    pageHead({ title: 'Manage achievements', robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+  component: () => <LiveAchievementsPage operator />,
+});

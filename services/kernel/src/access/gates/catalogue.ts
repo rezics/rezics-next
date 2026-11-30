@@ -32,9 +32,9 @@ export const GLOBAL_CONTEXT: Resource = Object.freeze({
 
 export { isExposureGroup };
 
-/** Economy remains a private beta for accounts with its exact platform grant. */
+/** Private trials require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
-  return group === 'economy';
+  return group === 'economy' || group === 'achievements';
 }
 
 export function gateAuthorityActions(group: string): readonly string[] {

@@ -14,6 +14,9 @@ const app = fileURLToPath(new URL('..', import.meta.url));
 const auth = resolve(app, '../auth');
 const testBuild = process.argv.includes('--test');
 const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
+// Keep the closed trial fixture in an opt-in local development catalogue.
+const achievementReview = process.argv[2] === 'dev' && process.env.STORYBOOK_PRIVATE_ACHIEVEMENTS === '1';
+const scopedReview = zonesReview || achievementReview;
 const componentRefs =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
@@ -32,26 +35,28 @@ const config: StorybookConfig = {
   // Keep builder docgen while the workspace uses the TypeScript 7 beta.
   features: {
     viewportStoryGlobals: true,
-    componentsManifest: !testBuild && !zonesReview,
+    componentsManifest: !testBuild && !scopedReview,
     docgenServer: false,
   } as NonNullable<StorybookConfig['features']> & {
     viewportStoryGlobals: true;
   },
-  ...(zonesReview ? { typescript: { reactDocgen: false } } : {}),
-  stories: zonesReview
-    ? [
-        '../src/stories/zones*.stories.tsx',
-        '../src/stories/zones/**/*.stories.tsx',
-        '../src/stories/zone-directory.stories.tsx',
-        '../src/stories/realm-directory.stories.tsx',
-        '../src/stories/header-search/header-search.stories.tsx',
-      ]
-    : [
-        '../src/stories/**/*.stories.tsx',
-        '../src/stories/**/*.mdx',
-        '../src/shell/**/*.stories.tsx',
-        '../../auth/src/stories/**/*.stories.tsx',
-      ],
+  ...(scopedReview ? { typescript: { reactDocgen: false } } : {}),
+  stories: achievementReview
+    ? ['../src/features/achievements/achievements.stories.tsx']
+    : zonesReview
+      ? [
+          '../src/stories/zones*.stories.tsx',
+          '../src/stories/zones/**/*.stories.tsx',
+          '../src/stories/zone-directory.stories.tsx',
+          '../src/stories/realm-directory.stories.tsx',
+          '../src/stories/header-search/header-search.stories.tsx',
+        ]
+      : [
+          '../src/stories/**/*.stories.tsx',
+          '../src/stories/**/*.mdx',
+          '../src/shell/**/*.stories.tsx',
+          '../../auth/src/stories/**/*.stories.tsx',
+        ],
   storySorts: [
     {
       method: 'alphabetical',
@@ -92,7 +97,7 @@ const config: StorybookConfig = {
       'import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN': JSON.stringify(storyKernelOrigin),
     };
     const staticOutput = configType === 'PRODUCTION' ? outputDir : undefined;
-    const review = configType === 'DEVELOPMENT' && (zonesReview || process.env.STORYBOOK_REVIEW === '1');
+    const review = configType === 'DEVELOPMENT' && (scopedReview || process.env.STORYBOOK_REVIEW === '1');
     const storyPlugins = (plugins: typeof config.plugins): typeof config.plugins =>
       plugins?.flatMap((plugin) =>
         Array.isArray(plugin)
@@ -112,7 +117,7 @@ const config: StorybookConfig = {
     config.plugins.unshift(await browserRoutes(app));
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
-    if (zonesReview && configType === 'DEVELOPMENT' && config.server.watch !== null) {
+    if (scopedReview && configType === 'DEVELOPMENT' && config.server.watch !== null) {
       const previous = config.server.watch?.ignored;
       config.server.watch = {
         ...config.server.watch,
