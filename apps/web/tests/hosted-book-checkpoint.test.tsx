@@ -307,7 +307,18 @@ test('saving and resuming a language retains its full exact body while another l
   expect(matchesCheckpointChapter(checkpoint.address, selected)).toBe(true);
   expect(matchesCheckpointChapter({ ...checkpoint.address, bodyLanguage: 'ja' }, selected)).toBe(false);
   expect(matchesCheckpointChapter({ ...checkpoint.address, targetPostId: id(9) }, selected)).toBe(false);
-  expect(matchesCheckpointChapter(saved.address, selected)).toBe(false);
+  const otherBody: BookChapterPage = {
+    ...selected,
+    address: {
+      ...selected.address,
+      selection: {
+        ...selected.address.selection,
+        body: { ...selected.address.selection.body, sha256: 'b'.repeat(64) },
+      },
+    },
+  };
+  // An omitted language may match an explicit selection only if the complete body tuple still agrees.
+  expect(matchesCheckpointChapter(saved.address, otherBody)).toBe(false);
 });
 
 test('failed checkpoint read retries only its original reading operands, preserves a Library edit and focuses its result', async () => {
