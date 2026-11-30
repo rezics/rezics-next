@@ -29,13 +29,6 @@ afterAll(async () => {
 }, 240_000);
 nativeAfterAll(lifecycle, 240_000);
 
-async function authorPage(): Promise<Page> {
-  const journey = await fixture.auth.signIn('alice', { returnTo: fixture.createHref });
-  const page = journey.continueOnPage();
-  page.setDefaultTimeout(60_000);
-  return page;
-}
-
 async function expectAbsent(page: Page, ...values: string[]): Promise<void> {
   const body = await page.locator('body').innerText();
   for (const value of values) expect(body, `page leaked ${value}`).not.toContain(value);
@@ -81,14 +74,21 @@ nativeTest(
   'an author publishes one exact nested revision, public reading stays frozen, and reuse copies that revision into a second notebook',
   600_000,
   async () => {
-    const page = await authorPage();
+    const author = await fixture.auth.signIn('alice', { returnTo: fixture.createHref });
+    let page = author.continueOnPage();
+    page.setDefaultTimeout(60_000);
+    const newAuthorPage = async () => {
+      const next = await author.context.newPage();
+      next.setDefaultTimeout(60_000);
+      return next;
+    };
     const alice = fixture.alice.accountId;
     const bob = fixture.bob.accountId;
     const subjectId = fixture.subject.id;
     expect(isKnowledgeJourneyId(subjectId)).toBe(true);
 
     fixture.evidence.stage = 'private-save';
-    await fixture.open(page, fixture.createHref);
+    await expect(page).toHaveURL(new URL(fixture.createHref, fixture.stack.web).href);
     await expect(page.getByLabel(copy.notebookTitle, { exact: true })).toBeVisible();
     await fixture.fillTitle(page, copy.notebookTitle, text.notebook);
     await knowledgeJourneyClick(page, copy.createNotebook);
@@ -272,9 +272,14 @@ nativeTest(
     });
 
     fixture.evidence.stage = 'public-read';
+    await page.close();
     const anonymous = await fixture.auth.newContext('anonymous');
-    const publicPage = await anonymous.newPage();
-    publicPage.setDefaultTimeout(60_000);
+    const newPublicPage = async () => {
+      const next = await anonymous.newPage();
+      next.setDefaultTimeout(60_000);
+      return next;
+    };
+    let publicPage = await newPublicPage();
     await fixture.open(publicPage, fixture.liveHref(firstHead.documentId));
     await expect(publicPage.getByText(copy.liveKind)).toBeVisible();
     await expect(publicPage.getByRole('heading', { name: text.selectedTitle })).toBeVisible();
@@ -300,6 +305,7 @@ nativeTest(
     await expect(publicPage.getByText(copy.exactKind)).toBeVisible();
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     await expectPrivateTextsAbsent(publicPage, [text.firstTitle, text.laterTitle]);
+    await publicPage.close();
 
     const anonymousLive = await fixture.requirePublicDocument('public-read', firstHead.documentId);
     expect(anonymousLive.revisionId).toBe(selectedHead.revisionId);
@@ -343,7 +349,7 @@ nativeTest(
       parent.documentId,
       [404],
     );
-    const bobJourney = await fixture.auth.signIn('bob');
+    const bobJourney = await fixture.auth.signIn('bob', { returnTo: fixture.liveHref(firstHead.documentId) });
     const bobPage = bobJourney.continueOnPage();
     bobPage.setDefaultTimeout(60_000);
     await fixture.open(bobPage, fixture.privateHref(sourceNotebookId, firstHead.documentId));
@@ -354,6 +360,7 @@ nativeTest(
     await expectAbsent(bobPage, text.parentBody, text.firstBody, text.laterBody);
     await bobPage.close();
 
+    page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(page.getByText(copy.currentHead)).toBeVisible();
     await fixture.fillTitle(page, copy.documentTitle, text.laterTitle);
@@ -377,6 +384,8 @@ nativeTest(
     const frozenPublic = await fixture.requirePublicDocument('public-read', firstHead.documentId);
     expect(frozenPublic.revisionId).toBe(selectedHead.revisionId);
     expect(frozenPublic.body).toBe(selectedBody);
+    expect(frozenPublic.sha256).toBe(nativePublication.sha256);
+    expect(frozenPublic.mediaSources).toEqual(nativePublication.mediaSources);
     expect(frozenPublic.publicationId).toBe(publicationId);
     const laterPublic = await fixture.readPublicDocument(
       'public-read',
@@ -386,9 +395,13 @@ nativeTest(
       404,
     );
     expect('status' in laterPublic && laterPublic.status).toBe(404);
+    await page.close();
+    publicPage = await newPublicPage();
     await fixture.open(publicPage, fixture.liveHref(firstHead.documentId));
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     await expectAbsent(publicPage, text.laterBody, text.laterTitle, text.firstBody, text.parentBody);
+    await publicPage.close();
+    page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(page.locator('.ProseMirror')).toContainText(text.laterBody);
     await expect(page.getByLabel(copy.documentTitle, { exact: true })).toHaveValue(text.laterTitle);
@@ -426,8 +439,11 @@ nativeTest(
     await page.getByRole('button', { name: text.reuseNotebook, exact: true }).click();
     await expect(page.getByText(text.reuseSeedTitle)).toBeVisible();
     await knowledgeJourneyClick(page, copy.reviewDestination);
-    await expect(page.getByText(reuseNotebookId)).toBeVisible();
-    await knowledgeJourneyClick(page, copy.confirmCopy);
+    const confirmCopy = page.getByRole('button', { name: copy.confirmCopy, exact: true });
+    const destinationReview = confirmCopy.locator('xpath=..');
+    await expect(destinationReview.getByText(reuseNotebookId, { exact: true })).toBeVisible();
+    await expect(destinationReview.getByText(reuseRoot.structureRevisionId, { exact: true })).toBeVisible();
+    await confirmCopy.click();
     await fixture.waitStatus(page, copy.copied);
     const openCopy = page.getByRole('link', { name: copy.openCopy, exact: true });
     await expect(openCopy).toBeVisible();
@@ -452,7 +468,8 @@ nativeTest(
     expect(copied.title).toBe(text.selectedTitle);
     expect(copied.body).toBe(selectedBody);
     expect(copied.mediaSources).toEqual(nativePublication.mediaSources);
-    expect(copied.sha256).toBe(nativePublication.sha256);
+    // The copy has its own block IDs and retains the selected text and image authority.
+    expect(copied.sha256).not.toBe(nativePublication.sha256);
     expect(copied.body).not.toBe(text.laterBody);
     fixture.evidence.copy = copied;
     await openCopy.click();
@@ -466,6 +483,7 @@ nativeTest(
     );
     expect(reopened.revisionId).toBe(copied.revisionId);
     expect(reopened.body).toBe(selectedBody);
+    expect(reopened.sha256).toBe(copied.sha256);
     await fixture.requireUnauthorizedPrivate(
       'reuse',
       'bob copied private document',
@@ -494,12 +512,11 @@ nativeTest(
 
     fixture.evidence.stage = 'withdrawal';
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
-    await knowledgeJourneyClick(page, 'Review withdrawal');
-    await knowledgeJourneyClick(page, 'Withdraw this publication');
-    await fixture.waitStatus(
-      page,
-      'The native withdrawal command was acknowledged. This document has no selected publication.',
-    );
+    await knowledgeJourneyClick(page, copy.reviewWithdrawal);
+    await knowledgeJourneyClick(page, copy.confirmWithdrawal);
+    await fixture.waitStatus(page, copy.withdrawn);
+    await page.close();
+    publicPage = await newPublicPage();
     await fixture.open(publicPage, fixture.exactHref(firstHead.documentId, selectedHead.revisionId));
     await expect(publicPage.getByRole('main')).not.toContainText(text.selectedBody);
     await expect(publicPage.locator('img')).toHaveCount(0);
@@ -513,6 +530,7 @@ nativeTest(
     });
     expect(presented.status).toBe(200);
     expect(((await presented.json()) as { images: unknown[] }).images).toEqual([]);
+    page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(reuseNotebookId, copiedDocumentId));
     await expect(page.locator('.ProseMirror')).toContainText(text.selectedBody);
     await expect(page.locator('.ProseMirror img')).toHaveCount(0);
