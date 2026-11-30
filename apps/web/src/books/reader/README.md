@@ -425,8 +425,8 @@ offline. The route does not fall back from an online refusal to an old copy.
 
 The V1 manifest covers one original CC0 text chapter and carries explicit retention permission, the exact
 Content publication and structure, the canonical document bytes and the owning author. For the isolated
-acceptance fixture, the publisher opts in by setting the server's `NATIVE_OFFLINE_BOOK_OFFER` to a JSON object
-with the canonical exact chapter `href` and its `authorId`. The mounted native reader shows Download chapter
+acceptance fixture, its operator records the publisher's opt-in in the server's `NATIVE_OFFLINE_BOOK_OFFER`
+binding as JSON with the canonical exact chapter `href` and its `authorId`. The mounted native reader shows Download chapter
 for that exact address. An explicit click obtains the manifest after a fresh anonymous Content read verifies
 the exact body, author and CC0 licence. The reader checks the bytes and digest before it calls
 `RezicsOfflineBook.storeExactChapter({ href, manifest })`. An incomplete or failed transfer does not show a

@@ -37,7 +37,7 @@ function login(returnTo = chapter, site = origin) {
   return url;
 }
 
-function complete(options: { url?: string; body?: string | URLSearchParams; headers?: HeadersInit } = {}) {
+function complete(options: { url?: string; body?: string | URLSearchParams; headers?: Record<string, string> } = {}) {
   return new Request(options.url ?? origin + nativeHandoffCompletePath, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin, ...options.headers },
@@ -91,7 +91,10 @@ test('native auth refuses defaulted, partial, cross-host and changed destination
 });
 
 test('a same-origin WebView form redeems through a navigation POST', async () => {
-  const response = await readNativeHandoffCompletion(complete({ headers: { 'sec-fetch-site': 'same-origin' } }), origin);
+  const response = await readNativeHandoffCompletion(
+    complete({ headers: { 'sec-fetch-site': 'same-origin' } }),
+    origin,
+  );
   expect(response).toEqual({ attempt, grant, challenge, origin });
   expect(response).not.toHaveProperty('verifier');
   expect(matchesNativeHandoff(response, { attempt, challenge, origin })).toBe(true);
