@@ -64,6 +64,7 @@ import type {
 } from './editor-preferences.tsx';
 import type { TableControlLabels } from './editor-upstream/reactjs-tiptap-editor/table-labels.ts';
 import { assertSnapshotSize, editorSnapshot } from './rich-text-editor-snapshot.ts';
+import { EditorGlossaryPasteControl, type GlossaryPasteLabels } from './editor-glossary-paste-control.tsx';
 
 import { richTextEditorLabels, type RichTextEditorLabels } from './editor-labels.ts';
 import { SelectionMenu } from './editor-selection-menu.tsx';
@@ -162,6 +163,8 @@ export interface RichTextEditorProps {
   appendBlocksRef?: Ref<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>;
   /** Caller actions follow the media control and can wrap onto their own row. */
   actions?: ReactNode;
+  /** Opt-in batch import for the host's authorized blocks draft. */
+  glossaryPaste?: { labels: GlossaryPasteLabels; disabled?: boolean };
   onBlur?: () => void;
   onFocus?: () => void;
   onSave?: () => void;
@@ -339,6 +342,7 @@ export function RichTextEditor({
   lookupMention,
   appendBlocksRef,
   actions,
+  glossaryPaste,
   onBlur,
   onFocus,
   onSave,
@@ -1412,6 +1416,15 @@ export function RichTextEditor({
             </div>
           ) : null}
         </div>
+      ) : null}
+      {editor && editable && value.profile === 'blocks' && glossaryPaste ? (
+        <EditorGlossaryPasteControl
+          key={`glossary-paste-${visit}`}
+          editor={editor}
+          labels={glossaryPaste.labels}
+          disabled={glossaryPaste.disabled ?? false}
+          isCurrent={isCurrent}
+        />
       ) : null}
       {editor && editable ? (
         <>

@@ -18,6 +18,11 @@ The inventory includes annotations, provenance, journals, VNDB upload/evidence, 
 `hostedReading` retains exact target Post and revision IDs, digest and optional nullable `bodyLanguage` as owner evidence; it does not grant recovery authority.
 Web keeps native record fields and meanings intact, including absent, null, invalid and zero provider values.
 
+- In the completed private capture's row preview, the current owner can select note rows and download a separate
+  `rezics-personal-notes.json` file. It contains the selected note text, each exact Subject reference, and the accepted
+  provider and record identifiers captured for the same owner and Subject. A source reference is evidence for that
+  Subject. The file does not assign authorship or derive provider links. The canonical archive remains the file used
+  for recovery, and the note selection belongs to this capture and visit.
 - Annotations are independent owner facts. Their revision remains when note and priority are both cleared.
 - Provenance keeps the accepted native provider and record IDs and preserves unknown, absent, cleared, private and
   source-visible values as distinct states. A source-visible choice does not publish this Library.

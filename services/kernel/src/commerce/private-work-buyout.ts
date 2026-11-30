@@ -18,14 +18,19 @@ import {
 /** Trusted private installation. Each entry is the owner's explicit sale mandate for one programme and phase. */
 export type PrivateWorkBuyout = Readonly<{
   routeKey: Uint8Array;
-  programmes: readonly Readonly<{ sellerAccountId: string; terms: WorkBuyoutTerms }>[];
+  programmes: readonly Readonly<{
+    sellerAccountId: string;
+    terms: WorkBuyoutTerms;
+    /** Explicit private test terms for a credit-funded purchase with no separately due tax. */
+    creditFundedNoSeparateTax?: true;
+  }>[];
 }>;
 
 export function privateWorkBuyoutAuthority(pool: AccessContext['pool'], access: Access, config: PrivateWorkBuyout) {
   const routeKey = new Uint8Array(config.routeKey);
-  const programmes = config.programmes.map(({ sellerAccountId, terms }) => {
+  const programmes = config.programmes.map(({ sellerAccountId, terms, creditFundedNoSeparateTax }) => {
     if (routeOf(sellerAccountId) === null) throw new TypeError('Invalid Work programme seller');
-    return { sellerAccountId, terms: decodeWorkBuyoutTerms(terms) };
+    return { sellerAccountId, terms: decodeWorkBuyoutTerms(terms), creditFundedNoSeparateTax };
   });
   async function admit(
     actor: Actor,
@@ -56,6 +61,15 @@ export function privateWorkBuyoutAuthority(pool: AccessContext['pool'], access: 
     );
     if (!summary?.creativeWork || summary.id !== terms.workId) throw new GrantDeniedError();
     return terms;
+  }
+
+  function allowsCreditFunded(terms: WorkBuyoutTerms, sellerAccountId: string): boolean {
+    return programmes.some(
+      (p) =>
+        p.creditFundedNoSeparateTax === true &&
+        p.sellerAccountId === sellerAccountId &&
+        sameWorkBuyoutTerms(p.terms, terms),
+    );
   }
 
   // Prior consent survives a transition to complete. Release eligibility remains a separate current read.
@@ -100,5 +114,5 @@ export function privateWorkBuyoutAuthority(pool: AccessContext['pool'], access: 
     }
   }
 
-  return { admit, requireCurrent, captured, quote };
+  return { admit, requireCurrent, allowsCreditFunded, captured, quote };
 }

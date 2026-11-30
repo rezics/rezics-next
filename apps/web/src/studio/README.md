@@ -335,6 +335,12 @@ Sources read before design: this owner document, `revisions.tsx`, `controller.ts
 [acceptance](../../../../docs/goals/web.md#acceptance).
 The native one-page header continuation and explicitly selected body reader already support this workflow.
 
+An author comparing two exact versions of the same private Post can apply one changed top-level paragraph to
+the saved draft. The action uses the paragraph's stable ID and is available with a clean working editor.
+Content compares the complete selected paragraph with the current head and retains the current sibling blocks.
+Studio accepts the exact saved revision receipt, retains the editor on a selected-paragraph conflict, and uses
+the original command key when the result is uncertain.
+
 Deferred acceptance: the dev verifier runs `bun run --cwd apps/web test src/studio/version-navigation.test.ts
  tests/studio-version-browsing.test.tsx tests/studio-saved-version-language.test.tsx
  tests/studio-post-revision-headers.test.tsx`. Existing saved-version assertions remain, with only localized date

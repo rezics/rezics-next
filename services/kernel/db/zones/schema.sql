@@ -144,6 +144,13 @@ CREATE INDEX zone_directory_keys ON zones.zone USING btree (zone_id) WHERE ((sta
 
 
 --
+-- Name: zone_directory_language_keys; Type: INDEX; Schema: zones; Owner: -
+--
+
+CREATE INDEX zone_directory_language_keys ON zones.zone USING btree (((configuration ->> 'primaryLanguage'::text)), zone_id) WHERE ((state = 'active'::text) AND (visibility = 'public'::text) AND (configuration IS NOT NULL) AND (mounts IS NOT NULL) AND ((withholding -> ''::text) IS NULL) AND ((withholding -> '/primaryLanguage'::text) IS NULL));
+
+
+--
 -- Name: zone_erasure_key; Type: INDEX; Schema: zones; Owner: -
 --
 

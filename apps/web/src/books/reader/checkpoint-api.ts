@@ -9,10 +9,15 @@ const bodyLanguage = v.pipe(
   v.string(),
   v.check((value) => canonicalLanguageKey(value) === value),
 );
-const position = v.strictObject({
+const positionFields = {
   blockId: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
   offset: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2097152)),
+};
+const position = v.strictObject(positionFields);
+export const deviceCheckpointResponseSchema = v.strictObject({
+  position: v.nullable(v.strictObject({ ...positionFields, revision: v.pipe(v.string(), v.uuid()) })),
 });
+export type DeviceCheckpoint = NonNullable<v.InferOutput<typeof deviceCheckpointResponseSchema>['position']>;
 export const checkpointAddressSchema = v.strictObject({
   catalogueId: hostedId,
   publicationRevisionId: hostedId,

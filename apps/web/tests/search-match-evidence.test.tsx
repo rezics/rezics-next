@@ -86,6 +86,70 @@ test('CJK and Latin alias evidence stays separate from reader labels and canonic
   }
 });
 
+test('a Chinese alias keeps its language and targets the Japanese-titled book beside a same-title manga', () => {
+  const source = discoveryExample.hits.find((hit) => hit.key.kind === 'schema:Book');
+  if (!source || source.summary.kind !== 'subject') throw new Error('Expected a catalogue book');
+  const title = '金色の港';
+  const alias = '金色港灣';
+  const label = { value: title, language: 'ja' };
+  const mangaId = '00000000-0000-4000-8000-000000000814';
+  const page = parseDiscoveryPage({
+    ...discoveryExample,
+    hits: [
+      {
+        ...source,
+        summary: { kind: 'subject', value: { ...source.summary.value, label } },
+        matchEvidence: {
+          state: 'current',
+          source: { id: source.key.id, revision: 1 },
+          query: 'a'.repeat(64),
+          reasons: [{ field: 'alias', language: 'zh-Hant', text: alias, spans: [{ start: 0, end: alias.length }] }],
+        },
+      },
+      {
+        key: { ...source.key, kind: 'schema:ComicSeries', id: mangaId },
+        summary: {
+          kind: 'subject',
+          value: {
+            ...source.summary.value,
+            id: mangaId,
+            type: 'schema:ComicSeries',
+            types: ['schema:ComicSeries', 'schema:CreativeWork'],
+            label,
+          },
+        },
+        matchEvidence: { state: 'absent' },
+      },
+    ],
+    kinds: {
+      values: [
+        { id: 'schema:Book', labels: { en: 'Book' }, icon: 'book' },
+        { id: 'schema:ComicSeries', labels: { en: 'Manga' }, icon: 'book' },
+      ],
+      next: null,
+    },
+  });
+  expect(page).toBeDefined();
+  const html = renderToStaticMarkup(
+    createElement(DiscoveryResults, { state: { status: 'ready', page: page! }, locale: 'en' }),
+  );
+  const [, bookRow, mangaRow] = html.split('data-slot="item-content"');
+  const bookLink = bookRow?.match(/<a\b[^>]*data-slot="list-row-link"[^>]*>/)?.[0];
+  const mangaLink = mangaRow?.match(/<a\b[^>]*data-slot="list-row-link"[^>]*>/)?.[0];
+  expect(bookLink).toContain(`href="/en/subjects/${source.key.id}/`);
+  expect(mangaLink).toContain(`href="/en/subjects/${mangaId}/`);
+  expect(bookLink).toContain('lang="ja"');
+  expect(mangaLink).toContain('lang="ja"');
+  expect(bookRow).toContain(`>${title}</span>`);
+  expect(mangaRow).toContain(`>${title}</span>`);
+  expect(bookRow).toContain('>Book</span>');
+  expect(mangaRow).toContain('>Manga</span>');
+  expect(bookRow).toContain('<span class="font-medium" lang="en">Matched alternate title:</span>');
+  expect(bookRow).toContain('<span lang="zh-Hant" dir="auto"><mark');
+  expect(bookRow).toContain(`>${alias}</mark>`);
+  expect(mangaRow).not.toContain('data-slot="search-match-evidence"');
+});
+
 test('malformed spans, overlong UTF-8 excerpts and a different source identity are refused', () => {
   const base = {
     state: 'current',

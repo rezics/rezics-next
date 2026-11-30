@@ -51,14 +51,12 @@ payment and current Work delivery. An unavailable residual leaves the source
 credits and entitlement untouched. Settlement input comes from the owners and
 the buyer supplies exact consent. Commerce exposure remains closed.
 
-The buyer-home storage adapter reserves a payable residual against the exact
-pending Work order and current captured chapter orders and entitlements in one
-transaction. One live claim per source order and canonical chapter prevents
-concurrent reuse. A verified acquisition release frees reserved sources.
-Consumption requires the exact active Work entitlement and current source
-revisions. The eventual caller must keep reservation with original order
-creation and consumption with settlement and fulfilment, rolling back when
-the complete effect cannot be recorded.
+The buyer-home storage adapter reserves credit against the exact pending Work
+order and current captured chapter orders and entitlements. One live claim per
+source order and canonical chapter prevents concurrent reuse. A verified
+acquisition release frees reserved sources. Consumption requires the exact
+active Work entitlement and current source revisions in the fulfilment
+transaction.
 
 The explicit private Checkout composition recomputes the accepted binding from
 the admitted offer and a trusted owner evidence reader. It inserts the exact
@@ -73,6 +71,14 @@ contribution leaves the paid observation eligible for reconciliation. A
 verified terminal release frees reservations, including an elapsed first-call
 window with no recorded provider attempt.
 
-The composition requires an installed evidence reader and the existing loopback
-Checkout provider. Content membership production, zero-residual fulfilment
-and retention qualification remain dependencies for broader exposure.
+The separate private zero-due command keeps the original Work list price on
+the order. In the original buyer-home transaction it records the credit-funded
+binding, grants the exact Work entitlement and consumes the reserved
+contributions. The receipt keeps the quote and entitlement identity for
+replay. The native command writes no provider attempts, Sessions, cash
+observations or cash movements. Its explicitly installed seller programme
+must authorize the test case where no separate tax is due.
+
+Both compositions require an installed evidence reader. Positive residual
+Checkout uses the loopback provider. Content membership production and
+retention qualification remain dependencies for broader exposure.

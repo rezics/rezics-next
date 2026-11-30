@@ -12,7 +12,8 @@ export type ShareCardPage = ShareCardTarget & {
   title: string;
   types: readonly string[];
   cover?: CoverSummary;
-  book?: { href: string; author?: string };
+  /** Editions use the Book layout for link previews. Portrait posters are for Works. */
+  book?: { href: string; author?: string; edition?: true };
 };
 export type ShareCardProjection =
   | { kind: 'ready'; page: ShareCardPage }
@@ -81,7 +82,7 @@ export async function shareCardResponse(
     const result = await source.read({ id, locale });
     if (result.kind !== 'ready') return failure(result.kind === 'missing' ? 404 : 503);
     if (result.page.id !== id || result.page.locale !== locale) return failure(503);
-    if (format === 'poster' && !result.page.book) return failure(404);
+    if (format === 'poster' && (!result.page.book || result.page.book.edition)) return failure(404);
     // HEAD still rechecks disclosure. No page, title, PNG, ETag or 304 cache survives a request.
     const bytes = request.method === 'HEAD' ? null : await source.render(result.page, format);
     if (bytes && !pngDimensions(bytes, format)) return failure(503);
