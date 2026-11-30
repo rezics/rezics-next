@@ -195,7 +195,10 @@ export async function requestRealmClaim(deps: RealmDependencies, actor: Actor, r
       if (!row?.orphaned_at || !row.claim_eligible_at) throw new GrantDeniedError();
       const key = { route, realm: realmId, account: actor.accountId, orphaned: row.orphaned_at };
       const inserted = await insertRequest.run(tx, { ...key, request: newId(route), at });
-      const pending = inserted ?? (await readRequest.run(tx, key));
+      const existing = inserted ? null : await readRequest.run(tx, key);
+      if (existing && existing.state !== 'pending')
+        throw new ProblemError('conflict', { detail: 'This account already closed its claim in this orphan episode.' });
+      const pending = inserted ?? existing;
       if (!pending) throw new Error('Realm claim request disappeared');
       const value: RealmClaimRequest = {
         realmId,

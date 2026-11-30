@@ -1363,9 +1363,11 @@ CREATE TABLE community.realm_claim_request (
     requested_at timestamp with time zone NOT NULL,
     state text DEFAULT 'pending'::text NOT NULL,
     approved_at timestamp with time zone,
-    CONSTRAINT realm_claim_request_approval_check CHECK ((((state = 'pending'::text) AND (approved_at IS NULL)) OR ((state = 'approved'::text) AND (approved_at IS NOT NULL) AND isfinite(approved_at) AND (approved_at >= requested_at)))),
+    withdrawn_at timestamp with time zone,
+    CONSTRAINT realm_claim_request_approval_check CHECK ((((state <> 'approved'::text) AND (approved_at IS NULL)) OR ((state = 'approved'::text) AND (approved_at IS NOT NULL) AND isfinite(approved_at) AND (approved_at >= requested_at)))),
     CONSTRAINT realm_claim_request_check CHECK ((route = ((get_byte(uuid_send(request_id), 10) * 256) + get_byte(uuid_send(request_id), 11)))),
-    CONSTRAINT realm_claim_request_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'approved'::text])))
+    CONSTRAINT realm_claim_request_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'approved'::text, 'withdrawn'::text]))),
+    CONSTRAINT realm_claim_request_withdrawal_check CHECK ((((state <> 'withdrawn'::text) AND (withdrawn_at IS NULL)) OR ((state = 'withdrawn'::text) AND (withdrawn_at IS NOT NULL) AND isfinite(withdrawn_at) AND (withdrawn_at >= requested_at))))
 );
 
 

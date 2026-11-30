@@ -31,6 +31,7 @@ import { listRealmDiscovery } from './discovery.ts';
 import { listRealmDirectory } from './realm-directory.ts';
 import { requestRealmClaim } from './realm-continuity.ts';
 import { readOwnRealmClaimPage } from './realm-claim-status.ts';
+import { withdrawRealmClaim } from './realm-claim-withdrawal.ts';
 import { listRealmClaimRequests } from './realm-claim-review.ts';
 import { realmClaimApprovalResponseSchema } from './schemas.ts';
 import {
@@ -246,15 +247,30 @@ function spaceHomeResponse() {
 function realmResponse() {
   return memoizedValue(realmResponse, () => t.Object({ realm: realm() }, closed));
 }
-const realmClaimStatus = t.Object(
+const realmClaimStatusIdentity = {
+  realmId: id,
+  requestId: id,
+  orphanedAt: instant,
+  requestedAt: instant,
+  currentEpisode: t.Boolean(),
+};
+const realmClaimStatusVariants = [
+  t.Object({ ...realmClaimStatusIdentity, state: t.Literal('pending'), approvedAt: t.Null() }, closed),
+  t.Object({ ...realmClaimStatusIdentity, state: t.Literal('approved'), approvedAt: instant }, closed),
+  t.Object(
+    { ...realmClaimStatusIdentity, state: t.Literal('withdrawn'), approvedAt: t.Null(), withdrawnAt: instant },
+    closed,
+  ),
+] as const;
+const realmClaimStatus = t.Union([...realmClaimStatusVariants]);
+const realmClaimWithdrawal = t.Object(
   {
     realmId: id,
     requestId: id,
-    state: t.Union([t.Literal('pending'), t.Literal('approved')]),
+    state: t.Literal('withdrawn'),
     orphanedAt: instant,
     requestedAt: instant,
-    approvedAt: t.Union([instant, t.Null()]),
-    currentEpisode: t.Boolean(),
+    withdrawnAt: instant,
   },
   closed,
 );
@@ -279,7 +295,7 @@ const realmClaimRequestAdvice = t.Object(
 );
 const realmClaimOwnPageResponse = t.Object(
   {
-    claimRequest: t.Union([realmClaimStatus, t.Null()]),
+    claimRequest: t.Union([...realmClaimStatusVariants, t.Null()]),
     currentRealm: realmClaimCurrentContext,
     requestAdvice: realmClaimRequestAdvice,
   },
@@ -2041,6 +2057,45 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         );
         if (!page.claimRequest) throw new ProblemError('not_found');
         return { ...page, claimRequest: page.claimRequest };
+      },
+    )
+    .post(
+      customMethod('/v1/realms/:realmId/claimRequests/:requestId', 'withdraw'),
+      {
+        params: t.Object({ realmId: t.String(), requestId: t.String() }, closed),
+        headers: commandHeaders(),
+        response: {
+          200: withHeaders(strict(realmClaimWithdrawal), sessionHeader()),
+          ...writeFailures(),
+        },
+        detail: {
+          operationId: 'realm.withdraw_claim',
+          'x-exposure': 'public',
+          'x-action': 'realm:participate',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params, headers, actor, admission, job, session }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const idempotencyKey = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        try {
+          return await admission.run('normal', job, async () => {
+            const result = await withdrawRealmClaim(realmDependencies(), actor, params, {
+              idempotencyKey,
+              deadline: job.deadline,
+            });
+            session.record(result);
+            return {
+              ...result.value,
+              orphanedAt: new Date(result.value.orphanedAt).toISOString(),
+              requestedAt: new Date(result.value.requestedAt).toISOString(),
+              withdrawnAt: new Date(result.value.withdrawnAt).toISOString(),
+            };
+          });
+        } catch (error) {
+          communityProblem(error);
+        }
       },
     )
     .post(

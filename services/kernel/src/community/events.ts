@@ -116,6 +116,17 @@ export function COMMUNITY_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        'com.rezics.community.realm.claim-withdrawn.v1': Type.Object(
+          {
+            realmId: id,
+            requestId: id,
+            state: Type.Literal('withdrawn'),
+            orphanedAt: instant,
+            requestedAt: instant,
+            withdrawnAt: instant,
+          },
+          { additionalProperties: false },
+        ),
         'com.rezics.community.realm.created.v1': realmRevision,
         'com.rezics.community.realm.updated.v1': realmRevision,
         'com.rezics.community.realm.ban.v1': Type.Object(

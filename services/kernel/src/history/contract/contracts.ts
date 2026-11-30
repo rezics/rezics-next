@@ -265,6 +265,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.community.publication-subject-reservation.dispatched.v1': nonPersonal,
   'com.rezics.community.realm.ban.v1': personal('subject', 'actor', 'member'),
   'com.rezics.community.realm.board-scheme.v1': nonPersonal,
+  'com.rezics.community.realm.claim-withdrawn.v1': personal('subject'),
   'com.rezics.community.realm.created.v1': nonPersonal,
   'com.rezics.community.realm.membership.v1': personal('member'),
   'com.rezics.community.realm.membership.requested.v1': personal('member'),

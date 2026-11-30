@@ -371,9 +371,19 @@ function RealmClaimControlsContent({
               {state.request === request ? m.realm_claim_request() : m.realm_claim_status_heading()}
             </p>
             <h3 ref={receiptHeading} tabIndex={-1} className="font-semibold">
-              {request.state === 'approved' ? m.realm_claim_status_approved() : m.realm_claim_pending()}
+              {request.state === 'approved'
+                ? m.realm_claim_status_approved()
+                : request.state === 'withdrawn'
+                  ? m.realm_claim_status_withdrawn()
+                  : m.realm_claim_pending()}
             </h3>
-            <p>{request.state === 'approved' ? m.realm_claim_status_approved_help() : m.realm_claim_review_help()}</p>
+            <p>
+              {request.state === 'approved'
+                ? m.realm_claim_status_approved_help()
+                : request.state === 'withdrawn'
+                  ? m.realm_claim_status_withdrawn_help()
+                  : m.realm_claim_review_help()}
+            </p>
             <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
               <div className="min-w-0">
                 <dt className="text-muted-foreground">{m.realm_claim_orphaned_at()}</dt>

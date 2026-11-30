@@ -92,7 +92,16 @@ async function status(path: string, bearer = claimant().bearer): Promise<RealmCl
   });
   if (body.claimRequest)
     expect(Object.keys(body.claimRequest).sort()).toEqual(
-      ['realmId', 'requestId', 'state', 'orphanedAt', 'requestedAt', 'approvedAt', 'currentEpisode'].sort(),
+      [
+        'realmId',
+        'requestId',
+        'state',
+        'orphanedAt',
+        'requestedAt',
+        'approvedAt',
+        'currentEpisode',
+        ...(body.claimRequest.state === 'withdrawn' ? ['withdrawnAt'] : []),
+      ].sort(),
     );
   return body.claimRequest;
 }
@@ -262,6 +271,64 @@ test('obsolete pending and approved receipts preserve original facts across nati
     { 'if-match': JSON.stringify(realm.headRevisionId) },
   );
   expect(governance.status).toBe(403);
+});
+
+test('only the current claimant can withdraw one exact pending request, with a replayable receipt', async () => {
+  const { realmId } = await createRealm();
+  await orphan(realmId);
+  await seedGovernanceAuthority(
+    system.database.pool,
+    PLATFORM_RESOURCE.route,
+    PLATFORM_RESOURCE.id,
+    owner().actor.accountId,
+    ['realm:approve_claim'],
+  );
+  const pending = await requestRealmClaim(deps(), claimant().actor, realmId, context());
+  const exact = `${base(realmId)}/${pending.value.requestId}`;
+  const command = `${exact}:withdraw`;
+  const headers = { 'idempotency-key': JSON.stringify(crypto.randomUUID()) };
+  expect((await request('POST', command, '')).status).toBe(401);
+  expect((await request('POST', command, owner().bearer, undefined, headers)).status).toBe(404);
+  expect((await status(exact))?.state).toBe('pending');
+
+  const applied = await request('POST', command, claimant().bearer, undefined, headers);
+  expect(applied.status, await applied.clone().text()).toBe(200);
+  const receipt = await applied.json();
+  expect(receipt).toEqual({
+    realmId,
+    requestId: pending.value.requestId,
+    orphanedAt: new Date(pending.value.orphanedAt).toISOString(),
+    requestedAt: new Date(pending.value.requestedAt).toISOString(),
+    withdrawnAt: at,
+    state: 'withdrawn',
+  });
+  const replay = await request('POST', command, claimant().bearer, undefined, headers);
+  expect(replay.status).toBe(200);
+  expect(await replay.json()).toEqual(receipt);
+  const terminal = { ...receipt, currentEpisode: true, approvedAt: null };
+  expect(await status(exact)).toEqual(terminal);
+  expect(await status(`${base(realmId)}/mine`)).toEqual(terminal);
+  const read = await request('GET', exact);
+  expect((await read.json()).requestAdvice.available).toBe(false);
+  expect((await request('POST', base(realmId), claimant().bearer, {})).status).toBe(409);
+  expect((await request('POST', command)).status).toBe(409);
+  expect((await request('POST', `${exact}:approve`, owner().bearer)).status).toBe(409);
+  const queue = await request('GET', `${base(realmId)}?inspectRequestId=${pending.value.requestId}`, owner().bearer);
+  expect(queue.status, await queue.clone().text()).toBe(200);
+  expect(await queue.json()).toMatchObject({ claimRequests: [], selectedRequest: null });
+});
+
+test('simultaneous approval and withdrawal cannot both end the same exact claim', async () => {
+  const { realmId } = await createRealm();
+  await orphan(realmId);
+  const pending = await requestRealmClaim(deps(), claimant().actor, realmId, context());
+  const exact = `${base(realmId)}/${pending.value.requestId}`;
+  const [withdraw, approve] = await Promise.all([
+    request('POST', `${exact}:withdraw`),
+    request('POST', `${exact}:approve`, owner().bearer),
+  ]);
+  expect([withdraw.status, approve.status].sort()).toEqual([200, 409]);
+  expect((await status(exact))?.state).toBe(withdraw.status === 200 ? 'withdrawn' : 'approved');
 });
 
 test('fresh final authority and source failures never turn into a receipt or empty recovery', async () => {

@@ -1079,10 +1079,10 @@ separate lifecycle check.
 `requestRealmClaim(deps, actor, realmId, { idempotencyKey, deadline })` uses ordinary `realm:participate` admission and an
 independent current `realm:read` check. It accepts only an orphan whose original `orphaned_at + 720 hours` has
 elapsed at authoritative command time. The database preserves that deadline during orphan retries. A native
-pending request is unique per Realm, original orphan instant and requester; a fresh idempotency key returns the
-same pending request without another event. The result is always `pending`; neither expiry nor requesting grants
-ownership. Approval requires a genuine platform decision establishing a native Access owner. The native command exposes no
-approval operation without that authority.
+request is unique per Realm, original orphan instant and requester. While it is pending, a fresh idempotency key
+returns the same request without another event. A withdrawn request remains the one request for that episode.
+A new request can be submitted during a later orphan episode after its own original waiting period.
+A successful request returns `pending`. Approval requires a genuine platform decision establishing a native Access owner.
 
 `POST /v1/realms/{realmId}/claimRequests` mounts this command as `realm.claim_request`, using the existing
 `realm:participate` action and its independent read admission. It requires an account, `Idempotency-Key` and a
@@ -1094,27 +1094,29 @@ waiting period. Approval remains a separate platform authority and is not expose
 
 `readOwnRealmClaim({pool, access, clock?}, actor, {realmId, requestId?}, {deadline})` in
 `realm-claim-status.ts` returns `RealmClaimStatus | null`. The closed status contains `realmId`, `requestId`,
-`state: 'pending' | 'approved'`, the stored original `orphanedAt` and `requestedAt`, nullable `approvedAt`, and
-`currentEpisode`. Dates are normalized to UTC ISO only for disclosure; episode identity retains native precision.
+`state: 'pending' | 'approved' | 'withdrawn'`, the stored original `orphanedAt` and `requestedAt`, nullable
+`approvedAt`, and `currentEpisode`. A withdrawn result also carries the original `withdrawnAt`.
+Dates are normalized to UTC ISO only for disclosure. Episode identity retains native precision.
 The actual authenticated account must equal the stored claimant. Current ordinary `realm:read`,
 `realm:participate` and host `space:read` admission apply before the request read and again before disclosure.
 Removed, hidden or denied containers return 404; unavailable native authority remains a typed failure.
 
-`GET /v1/realms/{realmId}/claimRequests/mine` returns `{claimRequest: RealmClaimStatus | null}` for only the
-current native orphan episode's exact `(route, realm_id, orphaned_at, account_id)` key. Null means known point
-absence after current admission, including an active Realm with no current orphan episode. The static route
-precedes `GET /v1/realms/{realmId}/claimRequests/{requestId}`, which returns `{claimRequest: RealmClaimStatus}`
-for an own exact receipt. Missing, unrelated and unreadable receipts share 404. Neither route lists history.
-An obsolete pending or approved receipt can have `currentEpisode: false`; approved is an original request fact,
+`GET /v1/realms/{realmId}/claimRequests/mine` reads only the current native orphan episode's exact
+`(route, realm_id, orphaned_at, account_id)` key. A null `claimRequest` means known point absence after current
+admission, including an active Realm with no current orphan episode. The static route precedes
+`GET /v1/realms/{realmId}/claimRequests/{requestId}`, which returns the claimant's exact `claimRequest`.
+Both results include current Realm continuity and new-claim advice. Missing, unrelated and unreadable receipts
+share 404. Neither route lists history.
+An obsolete receipt can have `currentEpisode: false`; approved is an original request fact,
 never current ownership or management authority. These reads neither reset the thirty-day clock nor resubmit.
 Accounts retains sole approval authority, source locking and account-erasure disposition remain unchanged, and
 the read adds no durable payload, event or locator.
 
-Cost per read: one locating snapshot and two admitted snapshots, each with one native partition key,
-one active Realm/Space binding and one continuity key. Each admitted snapshot reads at most one request:
-the existing `(route, realm_id, request_id)` primary key or `(route, realm_id, orphaned_at, account_id)` unique
-key. Each admission prepares three ordinary Access decisions on released anchors, then evaluates them at one
-native read time. Final disclosure repeats both source and authority; changed bindings, episode or receipt return
+Each read uses one locating snapshot and two admitted snapshots, each with one native partition key, one
+active Realm/Space binding and one continuity key. Each admitted snapshot starts with one request point read
+using the existing `(route, realm_id, request_id)` primary key or `(route, realm_id, orphaned_at, account_id)`
+unique key. Exact readback of an older request can also read the current unique key for request advice.
+Each admission prepares three ordinary Access decisions on released anchors and evaluates them at one native read time. Final disclosure repeats both source and authority; changed bindings, episode or receipt return
 typed unavailability. Rows and statements are constant, with logarithmic indexed key work plus bounded native
 Access work. No history, account-wide enumeration or new index is needed. Focused native outcomes live in
 `test/community/realm-claim-status.test.ts`; physical, growth, replay and erasure proof remains deferred.
@@ -1137,6 +1139,24 @@ a successful replay after its own state change. Resource-only event payloads do 
 claimant custody: the native command owner must declare their actual associations through shared-history facilities.
 The route consumes its exact public approval result directly; it does not invent command metadata or a second
 approval operation. No role gains approval or restoration actions through this seam.
+
+### Claimant withdrawal
+
+`POST /v1/realms/{realmId}/claimRequests/{requestId}:withdraw` uses the authenticated claimant's existing
+`realm:participate`, current Realm read and current host Space read admission before receipt replay. It accepts
+an `Idempotency-Key` and no request body. It locks the same native Realm/head and exact routed request as
+approval, in that order. It can transition only this claimant's pending request in the still-current orphan
+episode. A foreign or missing request is concealed as 404. Approval, withdrawal with another key, or episode
+replacement makes the attempted edit conflict. An authorized matching retry returns the original withdrawal
+receipt, including the original request and episode identifiers and authoritative withdrawal time.
+
+The transition writes one terminal state and its outbox event. Its receipt and event attach the claimant
+and actual command identities through shared History. Realm ownership and Access grants keep their current values. Pending review no longer includes the request, and reviewer inspection keeps its existing projection.
+Claimant `mine` and exact reads retain the withdrawn receipt under the existing admission and erasure policy.
+The fresh request stays blocked for the original episode, including after refresh. The effect uses fixed Realm,
+host and request points, one conditional write and the existing bounded receipt and event bundle.
+
+### Ownership succession
 
 `lockRealmOwnershipSource(tx, realmId)` locks the existing continuity fields, including a removed Realm for mechanical
 cleanup. `applyRealmOwnershipSuccession(tx, source, erasedAccountId)` itself calls Accounts'
