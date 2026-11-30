@@ -38,7 +38,10 @@ const render = (data: CreatorSalesData, cursor?: string) =>
 
 describe("Creator's real private sales history page and statement navigation", () => {
   test('canonical sales stories retain actor, unknown, preparing and actual unavailable route coverage', async () => {
-    const story = await readFile(new URL('../src/stories/creator-sales.stories.tsx', import.meta.url), 'utf8');
+    const story = await readFile(
+      new URL('../src/stories/commerce/creator-earnings/sales-history.stories.tsx', import.meta.url),
+      'utf8',
+    );
     expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
       'History',
       'SecondPage',

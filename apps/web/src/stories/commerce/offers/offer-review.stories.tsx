@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { m } from '../paraglide/messages.js';
+import { m } from '../../../paraglide/messages.js';
 import {
   PageStory,
   exposureStory,
@@ -9,13 +9,13 @@ import {
   offerCjkReady,
   offerDelistedReady,
   offerPageReady,
-} from './page';
-import { acquisitionProblems, prepareMappedOffer } from '../kernel/fake/checkout';
-import { localizeHref } from '../paraglide/runtime.js';
-import longOffer from '../kernel/recorded/offer-cjk.json';
+} from '../../page';
+import { acquisitionProblems, prepareMappedOffer } from '../../../kernel/fake/checkout';
+import { localizeHref } from '../../../paraglide/runtime.js';
+import longOffer from '../../../kernel/recorded/offer-cjk.json';
 
 const meta = {
-  title: 'Commerce/Offers/Offer',
+  title: 'Commerce/Offers/Offer Review',
   id: 'pages-commerce-offer',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
@@ -81,6 +81,7 @@ export const ExposureOpen: Story = exposureStory(pagePaths.offer);
 export const ExposureClosed: Story = exposureStory(pagePaths.offer, true);
 
 export const TermsChanged: Story = {
+  tags: ['interaction'],
   name: 'Terms changed after review',
   beforeEach: prepareMappedOffer,
   play: async ({ canvasElement }) => {
@@ -112,7 +113,8 @@ export const TermsChanged: Story = {
 };
 
 export const MappedFixedEdition: Story = {
-  name: 'Buyer, fixed edition promise',
+  name: 'Review the Fixed Edition Promise',
+  tags: ['interaction'],
   beforeEach: prepareMappedOffer,
   render: () => <PageStory visitor="Signed In" path={pagePaths.offer} />,
   async play({ canvasElement }) {

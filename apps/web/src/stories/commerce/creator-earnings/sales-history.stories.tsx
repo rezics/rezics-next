@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent } from 'storybook/test';
-import { CreatorSalesPage } from '../checkout/creator-sales-page';
-import { creatorSaleFixture, creatorSalesStoryPage, type CreatorSalesStory } from '../kernel/fake/creator-sales';
-import { getLocale } from '../paraglide/runtime.js';
-import { m } from '../paraglide/messages.js';
-import { AppShell } from '../shell/shell';
-import { PageStory, PatternStory, pageReady } from './page';
+import { CreatorSalesPage } from '../../../checkout/creator-sales-page';
+import { creatorSaleFixture, creatorSalesStoryPage, type CreatorSalesStory } from '../../../kernel/fake/creator-sales';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { m } from '../../../paraglide/messages.js';
+import { AppShell } from '../../../shell/shell';
+import { PageStory, PatternStory, pageReady } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
 
 const meta = {
-  title: 'Commerce/Creator Earnings/Creator Sales',
+  title: 'Commerce/Creator Earnings/Sales History',
   id: 'pages-commerce-creator-sales',
   parameters: {
     layout: 'fullscreen',
@@ -44,6 +44,8 @@ async function salesMain(canvasElement: HTMLElement) {
 }
 
 export const History: Story = {
+  name: 'Inspect a Recorded Sale',
+  tags: ['interaction'],
   render: () => render('history'),
   play: async ({ canvasElement }) => {
     const view = await salesMain(canvasElement);
@@ -81,14 +83,17 @@ export const SecondPage: Story = {
   },
 };
 export const Empty: Story = {
+  name: 'No Sales',
   render: () => render('empty'),
   play: async ({ canvasElement }) => {
     const view = await salesMain(canvasElement);
-    await expect(view.getByText(m.creator_sales_empty())).toBeVisible();
+    await expect(view.getByRole('heading', { name: m.creator_sales_empty() })).toBeVisible();
+    await expect(view.queryByRole('navigation', { name: m.creator_sales_pagination() })).toBeNull();
     await expect(view.queryByText(m.creator_sales_preparing())).toBeNull();
   },
 };
 export const LaterEmpty: Story = {
+  name: 'No Sales on This Page',
   render: () => render('later-empty'),
   play: async ({ canvasElement }) => {
     const view = await salesMain(canvasElement);
@@ -165,7 +170,11 @@ export const LongTitle: Story = {
   },
 };
 export const OtherCreatorSameRoute: Story = { render: () => render('other-creator') };
-export const OtherCreatorDenied: Story = { render: () => render('denied') };
+export const OtherCreatorDenied: Story = {
+  name: 'Archived Duplicate of Permission Denied',
+  tags: ['!dev', '!test'],
+  render: () => render('denied'),
+};
 function ReplacementReading() {
   const [page, replace] = useState(() => creatorSalesStoryPage('history'));
   return (
@@ -181,6 +190,8 @@ function ReplacementReading() {
 }
 
 export const Currentness: Story = {
+  name: 'Refresh Clears Sale Inspection',
+  tags: ['interaction'],
   render: () => <ReplacementReading />,
   play: async ({ canvasElement }) => {
     const view = await salesMain(canvasElement);
@@ -192,6 +203,7 @@ export const Currentness: Story = {
   },
 };
 export const ActualRoute: Story = {
+  name: 'Sales History Unavailable',
   render: () => <PageStory visitor="Signed In" path="/creator/sales" />,
   play: async (context) => {
     await pageReady(context);

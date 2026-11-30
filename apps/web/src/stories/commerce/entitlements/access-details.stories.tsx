@@ -8,19 +8,19 @@ import {
   setEntitlementStoryMode,
   type EntitlementStoryMode,
   type MappedEntitlementStoryMode,
-} from '../kernel/fake/entitlements';
+} from '../../../kernel/fake/entitlements';
 import {
   resetEntitlementReaderUnavailable,
   setEntitlementReaderUnavailableEditionId,
-} from '../kernel/fake/entitlement-reader-unavailable';
-import { EntitlementPage } from '../checkout/entitlement-page';
-import { benefitReaderHref, capturedBenefit } from '../checkout/benefit';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { PageStory } from './page';
+} from '../../../kernel/fake/entitlement-reader-unavailable';
+import { EntitlementPage } from '../../../checkout/entitlement-page';
+import { benefitReaderHref, capturedBenefit } from '../../../checkout/benefit';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PageStory } from '../../page';
 
 const meta = {
-  title: 'Commerce/Entitlements/Entitlement',
+  title: 'Commerce/Entitlements/Access Details',
   id: 'pages-commerce-entitlement',
   parameters: {
     layout: 'fullscreen',
@@ -121,6 +121,8 @@ export const Preparing: Story = {
   },
 };
 export const Retry: Story = {
+  name: 'Retry Restores Current Access',
+  tags: ['interaction'],
   render: () => <EntitlementStory mode="retry" />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
@@ -179,7 +181,8 @@ export const MappedDisputed: Story = {
   },
 };
 export const ReaderUnavailable: Story = {
-  name: 'Mapped entitlement opens unavailable reader',
+  name: 'Active Access with Reader Unavailable',
+  tags: ['interaction'],
   beforeEach: () => {
     setEntitlementReaderUnavailableEditionId(fixedEditionTerms.benefit.resource.id);
     return resetEntitlementReaderUnavailable;

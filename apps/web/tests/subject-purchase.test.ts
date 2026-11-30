@@ -46,7 +46,10 @@ const currentRequest = (authorization: string | null = actor) =>
   new Request('https://site.test/en', { headers: authorization ? { authorization } : {} });
 
 test('canonical purchase stories preserve signed-in long content separately from signed-out and actual adapter states', async () => {
-  const story = await readFile(new URL('../src/stories/subject-purchase.stories.tsx', import.meta.url), 'utf8');
+  const story = await readFile(
+    new URL('../src/stories/commerce/offers/subject-purchase.stories.tsx', import.meta.url),
+    'utf8',
+  );
   expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
     'SignedOut',
     'SignedIn',

@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within, screen } from 'storybook/test';
-import { CreatorPriceFields, type CreatorPriceIntent } from '../checkout/creator-offer-editor';
-import { configuredPriceExample } from '../kernel/fake/creator-offers';
-import { formatMinorAmount } from '../checkout/money';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { PageStory, PatternStory, pageReady } from './page';
+import { CreatorPriceFields, type CreatorPriceIntent } from '../../../checkout/creator-offer-editor';
+import { configuredPriceExample } from '../../../kernel/fake/creator-offers';
+import { formatMinorAmount } from '../../../checkout/money';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PageStory, PatternStory, pageReady } from '../../page';
 
 const meta = {
-  title: 'Commerce/Offers/Creator Offer Editor',
+  title: 'Commerce/Creator Offers/Offer Editor',
   id: 'pages-commerce-creator-offer-editor',
   parameters: {
     layout: 'fullscreen',
@@ -68,14 +68,20 @@ async function priceIntent({ canvasElement }: { canvasElement: HTMLElement }) {
   ).toBeVisible();
 }
 export const PriceIntent: Story = {
+  name: 'Enter and Validate a Price',
+  tags: ['interaction'],
   render: () => <PriceExample />,
   play: priceIntent,
 };
 export const ActualRoute: Story = {
+  name: 'Open the Offer Editor',
   render: () => <PageStory visitor="Signed In" path="/creator/offers/new" />,
   play: pageReady,
 };
+// Kept for links filed before Offer History became the owner of the list route.
 export const ActualOwnedOffers: Story = {
+  name: 'Archived Link to Offer History',
+  tags: ['!dev', '!test'],
   render: () => <PageStory visitor="Signed In" path="/creator/offers" />,
   play: pageReady,
 };

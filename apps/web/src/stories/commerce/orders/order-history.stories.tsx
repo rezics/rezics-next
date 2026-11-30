@@ -1,19 +1,26 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
-import { OrdersPage } from '../checkout/orders-page';
-import type { BuyerOrder, BuyerOrderPage } from '../checkout/orders';
-import { receiptStoryMoney } from '../kernel/fake/checkout';
-import paid from '../kernel/recorded/order-paid.json';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { PendingPage } from '../shell/pending';
-import { ErrorPage } from '../shell/shell';
+import { expect, userEvent, within } from 'storybook/test';
+import { OrdersPage } from '../../../checkout/orders-page';
+import type { BuyerOrder, BuyerOrderPage } from '../../../checkout/orders';
+import { receiptStoryMoney, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import paid from '../../../kernel/recorded/order-paid.json';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PendingPage } from '../../../shell/pending';
+import { ErrorPage } from '../../../shell/shell';
+import { PageStory, orderPaidReady } from '../../page';
 
 const meta = {
-  title: 'Commerce/Orders/Orders',
+  title: 'Commerce/Orders/Order History',
   id: 'pages-commerce-orders',
   parameters: {
     layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'Open a Receipt and Return uses the served order history and receipt routes with recorded order identities and constructed price facts. The other cases isolate how the history page presents empty windows, unknown facts and independent recovery links.',
+      },
+    },
   },
 } satisfies Meta;
 export default meta;
@@ -51,6 +58,7 @@ function OrdersStory({
 }
 
 export const History: Story = {
+  name: 'Paid Order with a Next Page',
   render: () => <OrdersStory page={{ orders: [order], next }} />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
@@ -67,6 +75,33 @@ export const History: Story = {
     await expect(canvas.queryByRole('link', { name: m.buyer_history_first() })).toBeNull();
   },
 };
+function prepareOrderHistory() {
+  setReceiptMoneyStory(true);
+  return () => setReceiptMoneyStory(false);
+}
+
+export const InspectReceiptAndReturn: Story = {
+  name: 'Open a Receipt and Return',
+  tags: ['interaction'],
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path="/orders" prepareFixture={prepareOrderHistory} />
+  ),
+  async play(context) {
+    const canvas = within(context.canvasElement);
+    const rows = await within(await canvas.findByRole('main')).findAllByRole('listitem');
+    const paidRow = rows.find((row) => row.dataset.orderId === paid.order.id);
+    await expect(paidRow).toBeDefined();
+    await userEvent.click(within(paidRow!).getByRole('link', { name: order.title }));
+    await orderPaidReady(context);
+    const main = within(canvas.getByRole('main'));
+    await userEvent.click(main.getByRole('link', { name: m.nav_orders() }));
+    await expect(await canvas.findByRole('heading', { name: m.orders_heading(), level: 1 })).toBeVisible();
+    for (const status of [m.orders_status_failed(), m.orders_status_paid(), m.orders_status_pending()]) {
+      await expect(canvas.getByText(status, { exact: true })).toBeVisible();
+    }
+  },
+};
+
 export const FirstPageEmpty: Story = {
   render: () => <OrdersStory page={{ orders: [], next: null }} />,
   async play({ canvasElement }) {
@@ -93,6 +128,7 @@ export const LaterPageEmpty: Story = {
   },
 };
 export const LaterPageEmptyWithNext: Story = {
+  name: 'No Orders on This Page with More Results',
   render: () => <OrdersStory page={{ orders: [], next }} continuation />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);

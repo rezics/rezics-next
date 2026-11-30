@@ -2,23 +2,23 @@ import { createContext, useContext, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { SubjectPurchaseSlot, type SubjectPurchaseContext } from '../features/pages/subject-slots';
-import { SubjectOffersView, SubjectOwnedBenefitsRegion } from '../checkout/subject-offers-region';
-import { CurrentSubjectOffersRegion as SubjectOffersRegion } from '../routes/-subject-purchase';
-import { formatMinorAmount } from '../checkout/money';
+import { SubjectPurchaseSlot, type SubjectPurchaseContext } from '../../../features/pages/subject-slots';
+import { SubjectOffersView, SubjectOwnedBenefitsRegion } from '../../../checkout/subject-offers-region';
+import { CurrentSubjectOffersRegion as SubjectOffersRegion } from '../../../routes/-subject-purchase';
+import { formatMinorAmount } from '../../../checkout/money';
 import {
   subjectOfferFixture,
   subjectOffersStoryPage,
   type SubjectPurchaseStoryState,
-} from '../kernel/fake/subject-offers';
-import { getLocale } from '../paraglide/runtime.js';
-import { m } from '../paraglide/messages.js';
-import { sessionQuery } from '../session/query';
-import { FeatureSlotsProvider } from '../shell/feature-slots';
-import { setStoryRequestContext } from '../../.storybook/react-start';
+} from '../../../kernel/fake/subject-offers';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { m } from '../../../paraglide/messages.js';
+import { sessionQuery } from '../../../session/query';
+import { FeatureSlotsProvider } from '../../../shell/feature-slots';
+import { setStoryRequestContext } from '../../../../.storybook/react-start';
 
 const meta = {
-  title: 'Commerce/Orders/Subject Purchase',
+  title: 'Commerce/Offers/Subject Purchase',
   id: 'pages-commerce-subject-purchase',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;

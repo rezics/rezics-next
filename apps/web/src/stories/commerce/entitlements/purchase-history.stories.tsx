@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { EntitlementsPage } from '../checkout/entitlements-page';
+import { EntitlementsPage } from '../../../checkout/entitlements-page';
 import {
   activeEntitlement,
   fixedEditionTerms,
@@ -8,14 +8,14 @@ import {
   setEntitlementStoryMode,
   type EntitlementStoryMode,
   type MappedEntitlementStoryMode,
-} from '../kernel/fake/entitlements';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { PageStory } from './page';
-import recordedReceipt from '../kernel/recorded/order-paid.json';
+} from '../../../kernel/fake/entitlements';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PageStory } from '../../page';
+import recordedReceipt from '../../../kernel/recorded/order-paid.json';
 
 const meta = {
-  title: 'Commerce/Entitlements/Entitlements',
+  title: 'Commerce/Entitlements/Purchase History',
   id: 'pages-commerce-entitlements',
   parameters: {
     layout: 'fullscreen',
@@ -73,6 +73,8 @@ export const Unavailable: Story = {
   },
 };
 export const Retry: Story = {
+  name: 'Retry Restores Purchase History',
+  tags: ['interaction'],
   render: () => <EntitlementsStory mode="retry" />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
@@ -82,7 +84,11 @@ export const Retry: Story = {
   },
 };
 export const Preparing: Story = { render: () => <EntitlementsStory mode="preparing" />, play: ready };
-export const StaleCursor: Story = { render: () => <EntitlementsStory mode="cursor-error" />, play: ready };
+export const StaleCursor: Story = {
+  name: 'Expired Page Cursor',
+  render: () => <EntitlementsStory mode="cursor-error" />,
+  play: ready,
+};
 export const LongTitles: Story = { render: () => <EntitlementsStory mode="long" />, play: ready };
 // UNRUN: later-page recovery uses the existing bounded route fixture; visual/native proof is deferred.
 export const LaterPageEmpty: Story = {
@@ -99,6 +105,7 @@ export const LaterPageEmpty: Story = {
   },
 };
 export const LaterPageEmptyWithNext: Story = {
+  name: 'No Purchases on This Page with More Results',
   // Explicit contract-shaped sparse response, rather than invented additional native history.
   render: () => (
     <main className="min-h-screen min-w-0 bg-background p-4 sm:p-8">

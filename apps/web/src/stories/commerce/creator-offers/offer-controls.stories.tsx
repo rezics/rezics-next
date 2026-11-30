@@ -2,21 +2,21 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
-import { CreatorOffersPage } from '../checkout/creator-offers-page';
-import type { CreatorOfferGuard, CreatorOffersPageData } from '../checkout/creator-offers';
+import { CreatorOffersPage } from '../../../checkout/creator-offers-page';
+import type { CreatorOfferGuard, CreatorOffersPageData } from '../../../checkout/creator-offers';
 import {
   configuredPriceExample,
   creatorOfferFixture,
   delistedCreatorOfferFixture,
-} from '../kernel/fake/creator-offers';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { AppShell } from '../shell/shell';
-import { PatternStory } from './page';
+} from '../../../kernel/fake/creator-offers';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { AppShell } from '../../../shell/shell';
+import { PatternStory } from '../../page';
 
 // Authored UNRUN. All states are explicit interface fixtures, without native availability claims.
 const meta = {
-  title: 'Commerce/Offers/Creator Offer Controls Disclosure',
+  title: 'Commerce/Creator Offers/Offer Controls',
   id: 'patterns-commerce-creator-offer-controls-disclosure',
   parameters: {
     layout: 'fullscreen',
@@ -98,6 +98,8 @@ async function openManagement(canvasElement: HTMLElement, title = creatorOfferFi
 }
 
 export const Normal: Story = {
+  name: 'Open Repricing and Delisting Controls',
+  tags: ['interaction'],
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const { view, toggle } = await openManagement(canvasElement);
@@ -114,6 +116,8 @@ export const Normal: Story = {
   },
 };
 export const DraftRemainsVisible: Story = {
+  name: 'Keep an Edited Price Visible',
+  tags: ['interaction'],
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const { view, toggle } = await openManagement(canvasElement);
@@ -156,6 +160,8 @@ export const UnavailableRules: Story = {
 };
 export const Unavailable: Story = { render: () => <Example variant="unavailable" /> };
 export const AuthorityRetired: Story = {
+  name: 'Creator Permission Withdrawn',
+  tags: ['interaction'],
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const { view } = await openManagement(canvasElement);

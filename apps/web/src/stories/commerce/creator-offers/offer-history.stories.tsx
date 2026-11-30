@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { CreatorOffersPage, creatorOffersHref } from '../checkout/creator-offers-page';
-import { formatMinorAmount } from '../checkout/money';
-import { recordedMoneyUnit } from '../checkout/money-schema';
+import { CreatorOffersPage, creatorOffersHref } from '../../../checkout/creator-offers-page';
+import { formatMinorAmount } from '../../../checkout/money';
+import { recordedMoneyUnit } from '../../../checkout/money-schema';
 import {
   creatorOffersStoryPage,
   creatorOfferFixture,
@@ -11,14 +11,14 @@ import {
   delistedCreatorOfferFixture,
   setCreatorOffersStory,
   type CreatorOffersStory,
-} from '../kernel/fake/creator-offers';
-import { getLocale } from '../paraglide/runtime.js';
-import { m } from '../paraglide/messages.js';
-import { AppShell } from '../shell/shell';
-import { PageStory, PatternStory } from './page';
+} from '../../../kernel/fake/creator-offers';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { m } from '../../../paraglide/messages.js';
+import { AppShell } from '../../../shell/shell';
+import { PageStory, PatternStory } from '../../page';
 
 const meta = {
-  title: 'Commerce/Offers/Creator Offers',
+  title: 'Commerce/Creator Offers/Offer History',
   id: 'pages-commerce-creator-offers',
   parameters: {
     layout: 'fullscreen',
@@ -34,7 +34,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 function render(state: CreatorOffersStory) {
   if (state === 'history' || state === 'later-empty' || state === 'long-title')
-    return <PageStory visitor="Signed In" path="/creator/offers" />;
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={creatorOfferFixture.contentEdition?.creatorAccountId}
+        credentialMode="session"
+        path="/creator/offers"
+      />
+    );
   return (
     <PatternStory visitor="Signed In" path="/creator/offers">
       <AppShell>
@@ -48,6 +55,8 @@ function render(state: CreatorOffersStory) {
   );
 }
 export const History: Story = {
+  name: 'Active and Delisted Offers',
+  tags: ['interaction'],
   render: () => render('history'),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -94,6 +103,8 @@ export const SecondPage: Story = {
   },
 };
 export const LaterEmpty: Story = {
+  name: 'Empty Later Page with a Next Page',
+  tags: ['interaction'],
   beforeEach: () => {
     setCreatorOffersStory('later-empty');
     return () => setCreatorOffersStory();
@@ -130,6 +141,7 @@ export const Denied: Story = { render: () => render('denied') };
 export const Unavailable: Story = { render: () => render('unavailable') };
 export const Error: Story = { render: () => render('error') };
 export const Stale: Story = {
+  name: 'Expired Page Cursor',
   render: () => render('stale'),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);

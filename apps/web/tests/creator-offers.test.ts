@@ -19,7 +19,10 @@ const request = () =>
   new Request('https://site.test/en/creator/offers', { headers: { authorization: 'Bearer current-creator' } });
 
 test('creator offer stories retain every fixture once and inherit shared viewport selection', async () => {
-  const story = await readFile(new URL('../src/stories/creator-offers.stories.tsx', import.meta.url), 'utf8');
+  const story = await readFile(
+    new URL('../src/stories/commerce/creator-offers/offer-history.stories.tsx', import.meta.url),
+    'utf8',
+  );
   expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
     'History',
     'SecondPage',

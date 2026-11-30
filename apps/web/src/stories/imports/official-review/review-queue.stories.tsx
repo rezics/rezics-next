@@ -1,18 +1,16 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { ProviderQueueJourney } from '../features/import-review/provider-queue-journey';
-import { sessionQuery } from '../session/query';
-import { ProviderQueue } from '../features/import-review/provider-queue-view';
-import { providerQueueFixture, type ProviderQueueScenario } from '../kernel/fake/provider-review-queue';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { AppShell } from '../shell/shell';
-import { PatternStory } from './page';
-import { selectSharedOption } from './shared-select-interaction';
+import { ProviderQueue } from '../../../features/import-review/provider-queue-view';
+import { providerQueueFixture, type ProviderQueueScenario } from '../../../kernel/fake/provider-review-queue';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { AppShell } from '../../../shell/shell';
+import { PatternStory } from '../../page';
+import { ReviewJourney } from './review-journey';
+import { selectSharedOption } from '../../shared-select-interaction';
 import { pickText } from '@rezics/composition';
-import { languageName } from '../subject/language';
+import { languageName } from '../../../subject/language';
 
 function QueueStory({
   scenario = 'loaded',
@@ -38,14 +36,24 @@ function QueueStory({
   );
 }
 const meta = {
-  title: 'Imports/Review/Review Queue',
+  title: 'Imports/Official Review/Review Queue',
   id: 'pages-imports-review-queue',
   component: QueueStory,
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'The signed-in official provider review route chooses a provider and a current Context before loading a queue. Queue cases reuse the generated-client fixture. Source and Current Context mounts the route component with a fixture adapter and verifies choice, consent and readback. Change the language in the toolbar.',
+      },
+    },
+  },
 } satisfies Meta<typeof QueueStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Loaded: Story = {
+  name: 'Read Accepted Candidates',
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await selectSharedOption(canvas.getByRole('combobox', { name: m.prq_status() }), m.prq_accepted());
@@ -55,6 +63,8 @@ export const Loaded: Story = {
   },
 };
 export const Preparing: Story = {
+  name: 'Continue a Preparing Queue',
+  tags: ['interaction'],
   args: { scenario: 'preparing' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -68,22 +78,26 @@ export const Preparing: Story = {
   },
 };
 export const Empty: Story = {
+  name: 'No Candidates',
   args: { scenario: 'empty' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByText(m.prq_empty())).toBeTruthy();
+    await expect(canvas.getByRole('heading', { name: m.prq_empty() })).toBeVisible();
     expect(canvas.getByRole('button', { name: m.prq_refresh() })).toBeEnabled();
     expect(canvas.queryByRole('button', { name: m.candidate_accept() })).toBeNull();
     expect(canvas.queryByText(m.provider_visible_only({ limit: 20 }))).toBeNull();
   },
 };
 export const Denied: Story = {
+  name: 'Review Permission Denied',
   args: { scenario: 'denied' },
   play: async ({ canvasElement }) => {
     expect(within(canvasElement).queryByRole('button', { name: m.prq_prepare() })).toBeNull();
   },
 };
 export const Unavailable: Story = {
+  name: 'Request Queue Preparation',
+  tags: ['interaction'],
   args: { scenario: 'unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -91,9 +105,14 @@ export const Unavailable: Story = {
     expect(await canvas.findByText(m.prq_preparing())).toBeTruthy();
   },
 };
-export const Invalid: Story = { args: { scenario: 'invalid' } };
+export const Invalid: Story = {
+  name: 'Invalid Queue Request',
+  args: { scenario: 'invalid' },
+};
 export const Loading: Story = { args: { scenario: 'loading' } };
 export const Decision: Story = {
+  name: 'Compare and Accept One Proposal',
+  tags: ['interaction'],
   args: { scenario: 'comparison' },
   loaders: [() => ({ fixture: providerQueueFixture('comparison') })],
   render: (args, { loaded }) => <QueueStory {...args} fixture={loaded.fixture} />,
@@ -161,33 +180,11 @@ export const Decision: Story = {
   },
 };
 
-/** Same mounted production journey/session Query, with the typed generated-native recording seam. UNRUN. */
-function NamedQueueStory({ fixture }: { fixture: ReturnType<typeof providerQueueFixture> }) {
-  const client = useMemo(() => {
-    const value = new QueryClient();
-    value.setQueryData(sessionQuery.queryKey, {
-      state: 'signed-in',
-      subject: fixture.native.id,
-      csrfToken: 'AAAAAAAAAAAAAAAAAAAAAA',
-    });
-    return value;
-  }, [fixture]);
-  const adapters = useMemo(() => () => ({ transport: fixture.transport, contexts: fixture.contexts }), [fixture]);
-  return (
-    <PatternStory path="/imports/review" visitor="Signed In">
-      <QueryClientProvider client={client}>
-        <AppShell>
-          <ProviderQueueJourney adapters={adapters} />
-        </AppShell>
-      </QueryClientProvider>
-    </PatternStory>
-  );
-}
 export const NamedCurrentContext: Story = {
+  name: 'Source and Current Context',
+  tags: ['interaction'],
   loaders: [() => ({ fixture: providerQueueFixture('comparison') })],
-  render: (_args, { loaded }) => (
-    <NamedQueueStory fixture={loaded.fixture as ReturnType<typeof providerQueueFixture>} />
-  ),
+  render: (_args, { loaded }) => <ReviewJourney fixture={loaded.fixture as ReturnType<typeof providerQueueFixture>} />,
   play: async ({ canvasElement, loaded }) => {
     const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
     const canvas = within(canvasElement);
@@ -231,30 +228,58 @@ export const NamedCurrentContext: Story = {
   },
 };
 
-export const NamedEnglish: Story = { name: 'Named English', ...NamedCurrentContext, globals: { locale: 'en' } };
+export const NamedEnglish: Story = {
+  name: 'Named English',
+  ...NamedCurrentContext,
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+};
 
-export const NamedGerman: Story = { name: 'Named German', ...NamedCurrentContext, globals: { locale: 'de' } };
+export const NamedGerman: Story = {
+  name: 'Named German',
+  ...NamedCurrentContext,
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'de' },
+};
 
-export const NamedSpanish: Story = { name: 'Named Spanish', ...NamedCurrentContext, globals: { locale: 'es' } };
+export const NamedSpanish: Story = {
+  name: 'Named Spanish',
+  ...NamedCurrentContext,
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'es' },
+};
 
-export const NamedFrench: Story = { name: 'Named French', ...NamedCurrentContext, globals: { locale: 'fr' } };
+export const NamedFrench: Story = {
+  name: 'Named French',
+  ...NamedCurrentContext,
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'fr' },
+};
 
 export const NamedJapanese: Story = {
   name: 'Named Japanese',
   ...NamedCurrentContext,
+  tags: ['!dev', 'interaction'],
   globals: { locale: 'ja' },
 };
 
-export const NamedKorean: Story = { name: 'Named Korean', ...NamedCurrentContext, globals: { locale: 'ko' } };
+export const NamedKorean: Story = {
+  name: 'Named Korean',
+  ...NamedCurrentContext,
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'ko' },
+};
 
 export const NamedSimplifiedChinese: Story = {
   name: 'Named Simplified Chinese',
   ...NamedCurrentContext,
+  tags: ['!dev', 'interaction'],
   globals: { locale: 'zh-Hans' },
 };
 
 export const NamedTraditionalChinese: Story = {
   name: 'Named Traditional Chinese',
   ...NamedCurrentContext,
+  tags: ['!dev', 'interaction'],
   globals: { locale: 'zh-Hant' },
 };

@@ -2,24 +2,24 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useState, type ComponentProps } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { CreatorStatementPage } from '../checkout/creator-statement-page';
-import { CreatorStatementCurrent } from '../checkout/creator-statements-current';
-import { creatorLineFixture, creatorStatementFixture } from '../kernel/fake/creator-statements';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
-import { sessionQuery } from '../session/query';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { PatternStory } from './page';
+import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
+import { CreatorStatementCurrent } from '../../../checkout/creator-statements-current';
+import { creatorLineFixture, creatorStatementFixture } from '../../../kernel/fake/creator-statements';
+import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { sessionQuery } from '../../../session/query';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PatternStory } from '../../page';
 
 const meta = {
-  title: 'Catalogue/Statements/Statement Line Pages',
+  title: 'Commerce/Creator Earnings/Statement Lines',
   id: 'patterns-statement-line-pages',
   parameters: {
     layout: 'padded',
     docs: {
       description: {
         component:
-          'UNRUN illustrative statement-line recovery cases. These render the actual page and, for admission cases, its existing current-reader boundary. Supplied fixtures do not establish native authorization, payment, settlement, browser or visual acceptance. Locale and theme remain globals.',
+          'Statement detail uses these contract-shaped cases to exercise first, sparse and expired line pages, opaque return links and current-reader recovery. The statement and line responses are constructed.',
       },
     },
   },
@@ -87,6 +87,8 @@ export const FirstEmptyWithContinuation: Story = {
   play: ready(m.statement_line_page_reader_page_empty),
 };
 export const FirstAndNextPreserveAddress: Story = {
+  name: 'Preserve Statement and Return Links',
+  tags: ['interaction'],
   ...LaterEmptyWithContinuation,
   play: async (context) => {
     await ready(m.statement_line_page_reader_page_empty)(context);
@@ -276,6 +278,8 @@ export const ReadAuthorityAbsent: Story = {
   },
 };
 export const ReadAuthorityRetired: Story = {
+  name: 'Statement Access Withdrawn',
+  tags: ['interaction'],
   render: () => (
     <PatternStory visitor="Signed In">
       <AuthorityExample admitted />

@@ -10,12 +10,12 @@ function scenario(story: string, name: string) {
 }
 
 test('Order component examples use the shared AppShell frame for a representative receipt and reconciliation', async () => {
-  const story = await source('../src/stories/order.stories.tsx');
+  const story = await source('../src/stories/commerce/orders/order-receipt.stories.tsx');
   const shell = await source('../src/shell/shell.tsx');
   const sidebar = await source('../../../packages/ui/src/shadcn/sidebar.tsx');
   const page = await source('../src/checkout/order-page.tsx');
 
-  expect(story).toContain("import { AppShell } from '../shell/shell'");
+  expect(story).toContain("import { AppShell } from '../../../shell/shell'");
   expect(story).toMatch(
     /function OrderPattern[\s\S]*?<PatternStory\s+visitor="Signed In"\s+path=\{`\/orders\/\$\{id\}`\}>\s*<AppShell>\{children\}<\/AppShell>\s*<\/PatternStory>/,
   );
@@ -44,6 +44,7 @@ test('Order component examples use the shared AppShell frame for a representativ
     'UnknownSettlement',
     'RecordedMoneyUnavailable',
     'MappedCurrentUse',
+    'MappedRefundedPage',
     'ReconciliationQueued',
     'ReconciliationUnavailable',
     'ReconciliationDenied',
@@ -62,7 +63,7 @@ test('Order component examples use the shared AppShell frame for a representativ
     expect(scenario(story, name)).toContain('<PageStory visitor="Signed In"');
     expect(scenario(story, name)).not.toContain('(component)');
   }
-  for (const name of ['Refunded', 'LongReceiptUnavailableAccess', 'UnknownSettlement', 'ReconciliationRetry']) {
+  for (const name of ['Refunded', 'LongReceiptUnavailableAccess', 'UnknownSettlement']) {
     expect(scenario(story, name)).toContain('(component)');
   }
   expect(story).toContain('<OrderPattern id={order.id}>');
@@ -78,6 +79,7 @@ test('Order component examples use the shared AppShell frame for a representativ
   expect(unknown).toContain('queryByText(m.order_paid_total())).toBeNull()');
   expect(unknown).toContain("queryByRole('link', { name: m.benefit_open_reader() })).toBeNull()");
   const retry = scenario(story, 'ReconciliationRetry');
+  expect(retry).toContain("tags: ['interaction']");
   expect(retry).toContain('send={async ({ orderId }) =>');
   expect(retry).toContain("throw new Error('Response lost')");
   expect(retry).toContain("return { kind: 'queued', orderId, reconciliation: 'queued' }");

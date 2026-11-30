@@ -3,24 +3,24 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
 import { expect, userEvent, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
-import { creatorEditionSearch } from '../checkout/creator-offer-address';
-import { CreatorOfferEditor } from '../checkout/creator-offer-editor';
-import type { CreatorEditorPageData, CreatorOfferGuard } from '../checkout/creator-offers';
-import { configuredPriceExample } from '../kernel/fake/creator-offers';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { AppShell } from '../shell/shell';
-import { PatternStory } from './page';
+import { creatorEditionSearch } from '../../../checkout/creator-offer-address';
+import { CreatorOfferEditor } from '../../../checkout/creator-offer-editor';
+import type { CreatorEditorPageData, CreatorOfferGuard } from '../../../checkout/creator-offers';
+import { configuredPriceExample } from '../../../kernel/fake/creator-offers';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { AppShell } from '../../../shell/shell';
+import { PatternStory } from '../../page';
 
 const meta = {
-  title: 'Commerce/Entitlements/Creator Edition Disclosure',
+  title: 'Commerce/Creator Offers/Edition Choice',
   id: 'patterns-commerce-creator-edition-disclosure',
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'Authored UNRUN supplied-data PatternStory plus AppShell cases at the installed creator editor path. Ready and retired-from-ready keep ?editionId= of the supplied edition; ChooseEdition and Unavailable omit it because those states have no selected edition. Edition metadata has no human title. Configured price rules are illustrative; no native sale authority or publication is claimed. The supplied guard permits local editing but has no CSRF token, so creation cannot dispatch. Authority retirement is an explicit denied read. Browser, native and integration verification remain deferred.',
+          'The offer editor uses a published edition selection, with price input and current-rights disclosure. The constructed response exercises the supplied edition ID, the destination for selecting an edition, and withdrawal of private details when the current creator loses access.',
       },
     },
   },
@@ -98,6 +98,8 @@ async function editorMain(canvasElement: HTMLElement) {
 }
 
 export const Normal: Story = {
+  name: 'Published Edition Selected',
+  tags: ['interaction'],
   render: () => <SuppliedEditor />,
   play: async ({ canvasElement }) => {
     const canvas = await editorMain(canvasElement);
@@ -176,6 +178,8 @@ export const Unavailable: Story = {
 };
 
 export const ChooseEdition: Story = {
+  name: 'Choose a Published Edition',
+  tags: ['interaction'],
   render: () => <SuppliedEditor data={{ ...ready, editor: { kind: 'choose-edition' } }} />,
   play: async ({ canvasElement }) => {
     const canvas = await editorMain(canvasElement);
@@ -204,6 +208,8 @@ function RetirementExample() {
 }
 
 export const AuthorityRetired: Story = {
+  name: 'Creator Permission Withdrawn',
+  tags: ['interaction'],
   render: () => <RetirementExample />,
   play: async ({ canvasElement }) => {
     const canvas = await editorMain(canvasElement);

@@ -175,8 +175,14 @@ test('later line stale and empty keep the admitted paid statement while global p
 });
 
 test('detail page stories map later line recovery through PageStory without rewriting point refusal', () => {
-  const story = readFileSync(new URL('../src/stories/creator-statement.stories.tsx', import.meta.url), 'utf8');
-  expect(story).toContain('<PageStory visitor="Signed In" path={`/creator/statements/${id}${search}`} />');
+  const story = readFileSync(
+    new URL('../src/stories/commerce/creator-earnings/statement-details.stories.tsx', import.meta.url),
+    'utf8',
+  );
+  expect(story).toMatch(/<PageStory\s+visitor="Signed In"/);
+  expect(story).toContain('path={`/creator/statements/${id}${search}`}');
+  expect(story).toContain('accountId={creatorStatementFixture.creatorAccountId}');
+  expect(story).toContain('credentialMode="session"');
   expect(story).toContain("render('later-stale-lines', paidCreatorStatementFixture.id, laterLineSearch)");
   expect(story).toContain("render('later-empty-lines', paidCreatorStatementFixture.id, laterLineSearch)");
   expect(story).toContain('cursor=story-lines-next&from=story-statements-next');

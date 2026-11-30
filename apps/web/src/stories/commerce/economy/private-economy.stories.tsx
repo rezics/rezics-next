@@ -1,21 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import type { EconomyAdmission, ItemViewData, PredictionViewData, SpotViewData } from '../economy/native';
-import { EconomyFrame, EconomyNotice } from '../economy/frame';
-import { SpotView } from '../economy/spot';
-import { SpotOrderForm } from '../economy/spot-order-form';
-import type { EconomyCommand } from '../economy/commands';
-import { PredictionView } from '../economy/prediction';
-import { ItemView } from '../economy/items';
-import { formatEconomyAmount } from '../economy/amount';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import type { EconomyAdmission, ItemViewData, PredictionViewData, SpotViewData } from '../../../economy/native';
+import { EconomyFrame, EconomyNotice } from '../../../economy/frame';
+import { SpotView } from '../../../economy/spot';
+import { SpotOrderForm } from '../../../economy/spot-order-form';
+import type { EconomyCommand } from '../../../economy/commands';
+import { PredictionView } from '../../../economy/prediction';
+import { ItemView } from '../../../economy/items';
+import { formatEconomyAmount } from '../../../economy/amount';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import {
   prepareWalletFixture,
   walletFixtureLongAsset,
   walletFixtureLongOperation,
-} from '../kernel/fake/economy-wallet';
-import { PageStory } from './page';
+} from '../../../kernel/fake/economy-wallet';
+import { PageStory } from '../../page';
 
 const meta = {
   title: 'Commerce/Economy/Private Economy',

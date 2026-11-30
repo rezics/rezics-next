@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ProviderQueueView } from '../features/import-review/provider-queue-view';
-import type { ProviderQueueRead } from '../features/import-review/provider-queue';
-import { providerReviewFixture, type ProviderReviewScenario } from '../kernel/fake/provider-review-actions';
-import { PatternStory } from './page';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { ProviderQueueView } from '../../../features/import-review/provider-queue-view';
+import type { ProviderQueueRead } from '../../../features/import-review/provider-queue';
+import { providerReviewFixture, type ProviderReviewScenario } from '../../../kernel/fake/provider-review-actions';
+import { PatternStory } from '../../page';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 
 function QueueStory({
   scenario = 'ready',
@@ -82,7 +82,7 @@ function StoryQueue({
   );
 }
 const meta = {
-  title: 'Imports/Review/Review Decisions',
+  title: 'Imports/Official Review/Review Decisions',
   id: 'patterns-imports-review-decisions',
   component: QueueStory,
   tags: ['autodocs'],
@@ -97,7 +97,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Declared queue view samples and generated per-candidate decision transport. Native queue integration and Web/Root visual review remain pending. Use locale, theme and viewport globals.',
+          'The Review Queue covers source and Context choice. This example exercises the installed review list, decision dialog and refresh outcomes with constructed per-candidate responses. Use the locale, theme and viewport toolbar controls.',
       },
     },
   },
@@ -128,6 +128,8 @@ async function confirm(canvasElement: HTMLElement, reject = false) {
 }
 export const Ready: Story = {};
 export const Evidence: Story = {
+  name: 'Inspect Current and Proposed Evidence',
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const row = await canvas.findByRole('heading', { level: 2, name: 'The Little Prince' });
@@ -143,18 +145,24 @@ export const Evidence: Story = {
   },
 };
 export const Selection: Story = {
+  name: 'Select the Visible Candidates',
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = await select(canvasElement);
     expect(canvas.getByText(m.provider_selected_count({ count: 2 }))).toBeVisible();
   },
 };
 export const Confirmation: Story = {
+  name: 'Open the Acceptance Confirmation',
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const { dialog } = await openConfirmation(canvasElement);
     expect(dialog.querySelector('[data-slot="list-row-link"]')).toBeNull();
   },
 };
 export const CancelConfirmation: Story = {
+  name: 'Cancel and Keep Selection',
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const { canvas, dialog } = await openConfirmation(canvasElement);
     await userEvent.click(within(dialog).getByRole('button', { name: m.provider_cancel() }));
@@ -166,6 +174,8 @@ export const CancelConfirmation: Story = {
   },
 };
 export const PartialResults: Story = {
+  name: 'Review Partial Acceptance Results',
+  tags: ['interaction'],
   args: { scenario: 'partial' },
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement);
@@ -180,6 +190,8 @@ export const PartialResults: Story = {
   },
 };
 export const RetryPartialResults: Story = {
+  name: 'Retry Unresolved Candidates',
+  tags: ['interaction'],
   args: { scenario: 'partial' },
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement);
@@ -190,6 +202,8 @@ export const RetryPartialResults: Story = {
   },
 };
 export const ScopeChange: Story = {
+  name: 'Changing Scope Clears Selection',
+  tags: ['interaction'],
   args: { scenario: 'scope-change' },
   play: async ({ canvasElement }) => {
     const canvas = await select(canvasElement);
@@ -199,6 +213,8 @@ export const ScopeChange: Story = {
   },
 };
 export const Accepted: Story = {
+  name: 'Accept Selected Candidates',
+  tags: ['interaction'],
   args: { scenario: 'success' },
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement);
@@ -207,6 +223,8 @@ export const Accepted: Story = {
   },
 };
 export const Rejected: Story = {
+  name: 'Reject Selected Candidates',
+  tags: ['interaction'],
   args: { scenario: 'success' },
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement, true);
@@ -218,6 +236,8 @@ export const Empty: Story = { args: { scenario: 'empty' } };
 export const Denied: Story = { args: { scenario: 'denied' } };
 export const Invalid: Story = { args: { scenario: 'invalid' } };
 export const UnavailableRetry: Story = {
+  name: 'Recover an Unavailable Read',
+  tags: ['interaction'],
   args: { scenario: 'unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -226,6 +246,8 @@ export const UnavailableRetry: Story = {
   },
 };
 export const RefreshFailure: Story = {
+  name: 'Decision Saved with Refresh Unavailable',
+  tags: ['interaction'],
   args: { refreshFailure: true },
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement);
