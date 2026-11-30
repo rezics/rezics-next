@@ -71,7 +71,7 @@ const config: StorybookConfig = {
         'Subjects',
         'Discovery',
         'Realms',
-        ['Directory', 'Readers Across Languages'],
+        ['Directory', 'Realm - Readers Across Languages'],
         'Zones',
         ['Directory', '*', 'Source Previews'],
         'Community',

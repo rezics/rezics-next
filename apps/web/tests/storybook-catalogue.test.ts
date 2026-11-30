@@ -173,7 +173,11 @@ describe('Storybook catalogue', () => {
     const startPoints = [
       ['Realm directory', 'zones-realm-directory--public-home', 'Realms/Directory/Browse Realms'],
       ['Zone directory', 'zones-zone-directory--public-home', 'Zones/Directory/Browse Zones'],
-      ['Readers Across Languages Realm', 'realms-readers-across-languages--home', 'Realms/Readers Across Languages'],
+      [
+        'Realm - Readers Across Languages',
+        'realms-readers-across-languages--home',
+        'Realms/Realm - Readers Across Languages',
+      ],
       ['Game Zone', 'zones-game--home', 'Zones/Game'],
     ] as const;
     const firstVisible = new Map<string, Entry>();
@@ -188,7 +192,7 @@ describe('Storybook catalogue', () => {
       if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(entry.name, title).toBe('Home');
     }
     for (const id of ['realms-readers-across-languages--boards', 'realms-readers-across-languages--catalogue']) {
-      expect(entries[id], id).toMatchObject({ title: 'Realms/Readers Across Languages' });
+      expect(entries[id], id).toMatchObject({ title: 'Realms/Realm - Readers Across Languages' });
     }
 
     const cardDocs = 'discovery-directories-discovery-card--docs';
@@ -223,7 +227,7 @@ describe('Storybook catalogue', () => {
       }
       const link = docs.getByRole('link', { name: 'Discovery → Directories', exact: true });
       expect(await link.getAttribute('href')).toBe(`/?path=/docs/${cardDocs}`);
-      await docs.getByRole('link', { name: 'Readers Across Languages Realm', exact: true }).click();
+      await docs.getByRole('link', { name: 'Realm - Readers Across Languages', exact: true }).click();
       await docs.getByRole('heading', { name: 'Readers Across Languages', exact: true }).waitFor();
       await page.getByPlaceholder('Find components').fill('Discovery Card');
       await page.getByRole('option').filter({ hasText: 'Discovery Card' }).first().waitFor();

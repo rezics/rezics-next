@@ -55,7 +55,7 @@ for together. Name a leaf for what a person can inspect, such as `Collection Pag
 Name its stories for outcomes, such as `Signed Out`, `Empty` and `Unavailable`. A feature with several surfaces
 gives its landing page a leaf, as in `Library/Collections/Collection Directory`.
 
-A concrete site uses `Realms/<public name>` or `Zones/<public name>`. List `Home` first, then the site's
+A concrete site uses `Realms/Realm - <public name>` or `Zones/<public name>`. List `Home` first, then the site's
 destinations and meaningful viewer states under the same name. Use `Zones/Wiki - <work title>` for an encyclopedia.
 A directory starts at its current public route. Put direct fallback and failure cases in the same directory feature.
 Use the same fixture for related destinations and link to the shared component from the usage guidance.
@@ -80,7 +80,7 @@ Discovery
 Realms
   Directory
     Browse Realms
-  Readers Across Languages
+  Realm - Readers Across Languages
     Home
     Boards
     Catalogue

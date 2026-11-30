@@ -16,7 +16,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { PageStory, pageReady } from '../page';
 
 const meta = {
-  title: 'Realms/Readers Across Languages',
+  title: 'Realms/Realm - Readers Across Languages',
   id: 'realms-readers-across-languages',
   parameters: {
     layout: 'fullscreen',
