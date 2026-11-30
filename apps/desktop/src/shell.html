@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>REZICS Desktop</title>
+    <link rel="stylesheet" href="shell.css" />
+    <script src="shell.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <section id="recovery">
+        <h1>REZICS couldn’t load</h1>
+        <p>Check your connection and try again.</p>
+        <button type="button" id="retry">Try again</button>
+      </section>
+      <form id="subject-entry" hidden>
+        <h1>Open a Subject link</h1>
+        <label for="subject-url">REZICS Subject URL</label>
+        <input
+          type="text"
+          id="subject-url"
+          maxlength="16384"
+          required
+          autocomplete="off"
+          spellcheck="false"
+          aria-describedby="subject-error"
+        />
+        <p id="subject-error" role="alert" hidden>Enter a valid REZICS Subject URL.</p>
+        <button type="submit">Open Subject</button>
+        <button type="button" id="cancel">Cancel</button>
+      </form>
+    </main>
+  </body>
+</html>

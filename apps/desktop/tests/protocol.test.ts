@@ -1,0 +1,123 @@
+import { describe, expect, test } from 'bun:test';
+import { externalWebLink, isTrustedNavigation, parseSubjectLink, subjectLinkFromArguments } from '../src/protocol';
+
+const webOrigin = 'https://rezics.com';
+const authOrigin = 'https://auth.rezics.com';
+const app = 'rezics-desktop://open';
+const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
+const overview = `/subjects/${id}`;
+
+describe('Desktop Subject links', () => {
+  test('maps a custom or existing URL to the requested identity with and without locale', () => {
+    for (const origin of [webOrigin, app]) {
+      expect(parseSubjectLink(`${origin}${overview}`, webOrigin)).toEqual({ id, href: `${webOrigin}${overview}` });
+      expect(parseSubjectLink(`${origin}/zh-Hans${overview}/心/reviews`, webOrigin)).toEqual({
+        id,
+        locale: 'zh-Hans',
+        href: `${webOrigin}/zh-Hans${overview}/%E5%BF%83/reviews`,
+      });
+      expect(parseSubjectLink(`${origin}/ja${overview}/%E3%81%93%E3%81%93%E3%82%8D`, webOrigin)).toEqual({
+        id,
+        locale: 'ja',
+        href: `${webOrigin}/ja${overview}/%E3%81%93%E3%81%93%E3%82%8D`,
+      });
+    }
+  });
+
+  test('passes bounded Web selectors and fragments through the trusted route', () => {
+    const suffix = '?node=subject%2Dreleases&cursor=ZHVtbXk#part-2';
+    expect(parseSubjectLink(`${app}/en${overview}/kokoro/contents${suffix}`, webOrigin)?.href).toBe(
+      `${webOrigin}/en${overview}/kokoro/contents${suffix}`,
+    );
+    expect(parseSubjectLink(`${app}${overview}?x=${'a'.repeat(8_192)}`, webOrigin)).toBeUndefined();
+    expect(parseSubjectLink(`${app}${overview}?cursor=%ED%A0%80`, webOrigin)).toBeUndefined();
+    expect(parseSubjectLink(`${app}${overview}#bad%`, webOrigin)).toBeUndefined();
+    expect(parseSubjectLink(`${app}${overview}?x=%0a`, webOrigin)).toBeUndefined();
+  });
+
+  test.each([
+    `/en/../subjects/${id}`,
+    `/en/%2e%2e/subjects/${id}`,
+    `/subjects\\${id}`,
+    `${overview}/..`,
+    `${overview}/hello%2fworld`,
+    `${overview}/hello%252fworld`,
+    `${overview}/hello%5Cworld`,
+    `${overview}/%E2%82`,
+    `${overview}/%00`,
+    `${overview}/%20`,
+    `${overview}/hello/%2e%2e`,
+    `${overview}/hello/details/extra`,
+    `${overview}/hello//details`,
+    `/zz${overview}`,
+    '/subjects/not-a-uuid',
+    `/subjects/%30${id.slice(1)}`,
+    `/settings${overview}`,
+    `//${overview}`,
+  ])('rejects a malformed or out-of-scope Web path %s', (pathname) => {
+    expect(parseSubjectLink(`${webOrigin}${pathname}`, webOrigin)).toBeUndefined();
+    expect(parseSubjectLink(`${app}${pathname}`, webOrigin)).toBeUndefined();
+  });
+
+  test.each([
+    'https://rezics.com.evil.test',
+    'https://evıl.rezics.com',
+    'https://ⓡezics.com',
+    'https://%72ezics.com',
+    'https://rezics.com@evil.test',
+    'https://evil.test@rezics.com',
+    'https://@rezics.com',
+    'http://rezics.com',
+    'https://rezics.com:444',
+    'rezics-desktop://open.evil.test',
+    'rezics-desktop://open:80',
+    'rezics-desktop://evil@open',
+    'rezics-launcher://open',
+    'file://open',
+  ])('rejects another authority or scheme %s', (origin) => {
+    expect(parseSubjectLink(`${origin}${overview}`, webOrigin)).toBeUndefined();
+  });
+
+  test('honors an explicitly configured loopback origin with its exact port', () => {
+    const loopback = 'http://127.0.0.1:3000';
+    expect(parseSubjectLink(`${app}/en${overview}/kokoro`, loopback)?.href).toBe(`${loopback}/en${overview}/kokoro`);
+    expect(parseSubjectLink(`${loopback}${overview}`, loopback)?.id).toBe(id);
+    expect(parseSubjectLink(`http://127.1:3000${overview}`, loopback)).toBeUndefined();
+    expect(parseSubjectLink(`http://127.0.0.1:3001${overview}`, loopback)).toBeUndefined();
+    expect(parseSubjectLink(`${loopback}${overview}`, webOrigin)).toBeUndefined();
+  });
+
+  test('accepts one link from argv and rejects ambiguous launches', () => {
+    const custom = `${app}${overview}`;
+    const web = `${webOrigin}${overview}`;
+    expect(subjectLinkFromArguments(['rezics', '--test-launch', custom], webOrigin)?.href).toBe(web);
+    expect(subjectLinkFromArguments(['rezics', web], webOrigin)?.id).toBe(id);
+    expect(subjectLinkFromArguments(['rezics', custom, web], webOrigin)).toBeUndefined();
+    expect(
+      subjectLinkFromArguments(['rezics', custom, 'rezics-desktop://open/subjects/bad'], webOrigin),
+    ).toBeUndefined();
+    expect(subjectLinkFromArguments(['rezics', custom, custom], webOrigin)).toBeUndefined();
+    expect(subjectLinkFromArguments(['rezics'], webOrigin)).toBeUndefined();
+  });
+});
+
+test('only exact Web and issuer origins may navigate the product view', () => {
+  const origins = { webOrigin, authOrigin };
+  expect(isTrustedNavigation(`${webOrigin}${overview}`, origins)).toBe(true);
+  expect(isTrustedNavigation(`${webOrigin}/auth/callback?code=abc&state=def`, origins)).toBe(true);
+  expect(isTrustedNavigation(`${authOrigin}/authorize?state=abc`, origins)).toBe(true);
+  expect(isTrustedNavigation(`${authOrigin}/login`, origins)).toBe(true);
+  expect(isTrustedNavigation(`${authOrigin}.evil.test/authorize`, origins)).toBe(false);
+  expect(isTrustedNavigation(`https://evil.test@${new URL(authOrigin).host}/authorize`, origins)).toBe(false);
+  expect(isTrustedNavigation(`${app}${overview}`, origins)).toBe(false);
+});
+
+test('only complete HTTP(S) addresses qualify for explicit system-browser handoff', () => {
+  expect(externalWebLink('https://example.test/read?q=1')).toBe('https://example.test/read?q=1');
+  expect(externalWebLink('http://example.test')).toBe('http://example.test/');
+  expect(externalWebLink('https://user:pass@example.test/read')).toBeUndefined();
+  expect(externalWebLink('javascript:alert(1)')).toBeUndefined();
+  expect(externalWebLink('file:///tmp/test')).toBeUndefined();
+  expect(externalWebLink('//example.test/read')).toBeUndefined();
+  expect(externalWebLink('https:example.test')).toBeUndefined();
+});
