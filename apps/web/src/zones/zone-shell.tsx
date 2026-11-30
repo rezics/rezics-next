@@ -274,7 +274,12 @@ export function ZoneReadBoundary({
     initial.kind === 'page' ? initial.page.zone.revision : '0',
   );
   callbackRef.current = callback;
-  const requestKey = JSON.stringify([callback.key, request.credentialMode ?? null, request.cursor ?? null]);
+  const requestKey = JSON.stringify([
+    callback.key,
+    request.credentialMode ?? null,
+    request.cursor ?? null,
+    request.directoryCursor ?? null,
+  ]);
   const visitRef = useRef({ requestKey, initial, revision: 0 });
   if (visitRef.current.requestKey !== requestKey || visitRef.current.initial !== initial) {
     visitRef.current = {

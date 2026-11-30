@@ -178,14 +178,33 @@ export function PageStory({
   const entry = localizedEntry(path);
   const locale = getLocale();
   const source = useMemo(
-    () => ({ entry, locale, visitor, accountId, credentialMode, ratingsFixture, labelsFixture, homeFeedFixture, prepareFixture }),
+    () => ({
+      entry,
+      locale,
+      visitor,
+      accountId,
+      credentialMode,
+      ratingsFixture,
+      labelsFixture,
+      homeFeedFixture,
+      prepareFixture,
+    }),
     [entry, locale, visitor, accountId, credentialMode, ratingsFixture, labelsFixture, homeFeedFixture, prepareFixture],
   );
   const [visit, setVisit] = useState<{ source: typeof source; router: AnyRouter; queryClient: QueryClient }>();
   const [limitation, setLimitation] = useState<string>();
 
   useLayoutEffect(() => {
-    const { entry, visitor, accountId, credentialMode, ratingsFixture, labelsFixture, homeFeedFixture, prepareFixture } = source;
+    const {
+      entry,
+      visitor,
+      accountId,
+      credentialMode,
+      ratingsFixture,
+      labelsFixture,
+      homeFeedFixture,
+      prepareFixture,
+    } = source;
     setStoryRequestContext({ visitor, accountId, url: entry });
     selectRatingsFixture(ratingsFixture);
     selectHomeFeedStory(homeFeedFixture, deLocalizeUrl(new URL(entry, 'http://rezics.local')).pathname === '/');
@@ -499,30 +518,36 @@ function searchLabel(recording: typeof searchRecording | typeof searchTypedRecor
   return labels[getLocale()] ?? labels.ja ?? labels.en;
 }
 
-export async function searchReady(context: { canvasElement: HTMLElement }) {
+async function searchViewOf(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
-  const view = viewOf(context);
+  const panel = await waitFor(() => {
+    const region = context.canvasElement.querySelector<HTMLElement>('[data-search-overlay-results]');
+    expect(region).toBeInTheDocument();
+    return region!;
+  });
+  const view = within(panel);
+  await view.findByRole('heading', { level: 2, name: m.search_heading() });
+  return view;
+}
+
+export async function searchReady(context: { canvasElement: HTMLElement }) {
+  const view = await searchViewOf(context);
   const label = searchLabel(searchRecording);
-  await view.findByRole('heading', { level: 1, name: m.search_heading() });
   await expect(context.canvasElement.querySelectorAll('input[role="combobox"][name="q"]')).toHaveLength(1);
-  await expect(view.getByLabelText(m.search_sort_label())).toHaveValue('');
+  await expect(await view.findByLabelText(m.search_sort_label())).toHaveValue('');
   await listItemWithLink(view, label);
 }
 
 export async function searchTypedReady(context: { canvasElement: HTMLElement }) {
-  await pageReady(context);
-  const view = viewOf(context);
+  const view = await searchViewOf(context);
   const label = searchLabel(searchTypedRecording);
-  await view.findByRole('heading', { level: 1, name: m.search_heading() });
   await expect(context.canvasElement.querySelectorAll('input[role="combobox"][name="q"]')).toHaveLength(1);
   await listItemWithLink(view, label);
 }
 
 export async function searchRatingReady(context: { canvasElement: HTMLElement }) {
-  await pageReady(context);
-  const view = viewOf(context);
-  await view.findByRole('heading', { level: 1, name: m.search_heading() });
-  await expect(view.getByLabelText(m.search_sort_label())).toHaveValue('rating');
+  const view = await searchViewOf(context);
+  await expect(await view.findByLabelText(m.search_sort_label())).toHaveValue('rating');
   await view.findByText(m.search_global_score());
   await listItemWithLink(view, getLocale() === 'zh-Hans' ? '心' : 'Kokoro');
   await expect(view.getByText('8.6', { exact: true })).toBeVisible();
@@ -533,11 +558,9 @@ export async function searchRatingReady(context: { canvasElement: HTMLElement })
 }
 
 export async function searchEmptyReady(context: { canvasElement: HTMLElement }) {
-  await pageReady(context);
-  const view = viewOf(context);
-  await view.findByRole('heading', { level: 1, name: m.search_heading() });
+  const view = await searchViewOf(context);
   await expect(context.canvasElement.querySelectorAll('input[role="combobox"][name="q"]')).toHaveLength(1);
-  await expect(view.getByText(m.search_no_results())).toBeVisible();
+  await expect(await view.findByText(m.search_no_results())).toBeVisible();
 }
 
 /** Wait until the current viewer’s Library heading is admitted in the main region. */

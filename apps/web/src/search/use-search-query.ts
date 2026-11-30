@@ -2,26 +2,44 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReaderAddress, useWorkspaceAdmission } from '../session/reader';
+import { parseSearch } from '../router-search';
 import { searchApplication, searchQueryOptions } from './search-query-options';
 import { isBookCatalogueSearch } from './search-request';
 import {
   discoverySearchHref,
   realmCatalogueSearchLoaderDeps,
   searchLoaderDeps,
+  searchUrlIntake,
   type SearchLoaderDeps,
 } from './search-params';
+import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
+import { searchOverlayAt } from './search-overlay-address';
 
 const operations = [] as const;
 
-type SearchQueryRouteOwner = Readonly<{ pathname: string; cursorParam?: string; realmId?: string }>;
+type SearchQueryRouteOwner = Readonly<{ pathname: string; cursorParam?: string; realmId?: string; overlay?: boolean }>;
+type SearchLocation = Readonly<{ pathname: string; publicHref: string; search: Record<string, unknown> }>;
 
 function locationSearchDeps(search: Record<string, unknown>, routeOwner?: SearchQueryRouteOwner): SearchLoaderDeps {
   if (routeOwner?.realmId) return realmCatalogueSearchLoaderDeps(search, routeOwner.realmId);
   return searchLoaderDeps(routeOwner?.cursorParam ? { ...search, cursor: search[routeOwner.cursorParam] } : search);
 }
 
-function searchLocationHref(locale: string, search: Record<string, unknown>, routeOwner?: SearchQueryRouteOwner) {
-  return discoverySearchHref(locale, locationSearchDeps(search, routeOwner), routeOwner);
+function ownedSearchLocation(location: SearchLocation, routeOwner?: SearchQueryRouteOwner) {
+  const pathname = location.pathname.replace(/\/$/, '');
+  if (!routeOwner) return pathname.endsWith('/search') ? searchLoaderDeps(location.search) : undefined;
+  if (pathname !== routeOwner.pathname.replace(/\/$/, '')) return undefined;
+  if (!routeOwner.overlay) return locationSearchDeps(location.search, routeOwner);
+  const overlay = searchOverlayAt(location.publicHref);
+  if (!overlay || location.publicHref.length > SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT) return undefined;
+  const intake = searchUrlIntake(parseSearch(overlay.search), overlay.search, location.publicHref);
+  return intake.kind === 'ready' ? intake.request : undefined;
+}
+
+function observerKey(locale: string, params: SearchLoaderDeps, reader?: string, routeOwner?: SearchQueryRouteOwner) {
+  const requestKey = searchApplication.queryKey(locale, params, reader);
+  // The header can execute the same predicate as the catalogue behind it. Each observer retires its own request.
+  return routeOwner?.overlay ? ([...requestKey, 'header', routeOwner.pathname] as const) : requestKey;
 }
 
 /** A returned address is a fresh read. The query cache never supplies a previous window's render. */
@@ -36,11 +54,15 @@ export function useSearchQuery(
   const router = useRouter({ warn: false });
   const admission = useWorkspaceAdmission(operations);
   const address = useReaderAddress(null, undefined, locale);
-  const queryKey = searchApplication.queryKey(locale, params, reader);
-  const options = searchQueryOptions(locale, params, reader);
-  // The route loader has already re-read this address. An immediately stale observer would
-  // dispatch a second request when it changes keys after that loader has completed.
-  const query = useQuery({ ...options, staleTime: Infinity, refetchOnMount: false, enabled });
+  const queryKey = observerKey(locale, params, reader, routeOwner);
+  const options = searchQueryOptions(locale, params, reader, queryKey);
+  // Open the header with a fresh read, including when Back restores its earlier address.
+  const query = useQuery({
+    ...options,
+    staleTime: routeOwner?.overlay ? 0 : Infinity,
+    refetchOnMount: routeOwner?.overlay ? 'always' : false,
+    enabled,
+  });
   const owner = JSON.stringify([
     locale,
     reader,
@@ -49,13 +71,13 @@ export function useSearchQuery(
     admission.value.observation?.id,
   ]);
   const actual = router?.state.location;
+  const actualQuery = actual && ownedSearchLocation(actual, routeOwner);
   const matches =
     !actual ||
-    (routeOwner
-      ? actual.pathname.replace(/\/$/, '') === routeOwner.pathname.replace(/\/$/, '') &&
-        searchLocationHref(locale, actual.search, routeOwner) === discoverySearchHref(locale, params, routeOwner)
-      : actual.pathname.replace(/\/$/, '').endsWith('/search') &&
-        discoverySearchHref(locale, searchLoaderDeps(actual.search)) === discoverySearchHref(locale, params));
+    Boolean(
+      actualQuery &&
+      discoverySearchHref(locale, actualQuery, routeOwner) === discoverySearchHref(locale, params, routeOwner),
+    );
   const key = JSON.stringify(queryKey);
   const readCount = () => client.getQueryState(queryKey)?.dataUpdateCount ?? 0;
   const lifetime = useRef({ owner, key, minimum: 0, refresh: false });
@@ -73,23 +95,21 @@ export function useSearchQuery(
   useEffect(() => {
     if (!router) return;
     return router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-      const pathname = toLocation.pathname.replace(/\/$/, '');
-      const ownerMatches = routeOwner && pathname === routeOwner.pathname.replace(/\/$/, '');
-      const next = ownerMatches
-        ? locationSearchDeps(toLocation.search, routeOwner)
-        : !routeOwner && pathname.endsWith('/search')
-          ? searchLoaderDeps(toLocation.search)
-          : undefined;
-      const target =
-        next && !next.invalidInput ? JSON.stringify(searchApplication.queryKey(locale, next, reader)) : null;
-      // The previous match can still be mounted while its successor loads. Retire even a loader read
-      // that has not gained a component observer; a late native reply cannot enroll that abandoned window.
-      void client.cancelQueries({
-        queryKey: ['search', 'discovery-v1'],
-        predicate: (candidate) => JSON.stringify(candidate.queryKey) !== target,
-      });
+      const next = ownedSearchLocation(toLocation, routeOwner);
+      const target = next && !next.invalidInput ? JSON.stringify(observerKey(locale, next, reader, routeOwner)) : null;
+      if (target !== key) void client.cancelQueries({ queryKey, exact: true });
     });
-  }, [router, client, locale, reader, routeOwner?.pathname, routeOwner?.cursorParam, routeOwner?.realmId]);
+  }, [
+    router,
+    client,
+    locale,
+    reader,
+    routeOwner?.pathname,
+    routeOwner?.cursorParam,
+    routeOwner?.realmId,
+    routeOwner?.overlay,
+    key,
+  ]);
   useEffect(() => {
     const restored = (event: PageTransitionEvent) => {
       if (enabled && event.persisted) void query.refetch({ cancelRefetch: true });

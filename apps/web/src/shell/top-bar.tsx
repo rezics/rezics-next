@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useLocation } from '@tanstack/react-router';
 import { Bell, LogIn, Plus } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -10,6 +11,7 @@ import { LanguageControl, ThemeControl } from './appearance-controls';
 import { ShellCreationMenu, shellSignInHref, useShellCreationActions } from './phone-navigation';
 import { navigationPathMatches, type NavigationSession } from './navigation';
 import { ShellSearch } from '../search/header-search/shell-search';
+import { searchOverlayAt } from '../search/search-overlay-address';
 import { useShellZoneHeader, ZoneHeaderArtwork, ZoneHeaderTitle } from './zone-header';
 
 /** The full platform bar gives way to a compact Zone toolbar after its masthead passes. */
@@ -22,7 +24,9 @@ export function TopBar({
 }: Record<'skipNavigation' | 'navigation' | 'logo' | 'search' | 'actions', ReactNode>) {
   const zoneHeader = useShellZoneHeader();
   const zone = zoneHeader?.origin;
-  const state = zoneHeader?.state ?? 'normal';
+  const searchOpen = useLocation({ select: (location) => !!searchOverlayAt(location.publicHref) });
+  const scrollState = zoneHeader?.state ?? 'normal';
+  const state = searchOpen && scrollState === 'hidden' ? 'normal' : scrollState;
   const compactZone = state === 'replaced' ? zone : null;
   const hidden = state === 'hidden';
   return (

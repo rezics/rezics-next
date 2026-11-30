@@ -1,9 +1,10 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { admitPageRead } from '../../features/pages/page-read-failure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ClosedErrorPage } from '../../shell/closed';
 import { ZoneDirectoryFirstPage, ZoneDirectoryPage } from '../../zones/directory/page';
+import { validDirectoryCursor } from '../../zones/directory/role';
 import { loadZoneDirectory } from '../../zones/directory/server';
 import { zonePageSearch } from '../../zones/visit';
 
@@ -16,7 +17,19 @@ export const Route = createFileRoute('/zones/')({
   shouldReload: true,
   loader: {
     staleReloadMode: 'blocking',
-    handler: async ({ deps }) => admitPageRead(await loadZoneDirectory({ data: deps.cursor })),
+    handler: async ({ deps: { cursor }, location }) => {
+      const outcome = admitPageRead(await loadZoneDirectory({ data: cursor }));
+      if (outcome.kind === 'zone')
+        throw redirect({
+          to: '/zones/$id',
+          params: { id: outcome.id },
+          search: validDirectoryCursor(cursor) ? { directoryCursor: cursor } : {},
+          hash: location.hash,
+          headers: { 'cache-control': 'private, no-store' },
+          replace: true,
+        });
+      return outcome;
+    },
   },
   head: ({ loaderData }) => ({
     meta: [{ title: m.zone_directory_heading({}, { locale: loaderData?.locale ?? getLocale() }) }],

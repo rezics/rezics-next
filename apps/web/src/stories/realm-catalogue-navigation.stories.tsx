@@ -5,6 +5,8 @@ import { PageStory, pageReady } from './page';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { searchLoaderDeps, searchParams } from '../search/search-params';
+import { readSearchOverlay } from '../search/search-overlay-address';
+import { parseSearch } from '../router-search';
 import { interfaceRealmId, type interfaceRealmHome } from '../kernel/fake/realm-home-interface';
 
 const meta = {
@@ -50,8 +52,10 @@ async function inspectEntry({ canvasElement }: { canvasElement: HTMLElement }) {
   const browse = await view.findByRole('link', { name: m.realm_catalogue_browse() });
   const ratings = view.getByRole('link', { name: m.realm_catalogue_ratings_entry() });
   const url = new URL(browse.getAttribute('href')!, canvasElement.ownerDocument.location.origin);
-  const deps = searchLoaderDeps(parse(searchParams, Object.fromEntries(url.searchParams)));
-  await expect(url.pathname).toBe(`/${getLocale()}/search`);
+  const overlay = readSearchOverlay(url.hash);
+  await expect(overlay).toBeDefined();
+  const deps = searchLoaderDeps(parseSearch(overlay!.search));
+  await expect(url.pathname).toBe(`/${getLocale()}/spaces/readers-realm`);
   await expect(deps.resourceScope?.kind).toBe('realm');
   await expect(deps.ratingPopulation).toBeUndefined();
   await expect(deps.cursor).toBeUndefined();

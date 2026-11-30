@@ -13,6 +13,8 @@ function routeOf(value: string | undefined): string {
 
 export const Route = createFileRoute('/zones/$id_/$')({
   staticData: { sessionReread: true },
+  // The wildcard can match an empty suffix. Give that address to the Zone home route.
+  params: { parse: (params) => (params._splat ? params : false) },
   validateSearch: (search: Record<string, unknown>) => zonePageSearch(search),
   loader: ({ params, context, location }) => {
     const route = routeOf(params._splat);

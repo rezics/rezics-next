@@ -1,0 +1,181 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { env } from 'cloudflare:workers';
+import { pickZoneName } from '@rezics/composition';
+import { storyKernelOrigin } from '../../.storybook/kernel-origin';
+import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../kernel/fake/directory-zone-identity';
+import { interfaceRealmHome } from '../kernel/fake/realm-home-interface';
+import { prepareZoneDirectoryStory } from '../kernel/fake/zone-directory';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { zoneImageSrc, type ZonePageResponse, type ZonePublic } from '../zones/appearance';
+import { PageStory } from './page';
+import { prepareDirectoryZoneBindings } from './zones/directory-bindings';
+
+const catalogue: ZonePublic = {
+  id: '0193ca00-0000-7000-8000-000000000010',
+  revision: '2',
+  labels: { en: 'Games and Worlds', 'zh-Hant': '遊戲與世界' },
+  primaryLanguage: 'en',
+  visibility: 'public',
+  appearance: {},
+  navigation: [{ route: '' }],
+  avatar: { id: '0193c100-0005-7000-8000-000000000009', format: 'webp', width: 320, height: 320 },
+};
+const zones = directoryZoneFixtureIdentity('zones');
+const realms = directoryZoneFixtureIdentity('realms');
+const featured = [zones, catalogue, realms];
+const { realm } = interfaceRealmHome(false);
+
+function prepareSidebarFixture() {
+  const releaseDirectoryBindings = prepareDirectoryZoneBindings();
+  const releaseZoneListing = prepareZoneDirectoryStory();
+  const worker = env as { GUEST_SIDEBAR_ZONE_IDS?: string };
+  const previousIds = worker.GUEST_SIDEBAR_ZONE_IDS;
+  worker.GUEST_SIDEBAR_ZONE_IDS = featured.map(({ id }) => id).join(',');
+  const previous = globalThis.fetch;
+  const fixture = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.origin === storyKernelOrigin) {
+      const request = new Request(input, init);
+      if (request.method === 'GET' && url.pathname === `/v1/zones/${catalogue.id}`) {
+        if (request.headers.has('authorization')) return Response.json({}, { status: 403 });
+        return Response.json({ zone: catalogue });
+      }
+      if (request.method === 'POST' && url.pathname === `/v1/zones/${catalogue.id}:readPage`) {
+        const input = (await request.json()) as { target?: { route?: string } };
+        if (input.target?.route !== '') return Response.json({ code: 'not_found' }, { status: 404 });
+        const page: ZonePageResponse = {
+          zone: catalogue,
+          profile: 'catalogue-sidebar-fixture',
+          template: { scope: 'route', key: '' },
+          document: {
+            root: { props: {} },
+            content: [
+              {
+                type: 'Heading',
+                props: { id: 'title', text: pickZoneName(catalogue, getLocale()).text },
+              },
+            ],
+          },
+          reads: {},
+        };
+        return Response.json(page);
+      }
+      if (request.method === 'GET' && url.pathname === '/v1/follows') {
+        if (!request.headers.has('authorization')) return Response.json({}, { status: 401 });
+        return Response.json({
+          next: null,
+          follows:
+            url.searchParams.get('targetType') === 'zone'
+              ? [
+                  {
+                    targetId: realms.id,
+                    targetType: 'zone',
+                    state: 'following',
+                    reason: 'explicit',
+                    target: { id: realms.id, type: 'zone', label: pickZoneName(realms, getLocale()).text },
+                    destination: { kind: 'zone', zoneId: realms.id },
+                  },
+                ]
+              : [],
+        });
+      }
+      if (request.method === 'GET' && url.pathname === '/v1/realms/discovery') {
+        if (request.headers.has('authorization')) return Response.json({ code: 'invalid_request' }, { status: 400 });
+        return Response.json({
+          realms: [
+            {
+              realmId: realm.realmId,
+              spaceId: realm.spaceId,
+              name: realm.title,
+              description: realm.summary,
+              avatar: null,
+            },
+          ],
+          next: null,
+        });
+      }
+    }
+    return previous(input, init);
+  }) as typeof fetch;
+  globalThis.fetch = fixture;
+  return () => {
+    if (previousIds === undefined) delete worker.GUEST_SIDEBAR_ZONE_IDS;
+    else worker.GUEST_SIDEBAR_ZONE_IDS = previousIds;
+    if (globalThis.fetch === fixture) globalThis.fetch = previous;
+    releaseZoneListing();
+    releaseDirectoryBindings();
+  };
+}
+
+const meta = {
+  title: 'Zones/Sidebar',
+  id: 'zones-sidebar',
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+async function openSidebar(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await within(await canvas.findByRole('main')).findByRole('heading', {
+    level: 1,
+    name: pickZoneName(zones, getLocale()).text,
+  });
+  const view = canvasElement.ownerDocument.defaultView;
+  if (view?.matchMedia('(max-width: 767px)').matches) {
+    await userEvent.click(await canvas.findByRole('button', { name: m.shell_open_navigation() }));
+  } else {
+    const expand = canvas.queryByRole('button', { name: m.shell_expand_navigation() });
+    if (expand) await userEvent.click(expand);
+  }
+  return within(canvasElement.ownerDocument.body).findByRole('navigation', {
+    name: m.shell_navigation(),
+    exact: true,
+  });
+}
+
+const zonePath = `/zones/${directoryZoneFixtureIds.zones}`;
+
+export const GuestSelection: Story = {
+  name: 'Guest Zone selection',
+  render: () => <PageStory visitor="Signed Out" path={zonePath} prepareFixture={prepareSidebarFixture} />,
+  play: async ({ canvasElement }) => {
+    const locale = getLocale();
+    const sidebar = await openSidebar(canvasElement);
+    await waitFor(() => {
+      const links = sidebar.querySelectorAll<HTMLAnchorElement>('[data-shell-navigation-group="zones"] a');
+      expect([...links].map((link) => link.getAttribute('href'))).toEqual(
+        featured.map(({ id }) => `/${locale}/zones/${id}`),
+      );
+    });
+    for (const zone of featured) {
+      const label = pickZoneName(zone, locale);
+      const link = within(sidebar).getByRole('link', { name: label.text, exact: true });
+      await expect(link.querySelector('[data-slot="avatar"]')).toBeInTheDocument();
+      await expect(link.querySelector('[lang]')).toHaveAttribute('lang', label.lang);
+      if (zone.avatar) {
+        const avatar = zoneImageSrc(zone.avatar);
+        await waitFor(() => expect(link.querySelector('img')).toHaveAttribute('src', avatar));
+      }
+    }
+    expect(sidebar.querySelector('[data-shell-navigation-group="realms"]')).toBeNull();
+    expect(sidebar.querySelector('a[href$="/library/following"]')).toBeNull();
+  },
+};
+
+export const FollowedDirectory: Story = {
+  name: 'Followed directory Zone',
+  render: () => <PageStory visitor="Signed In" path={zonePath} prepareFixture={prepareSidebarFixture} />,
+  play: async ({ canvasElement }) => {
+    const locale = getLocale();
+    const sidebar = await openSidebar(canvasElement);
+    const match = await within(sidebar).findByRole('link', { name: pickZoneName(realms, locale).text, exact: true });
+    await expect(match).toHaveAttribute('href', `/${locale}/zones/${realms.id}`);
+    const links = sidebar.querySelectorAll('[data-shell-navigation-group="zones"] a');
+    await expect([...links]).toEqual([match]);
+    expect(sidebar.querySelector('[data-shell-navigation-group="realms"]')).toBeNull();
+    await expect(within(sidebar).getByRole('link', { name: m.shell_manage_following() })).toBeVisible();
+  },
+};

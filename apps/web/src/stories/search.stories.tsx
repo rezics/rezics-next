@@ -2,30 +2,43 @@ import { expectSelectValue } from './select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
+import { searchOverlayAt, searchOverlayHref } from '../search/search-overlay-address';
 import { PageStory, pagePaths, pageReady } from './page';
 
 const meta = {
-  title: 'Discovery/Search/Search Page',
+  title: 'Discovery/Search/Header Results',
   id: 'pages-discovery-search',
-  excludeStories: ['mixedResultKindNavigation'],
+  excludeStories: ['mixedResultKindNavigation', 'searchStoryPath', 'searchStoryResults'],
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export function searchStoryPath(address: string) {
+  return searchOverlayHref('/', new URL(address, 'https://rezics.invalid').search);
+}
+
+export function searchStoryResults(canvasElement: HTMLElement) {
+  return waitFor(() => {
+    const results = canvasElement.querySelector<HTMLElement>('[data-search-overlay-results]');
+    expect(results).toBeInTheDocument();
+    return results!;
+  });
+}
+
 export const ResultFilters: Story = {
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['search-facet-active']} />,
+  render: () => <PageStory visitor="Signed Out" path={searchStoryPath(pagePaths['search-facet-active'])} />,
   play: async (context) => {
     await pageReady(context);
-    const main = within(context.canvasElement).getByRole('main');
-    const canvas = within(main);
-    const trigger = await canvas.findByRole('button', { name: new RegExp(`^${m.search_filters()} \\(`) });
+    const canvas = within(await searchStoryResults(context.canvasElement));
+    const header = within(context.canvasElement.querySelector<HTMLElement>('[data-shell-header]')!);
+    const trigger = await header.findByRole('button', { name: new RegExp(`^${m.search_filters()} \\(`) });
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
-    const heading = canvas.getByRole('heading', { level: 1, name: m.search_heading() });
-    const results = canvas.getByText(m.search_results(), { exact: true });
+    const heading = await canvas.findByRole('heading', { level: 2, name: m.search_heading() });
+    const results = await canvas.findByText(m.search_results(), { exact: true });
     await expect(Math.abs(results.getBoundingClientRect().left - heading.getBoundingClientRect().left)).toBeLessThan(8);
     await userEvent.click(trigger);
-    const body = within(context.canvasElement.ownerDocument.body);
+    const body = canvas;
     const type = await body.findByRole('combobox', { name: m.search_subject_type() });
     await expectSelectValue(type, 'schema:Book');
     await expect(body.getByText(m.search_all_kinds(), { exact: true })).toBeVisible();
@@ -41,14 +54,15 @@ export const ResultFilters: Story = {
 
 // Extend the existing canonical mixed-results story without changing its catalogue identity.
 export async function mixedResultKindNavigation(context: { canvasElement: HTMLElement }) {
-  const main = within(context.canvasElement).getByRole('main');
-  const results = within(main);
+  const results = within(await searchStoryResults(context.canvasElement));
   const navigation = await results.findByRole('navigation', { name: m.search_result_kinds() });
   const links = within(navigation);
   const all = links.getByRole('link', { name: m.search_kind_navigation_all() });
   const account = links
     .getAllByRole('link')
-    .find((link) => new URL(link.getAttribute('href')!, window.location.href).searchParams.get('kinds') === 'account')!;
+    .find(
+      (link) => new URLSearchParams(searchOverlayAt(link.getAttribute('href')!)?.search).get('kinds') === 'account',
+    )!;
   await expect(all).toHaveAttribute('aria-current', 'page');
   await userEvent.click(account);
   await waitFor(() =>

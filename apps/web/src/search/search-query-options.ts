@@ -47,7 +47,18 @@ function readSearch({
   return readSearchWithLocale({ data: { ...data, locale }, ...(signal ? { signal } : {}) });
 }
 
-export function searchQueryOptions(locale: string, params: SearchLoaderDeps, reader?: string) {
+type SearchQueryKey = ReturnType<typeof searchApplication.queryKey>;
+
+export function searchQueryOptions(
+  locale: string,
+  params: SearchLoaderDeps,
+  reader?: string,
+  queryKey: SearchQueryKey | readonly [...SearchQueryKey, 'header', string] = searchApplication.queryKey(
+    locale,
+    params,
+    reader,
+  ),
+) {
   const scoped = searchRequiresCurrentReader(params);
   return queryOptions({
     ...(scoped ? personalRead : publicRead),
@@ -57,7 +68,7 @@ export function searchQueryOptions(locale: string, params: SearchLoaderDeps, rea
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
-    queryKey: searchApplication.queryKey(locale, params, reader),
+    queryKey,
     queryFn: async ({ signal: querySignal, client }) => {
       const retired = new AbortController();
       const admission =

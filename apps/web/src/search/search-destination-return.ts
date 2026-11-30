@@ -1,4 +1,5 @@
 /** Remember the executed Search page when a result opens, and restore it on return. */
+import { searchOverlayAt } from './search-overlay-address';
 
 export type SearchDestinationOwner = Readonly<{
   href: string;
@@ -62,7 +63,13 @@ export function restoreSearchDestination(current: SearchDestinationOwner): Searc
     retireSearchDestination();
     return null;
   }
-  if (retained.href !== current.href && current.href.split('#')[0] !== retained.href.split('#')[0]) return null;
+  if (
+    retained.href !== current.href &&
+    (searchOverlayAt(retained.href) ||
+      searchOverlayAt(current.href) ||
+      current.href.split('#')[0] !== retained.href.split('#')[0])
+  )
+    return null;
   return retained;
 }
 

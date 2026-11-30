@@ -133,11 +133,7 @@ export function removeSearchInput<Search extends object>(search: Search, key: st
 }
 
 /** Native opaque tokens are only encoded for transport, never decoded, trimmed or regenerated. */
-export function discoverySearchHref(
-  locale: string,
-  state: SearchLoaderDeps,
-  target: Readonly<{ pathname?: string; cursorParam?: string }> = {},
-): string {
+export function discoverySearchParams(state: SearchLoaderDeps, cursorParam = 'cursor'): URLSearchParams {
   const params = new URLSearchParams(
     searchFormFields({
       q: state.query,
@@ -157,12 +153,15 @@ export function discoverySearchHref(
     }),
   );
   if (state.query) params.set('q', state.query);
-  if (state.cursor) params.set(target.cursorParam ?? 'cursor', state.cursor);
-  return `${target.pathname ?? `/${encodeURIComponent(locale)}/search`}${params.size ? `?${params}` : ''}`;
+  if (state.cursor) params.set(cursorParam, state.cursor);
+  return params;
 }
 
-/** Built-in catalogue links browse exact released Types on the public Discovery route. */
-export function discoveryCataloguePath(types: string[]): `/search?${string}` {
-  const condition = { type: { in: types } } satisfies FilterDocument;
-  return `/search?${new URLSearchParams({ condition: JSON.stringify(condition) })}`;
+export function discoverySearchHref(
+  locale: string,
+  state: SearchLoaderDeps,
+  target: Readonly<{ pathname?: string; cursorParam?: string }> = {},
+): string {
+  const params = discoverySearchParams(state, target.cursorParam);
+  return `${target.pathname ?? `/${encodeURIComponent(locale)}/search`}${params.size ? `?${params}` : ''}`;
 }

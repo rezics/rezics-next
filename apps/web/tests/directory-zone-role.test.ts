@@ -1,0 +1,55 @@
+import { expect, test } from 'bun:test';
+import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../src/kernel/fake/directory-zone-identity';
+import { type ReceivedZonePage } from '../src/zones/receive';
+import { admittedDirectoryZoneRole, directoryZoneSearch } from '../src/zones/directory/role';
+
+const env = {
+  ZONES_DIRECTORY_ZONE_ID: directoryZoneFixtureIds.zones,
+  REALMS_DIRECTORY_ZONE_ID: directoryZoneFixtureIds.realms,
+};
+const home = { route: '' };
+
+function ready(role: 'zones' | 'realms'): ReceivedZonePage {
+  return {
+    zone: directoryZoneFixtureIdentity(role),
+    profile: 'test',
+    template: { scope: 'route', key: '' },
+    document: { root: { props: {} }, content: [] },
+    reads: {},
+  };
+}
+
+test('a real directory mounts only from its configured exact public home read', () => {
+  for (const role of ['zones', 'realms'] as const) {
+    const page = ready(role);
+    const input = { id: page.zone.id, target: home };
+    expect(admittedDirectoryZoneRole(env, input, page)).toBe(role);
+    expect(admittedDirectoryZoneRole({}, input, page)).toBeUndefined();
+    expect(admittedDirectoryZoneRole(env, { ...input, target: { route: 'directory' } }, page)).toBeUndefined();
+    expect(admittedDirectoryZoneRole(env, { ...input, target: { subject: input.id } }, page)).toBeUndefined();
+    expect(
+      admittedDirectoryZoneRole(env, input, { ...page, template: { scope: 'route', key: 'directory' } }),
+    ).toBeUndefined();
+    expect(admittedDirectoryZoneRole(env, input, { ...page, zone: { ...page.zone, navigation: [] } })).toBeUndefined();
+    for (const visibility of ['private', 'unlisted'] as const)
+      expect(admittedDirectoryZoneRole(env, input, { ...page, zone: { ...page.zone, visibility } })).toBeUndefined();
+  }
+  const page = ready('zones');
+  const input = { id: page.zone.id, target: home };
+  expect(admittedDirectoryZoneRole(env, input, ready('realms'))).toBeUndefined();
+  const upper = page.zone.id.toUpperCase();
+  expect(admittedDirectoryZoneRole({ ...env, ZONES_DIRECTORY_ZONE_ID: upper }, input, page)).toBe('zones');
+  expect(admittedDirectoryZoneRole({ ...env, REALMS_DIRECTORY_ZONE_ID: upper }, input, page)).toBeUndefined();
+  expect(admittedDirectoryZoneRole({ ZONES_DIRECTORY_ZONE_ID: page.zone.id + '\n' }, input, page)).toBeUndefined();
+});
+
+test('Zone composition continuation is separate from bounded directory continuation and sort', () => {
+  expect(directoryZoneSearch({ cursor: 'zone-revision', directoryCursor: 'native-next', sort: 'popular' })).toEqual({
+    cursor: 'zone-revision',
+    directoryCursor: 'native-next',
+    sort: 'popular',
+  });
+  expect(directoryZoneSearch({ directoryCursor: 'x'.repeat(4096) })).toEqual({ directoryCursor: 'x'.repeat(4096) });
+  for (const invalid of ['x'.repeat(4097), '/outside', ['two', 'cursors']])
+    expect(directoryZoneSearch({ directoryCursor: invalid, sort: 'not-a-sort' })).toEqual({});
+});

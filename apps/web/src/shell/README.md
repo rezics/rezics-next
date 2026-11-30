@@ -5,30 +5,28 @@ Every route uses `AppShell` from the root route. The root mounts Library's insta
 ## Global sidebar
 
 Decision: desktop, script-free fallback and phone drawer share the `global-sidebar` placement policy.
-Home, Book Library, Film & TV, Games and Search are available to every visitor. Book Library uses `/books`.
-Film & TV and Games open the public Discovery route scoped to their released Types. The selected catalogue's
-query marks its entry current. Personal Library appears when signed in and retains an unavailable state while its native operation is
-closed. Inbox stays in the top bar and phone tabs. Creation menus and contextual navigation keep their existing
+Home is available to every visitor. Personal Library appears when signed in and retains an unavailable state while
+its native operation is closed. The top bar owns the search composer. Inbox stays in the top bar and phone tabs.
+Creation menus and contextual navigation keep their existing
 placement and admission rules. Account tools on Settings receives the remaining registered navigation leaves;
 one link in the existing account menu opens that section. Collections, Orders, Drafts, Studio, management and
 import/editor destinations remain reachable there with their existing operation admission and native route checks.
-No native authorization changes or CSS-based admission are involved. TODO: receive future user-customized sidebar
-placement through the policy seam when its native preference contract exists; there is no new preference state.
 
-Zones and Realms are independent disclosure groups in the desktop rail and phone drawer. Each group contains
-its directory, any registered shortcuts for that resource kind and the current viewer's matching follows.
-Ordinary followed Spaces appear in Following, with one Manage following link for all subscriptions. The Search
-directory link is a text destination. The top bar owns the search composer.
+Set `GUEST_SIDEBAR_ZONE_IDS` to an ordered, comma-separated list of saved Zone UUIDs. After session observation
+confirms a signed-out visitor, the shell requests metadata for up to 12 distinct IDs in parallel with a three-second
+deadline and anonymous credentials. Matching, current public Zones appear in the configured order. Their localized
+names and avatars come from the native response and their links open the ordinary Zone homes. The Zones and Realms
+directory sites are themselves Zones and use the same selection rules. An unset list leaves the guest group empty.
 
-Two parallel indexed Follow reads each request one 12-row FULL page, for `targetType=zone` and
-`targetType=space`. The shared follow response supplies the current label, language and canonical Zone, Realm
-or Space destination. The shell renders admitted destinations of the corresponding target type and can show an
-available page while the other read is unavailable. Signed-out visitors can reach both directories without a Follow
-read. Desktop and phone share disclosure state. Closing a group hides its links from focus. Collapsing the desktop
+For signed-in readers, two parallel indexed Follow reads each request one 12-row FULL page, for
+`targetType=zone` and `targetType=space`. The shell displays current admitted Zone and Realm destinations and
+omits groups with no links. Confirmed Follow changes refresh the acting reader's shell queries. A Manage following
+link opens the existing authority for all follow types, including ordinary Spaces. Desktop and phone share
+disclosure state. Closing a group hides its links from focus. Collapsing the desktop
 sidebar hides the whole navigation panel and releases its width apart from a 32px reopening gutter. If focus was
 inside the panel it returns to the toggle at the left edge.
 
-Navigation reads are private and bound to the current account, locale and operation admission. Unread counts use the inbox's existing current-viewer query and blue badges. AppShell binds Inbox's shell port so the badge observes that same session query, and Settings' shell port so display, heading, subject addresses and exposure use the installed shell and kernel implementations.
+Follow navigation reads are private and bound to the current account, locale and operation admission. Unread counts use the inbox's existing current-viewer query and blue badges. AppShell binds Inbox's shell port so the badge observes that same session query, and Settings' shell port so display, heading, subject addresses and exposure use the installed shell and kernel implementations.
 
 Decision: followed-community navigation consumes `session/reader` directly, preserving the current viewer, locale,
 operation and response guards. The root shell surrounds the Library route boundary; its default rail must render
@@ -59,8 +57,7 @@ owners do not copy its layout, menus, settings or Appearance controls. Phone Cre
 `NavigationContext`, `NavigationOperation`, `NavigationSession`, `ResolvedNavigationEntry`, `createNavigation`,
 `resolveNavigation` and `navigationPathname`. Contributions have a stable owner-namespaced `id`, `kind`, `group`,
 finite `order`, plain-text `label`, unprefixed local `href`, optional icon, `match`, `signedIn` and existing
-`operation`. Main links use `primary` or `personal`, resource disclosures use `zones` and `realms`, and creation
-entries use `create`. Within a group,
+`operation`. Main links use `primary` or `personal`, and creation entries use `create`. Within a group,
 order then id determines placement. Label/href functions receive only `{locale, pathname}` with the current locale
 prefix removed. Returning a null href omits an unsupported context. Matching is exact by default; `prefix` includes
 descendants at a path-segment boundary. Query/fragment links retain their suffix and use the path for current state.
@@ -70,8 +67,8 @@ must be pure, route-static functions, never close over account data, credentials
 [`shell/navigation-view.tsx`](navigation-view.tsx) exports `defaultNavigation`,
 `NavigationProvider({contributions?, children})`, `NavigationEntries({context, session, kind?, children})` (a render
 function receiving `ResolvedNavigationEntry`) and `NavigationLinks({context, session, kind?, label, className?})`.
-The default ids remain `shell.home`, `shell.search`, `shell.library`, `shell.orders`; Library and Orders keep their
-existing signed-in operation gates and descendant matching. Public leaves render SSR anchors without JavaScript.
+The default IDs include `shell.home`, `shell.library`, and `shell.orders`. Library and Orders retain their
+signed-in operation gates and descendant matching. Public static leaves render SSR anchors without JavaScript.
 Signed-in entries wait for hydration and session preparation; operations use existing Exposure and its bounded,
 private no-store viewer read. An offered entry grants no read or command permission. There is no user registry,
 account-menu fetch, new permission engine or private data in static configuration.

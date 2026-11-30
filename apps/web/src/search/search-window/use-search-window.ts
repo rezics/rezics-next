@@ -13,6 +13,7 @@ import {
   type SearchWindowHistory,
 } from './history';
 import { searchWindowFocus } from './focus';
+import { searchOverlayAt } from '../search-overlay-address';
 import {
   rememberSearchDestination,
   restoreSearchDestination,
@@ -187,7 +188,10 @@ export function useSearchWindow({
       const target = pending.current;
       const expected = target ? href(target.to ?? undefined) : undefined;
       // Every unactivated navigation, including opening a result, retires focus immediately.
-      if (!expected || locationHref.split('#')[0] !== expected) {
+      const sameVisit =
+        expected &&
+        (searchOverlayAt(expected) ? locationHref === expected : locationHref.split('#')[0] === expected.split('#')[0]);
+      if (!sameVisit) {
         rememberSearchDestination({
           href: href(cursor ?? undefined),
           locale,
@@ -223,22 +227,27 @@ export function useSearchWindow({
     current.attemptedFrom = from;
     setBusy(true);
     const targetHref = href(target);
-    void router.navigate({ href: targetHref }).then(
-      () => {
-        // Successful results settle in the layout effect. Route errors may resolve without that render.
-        if (pending.current !== transition) return;
-        if (readerCurrent() && !router.state.matches.some((match) => match.status === 'error')) return;
-        pending.current = undefined;
-        setBusy(false);
-        focus.current?.retire();
-      },
-      () => {
-        if (pending.current !== transition) return;
-        pending.current = undefined;
-        setBusy(false);
-        focus.current?.retire();
-      },
-    );
+    void router
+      .navigate({
+        href: targetHref,
+        ...(searchOverlayAt(targetHref) ? { resetScroll: false, hashScrollIntoView: false } : {}),
+      })
+      .then(
+        () => {
+          // Successful results settle in the layout effect. Route errors may resolve without that render.
+          if (pending.current !== transition) return;
+          if (readerCurrent() && !router.state.matches.some((match) => match.status === 'error')) return;
+          pending.current = undefined;
+          setBusy(false);
+          focus.current?.retire();
+        },
+        () => {
+          if (pending.current !== transition) return;
+          pending.current = undefined;
+          setBusy(false);
+          focus.current?.retire();
+        },
+      );
   }
   return {
     firstHref,

@@ -91,7 +91,12 @@ function issueId(issue: SearchInputIssue, index: number): string {
   return `${issue.key}:${issue.occurrence ?? 'whole'}:${issue.reason}:${index}`;
 }
 
-export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudgetProps) {
+export function SearchInputRecovery(
+  props: (LegacyProps | IntakeProps | OverBudgetProps) & {
+    overlay?: boolean;
+    onEditQuery?: (range?: { start: number; end: number }) => void;
+  },
+) {
   const isLegacy = 'parameter' in props;
   const overBudget = 'overBudget' in props && props.overBudget;
   const locale = props.locale;
@@ -123,8 +128,16 @@ export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudge
   };
 
   return (
-    <section className="mx-auto max-w-5xl space-y-6" data-search-input-recovery>
-      <PageHeading>{m.search_heading({}, options)}</PageHeading>
+    <section
+      className="mx-auto max-w-5xl space-y-6"
+      data-search-input-recovery
+      data-search-overlay-settled={props.overlay ? '' : undefined}
+    >
+      {props.overlay ? (
+        <h2 className="text-xl font-semibold">{m.search_heading({}, options)}</h2>
+      ) : (
+        <PageHeading>{m.search_heading({}, options)}</PageHeading>
+      )}
       <Empty className="border" role="alert">
         <EmptyHeader>
           <EmptyTitle className="text-base font-normal">{m.search_input_recovery_title({}, options)}</EmptyTitle>
@@ -172,14 +185,20 @@ export function SearchInputRecovery(props: LegacyProps | IntakeProps | OverBudge
                     </details>
                     {issue.key === 'q' ? (
                       <>
-                        <QueryTextRecovery
-                          key={id}
-                          value={drafts[id] ?? issue.value}
-                          syntax={syntax}
-                          diagnostic={diagnoseText(drafts[id] ?? issue.value, syntax ?? 'literal')}
-                          locale={locale}
-                          onApply={(value) => apply(issue, value)}
-                        />
+                        {props.onEditQuery ? (
+                          <Button variant="outline" type="button" onClick={() => props.onEditQuery?.()}>
+                            {m.search_input_editor_label({ field }, options)}
+                          </Button>
+                        ) : (
+                          <QueryTextRecovery
+                            key={id}
+                            value={drafts[id] ?? issue.value}
+                            syntax={syntax}
+                            diagnostic={diagnoseText(drafts[id] ?? issue.value, syntax ?? 'literal')}
+                            locale={locale}
+                            onApply={(value) => apply(issue, value)}
+                          />
+                        )}
                         <Button variant="outline" type="button" onClick={() => remove(issue)}>
                           {removalLabel(issue, field, options)}
                         </Button>

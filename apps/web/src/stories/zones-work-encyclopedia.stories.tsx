@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { filterApplicationCopy } from '../search/filter-application-copy';
+import type { PageStoryContext } from './page';
 import {
   archiveSearchCondition,
   archiveSearchLanguages,
@@ -241,9 +242,18 @@ export const SearchArchivePages: Story = {
   },
 };
 
+let archiveSearchVisit: PageStoryContext | undefined;
+function captureArchiveSearchVisit(context: PageStoryContext) {
+  archiveSearchVisit = context;
+  return () => {
+    if (archiveSearchVisit === context) archiveSearchVisit = undefined;
+  };
+}
+
 export const ArchiveCatalogueQuery: Story = {
   name: 'Edit the archive’s preset catalogue query',
   args: { initialPath: cataloguePath, catalogueSearch: true },
+  render: (args) => <SiltglassEncyclopedia {...args} onReady={captureArchiveSearchVisit} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: directoryTitle });
@@ -255,7 +265,14 @@ export const ArchiveCatalogueQuery: Story = {
     await expect(JSON.parse(String(initial.get('condition')))).toEqual(archiveSearchCondition);
     await expect(initial.getAll('language')).toEqual(archiveSearchLanguages);
     await userEvent.click(within(header).getByRole('button', { name: new RegExp(`^${m.search_filters()}`) }));
-    await waitFor(() => expect(canvasElement.querySelector('main h1')).toHaveTextContent(m.search_heading()));
+    const results = () =>
+      waitFor(() => {
+        const panel = header.querySelector<HTMLElement>('[data-search-overlay-results]');
+        expect(panel).toBeInTheDocument();
+        return panel!;
+      });
+    await results();
+    await expect(canvasElement.querySelector('main h1')).toHaveTextContent(directoryTitle);
     const removeLanguage = await menuPanel(canvasElement).findByRole('button', {
       name: m.condition_languages_remove({ language: 'zh-Hant' }),
     });
@@ -272,8 +289,28 @@ export const ArchiveCatalogueQuery: Story = {
       expect(committed.get('q')).toBe(seriesTitle);
       expect(JSON.parse(String(committed.get('condition')))).toEqual(archiveSearchCondition);
     });
-    const results = within(canvasElement.querySelector('main')!);
-    await expect(await results.findByRole('link', { name: seriesTitle }, { timeout: 5000 })).toBeVisible();
+    const scopeLabel = m.header_search_remove_scope({ scope: archiveName });
+    await expect(await within(header).findByRole('button', { name: scopeLabel })).toBeVisible();
+    const panel = await results();
+    const work = await within(panel).findByRole('link', { name: seriesTitle }, { timeout: 5000 });
+    panel.scrollTop = panel.scrollHeight;
+    const scroll = panel.scrollTop;
+    await userEvent.click(work);
+    await expect(await canvas.findByRole('heading', { level: 1, name: seriesTitle })).toBeVisible();
+    archiveSearchVisit!.router.history.back();
+    const returned = await results();
+    await expect(await within(returned).findByRole('link', { name: seriesTitle }, { timeout: 5000 })).toBeVisible();
+    await waitFor(() => expect(Math.abs(returned.scrollTop - scroll)).toBeLessThan(2));
+    await expect(canvasElement.querySelector('main h1')).toHaveTextContent(directoryTitle);
+    await expect(within(header).getAllByRole('combobox', { name: m.search_label() })).toHaveLength(1);
+    await userEvent.click(within(header).getByRole('button', { name: scopeLabel }));
+    await waitFor(() => {
+      const composer = within(header).getByRole<HTMLFormElement>('search');
+      const retained = new FormData(composer);
+      expect(within(header).queryByRole('button', { name: scopeLabel })).toBeNull();
+      expect(retained.get('q')).toBe(seriesTitle);
+      expect(JSON.parse(String(retained.get('condition')))).toEqual(archiveSearchCondition);
+    });
   },
 };
 

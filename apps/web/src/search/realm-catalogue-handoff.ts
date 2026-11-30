@@ -1,14 +1,17 @@
 import * as v from 'valibot';
+import { realmReadingSearch } from '../community/realm-reading-return';
 import { locales } from '../paraglide/runtime.js';
+import { parseSearch } from '../router-search';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import { isSearchResourceScope } from './advanced-scope';
 import { RATING_POPULATION_FIELD } from './rating-population';
+import { readSearchOverlay, searchOverlayHref } from './search-overlay-address';
 import { searchLoaderDeps, searchParams } from './search-params';
-import { realmReadingSearch } from '../community/realm-reading-return';
 
 const origin = 'https://rezics.invalid';
 const returnFragment = '#search-results';
 const returnLimit = 2048;
+const homePath = new RegExp(`^/(${locales.join('|')})/?$`);
 const searchPath = new RegExp(`^/(${locales.join('|')})/search$`);
 const realmPath = new RegExp(
   `^/(${locales.join('|')})/realms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`,
@@ -16,6 +19,7 @@ const realmPath = new RegExp(
 const spacePath = new RegExp(`^/(${locales.join('|')})/spaces/[A-Za-z0-9_-]{1,128}$`);
 const searchIntentKeys = new Set([
   'q',
+  'syntax',
   'type',
   'cursor',
   'searchCursor',
@@ -28,13 +32,22 @@ const searchIntentKeys = new Set([
   'layout',
 ]);
 
+function validShelfSearch(params: Record<string, unknown>): boolean {
+  const shelf = realmReadingSearch(params);
+  return (
+    (params.node === undefined || params.node === shelf.node) &&
+    (params.cursor === undefined || params.cursor === shelf.cursor)
+  );
+}
+
 /** Keep the same bounded, same-locale Realm Search visit available from a Subject's Connections view. */
 export function realmCatalogueReturnHref(value: unknown, locale?: string): string | undefined {
   if (
     typeof value !== 'string' ||
-    value.length + (value.endsWith(returnFragment) ? 0 : returnFragment.length) > returnLimit ||
+    value.length > returnLimit ||
     !value.startsWith('/') ||
-    value.startsWith('//')
+    value.startsWith('//') ||
+    /[\\\u0000-\u0020\u007f]/u.test(value)
   )
     return;
   try {
@@ -43,46 +56,36 @@ export function realmCatalogueReturnHref(value: unknown, locale?: string): strin
     const realm = realmPath.exec(url.pathname);
     const space = spacePath.exec(url.pathname);
     const community = realm ?? space;
-    const path = search ?? community;
+    const overlay = readSearchOverlay(url.hash);
+    const path = overlay ? (community ?? homePath.exec(url.pathname)) : (search ?? community);
     if (
       url.origin !== origin ||
       !path ||
       (locale !== undefined && path[1] !== locale) ||
-      (url.hash !== '' && url.hash !== returnFragment)
+      (!overlay && url.hash !== '' && url.hash !== returnFragment)
     )
       return;
-    const params: Record<string, unknown> = Object.create(null);
-    for (const key of new Set(url.searchParams.keys())) {
-      const shelfKey = community && (key === 'node' || key === 'cursor');
-      const realmSearchCursor = community && key === 'searchCursor';
-      if (
-        !shelfKey &&
-        !realmSearchCursor &&
-        !searchIntentKeys.has(key) &&
-        !key.startsWith('f.') &&
-        !key.startsWith('r.')
-      )
-        return;
-      const values = url.searchParams.getAll(key);
-      params[key] = values.length === 1 ? values[0] : values;
+    const host = parseSearch(url.search);
+    if (overlay && Object.keys(host).some((key) => !community || (key !== 'node' && key !== 'cursor'))) return;
+    if (community && !validShelfSearch(host)) return;
+    const params = overlay ? parseSearch(overlay.search) : host;
+    const embedded = community && !overlay;
+    for (const key of Object.keys(params)) {
+      if (key === 'node' || key === 'searchCursor') {
+        if (!embedded) return;
+      } else if (!searchIntentKeys.has(key) && !key.startsWith('f.') && !key.startsWith('r.')) return;
     }
-    if (search && ('searchCursor' in params || 'node' in params)) return;
-    const shelf = community ? realmReadingSearch(params) : undefined;
-    if (
-      community &&
-      ((params.node !== undefined && params.node !== shelf?.node) ||
-        (params.cursor !== undefined && params.cursor !== shelf?.cursor))
-    )
-      return;
     const parsed = v.safeParse(searchParams, params);
     if (!parsed.success) return;
     const deps = searchLoaderDeps({
       ...(parsed.output as Record<string, unknown>),
-      cursor: community ? params.searchCursor : params.cursor,
+      cursor: embedded ? params.searchCursor : params.cursor,
     });
     if (deps.invalidInput || !isSearchResourceScope(deps.resourceScope) || deps.resourceScope.kind !== 'realm') return;
     if (realm && deps.resourceScope.id.toLowerCase() !== realm[2]!.toLowerCase()) return;
-    return `${url.pathname}${url.search}${returnFragment}`;
+    const hostHref = `${url.pathname}${url.search}`;
+    const href = overlay ? searchOverlayHref(hostHref, overlay.search) : `${hostHref}${returnFragment}`;
+    return href.length <= returnLimit ? href : undefined;
   } catch {
     return;
   }

@@ -6,7 +6,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { RatingPopulationControl } from './rating-population-control';
-import type { RealmRatingPopulationOption, RealmRatingReadiness } from './rating-population';
+import {
+  RATING_POPULATION_FIELD,
+  type RealmRatingPopulationOption,
+  type RealmRatingReadiness,
+} from './rating-population';
 import { changeRatingOrder } from './rating-order-state';
 
 /** Reuse the public GET representation; changing order starts a fresh hit traversal. */
@@ -36,6 +40,8 @@ export function SearchSort({
   ratingReadiness,
   disabled = false,
   formAction,
+  hrefForState,
+  onNavigate,
 }: {
   sort: 'relevance' | 'rating';
   locale: string;
@@ -51,11 +57,22 @@ export function SearchSort({
   ratingReadiness?: RealmRatingReadiness | undefined;
   disabled?: boolean;
   formAction?: string | undefined;
+  hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
+  onNavigate?: ((href: string) => void) | undefined;
 }) {
   const sortId = useId();
   const populationHelpId = useId();
   const messageLocale = { locale: locale as never };
   const action = new URL(formAction ?? `/${locale}/search`, 'https://rezics.invalid');
+  const firstPage = {
+    ...state,
+    query,
+    type,
+    facets,
+    cursor: undefined,
+    sort: sort === 'rating' ? ('rating' as const) : undefined,
+    ratingPopulation,
+  };
   return (
     <form
       key={JSON.stringify([
@@ -72,6 +89,22 @@ export function SearchSort({
       ])}
       method="get"
       action={action.pathname}
+      onSubmit={
+        hrefForState && onNavigate
+          ? (event) => {
+              event.preventDefault();
+              if (disabled) return;
+              const params = new FormData(event.currentTarget);
+              const population = params.get(RATING_POPULATION_FIELD);
+              const next = changeRatingOrder(
+                firstPage,
+                params.get('sort') === 'rating' ? 'rating' : 'relevance',
+                typeof population === 'string' ? population || null : undefined,
+              );
+              onNavigate(hrefForState({ ...firstPage, ...next, ratingPopulation: next.ratingPopulation }));
+            }
+          : undefined
+      }
       className="grid w-full min-w-0 grid-cols-2 items-start gap-2 sm:grid-cols-[auto_minmax(0,24rem)_auto] sm:justify-end"
     >
       {[...action.searchParams].map(([name, value]) => (
@@ -98,25 +131,13 @@ export function SearchSort({
         populations={ratingPopulations}
         selectedPopulationId={ratingPopulation}
         readiness={ratingReadiness}
-        restartHref={searchSortHref(
-          locale,
-          {
-            ...state,
-            query,
-            type,
-            facets,
-            cursor: undefined,
-            sort: sort === 'rating' ? 'rating' : undefined,
-            ratingPopulation,
-          },
-          sort,
-          ratingPopulation,
-        )}
+        restartHref={hrefForState?.(firstPage) ?? searchSortHref(locale, firstPage, sort, ratingPopulation)}
         disabled={disabled}
       />
       {disabled && sort === 'rating' && <input type="hidden" name="sort" value="rating" />}
       {state &&
         searchFormFields({
+          syntax: state.syntax,
           kinds: state.kinds,
           language: state.languages,
           filter: state.filter,

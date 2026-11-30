@@ -6,7 +6,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { StoryPagePresentation } from '../../../.storybook/route-root';
 import { localizeHref } from '../../paraglide/runtime.js';
 import type { DiscoveryPage } from '../../search/discovery';
-import { PageStory } from '../page';
+import { PageStory, type PageStoryContext } from '../page';
 import type { SecondaryCrumb } from '../../shell/secondary-navigation';
 import { ZoneShell } from '../../zones/zone-shell';
 import {
@@ -975,10 +975,12 @@ export function SiltglassEncyclopedia({
   initialPath = archivePath,
   headerMode = zoneConfiguration.headerMode,
   catalogueSearch = false,
+  onReady,
 }: {
   initialPath?: string;
   headerMode?: ZoneHeaderMode;
   catalogueSearch?: boolean;
+  onReady?: (context: PageStoryContext) => void | (() => void);
 }) {
   return (
     <StoryPagePresentation value={SiltglassPresentation}>
@@ -986,6 +988,7 @@ export function SiltglassEncyclopedia({
         <PageStory
           visitor="Signed Out"
           path={initialPath}
+          {...(onReady ? { onReady } : {})}
           {...(catalogueSearch ? { prepareFixture: prepareArchiveCatalogueSearch } : {})}
         />
       </ArchivePresentation>

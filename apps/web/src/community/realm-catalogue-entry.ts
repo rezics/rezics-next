@@ -15,8 +15,7 @@ export function realmCataloguePageSearch(value: Record<string, unknown>) {
 /** A handoff has no stored Search state, cursor, facets, sort or rating population. */
 export type RealmCatalogueEntry = Readonly<{
   realmId: string;
-  browseHref: string;
-  action: string;
+  searchAction: string;
   filter: string;
 }>;
 
@@ -25,11 +24,9 @@ export function realmCatalogueEntry(realmId: string | null | undefined, locale: 
   if (!realmId || !uuid.test(realmId)) return null;
   const id = realmId.toLowerCase();
   const filter = JSON.stringify({ realm: { id } });
-  const action = `/${encodeURIComponent(locale)}/search`;
   return {
     realmId: id,
-    browseHref: `${action}?filter=${encodeURIComponent(filter)}`,
-    action,
+    searchAction: `/${encodeURIComponent(locale)}/search?filter=${encodeURIComponent(filter)}`,
     filter,
   };
 }

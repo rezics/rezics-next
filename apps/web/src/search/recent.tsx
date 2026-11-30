@@ -13,7 +13,12 @@ import { useHistoryRetryFocus } from './history-retry-focus';
 import { admitRecentRetryHeaders, type RecentRetryAdmission } from './recent-retry-admission';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { recentHistoryDestination, recentHistoryReference, recentReplayDestination } from './recent-replay';
+import {
+  recentBrowserHref,
+  recentHistoryDestination,
+  recentHistoryReference,
+  recentReplayDestination,
+} from './recent-replay';
 import { recentItemAction } from './recent-response';
 import { admitRecentCursor, admitRecentEntry, admitRecentWrite } from './recent-request';
 import {
@@ -315,7 +320,7 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
                 ? m.nav_library()
                 : (item.display?.name ?? m.search_history_unavailable());
           const action = recentItemAction(item);
-          const href = action ? `/${locale}${action}` : undefined;
+          const href = action ? recentBrowserHref(locale, action) : undefined;
           const Tag = href ? 'a' : 'span';
           return (
             <li key={item.id} className="flex min-w-0 items-center gap-1 rounded-xl hover:bg-accent">

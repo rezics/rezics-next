@@ -1,6 +1,7 @@
 import type { ZoneDirectoryPage as DirectoryPage } from '@rezics/client';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -10,19 +11,24 @@ export function ZoneDirectoryPage({
   page,
   locale,
   cursor,
+  zoneId,
+  heading,
 }: {
   page: DirectoryPage;
   locale: ReturnType<typeof getLocale>;
   cursor?: string;
+  zoneId?: string;
+  heading?: string;
 }) {
   const messages = { locale };
+  const title = heading ?? m.zone_directory_heading({}, messages);
   return (
     <section className="mx-auto w-full min-w-0 max-w-5xl flex flex-col gap-6 pb-8" data-slot="zone-directory">
       <header className="border-b border-border/70 pb-4">
-        <PageHeading>{m.zone_directory_heading({}, messages)}</PageHeading>
+        <PageHeading>{title}</PageHeading>
       </header>
       {page.zones.length ? (
-        <ul aria-label={m.zone_directory_heading({}, messages)} className="grid gap-4 sm:grid-cols-2">
+        <ul aria-label={title} className="grid gap-4 sm:grid-cols-2">
           {page.zones.map((zone) => (
             <li key={zone.id} className="min-w-0">
               <ZoneDirectoryCard zone={zone} locale={locale} />
@@ -35,17 +41,12 @@ export function ZoneDirectoryPage({
         </p>
       )}
       {cursor || page.next ? (
-        <nav aria-label={m.zone_directory_heading({}, messages)} className="flex flex-wrap gap-2">
-          {cursor ? <ZoneDirectoryFirstPage locale={locale} /> : null}
+        <nav aria-label={title} className="flex flex-wrap gap-2">
+          {cursor ? <ZoneDirectoryFirstPage locale={locale} {...(zoneId ? { zoneId } : {})} /> : null}
           {page.next ? (
-            <Link
-              to="/zones"
-              search={{ cursor: page.next }}
-              preload={false}
-              className={buttonVariants({ variant: 'outline' })}
-            >
+            <DirectoryPageLink {...(zoneId ? { zoneId } : {})} cursor={page.next}>
               {m.zone_directory_next_page({}, messages)}
-            </Link>
+            </DirectoryPageLink>
           ) : null}
         </nav>
       ) : null}
@@ -53,10 +54,27 @@ export function ZoneDirectoryPage({
   );
 }
 
-export function ZoneDirectoryFirstPage({ locale }: { locale: ReturnType<typeof getLocale> }) {
-  return (
-    <Link to="/zones" search={{}} preload={false} className={buttonVariants({ variant: 'outline' })}>
-      {m.zone_directory_first_page({}, { locale })}
+function DirectoryPageLink({ zoneId, cursor, children }: { zoneId?: string; cursor?: string; children: ReactNode }) {
+  const className = buttonVariants({ variant: 'outline' });
+  return zoneId ? (
+    <Link
+      to="/zones/$id"
+      params={{ id: zoneId }}
+      search={cursor ? { directoryCursor: cursor } : {}}
+      preload={false}
+      className={className}
+    >
+      {children}
     </Link>
+  ) : (
+    <Link to="/zones" search={cursor ? { cursor } : {}} preload={false} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+export function ZoneDirectoryFirstPage({ locale, zoneId }: { locale: ReturnType<typeof getLocale>; zoneId?: string }) {
+  return (
+    <DirectoryPageLink {...(zoneId ? { zoneId } : {})}>{m.zone_directory_first_page({}, { locale })}</DirectoryPageLink>
   );
 }

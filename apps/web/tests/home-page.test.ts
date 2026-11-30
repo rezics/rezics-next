@@ -26,6 +26,7 @@ test('the Home catalogue consumes the native route template from one page read',
   const html = renderToString(createElement(HomeCatalogue, { result: loaded, locale: 'ja' }));
   expect(html).not.toMatch(/<form/);
   expect(html).not.toMatch(/<input[^>]*name="q"/);
+  expect(html).toContain('href="/ja#search"');
   expect(html).toContain('href="/ja/search/list?list=books');
   expect(html).toContain('href="/ja/search/list?list=anime');
   expect(html).toContain('href="/ja/search/list?list=visual-novels');
@@ -96,9 +97,13 @@ test('Home preserves rejected, missing and unavailable page reads as separate ou
 });
 
 test('the Home route renders its catalogue and feed consumers', async () => {
-  const route = await Bun.file(new URL('../src/routes/index.tsx', import.meta.url)).text();
-  expect(route).toContain('HomeCatalogue');
-  expect(route).toContain('HomeFeedConsumer');
+  const [route, view] = await Promise.all([
+    Bun.file(new URL('../src/routes/index.tsx', import.meta.url)).text(),
+    Bun.file(new URL('../src/features/pages/home-route-view.tsx', import.meta.url)).text(),
+  ]);
+  expect(route).toContain('component: Home');
   expect(route).toContain('homePageQuery(');
-  expect(route).not.toMatch(/<HomePage\b/);
+  expect(view).toContain('<HomeCatalogue');
+  expect(view).toContain('<HomeFeedConsumer');
+  expect(view).not.toMatch(/<HomePage\b/);
 });

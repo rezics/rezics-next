@@ -67,7 +67,7 @@ export const BrowseAndEnter: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = within(await within(context.canvasElement).findByRole('main'));
-    await expect(view.getByRole('heading', { level: 1, name: m.realm_directory_heading() })).toBeVisible();
+    await expect(await view.findByRole('heading', { level: 1, name: m.realm_directory_heading() })).toBeVisible();
     await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
     const sort = within(view.getByRole('group', { name: m.realm_directory_heading() }));
     await expect(sort.getByRole('button', { name: m.realm_directory_all() })).toHaveAttribute('aria-pressed', 'true');

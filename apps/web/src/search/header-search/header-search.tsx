@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -58,6 +59,8 @@ import { headerSearchSessionKey } from './session-key';
 import { useSearchRetryWait } from '../search-recovery-retry';
 import { searchFormFields } from '../search-params';
 import { parseSearch } from '../../router-search';
+import { isGeneralSearchPath } from '../search-overlay-address';
+import { useSearchOverlayPosition } from './overlay-position';
 
 const compactSearch = '(max-width: 1023px)';
 const retryableSuggestions = ['error', 'unavailable', 'preparing', 'restart'];
@@ -164,7 +167,9 @@ export type HeaderSearchProps = {
   loadSuggestions?: HeaderSuggestionLoader;
   /** Only supply this for an existing suggestion operation that enforces the current scope. */
   loadScopedSuggestions?: HeaderSuggestionLoader;
-  onNavigate?(href: string): void;
+  onNavigate?(href: string, scope?: SearchScope): void;
+  hostPath?: string;
+  overlay?: { results: ReactNode; historyKey: string; dismiss(): void } | undefined;
   /** Resolve a member's list presentation only when supplied by the read. Otherwise use its own type. */
   suggestionRatio?: ((suggestion: SuggestionResult['subjects'][number]) => CoverRatio | undefined) | undefined;
   /** Reserved named empty action slot. No action is rendered. */
@@ -212,6 +217,11 @@ type ViewProps = Pick<
   formRef?: RefObject<HTMLFormElement | null>;
   inputProps?: ComponentProps<'input'>;
   formProps?: ComponentProps<'form'>;
+  panelRef?: RefObject<HTMLDivElement | null>;
+  resultsRef?: RefObject<HTMLDivElement | null>;
+  onPanelKeyDown?: ComponentProps<'div'>['onKeyDown'];
+  results?: ReactNode;
+  showSuggestions?: boolean;
   onOpen?(): void;
   onClose?(): void;
   onRemoveScope?(): void;
@@ -246,6 +256,11 @@ export function HeaderSearchView({
   formRef,
   inputProps,
   formProps,
+  panelRef,
+  resultsRef,
+  onPanelKeyDown,
+  results,
+  showSuggestions = true,
   onOpen,
   onClose,
   onRemoveScope = () => undefined,
@@ -273,7 +288,11 @@ export function HeaderSearchView({
   supportsOperators,
   keyboardShortcut = false,
 }: ViewProps) {
-  const { expanded, phoneSheet, scope, query, suggestions, result, activeIndex } = state;
+  const { phoneSheet, scope, query, suggestions, result, activeIndex } = state;
+  const resultsOpen = results !== undefined && results !== null;
+  const expanded = state.expanded || resultsOpen;
+  const modal = phoneSheet || resultsOpen;
+  const suggestionsOpen = expanded && showSuggestions;
   const retryable = onRetry !== undefined && retryableSuggestions.includes(suggestions);
   const retryWaiting = useSearchRetryWait(retryable ? state.retryAt : undefined);
   const action = headerSearchAction(locale, scope);
@@ -356,10 +375,11 @@ export function HeaderSearchView({
     <div
       data-header-search
       data-expanded={expanded}
-      role={phoneSheet ? 'dialog' : undefined}
-      aria-modal={phoneSheet || undefined}
-      aria-label={phoneSheet ? m.search_label({}, messageOptions) : undefined}
+      role={modal ? 'dialog' : undefined}
+      aria-modal={modal || undefined}
+      aria-label={modal ? m.search_label({}, messageOptions) : undefined}
       className="relative min-w-0 w-full"
+      onKeyDown={onPanelKeyDown}
     >
       {keyboardShortcut && (
         <span id={`${id}-keyboard-help`} className="sr-only">
@@ -396,301 +416,344 @@ export function HeaderSearchView({
           </>
         )}
       </button>
-      <form
-        {...formProps}
-        ref={formRef}
-        id={`${id}-form`}
-        role="search"
-        aria-label={m.search_label({}, messageOptions)}
-        method="get"
-        action={target?.pathname}
-        data-phone-sheet={phoneSheet}
-        className={cn(
-          'header-search-surface bg-background text-foreground',
-          expanded
-            ? cn(
-                'fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden overscroll-contain p-3 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(.75rem,env(safe-area-inset-bottom))] ps-[max(.75rem,env(safe-area-inset-left))] pe-[max(.75rem,env(safe-area-inset-right))]',
-                !phoneSheet &&
-                  'lg:absolute lg:inset-auto lg:top-0 lg:h-auto lg:max-h-[min(80dvh,42rem)] lg:rounded-lg lg:bg-popover lg:p-0 lg:text-popover-foreground lg:shadow-md lg:ring-1 lg:ring-foreground/10',
-                !phoneSheet && (iconTrigger ? 'lg:end-0 lg:w-[min(38rem,80vw)]' : 'lg:w-full'),
-              )
-            : cn('hidden rounded-md border border-input bg-input/20 dark:bg-input/30', !iconTrigger && 'lg:block'),
-        )}
+      <div
+        className={
+          resultsOpen ? 'fixed inset-0 z-50 flex h-dvh justify-center bg-black/25 lg:items-start lg:p-5' : 'contents'
+        }
+        data-search-overlay-panel={resultsOpen || undefined}
+        onPointerDown={
+          resultsOpen
+            ? (event) => {
+                if (event.target === event.currentTarget) onClose?.();
+              }
+            : undefined
+        }
+        ref={panelRef}
       >
-        {retained.map(([name, value], index) => (
-          <input key={`${name}-${index}`} type="hidden" name={name} value={value} />
-        ))}
         <div
-          data-search-composer
-          className={cn(expanded ? 'shrink-0 rounded-t-lg border-b border-border/60' : 'rounded-md')}
+          className={
+            resultsOpen
+              ? 'flex min-h-0 w-full min-w-0 flex-col overflow-hidden overscroll-contain bg-background text-foreground lg:max-h-[calc(100dvh-2.5rem)] lg:max-w-6xl lg:rounded-xl lg:shadow-xl lg:ring-1 lg:ring-foreground/10'
+              : 'contents'
+          }
         >
-          <div className="flex min-w-0 items-center gap-2 px-2">
-            {expanded ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={onClose}
-                aria-label={m.header_search_close({}, messageOptions)}
-                className={cn(!phoneSheet && 'lg:hidden')}
-              >
-                <ArrowLeft aria-hidden="true" />
-              </Button>
-            ) : null}
-            <Search
-              aria-hidden="true"
-              className={cn(
-                'size-3.5 shrink-0 text-muted-foreground',
-                expanded && (phoneSheet ? 'hidden' : 'hidden lg:block'),
-              )}
-            />
-            {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
-            <Input
-              {...inputProps}
-              ref={inputRef}
-              name={action ? 'q' : undefined}
-              type="text"
-              role={advanced ? 'searchbox' : 'combobox'}
-              aria-label={m.search_label({}, messageOptions)}
-              aria-autocomplete={advanced ? 'none' : 'list'}
-              aria-haspopup={advanced ? undefined : 'listbox'}
-              aria-expanded={advanced ? undefined : expanded}
-              aria-controls={expanded && !advanced ? `${id}-suggestions` : undefined}
-              aria-activedescendant={
-                expanded && !advanced && (pages[activeIndex] || subjects[activeIndex - pages.length])
-                  ? `${id}-option-${activeIndex}`
-                  : undefined
-              }
-              aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
-              aria-invalid={showQueryLimitError || undefined}
-              aria-describedby={
-                [
-                  keyboardShortcut && `${id}-keyboard-help`,
-                  expanded && status && `${id}-status`,
-                  showQueryLimitError && `${id}-query-limit-error`,
-                ]
-                  .filter(Boolean)
-                  .join(' ') || undefined
-              }
-              title={keyboardShortcut ? m.header_search_keyboard_help({}, messageOptions) : undefined}
-              placeholder={
-                scope
-                  ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
-                  : m.header_search_global({}, messageOptions)
-              }
-              value={query}
-              autoComplete="off"
-              maxLength={byteLimit ? undefined : 256}
-              className="min-w-0 flex-1 border-0 bg-transparent shadow-none dark:bg-transparent"
-            />
-            {keyboardShortcut && (
-              <Kbd aria-hidden="true" className="shrink-0 text-foreground">
-                Ctrl/⌘ K
-              </Kbd>
+          <form
+            {...formProps}
+            ref={formRef}
+            id={`${id}-form`}
+            role="search"
+            aria-label={m.search_label({}, messageOptions)}
+            method="get"
+            action={target?.pathname}
+            data-phone-sheet={phoneSheet}
+            className={cn(
+              'header-search-surface bg-background text-foreground',
+              resultsOpen
+                ? 'shrink-0 min-w-0 px-2 pt-[max(.5rem,env(safe-area-inset-top))] lg:px-4'
+                : expanded
+                  ? cn(
+                      'fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden overscroll-contain p-3 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(.75rem,env(safe-area-inset-bottom))] ps-[max(.75rem,env(safe-area-inset-left))] pe-[max(.75rem,env(safe-area-inset-right))]',
+                      !phoneSheet &&
+                        'lg:absolute lg:inset-auto lg:top-0 lg:h-auto lg:max-h-[min(80dvh,42rem)] lg:rounded-lg lg:bg-popover lg:p-0 lg:text-popover-foreground lg:shadow-md lg:ring-1 lg:ring-foreground/10',
+                      !phoneSheet && (iconTrigger ? 'lg:end-0 lg:w-[min(38rem,80vw)]' : 'lg:w-full'),
+                    )
+                  : cn(
+                      'hidden rounded-md border border-input bg-input/20 dark:bg-input/30',
+                      !iconTrigger && 'lg:block',
+                    ),
             )}
-          </div>
-          {expanded && canUseOperators && (
-            <div className="space-y-1 px-3 pb-2 text-sm">
-              <label className="inline-flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={advanced}
-                  onChange={(event) => onSyntaxChange?.(event.currentTarget.checked)}
+          >
+            {retained.map(([name, value], index) => (
+              <input key={`${name}-${index}`} type="hidden" name={name} value={value} />
+            ))}
+            <div
+              data-search-composer
+              className={cn(expanded ? 'shrink-0 rounded-t-lg border-b border-border/60' : 'rounded-md')}
+            >
+              <div className="flex min-w-0 items-center gap-2 px-2">
+                {expanded ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={onClose}
+                    aria-label={m.header_search_close({}, messageOptions)}
+                    className={cn(!modal && 'lg:hidden')}
+                  >
+                    <ArrowLeft aria-hidden="true" />
+                  </Button>
+                ) : null}
+                <Search
+                  aria-hidden="true"
+                  className={cn(
+                    'size-3.5 shrink-0 text-muted-foreground',
+                    expanded && (modal ? 'hidden' : 'hidden lg:block'),
+                  )}
                 />
-                {m.search_text_operators({}, messageOptions)}
-              </label>
-              {!advanced && /[()|"\\-]/u.test(query) && (
-                <p className="text-muted-foreground">{m.search_text_literal_help({}, messageOptions)}</p>
+                {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
+                <Input
+                  {...inputProps}
+                  ref={inputRef}
+                  name={action ? 'q' : undefined}
+                  type="text"
+                  role={advanced ? 'searchbox' : 'combobox'}
+                  aria-label={m.search_label({}, messageOptions)}
+                  aria-autocomplete={advanced ? 'none' : 'list'}
+                  aria-haspopup={advanced ? undefined : 'listbox'}
+                  aria-expanded={advanced ? undefined : suggestionsOpen}
+                  aria-controls={suggestionsOpen && !advanced ? `${id}-suggestions` : undefined}
+                  aria-activedescendant={
+                    suggestionsOpen && !advanced && (pages[activeIndex] || subjects[activeIndex - pages.length])
+                      ? `${id}-option-${activeIndex}`
+                      : undefined
+                  }
+                  aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
+                  aria-invalid={showQueryLimitError || undefined}
+                  aria-describedby={
+                    [
+                      keyboardShortcut && `${id}-keyboard-help`,
+                      suggestionsOpen && status && `${id}-status`,
+                      showQueryLimitError && `${id}-query-limit-error`,
+                    ]
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
+                  title={keyboardShortcut ? m.header_search_keyboard_help({}, messageOptions) : undefined}
+                  placeholder={
+                    scope
+                      ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
+                      : m.header_search_global({}, messageOptions)
+                  }
+                  value={query}
+                  autoComplete="off"
+                  maxLength={byteLimit ? undefined : 256}
+                  className="min-w-0 flex-1 border-0 bg-transparent shadow-none dark:bg-transparent"
+                />
+                {keyboardShortcut && (
+                  <Kbd
+                    aria-hidden="true"
+                    className={cn('hidden shrink-0 text-foreground', !phoneSheet && 'lg:inline-flex')}
+                  >
+                    Ctrl/⌘ K
+                  </Kbd>
+                )}
+              </div>
+              {expanded && canUseOperators && (
+                <div className="space-y-1 px-3 pb-2 text-sm">
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={advanced}
+                      onChange={(event) => onSyntaxChange?.(event.currentTarget.checked)}
+                    />
+                    {m.search_text_operators({}, messageOptions)}
+                  </label>
+                  {!advanced && /[()|"\\-]/u.test(query) && (
+                    <p className="text-muted-foreground">{m.search_text_literal_help({}, messageOptions)}</p>
+                  )}
+                  {advanced && <p className="text-muted-foreground">{m.search_text_grammar({}, messageOptions)}</p>}
+                  {advanced && <SearchTextMeaning query={query} locale={locale} />}
+                </div>
               )}
-              {advanced && <p className="text-muted-foreground">{m.search_text_grammar({}, messageOptions)}</p>}
-              {advanced && <SearchTextMeaning query={query} locale={locale} />}
-            </div>
-          )}
-          {expanded && (
-            <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="default"
-                className="shrink-0"
-                disabled={!region}
-                onClick={onFilters}
-                title={!region ? m.header_search_filters_unavailable({}, messageOptions) : undefined}
-              >
-                <SlidersHorizontal aria-hidden="true" />
-                {m.search_filters({}, messageOptions)}
-                {region && region.activeCount > 0 ? ` (${count})` : ''}
-              </Button>
-              <Button
-                type="submit"
-                size="icon"
+              {expanded && (
+                <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="default"
+                    className="shrink-0"
+                    disabled={!region}
+                    onClick={onFilters}
+                    aria-expanded={region?.expanded}
+                    aria-controls={region?.expanded ? region.controls : undefined}
+                    title={!region ? m.header_search_filters_unavailable({}, messageOptions) : undefined}
+                  >
+                    <SlidersHorizontal aria-hidden="true" />
+                    {m.search_filters({}, messageOptions)}
+                    {region && region.activeCount > 0 ? ` (${count})` : ''}
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="icon"
 
-                disabled={!action || !hasSearchDraft(query, scope, retained)}
-                aria-label={m.search_submit({}, messageOptions)}
-              >
-                <ArrowUp aria-hidden="true" />
-              </Button>
+                    disabled={!action || !hasSearchDraft(query, scope, retained)}
+                    aria-label={m.search_submit({}, messageOptions)}
+                  >
+                    <ArrowUp aria-hidden="true" />
+                  </Button>
+                </div>
+              )}
+            </div>
+            {showQueryLimitError && (
+              <p id={`${id}-query-limit-error`} role="alert" className="px-4 pb-3 text-sm text-destructive">
+                {m.search_query_limit_error({}, messageOptions)}
+              </p>
+            )}
+            {suggestionsOpen && !advanced && (
+              <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', resultsOpen && 'max-h-48')}>
+                {!query.trim() && (
+                  <RecentPanel
+                    recent={recent}
+                    language={locale}
+                    query={query}
+                    global={!scope}
+                    history={history}
+                    discovery={discovery}
+                    loadRealmDiscovery={loadRealmDiscovery}
+                    onSelect={onRecent}
+                    onQuery={onQuery}
+                  />
+                )}
+                {status && (
+                  <p id={`${id}-status`} role="status" className="px-4 py-5 text-sm text-muted-foreground">
+                    {status}
+                  </p>
+                )}
+                {retryWaiting && retryable && (
+                  <p role="status" className="px-4 pb-2 text-sm text-muted-foreground">
+                    {m.settings_retry_wait({}, messageOptions)}
+                  </p>
+                )}
+                {retryable && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mx-4 w-fit"
+                    disabled={retryWaiting}
+                    onClick={(event) => {
+                      if (retryWaiting) return;
+                      onRetry?.({
+                        keyboard:
+                          event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget,
+                      });
+                    }}
+                  >
+                    {m.search_facet_retry({}, messageOptions)}
+                  </Button>
+                )}
+                <ul
+                  id={`${id}-suggestions`}
+                  role="listbox"
+                  aria-label={m.header_search_suggestions({}, messageOptions)}
+                  aria-busy={suggestions === 'loading'}
+                  className="px-2 py-2"
+                >
+                  {pages.map((page, index) => (
+                    <li
+                      key={page.href}
+                      id={`${id}-option-${index}`}
+                      role="option"
+                      aria-selected={activeIndex === index}
+                      onPointerMove={() => onActive?.(index)}
+                      className={cn('rounded-xl', activeIndex === index && 'bg-accent')}
+                    >
+                      <a
+                        {...linkProperties(page.href, canSelectPage, onPage)}
+                        className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{page.label}</span>
+                      </a>
+                    </li>
+                  ))}
+                  {subjects.map((suggestion, subjectIndex) => {
+                    const index = pages.length + subjectIndex;
+                    const label = localizedLabel(suggestion.labels, locale);
+                    const subject = coverSubject(suggestion.id, label.text, suggestion.summary, suggestion.type);
+                    const href = subjectHref({ id: suggestion.id, label: label.text }, locale).href;
+                    const workContext =
+                      suggestion.workContext?.status === 'available' ? suggestion.workContext : undefined;
+                    const relation = workContext?.relation;
+                    const relationDate = relation?.date?.state === 'value' ? relation.date : undefined;
+                    return (
+                      <li
+                        key={suggestion.id}
+                        id={`${id}-option-${index}`}
+                        role="option"
+                        aria-selected={activeIndex === index}
+                        onPointerMove={() => onActive?.(index)}
+                        className={cn('rounded-xl', activeIndex === index && 'bg-accent')}
+                      >
+                        <a
+                          {...linkProperties(href, canSelectSuggestion, onSuggestion)}
+                          className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <Cover
+                            subject={subject}
+                            cover={coverOf(suggestion.summary)}
+                            size="xs"
+                            ratio={suggestionRatio?.(suggestion) ?? coverRatio(subject.types)}
+                            src={coverSrc}
+                            decorative
+                          />
+                          <span className="flex min-w-0 flex-col gap-1">
+                            <span className="truncate text-sm font-medium" lang={label.lang}>
+                              {label.text}
+                            </span>
+                            {workContext && (
+                              <span
+                                data-suggestion-work-context
+                                className="min-w-0 whitespace-normal text-xs leading-tight text-muted-foreground [overflow-wrap:anywhere]"
+                              >
+                                <bdi lang={workContext.creator.role.language} dir="auto">
+                                  {workContext.creator.role.value}
+                                </bdi>
+                                <span aria-hidden="true"> · </span>
+                                <bdi lang={workContext.creator.label.language} dir="auto">
+                                  {workContext.creator.label.value}
+                                </bdi>
+                              </span>
+                            )}
+                            {relation && (
+                              <span
+                                data-suggestion-work-relation
+                                className="min-w-0 whitespace-normal text-xs leading-tight text-muted-foreground [overflow-wrap:anywhere]"
+                              >
+                                <bdi lang={relation.label.language} dir="auto">
+                                  {relation.label.value}
+                                </bdi>
+                                {relationDate && (
+                                  <>
+                                    <span aria-hidden="true"> · </span>
+                                    <time lang={locale} dir="auto" dateTime={relationDate.value}>
+                                      {formatSuggestionDate(relationDate.value, relationDate.precision, locale)}
+                                    </time>
+                                  </>
+                                )}
+                              </span>
+                            )}
+                            <SubjectMeta
+                              type={localizedLabel(result?.types?.[suggestion.type] ?? {}, locale)}
+                              year={hitYear(suggestion.facts)}
+                              locale={locale}
+                              className="text-xs text-muted-foreground"
+                            />
+                          </span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+            {/* Keep a default submit control for plain GET submission before the composer is expanded. */}
+            {!expanded && (
+              <button type="submit" className="sr-only" tabIndex={-1} disabled={!action}>
+                {m.search_submit({}, messageOptions)}
+              </button>
+            )}
+          </form>
+          {resultsOpen && (
+            <div
+              ref={resultsRef}
+              data-search-overlay-results
+              className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] lg:p-5"
+            >
+              <div className="flow-root">{results}</div>
             </div>
           )}
         </div>
-        {showQueryLimitError && (
-          <p id={`${id}-query-limit-error`} role="alert" className="px-4 pb-3 text-sm text-destructive">
-            {m.search_query_limit_error({}, messageOptions)}
-          </p>
-        )}
-        {expanded && !advanced && (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {!query.trim() && (
-              <RecentPanel
-                recent={recent}
-                language={locale}
-                query={query}
-                global={!scope}
-                history={history}
-                discovery={discovery}
-                loadRealmDiscovery={loadRealmDiscovery}
-                onSelect={onRecent}
-                onQuery={onQuery}
-              />
-            )}
-            {status && (
-              <p id={`${id}-status`} role="status" className="px-4 py-5 text-sm text-muted-foreground">
-                {status}
-              </p>
-            )}
-            {retryWaiting && retryable && (
-              <p role="status" className="px-4 pb-2 text-sm text-muted-foreground">
-                {m.settings_retry_wait({}, messageOptions)}
-              </p>
-            )}
-            {retryable && (
-              <Button
-                type="button"
-                variant="outline"
-                className="mx-4 w-fit"
-                disabled={retryWaiting}
-                onClick={(event) => {
-                  if (retryWaiting) return;
-                  onRetry?.({
-                    keyboard:
-                      event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget,
-                  });
-                }}
-              >
-                {m.search_facet_retry({}, messageOptions)}
-              </Button>
-            )}
-            <ul
-              id={`${id}-suggestions`}
-              role="listbox"
-              aria-label={m.header_search_suggestions({}, messageOptions)}
-              aria-busy={suggestions === 'loading'}
-              className="px-2 py-2"
-            >
-              {pages.map((page, index) => (
-                <li
-                  key={page.href}
-                  id={`${id}-option-${index}`}
-                  role="option"
-                  aria-selected={activeIndex === index}
-                  onPointerMove={() => onActive?.(index)}
-                  className={cn('rounded-xl', activeIndex === index && 'bg-accent')}
-                >
-                  <a
-                    {...linkProperties(page.href, canSelectPage, onPage)}
-                    className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{page.label}</span>
-                  </a>
-                </li>
-              ))}
-              {subjects.map((suggestion, subjectIndex) => {
-                const index = pages.length + subjectIndex;
-                const label = localizedLabel(suggestion.labels, locale);
-                const subject = coverSubject(suggestion.id, label.text, suggestion.summary, suggestion.type);
-                const href = subjectHref({ id: suggestion.id, label: label.text }, locale).href;
-                const workContext = suggestion.workContext?.status === 'available' ? suggestion.workContext : undefined;
-                const relation = workContext?.relation;
-                const relationDate = relation?.date?.state === 'value' ? relation.date : undefined;
-                return (
-                  <li
-                    key={suggestion.id}
-                    id={`${id}-option-${index}`}
-                    role="option"
-                    aria-selected={activeIndex === index}
-                    onPointerMove={() => onActive?.(index)}
-                    className={cn('rounded-xl', activeIndex === index && 'bg-accent')}
-                  >
-                    <a
-                      {...linkProperties(href, canSelectSuggestion, onSuggestion)}
-                      className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      <Cover
-                        subject={subject}
-                        cover={coverOf(suggestion.summary)}
-                        size="xs"
-                        ratio={suggestionRatio?.(suggestion) ?? coverRatio(subject.types)}
-                        src={coverSrc}
-                        decorative
-                      />
-                      <span className="flex min-w-0 flex-col gap-1">
-                        <span className="truncate text-sm font-medium" lang={label.lang}>
-                          {label.text}
-                        </span>
-                        {workContext && (
-                          <span
-                            data-suggestion-work-context
-                            className="min-w-0 whitespace-normal text-xs leading-tight text-muted-foreground [overflow-wrap:anywhere]"
-                          >
-                            <bdi lang={workContext.creator.role.language} dir="auto">
-                              {workContext.creator.role.value}
-                            </bdi>
-                            <span aria-hidden="true"> · </span>
-                            <bdi lang={workContext.creator.label.language} dir="auto">
-                              {workContext.creator.label.value}
-                            </bdi>
-                          </span>
-                        )}
-                        {relation && (
-                          <span
-                            data-suggestion-work-relation
-                            className="min-w-0 whitespace-normal text-xs leading-tight text-muted-foreground [overflow-wrap:anywhere]"
-                          >
-                            <bdi lang={relation.label.language} dir="auto">
-                              {relation.label.value}
-                            </bdi>
-                            {relationDate && (
-                              <>
-                                <span aria-hidden="true"> · </span>
-                                <time lang={locale} dir="auto" dateTime={relationDate.value}>
-                                  {formatSuggestionDate(relationDate.value, relationDate.precision, locale)}
-                                </time>
-                              </>
-                            )}
-                          </span>
-                        )}
-                        <SubjectMeta
-                          type={localizedLabel(result?.types?.[suggestion.type] ?? {}, locale)}
-                          year={hitYear(suggestion.facts)}
-                          locale={locale}
-                          className="text-xs text-muted-foreground"
-                        />
-                      </span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-        {/* Keep a default submit control for plain GET submission before the composer is expanded. */}
-        {!expanded && (
-          <button type="submit" className="sr-only" tabIndex={-1} disabled={!action}>
-            {m.search_submit({}, messageOptions)}
-          </button>
-        )}
-      </form>
+      </div>
       <noscript>
         <style>{'.header-search-trigger{display:none}.header-search-surface{display:block}'}</style>
       </noscript>
@@ -713,6 +776,8 @@ function HeaderSearchController({
   loadSuggestions = loadGlobalHeaderSuggestions,
   loadScopedSuggestions = loadScopedHeaderSuggestions,
   onNavigate,
+  hostPath,
+  overlay,
   suggestionRatio,
   presentation = 'responsive',
   history,
@@ -736,6 +801,10 @@ function HeaderSearchController({
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const resultsArea = useSearchOverlayPosition(overlay?.historyKey);
+  const overlayOpen = overlay !== undefined;
+  const previousOverlay = useRef<{ path: string | undefined } | undefined>(undefined);
   const trigger = useRef<HTMLButtonElement>(null);
   const returningFocus = useRef(false);
   const pendingFocus = useRef<'input' | 'return' | null>(null);
@@ -779,6 +848,7 @@ function HeaderSearchController({
   const prefixHasFullContext =
     draftKey === undefined ||
     suggestionFields.every(([key]) => key === 'language' || (scopedPrefix && key === 'filter'));
+  const showSuggestions = !overlayOpen || requestState.query !== initialQuery || requestScopeKey !== suppliedScopeKey;
   const currentPages = requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
   const matches = useMemo(
     () =>
@@ -844,7 +914,7 @@ function HeaderSearchController({
   const [composing, setComposing] = useState(false);
   const compositionQuery = useRef<string | undefined>(undefined);
   const [queryLimitError, setQueryLimitError] = useState(false);
-  const region = useHeaderSearchFilterRegion();
+  const region = useHeaderSearchFilterRegion(overlayOpen);
   const retireRetryEntry = () => {
     pendingRetryEntry.current = false;
   };
@@ -904,7 +974,15 @@ function HeaderSearchController({
   useLayoutEffect(() => retireRetryEntry, []);
   useEffect(() => {
     if (!sessionIsCurrent() || !presetIsCurrent()) return;
-    if (advanced || !prefixHasFullContext || !requestState.expanded || !requestState.query.trim() || composing) return;
+    if (
+      advanced ||
+      !showSuggestions ||
+      !prefixHasFullContext ||
+      !requestState.expanded ||
+      !requestState.query.trim() ||
+      composing
+    )
+      return;
     if (currentPages && requestScope?.kind === 'Zone') return;
     if (!validSuggestionText(requestState.query)) {
       suggestionsOwner.current = owner;
@@ -969,6 +1047,7 @@ function HeaderSearchController({
     isCurrentPreset,
     prefixHasFullContext,
     currentPages,
+    showSuggestions,
   ]);
   const close = (reason: 'escape' | 'outside', restore = false) => {
     request.current?.();
@@ -983,7 +1062,7 @@ function HeaderSearchController({
     if (isCurrentPreset?.() === false) return;
     if (!state.expanded) {
       const active = input.current?.ownerDocument.activeElement;
-      priorFocus.current = active instanceof HTMLElement ? active : null;
+      if (!overlayOpen) priorFocus.current = active instanceof HTMLElement ? active : null;
       pendingFocus.current = 'input';
     } else input.current?.focus();
     dispatch({
@@ -991,13 +1070,33 @@ function HeaderSearchController({
     });
     if (state.query.trim() && state.suggestions === 'idle') dispatch({ type: 'query', query: state.query });
   };
+  useLayoutEffect(() => {
+    const previous = previousOverlay.current;
+    if (overlayOpen && !previous) {
+      previousOverlay.current = { path: hostPath };
+      const active = input.current?.ownerDocument.activeElement;
+      if (!panel.current?.contains(active ?? null)) {
+        if (!priorFocus.current && active instanceof HTMLElement) priorFocus.current = active;
+        pendingFocus.current = 'input';
+      }
+    } else if (!overlayOpen && previous) {
+      previousOverlay.current = undefined;
+      if (previous.path === hostPath) {
+        pendingFocus.current = 'return';
+        dispatch({ type: 'outside' });
+      } else {
+        priorFocus.current = null;
+        pendingFocus.current = null;
+      }
+    }
+  }, [overlayOpen, hostPath]);
   // Focus only after the responsive input/trigger visibility has committed, including Escape restoration.
   useLayoutEffect(() => {
     const pending = pendingFocus.current;
-    if (!pending) return;
+    if (!pending || (pending === 'return' && (overlayOpen || state.expanded))) return;
     pendingFocus.current = null;
     returningFocus.current = true;
-    if (pending === 'input') input.current?.focus();
+    if (pending === 'input') input.current?.focus({ preventScroll: true });
     else {
       const prior = priorFocus.current;
       const fallback =
@@ -1014,7 +1113,7 @@ function HeaderSearchController({
       priorFocus.current = null;
     }
     returningFocus.current = false;
-  }, [state.expanded, state.phoneSheet, presentation]);
+  }, [state.expanded, state.phoneSheet, presentation, overlayOpen]);
   useLayoutEffect(() => {
     if (!pendingRetryEntry.current) return;
     if (!visibleState.expanded) {
@@ -1040,7 +1139,7 @@ function HeaderSearchController({
     const shortcut = (event: KeyboardEvent) => {
       const field = input.current;
       const entry =
-        state.expanded || (presentation !== 'icon' && !window.matchMedia(compactSearch).matches)
+        overlayOpen || state.expanded || (presentation !== 'icon' && !window.matchMedia(compactSearch).matches)
           ? field
           : trigger.current;
       if (composing || !field || !entry || !canEnterHeaderSearch(event, field, entry)) return;
@@ -1049,15 +1148,24 @@ function HeaderSearchController({
     };
     document.addEventListener('keydown', shortcut);
     return () => document.removeEventListener('keydown', shortcut);
-  }, [keyboardShortcut, composing, state.expanded, state.query, state.suggestions, presentation, isCurrentPreset]);
+  }, [
+    keyboardShortcut,
+    composing,
+    state.expanded,
+    state.query,
+    state.suggestions,
+    presentation,
+    isCurrentPreset,
+    overlayOpen,
+  ]);
   useEffect(() => {
-    if (!state.expanded) return;
+    if (!state.expanded || overlayOpen) return;
     const outside = (event: PointerEvent) => {
       if (!form.current?.contains(event.target as Node)) close('outside');
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
-  }, [state.expanded]);
+  }, [state.expanded, overlayOpen]);
   useEffect(() => {
     if (!state.expanded || presentation === 'sheet') return;
     const compact = window.matchMedia(compactSearch);
@@ -1066,16 +1174,16 @@ function HeaderSearchController({
     return () => compact.removeEventListener('change', sync);
   }, [state.expanded, presentation]);
   useEffect(() => {
-    if (!state.phoneSheet) return;
+    if (!state.phoneSheet && !overlayOpen) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const viewport = window.visualViewport;
-    const panel = form.current;
+    const surface = overlayOpen ? panel.current : form.current;
     // Mobile keyboards can shrink the visual viewport without changing dvh.
     const fit = () => {
-      if (!viewport || !panel) return;
-      panel.style.height = `${viewport.height}px`;
-      panel.style.top = `${viewport.offsetTop}px`;
+      if (!viewport || !surface) return;
+      surface.style.height = `${viewport.height}px`;
+      surface.style.top = `${viewport.offsetTop}px`;
     };
     fit();
     viewport?.addEventListener('resize', fit);
@@ -1084,10 +1192,10 @@ function HeaderSearchController({
       document.body.style.overflow = previous;
       viewport?.removeEventListener('resize', fit);
       viewport?.removeEventListener('scroll', fit);
-      panel?.style.removeProperty('height');
-      panel?.style.removeProperty('top');
+      surface?.style.removeProperty('height');
+      surface?.style.removeProperty('top');
     };
-  }, [state.phoneSheet]);
+  }, [state.phoneSheet, overlayOpen]);
   useEffect(() => {
     const discard = () => close('outside');
     const hidden = () => {
@@ -1100,9 +1208,13 @@ function HeaderSearchController({
       document.removeEventListener('visibilitychange', hidden);
     };
   }, []);
-  const visit = (href: string) => {
-    close('outside');
-    if (onNavigate) onNavigate(href);
+  const visit = (href: string, scope?: SearchScope) => {
+    if (hostPath && isGeneralSearchPath(new URL(href, 'https://rezics.invalid').pathname)) {
+      request.current?.();
+      dispatch({ type: 'outside' });
+      dispatch({ type: 'invalidate' });
+    } else close('outside');
+    if (onNavigate) onNavigate(href, scope);
     else window.location.assign(href);
   };
   const searchLanguages = (scope?: SearchScope) => {
@@ -1129,13 +1241,16 @@ function HeaderSearchController({
     if (shorthand) url.searchParams.set('syntax', 'advanced');
     if (resumed) applyRecentSearch(url.searchParams, query, resumed.languages, resumed.syntax);
     else if (query.trim()) url.searchParams.set('q', query);
-    visit(`${url.pathname}${url.search}`);
+    visit(`${url.pathname}${url.search}`, scope);
   };
   const removeSearchScope = () => {
     if (!presetIsCurrent()) return;
     const current = requestState.scope ?? state.scope;
     request.current?.();
-    if (committed && (current?.kind === 'Realm' || current?.kind === 'Collection')) {
+    if (
+      committed &&
+      (current?.kind === 'Realm' || current?.kind === 'Collection' || (overlayOpen && current?.kind === 'Zone'))
+    ) {
       const target = headerSearchAction(locale)!;
       visit(headerDraftHref(target, requestState.query, headerSearchFields(suggestionFields, undefined, target)));
       return;
@@ -1161,10 +1276,14 @@ function HeaderSearchController({
               input.current?.focus();
               return;
             }
-            visit(`${headerDraftHref(action, requestState.query, suggestionFields)}#search-filters`);
+            visit(`${headerDraftHref(action, requestState.query, suggestionFields)}#search-filters`, requestScope);
           },
         }
       : null);
+  const dismiss = () => {
+    close('escape', true);
+    overlay?.dismiss();
+  };
   return (
     <HeaderSearchView
       id={id}
@@ -1197,10 +1316,14 @@ function HeaderSearchController({
       region={effectiveFilters}
       inputRef={input}
       formRef={form}
+      panelRef={panel}
+      resultsRef={resultsArea}
+      results={overlay?.results}
+      showSuggestions={showSuggestions}
       triggerRef={trigger}
       suggestionRatio={suggestionRatio}
       onOpen={open}
-      onClose={() => close('escape', true)}
+      onClose={dismiss}
       onRemoveScope={removeSearchScope}
       onSuggestion={(href) => {
         if (!canSelectSuggestion()) return;
@@ -1219,7 +1342,7 @@ function HeaderSearchController({
       onRetry={requestRetry}
       onFilters={() => {
         if (!presetIsCurrent()) return;
-        if (filterRegion) close('outside');
+        if (filterRegion && !overlayOpen) close('outside');
         effectiveFilters?.open();
       }}
       inputProps={{
@@ -1314,6 +1437,37 @@ function HeaderSearchController({
           }
         },
       }}
+      onPanelKeyDown={(event) => {
+        if (event.defaultPrevented || composing || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
+          return;
+        if (event.key === 'Escape' && (state.expanded || overlayOpen)) {
+          event.preventDefault();
+          event.stopPropagation();
+          dismiss();
+        }
+        if (event.key !== 'Tab' || (!state.phoneSheet && !overlayOpen)) return;
+        const surface = overlayOpen ? panel.current : form.current;
+        const controls = [
+          ...(surface?.querySelectorAll<HTMLElement>(
+            'a[href],button,input:not([type="hidden"]),textarea,select,summary,[tabindex]',
+          ) ?? []),
+        ].filter(
+          (control) =>
+            control.tabIndex >= 0 &&
+            !control.matches(':disabled') &&
+            !control.closest('[inert],[aria-hidden="true"]') &&
+            control.getClientRects().length > 0,
+        );
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }}
       formProps={{
         onSubmit: (event) => {
           const action = headerSearchAction(locale, requestState.scope);
@@ -1346,34 +1500,11 @@ function HeaderSearchController({
           url.search = new URLSearchParams(new FormData(event.currentTarget) as never).toString();
           if (query.trim()) url.searchParams.set('q', query);
           else url.searchParams.delete('q');
-          visit(`${url.pathname}${url.search}`);
+          visit(`${url.pathname}${url.search}`, requestState.scope);
         },
         onBlur: (event) => {
-          if (!state.phoneSheet && !event.currentTarget.contains(event.relatedTarget as Node | null)) close('outside');
-        },
-        onKeyDown: (event) => {
-          if (event.defaultPrevented || composing || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
-            return;
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            close('escape', true);
-          }
-          if (event.key === 'Tab' && state.phoneSheet) {
-            const controls = Array.from(
-              form.current?.querySelectorAll<HTMLElement>('input:not([type="hidden"]),a[href],button:not(:disabled)') ??
-                [],
-            ).filter((control) => control.tabIndex >= 0 && control.getClientRects().length > 0);
-            const first = controls[0],
-              last = controls.at(-1);
-            if (event.shiftKey && document.activeElement === first) {
-              event.preventDefault();
-              last?.focus();
-            } else if (!event.shiftKey && document.activeElement === last) {
-              event.preventDefault();
-              first?.focus();
-            }
-          }
+          if (!overlayOpen && !state.phoneSheet && !event.currentTarget.contains(event.relatedTarget as Node | null))
+            close('outside');
         },
       }}
     />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -10,15 +10,22 @@ import { useSession } from '../../session/query';
 import { recentBucket } from '../recent-history';
 import { useRecentHistory } from '../recent-history-hook';
 import { HeaderSearch } from './header-search';
+import { headerSearchAction } from './authority';
 import { loadScopedHeaderSuggestions } from './suggestions';
 import type { SearchScope } from './types';
-import { currentHeaderSearchSession, observeHeaderSearchSession } from './session-key';
+import { currentHeaderSearchSession, headerSearchSessionKey, observeHeaderSearchSession } from './session-key';
 import { useHeaderSearchPreset } from './preset';
+import { isGeneralSearchPath, searchOverlayAt, searchOverlayHref } from '../search-overlay-address';
+import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../search-input/intake';
+
+const Overlay = lazy(() => import('../search-overlay').then(({ SearchOverlay }) => ({ default: SearchOverlay })));
 
 /** One responsive owner in AppShell. Route filters register their real controls through the provider. */
 export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; compact?: boolean } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const preset = useHeaderSearchPreset();
   const session = useSession();
   const client = useQueryClient();
@@ -30,13 +37,25 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
   useEffect(() => {
     if (pageScope) history.remember('', pageScope);
   }, [pageScope, bucket]);
-  const committed = preset?.committed ?? /(?:^|\/)search\/?$/.test(location.pathname);
-  const params = committed ? parseSearch(location.searchStr) : (preset?.params ?? {});
+  const overlay = hydrated ? searchOverlayAt(location.publicHref) : undefined;
+  const host = location.publicHref.split('#')[0]!;
+  const previousHost = useRef(host);
+  if (!overlay) previousHost.current = location.publicHref;
+  const committed = Boolean(overlay || preset?.committed);
+  const params = overlay
+    ? location.publicHref.length <= SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT
+      ? parseSearch(overlay.search)
+      : {}
+    : preset?.committed
+      ? parseSearch(location.searchStr)
+      : (preset?.params ?? {});
   const searchState = searchLoaderDeps(params);
   const resource = searchState.resourceScope;
   const kind = resource?.kind === 'realm' ? 'Realm' : 'Collection';
   const remembered = resource
-    ? history.entries.find(({ scope }) => scope?.kind === kind && scope.id.toLowerCase() === resource.id)?.scope
+    ? pageScope?.kind === kind && pageScope.id.toLowerCase() === resource.id
+      ? pageScope
+      : history.entries.find(({ scope }) => scope?.kind === kind && scope.id.toLowerCase() === resource.id)?.scope
     : undefined;
   const routeScope: SearchScope | undefined = resource
     ? {
@@ -49,9 +68,14 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
     : committed && searchState.invalidInput?.key === 'filter'
       ? { kind: 'Realm', id: '', name: m.search_history_unavailable({}, { locale: getLocale() as never }) }
       : undefined;
-  const activeScope = pageScope ?? routeScope;
+  const retainedZone =
+    overlay?.zone && pageScope?.kind === 'Zone' && overlay.zone === pageScope.id && pageScope.searchAction
+      ? { ...pageScope, searchAction: headerSearchAction(getLocale())! }
+      : undefined;
+  const activeScope = overlay ? (routeScope ?? retainedZone) : (pageScope ?? routeScope);
   const fields = searchFormFields(params);
-  const initialQuery = typeof params.q === 'string' ? params.q : '';
+  const query = Array.isArray(params.q) ? params.q[0] : params.q;
+  const initialQuery = typeof query === 'string' ? query : '';
   const draftKey = JSON.stringify([
     location.pathname,
     committed ? (location.state.__TSR_key ?? location.href) : null,
@@ -75,11 +99,45 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
       initialQuery={initialQuery}
       draftKey={draftKey}
       committed={committed}
+      hostPath={host}
       fields={fields}
       pages={preset?.pages}
-      isCurrentPreset={preset?.isCurrent}
-      onNavigate={(href) => {
-        void navigate({ href });
+      isCurrentPreset={!overlay || retainedZone ? preset?.isCurrent : undefined}
+      overlay={
+        overlay
+          ? {
+              historyKey: JSON.stringify([location.state.__TSR_key ?? location.href, headerSearchSessionKey(session)]),
+              results: (
+                <Suspense
+                  fallback={
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {m.header_search_loading()}
+                    </p>
+                  }
+                >
+                  <Overlay address={overlay} />
+                </Suspense>
+              ),
+              dismiss() {
+                const href = previousHost.current.split('#')[0] === host ? previousHost.current : host;
+                void navigate({ href, replace: true, resetScroll: false, hashScrollIntoView: false });
+              },
+            }
+          : undefined
+      }
+      onNavigate={(href, selectedScope) => {
+        const target = new URL(href, 'https://rezics.invalid');
+        if (isGeneralSearchPath(target.pathname)) {
+          const zone =
+            selectedScope?.kind === 'Zone' && pageScope?.kind === 'Zone' && selectedScope.id === pageScope.id
+              ? selectedScope.id
+              : null;
+          void navigate({
+            href: searchOverlayHref(host, target.search, target.hash === '#search-filters', zone),
+            resetScroll: false,
+            hashScrollIntoView: false,
+          });
+        } else void navigate({ href });
       }}
     />
   );

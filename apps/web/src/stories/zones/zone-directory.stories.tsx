@@ -1,16 +1,119 @@
+import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { zonePreviewState, ZonePreview } from './preview';
+import { expect, userEvent, within } from 'storybook/test';
+import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
+import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../../kernel/fake/directory-zone-identity';
+import { prepareZoneDirectoryStory } from '../../kernel/fake/zone-directory';
+import { editions } from '../../kernel/fake/zone-static-editions';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { PageStory, pageReady, type PageStoryContext } from '../page';
+import { prepareDirectoryZoneBindings } from './directory-bindings';
+
+const path = `/zones/${directoryZoneFixtureIds.zones}`;
+const nextCursor = 'static-zone-sample-page-2';
+let current: PageStoryContext | undefined;
+let withheldReadAnonymous = false;
+
+function capture(context: PageStoryContext) {
+  current = context;
+  return () => {
+    if (current === context) current = undefined;
+  };
+}
+
+function prepareDirectory() {
+  const releaseBindings = prepareDirectoryZoneBindings();
+  const releaseListing = prepareZoneDirectoryStory();
+  return () => {
+    releaseListing();
+    releaseBindings();
+  };
+}
+
+function prepareWithheldDirectory() {
+  const release = prepareDirectory();
+  const previous = globalThis.fetch;
+  withheldReadAnonymous = false;
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    if (request.url !== `${storyKernelOrigin}/v1${path}` || request.method !== 'GET') return previous(input, init);
+    withheldReadAnonymous = init?.credentials === 'omit' && !request.headers.has('authorization');
+    return Response.json({ zone: { ...directoryZoneFixtureIdentity('zones'), visibility: 'unlisted' } });
+  }) as typeof fetch;
+  globalThis.fetch = fetcher;
+  return () => {
+    if (globalThis.fetch === fetcher) globalThis.fetch = previous;
+    release();
+  };
+}
 
 const meta = {
   title: 'Zones/Zone Directory',
   id: 'zones-zone-directory',
-  component: ZonePreview,
-  args: { kind: 'zones' },
   parameters: { layout: 'fullscreen' },
-} satisfies Meta<typeof ZonePreview>;
-
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareDirectory} />,
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Home: Story = {};
-export const Catalogue: Story = { ...zonePreviewState('directory', 'All Zones') };
+async function directory({ canvasElement }: { canvasElement: HTMLElement }) {
+  await pageReady({ canvasElement });
+  const canvas = within(canvasElement);
+  const zone = directoryZoneFixtureIdentity('zones');
+  const locale = getLocale();
+  const heading = pickZoneName(zone, locale).text;
+  await expect(await canvas.findByRole('heading', { level: 1, name: heading })).toBeVisible();
+  await expect(canvasElement.querySelector('[data-zone-shell] [data-slot="zone-directory"]')).toBeVisible();
+  return { canvas, locale };
+}
+
+export const Home: Story = {
+  play: async (context) => {
+    const { canvas, locale } = await directory(context);
+    const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, locale).text;
+    await expect(await canvas.findByRole('article', { name: book })).toBeVisible();
+  },
+};
+
+export const Catalogue: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={`/zones?cursor=${nextCursor}#directory`}
+      prepareFixture={prepareDirectory}
+      onReady={capture}
+    />
+  ),
+  play: async (context) => {
+    const { canvas, locale } = await directory(context);
+    const anime = pickZoneName({ labels: editions.anime.name, primaryLanguage: 'en' }, locale).text;
+    await expect(await canvas.findByRole('article', { name: anime })).toBeVisible();
+    await expect(current?.router.state.location.publicHref).toBe(
+      `/${locale}${path}?directoryCursor=${nextCursor}#directory`,
+    );
+    const first = await canvas.findByRole('link', { name: m.zone_directory_first_page() });
+    await expect(first).toHaveAttribute('href', `/${locale}${path}`);
+    await userEvent.click(first);
+    const next = await canvas.findByRole('link', { name: m.zone_directory_next_page() });
+    await expect(next).toHaveAttribute('href', `/${locale}${path}?directoryCursor=${nextCursor}`);
+    await userEvent.click(next);
+    await expect(await canvas.findByRole('article', { name: anime })).toBeVisible();
+    await userEvent.click(await canvas.findByRole('link', { name: m.zone_directory_first_page() }));
+    await expect(await canvas.findByRole('link', { name: m.zone_directory_next_page() })).toBeVisible();
+  },
+};
+
+export const WithheldBinding: Story = {
+  render: () => (
+    <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareWithheldDirectory} onReady={capture} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const locale = getLocale();
+    const next = await canvas.findByRole('link', { name: m.zone_directory_next_page() });
+    await expect(withheldReadAnonymous).toBe(true);
+    await expect(next).toHaveAttribute('href', `/${locale}/zones?cursor=${nextCursor}`);
+    await expect(current?.router.state.location.publicHref).toBe(`/${locale}/zones`);
+  },
+};

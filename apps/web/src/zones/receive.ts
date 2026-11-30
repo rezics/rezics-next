@@ -115,6 +115,7 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
     !items ||
     (headerMode !== undefined && !isZoneHeaderMode(headerMode)) ||
     (value.primaryLanguage !== undefined &&
+      value.primaryLanguage !== null &&
       (typeof value.primaryLanguage !== 'string' || !(UI_LOCALES as readonly string[]).includes(value.primaryLanguage)))
   )
     return;
@@ -129,8 +130,8 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
     ...(headerArtwork ? { headerArtwork } : {}),
     navigation: items,
   };
-  if (typeof value.primaryLanguage === 'string') {
-    zone.primaryLanguage = value.primaryLanguage as NonNullable<ZonePublic['primaryLanguage']>;
+  if (value.primaryLanguage !== undefined) {
+    zone.primaryLanguage = value.primaryLanguage as Exclude<ZonePublic['primaryLanguage'], undefined>;
   }
   return zone;
 }

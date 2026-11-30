@@ -1,13 +1,14 @@
 import type { KernelClient } from '@rezics/client';
 import { followListQuery, getFollowList, type FollowEdge } from '../library/follow-transport';
 
-type NativeDestination = Extract<NonNullable<FollowEdge['destination']>, { kind: 'space' | 'realm' | 'zone' }>;
+type NativeDestination = Extract<NonNullable<FollowEdge['destination']>, { kind: 'realm' | 'zone' }>;
 type ShellFollowType = 'space' | 'zone';
 export type ShellCommunity = {
   id: string;
   kind: NativeDestination['kind'];
   title: string;
   titleLanguage?: string;
+  avatar?: string;
   path: `/${string}`;
 };
 export type ShellCommunities = {
@@ -28,7 +29,7 @@ export function shellFollowDestination(follow: FollowEdge): ShellCommunity | nul
     !('label' in target) ||
     !target.label ||
     !destination ||
-    (destination.kind !== 'space' && destination.kind !== 'realm' && destination.kind !== 'zone') ||
+    (destination.kind !== 'realm' && destination.kind !== 'zone') ||
     follow.targetType !== (destination.kind === 'zone' ? 'zone' : 'space')
   )
     return null;
@@ -44,15 +45,14 @@ export function shellFollowDestination(follow: FollowEdge): ShellCommunity | nul
   };
 }
 
+export function shellZonePath(id: string): `/zones/${string}` {
+  return `/zones/${encodeURIComponent(id)}`;
+}
+
 function shellDestinationPath(destination: NativeDestination): `/${string}` {
-  switch (destination.kind) {
-    case 'space':
-      return `/spaces/${encodeURIComponent(destination.address)}`;
-    case 'realm':
-      return `/realms/${encodeURIComponent(destination.realmId)}`;
-    case 'zone':
-      return `/zones/${encodeURIComponent(destination.zoneId)}`;
-  }
+  return destination.kind === 'zone'
+    ? shellZonePath(destination.zoneId)
+    : `/realms/${encodeURIComponent(destination.realmId)}`;
 }
 
 /** Each destination family gets its own bounded first page. */

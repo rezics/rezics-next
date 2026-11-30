@@ -1,17 +1,20 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Compass, Globe, Settings2, Users } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { ChevronDown, Settings2 } from 'lucide-react';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { shellFollowingQueryKey } from '../library/mine-following-refresh';
 import { useReaderCurrentOrigin } from '../session/reader';
 import { useSession } from '../session/query';
-import { navigationPathMatches, type NavigationSession, type NavigationVisit } from './navigation';
-import { NavigationEntries, NavigationLink, shellNavigationLinkClass } from './navigation-view';
+import { navigationPathMatches, type NavigationVisit } from './navigation';
+import { shellNavigationLinkClass } from './navigation-view';
 import { useLocation } from '@tanstack/react-router';
 import type { ShellCommunities } from './community-navigation';
 
 const CommunitiesContext = createContext<ReactNode>(null);
 type BrowseGroup = 'zones' | 'realms';
+export const shellGuestZonesQueryKey = (locale: string) => ['shell-guest-zones', locale] as const;
 const BrowseGroupContext = createContext<{
   open: Readonly<Record<BrowseGroup, boolean>>;
   setOpen?: (group: BrowseGroup, value: boolean) => void;
@@ -25,60 +28,25 @@ export function SideNavProvider({ communities, children }: { communities?: React
   return (
     <BrowseGroupContext value={{ open, setOpen: setGroupOpen }}>
       {communities === undefined ? (
-        <FollowedCommunities>{children}</FollowedCommunities>
+        <ShellCommunitiesProvider>{children}</ShellCommunitiesProvider>
       ) : (
-        <StaticCommunities content={communities}>{children}</StaticCommunities>
+        <CommunitiesContext value={communities}>{children}</CommunitiesContext>
       )}
     </BrowseGroupContext>
   );
 }
 export const useSideNavCommunities = () => useContext(CommunitiesContext);
 
-function StaticCommunities({ content, children }: { content: ReactNode; children: ReactNode }) {
-  const { pathname } = useLocation();
-  return (
-    <CommunitiesContext value={content ?? <SideNav items={[]} pathname={pathname} showFollowing={false} />}>
-      {children}
-    </CommunitiesContext>
-  );
-}
-
-function FollowLinks({ items, context }: { items: ShellCommunities['items']; context: NavigationVisit }) {
-  return items.map((item) => {
-    const Icon = item.kind === 'zone' ? Compass : item.kind === 'realm' ? Globe : Users;
-    const current = navigationPathMatches(context, item.path, 'prefix');
-    return (
-      <li key={item.id} className="min-w-0">
-        <a
-          href={`/${context.locale}${item.path}`}
-          title={item.title}
-          aria-current={current ? 'page' : undefined}
-          className={shellNavigationLinkClass}
-        >
-          <Icon aria-hidden="true" className="size-4 shrink-0" />
-          <span lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
-            {item.title}
-          </span>
-        </a>
-      </li>
-    );
-  });
-}
-
 function BrowseSection({
   group,
   title,
   items,
   context,
-  session,
-  unavailable,
 }: {
   group: BrowseGroup;
   title: string;
   items: ShellCommunities['items'];
   context: NavigationVisit;
-  session: NavigationSession;
-  unavailable: boolean;
 }) {
   const { open, setOpen } = useContext(BrowseGroupContext);
   return (
@@ -95,20 +63,28 @@ function BrowseSection({
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 -rotate-90 group-open/browse:rotate-0" />
       </summary>
       <ul className="grid min-w-0 gap-1 ps-2">
-        <NavigationEntries context={context} session={session} placement={group}>
-          {(entry) => (
-            <li>
-              <NavigationLink entry={entry} locale={context.locale} />
+        {items.map((item) => {
+          const current = navigationPathMatches(context, item.path, 'prefix');
+          return (
+            <li key={item.id} className="min-w-0">
+              <a
+                href={`/${context.locale}${item.path}`}
+                title={item.title}
+                aria-current={current ? 'page' : undefined}
+                className={shellNavigationLinkClass}
+              >
+                <Avatar size="sm" aria-hidden="true">
+                  {item.avatar && <AvatarImage src={item.avatar} alt="" />}
+                  <AvatarFallback>{Array.from(item.title.trim())[0]?.toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <span lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
+                  {item.title}
+                </span>
+              </a>
             </li>
-          )}
-        </NavigationEntries>
-        <FollowLinks items={items} context={context} />
+          );
+        })}
       </ul>
-      {unavailable && (
-        <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
-          {m.library_follow_unavailable()}
-        </p>
-      )}
     </details>
   );
 }
@@ -117,45 +93,28 @@ export function SideNav({
   items,
   pathname,
   footer,
-  session = 'signed-out',
   showFollowing = true,
-  unavailable = [],
 }: {
   items: ShellCommunities['items'];
   pathname: string;
   footer?: ReactNode;
-  session?: NavigationSession;
   showFollowing?: boolean;
-  unavailable?: NonNullable<ShellCommunities['unavailable']>;
 }) {
   const locale = getLocale();
   const context = { locale, pathname };
-  const spaces = items.filter((item) => item.kind === 'space');
+  const zones = items.filter((item) => item.kind === 'zone');
+  const realms = items.filter((item) => item.kind === 'realm');
+  if (items.length === 0 && !showFollowing) return null;
   return (
     <div className="mt-3 grid min-w-0 gap-1 border-t border-border/60 pt-3">
-      <BrowseSection
-        group="zones"
-        title={m.following_kind_zone()}
-        items={items.filter((item) => item.kind === 'zone')}
-        context={context}
-        session={session}
-        unavailable={unavailable.includes('zone')}
-      />
-      <BrowseSection
-        group="realms"
-        title={m.public_account_realms()}
-        items={items.filter((item) => item.kind === 'realm')}
-        context={context}
-        session={session}
-        unavailable={unavailable.includes('space')}
-      />
+      {zones.length > 0 && (
+        <BrowseSection group="zones" title={m.following_kind_zone()} items={zones} context={context} />
+      )}
+      {realms.length > 0 && (
+        <BrowseSection group="realms" title={m.public_account_realms()} items={realms} context={context} />
+      )}
       {showFollowing && (
         <section aria-label={m.library_following_heading()} className="grid min-w-0 gap-1">
-          {spaces.length > 0 && (
-            <ul className="grid min-w-0 gap-1">
-              <FollowLinks items={spaces} context={context} />
-            </ul>
-          )}
           {footer}
           <a
             href={`/${locale}/library/following`}
@@ -172,17 +131,32 @@ export function SideNav({
 }
 
 const operations = ['follow.list'] as const;
-/** One identity/locale/gate-bound read shared by the rail and the phone drawer. */
-function FollowedCommunities({ children }: { children: ReactNode }) {
+/** The rail and drawer share one view of the current guest or followed destinations. */
+function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const locale = getLocale();
   const { pathname } = useLocation();
   const { state: session } = useSession();
   const origin = useReaderCurrentOrigin(`shell-communities:${locale}`, operations);
   const current = () => origin.current(0);
+  const showGuestZones = session === 'signed-out' && origin.hydrated;
+  const guest = useQuery(
+    {
+      queryKey: shellGuestZonesQueryKey(locale),
+      enabled: showGuestZones,
+      queryFn: async ({ signal }) => {
+        const { readShellGuestZones } = await import('./guest-zone-navigation-action');
+        signal.throwIfAborted();
+        return readShellGuestZones({ data: locale, signal });
+      },
+      staleTime: 60_000,
+      retry: false,
+    },
+    origin.client,
+  );
   const read = useQuery(
     {
-      queryKey: ['shell-communities', origin.subject, locale, origin.lifetime(0)],
-      enabled: origin.hydrated && !!origin.subject && origin.allowed[0] === true,
+      queryKey: [...shellFollowingQueryKey(origin.subject), locale, origin.lifetime(0)],
+      enabled: session === 'signed-in' && origin.hydrated && !!origin.subject && origin.allowed[0] === true,
       queryFn: async ({ signal }) => {
         const guard = () => {
           if (signal.aborted || !current()) throw new DOMException('Community viewer changed', 'AbortError');
@@ -203,23 +177,23 @@ function FollowedCommunities({ children }: { children: ReactNode }) {
     },
     origin.client,
   );
-  const visible = origin.hydrated && !!origin.subject && origin.allowed[0] === true && current();
+  const visible =
+    session === 'signed-in' && origin.hydrated && !!origin.subject && origin.allowed[0] === true && current();
   const data = read.isSuccess && read.data.subject === origin.subject && read.data.locale === locale ? read.data : null;
   const loading = !read.isError && !data;
-  const status = read.isError
-    ? m.library_follow_unavailable()
-    : loading
-      ? m.library_follow_loading()
-      : data && data.items.length === 0
-        ? m.library_following_page_empty()
-        : null;
+  const status =
+    read.isError || data?.unavailable?.length
+      ? m.library_follow_unavailable()
+      : loading
+        ? m.library_follow_loading()
+        : data && data.items.length === 0
+          ? m.library_following_page_empty()
+          : null;
   const communities = (
     <SideNav
-      items={visible ? (data?.items ?? []) : []}
+      items={showGuestZones ? (guest.data ?? []) : visible ? (data?.items ?? []) : []}
       pathname={pathname}
-      session={session}
       showFollowing={visible}
-      unavailable={visible ? (data?.unavailable ?? []) : []}
       footer={
         visible && status ? (
           <p

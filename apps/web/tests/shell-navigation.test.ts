@@ -191,19 +191,12 @@ afterAll(async () => {
   await server?.stop();
 });
 
-type Destination = { name: string; href: string; icon?: boolean };
+type Destination = { name: string; href: string };
 type FoundLink = Destination & { current: string | null; icon: boolean };
 
 function shellDestinations(own: Messages, locale: string, signed: boolean): Destination[] {
   const entry = (key: string, path: string) => ({ name: own[key]!, href: `/${locale}${path}` });
-  return [
-    entry('nav_home', ''),
-    entry('books_catalogue_title', '/books'),
-    entry('nav_screen_catalogue', '/search'),
-    entry('nav_game_catalogue', '/search'),
-    { ...entry('nav_search', '/search'), icon: false },
-    ...(signed ? [entry('nav_library', '/library')] : []),
-  ];
+  return [entry('nav_home', ''), ...(signed ? [entry('nav_library', '/library')] : [])];
 }
 
 async function navigationLinks(page: Page, name: string, expected: Destination[]): Promise<FoundLink[]> {
@@ -254,7 +247,7 @@ async function expectDestinations(
   expect(
     found.map((item) => item.icon),
     where,
-  ).toEqual(expected.map((item) => item.icon ?? true));
+  ).toEqual(expected.map(() => true));
   expect(
     found.map((item) => [item.name, item.current]),
     where,
@@ -316,8 +309,8 @@ test.serial(
     for (const locale of ['en', 'ja'] as const) {
       const own = await messages(locale);
       const home = { name: own.nav_home!, href: `/${locale}` };
-      const books = { name: own.books_catalogue_title!, href: `/${locale}/books` };
-      const search = { name: own.nav_search!, href: `/${locale}/search` };
+      const books = { name: null, href: `/${locale}/books` };
+      const search = { name: null, href: `/${locale}/search` };
       const library = { name: own.nav_library!, href: `/${locale}/library` };
       for (const viewport of [desktop, phone])
         for (const signed of [false, true]) {

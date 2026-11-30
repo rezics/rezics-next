@@ -15,19 +15,18 @@ establish membership of the complete catalogue; its ordering and continuation ar
 Search ordering. Membership of a Realm does not grant management or catalogue authority. The page also mounts
 the shared Search section with its actual Realm identity, released facets and a single 20-row replace window.
 
-Browse and rating discovery open the complete catalogue with the current Realm resource filter. The
-admitted home may supply the [standard search preset](../search/README.md#page-presets) alongside that
-scope. Search owns the draft, submitted URL, conditions, facets, rating controls and recovery. An empty
-scoped query opens all matching works. Native Search checks reader access when executing the query,
-including for verified anonymous readers.
+Browse and rating discovery open Search on the current Realm or Space page with the current Realm resource
+filter. The admitted home may supply the [standard search preset](../search/README.md#page-presets) alongside
+that scope. Search owns the draft, submitted fragment, conditions, facets, rating controls and recovery.
+An empty scoped query opens all matching works. Native Search checks reader access when executing the
+query, including for verified anonymous readers.
 
 Decision: subject links from scoped Search carry a bounded same-locale return through the existing
 Subject `via` field; browser Back retains the full visit when the return cannot be admitted.
 
 Opening a subject from catalogue results retains the exact query, filter, facets, cursor and rating
-selection in its Search return. The return targets the Search results region so the existing Subject
-Connections action can restore keyboard focus. Invalid, non-Realm, cross-locale, private or over-
-2,048-character Search URLs do not become in-page returns.
+selection in its Search return. The Subject Connections action restores the results on the same page.
+Invalid, non-Realm, cross-locale, private or oversized Search URLs do not become in-page returns.
 
 ## Rating meaning and unavailable seams
 
@@ -84,9 +83,9 @@ native continuations remain unchanged.
 The Search handoff performs no reads. Its source URL is at most 2,048 characters and is checked
 against the installed Search schema and Realm scope before it is carried into a Subject link. Link
 construction is bounded by the current URL length; returning reuses the existing `via` sanitizer
-and focuses `#search-results` without changing the preserved query bytes. Canonical Realm-to-Space redirects
-carry the query and fragment. Both route boundaries preserve Search operands beside the separate shelf cursor,
-and mounted Search uses the current pathname. Subject returns accept canonical Space addresses with a Realm predicate.
+and restores the overlay or the embedded results anchor without changing the preserved query bytes.
+Canonical Realm-to-Space redirects carry the query and raw fragment. The overlay preserves the separate shelf
+cursor on the host page. Subject returns accept canonical Space addresses with a Realm predicate.
 
 The focused entry and navigation tests cover parser admission, the shared header and browse links, browser return,
 replacement fencing, limits and supplied 1/6/12 publication windows. Focused Realm, scoped-reader and

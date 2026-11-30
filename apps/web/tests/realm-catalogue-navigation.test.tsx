@@ -4,7 +4,8 @@ import { act, createContext, useContext, useMemo } from 'react';
 import type { Root } from 'react-dom/client';
 import * as start from '../.storybook/react-start';
 import type { SpacePageData } from '../src/community/space';
-import { searchLoaderDeps, searchParams } from '../src/search/search-params';
+import { searchLoaderDeps } from '../src/search/search-params';
+import { searchOverlayAt } from '../src/search/search-overlay-address';
 import { parseSearch, stringifySearch } from '../src/router-search';
 import type { HeaderSearchPreset } from '../src/search/header-search/types';
 
@@ -164,13 +165,7 @@ const communityRoute = createRoute({
   path: '/en/spaces/$address',
   component: Community,
 });
-const searchRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/en/search',
-  validateSearch: searchParams,
-  component: () => <output data-search-admission>{JSON.stringify(searchLoaderDeps(searchRoute.useSearch()))}</output>,
-});
-const routeTree = rootRoute.addChildren([communityRoute, searchRoute]);
+const routeTree = rootRoute.addChildren([communityRoute]);
 let router: ReturnType<typeof makeRouter>;
 function makeRouter() {
   return createRouter({
@@ -272,7 +267,11 @@ test('production composition keeps the shelves and rating link distinct and hand
   ).toBeNull();
   expect(region().querySelectorAll('a')).toHaveLength(2);
   expect(region().querySelectorAll('a')[1]!.href).toBe(browse().href);
-  expect(new URL(browse().href).searchParams.has('ratingPopulation')).toBe(false);
+  const browseAddress = new URL(browse().href);
+  expect(browseAddress.pathname).toBe('/en/spaces/reading');
+  const browseState = searchLoaderDeps(parseSearch(searchOverlayAt(browseAddress.href)!.search));
+  expect(browseState.resourceScope).toEqual({ kind: 'realm', id: id(2) });
+  expect(browseState.ratingPopulation).toBeUndefined();
   expect(host.querySelectorAll('[data-header-search]')).toHaveLength(1);
   expect(currentPreset?.scope).toMatchObject({ kind: 'Realm', id: id(2), name: 'Reading community' });
   expect(currentPreset?.isCurrent?.()).toBe(true);
@@ -285,7 +284,10 @@ test('production composition keeps the shelves and rating link distinct and hand
     expect(cancelled(form(), 'submit')).toBe(true);
     await tick();
   });
-  expect(JSON.parse(host.querySelector('[data-search-admission]')!.textContent!)).toMatchObject({
+  expect(router.state.location.pathname).toBe('/en/spaces/reading');
+  const overlay = searchOverlayAt(router.state.location.publicHref);
+  expect(overlay).toBeDefined();
+  expect(searchLoaderDeps(parseSearch(overlay!.search))).toMatchObject({
     query: submitted.query,
     resourceScope: submitted.resourceScope,
   });
@@ -295,7 +297,7 @@ test('production composition keeps the shelves and rating link distinct and hand
   });
   expect(browse().href).toContain(encodeURIComponent(id(2)));
   expect(currentPreset?.scope?.id).toBe(id(2));
-  expect(field().value).toBe('');
+  expect(searchOverlayAt(router.state.location.publicHref)).toBeUndefined();
 });
 
 test('bounded navigation is independent of 1/6/12 supplied publications and does not start a read', async () => {
@@ -338,7 +340,8 @@ test('read, Realm, route and locale replacements retire the old scoped entry and
     expect(currentPreset?.isCurrent?.()).toBe(true);
     expect(formRequest().resourceScope).toEqual({ kind: 'realm', id: current.page.realm!.id });
   }
-  expect(browse().getAttribute('href')).toStartWith('/de/search?');
+  expect(new URL(browse().href).pathname).toBe('/en/spaces/different');
+  expect(new URL(form().action).pathname).toBe('/de/search');
 });
 
 test('null or malformed Realm never uses a Space id; removed, orphaned and denied current reads expose honest absence', async () => {
@@ -445,5 +448,5 @@ test('a cached signed-in reader cannot put a protected community destination int
   expect(html).toContain(m.realm_catalogue_unavailable());
   expect(html).not.toContain(protectedPage.realm!.title);
   expect(html).not.toContain(protectedPage.realm!.id);
-  expect(html).not.toContain('/search?');
+  expect(html).not.toContain('#search?');
 });

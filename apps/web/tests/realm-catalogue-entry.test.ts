@@ -13,16 +13,15 @@ const admitted = (href: string) =>
 test('each locale hands canonical membership to ordinary Search without a rating population or inherited state', () => {
   for (const locale of locales) {
     const entry = realmCatalogueEntry(realm.toUpperCase(), locale)!;
-    const url = new URL(entry.browseHref, 'https://site.test');
+    const url = new URL(entry.searchAction, 'https://site.test');
     expect(url.pathname).toBe(`/${locale}/search`);
     expect([...url.searchParams.keys()]).toEqual(['filter']);
-    expect(admitted(entry.browseHref)).toMatchObject({
+    expect(admitted(entry.searchAction)).toMatchObject({
       query: '',
       resourceScope: { kind: 'realm', id: realm },
       sort: undefined,
     });
-    expect(admitted(entry.browseHref).ratingPopulation).toBeUndefined();
-    expect(entry.action).toBe(url.pathname);
+    expect(admitted(entry.searchAction).ratingPopulation).toBeUndefined();
     expect(parseSearchResourceScope(entry.filter).scope?.id).toBe(realm);
   }
 });
@@ -30,11 +29,11 @@ test('each locale hands canonical membership to ordinary Search without a rating
 test('1/128/512 UTF-8 bytes, spaces and URL syntax round trip through the installed parser', () => {
   const entry = realmCatalogueEntry(realm, 'ja')!;
   for (const query of ['x', 'x'.repeat(128), 'x'.repeat(512), '界'.repeat(170) + 'ab', '  雪 + & ? / # %  ']) {
-    const url = new URL(entry.browseHref, 'https://site.test');
+    const url = new URL(entry.searchAction, 'https://site.test');
     url.searchParams.set('q', query);
     expect(admitted(url.href)).toMatchObject({ query, resourceScope: { kind: 'realm', id: realm } });
   }
-  expect(admitted(entry.browseHref).query).toBe('');
+  expect(admitted(entry.searchAction).query).toBe('');
   for (const query of ['x'.repeat(513), '界'.repeat(171), '😀'.repeat(129)]) {
     const raw = parse(searchParams, { q: query });
     expect(raw.q).toBe(query);

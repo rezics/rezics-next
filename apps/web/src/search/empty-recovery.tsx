@@ -39,6 +39,7 @@ export function emptyRecoveryActionLinks(
   actions: readonly Action[],
   labels: Labels,
   queryTarget = 'empty-recovery-query',
+  hrefForState?: (state: SearchLoaderDeps) => string,
 ): ActionLink[] {
   const options = messageOptions(locale);
   const firstPage = { ...state, cursor: undefined };
@@ -46,12 +47,14 @@ export function emptyRecoveryActionLinks(
   const propertyLabel = (property: string) =>
     localizedLabel(labels.groups.find((group) => group.property === property)?.labels ?? {}, locale).text || property;
   const result: ActionLink[] = [];
+  const hrefFor = (next: SearchLoaderDeps, focus: string) =>
+    hrefForState?.(next) ?? focused(discoverySearchHref(locale, next), focus);
   for (const action of actions) {
     if (action.kind === 'edit-query') {
       result.push({
         key: action.kind,
         label: m.search_empty_edit_phrase({}, options),
-        href: focused(discoverySearchHref(locale, firstPage), queryTarget),
+        href: hrefFor(firstPage, queryTarget),
       });
       continue;
     }
@@ -59,7 +62,7 @@ export function emptyRecoveryActionLinks(
       result.push({
         key: action.kind,
         label: m.search_empty_remove_type({ type: typeLabel }, options),
-        href: focused(discoverySearchHref(locale, { ...firstPage, type: undefined }), 'search-filter-entry'),
+        href: hrefFor({ ...firstPage, type: undefined }, 'search-filter-entry'),
       });
       continue;
     }
@@ -70,10 +73,7 @@ export function emptyRecoveryActionLinks(
       result.push({
         key: JSON.stringify(action),
         label: m.search_empty_remove_kind({ kind: label }, options),
-        href: focused(
-          discoverySearchHref(locale, { ...firstPage, kinds: kinds.length ? kinds : undefined }),
-          'search-filter-entry',
-        ),
+        href: hrefFor({ ...firstPage, kinds: kinds.length ? kinds : undefined }, 'search-filter-entry'),
       });
       continue;
     }
@@ -86,7 +86,7 @@ export function emptyRecoveryActionLinks(
       result.push({
         key: JSON.stringify(action),
         label: m.search_empty_remove_facet({ value }, options),
-        href: focused(discoverySearchHref(locale, { ...firstPage, facets }), 'search-filter-entry'),
+        href: hrefFor({ ...firstPage, facets }, 'search-filter-entry'),
       });
       continue;
     }
@@ -98,7 +98,7 @@ export function emptyRecoveryActionLinks(
       result.push({
         key: JSON.stringify(action),
         label: m.search_empty_remove_range({ property: propertyLabel(action.property) }, options),
-        href: focused(discoverySearchHref(locale, nextPage), 'search-filter-entry'),
+        href: hrefFor(nextPage, 'search-filter-entry'),
       });
     }
   }
@@ -117,6 +117,8 @@ export function EmptySearchRecovery({
   ownerKey,
   observation,
   onNavigate,
+  hrefForState,
+  onEditQuery,
   onRetry,
   retryRef,
   onRetryFocus,
@@ -128,6 +130,8 @@ export function EmptySearchRecovery({
   ownerKey?: string | undefined;
   observation?: object | undefined;
   onNavigate?: ((href: string) => void) | undefined;
+  hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
+  onEditQuery?: (() => void) | undefined;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
   retryRef?: { current: HTMLButtonElement | null } | undefined;
   onRetryFocus?: ((source: HTMLButtonElement) => void) | undefined;
@@ -157,11 +161,28 @@ export function EmptySearchRecovery({
   const currentVisit = sameOwner(visit.owner, currentOwner)
     ? visit
     : { owner: currentOwner, revision: visit.revision + 1, retrying: false };
-  const actions = emptyRecoveryActionLinks(locale, state, recovery.actions, labels, queryId);
+  const actions = emptyRecoveryActionLinks(locale, state, recovery.actions, labels, queryId, hrefForState);
   const suggestions = recovery.alternatives.map((alternative) => ({
     ...alternative,
-    href: emptyRecoveryAlternativeHref(locale, state, alternative.query),
+    href:
+      hrefForState?.({ ...state, syntax: undefined, query: alternative.query, cursor: undefined }) ??
+      emptyRecoveryAlternativeHref(locale, state, alternative.query),
   }));
+  const follow = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (
+      !hrefForState ||
+      !onNavigate ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    onNavigate(event.currentTarget.getAttribute('href')!);
+  };
   function retry() {
     const owner = retryLock.current.owner;
     if (!onRetry || retryLock.current.active) return;
@@ -186,18 +207,24 @@ export function EmptySearchRecovery({
           <EmptyDescription>{m.search_empty_recovery_help({}, options)}</EmptyDescription>
         </EmptyHeader>
         {actions.some((action) => action.key === 'edit-query') ? (
-          <QueryTextRecovery
-            syntax={state.syntax}
-            key={currentVisit.revision}
-            value={state.query}
-            locale={locale}
-            control="search"
-            controlId={queryId}
-            compact
-            label={m.search_empty_edit_phrase({}, options)}
-            applyLabel={m.search_empty_search({}, options)}
-            onApply={(query) => onNavigate?.(discoverySearchHref(locale, { ...state, query, cursor: undefined }))}
-          />
+          onEditQuery ? (
+            <Button type="button" variant="outline" onClick={onEditQuery}>
+              {m.search_empty_edit_phrase({}, options)}
+            </Button>
+          ) : (
+            <QueryTextRecovery
+              syntax={state.syntax}
+              key={currentVisit.revision}
+              value={state.query}
+              locale={locale}
+              control="search"
+              controlId={queryId}
+              compact
+              label={m.search_empty_edit_phrase({}, options)}
+              applyLabel={m.search_empty_search({}, options)}
+              onApply={(query) => onNavigate?.(discoverySearchHref(locale, { ...state, query, cursor: undefined }))}
+            />
+          )
         ) : null}
         {actions.some((action) => action.key !== 'edit-query') ? (
           <ul aria-label={m.search_empty_remove_actions({}, options)} className="flex w-full flex-wrap gap-2">
@@ -205,7 +232,7 @@ export function EmptySearchRecovery({
               .filter((action) => action.key !== 'edit-query')
               .map((action) => (
                 <li key={action.key}>
-                  <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={action.href}>
+                  <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={action.href} onClick={follow}>
                     {action.label}
                   </a>
                 </li>
@@ -224,7 +251,11 @@ export function EmptySearchRecovery({
             <ul className="grid gap-2">
               {suggestions.map((suggestion) => (
                 <li key={`${suggestion.query}:${suggestion.label}`}>
-                  <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={suggestion.href}>
+                  <a
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                    href={suggestion.href}
+                    onClick={follow}
+                  >
                     {m.search_empty_try_query({ query: suggestion.label }, options)}
                   </a>
                 </li>

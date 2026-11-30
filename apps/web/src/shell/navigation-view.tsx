@@ -1,24 +1,8 @@
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { cn } from '@rezics/ui/utils';
-import {
-  Clapperboard,
-  Compass,
-  FilePenLine,
-  FileText,
-  Folders,
-  Gamepad2,
-  Globe,
-  House,
-  Inbox,
-  Library,
-  ReceiptText,
-  ShieldCheck,
-} from 'lucide-react';
+import { FilePenLine, FileText, Folders, House, Inbox, Library, ReceiptText, ShieldCheck } from 'lucide-react';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { knowledgeNavigation } from '../knowledge/navigation';
-import { bookCatalogueNavigation } from '../books/catalogue/navigation';
-import { discoveryCataloguePath } from '../search/search-params';
 import {
   createNavigation,
   resolveNavigation,
@@ -31,28 +15,7 @@ import {
 } from './navigation';
 
 export const defaultNavigation = createNavigation([
-  bookCatalogueNavigation,
   knowledgeNavigation,
-  {
-    id: 'catalogue.screen',
-    kind: 'navigation',
-    group: 'primary',
-    order: 21,
-    href: discoveryCataloguePath(['schema:Movie', 'schema:TVSeries']),
-    label: ({ locale }) => m.nav_screen_catalogue({}, { locale }),
-    icon: Clapperboard,
-    match: 'query',
-  },
-  {
-    id: 'catalogue.games',
-    kind: 'navigation',
-    group: 'primary',
-    order: 22,
-    href: discoveryCataloguePath(['schema:VideoGame']),
-    label: ({ locale }) => m.nav_game_catalogue({}, { locale }),
-    icon: Gamepad2,
-    match: 'query',
-  },
   {
     id: 'shell.home',
     kind: 'navigation',
@@ -61,32 +24,6 @@ export const defaultNavigation = createNavigation([
     href: '/',
     label: ({ locale }) => m.nav_home({}, { locale }),
     icon: House,
-  },
-  {
-    id: 'shell.search',
-    kind: 'navigation',
-    group: 'primary',
-    order: 10,
-    href: '/search',
-    label: ({ locale }) => m.nav_search({}, { locale }),
-  },
-  {
-    id: 'shell.zones.directory',
-    kind: 'navigation',
-    group: 'zones',
-    order: 0,
-    href: '/zones',
-    label: ({ locale }) => m.zone_directory_heading({}, { locale }),
-    icon: Compass,
-  },
-  {
-    id: 'shell.realms.directory',
-    kind: 'navigation',
-    group: 'realms',
-    order: 0,
-    href: '/realms/directory',
-    label: ({ locale }) => m.realm_directory_heading({}, { locale }),
-    icon: Globe,
   },
   {
     id: 'shell.library',
@@ -248,7 +185,6 @@ function NavigationEntry({
 
 export const shellNavigationLinkClass =
   'flex min-h-10 min-w-0 items-center gap-2 rounded-md p-2 text-sm wrap-anywhere whitespace-normal outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground';
-export const shellTextOnlyNavigationLinkClass = "before:size-4 before:shrink-0 before:content-['']";
 
 export function NavigationLink({
   entry,
@@ -259,7 +195,6 @@ export function NavigationLink({
 }) {
   const Icon = entry.icon;
   const current = entry.current ? 'page' : undefined;
-  const className = cn(shellNavigationLinkClass, entry.id === 'shell.search' && shellTextOnlyNavigationLinkClass);
   const content = (
     <>
       {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
@@ -274,7 +209,7 @@ export function NavigationLink({
         aria-disabled="true"
         aria-current={current}
         title={unavailable}
-        className={cn(className, 'text-muted-foreground')}
+        className={`${shellNavigationLinkClass} text-muted-foreground`}
       >
         {content}
         <span className="sr-only">{`: ${unavailable}`}</span>
@@ -282,7 +217,7 @@ export function NavigationLink({
     );
   }
   return (
-    <a href={entry.href} aria-current={current} className={className}>
+    <a href={entry.href} aria-current={current} className={shellNavigationLinkClass}>
       {content}
     </a>
   );

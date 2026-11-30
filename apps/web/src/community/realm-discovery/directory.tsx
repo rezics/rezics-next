@@ -10,17 +10,20 @@ export function RealmDirectory({
   locale,
   sort,
   onSortChange,
+  heading,
 }: {
   locale: Locale;
   sort: RealmDiscoverySort;
   onSortChange: (sort: RealmDiscoverySort) => void;
+  heading?: string;
 }) {
   const options = { locale };
+  const title = heading ?? m.realm_directory_heading({}, options);
   return (
     <div className="flex w-full max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{m.realm_directory_heading({}, options)}</h1>
+      <h1 className="text-2xl font-semibold">{title}</h1>
       <ToggleGroup
-        aria-label={m.realm_directory_heading({}, options)}
+        aria-label={title}
         variant="outline"
         value={[sort]}
         onValueChange={([next]) => {

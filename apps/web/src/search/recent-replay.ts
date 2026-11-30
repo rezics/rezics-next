@@ -1,6 +1,13 @@
 import { parseSearchResourceScope, searchResourceScopeClause } from './advanced-scope';
 import type { RecentEntry as HistoryEntry } from './recent-history';
 import type { RecentEntry } from './recent-request';
+import { isGeneralSearchPath, searchOverlayHref } from './search-overlay-address';
+
+/** Native replay evidence keeps its installed request address. Browser links open the header. */
+export function recentBrowserHref(locale: string, admitted: string): string {
+  const url = new URL(admitted, 'https://rezics.invalid');
+  return isGeneralSearchPath(url.pathname) ? searchOverlayHref(`/${locale}`, url.search) : `/${locale}${admitted}`;
+}
 
 export function recentScopePath(scope: NonNullable<RecentEntry['scope']>): string {
   return scope.kind === 'route' ? '/library' : `/${scope.kind === 'realm' ? 'realms' : 'collections'}/${scope.id}`;

@@ -10,6 +10,7 @@ import { SideNav } from '../shell/side-nav';
 import { NotificationsLink } from '../shell/top-bar';
 import type { NavigationSession } from '../shell/navigation';
 import { sessionQuery } from '../session/query';
+import { directoryZoneFixtureIds } from '../kernel/fake/directory-zone-identity';
 import { catalogueNavigation } from '../features/catalogue/navigation';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { UnreadBadgeView } from '../inbox/unread-badge';
@@ -87,7 +88,12 @@ function PreparedShellPreview({
                 path: '/realms/reading',
               },
               { id: 'field-notes', kind: 'zone', title: 'Field Notes', path: '/zones/field-notes' },
-              { id: 'quiet', kind: 'space', title: 'A quiet space', path: '/spaces/quiet' },
+              {
+                id: directoryZoneFixtureIds.zones,
+                kind: 'zone',
+                title: 'Zone directory fixture',
+                path: `/zones/${directoryZoneFixtureIds.zones}`,
+              },
             ]}
           />
         ) : null
@@ -277,20 +283,12 @@ export const FoldedCommunities: Story = {
     const realm = within(realms).getByRole('link', { name: 'Reading together' });
     await expect(zone).toBeVisible();
     await expect(realm).toBeVisible();
-    await expect(within(zones).getByRole('link', { name: m.zone_directory_heading() })).toHaveAttribute(
+    await expect(within(zones).getByRole('link', { name: 'Zone directory fixture' })).toHaveAttribute(
       'href',
-      `/${getLocale()}/zones`,
+      `/${getLocale()}/zones/${directoryZoneFixtureIds.zones}`,
     );
-    await expect(within(realms).getByRole('link', { name: m.realm_directory_heading() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/realms/directory`,
-    );
-
-    const search = surface.getByRole('link', { name: m.nav_search(), exact: true });
-    await expect(search.querySelector('svg')).toBeNull();
-    const homeLabel = surface.getByRole('link', { name: m.nav_home(), exact: true }).querySelector('span')!;
-    const searchLabel = search.querySelector('span')!;
-    await expect(Math.abs(homeLabel.getBoundingClientRect().x - searchLabel.getBoundingClientRect().x)).toBeLessThan(1);
+    await expect(within(realms).queryByRole('link', { name: m.realm_directory_heading() })).toBeNull();
+    await expect(surface.queryByRole('link', { name: m.nav_search(), exact: true })).toBeNull();
 
     const toggle = zones.querySelector('summary')!;
     await userEvent.click(toggle);
@@ -312,7 +310,6 @@ export const FoldedCommunities: Story = {
       ? within(await within(document.body).findByRole('navigation', { name: m.shell_navigation(), exact: true }))
       : surface;
     const section = within(visible.getByRole('region', { name: m.library_following_heading() }));
-    await expect(section.getByRole('link', { name: 'A quiet space' })).toBeVisible();
     await expect(section.getByRole('link', { name: m.shell_manage_following() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library/following`,
@@ -409,7 +406,7 @@ export const PhoneNavigationOpen: Story = {
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const menu = within(await within(document.body).findByRole('dialog', { name: m.shell_navigation() }));
-    await expect(menu.getByRole('link', { name: m.nav_search() })).toHaveAttribute('href', `/${getLocale()}/search`);
+    await expect(menu.getByRole('link', { name: m.nav_home() })).toHaveAttribute('href', `/${getLocale()}`);
     await expect(menu.getByRole('link', { name: m.shell_manage_following() })).toBeVisible();
     await closeToTrigger(trigger);
   },

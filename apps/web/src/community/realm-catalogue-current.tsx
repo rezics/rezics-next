@@ -91,7 +91,7 @@ export function RealmCatalogueCurrent({
         kind: 'Realm',
         id: entry.realmId,
         name: community?.name ?? realm.title,
-        searchAction: entry.browseHref,
+        searchAction: entry.searchAction,
         ...(avatar && variant ? { image: coverSrc(avatar.id, variant.format, variant.width) } : {}),
       },
       ...(searchDefaults ? { params: searchDefaults } : {}),
@@ -105,6 +105,7 @@ export function RealmCatalogueCurrent({
         key={`navigation-${source.serial}`}
         realm={admitted && realm ? { id: realm.id, name: community?.name ?? realm.title } : null}
         locale={locale}
+        hostHref={location.publicHref}
         isCurrent={isCurrent}
       />
       {admitted && entry ? (

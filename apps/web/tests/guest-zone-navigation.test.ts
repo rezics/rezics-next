@@ -1,0 +1,94 @@
+import { expect, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
+import { QueryClient } from '@tanstack/react-query';
+import { guestSidebarZoneIds, loadShellGuestZones } from '../src/shell/guest-zone-navigation';
+import { refreshFollowing, shellFollowingQueryKey } from '../src/library/mine-following-refresh';
+import { zoneImageSrc } from '../src/zones/appearance';
+import { anonymousZoneFetch } from '../src/zones/public-zone-read';
+
+const id = (value: number) => `0193ca00-0000-7000-8000-${String(value).padStart(12, '0')}`;
+const catalogue = id(10);
+const zones = id(11);
+const realms = id(12);
+const unlisted = id(13);
+const wrongIdentity = id(14);
+const failed = id(15);
+const unlabelled = id(16);
+const avatar = { id: id(32), format: 'webp' as const, width: 32, height: 32 };
+
+test('a confirmed follow change refreshes every shell locale of the acting viewer', () => {
+  const client = new QueryClient();
+  const acting = [
+    ['en', 'current'],
+    ['ja', 'current'],
+  ].map(([locale, lifetime]) => [...shellFollowingQueryKey('acting'), locale, lifetime]);
+  const other = [...shellFollowingQueryKey('other'), 'en', 'other'];
+  const guest = ['shell-guest-zones', 'en'];
+  for (const key of [...acting, other, guest]) client.setQueryData(key, []);
+  refreshFollowing(client, 'acting', true);
+  for (const key of acting) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  expect(client.getQueryState(guest)?.isInvalidated).toBe(false);
+});
+
+test('guest selection preserves ordered distinct native Zone IDs and caps fan-out at twelve', () => {
+  const many = Array.from({ length: 15 }, (_, index) => id(index + 1));
+  expect(guestSidebarZoneIds(` ,${catalogue.toUpperCase()}, invalid, ${catalogue}, ${many.join(',')}`)).toEqual([
+    catalogue,
+    ...many.filter((value) => value !== catalogue).slice(0, 11),
+  ]);
+  expect(guestSidebarZoneIds(undefined)).toEqual([]);
+  expect(guestSidebarZoneIds('x'.repeat(4097))).toEqual([]);
+});
+
+test('guest rows use current anonymous Zone identity, locale and avatar in configured order', async () => {
+  const requested: string[] = [];
+  const records = {
+    [catalogue]: { labels: { en: 'Formerly Games', ja: 'ゲーム資料室' }, primaryLanguage: 'en', avatar },
+    [zones]: { labels: { en: 'Zone atlas' }, primaryLanguage: 'en' },
+    [realms]: { labels: { ja: '交流の案内' }, primaryLanguage: null },
+    [unlisted]: { labels: { en: 'Withheld from the public sidebar' }, visibility: 'unlisted' },
+    [wrongIdentity]: { id: id(98), labels: { en: 'Another Zone' } },
+    [unlabelled]: { labels: {} },
+  };
+  const client = createKernelClient('https://kernel.test', {
+    fetch: anonymousZoneFetch((async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      const selected = url.pathname.split('/').at(-1)!;
+      requested.push(selected);
+      expect(request.method).toBe('GET');
+      expect(url.pathname).toBe(`/v1/zones/${selected}`);
+      expect(request.headers.get('authorization')).toBeNull();
+      expect(init?.credentials).toBe('omit');
+      expect(request.cache).toBe('no-store');
+      expect(request.redirect).toBe('manual');
+      if (selected === failed) return Response.json({ code: 'unavailable' }, { status: 503 });
+      if (selected === catalogue) await Bun.sleep(20);
+      return Response.json({
+        zone: {
+          id: selected,
+          revision: '1',
+          visibility: 'public',
+          appearance: {},
+          navigation: [],
+          ...records[selected],
+        },
+      });
+    }) as typeof fetch),
+  });
+  const ordered = [catalogue, failed, zones, wrongIdentity, realms, unlisted, unlabelled];
+  expect(await loadShellGuestZones(client, ordered, 'ja')).toEqual([
+    {
+      id: catalogue,
+      kind: 'zone',
+      title: 'ゲーム資料室',
+      titleLanguage: 'ja',
+      avatar: zoneImageSrc(avatar),
+      path: `/zones/${catalogue}`,
+    },
+    { id: zones, kind: 'zone', title: 'Zone atlas', titleLanguage: 'en', path: `/zones/${zones}` },
+    { id: realms, kind: 'zone', title: '交流の案内', titleLanguage: 'ja', path: `/zones/${realms}` },
+  ]);
+  expect(requested.toSorted()).toEqual(ordered.toSorted());
+});

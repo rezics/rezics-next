@@ -502,6 +502,14 @@ Collection mount route, which omits unreadable entries entirely. Configuration r
 and contains the exact mounted IDs and documents for authorized maintenance. Public metadata has exactly
 `ZonePublic` even for an owner; owner fields appear only in configuration, owned listing and mutation responses.
 
+The public Zones and Realms directory experiences are ordinary public Zone homes. The Web deployment
+binds each directory to its native Zone ID through `ZONES_DIRECTORY_ZONE_ID` and
+`REALMS_DIRECTORY_ZONE_ID`. The bound Zone supplies the current name, avatar, URL and access
+admission. Its home supplies the corresponding live public directory. A directory Zone can appear
+in the configured guest sidebar and in an account's native Zone follows in the same way as other Zones.
+Existing public directory URLs lead to the configured public Zone and keep their listing cursor or sort.
+Catalogue Zones use ordinary authored Zone pages and their admitted sources.
+
 Appearance is the EXISTING root `props.appearance` vocabulary: density `compact|comfortable`, radius
 `sm|md|lg`, surface `flat|cards`, cover `portrait|square|landscape`, headingScale `md|lg`. The shell's effective
 appearance is the home document's tokens overlaid by the selected document's tokens, per key. Omitted keys

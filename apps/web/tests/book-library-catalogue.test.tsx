@@ -49,7 +49,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { BookCataloguePage } = await import('../src/books/catalogue/page');
 const { bookCatalogueTypes, bookDiscoveryHref, readBookCatalogue } = await import('../src/books/catalogue/model');
-const { defaultNavigation } = await import('../src/shell/navigation-view');
+const { bookCatalogueNavigation } = await import('../src/books/catalogue/navigation');
 const { resolveNavigation } = await import('../src/shell/navigation');
 const { locales, setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
@@ -234,7 +234,7 @@ test.each(locales)(
   'localized public entry and all three exact shelf destinations preserve native defaults: %s',
   async (locale) => {
     setLocale(locale, { reload: false });
-    const nav = resolveNavigation(defaultNavigation, { locale, pathname: `/${locale}/books` });
+    const nav = resolveNavigation([bookCatalogueNavigation], { locale, pathname: `/${locale}/books` });
     expect(nav.find((entry) => entry.id === 'books.catalogue')).toMatchObject({
       href: `/${locale}/books`,
       current: true,

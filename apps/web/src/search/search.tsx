@@ -1,5 +1,5 @@
 import { SearchTextMeaning } from './search-text-meaning';
-import { QueryTextRecovery } from './query-text-recovery';
+import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
 
 export {
   correctSearchInput,
@@ -40,8 +40,8 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { cn } from '@rezics/ui/utils';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { getLocale, locales } from '../paraglide/runtime.js';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { deLocalizeUrl, getLocale, locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { kernelClient } from '../kernel/client.ts';
 import { requestLanguages } from '../kernel/languages.ts';
@@ -88,6 +88,7 @@ import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
 
 import { useRegisterHeaderSearchFilters } from './header-search/filter-region';
+import { searchOverlayAt } from './search-overlay-address';
 import { ConditionEditor, conditionEditorHasRawEdits, type ConditionEditorDraftState } from './condition-editor';
 import { searchQuantityUnitText } from './condition-quantity';
 import type { ConditionEntityContext } from './condition-entity';
@@ -348,6 +349,8 @@ export function SearchPage({
   formAction,
   heading,
   embedded = false,
+  overlay = false,
+  onEditQuery,
   isCurrent = () => true,
 }: {
   query: string;
@@ -368,6 +371,8 @@ export function SearchPage({
   formAction?: string | undefined;
   heading?: ReactNode;
   embedded?: boolean;
+  overlay?: boolean;
+  onEditQuery?: ((range?: { start: number; end: number }) => void) | undefined;
   isCurrent?: (() => boolean) | undefined;
 }) {
   const sourceData = data;
@@ -382,6 +387,7 @@ export function SearchPage({
   const applyDescriptionId = useId();
   const locale = localeProp ?? getLocale();
   const filterCopy = filterApplicationCopy(locale);
+  const filterPanelId = overlay ? 'header-search-filters' : 'search-filters';
   const personal = useDiscoveryPersonalResults({
     source: data?.discovery,
     request: data?.queryState ? discoveryRequest(data.queryState, requestLanguages(locale)) : undefined,
@@ -711,7 +717,7 @@ export function SearchPage({
   const openFilters = useCallback(() => {
     const owner = latestStateKey.current;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const desktop = window.matchMedia('(min-width: 1024px)').matches;
+    const desktop = overlay || window.matchMedia('(min-width: 1024px)').matches;
     const surface = desktop ? 'desktop' : 'mobile';
     const id = filterFocus.begin({
       owner,
@@ -723,7 +729,7 @@ export function SearchPage({
     });
     setFilterSurface(surface);
     if (desktop) filterFocus.schedule(id, owner);
-  }, [filterFocus]);
+  }, [filterFocus, overlay]);
   const closeFilters = useCallback(() => {
     const owner = latestStateKey.current;
     const surfaceRoot = desktopPanel.current ?? document.querySelector<HTMLElement>('[role="dialog"]');
@@ -738,7 +744,7 @@ export function SearchPage({
   }, [filterFocus]);
   useEffect(() => {
     if (filterSurface === 'desktop') filterFocus.restoreOpen(latestStateKey.current, 'desktop');
-    if (!filterSurface) return;
+    if (!filterSurface || overlay) return;
     const media = window.matchMedia('(min-width: 1024px)');
     const resize = () => {
       const next = media.matches ? 'desktop' : 'mobile';
@@ -748,7 +754,7 @@ export function SearchPage({
     };
     media.addEventListener('change', resize);
     return () => media.removeEventListener('change', resize);
-  }, [filterFocus, filterSurface]);
+  }, [filterFocus, filterSurface, overlay]);
   useEffect(() => {
     if (initiallyOpen) openFilters();
   }, [initiallyOpen, openFilters]);
@@ -758,10 +764,15 @@ export function SearchPage({
 
   const hasFilterPanel = data !== undefined;
   const filterRegion = useMemo(
-    () => ({ activeCount: activeFilterCount, open: openFilters }),
-    [activeFilterCount, openFilters],
+    () => ({
+      activeCount: activeFilterCount,
+      open: openFilters,
+      expanded: filterSurface !== undefined,
+      controls: filterPanelId,
+    }),
+    [activeFilterCount, openFilters, filterSurface, filterPanelId],
   );
-  useRegisterHeaderSearchFilters(hasFilterPanel, filterRegion);
+  useRegisterHeaderSearchFilters(hasFilterPanel, filterRegion, overlay);
   const revertStatus = useRef<HTMLParagraphElement>(null);
   const nativeObservation = discovery?.status === 'ready' ? discovery.page : result;
   const checkpoint = nativeObservation?.as_of;
@@ -790,21 +801,72 @@ export function SearchPage({
       onRetry={onRetry}
       retryState={committedState}
       recoveryOwnerKey={recoveryOwnerKey}
-      onNavigate={(href) => {
-        void router?.navigate({ href });
-      }}
+      onNavigate={navigate}
+      onResultLink={overlay ? followResult : undefined}
       retryFocus={retryFocus}
       currentSearchHref={searchHref}
       personal={personal}
       windowNavigation={windowNavigation}
       hrefForState={hrefFor}
       formAction={formAction}
+      overlay={overlay}
+      onEditQuery={onEditQuery}
     />
   );
-  const navigate = (href: string) => {
-    if (!isCurrent()) return;
-    void router?.navigate({ href });
-  };
+  function navigate(href: string) {
+    if (!isCurrent() || !router) return;
+    const host = router.state.location.publicHref.split('#')[0];
+    if (!overlay || !searchOverlayAt(href) || href.split('#')[0] !== host) {
+      void router.navigate({ href });
+      return;
+    }
+    const source = document.activeElement;
+    void router.navigate({ href, resetScroll: false, hashScrollIntoView: false }).then(() => {
+      requestAnimationFrame(() => {
+        if (
+          router.state.location.publicHref !== href ||
+          source?.isConnected ||
+          document.activeElement !== document.body
+        )
+          return;
+        document
+          .querySelector<HTMLElement>(
+            '[data-search-overlay-results] [data-search-results], [data-search-overlay-panel] [data-search-composer] input',
+          )
+          ?.focus({ preventScroll: true });
+      });
+    });
+  }
+  function followResult(event: MouseEvent<HTMLElement>) {
+    if (
+      !router ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !(event.target instanceof Element)
+    )
+      return;
+    const anchor = event.target.closest<HTMLAnchorElement>('a[href]');
+    const href = anchor?.getAttribute('href');
+    if (
+      !anchor ||
+      !href ||
+      href.startsWith('#') ||
+      (anchor.target && anchor.target.toLowerCase() !== '_self') ||
+      anchor.hasAttribute('download') ||
+      anchor.relList.contains('external')
+    )
+      return;
+    const url = new URL(anchor.href);
+    if (url.origin !== anchor.ownerDocument.location.origin || !['http:', 'https:'].includes(url.protocol)) return;
+    const [, params, route] = router.getMatchedRoutes(deLocalizeUrl(url).pathname);
+    if ((!route?.options.component && !route?.options.loader && !route?.options.beforeLoad) || params['**']) return;
+    event.preventDefault();
+    navigate(`${url.pathname}${url.search}${url.hash}`);
+  }
   const clearResourceLanguage = () =>
     setDraft((previous) => ({
       ...previous,
@@ -857,7 +919,7 @@ export function SearchPage({
         conditionDraftState.current = undefined;
         setRevertVersion((previous) => previous + 1);
       }
-      navigate(`${action.pathname}${action.search}`);
+      navigate(overlay ? hrefFor(editedState) : `${action.pathname}${action.search}`);
     }
   };
   const invalidInput = (event: React.FormEvent<HTMLFormElement>) => {
@@ -900,36 +962,38 @@ export function SearchPage({
   };
   const filterEntrance = (
     <div className="min-w-0 space-y-4 rounded-xl border border-border/60 p-4" onClick={follow}>
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">{m.search_heading({}, options)}</p>
-          {query && (
-            <p className="text-base font-medium wrap-anywhere">
-              <bdi>{query}</bdi>
-            </p>
-          )}
-          <p className="text-sm text-muted-foreground wrap-anywhere">
-            {m.access_resource({}, options)}:{' '}
-            {currentScope ? (
-              <bdi>{`${currentScope.kind} ${currentScope.id}`}</bdi>
-            ) : (
-              m.header_search_global({}, options)
+      {!overlay && (
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">{m.search_heading({}, options)}</p>
+            {query && (
+              <p className="text-base font-medium wrap-anywhere">
+                <bdi>{query}</bdi>
+              </p>
             )}
-          </p>
+            <p className="text-sm text-muted-foreground wrap-anywhere">
+              {m.access_resource({}, options)}:{' '}
+              {currentScope ? (
+                <bdi>{`${currentScope.kind} ${currentScope.id}`}</bdi>
+              ) : (
+                m.header_search_global({}, options)
+              )}
+            </p>
+          </div>
+          <Button
+            id="search-filter-entry"
+            type="button"
+            variant="outline"
+            className="shrink-0 self-start"
+            aria-controls="search-filters"
+            aria-expanded={!hydrated || filterSurface !== undefined}
+            onClick={openFilters}
+          >
+            <SlidersHorizontalIcon aria-hidden="true" />
+            {m.search_filters({}, options)} ({number.format(activeFilterCount)})
+          </Button>
         </div>
-        <Button
-          id="search-filter-entry"
-          type="button"
-          variant="outline"
-          className="shrink-0 self-start"
-          aria-controls="search-filters"
-          aria-expanded={!hydrated || filterSurface !== undefined}
-          onClick={openFilters}
-        >
-          <SlidersHorizontalIcon aria-hidden="true" />
-          {m.search_filters({}, options)} ({number.format(activeFilterCount)})
-        </Button>
-      </div>
+      )}
       {editing && (
         <p role="status" className="text-sm text-muted-foreground">
           {filterCopy.pending}
@@ -1448,12 +1512,12 @@ export function SearchPage({
     </div>
   );
 
-  const desktopOpen = !hydrated || filterSurface === 'desktop';
+  const desktopOpen = (!hydrated && !overlay) || filterSurface === 'desktop';
   const filterControls = (
     <>
       {desktopOpen && (
         <div
-          id="search-filters"
+          id={filterPanelId}
           ref={desktopPanel}
           role="region"
           aria-label={m.search_filters({}, options)}
@@ -1477,7 +1541,7 @@ export function SearchPage({
           <form
             key={stateKey}
             {...composition.handlers}
-            id="desktop-filter-form"
+            id={overlay ? 'header-search-filter-form' : 'desktop-filter-form'}
             method="get"
             onSubmit={submit}
             onInvalidCapture={invalidInput}
@@ -1499,7 +1563,7 @@ export function SearchPage({
           <form
             key={stateKey}
             {...composition.handlers}
-            id="search-filters"
+            id={filterPanelId}
             method="get"
             action={formAction ?? `/${locale}/search`}
             onSubmit={submit}
@@ -1527,19 +1591,31 @@ export function SearchPage({
   const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
   const content =
     textError && textError.query === query && committedState.query === query ? (
-      <QueryTextRecovery
-        key={JSON.stringify([stateKey, locale, session])}
-        value={query}
-        syntax={committedState.syntax}
-        diagnostic={textError.diagnostic}
-        locale={locale}
-        retryAt={data?.recovery && 'retryAt' in data.recovery ? data.recovery.retryAt : undefined}
-        onApply={(value) => {
-          void router?.navigate({
-            href: hrefFor({ ...committedState, query: value, cursor: undefined }),
-          });
-        }}
-      />
+      overlay ? (
+        <div role="alert" className="space-y-2 rounded-md border border-border p-3">
+          <p>
+            {queryTextDiagnosis(textError.diagnostic, options)}{' '}
+            {m.search_text_position({ position: textError.diagnostic.codePointStart + 1 }, options)}
+          </p>
+          <Button type="button" variant="outline" onClick={() => onEditQuery?.(textError.diagnostic)}>
+            {m.search_text_label({}, options)}
+          </Button>
+        </div>
+      ) : (
+        <QueryTextRecovery
+          key={JSON.stringify([stateKey, locale, session])}
+          value={query}
+          syntax={committedState.syntax}
+          diagnostic={textError.diagnostic}
+          locale={locale}
+          retryAt={data?.recovery && 'retryAt' in data.recovery ? data.recovery.retryAt : undefined}
+          onApply={(value) => {
+            void router?.navigate({
+              href: hrefFor({ ...committedState, query: value, cursor: undefined }),
+            });
+          }}
+        />
+      )
     ) : browsing ? (
       <SearchRealmDiscovery
         key={JSON.stringify([locale, stateKey, realmDiscovery])}
@@ -1552,12 +1628,15 @@ export function SearchPage({
     );
 
   return (
-    <section className="mx-auto max-w-7xl space-y-6">
+    <section
+      className="mx-auto max-w-7xl space-y-6"
+      data-search-overlay-settled={overlay && data?.recovery?.status !== 'loading' ? '' : undefined}
+    >
       {heading ?? <PageHeading>{m.search_heading({}, options)}</PageHeading>}
       {committedState.syntax && <SearchTextMeaning query={committedState.query} locale={locale} />}
       {hasFilterPanel ? (
         <>
-          {filterEntrance}
+          {(!overlay || constraints.length > 0 || editing) && filterEntrance}
           <div
             className={cn(
               'grid min-w-0 items-start gap-6',

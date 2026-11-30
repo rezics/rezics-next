@@ -399,20 +399,7 @@ test.serial(
         const names = await navigation
           .locator('[data-shell-primary-links] a')
           .evaluateAll((anchors) => anchors.map((a) => (a.textContent ?? '').trim()));
-        expect(names, where).toEqual([
-          own.nav_home,
-          own.books_catalogue_title,
-          own.nav_screen_catalogue,
-          own.nav_game_catalogue,
-          own.nav_search,
-          ...(signed ? [own.nav_library] : []),
-        ]);
-        expect(await navigation.locator('[data-shell-navigation-group="zones"] a').first().getAttribute('href')).toBe(
-          `/${locale}/zones`,
-        );
-        expect(await navigation.locator('[data-shell-navigation-group="realms"] a').first().getAttribute('href')).toBe(
-          `/${locale}/realms/directory`,
-        );
+        expect(names, where).toEqual([own.nav_home, ...(signed ? [own.nav_library] : [])]);
         expect(await sheet.getByRole('button', { name: own.shell_close_navigation!, exact: true }).count(), where).toBe(
           1,
         );
@@ -421,8 +408,8 @@ test.serial(
         expect(await open_.evaluate((button) => document.activeElement === button), `${where} focus`).toBe(true);
         await open_.click();
         await sheet.waitFor({ state: 'visible' });
-        await navigation.getByRole('link', { name: own.nav_search!, exact: true }).click();
-        await page.waitForURL(`**/${locale}/search`);
+        await navigation.getByRole('link', { name: own.nav_home!, exact: true }).click();
+        await page.waitForURL(`**/${locale}`);
         await sheet.waitFor({ state: 'hidden' });
         expect(await page.getByRole('main').count(), `${where} after`).toBe(1);
         await page.context().close();
@@ -441,7 +428,7 @@ test.serial(
     const navigation = page.getByRole('navigation', { name: own.shell_navigation!, exact: true });
     expect(await navigation.count()).toBe(1);
     expect(await navigation.getByRole('link', { name: own.nav_home!, exact: true }).isVisible()).toBe(true);
-    expect(await navigation.getByRole('link', { name: own.nav_search!, exact: true }).isVisible()).toBe(true);
+    expect(await navigation.getByRole('link', { name: own.nav_search!, exact: true }).count()).toBe(0);
     await page.context().close();
   },
   timeout,

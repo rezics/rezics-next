@@ -1,9 +1,11 @@
-import { useId, type SyntheticEvent } from 'react';
+import { useId, type MouseEvent, type SyntheticEvent } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { searchOverlayHref } from '../search/search-overlay-address';
 import { realmCatalogueEntry } from './realm-catalogue-entry';
 
 const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:justify-start';
@@ -12,20 +14,39 @@ const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:justify-sta
 export function RealmCatalogueNavigation({
   realm,
   locale,
+  hostHref,
   isCurrent,
 }: {
   realm: { id: string; name: string } | null;
   locale: Locale;
+  hostHref: string;
   isCurrent: () => boolean;
 }) {
   const id = useId();
+  const navigate = useNavigate();
   const entry = realmCatalogueEntry(realm?.id, locale);
+  const browseHref = entry ? searchOverlayHref(hostHref, new URLSearchParams({ filter: entry.filter })) : undefined;
   const options = { locale };
   const heading = `${id}-heading`;
   const context = `${id}-context`;
   const ratings = `${id}-ratings`;
   const guard = (event: SyntheticEvent) => {
     if (!isCurrent()) event.preventDefault();
+  };
+  const openCatalogue = (event: MouseEvent<HTMLAnchorElement>) => {
+    guard(event);
+    if (
+      event.defaultPrevented ||
+      !browseHref ||
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey
+    )
+      return;
+    event.preventDefault();
+    void navigate({ href: browseHref, resetScroll: false, hashScrollIntoView: false });
   };
   return (
     <section
@@ -44,13 +65,13 @@ export function RealmCatalogueNavigation({
             : m.realm_catalogue_unavailable({}, options)}
         </p>
       </header>
-      {entry && realm ? (
+      {browseHref && realm ? (
         <>
           <a
-            href={entry.browseHref}
+            href={browseHref}
             aria-describedby={context}
             className={cn(buttonVariants(), actionClass, 'w-full sm:w-auto')}
-            onClick={guard}
+            onClick={openCatalogue}
             onAuxClick={guard}
             onContextMenu={guard}
           >
@@ -63,10 +84,10 @@ export function RealmCatalogueNavigation({
               {m.realm_catalogue_ratings_context({}, options)}
             </p>
             <a
-              href={entry.browseHref}
+              href={browseHref}
               aria-describedby={ratings}
               className={cn(buttonVariants({ variant: 'link' }), actionClass)}
-              onClick={guard}
+              onClick={openCatalogue}
               onAuxClick={guard}
               onContextMenu={guard}
             >

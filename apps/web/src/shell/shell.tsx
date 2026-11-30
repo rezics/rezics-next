@@ -1,6 +1,6 @@
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
 import { TopBar, ShellTopActions } from './top-bar';
-import { SideNav, SideNavProvider, useSideNavCommunities } from './side-nav';
+import { SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from './mobile-mark';
 import { PhoneNavigation, PhoneCreationProvider, PhoneUnreadDot, phoneTabClass } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
@@ -46,13 +46,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { SessionEnv } from '../session/client.ts';
-import {
-  NavigationEntries,
-  NavigationLink,
-  NavigationLinks,
-  NavigationProvider,
-  shellTextOnlyNavigationLinkClass,
-} from './navigation-view';
+import { NavigationEntries, NavigationLink, NavigationLinks, NavigationProvider } from './navigation-view';
 import {
   navigationPathMatches,
   navigationPathname,
@@ -155,10 +149,7 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
                     return (
                       <SidebarMenuItem key={item.id}>
                         <SidebarMenuButton
-                          className={cn(
-                            'h-auto min-h-10 text-sm whitespace-normal data-active:font-semibold [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip',
-                            item.id === 'shell.search' && shellTextOnlyNavigationLinkClass,
-                          )}
+                          className="h-auto min-h-10 text-sm whitespace-normal data-active:font-semibold [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip"
                           isActive={item.current}
                           aria-current={item.current ? 'page' : undefined}
                           aria-disabled={item.unavailable || undefined}
@@ -207,7 +198,6 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
             )}
           </NavigationEntries>
         </ul>
-        <SideNav items={[]} pathname={visit.pathname} session={session} showFollowing={false} />
       </nav>
       <style nonce={nonce}>{'[data-open-navigation]{display:none!important}'}</style>
     </noscript>
