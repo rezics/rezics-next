@@ -199,6 +199,7 @@ export function LoanControls({
         originating.isCurrent('copy.list') ? (
           <form
             key={loan.id}
+            data-slot="loan-calendar-form"
             className="flex flex-wrap items-end gap-3"
             onSubmit={(event) => {
               event.preventDefault();
@@ -237,6 +238,7 @@ export function LoanControls({
       </div>
       {operation ? (
         <form
+          data-slot="loan-command-form"
           className="min-w-0 space-y-4 rounded-lg border border-border bg-background p-4"
           onSubmit={(event) => {
             event.preventDefault();
