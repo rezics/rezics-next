@@ -167,11 +167,11 @@ async function rateSubject() {
   await control.waitFor({ state: 'visible' });
   await control.press('Home');
   for (let step = 0; step < 15; step++) await page.keyboard.press('ArrowRight');
-  await browserExpect(value).toHaveText('15 / 20');
+  await browserExpect(value).toHaveText('7.5 / 10');
   await save.click();
   await browserExpect(save).toHaveAttribute('aria-disabled', 'true');
   await browserExpect(status).toHaveAttribute('aria-busy', 'false');
-  await browserExpect(value).toHaveText('15 / 20');
+  await browserExpect(value).toHaveText('7.5 / 10');
 
   const ownVote = await stack.kernel(votePath, undefined, 'alice');
   expect(ownVote.status, await ownVote.clone().text()).toBe(200);
@@ -180,7 +180,7 @@ async function rateSubject() {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await openWorkRating(page);
-  await browserExpect(value).toHaveText('15 / 20');
+  await browserExpect(value).toHaveText('7.5 / 10');
 
   await control.press('Delete');
   await browserExpect(value).toHaveText('Not rated');
