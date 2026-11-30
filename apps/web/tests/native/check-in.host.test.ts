@@ -101,7 +101,7 @@ async function openFromAccountMenu(page: Page, menu: 'desktop' | 'phone') {
 
 async function xpHistoryRequests(after: number) {
   await stack.syncKernelRequests();
-  return (await stack.sampleKernelRequests())
+  const requests = (await stack.sampleKernelRequests())
     .slice(after)
     .filter(
       (request) =>
@@ -111,6 +111,8 @@ async function xpHistoryRequests(after: number) {
         !request.fixtureRequest,
     )
     .map((request) => [request.url, request.responseStatus, request.access?.actorId]);
+  // Foreground revalidation can repeat an already observed request.
+  return [...new Map(requests.map((request) => [JSON.stringify(request), request])).values()];
 }
 
 nativeTest(
@@ -239,8 +241,10 @@ nativeTest(
 
     await picker.selectOption(second.id);
     const other = page.getByRole('region', { name: second.name, exact: true });
+    const otherControl = other.getByRole('button', { name: historyLabel });
+    await browserExpect(otherControl).toHaveAttribute('aria-expanded', 'false');
     await browserExpect(page.getByRole('region', { name: historyLabel })).toHaveCount(0);
-    await other.getByRole('button', { name: historyLabel }).click();
+    await otherControl.click();
     const otherHistory = other.getByRole('region', { name: historyLabel });
     await browserExpect(otherHistory.getByText('No recent XP activity in this scope.')).toBeVisible();
     await browserExpect(otherHistory.getByRole('listitem')).toHaveCount(0);
