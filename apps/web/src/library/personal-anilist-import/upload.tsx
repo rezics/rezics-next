@@ -1,4 +1,4 @@
-import { ImportDetails, ImportFileInput } from '../personal-list-import/presentation';
+import { ImportDetails, ImportFileInput, ImportUploadPanel } from '../personal-list-import/presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -68,8 +68,12 @@ export function AniListUploadForm({
         void submit();
       }}
     >
-      <p>{m.library_anilist_intro()}</p>
-      <p id={attestId}>{m.library_anilist_attestation()}</p>
+      <div className="max-w-prose space-y-2">
+        <p>{m.library_anilist_intro()}</p>
+        <p id={attestId} className="text-sm text-muted-foreground">
+          {m.library_anilist_attestation()}
+        </p>
+      </div>
       <ImportDetails>
         <p>{m.library_anilist_whose_upload()}</p>
         <p>{m.library_anilist_not_official()}</p>
@@ -81,55 +85,59 @@ export function AniListUploadForm({
           {m.library_anilist_guidance({ size: Math.floor(ANILIST_UPLOAD_BYTES / 1024), rows: ANILIST_ROWS })}
         </p>
       </ImportDetails>
-      <Field>
-        <FieldLabel id={`${scoreId}-label`} htmlFor={scoreId} className="items-center">
-          {m.library_anilist_score_format()}
-        </FieldLabel>
-        <Select<string, false>
-          items={scoreFormatOptions}
-          disabled={busy || disabled}
-          value={scoreFormat || null}
-          onValueChange={(value) => {
-            edit();
-            setScoreFormat((value ?? '') as AniListScoreFormat | '');
-          }}
-        >
-          <SelectTrigger
-            id={scoreId}
-            aria-labelledby={`${scoreId}-label`}
-            {...{ 'data-anilist-score-format': true }}
-            className="w-full max-w-full"
+      <ImportUploadPanel
+        action={
+          <AniListAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+            {busy ? m.library_anilist_uploading() : m.library_anilist_upload()}
+          </AniListAction>
+        }
+      >
+        <Field>
+          <FieldLabel id={`${scoreId}-label`} htmlFor={scoreId} className="items-center">
+            {m.library_anilist_score_format()}
+          </FieldLabel>
+          <Select<string, false>
+            items={scoreFormatOptions}
+            disabled={busy || disabled}
+            value={scoreFormat || null}
+            onValueChange={(value) => {
+              edit();
+              setScoreFormat((value ?? '') as AniListScoreFormat | '');
+            }}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            <SelectGroup>
-              {scoreFormatOptions.map(({ value, label, ...itemProps }) => (
-                <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={inputId} className="items-center">
-          {m.library_anilist_file_label()}
-        </FieldLabel>
-        <ImportFileInput
-          ref={input}
-          id={inputId}
-
-          onChange={edit}
-          accept="application/json,.json"
-          aria-describedby={`${attestId} ${formatId} ${helpId}`}
-          disabled={busy || disabled}
-        />
-      </Field>
-      <AniListAction type="submit" disabled={busy || disabled} aria-busy={busy}>
-        {busy ? m.library_anilist_uploading() : m.library_anilist_upload()}
-      </AniListAction>
+            <SelectTrigger
+              id={scoreId}
+              aria-labelledby={`${scoreId}-label`}
+              {...{ 'data-anilist-score-format': true }}
+              className="w-full max-w-full sm:max-w-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              <SelectGroup>
+                {scoreFormatOptions.map(({ value, label, ...itemProps }) => (
+                  <SelectItem key={value ?? ''} value={value} {...itemProps}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={inputId} className="items-center">
+            {m.library_anilist_file_label()}
+          </FieldLabel>
+          <ImportFileInput
+            ref={input}
+            id={inputId}
+            onChange={edit}
+            accept="application/json,.json"
+            aria-describedby={`${attestId} ${formatId} ${helpId}`}
+            disabled={busy || disabled}
+          />
+        </Field>
+      </ImportUploadPanel>
       {onReopen ? (
         <ImportDetails title={m.library_import_retained()}>
           <p>{m.library_import_reopen_help()}</p>

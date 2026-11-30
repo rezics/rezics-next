@@ -7,6 +7,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthor, PageAuthors } from '../identity/read';
 import { pageHead, type HeadContext } from '../shell/head';
 import { validatePublicOrigin } from '../shell/origin';
+import { boardAtomLink } from './board-atom';
 import type { BoardRealm } from './board-context';
 import { subjectTitle, type ThreadSubject } from './subjects';
 import { threadHref, threadTitle } from './thread-href';
@@ -45,7 +46,7 @@ export type ThreadHeadPage = {
 
 export type BoardHeadPage = {
   indexable: boolean;
-  board: { id: string; title?: string | null };
+  board: { id: string; title?: string | null; visibility: string; availability: string };
   realm?: BoardRealm;
 };
 
@@ -207,7 +208,7 @@ export function boardPageHead(page: BoardHeadPage) {
     ...(page.realm ? [{ name: page.realm.title, path: `/realms/${encodeURIComponent(page.realm.id)}` }] : []),
     { name: title, path },
   ];
-  return pageHead(
+  const head = pageHead(
     {
       title,
       description,
@@ -227,4 +228,6 @@ export function boardPageHead(page: BoardHeadPage) {
     },
     context,
   );
+  const atom = boardAtomLink(page.board, context.origin);
+  return atom ? { ...head, links: [atom] } : head;
 }

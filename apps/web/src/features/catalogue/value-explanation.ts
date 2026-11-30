@@ -34,6 +34,7 @@ export type ValuePage = {
   typeLabel: Label;
   propertyLabel: Label;
   href: string;
+  publicFactHref?: string;
   context: string;
   statement?: Statement;
   absence?: 'unresolved' | 'suppressed' | 'not-selected' | 'withheld';
@@ -87,6 +88,48 @@ export function valueExplanationHref(address: ValueAddress & { title: string }, 
   return `${subjectHref({ id: address.id, label: address.title }, locale).href}/value?${query}`;
 }
 
+function selectedStatement(subject: SubjectRead['subject'], address: ValueAddress): Statement | undefined {
+  const statements = subject.statements[address.property] ?? [];
+  const selected = statements.find(
+    (statement) => statement.id === address.statement && statement.property.id === address.property,
+  );
+  return selected && bestRank(statements).includes(selected) ? selected : undefined;
+}
+
+function publicFactHref(
+  subject: SubjectRead['subject'],
+  selected: Statement,
+  input: ValueRequest,
+): string | undefined {
+  if (subject.id !== input.id || subject.context !== candidateContext) return;
+  const statement = selectedStatement(subject, input);
+  if (
+    !statement ||
+    statement.rezics.release !== selected.rezics.release ||
+    statement.rezics.revision !== selected.rezics.revision
+  )
+    return;
+  const title = pageText(subject.labels, input.locale, originalLanguage(subject));
+  return valueExplanationHref(
+    {
+      id: subject.id,
+      property: statement.property.id,
+      statement: statement.id,
+      context: subject.context,
+      title: title.text,
+    },
+    input.locale,
+  );
+}
+
+/** The caller supplies a fresh credential-stripped client for this single native point read. */
+export async function readAnonymousValueSubject(client: KernelClient, id: string): Promise<SubjectRead | undefined> {
+  const response = await client.subjects({ id }).get({
+    fetch: { credentials: 'omit', cache: 'no-store', redirect: 'manual' },
+  });
+  return response.status === 200 ? (response.data ?? undefined) : undefined;
+}
+
 function failure(status: number): Failure {
   return {
     kind:
@@ -136,6 +179,7 @@ export async function readValueExplanation(
   input: ValueRequest,
   options: {
     authorization?: string;
+    readAnonymousSubject?: (id: string) => Promise<SubjectRead | undefined>;
     reader?: Reader | Promise<Reader>;
     definitions?: (digest: string) => Promise<GuideRelease>;
     detail?: RevisionDetailPort;
@@ -166,24 +210,31 @@ export async function readValueExplanation(
       related,
       labels: {},
     };
-    const statement = bestRank(subject.statements[input.property] ?? []).find((item) => item.id === input.statement);
-    if (!statement) {
+    const selected = selectedStatement(subject, input);
+    if (!selected) {
       page.absence = subject.resolution[input.property] ?? 'not-selected';
       return { kind: 'ready', page };
     }
     // A link is not permission to reveal a spoiler that the current reader has not opened.
     const reader = await Promise.resolve(options.reader ?? defaultReader).catch(() => defaultReader);
-    if (spoilerLevel(statement) > reader.spoilerLevel) {
+    if (spoilerLevel(selected) > reader.spoilerLevel) {
       page.absence = 'withheld';
       return { kind: 'ready', page };
     }
-    const selected = subject.statements[input.property]!.find((item) => item.id === statement.id)!;
     page.statement = selected;
     // No document point reads or parser: only the current response's authorized representation is eligible.
     page.documents = Reflect.get(current.data, 'documents');
     const session = new Headers(current.headers).get('rezics-session-token') ?? input.session;
     const boundHeaders = { ...headers, ...(session ? { 'rezics-session-token': session } : {}) };
-    const [definitions, detail] = await Promise.all([
+    async function lookUpPublicFactHref(selected: Statement) {
+      if (subject.context !== candidateContext) return;
+      if (!options.authorization && (!input.session || input.expectedReader === null))
+        return publicFactHref(subject, selected, input);
+      // Global readings for an authenticated viewer can include statements withheld from other readers.
+      const anonymous = await options.readAnonymousSubject?.(input.id);
+      return anonymous && publicFactHref(anonymous.subject, selected, input);
+    }
+    const [definitions, detail, shareHref] = await Promise.all([
       (options.definitions
         ? options.definitions(selected.rezics.release)
         : fetchGuideRelease(client, selected.rezics.release, boundHeaders)
@@ -195,6 +246,7 @@ export async function readValueExplanation(
         ...(options.authorization ? { authorization: options.authorization } : {}),
         ...(session ? { session } : {}),
       }).catch((): DetailRead => ({ kind: 'unavailable' })),
+      lookUpPublicFactHref(selected).catch(() => undefined),
     ]);
     if (detail.kind !== 'ready' && detail.scope === 'subject')
       return {
@@ -204,6 +256,7 @@ export async function readValueExplanation(
             : 'unavailable',
       };
     let continuationSession = detail.kind === 'ready' ? (detail.session ?? session) : session;
+    if (shareHref) page.publicFactHref = shareHref;
     page.typeLabel = pageText(definitions?.types[subject.type]?.labels, input.locale);
     page.propertyLabel = pageText(
       related[input.property]?.labels ?? definitions?.properties[input.property]?.labels,

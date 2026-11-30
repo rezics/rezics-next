@@ -12,6 +12,8 @@ export type BookDisplay = {
   face: 'sans' | 'serif';
   indent: boolean;
   spacing: 'auto' | 'none';
+  lineSpacing: 'standard' | 'relaxed';
+  paragraphSpacing: 'standard' | 'relaxed';
   punctuation: 'standard' | 'strict';
   navigation: 'pinned' | 'flow';
 };
@@ -21,6 +23,8 @@ export const defaultBookDisplay: Readonly<BookDisplay> = {
   face: 'sans',
   indent: false,
   spacing: 'auto',
+  lineSpacing: 'standard',
+  paragraphSpacing: 'standard',
   punctuation: 'standard',
   navigation: 'pinned',
 };
@@ -39,6 +43,8 @@ export function parseBookDisplay(value: string | null): BookDisplay {
       face: row.face === 'serif' ? 'serif' : 'sans',
       indent: row.indent === true,
       spacing: row.spacing === 'none' ? 'none' : 'auto',
+      lineSpacing: row.lineSpacing === 'relaxed' ? 'relaxed' : 'standard',
+      paragraphSpacing: row.paragraphSpacing === 'relaxed' ? 'relaxed' : 'standard',
       punctuation: row.punctuation === 'strict' ? 'strict' : 'standard',
       navigation: row.navigation === 'flow' ? 'flow' : 'pinned',
     };
@@ -81,7 +87,7 @@ const sizeControl = 'min-h-11 min-w-11 sm:min-h-8 sm:min-w-8';
 export function BookDisplaySettings({ display, change, storageAvailable, locale }: DisplayOwner & { locale: string }) {
   const options = { locale: locale as never };
   const index = bookTextSizes.indexOf(display.size as (typeof bookTextSizes)[number]);
-  const group = <Key extends 'width' | 'face' | 'spacing' | 'punctuation'>(
+  const group = <Key extends 'width' | 'face' | 'spacing' | 'punctuation' | 'lineSpacing' | 'paragraphSpacing'>(
     key: Key,
     label: string,
     choices: readonly (readonly [BookDisplay[Key], string])[],
@@ -166,6 +172,14 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
         {group('spacing', m.book_reader_display_spacing({}, options), [
           ['auto', m.book_reader_display_auto({}, options)],
           ['none', m.book_reader_display_none({}, options)],
+        ])}
+        {group('lineSpacing', m.book_reader_display_line_spacing({}, options), [
+          ['standard', m.book_reader_display_standard({}, options)],
+          ['relaxed', m.book_reader_display_relaxed({}, options)],
+        ])}
+        {group('paragraphSpacing', m.book_reader_display_paragraph_spacing({}, options), [
+          ['standard', m.book_reader_display_standard({}, options)],
+          ['relaxed', m.book_reader_display_relaxed({}, options)],
         ])}
         {group('punctuation', m.book_reader_display_punctuation({}, options), [
           ['standard', m.book_reader_display_standard({}, options)],

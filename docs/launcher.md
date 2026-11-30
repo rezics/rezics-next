@@ -248,7 +248,10 @@ of the Launcher build.
 An open Logs panel follows the selected instance's launch report, including failures before a process starts
 and reports that finish draining output after the process exits. Desktop and Host CLI launches use the same
 report. The diagnostics plugin notifies the desktop with the instance ID, and the panel reads the updated report
-through its existing command. Prism also keeps an open instance log bound to its launch task.
+through its existing command. Logs shows up to two completed launches in start order, with the finish time,
+result, exit code and recognized issue when present. After a repair and retry, the player can see which
+outcome changed. Only the newest report retains process output. Prism also keeps an open instance log
+bound to its launch task.
 [Prism log page source](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/launcher/ui/pages/instance/LogPage.cpp#L206-L226)
 
 After a Minecraft process closes, Launcher can attach a bounded excerpt from a new report in that
@@ -407,6 +410,11 @@ Import creates a new instance. Applying a different pack release to an existing 
 exact Minecraft and loader versions. A new instance uses managed Java by default. The pack preview also accepts
 a local Java executable through the desktop picker. Before publishing, Launcher checks its major version and
 architecture against the target release. The same preview keeps the choice available after an error or cancellation.
+Before an in-place update, the preview compares required managed downloads from the installed ledger
+with the verified candidate manifest. The review lists added, changed and removed paths and shows the
+published download bytes for additions and changes. Missing or damaged files outside that list can add
+downloads. The Host binds the comparison to the selected instance and installed transaction, then
+rechecks that baseline under the pack lock before staging. A changed baseline requires a fresh review.
 Updating a pack in place uses the instance's configured Java. Staging and recovery apply changes to pack-owned files and protect saves,
 other instances and independent mods from replacement. Required resources are checked against both manifest
 digests. Optional and server-only resources are listed when present and skipped for the desktop client.
@@ -612,6 +620,13 @@ another confirmation. Once Launcher starts writing the transaction journal, it f
 transaction. Prism likewise reports transfer progress and retains the old resource until the replacement
 download succeeds.
 [Prism resource download task](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/launcher/ResourceDownloadTask.cpp#L92-L127)
+For one new Minecraft mod in a reviewed plan, the Host reports available bytes on the target volume
+and the staging floor for the downloaded JAR, the staged successor and the publication copy. The floor
+rounds each copy up to an allocation block. Confirming the same review measures available bytes again
+immediately before transfer. Insufficient space blocks the download, and players can refresh the measurement
+after freeing space. The transaction publishes by same-volume rename. When the filesystem cannot report
+free space, the review shows that state and the usual filesystem checks apply at install time.
+
 The Host CLI can browse those releases, review and apply the same install and state plans, or import,
 repair and remove managed mods. A command that changes mods refreshes the open desktop Mods panel
 for the affected instance. [Minecraft mod commands](../apps/launcher/README.md#minecraft-mods-without-a-window)

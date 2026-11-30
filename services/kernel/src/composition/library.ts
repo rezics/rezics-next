@@ -161,6 +161,7 @@ function nativeIdentityDisclosurePorts(): IdentityDisclosureAdapterPorts {
   const definitions = nativeReleasedDefinitions();
   return {
     readRelease: definitions.read,
+    readBaseReleases: definitions.readBase,
     readActiveRelease: definitions.active,
     readIdentityMappings,
     durableInitiatorCommitment,

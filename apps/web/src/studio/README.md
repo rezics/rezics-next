@@ -300,6 +300,12 @@ selected exact version beside the current saved draft, while unsaved working tex
 a deliberate draft-only action under the existing permissions, pending/upload and unresolved-command guards;
 publication stays separate.
 
+The comparison summarizes visible title changes and added, edited, removed or reordered top-level blocks from
+the two admitted saved revisions. Stable block IDs establish correspondence. Edits use structured node
+equality. Reordering counts only when the relative order of retained IDs changes. The summary displays
+aggregate counts based on the two loaded snapshots.
+The compact rows draw on [affectUI Change Summary](https://www.affectui.com/components/change-summary).
+
 Decision: saved-version navigation keeps one native metadata page of at most 20 rows, eight predecessor
 cursors and one staged address. Previous, Next and explicit First commit their coordinate only after success;
 retry reuses the failed cursor, including a null first-page cursor. Sparse pages remain continuable, and generic

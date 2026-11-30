@@ -1,4 +1,4 @@
-import type { CatalogInstallPreview, PackageInstallProgress } from '@rezics/launcher-contract';
+import type { CatalogInstallPreview, ModInstallSpace, PackageInstallProgress } from '@rezics/launcher-contract';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Progress } from '@rezics/ui/shadcn/progress';
@@ -10,7 +10,7 @@ type PackageReviewChange = Pick<
   CatalogInstallPreview['changes'][number],
   'title' | 'version' | 'installedVersion' | 'action' | 'enables'
 > & { key: string; releaseId: string };
-type PackageReview = { revision: string; changes: PackageReviewChange[] };
+type PackageReview = { revision: string; changes: PackageReviewChange[]; space?: ModInstallSpace };
 type ReviewControls = { locked: boolean; cancel: () => void; done: () => void };
 type InstallNotifications = Pick<DesktopApi, 'cancelPackageInstall' | 'onPackageInstallProgress'>;
 
@@ -36,7 +36,11 @@ export function CatalogInstallReview({
 }) {
   const load = useCallback(async (): Promise<PackageReview> => {
     const plan = await api.previewCatalogInstall({ packageId, releaseId }, instanceId);
-    return { revision: plan.revision, changes: plan.changes.map((change) => ({ ...change, key: change.packageId })) };
+    return {
+      revision: plan.revision,
+      changes: plan.changes.map((change) => ({ ...change, key: change.packageId })),
+      ...(plan.space && { space: plan.space }),
+    };
   }, [api, packageId, releaseId, instanceId]);
   return (
     <PackageInstallReview
@@ -68,6 +72,7 @@ export function ModrinthInstallReview({
     const plan = await api.previewModInstall(instanceId, versionId);
     return {
       revision: plan.revision,
+      ...(plan.space && { space: plan.space }),
       changes: plan.changes.map((change) => ({
         ...change,
         key: change.projectId,
@@ -96,6 +101,24 @@ const phaseLabel: Record<PackageInstallProgress['phase'], string> = {
   publishing: 'Finishing installation…',
 };
 const number = new Intl.NumberFormat();
+
+function InstallSpace({ space, refresh }: { space: ModInstallSpace; refresh: () => void }) {
+  if ('requiredBytes' in space) {
+    const required = number.format(BigInt(space.requiredBytes));
+    const available = number.format(BigInt(space.availableBytes));
+    const amounts = `Staging needs ${required} bytes. The target volume has ${available} bytes available.`;
+    return space.status === 'insufficient' ? (
+      <Failure error={`There is not enough space. ${amounts}`} retry={refresh} />
+    ) : (
+      <p className="text-sm text-muted-foreground">{amounts}</p>
+    );
+  }
+  return space.status === 'different-volume' ? (
+    <Failure error="The mod folder and Launcher staging are on different volumes." retry={refresh} />
+  ) : (
+    <p className="text-sm text-muted-foreground">Launcher could not read free space on this volume.</p>
+  );
+}
 
 function InstallProgress({ progress }: { progress: PackageInstallProgress | undefined }) {
   if (progress?.phase !== 'downloading' && progress?.phase !== 'verifying') {
@@ -141,41 +164,7 @@ function PackageInstallReview({
 }) {
   const heading = useId();
   const preview = useRemote(load);
-  const action = useAction();
-  const stop = useAction();
-  const attempt = useRef<string | undefined>(undefined);
-  const confirm = useRef<HTMLButtonElement>(null);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  const [status, setStatus] = useState<'cancelling' | 'finishing' | 'cancelled'>();
-  const [progress, setProgress] = useState<PackageInstallProgress>();
-  const finishing = status === 'finishing' || progress?.phase === 'publishing';
-
-  useEffect(
-    () =>
-      onProgress((id, value) => {
-        if (attempt.current === id) setProgress(value);
-      }),
-    [onProgress],
-  );
-  useEffect(
-    () => () => {
-      if (attempt.current) void stopInstall(attempt.current).catch(() => {});
-    },
-    [stopInstall],
-  );
-  useEffect(() => {
-    if (status === 'cancelled' && !action.pending) confirm.current?.focus();
-  }, [status, action.pending]);
-
-  function cancelInstallation() {
-    const id = attempt.current;
-    if (!id) return;
-    void stop.run(async () => {
-      const accepted = await stopInstall(id);
-      if (attempt.current === id) setStatus(accepted ? 'cancelling' : 'finishing');
-    });
-  }
-
+  const reviewed = preview.pending || preview.error ? undefined : preview.data;
   return (
     <section className="grid min-w-0 gap-3 rounded-lg border p-3" aria-labelledby={heading}>
       <h4 className="text-sm font-semibold" id={heading}>
@@ -183,9 +172,9 @@ function PackageInstallReview({
       </h4>
       {preview.pending && <Pending>Checking required packages…</Pending>}
       <Failure error={preview.error} retry={preview.reload} />
-      {preview.data && !preview.pending && !preview.error && (
+      {reviewed && (
         <ul className="grid gap-1 text-sm" aria-label="Package changes">
-          {preview.data.changes.map((change) => {
+          {reviewed.changes.map((change) => {
             const version =
               change.action === 'replace'
                 ? change.installedVersion === change.version
@@ -205,6 +194,83 @@ function PackageInstallReview({
           })}
         </ul>
       )}
+      <PackageInstallControls
+        revision={reviewed?.revision}
+        space={reviewed?.space}
+        install={install}
+        stopInstall={stopInstall}
+        onProgress={onProgress}
+        locked={locked}
+        retryReview={preview.reload}
+        cancel={cancel}
+        done={done}
+      />
+    </section>
+  );
+}
+
+export function PackageInstallControls<T>({
+  revision,
+  space,
+  install,
+  stopInstall,
+  onProgress,
+  locked,
+  retryReview,
+  cancel,
+  done,
+}: {
+  revision: string | undefined;
+  space?: ModInstallSpace;
+  install: (revision: string, attemptId: string) => Promise<T | false>;
+  stopInstall: (attemptId: string) => Promise<boolean>;
+  onProgress: DesktopApi['onPackageInstallProgress'];
+  locked?: boolean;
+  retryReview: () => void;
+  cancel: () => void;
+  done: (result: T) => void;
+}) {
+  const action = useAction();
+  const stop = useAction();
+  const attempt = useRef<string | undefined>(undefined);
+  const active = useRef(false);
+  const confirm = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const [status, setStatus] = useState<'cancelling' | 'finishing' | 'cancelled'>();
+  const [progress, setProgress] = useState<PackageInstallProgress>();
+  const finishing = status === 'finishing' || progress?.phase === 'publishing';
+  const blockedBySpace = space?.status === 'insufficient' || space?.status === 'different-volume';
+
+  useEffect(
+    () =>
+      onProgress((id, value) => {
+        if (attempt.current === id) setProgress(value);
+      }),
+    [onProgress],
+  );
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      if (attempt.current) void stopInstall(attempt.current).catch(() => {});
+    };
+  }, [stopInstall]);
+  useEffect(() => {
+    if (status === 'cancelled' && !action.pending) confirm.current?.focus();
+  }, [status, action.pending]);
+
+  function cancelInstallation() {
+    const id = attempt.current;
+    if (!id) return;
+    void stop.run(async () => {
+      const accepted = await stopInstall(id);
+      if (attempt.current === id) setStatus(accepted ? 'cancelling' : 'finishing');
+    });
+  }
+
+  return (
+    <>
+      {space && !action.pending && <InstallSpace space={space} refresh={retryReview} />}
       {action.pending &&
         (status === 'cancelling' ? (
           <Pending>Cancelling installation…</Pending>
@@ -218,7 +284,7 @@ function PackageInstallReview({
           Installation cancelled. You can retry from this review.
         </p>
       )}
-      <Failure error={action.error} retry={() => void action.run(async () => preview.reload())} />
+      <Failure error={action.error} retry={() => void action.run(async () => retryReview())} />
       {action.pending && <Failure error={stop.error} />}
       <div className="actions">
         <Button
@@ -232,17 +298,9 @@ function PackageInstallReview({
         </Button>
         <Button
           ref={confirm}
-          disabled={
-            locked ||
-            !preview.data ||
-            preview.pending ||
-            Boolean(preview.error) ||
-            action.pending ||
-            Boolean(action.error)
-          }
+          disabled={locked || !revision || blockedBySpace || action.pending || Boolean(action.error)}
           onClick={() => {
-            const review = preview.data;
-            if (!review) return;
+            if (!revision || blockedBySpace) return;
             if (document.activeElement === confirm.current) cancelButton.current?.focus();
             void action.run(async () => {
               const id = crypto.randomUUID();
@@ -250,8 +308,10 @@ function PackageInstallReview({
               setStatus(undefined);
               setProgress(undefined);
               try {
-                if (await install(review.revision, id)) done();
-                else setStatus('cancelled');
+                const result = await install(revision, id);
+                if (!active.current) return;
+                if (result === false) setStatus('cancelled');
+                else done(result);
               } finally {
                 attempt.current = undefined;
               }
@@ -261,6 +321,6 @@ function PackageInstallReview({
           Confirm install
         </Button>
       </div>
-    </section>
+    </>
   );
 }
