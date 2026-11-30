@@ -881,11 +881,17 @@ nativeTest(
     expect(outsiderAppealsText).not.toContain(decisionReason);
     await outsiderAppealsPage.close();
 
-    const appealsUrl = `${servedReportsUrl}?tab=appeals&post=${current.postId}`;
+    const reportsRoute = new URL(servedReportsUrl);
     const appealModeratorPage = await appealModerator.context.newPage();
     await visit(appealModeratorPage, servedPostReportsUrl);
     await Promise.all([
-      appealModeratorPage.waitForURL(appealsUrl),
+      appealModeratorPage.waitForURL(
+        (url) =>
+          url.origin === reportsRoute.origin &&
+          url.pathname === reportsRoute.pathname &&
+          url.searchParams.get('tab') === 'appeals' &&
+          url.searchParams.get('post') === current.postId,
+      ),
       appealModeratorPage.getByRole('link', { name: 'Appeals', exact: true }).click(),
     ]);
     await appealModeratorPage.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
@@ -930,7 +936,7 @@ nativeTest(
     ]);
 
     const staleAppealPage = await appealModerator.context.newPage();
-    await visit(staleAppealPage, appealsUrl);
+    await visit(staleAppealPage, appealModeratorPage.url());
     await selectedAppeal.getByLabel('Statement to the author', { exact: true }).fill(resolutionStatement);
     const reverseDecision = selectedAppeal.getByRole('button', { name: 'Reverse', exact: true });
     await reverseDecision.focus();
