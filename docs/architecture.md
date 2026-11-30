@@ -152,6 +152,21 @@ retention cannot be determined, keep the data. Historical deletion and legal ret
 [deletion policy](deletion.md). Reuse the lifecycle contract across owners; share an implementation only where
 transaction, authority and retention invariants match.
 
+### Content identity, publication and routed presentation
+
+The content owner assigns the identity of a work, release, document or post. A route, publication or new
+presentation continues to address that identity. Community Spaces and Realms and the separate Zone resource
+share routed site capabilities. Each retains its own source, lifecycle and access rules.
+
+A Realm publication records which content is admitted in that venue and which venue rules apply. A Zone route
+selects a configured document over its admitted catalogue scope or mounted Collection. A scoped route resolves
+that actual publication or source and checks the content and venue authorities it uses. Its URL alone supplies
+no authorization. An outbound link can address another venue without admitting the destination into the current
+one. The discussion contract supplies the thread target and visibility independently of the selected renderer.
+
+[Community](../services/kernel/src/community/README.md), [Subject pages](subject-pages.md) and [Zones](zones.md)
+own the corresponding operation and routing contracts.
+
 ## Modules and boundaries
 
 Decision: a dev candidate that adds boundary violations lands; the architecture check does not hold it. The train

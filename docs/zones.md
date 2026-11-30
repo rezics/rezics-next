@@ -586,19 +586,21 @@ cached authority, per-leaf verdicts or a client result vector. GET keeps its def
 or codec change is selected here.
 
 A configured route containing one admitted list can carry its current route and cursor into a scoped Subject
-link. The Subject shell offers that return only while the route is disclosed in the same Zone and locale. This
-locator is not proof that the same list window can be read again. The current POST path can accept a consumed
-predecessor against the successor's retained read state; terminal completion can remove that state altogether.
-A valid-shaped unusable cursor can therefore restart, and the UI must not count an address match as list
-restoration. GET Subject-list predecessor replay is a [separate contract](zone-membership.md#adopted-subject-get-continuation-and-preparation).
+link. The Subject shell offers the return while that route is disclosed in the same Zone and locale. Configured
+POST pages retain the delivered window's native locators and continuation in the existing preparation slot.
+Reopening its retained cursor rereads those locators under current Zone, source, membership and Subject authority.
+It preserves the successor frontier and returns the same continuation or terminal null.
+
+If the retained window no longer matches current source or membership evidence, the replay returns readiness
+without a document or continuation. Older, evicted or otherwise unusable valid-shaped POST cursors start a
+fresh authorized page under the configured restart policy. Count a list as restored only after it returns the
+same admitted window. GET Subject-list replay has its [own contract](zone-membership.md#adopted-subject-get-continuation-and-preparation).
 
 To verify exact return, use one admitted `Members` slot with page size one and three distinct native Subjects.
 Read the second page, reopen its delivered locator after visiting a member, compare the exact member ID, and
 then use the successor to reach the third page. Repeat with a terminal second page and check current denial
-after source or Zone disclosure changes. A future retained replay may keep one previous transition's bounded
-locators inside the current preparation budget, but must recheck current authority and must not retain old
-response bodies or permission decisions. This is not independent pagination for sibling lists: the current
-configured page issues a single continuation for all unfinished slots.
+after source or Zone disclosure changes. The configured page issues one shared continuation across its unfinished
+slots.
 
 Current original AND terminal Access/eligibility, source consent, foreign targets and tuple fences remain required
 for everything disclosed, including exclusion/order/source metadata/cursors. Query-level privacy invalidation and
