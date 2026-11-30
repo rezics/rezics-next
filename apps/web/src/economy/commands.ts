@@ -61,7 +61,7 @@ export function readCommand(value: unknown): EconomyCommand | null {
 
 /** Keep one exact unacknowledged command of each kind per viewer across tab reloads. */
 export function pendingCommand<Kind extends 'place' | 'buy-item'>(subject: string, kind: Kind, storage?: Storage) {
-  type Command = Extract<EconomyCommand, { kind: Kind }>;
+  type Command = Extract<PlaceOrder | BuyItem, { kind: Kind }>;
   const key = `rezics:economy:${kind}:${subject}`;
   return {
     read(): Command | null {
