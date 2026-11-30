@@ -38,8 +38,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { bindLibraryDomain, peekLibraryDomain, unbindLibraryDomain } from '../../src/library/domain-binding.ts';
 import { withConnection } from '../../src/database/pool.ts';
-import { CANONICAL_SOURCE_WORKFLOW } from '../../src/library/canonical-source-store.ts';
-import { readOwnerIndexWorkFrontier, type OwnerIndexWorkFrontier } from '../../src/library/owner-index.ts';
+import { readOwnerIndexFrontier, type OwnerIndexFrontier } from '../../src/library/owner-index.ts';
 import { nextOwnerPin } from '../../src/library/owner-index-metadata.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
@@ -221,7 +220,7 @@ export interface ReleasedDiscoveryFixture {
     dietTime: Filter;
   }>;
   catchUp(subjects: readonly CreatedSubject[]): Promise<void>;
-  /** Run the installed owner-index workflow and native Everything capture for one named account. */
+  /** Run the installed owner-index workflow to the current native frontier for one named account. */
   prepareOwnerIndex(persona: DiscoveryAccountName): Promise<void>;
   /** Existing native grant administration, for current-disclosure acceptance controls. */
   grant(persona: Persona, actions: string[], resourceId: string): Promise<void>;
@@ -431,12 +430,13 @@ export async function createReleasedDiscoveryFixture(
     const ownerIndexPool = () => installedKernelPool ?? driver.fixtures.pool;
     const readOwnerIndexControl = async (accountId: string) =>
       withConnection(ownerIndexPool(), async (client) => {
-        const frontier = await readOwnerIndexWorkFrontier(client, accountId);
+        const frontier = await readOwnerIndexFrontier(client, accountId);
         const result = await client.query<{
+          phase: string;
           chronology_ready: boolean;
           activity_after_subject: string | null;
         }>(
-          `SELECT chronology_ready, activity_after_subject
+          `SELECT phase, chronology_ready, activity_after_subject
            FROM library.owner_index_control WHERE route=$1 AND account_id=$2`,
           [routeOf(accountId), accountId],
         );
@@ -448,52 +448,22 @@ export async function createReleasedDiscoveryFixture(
           activityAfter: control.activity_after_subject,
         };
       });
-    const runOwnerIndexPage = async (accountId: string, frontier: OwnerIndexWorkFrontier | null, metadata: boolean) => {
+    const runOwnerIndexPage = async (accountId: string, frontier: OwnerIndexFrontier | null, metadata: boolean) => {
       const work = await ownerIndexClient();
       const workflowID = `${OWNER_INDEX_WORKFLOW}:released-discovery:${randomUUID()}`;
       const handle = await work.enqueue(
-        // Drive this fixture's exact native owner work without waiting behind unrelated startup maintenance.
-        { workflowName: OWNER_INDEX_WORKFLOW, workflowID, queueName: 'workflows' },
+        { workflowName: OWNER_INDEX_WORKFLOW, workflowID, queueName: 'maintenance' },
         { accounts: [accountId], frontier, metadata },
       );
       await handle.getResult();
-    };
-    const prepareOwnerSource = async (accountId: string) => {
-      const source = await withConnection(ownerIndexPool(), async (client) => {
-        const { rows } = await client.query<{ collectionId: string }>(
-          `SELECT collection_id AS "collectionId" FROM library.logical_everything_source
-           WHERE route=$1 AND account_id=$2`,
-          [routeOf(accountId), accountId],
-        );
-        return rows[0];
-      });
-      if (!source) return;
-      const work = await ownerIndexClient();
-      for (let turn = 0; turn < 12; turn++) {
-        const handle = await work.enqueue(
-          {
-            workflowName: CANONICAL_SOURCE_WORKFLOW,
-            workflowID: `${CANONICAL_SOURCE_WORKFLOW}:released-discovery:${randomUUID()}`,
-            queueName: 'workflows',
-          },
-          { accounts: [accountId], collectionId: source.collectionId },
-        );
-        const state = await handle.getResult();
-        if (state === 'ready') return;
-        if (state !== 'more') throw new Error(`Native fixture Everything preparation returned ${state}`);
-      }
-      throw new Error('Native fixture Everything preparation did not converge');
     };
     const prepareOwnerIndex: ReleasedDiscoveryFixture['prepareOwnerIndex'] = async (persona) => {
       requireOpen();
       const accountId = personas[persona].accountId;
       let control = await readOwnerIndexControl(accountId);
       while (control === null || control.frontier?.phase !== 'ready') {
-        const previous = control?.frontier ?? null;
-        await runOwnerIndexPage(accountId, previous, false);
+        await runOwnerIndexPage(accountId, control?.frontier ?? null, false);
         control = await readOwnerIndexControl(accountId);
-        if (isDeepStrictEqual(control?.frontier ?? null, previous))
-          throw new Error('Owner index workflow did not advance its native work frontier');
       }
       if (control === null) throw new Error('Owner index workflow did not create its native control row');
       while (!control.chronologyReady) {
@@ -513,7 +483,6 @@ export async function createReleasedDiscoveryFixture(
           throw new Error('Owner pin metadata workflow did not settle its native pin');
         pin = next;
       }
-      await prepareOwnerSource(accountId);
     };
     const active = await request('anonymous', 'GET', '/v1/definitions/active');
     expectStatus(active, 200, 'Read actual active release');
