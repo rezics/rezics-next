@@ -559,11 +559,8 @@ nativeTest(
     ).toBe(true);
 
     const postActions = alicePage.locator(`#post-${current.postId}`).getByRole('button', { name: 'More actions' });
-    await postActions.focus();
-    await postActions.press('Enter');
-    const reportMenuItem = alicePage.getByRole('menuitem', { name: 'Report', exact: true });
-    await reportMenuItem.focus();
-    await reportMenuItem.press('Enter');
+    await postActions.click();
+    await alicePage.getByRole('menuitem', { name: 'Report', exact: true }).click();
     await alicePage.getByRole('radio', { name: 'Other', exact: true }).check();
     await alicePage.getByLabel('Additional details').fill(reportEvidence);
     const reportSubmission = alicePage.waitForResponse(
