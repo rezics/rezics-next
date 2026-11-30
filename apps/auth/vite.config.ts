@@ -38,6 +38,7 @@ export default defineConfig(async (context) => {
       // The finite test runtime serves a fixed catalogue. Rewriting its generated files can
       // queue a Worker entry reload per message while the browser waits for the login document.
       ...(process.env.REZICS_TEST_RUNTIME === '1' ? { watch: { ignored: `${generatedMessages}/**` } } : {}),
+      ...(process.env.ANDROID_OFFLINE_FIXTURE_NO_WATCH === '1' ? { watch: null, hmr: false } : {}),
     },
     optimizeDeps: {
       // Discover lazy route dependencies before a person starts entering credentials.

@@ -458,6 +458,7 @@ export default defineConfig((context) => {
     ...(previewRoot ? { root: previewRoot, cacheDir: join(previewRoot, '.vite') } : {}),
     ...previewEnv,
     server: {
+      ...(process.env.ANDROID_OFFLINE_FIXTURE_NO_WATCH === '1' ? { watch: null, hmr: false } : {}),
       // The native stack binds 127.0.0.1 in an isolated network; publication tests prove a foreign Host never reaches page URLs.
       allowedHosts: process.env.WEB_DEV_ALLOW_ANY_HOST === '1' ? true : [],
       ...(nativeWebTls ? { https: { cert: nativeWebCertificate!, key: nativeWebKey! } } : {}),
