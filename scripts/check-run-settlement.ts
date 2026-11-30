@@ -288,6 +288,12 @@ export type CheckRunHistoricalSnapshotRetirement = {
         commit: string;
         evidence: string;
       }
+    | {
+        kind: 'reviewed-equivalent';
+        commit: string;
+        evidence: string;
+        paths: { original: string; replacements: { commit: string; path: string }[]; rationale: string }[];
+      }
     | { kind: 'reviewed-working'; commit: string; evidence: string; working: { commit: string; paths: string[] }[] };
   uploadTranscriptSha256?: string;
   cancelledRunTranscriptSha256?: string;
@@ -534,11 +540,12 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
   const source = closedObjectWithOptional(
     item.sourceCoverage,
     ['kind', 'commit', 'evidence'],
-    ['working'],
+    ['working', 'paths'],
     'published source disposition',
   );
   const { threadId, turnId, itemId, exitCode } = executor;
   const { kind, commit } = source;
+  const reviewedEquivalent = kind === 'reviewed-equivalent';
   const evidence = boundedText(source.evidence, 'published source evidence', 1024);
   const uploadTranscriptSha256 =
     item.uploadTranscriptSha256 === undefined
@@ -563,6 +570,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     (uploadTranscriptSha256 !== undefined && cancelledRunTranscriptSha256 !== undefined) ||
     hasUnproducedReturns !== (kind === 'reviewed-return-source') ||
     (kind !== 'reviewed-working' && source.working !== undefined) ||
+    reviewedEquivalent !== (source.paths !== undefined) ||
     (cancelledRunTranscriptSha256
       ? !(
           ((exitCode === REMOTE_TRANSPORT_FAILURE || exitCode === 130) && kind === 'exact-history') ||
@@ -571,8 +579,11 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
       : uploadTranscriptSha256
         ? exitCode !== REMOTE_TRANSPORT_FAILURE ||
           (kind !== 'exact-history' && kind !== 'exact-cherry-pick' && kind !== 'reviewed-return-source')
-        : (exitCode !== 129 && exitCode !== 130 && exitCode !== 143) ||
-          (kind !== 'exact-history' && kind !== 'reviewed-staged')) ||
+        : (exitCode !== 129 &&
+            exitCode !== 130 &&
+            exitCode !== 143 &&
+            !(reviewedEquivalent && exitCode === REMOTE_TRANSPORT_FAILURE)) ||
+          (kind !== 'exact-history' && kind !== 'reviewed-staged' && !reviewedEquivalent)) ||
     typeof commit !== 'string' ||
     !REVISION.test(commit) ||
     !evidence.trim()
@@ -610,7 +621,40 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     };
   }
   let sourceCoverage: CheckRunHistoricalSnapshotRetirement['sourceCoverage'];
-  if (kind === 'reviewed-working') {
+  if (reviewedEquivalent) {
+    if (
+      !Array.isArray(source.paths) ||
+      source.paths.length === 0 ||
+      source.paths.length > CHECK_RUN_SETTLEMENT_MAX_ITEMS
+    )
+      throw new Error('check-run-settlement: invalid reviewed equivalent paths');
+    const paths = source.paths.map((value) => {
+      const entry = closedObject(value, ['original', 'replacements', 'rationale'], 'reviewed equivalent path');
+      const original = validatePathList([entry.original], 'reviewed original path', true)[0]!;
+      const rationale = boundedText(entry.rationale, 'reviewed equivalent rationale', 512);
+      if (
+        !rationale.trim() ||
+        !Array.isArray(entry.replacements) ||
+        !entry.replacements.length ||
+        entry.replacements.length > 8
+      )
+        throw new Error('check-run-settlement: invalid reviewed equivalent path');
+      const replacements = entry.replacements.map((value) => {
+        const target = closedObject(value, ['commit', 'path'], 'reviewed replacement path');
+        const path = validatePathList([target.path], 'reviewed published path', true)[0]!;
+        if (typeof target.commit !== 'string' || !REVISION.test(target.commit))
+          throw new Error('check-run-settlement: invalid reviewed replacement commit');
+        return { commit: target.commit, path };
+      });
+      return { original, replacements, rationale };
+    });
+    validatePathList(
+      paths.map(({ original }) => original),
+      'reviewed original paths',
+      true,
+    );
+    sourceCoverage = { kind, commit, evidence, paths };
+  } else if (kind === 'reviewed-working') {
     if (!Array.isArray(source.working) || source.working.length > 16)
       throw new Error('check-run-settlement: invalid reviewed working coverage');
     const working = source.working.map((value) => {
@@ -629,7 +673,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
   }
   let unpublishedGit: CheckRunHistoricalSnapshotRetirement['unpublishedGit'];
   if (item.unpublishedGit !== undefined) {
-    if (uploadTranscriptSha256 || cancelledRunTranscriptSha256)
+    if (uploadTranscriptSha256 || cancelledRunTranscriptSha256 || reviewedEquivalent)
       throw new Error('check-run-settlement: historical transport retirement cannot abandon Git publication custody');
     const publication = closedObject(item.unpublishedGit, ['ref', 'commit'], 'historical unpublished Git journal');
     const { ref, commit } = publication;
@@ -3293,26 +3337,34 @@ export function verifyHistoricalSnapshotRetirement(
   if (prior && record.snapshotCustody === 'removed') return decision;
   const cancellation = record.cancellation;
   const cleanup = record.physicalCleanup;
-  const cleanupMatches = cancelledRun
-    ? cancellation.requested &&
+  const reviewedEquivalent = decision.sourceCoverage.kind === 'reviewed-equivalent';
+  const cleanupMatches = reviewedEquivalent
+    ? checkRunSnapshotReleaseKind(record) === 'cancelled-before-command' &&
+      cleanup?.remote.status === 'verified' &&
       cancellation.signal !== null &&
-      record.transportChild &&
-      cleanup?.transportChildReaped &&
       (decision.executor.exitCode === REMOTE_TRANSPORT_FAILURE ||
-        (decision.executor.exitCode === 128 + cancellation.signal && cleanup.transportIdentity === 'gone-or-replaced'))
-    : !record.transportChild &&
-      (upload
-        ? !cancellation.requested && cancellation.signal === null
-        : cancellation.requested &&
-          cancellation.signal !== null &&
-          decision.executor.exitCode === 128 + cancellation.signal);
+        decision.executor.exitCode === 128 + cancellation.signal)
+    : cancelledRun
+      ? cancellation.requested &&
+        cancellation.signal !== null &&
+        record.transportChild &&
+        cleanup?.transportChildReaped &&
+        (decision.executor.exitCode === REMOTE_TRANSPORT_FAILURE ||
+          (decision.executor.exitCode === 128 + cancellation.signal &&
+            cleanup.transportIdentity === 'gone-or-replaced'))
+      : !record.transportChild &&
+        (upload
+          ? !cancellation.requested && cancellation.signal === null
+          : cancellation.requested &&
+            cancellation.signal !== null &&
+            decision.executor.exitCode === 128 + cancellation.signal);
   if (
     record.phase !== 'unknown' ||
     (record.snapshotCustody !== 'owned' && !(decision.unproducedReturns && record.snapshotCustody === null)) ||
     !record.candidateWorkspace ||
     !cleanupMatches ||
     !cleanup?.reconciliationTransportChildReaped ||
-    record.cancelledBeforeCommand ||
+    Boolean(record.cancelledBeforeCommand) !== reviewedEquivalent ||
     record.native ||
     record.final ||
     record.finalCustody ||
