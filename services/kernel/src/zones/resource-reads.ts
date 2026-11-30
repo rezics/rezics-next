@@ -5,7 +5,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
-import type { ZoneConfigurationResponse, ZoneMetadataResponse, ZoneOwned } from './contract.ts';
+import type { ZoneConfigurationResponse, ZoneMetadataResponse, ZoneOwned, ZonePublic } from './contract.ts';
 import { zoneReadEligibility } from './eligibility.ts';
 import { publicDocument, zonePublic, zoneReadable, zoneWithheld } from './resource-projection.ts';
 import { hasWithholding } from './takedown.ts';
