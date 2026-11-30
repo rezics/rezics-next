@@ -61,6 +61,9 @@ test('Subject return URLs omit both the private location mode and its cursor', (
     expect(Object.fromEntries(target.searchParams)).toEqual(publicFilters);
     expect(subjectVisitReturn(href, 'en')).toBeDefined();
   }
+  expect(subjectVisitReturn('/en/library/copies?location=private', 'en')).toBeUndefined();
+  expect(subjectVisitReturn('/en/library/copies?locationState=unassigned', 'en')).toBeUndefined();
+  expect(subjectVisitReturn('/en/library/copies?kind=invalid+kind', 'en')).toBeUndefined();
 });
 
 test('every native state is distinct and hidden states render no nested identity', async () => {
