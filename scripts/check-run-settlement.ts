@@ -3214,7 +3214,7 @@ export async function retireHistoricalCheckRunSnapshot(
         'check-run-settlement: historical retirement differs from the exact invocation or prior decision',
       );
     const upload = decision.uploadTranscriptSha256 !== undefined;
-    if (upload && !historicalPreUploadFailureMatches(record, decision, options.uploadTranscript))
+    if (upload && !historicalPreCommandTransportFailureMatches(record, decision, options.uploadTranscript))
       throw new Error(
         'check-run-settlement: historical upload retirement needs the original pre-command transport transcript',
       );
@@ -3258,7 +3258,51 @@ export async function retireHistoricalCheckRunSnapshot(
   });
 }
 
-function historicalPreUploadFailureMatches(
+function historicalSlotTakeTimeoutMatches(failure: string, decision: CheckRunHistoricalSnapshotRetirement): boolean {
+  const { host, run } = decision.physical;
+  const prefix = `remote-check: connection to ${host} failed during slot take before a result; `;
+  if (!failure.startsWith(prefix)) return false;
+  try {
+    const diagnostic = closedObject(
+      parseUniqueJson(failure.slice(prefix.length)),
+      [
+        'kind',
+        'invocation',
+        'physicalRun',
+        'run',
+        'connection',
+        'pid',
+        'exitCode',
+        'signal',
+        'timeoutMs',
+        'stderrBytes',
+        'stderrTruncated',
+        'stderrTail',
+      ],
+      'historical slot take child diagnostic',
+    );
+    return (
+      diagnostic.kind === 'progress-timeout' &&
+      diagnostic.invocation === decision.invocationId &&
+      diagnostic.physicalRun === null &&
+      diagnostic.run === run &&
+      diagnostic.connection === host &&
+      typeof diagnostic.pid === 'number' &&
+      Number.isSafeInteger(diagnostic.pid) &&
+      diagnostic.pid > 0 &&
+      diagnostic.exitCode === 255 &&
+      diagnostic.signal === null &&
+      diagnostic.timeoutMs === 120_000 &&
+      diagnostic.stderrBytes === 0 &&
+      diagnostic.stderrTruncated === false &&
+      diagnostic.stderrTail === ''
+    );
+  } catch {
+    return false;
+  }
+}
+
+function historicalPreCommandTransportFailureMatches(
   record: CheckRunInvocationRecord,
   decision: CheckRunHistoricalSnapshotRetirement,
   transcript?: Buffer,
@@ -3272,12 +3316,13 @@ function historicalPreUploadFailureMatches(
   const baseLookup =
     record.failure ===
     `remote-check: connection to ${decision.physical.host} failed during base lookup before a result`;
-  if (!baseLookup && reaped?.[1] !== decision.physical.host) return false;
+  const slotTake = historicalSlotTakeTimeoutMatches(record.failure, decision);
+  if (!baseLookup && !slotTake && reaped?.[1] !== decision.physical.host) return false;
   if (createHash('sha256').update(transcript).digest('hex') !== decision.uploadTranscriptSha256) return false;
   const output = transcript.toString('utf8').split(/\r\n|\r|\n/);
   const frozen = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${record.snapshot.workspace} source-sha256=${decision.sourceSha256}`;
   const retained = output.indexOf(frozen);
-  if (baseLookup) {
+  if (baseLookup || slotTake) {
     const lines = output.filter(Boolean);
     return (
       lines.at(-2) === frozen &&

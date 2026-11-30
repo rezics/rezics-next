@@ -1545,13 +1545,22 @@ test.each(['exact-history', 'reviewed-staged'] as const)(
   },
 );
 
-test.each(['watchdog', 'base lookup', 'interrupted run'] as const)(
+const historicalTransportScenarios = [
+  'watchdog',
+  'base lookup',
+  'interrupted run',
+  'slot take',
+  'slot take with mismatched run',
+] as const;
+
+test.each(historicalTransportScenarios)(
   'historical transport retirement requires the exact %s transcript and published source',
   testHistoricalUploadRetirement,
 );
 
-async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup' | 'interrupted run') {
+async function testHistoricalUploadRetirement(step: (typeof historicalTransportScenarios)[number]) {
   const cancelledRun = step === 'interrupted run';
+  const slotTake = step === 'slot take' || step === 'slot take with mismatched run';
   const root = fixtureRoot();
   const { candidate, sourceRevision: base } = gitCandidate(root);
   const stateDirectory = privateDirectory(root, 'state');
@@ -1566,7 +1575,7 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup' |
   git(candidate, ['add', 'unrelated.txt']);
   git(candidate, ['commit', '-m', 'unrelated published change']);
   const unrelated = git(candidate, ['rev-parse', 'HEAD']);
-  if (cancelledRun) git(candidate, ['merge', '--no-ff', '-m', 'retain the exact frozen source', sourceRevision]);
+  if (cancelledRun || slotTake) git(candidate, ['merge', '--no-ff', '-m', 'retain the exact frozen source', sourceRevision]);
   else git(candidate, ['cherry-pick', sourceRevision]);
   const commit = git(candidate, ['rev-parse', 'HEAD']);
   expect(commit).not.toBe(sourceRevision);
@@ -1576,12 +1585,28 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup' |
     { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
   );
   const physical = { host: 'a', run: 'original-run-1' };
-  const failure =
-    step === 'base lookup'
-      ? 'remote-check: connection to a failed during base lookup before a result'
-      : cancelledRun
-        ? ''
-        : 'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)';
+  const slotDiagnostic = {
+    kind: 'progress-timeout',
+    invocation: invocationId,
+    physicalRun: null,
+    run: step === 'slot take with mismatched run' ? 'unrelated-run-2' : physical.run,
+    connection: physical.host,
+    pid: 513834,
+    exitCode: 255,
+    signal: null,
+    timeoutMs: 120_000,
+    stderrBytes: 0,
+    stderrTruncated: false,
+    stderrTail: '',
+  };
+  const slotFailure = `remote-check: connection to a failed during slot take before a result; ${JSON.stringify(slotDiagnostic)}`;
+  const failure = {
+    'base lookup': 'remote-check: connection to a failed during base lookup before a result',
+    'interrupted run': '',
+    'slot take': slotFailure,
+    'slot take with mismatched run': slotFailure,
+    watchdog: 'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)',
+  }[step];
   const prefix = step === 'base lookup'
     ? 'remote-check: connection 0.823 s on a\n'
     : cancelledRun
@@ -1623,7 +1648,7 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup' |
     ...(cancelledRun ? { cancelledRunTranscriptSha256: digest(transcript) } : { uploadTranscriptSha256: digest(transcript) }),
     executor: { threadId: randomUUID(), turnId: randomUUID(), itemId: `exec-${randomUUID()}`, exitCode: 75 },
     sourceCoverage: {
-      kind: cancelledRun ? 'exact-history' : 'exact-cherry-pick',
+      kind: cancelledRun || slotTake ? 'exact-history' : 'exact-cherry-pick',
       commit,
       evidence: 'Published raw old/new objects match the source.',
     },
@@ -1658,9 +1683,17 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup' |
   expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(
     0,
   );
-  if (step === 'base lookup') {
+  if (step === 'base lookup' || slotTake) {
     const afterLaunch = `remote-check: running on a\n${transcript}`;
     expect(retire({ ...decision, uploadTranscriptSha256: digest(afterLaunch) }, afterLaunch).status).not.toBe(0);
+  }
+  if (step === 'slot take with mismatched run') {
+    const rejected = retire(decision);
+    expect(rejected.status).not.toBe(0);
+    expect(rejected.stderr).toContain('needs the original pre-command transport transcript');
+    expect(existsSync(frozen.workspace)).toBe(true);
+    expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();
+    return;
   }
   expect(existsSync(frozen.workspace)).toBe(true);
   expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();
