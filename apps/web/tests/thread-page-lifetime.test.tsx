@@ -865,6 +865,26 @@ test('a removed personal result with equal values requires a new admitted bounde
   }
 });
 
+test('the reply composer shows the selected post excerpt and author without a profile link', async () => {
+  const threadId = id(129);
+  const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
+  try {
+    await page.settlePage(0, pageFor(threadId, { privateRead: true }));
+    await page.settlePersonal(0, personalFor(threadId, id(41)));
+    const reply = page.host.querySelector<HTMLButtonElement>('[data-slot="feed-reply-action"]');
+    expect(reply?.disabled).toBe(false);
+    await act(async () => reply!.click());
+    const composer = page.host.querySelector(`section[aria-label="${m.thread_reply_label()}"]`);
+    const context = composer?.querySelector('[data-slot="reply-context"]');
+    expect(context?.textContent).toContain('Private page body disclosure');
+    expect(context?.textContent).toContain(privateAuthor.displayName);
+    expect(context?.querySelector('a')?.getAttribute('href')).toBe(`#post-${id(41)}`);
+    expect(context?.querySelector('a[href*="/@"]')).toBeNull();
+  } finally {
+    await page.dispose();
+  }
+});
+
 test('cache retirement hides obsolete page disclosure but keeps the dirty reply and its exact uncertain command mounted', async () => {
   const threadId = id(130);
   const commands: { body: unknown; idempotencyKey: string; parentId?: string }[] = [];

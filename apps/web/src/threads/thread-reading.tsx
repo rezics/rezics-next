@@ -616,6 +616,7 @@ export function ThreadReading({
                 credentialMode={session === 'signed-in' ? 'session' : 'anonymous'}
                 parentId={replyTarget.parentId}
                 parents={replyParents}
+                authors={authors}
                 focusRequest={replyTarget.focusRequest}
                 pending={replyPending}
                 onPendingChange={setReplyPending}

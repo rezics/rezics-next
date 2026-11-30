@@ -125,13 +125,13 @@ export class ReplyParentReader {
 }
 
 /** Uses the page-native identity summary, without thumbnails or profile reads. */
-function ParentAuthor({ author }: { author: PageAuthor | undefined }) {
+function ParentAuthor({ author, link = true }: { author: PageAuthor | undefined; link?: boolean }) {
   if (author?.state === 'deleted')
     return (
       <span>{author.kind === 'organization' ? m.thread_author_deleted_organization() : m.thread_author_deleted()}</span>
     );
   const name = author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown());
-  return author?.handle ? (
+  return link && author?.handle ? (
     <a
       href={`/${getLocale()}/@${encodeURIComponent(author.handle)}`}
       className="min-w-0 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -149,11 +149,13 @@ export function ReplyContext({
   parents,
   authors,
   reader,
+  linkAuthor = true,
 }: {
   parentId: string | null;
   parents: ReplyParents;
   authors?: PageAuthors;
   reader?: ReplyParentReader | undefined;
+  linkAuthor?: boolean;
 }) {
   const navigation = useReplyParentNavigation();
   if (parentId === null) return null;
@@ -183,7 +185,9 @@ export function ReplyContext({
         ) : (
           <span>{label}</span>
         )}
-        {disclosed ? <ParentAuthor author={parent.authorId ? authors?.[parent.authorId] : undefined} /> : null}
+        {disclosed ? (
+          <ParentAuthor author={parent.authorId ? authors?.[parent.authorId] : undefined} link={linkAuthor} />
+        ) : null}
       </p>
       {excerpt ? <p className="line-clamp-2 [overflow-wrap:anywhere]">{excerpt}</p> : null}
       {!parent && navigation ? (

@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import type { PageAuthors } from '../identity/read';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { CreatedPost, WriteFailure } from './actions';
@@ -10,6 +11,7 @@ import type { SlowModeVisitOwner } from './slow-mode/contract';
 export function ThreadReplyComposer({
   parentId,
   parents,
+  authors,
   pending,
   onCancel,
   credentialMode,
@@ -18,6 +20,7 @@ export function ThreadReplyComposer({
 }: {
   parentId: string | null;
   parents: ReplyParents;
+  authors?: PageAuthors;
   pending: boolean;
   onCancel: () => void;
   initialKey: string;
@@ -56,7 +59,12 @@ export function ThreadReplyComposer({
             aria-atomic="true"
           >
             <div className="min-w-0 flex-1 basis-48">
-              <ReplyContext parentId={parentId} parents={parents} />
+              <ReplyContext
+                parentId={parentId}
+                parents={parents}
+                {...(authors ? { authors } : {})}
+                linkAuthor={false}
+              />
             </div>
             <Button
               type="button"
