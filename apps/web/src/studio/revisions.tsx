@@ -16,8 +16,11 @@ function textBlocks(document: DocumentSnapshot) {
   const blocks = new Map<string, DocumentNode>();
   const collect = (node: DocumentNode) => {
     const id = node.attrs?.id;
-    if (typeof id === 'string' && (node.type === 'paragraph' || node.type === 'heading')) blocks.set(id, node);
-    else node.content?.forEach(collect);
+    if (typeof id === 'string' && (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock')) {
+      blocks.set(id, node);
+    } else {
+      node.content?.forEach(collect);
+    }
   };
   collect(document.doc);
   return blocks;
@@ -110,7 +113,7 @@ export function StudioRevisionConflict({
       await navigator.clipboard.writeText(text);
       status = 'copied';
     } catch {
-      // The paragraph remains selectable for manual copying.
+      // The passage remains selectable for manual copying.
     }
     if (active()) setClipboard({ blockId, body, status });
   }

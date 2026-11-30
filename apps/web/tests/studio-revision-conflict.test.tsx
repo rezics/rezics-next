@@ -16,11 +16,22 @@ const { m } = await import('../src/paraglide/messages.js');
 
 afterAll(dom.restore);
 
-const paragraph = (text: string): DocumentNode => ({
-  type: 'paragraph',
-  attrs: { id: 'same-paragraph' },
-  content: [{ type: 'text', text }],
-});
+const conflictBlocks = {
+  paragraph: {
+    selector: 'p[data-block-id]',
+    originalText: 'Before either edit',
+    savedText: 'Saved in a second visit',
+    unsentText: 'Unsaved in the original visit',
+  },
+  codeBlock: {
+    selector: 'pre[data-block-id]',
+    originalText: 'if (ready) {\n  start();\n}\n',
+    savedText: 'if (ready) {\n  save();\n}\n',
+    unsentText: 'if (ready) {\n  review();\n}\n',
+  },
+};
+type ConflictBlock = keyof typeof conflictBlocks;
+
 const opaque: DocumentNode = {
   type: 'extensionBlock',
   attrs: {
@@ -31,20 +42,27 @@ const opaque: DocumentNode = {
     fallback: 'Opaque block',
   },
 };
-function draft(text: string) {
+function draft(type: ConflictBlock, id: string, text: string) {
+  const block: DocumentNode = {
+    type,
+    attrs: { id, ...(type === 'codeBlock' ? { language: 'javascript' } : {}) },
+    content: [{ type: 'text', text }],
+  };
   return normalizeDocument({
     version: 'rezics-document-v1',
     profile: 'blocks',
-    doc: { type: 'doc', content: [paragraph(text), opaque] },
+    doc: { type: 'doc', content: [block, opaque] },
   });
 }
 
-test('a concurrent save compares the same paragraph and Cancel keeps the live editor, exact payload and undo', async () => {
+async function verifyConcurrentSave(type: ConflictBlock) {
+  const { selector, originalText, savedText, unsentText } = conflictBlocks[type];
+  const blockId = `same-${type}`;
   setAuthoringFixtureLocale('en');
   const fixture = await studioWorkbenchFixture('column', 'populated', 'en');
   const initial = fixture.props.input.initialSelection!;
-  const initialBody = draft('Before either edit');
-  const serverBody = draft('Saved in a second visit');
+  const initialBody = draft(type, blockId, originalText);
+  const serverBody = draft(type, blockId, savedText);
   async function selection(body: DocumentSnapshot, revisionId = initial.revision.exact.revisionId) {
     return {
       ...initial,
@@ -90,25 +108,25 @@ test('a concurrent save compares the same paragraph and Cancel keeps the live ed
   try {
     const editor = host.querySelector<HTMLElement>('.tiptap')! as HTMLElement & {
       editor: {
-        commands: { insertContentAt: (range: { from: number; to: number }, text: string) => boolean };
+        commands: { insertContentAt: (range: { from: number; to: number }, node: DocumentNode) => boolean };
       };
     };
-    const workingText = 'Unsaved in the original visit';
     await act(async () => {
       expect(
         editor.editor.commands.insertContentAt(
-          { from: 1, to: initialBody.doc.content![0]!.content![0]!.text!.length + 1 },
-          workingText,
+          { from: 1, to: originalText.length + 1 },
+          {
+            type: 'text',
+            text: unsentText,
+          },
         ),
       ).toBe(true);
     });
     await act(async () =>
-      waitFor(() =>
-        expect(controller.snapshot().selected?.body.doc.content?.[0]?.content?.[0]?.text).toBe(workingText),
-      ),
+      waitFor(() => expect(controller.snapshot().selected?.body.doc.content?.[0]?.content?.[0]?.text).toBe(unsentText)),
     );
     const working = controller.snapshot().selected!.body;
-    expect(working.doc.content![0]!.attrs?.id).toBe('same-paragraph');
+    expect(working.doc.content![0]!.attrs?.id).toBe(blockId);
     expect(working.doc.content![1]).toEqual(initialBody.doc.content![1]);
 
     serverHead = server;
@@ -121,17 +139,21 @@ test('a concurrent save compares the same paragraph and Cancel keeps the live ed
     const review = getByRole(host, 'region', { name: labels.review });
     const serverReading = await within(review).findByRole('region', { name: m.studio_revision_current() });
     const workingReading = within(review).getByRole('region', { name: labels.unsent });
-    expect(serverReading.textContent).toContain('Saved in a second visit');
-    expect(workingReading.textContent).toContain(workingText);
-    for (const reading of [serverReading, workingReading])
-      expect(reading.querySelector('p[data-block-id]')?.getAttribute('data-block-id')).toBe('same-paragraph');
+    const savedBlock = serverReading.querySelector(selector);
+    const unsentBlock = workingReading.querySelector(selector);
+    expect(savedBlock?.textContent).toBe(savedText);
+    expect(unsentBlock?.textContent).toBe(unsentText);
+    for (const block of [savedBlock, unsentBlock]) {
+      expect(block?.getAttribute('data-block-id')).toBe(blockId);
+      if (type === 'codeBlock') expect(block?.querySelector('code')?.getAttribute('data-language')).toBe('javascript');
+    }
     expect(readCurrentDraft.mock.calls[0]?.[0]).toEqual({
       projectId: input.projectId,
       postId: original.revision.exact.postId,
       threadId: null,
     });
     await click(labels.copyUnsent, review);
-    expect(copy).toHaveBeenCalledWith(workingText);
+    expect(copy).toHaveBeenCalledWith(unsentText);
     await click(m.editor_cancel(), review);
     expect(queryByRole(host, 'region', { name: labels.review })).toBeNull();
     expect(host.querySelector('.tiptap')).toBe(editor);
@@ -160,4 +182,10 @@ test('a concurrent save compares the same paragraph and Cancel keeps the live ed
     copy.mockRestore();
     await mount.close();
   }
-});
+}
+
+test('a concurrent save compares the same paragraph and Cancel keeps the live editor, exact payload and undo', () =>
+  verifyConcurrentSave('paragraph'));
+
+test('a concurrent save compares and copies exact code text with the same block ID and language', () =>
+  verifyConcurrentSave('codeBlock'));
