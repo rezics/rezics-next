@@ -170,7 +170,7 @@ nativeTest(
 
       await page.getByRole('link', { name: 'Spot market', exact: true }).click();
       const orderForm = page.getByRole('region', { name: 'New order', exact: true });
-      await orderForm.getByLabel('Side', { exact: true }).selectOption('buy');
+      await orderForm.getByRole('combobox', { name: 'Side', exact: true }).selectOption('buy');
       await orderForm.getByLabel('Lots', { exact: true }).fill('5');
       await orderForm.getByLabel(/Limit price/).fill('120');
       await Promise.all([
