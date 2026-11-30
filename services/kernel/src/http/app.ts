@@ -218,7 +218,8 @@ export function createApp({
           ...(problem.status === 503 ? { event: 'dependency_unavailable' as const } : {}),
         });
       }
-      if (new URL(request.url).pathname === '/v1/viewerActions')
+      const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
+      if (new URL(request.url).pathname === '/v1/viewerActions' || detail?.['x-private-response'] === true)
         problem.headers.set('cache-control', 'private, no-store');
       return problem;
     })

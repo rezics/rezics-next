@@ -529,6 +529,42 @@ $$;
 
 
 --
+-- Name: capture_partition_coverage(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.capture_partition_coverage() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE was_active boolean := false; is_active boolean := false; affected_node bytea;
+BEGIN
+  IF TG_OP='UPDATE' AND ROW(OLD.partition_no,OLD.node COLLATE "C",OLD.write_state,OLD.moved_to,OLD.epoch)
+    IS NOT DISTINCT FROM ROW(NEW.partition_no,NEW.node COLLATE "C",NEW.write_state,NEW.moved_to,NEW.epoch)
+  THEN RETURN NULL; END IF;
+  IF TG_OP<>'INSERT' THEN
+    was_active := OLD.partition_no BETWEEN 0 AND 4095 AND OLD.write_state='active' AND OLD.moved_to IS NULL;
+  END IF;
+  IF TG_OP<>'DELETE' THEN
+    is_active := NEW.partition_no BETWEEN 0 AND 4095 AND NEW.write_state='active' AND NEW.moved_to IS NULL;
+  END IF;
+
+  PERFORM 1 FROM core.partition_coverage WHERE singleton FOR UPDATE;
+  IF was_active AND (NOT is_active OR OLD.node COLLATE "C" IS DISTINCT FROM NEW.node COLLATE "C") THEN
+    affected_node := sha256(convert_to(OLD.node,'UTF8'));
+    UPDATE core.partition_coverage_node n SET active_count=n.active_count-1 WHERE n.node_key=affected_node;
+    DELETE FROM core.partition_coverage_node n WHERE n.node_key=affected_node AND n.active_count=0;
+  END IF;
+  IF is_active AND (NOT was_active OR OLD.node COLLATE "C" IS DISTINCT FROM NEW.node COLLATE "C") THEN
+    INSERT INTO core.partition_coverage_node AS n(node_key,node,active_count)
+    VALUES (sha256(convert_to(NEW.node,'UTF8')),NEW.node,1)
+    ON CONFLICT (node_key) DO UPDATE SET active_count=n.active_count+1,
+      node=CASE WHEN n.node=EXCLUDED.node THEN n.node END;
+  END IF;
+  PERFORM core.refresh_partition_coverage();
+  RETURN NULL;
+END; $$;
+
+
+--
 -- Name: capture_subject_retention_page_v1(bigint, integer, integer); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -663,6 +699,20 @@ BEGIN
     EXISTS(SELECT 1 FROM dbos.notifications WHERE destination_uuid=id LIMIT 1) OR
     EXISTS(SELECT 1 FROM dbos.streams WHERE workflow_uuid=id LIMIT 1) THEN
    RAISE EXCEPTION 'identity History physical copy remains' USING ERRCODE='23514'; END IF;
+END; $$;
+
+
+--
+-- Name: clear_partition_coverage(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.clear_partition_coverage() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  DELETE FROM core.partition_coverage_node;
+  UPDATE core.partition_coverage SET generation=gen_random_uuid(),ready=false WHERE singleton;
+  RETURN NULL;
 END; $$;
 
 
@@ -1766,6 +1816,21 @@ BEGIN
  END IF;
  RETURN NEW;
 END; $$;
+
+
+--
+-- Name: refresh_partition_coverage(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.refresh_partition_coverage() RETURNS void
+    LANGUAGE sql
+    AS $$
+  UPDATE core.partition_coverage SET generation=gen_random_uuid(),ready=EXISTS (
+    SELECT 1 FROM core.partition p JOIN core.partition_coverage_node n
+      ON n.node_key=sha256(convert_to(p.node,'UTF8')) AND n.node=p.node COLLATE "C"
+    WHERE p.partition_no=0 AND p.write_state='active' AND p.moved_to IS NULL AND n.active_count=4096
+  ) WHERE singleton;
+$$;
 
 
 --
@@ -2900,6 +2965,30 @@ CREATE TABLE core.partition (
 
 
 --
+-- Name: partition_coverage; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.partition_coverage (
+    singleton boolean DEFAULT true NOT NULL,
+    generation uuid DEFAULT gen_random_uuid() NOT NULL,
+    ready boolean DEFAULT false NOT NULL,
+    CONSTRAINT partition_coverage_singleton_check CHECK (singleton)
+);
+
+
+--
+-- Name: partition_coverage_node; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.partition_coverage_node (
+    node_key bytea NOT NULL,
+    node text COLLATE pg_catalog."C",
+    active_count integer NOT NULL,
+    CONSTRAINT partition_coverage_node_active_count_check CHECK (((active_count >= 0) AND (active_count <= 4096)))
+);
+
+
+--
 -- Name: preference_history_job; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -3609,6 +3698,22 @@ ALTER TABLE ONLY core.operational_work_selection
 
 ALTER TABLE ONLY core.outbox
     ADD CONSTRAINT outbox_pkey PRIMARY KEY (partition_no, "position", event_seq);
+
+
+--
+-- Name: partition_coverage_node partition_coverage_node_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.partition_coverage_node
+    ADD CONSTRAINT partition_coverage_node_pkey PRIMARY KEY (node_key);
+
+
+--
+-- Name: partition_coverage partition_coverage_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.partition_coverage
+    ADD CONSTRAINT partition_coverage_pkey PRIMARY KEY (singleton);
 
 
 --
@@ -4706,6 +4811,20 @@ ALTER TABLE core.operational_work_selection ENABLE ALWAYS TRIGGER operational_wo
 CREATE TRIGGER operational_work_selection_no_truncate BEFORE TRUNCATE ON core.operational_work_selection FOR EACH STATEMENT EXECUTE FUNCTION core.operational_work_selection_guard();
 
 ALTER TABLE core.operational_work_selection ENABLE ALWAYS TRIGGER operational_work_selection_no_truncate;
+
+
+--
+-- Name: partition partition_coverage_change; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER partition_coverage_change AFTER INSERT OR DELETE OR UPDATE OF partition_no, node, write_state, moved_to, epoch ON core.partition FOR EACH ROW EXECUTE FUNCTION core.capture_partition_coverage();
+
+
+--
+-- Name: partition partition_coverage_truncate; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER partition_coverage_truncate AFTER TRUNCATE ON core.partition FOR EACH STATEMENT EXECUTE FUNCTION core.clear_partition_coverage();
 
 
 --

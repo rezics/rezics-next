@@ -1,6 +1,6 @@
 {
   "roles": {
-    "community.realm.standing": ["realm:participate", "realm:join"],
+    "community.realm.standing": ["realm:participate", "realm:join", "report:create"],
     "community.realm.owner": [
       "realm:read",
       "realm:manage",
@@ -21,7 +21,7 @@
       "moderation:takedown"
     ],
     "community.space.owner": ["space:read", "space:manage", "space:restore"],
-    "community.space.standing": ["space:read"],
+    "community.space.standing": ["space:read", "report:create"],
     "content.board.owner": ["board:read", "thread:create"],
     "content.board.standing": ["thread:create", "report:create"],
     "content.thread.owner": ["thread:read", "post:create", "media:create"],

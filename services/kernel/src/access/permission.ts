@@ -105,6 +105,7 @@ import {
 } from './policy-core.ts';
 import type { PolicyCatalogue } from '@rezics/access';
 import { ACCOUNT_ROLE_BITS as HISTORY_ROLE } from '../history/contract/index.ts';
+import type { ActionGrantOperandFacts } from './action-grant-operands.ts';
 // Only the Kind original invocation needs a Source-eight-axis declaration for
 // foreign callbacks. Ordinary preparation retains its installed owner protocol.
 const kindOriginalInvocation = new AsyncLocalStorage<boolean>();
@@ -813,7 +814,12 @@ function preparedCheckWork(
 }
 
 /** Thin Access adapter. Auth and the kernel request hook are separate bindings. */
-export function createAccess(config: PermissionConfig): Access {
+type CandidateCapture = { action: string; capture(facts: ActionGrantOperandFacts): void };
+type NativePermissionAccess = Access & {
+  readActionGrantFacts(input: PrepareReadDecisionsInput, action: string): Promise<ActionGrantOperandFacts>;
+};
+
+export function createAccess(config: PermissionConfig): NativePermissionAccess {
   // Copy metadata so later mutation of the caller's map cannot expand a mounted catalogue.
   const actions = new Map([...config.actions].map(([action, metadata]) => [action, { ...metadata }]));
   const catalogue = resolveResourceRoles(actions, config.resourceRoles);
@@ -1245,7 +1251,10 @@ export function createAccess(config: PermissionConfig): Access {
     }
     return evidence;
   }
-  async function prepareReadDecisions(input: PrepareReadDecisionsInput): Promise<ReadDecisions> {
+  async function prepareReadDecisions(
+    input: PrepareReadDecisionsInput,
+    candidate?: CandidateCapture,
+  ): Promise<ReadDecisions> {
     if (input.context.work && (!input.time || (input.context.time && input.context.time !== input.time)))
       input.context.work.unavailable('Access metered ReadDecisions requires the same live native AuthoritativeTime');
     const requested = [...input.actions];
@@ -1275,10 +1284,11 @@ export function createAccess(config: PermissionConfig): Access {
           context.work,
         );
         if (!recorded?.databaseAt) throw new AccessUnavailableError('overloaded');
-        const at = recorded.at;
+        const at = candidate && input.time ? authoritativeTimeValue(input.time) : recorded.at;
         let principalId: string | null = null;
         let assignmentRoute: number | null = null;
         let assignmentRequestId: string | null = null;
+        let assignmentValid: string | null = null;
         const members: { route: number; account_id: string }[] = [];
         if (identity.kind === 'account' && account) {
           if (account.operatorAccountId === null)
@@ -1301,6 +1311,10 @@ export function createAccess(config: PermissionConfig): Access {
             );
             if (!assignment || assignment.kind !== 'actor' || assignment.state !== 'active' || assignment.fenced)
               throw new AccessUnavailableError('overloaded');
+            if (candidate) {
+              if (!assignment.valid) throw new AccessUnavailableError('overloaded');
+              assignmentValid = assignment.valid;
+            }
             if (principalId !== identity.accountId && assignment.operatorAccountId === null)
               members.push({ route: assignmentRoute, account_id: principalId });
             if (principalId === identity.accountId && assignment.operatorAccountId !== null) members.length = 0;
@@ -1414,6 +1428,23 @@ export function createAccess(config: PermissionConfig): Access {
         // The permission clock query above already observed authoritative T. Mint
         // its opaque read token from that observation without a second SQL read.
         const time = input.time ?? (await mintPermissionReadTime(at));
+        if (candidate) {
+          const grantRoles = grantRolesByAction.get(candidate.action);
+          if (identity.kind !== 'account' || !grantRoles) throw new AccessUnavailableError('overloaded');
+          candidate.capture({
+            time,
+            principalId,
+            assignmentValid,
+            memberships: roles.map((role) => ({
+              accountId: role.account_id,
+              subject: { kind: role.group_kind, id: role.organization_id, role: role.role },
+              member: role.member,
+              valid: role.valid,
+            })),
+            grantRoles,
+            globalReach: isGlobalReachAction(candidate.action),
+          });
+        }
         async function decide(
           client: AccessClient,
           batch: import('../request/access.ts').ReadDecisionInput,
@@ -1758,7 +1789,7 @@ export function createAccess(config: PermissionConfig): Access {
       throw new AccessUnavailableError('overloaded');
     }
   }
-  const access: Access = {
+  const access: NativePermissionAccess = {
     kindAudience: createKindAudienceOriginal({
       ...(config.kindOriginal ? { identity: config.kindOriginal } : {}),
       formulaDigest:
@@ -1802,6 +1833,12 @@ export function createAccess(config: PermissionConfig): Access {
       },
     }),
     prepareReadDecisions,
+    async readActionGrantFacts(input, action) {
+      let captured: ActionGrantOperandFacts | undefined;
+      await prepareReadDecisions(input, { action, capture: (facts) => (captured = facts) });
+      if (!captured) throw new AccessUnavailableError('overloaded');
+      return captured;
+    },
     replayAuthorization: (action) => actions.get(action)?.replay,
     authenticate:
       config.authenticate ??

@@ -9,6 +9,7 @@ export type ModerationDirectoryAuthority = Readonly<{
   epoch: string;
   /** Exclusive kernel-clock horizon, including scheduled transitions and bearer. */
   validUntil: number;
+  source: 'inventory' | 'grants';
 }>;
 export type ModerationDirectoryAuthorityReader = (
   input: Readonly<{
@@ -18,6 +19,25 @@ export type ModerationDirectoryAuthorityReader = (
     deadline: number;
   }>,
 ) => Promise<ModerationDirectoryAuthority | null>;
+
+/** Private Access candidates may include non-Board resources. The Content reader
+ * still owns the precise type, parent and current read-authority checks.
+ */
+export type ModerationDirectoryCandidateReader = (
+  input: Readonly<{
+    actor: AccountActor;
+    after: readonly [route: number, resourceId: string] | null;
+    limit: number;
+    deadline: number;
+  }>,
+) => Promise<
+  | (ModerationDirectoryAuthority &
+      Readonly<{
+        items: readonly Readonly<{ route: number; resourceId: string }>[];
+        next: readonly [route: number, resourceId: string] | null;
+      }>)
+  | null
+>;
 
 /** Accounts has no admitted complete actor/principal-resource source on this
  * base; membership inverses and Access known-resource roles are insufficient.

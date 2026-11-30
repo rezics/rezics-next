@@ -23,6 +23,7 @@ import {
 } from '../zones/resource-application.ts';
 import { withRealmDisclosureWork } from '../search/adapters/index.ts';
 import { contentHttpDeclaration, mountContentHttp, type ContentHttpRoutes } from '../content/http.ts';
+import { createModerationDirectoryReaders } from './moderation-directory-composition.ts';
 import { createOperationCatalogue } from '@rezics/operations';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/money.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
@@ -791,6 +792,11 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     return realmParticipation(client, input, time);
   };
   const contentDependencies = {
+    ...createModerationDirectoryReaders({
+      pool: dependencies.pool,
+      clock,
+      access: () => resolveAccess({ actions: actionCatalogue(content), realmRoleReader }),
+    }),
     get editionPublisherAccess() {
       return resolveAccess({ actions: actionCatalogue(content), realmRoleReader });
     },

@@ -811,6 +811,20 @@ $$;
 
 
 --
+-- Name: rotate_realm_visibility_epoch(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.rotate_realm_visibility_epoch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE community.realm_visibility_epoch SET epoch=gen_random_uuid() WHERE singleton;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: seed_realm_member_count(integer, uuid); Type: FUNCTION; Schema: community; Owner: -
 --
 
@@ -1480,6 +1494,17 @@ WITH (fillfactor='50');
 
 
 --
+-- Name: realm_visibility_epoch; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.realm_visibility_epoch (
+    singleton boolean DEFAULT true NOT NULL,
+    epoch uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT realm_visibility_epoch_singleton_check CHECK (singleton)
+);
+
+
+--
 -- Name: revision_locator; Type: TABLE; Schema: community; Owner: -
 --
 
@@ -2126,6 +2151,14 @@ ALTER TABLE ONLY community.realm
 
 
 --
+-- Name: realm_visibility_epoch realm_visibility_epoch_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_visibility_epoch
+    ADD CONSTRAINT realm_visibility_epoch_pkey PRIMARY KEY (singleton);
+
+
+--
 -- Name: revision_locator revision_locator_pkey; Type: CONSTRAINT; Schema: community; Owner: -
 --
 
@@ -2687,6 +2720,20 @@ CREATE TRIGGER realm_revision_votes BEFORE INSERT ON community.realm_revision FO
 --
 
 CREATE CONSTRAINT TRIGGER realm_space_discovery_dependencies AFTER INSERT OR DELETE OR UPDATE ON community.realm DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION community.change_space_discovery_dependencies();
+
+
+--
+-- Name: realm realm_visibility_epoch_realm; Type: TRIGGER; Schema: community; Owner: -
+--
+
+CREATE TRIGGER realm_visibility_epoch_realm AFTER INSERT OR DELETE OR UPDATE OF route, realm_id, space_id, context_id, state, visibility, head_revision_id, lifecycle_version OR TRUNCATE ON community.realm FOR EACH STATEMENT EXECUTE FUNCTION community.rotate_realm_visibility_epoch();
+
+
+--
+-- Name: space realm_visibility_epoch_space; Type: TRIGGER; Schema: community; Owner: -
+--
+
+CREATE TRIGGER realm_visibility_epoch_space AFTER INSERT OR DELETE OR UPDATE OF route, space_id, state, head_revision_id, lifecycle_version OR TRUNCATE ON community.space FOR EACH STATEMENT EXECUTE FUNCTION community.rotate_realm_visibility_epoch();
 
 
 --

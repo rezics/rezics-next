@@ -7,6 +7,7 @@ import type { ContentReadDependencies } from './reads.ts';
 import {
   nativeModerationAuthorityUnavailable,
   type ModerationDirectoryAuthorityReader,
+  type ModerationDirectoryCandidateReader,
 } from './moderation-directory-authority.ts';
 import {
   observeModerationDirectoryCoverage,
@@ -22,6 +23,7 @@ export async function nativeModerationCandidateReferencesUnavailable(): Promise<
 export type ModerationDirectoryDependencies = ContentReadDependencies &
   Readonly<{
     readModerationAuthority?: ModerationDirectoryAuthorityReader;
+    readModerationCandidates?: ModerationDirectoryCandidateReader;
   }>;
 const closed = (state: 'unavailable' | 'preparing' | 'stale'): ModerationDirectoryPage => ({
   state,
@@ -65,6 +67,7 @@ export async function readNativeModerationDirectory(
     !authority ||
     !authority.epoch ||
     authority.epoch.length > 128 ||
+    (authority.source !== 'inventory' && authority.source !== 'grants') ||
     !Number.isFinite(authority.validUntil) ||
     authority.validUntil <= now.getTime()
   )
@@ -77,7 +80,7 @@ export async function readNativeModerationDirectory(
       limit: input.limit,
       realmId: input.realmId ?? null,
       coverage: initial.generation,
-      authority: authority.epoch,
+      authority: digest([authority.epoch, authority.source]),
       identity: digest([
         actor.clientId,
         actor.authnEpoch,
@@ -108,19 +111,57 @@ export async function readNativeModerationDirectory(
     validUntil = Math.min(validUntil, until);
     includeCatalogue = false;
   }
-  const page = await readModerationDirectoryReferences(deps.pool, {
-    ...input,
-    ...(after === undefined ? {} : { after }),
-    // Reserve an output slot for catalogue on the initial unfiltered page.
-    limit: input.limit === 1 && includeCatalogue ? 1 : input.limit - (includeCatalogue ? 1 : 0),
-    deadline: context.deadline,
-  });
-  if (!page.coverage?.complete || page.coverage.generation !== initial.generation) return closed('stale');
+  // Reserve an output slot for catalogue on the initial unfiltered page.
+  const limit = includeCatalogue ? Math.max(1, input.limit - 1) : input.limit;
+  let references: readonly Readonly<{ route: number; boardId: string }>[];
+  let more: boolean;
+  if (authority.source === 'inventory') {
+    const page = await readModerationDirectoryReferences(deps.pool, {
+      ...input,
+      ...(after === undefined ? {} : { after }),
+      limit,
+      deadline: context.deadline,
+    });
+    if (!page.coverage?.complete || page.coverage.generation !== initial.generation) return closed('stale');
+    references = page.references;
+    more = references.length === limit;
+  } else {
+    const page = await deps.readModerationCandidates?.({
+      actor,
+      after: after && after[0] >= 0 ? after : null,
+      limit,
+      deadline: context.deadline,
+    });
+    if (
+      !page ||
+      page.epoch !== authority.epoch ||
+      page.source !== authority.source ||
+      !Number.isFinite(page.validUntil) ||
+      page.validUntil <= now.getTime() ||
+      page.items.length > limit
+    )
+      return closed('stale');
+    let previous = after;
+    for (const item of page.items) {
+      if (
+        routeOf(item.resourceId) !== item.route ||
+        (previous && (item.route < previous[0] || (item.route === previous[0] && item.resourceId <= previous[1])))
+      )
+        return closed('stale');
+      previous = [item.route, item.resourceId];
+    }
+    if (page.next && (page.items.length < limit || page.next[0] !== previous?.[0] || page.next[1] !== previous?.[1]))
+      return closed('stale');
+    validUntil = Math.min(validUntil, page.validUntil);
+    references = page.items.map(({ route, resourceId }) => ({ route, boardId: resourceId }));
+    more = page.next !== null;
+  }
   const candidates = [
     ...(includeCatalogue ? [{ kind: 'catalogue' as const }] : []),
-    ...page.references.map((reference) => ({
+    ...references.map((reference) => ({
       kind: 'board' as const,
       id: reference.boardId,
+      route: reference.route,
     })),
   ];
   const observed: ModerationScopeObservation[] = [];
@@ -129,12 +170,9 @@ export async function readNativeModerationDirectory(
     // A one-item initial page can consume catalogue without losing the first
     // raw Board. The next page resumes BEFORE that unexamined reference.
     if (observed.length === input.limit) break;
-    if (scope.kind === 'board') {
-      const reference = page.references.find((row) => row.boardId === scope.id)!;
-      last = [reference.route, reference.boardId];
-    }
+    if (scope.kind === 'board') last = [scope.route, scope.id];
     const item = await observeNativeModerationScope(deps, actor, scope, context.deadline);
-    if (item) observed.push(item);
+    if (item && (input.realmId === undefined || item.item.parent?.id === input.realmId)) observed.push(item);
   }
   const selectedAuthority = await readAuthority({
     ...authorityInput,
@@ -143,6 +181,7 @@ export async function readNativeModerationDirectory(
   if (
     !selectedAuthority ||
     selectedAuthority.epoch !== authority.epoch ||
+    selectedAuthority.source !== authority.source ||
     !Number.isFinite(selectedAuthority.validUntil)
   )
     return closed('stale');
@@ -163,32 +202,31 @@ export async function readNativeModerationDirectory(
     coverage.generation !== initial.generation ||
     !finalAuthority ||
     finalAuthority.epoch !== authority.epoch ||
+    finalAuthority.source !== authority.source ||
     !Number.isFinite(finalAuthority.validUntil)
   )
     return closed('stale');
   validUntil = Math.min(validUntil, finalAuthority.validUntil);
   if (validUntil <= finalNow) return closed('stale');
-  const unexamined = page.references.some(
+  const unexamined = references.some(
     (row) => !last || row.route > last[0] || (row.route === last[0] && row.boardId > last[1]),
   );
-  const more =
-    unexamined ||
-    page.references.length === (input.limit === 1 && includeCatalogue ? 1 : input.limit - (includeCatalogue ? 1 : 0));
   return {
     state: 'ready',
     items,
-    next: more
-      ? await encodeListCursor(
-          deps.tokens,
-          binding,
-          {
-            epoch: 1,
-            after: [last?.[0] ?? -1, last?.[1] ?? '00000000-0000-0000-0000-000000000000', validUntil],
-          },
-          now,
-        )
-      : null,
-    source: digest([initial.generation, authority.epoch, items, validUntil]),
+    next:
+      more || unexamined
+        ? await encodeListCursor(
+            deps.tokens,
+            binding,
+            {
+              epoch: 1,
+              after: [last?.[0] ?? -1, last?.[1] ?? '00000000-0000-0000-0000-000000000000', validUntil],
+            },
+            now,
+          )
+        : null,
+    source: digest([initial.generation, authority.epoch, authority.source, items, validUntil]),
     validUntil: new Date(validUntil).toISOString(),
   };
 }

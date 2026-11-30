@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { advanceCurrentResourceRoles } from '../../src/access/current-resource-roles-work.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import type { AccountActor } from '../../src/request/access.ts';
-import { readAccount } from '../../src/access/account-data.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { testTokens } from '../support/test-kernel.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
@@ -18,7 +18,7 @@ import type { ModerationDirectoryAuthorityReader } from '../../src/content/moder
 let w: Awaited<ReturnType<typeof realmBoardWorld>>;
 let boardId: string;
 let moderator: Awaited<ReturnType<typeof w.person>>;
-let member: Awaited<ReturnType<typeof w.person>>;
+let reader: Awaited<ReturnType<typeof w.person>>;
 const deadline = () => Date.now() + 30_000;
 const deps = () => ({ clock: () => new Date(), pool: w.db.pool, access: w.kernel.testAccess, tokens: testTokens() });
 const actor = (person = moderator): Promise<AccountActor> =>
@@ -44,57 +44,37 @@ async function finishInstallation() {
   throw new Error('Fixture baseline exceeded its bounded page budget');
 }
 
+async function finishAccessInstallation() {
+  // This fixture mounts HTTP without the owner worker. Run its upkeep before reading the directory.
+  for (let page = 0; page < 256; page++) {
+    await advanceCurrentResourceRoles(w.db.pool);
+    const { rows } = await w.db.pool.query<{ complete: boolean }>(
+      `SELECT direct.complete AND roles.complete AND subjects.complete AS complete
+       FROM access.current_action_grant_install direct
+       CROSS JOIN access.current_resource_role_install roles
+       CROSS JOIN access.current_resource_role_subject_install subjects
+       WHERE direct.singleton AND roles.singleton AND subjects.singleton`,
+    );
+    if (rows[0]?.complete) return;
+    await w.db.pool.query('SELECT access.advance_current_action_grants()');
+  }
+  throw new Error('Access installation exceeded its bounded page budget');
+}
+
 beforeAll(async () => {
   w = await realmBoardWorld();
   moderator = await w.person();
-  member = await w.person();
+  reader = await w.person();
   const created = await w.board();
   expect(created.response.status).toBe(201);
   boardId = created.value.board.id;
   await grant(boardId);
-  const organizationId = newId(0x8900);
-  const held = await w.auth.bindings.internalLifecycle.reserveCoordination({
-    accountId: w.owner.accountId,
-    relatedAccountId: organizationId,
-    purpose: 'membership',
-    key: crypto.randomUUID(),
-  });
-  await w.auth.bindings.internalLifecycle.createOrganization({
-    organizationId,
-    ownerAccountId: w.owner.accountId,
-    ownerReservationId: held.value.reservationId,
-    key: crypto.randomUUID(),
-  });
-  const memberHold = await w.auth.bindings.internalLifecycle.reserveCoordination({
-    accountId: member.accountId,
-    relatedAccountId: organizationId,
-    purpose: 'membership',
-    key: crypto.randomUUID(),
-  });
-  const ownerActor = await w.auth.access.authenticate(w.owner.bearer, {
-    pool: w.db.pool,
-    deadline: deadline(),
-  });
-  await w.auth.bindings.lifecycle.setMembership(
-    {
-      actor: ownerActor,
-      account: await readAccount(w.db.pool, routeOf(w.owner.accountId)!, w.owner.accountId),
-      deadline: deadline(),
-    },
-    {
-      organizationId,
-      memberAccountId: member.accountId,
-      reservationId: memberHold.value.reservationId,
-      role: 'member',
-      key: crypto.randomUUID(),
-    },
-  );
 }, 120_000);
 afterAll(async () => {
   await w?.close();
 });
 
-test('a direct native Board moderator needs no Realm membership; ordinary membership grants no queue', async () => {
+test('a direct Board moderator and a Realm reader have independent queue admission', async () => {
   expect(await observe()).toMatchObject({
     item: {
       scope: scope(),
@@ -104,38 +84,43 @@ test('a direct native Board moderator needs no Realm membership; ordinary member
       viewer: { open: 'permitted' },
     },
   });
-  expect(await observe(member)).toBeNull();
+  expect(await observe(reader)).toBeNull();
   const queue = await w.call('GET', `/v1/boards/${boardId}/reports`, undefined, { bearer: moderator.bearer });
   expect(queue.response.status).toBe(200);
+  await finishInstallation();
+  await finishAccessInstallation();
+  const directory = await w.call('GET', '/v1/me/moderation-directory', undefined, { bearer: moderator.bearer });
+  expect(directory.response.headers.get('cache-control')).toBe('private, no-store');
+  expect(directory.value).toMatchObject({ state: 'ready', items: [{ scope: scope() }] });
+  expect(
+    (await w.call('GET', `/v1/realms/${w.realm.realmId}`, undefined, { bearer: reader.bearer })).response.status,
+  ).toBe(200);
+  const unassigned = await w.call('GET', '/v1/me/moderation-directory', undefined, { bearer: reader.bearer });
+  expect(unassigned.value).toMatchObject({ state: 'ready', items: [] });
   expect(await observeNativeModerationScope(deps(), await actor(), { kind: 'catalogue' }, deadline())).toBeNull();
-  await grant(GLOBAL_CONTEXT);
-  expect(await observeNativeModerationScope(deps(), await actor(), { kind: 'catalogue' }, deadline())).toMatchObject({
+});
+
+test('a composed frontier permits native scopes, binds private continuation and retains sparse pages', async () => {
+  const catalogueModerator = await w.person();
+  await grant(GLOBAL_CONTEXT, catalogueModerator);
+  const person = await actor(catalogueModerator);
+  expect(await observeNativeModerationScope(deps(), person, { kind: 'catalogue' }, deadline())).toMatchObject({
     item: {
       scope: { kind: 'catalogue' },
       parent: null,
       queues: ['reports', 'resolved'],
     },
   });
-});
-
-test('native assembly remains unavailable without admitted authority currentness even after complete inventory', async () => {
   await finishInstallation();
-  const result = await readNativeModerationDirectory(await actor(), { limit: 20 }, deps(), { deadline: deadline() });
-  expect(result).toEqual({ state: 'unavailable', items: [], next: null });
-});
-
-test('a composed frontier permits native scopes, binds private continuation and retains sparse pages', async () => {
-  await finishInstallation();
-  // This exercises assembly and REAL native Access, not admission of a foreign
-  // currentness source. The production seam above deliberately remains absent.
+  // Keep the injected inventory cut stable for the exact cursor assertions below.
   const horizon = Date.now() + 60_000;
   const readModerationAuthority: ModerationDirectoryAuthorityReader = async () => ({
     epoch: 'fixture-cut',
     validUntil: horizon,
+    source: 'inventory',
   });
   const native = { ...deps(), readModerationAuthority };
-  const person = await actor();
-  const context = { deadline: deadline(), credential: moderator.bearer };
+  const context = { deadline: deadline(), credential: catalogueModerator.bearer };
   const first = await readNativeModerationDirectory(person, { limit: 1 }, native, context);
   expect(first).toMatchObject({
     state: 'ready',
@@ -143,17 +128,26 @@ test('a composed frontier permits native scopes, binds private continuation and 
   });
   if (first.state !== 'ready' || !first.next) throw new Error('Expected a native continuation');
   const next = await readNativeModerationDirectory(person, { limit: 1, cursor: first.next }, native, context);
-  expect(next).toMatchObject({ state: 'ready', items: [{ scope: scope() }] });
+  expect(next).toMatchObject({ state: 'ready', items: [{ label: 'Global reviews' }] });
+  if (next.state !== 'ready' || !next.next) throw new Error('Expected the continuation after Global reviews');
+  const boardPage = await readNativeModerationDirectory(person, { limit: 1, cursor: next.next }, native, context);
+  expect(boardPage).toMatchObject({ state: 'ready', items: [{ scope: scope() }] });
   expect(
     await readNativeModerationDirectory(person, { limit: 1, cursor: first.next }, native, {
       ...context,
       credential: 'another-session',
     }),
   ).toEqual({ state: 'stale', items: [], next: null });
-  const sparse = await readNativeModerationDirectory(await actor(member), { limit: 1 }, native, {
+  const sparse = await readNativeModerationDirectory(await actor(reader), { limit: 1 }, native, {
     deadline: deadline(),
   });
   expect(sparse).toMatchObject({ state: 'ready', items: [] });
+});
+
+test('native assembly remains unavailable without admitted authority currentness even after complete inventory', async () => {
+  await finishInstallation();
+  const result = await readNativeModerationDirectory(await actor(), { limit: 20 }, deps(), { deadline: deadline() });
+  expect(result).toEqual({ state: 'unavailable', items: [], next: null });
 });
 
 test('bootstrap resumes a committed cursor, live registration supersedes baseline and duplicate delivery is safe', async () => {
@@ -211,7 +205,7 @@ test('native final proof withholds a renamed source and a grant revoked between 
   expect(before?.item.label).toBe('Renamed native Board');
   await w.checked(
     'POST',
-    '/v1/grants/$revoke',
+    '/v1/grants:revoke',
     {
       resource: { route: routeOf(boardId), id: boardId },
       subject: { kind: 'account', id: moderator.accountId },

@@ -7,7 +7,7 @@ export async function advanceCurrentResourceRoles(client: AccessClient): Promise
   return result.rows[0]!.touched;
 }
 
-/** Default Access maintenance; no environment opt-in or separate installer. Durable progress lives in Access. */
+/** Default Access grant maintenance. Durable progress lives in Access. */
 export function registerCurrentResourceRolesWork(context: WorkContext): void {
   context.addService(() => {
     let stopped = false;
@@ -16,12 +16,24 @@ export function registerCurrentResourceRolesWork(context: WorkContext): void {
     const tick = () => {
       pending = (async () => {
         let touched = 0;
+        let advancedGrants = 0;
         try {
           touched = await advanceCurrentResourceRoles(context.pool);
         } catch (error) {
           console.error('Current resource role upkeep failed', error);
         }
-        if (!stopped) timer = setTimeout(tick, touched === 100 ? 10 : 1000);
+        try {
+          while (!stopped && advancedGrants < 64 && context.pool.waitingCount === 0) {
+            const result = await context.pool.query<{ advanced: boolean }>(
+              'SELECT access.advance_current_action_grants() AS advanced',
+            );
+            if (!result.rows[0]?.advanced) break;
+            advancedGrants++;
+          }
+        } catch (error) {
+          console.error('Current action grant upkeep failed', error);
+        }
+        if (!stopped) timer = setTimeout(tick, touched === 100 || advancedGrants === 64 ? 10 : 1000);
       })();
     };
     timer = setTimeout(tick, 0);

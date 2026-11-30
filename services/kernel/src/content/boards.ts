@@ -3,7 +3,7 @@ import type { AccessCheck, Actor } from '../request/access.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
-import { realmReadEligibility } from '../community/realm.ts';
+import { allowRealmRead, realmReadEligibility } from '../community/realm.ts';
 import { readBoardPins, readBoardPinRevision } from './board-projection.ts';
 import {
   decodeBoardCursor,
@@ -100,7 +100,9 @@ export async function readRealmBoard(
 
   const check = await prepareRealmRead(dependencies, context.actor, realmId, context.deadline);
   if (!check) return { ...board, value: null };
-  const visible = await withBoardReadSnapshot(dependencies.pool, context.deadline, (client) => check(client));
+  const visible = await withBoardReadSnapshot(dependencies.pool, context.deadline, (client) =>
+    allowRealmRead(check, client),
+  );
   return visible ? board : { ...board, value: null };
 }
 

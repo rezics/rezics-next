@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { readAuthorErasureAdmission, type AuthorErasureAdmission } from './author-erasure-admission.ts';
 import { readEditionSourceIdentity } from './edition-reads.ts';
-import { readNativeModerationDirectory } from './moderation-directory.ts';
+import { readNativeModerationDirectory, type ModerationDirectoryDependencies } from './moderation-directory.ts';
 import {
   ModerationDirectoryPageSchema,
   ModerationDirectoryQuerySchema,
@@ -166,6 +166,7 @@ import {
 export type Dependencies = ContentCommandDependencies &
   ContentBoardDependencies &
   ContentRuntime &
+  Pick<ModerationDirectoryDependencies, 'readModerationAuthority' | 'readModerationCandidates'> &
   Readonly<{
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
     now: () => number;
