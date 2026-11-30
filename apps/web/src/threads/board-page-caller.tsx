@@ -271,7 +271,9 @@ export class BoardPageCaller {
     transferredPublic = false,
     transferReceipt?: BoardPageCallerReceipt,
   ) {
-    this.id = `${++nextVisitId}`;
+    this.createdOnServer = typeof window === 'undefined';
+    // A transferred server receipt and a browser reload can have the same counter.
+    this.id = `${this.createdOnServer ? 'server' : 'browser'}:${++nextVisitId}`;
     this.registryKey = this.id;
     this.source = sessionSource(client);
     const expectedSession = this.source.read();
@@ -283,7 +285,6 @@ export class BoardPageCaller {
     this.transferredPublic = transferredPublic;
     this.transferReceipt = transferReceipt;
     this.transferVerified = input.credentialMode === 'anonymous' || !transferReceipt;
-    this.createdOnServer = typeof window === 'undefined';
     this.abortListener = () => this.retire('aborted');
     visitsFor(client).set(this.id, this);
     if (signal?.aborted) this.retire('aborted');

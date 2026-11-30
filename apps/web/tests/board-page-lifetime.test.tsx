@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
 import type { ReadCredentialMode } from '../src/kernel/credential';
 import type { CommunityBoardPage } from '../src/threads/board-feed-data';
+import type { BoardPageLoadResult } from '../src/threads/board-page-caller';
 import type { BoardPageRead } from '../src/threads/reads';
 import boardRecording from '../src/kernel/recorded/board.json';
 import threadsRecording from '../src/kernel/recorded/board-threads.json';
@@ -83,7 +84,7 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { QueryClient, QueryClientProvider, dehydrate, hydrate } = await import('@tanstack/react-query');
 const { createRoot } = await import('react-dom/client');
 const { hydrateRoot } = await import('react-dom/client');
 const { renderToString } = await import('react-dom/server');
@@ -91,7 +92,7 @@ const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, R
   await import('@tanstack/react-router');
 const { createKernelClient } = await import('@rezics/client');
 const { fromPlainText } = await import('@rezics/document');
-const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+const { setLocale } = await import('../src/paraglide/runtime.js');
 const { sessionQuery } = await import('../src/session/query');
 const { Route } = await import('../src/routes/boards/$id');
 const { loadBoardPageWithAuthors } = await import('../src/identity/page-loaders');
@@ -179,7 +180,11 @@ async function noWindowAsync<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-async function pageFor(input: BoardReadInput, label: string): Promise<CommunityBoardPage> {
+async function pageFor(
+  input: BoardReadInput,
+  label: string,
+  visibility: CommunityBoardPage['board']['visibility'] = input.credentialMode === 'session' ? 'protected' : 'public',
+): Promise<CommunityBoardPage> {
   const client = createKernelClient('https://kernel.test', {
     fetch: async (inputUrl, init) => {
       const request = new Request(inputUrl, init);
@@ -214,7 +219,7 @@ async function pageFor(input: BoardReadInput, label: string): Promise<CommunityB
             ...boardRecording.board,
             id: input.id,
             title: `${label} Board`,
-            visibility: input.credentialMode === 'session' ? 'protected' : 'public',
+            visibility,
           },
           pinRevision: '1',
           pinnedThreads: [],
@@ -255,7 +260,7 @@ async function pageFor(input: BoardReadInput, label: string): Promise<CommunityB
     board: {
       ...loaded.board,
       title: `${label} Board`,
-      visibility: input.credentialMode === 'session' ? 'protected' : 'public',
+      visibility,
     },
     threads: {
       ...loaded.threads,
@@ -268,9 +273,14 @@ async function pageFor(input: BoardReadInput, label: string): Promise<CommunityB
   };
 }
 
-async function resolveRead(index: number, label: string, createThread?: CommunityBoardPage['actions']['createThread']) {
+async function resolveRead(
+  index: number,
+  label: string,
+  createThread?: CommunityBoardPage['actions']['createThread'],
+  visibility?: CommunityBoardPage['board']['visibility'],
+) {
   const call = calls[index]!;
-  const page = await pageFor(call.input, label);
+  const page = await pageFor(call.input, label, visibility);
   if (createThread) page.actions = { ...page.actions, createThread };
   const session = call.session;
   const readerOrigin =
@@ -325,6 +335,74 @@ function absent(host: HTMLElement, ...labels: string[]) {
     expect(host.textContent).not.toContain(`${label} opening text`);
   }
 }
+
+test('a transferred public Board and its signed-in reload can share a counter without sharing a caller', async () => {
+  await setLocale('en', { reload: false });
+  const options = { id: boardA, mode: 'anonymous', session: { state: 'signed-out', csrfToken: null } } as const;
+  const server = makeQueryClient(options.session);
+  const serverRouter = makeRouter(server, options);
+  const { pending: serverLoad } = await noWindowAsync(() => start(() => serverRouter.load()));
+  expect(calls).toHaveLength(1);
+  await resolveRead(0, 'Transferred public');
+  await serverLoad;
+  const markup = noWindow(() => renderToString(app(server, serverRouter)));
+
+  const browser = makeQueryClient(options.session);
+  const browserRouter = makeRouter(browser, options);
+  hydrate(browser, structuredClone(dehydrate(server)));
+  const serverMatches = serverRouter.stores.matches.get();
+  const serverPage = serverMatches.at(-1)!.loaderData as BoardPageLoadResult;
+  // An independent server bundle may already be two allocations ahead of this browser.
+  // The browser allocates a local caller for the transfer, then one for the signed-in read.
+  const transferred = structuredClone(serverPage);
+  transferred.caller.id = serverPage.caller.id.replace(/\d+$/, (count) => String(Number(count) + 2));
+  browserRouter.stores.setMatches(
+    serverMatches.map((match, index) => ({
+      ...match,
+      loaderData: index === serverMatches.length - 1 ? transferred : structuredClone(match.loaderData),
+    })),
+  );
+  browserRouter.stores.resolvedLocation.set(browserRouter.stores.location.get());
+  const host = window.document.createElement('main') as unknown as HTMLElement;
+  host.innerHTML = markup;
+  window.document.body.append(host);
+  const browserRoot = hydrateRoot(host, app(browser, browserRouter));
+  try {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    visible(host, 'Transferred public');
+    expect(host.querySelector('[data-slot="create-thread"]')).toBeNull();
+
+    const replaced = resolved(browserRouter);
+    await act(async () => {
+      browser.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: accountId, csrfToken: 'reader' });
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.input.credentialMode).toBe('session');
+    await resolveRead(1, 'Admitted owner', undefined, 'published');
+    await replaced;
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const admitted = browserRouter.stores.matches.get().at(-1)!.loaderData as BoardPageLoadResult;
+    expect(admitted.caller.id.match(/\d+$/)?.[0]).toBe(transferred.caller.id.match(/\d+$/)?.[0]);
+    expect(admitted.caller.credentialMode).toBe('session');
+    expect(admitted.board.visibility).toBe('published');
+    expect(admitted.viewer?.participation).toBe('allowed');
+    expect(admitted.actions.createThread).toBe('allowed');
+    const action = host.querySelector('[data-slot="create-thread"]');
+    expect(action?.textContent).toBe('Start a new thread');
+    expect(action?.getAttribute('href')).toBe(`/boards/${boardA}/new`);
+  } finally {
+    await act(async () => browserRoot.unmount());
+    host.remove();
+    server.clear();
+    browser.clear();
+  }
+});
 
 test('Complete Board listing page caller lifetime through actual route/query/render composition', async () => {
   calls.length = 0;

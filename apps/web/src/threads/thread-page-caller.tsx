@@ -108,8 +108,6 @@ export type ThreadPageRefreshContinuation = {
 
 type SessionSource = ReturnType<typeof observeThreadPageCache>;
 const sources = new WeakMap<QueryClient, SessionSource>();
-let sourceSequence = 0;
-const sourceContextId = crypto.randomUUID();
 
 function sessionCache(client: QueryClient) {
   const query = client.getQueryCache().find({ queryKey: sessionQueryKey, exact: true });
@@ -214,7 +212,7 @@ function observeThreadPageCache(client: QueryClient) {
   });
 
   return {
-    id: `thread-page-cache-${sourceContextId}-${++sourceSequence}`,
+    id: `thread-page-cache-${crypto.randomUUID()}`,
     readSession(): SessionStamp {
       return { ...sessionCache(client), revision: sessionRevision };
     },
