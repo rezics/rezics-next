@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
-  createRootRouteWithContext,
+  createRootRoute,
   createRoute,
   createRouter,
   notFound,
@@ -9,7 +9,7 @@ import {
   RouterProvider,
   useLocation,
 } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../paraglide/runtime.js';
 import { ApplicationShell } from '../../routes/__root';
@@ -19,11 +19,13 @@ import { SampleFrame, sampleVisit, type SampleZone } from '../../zones/previews/
 import { findZonePreview, zonePreviews } from '../../zones/previews/preview-zones';
 import { bindPreviewNavigation } from '../preview-navigation';
 
+const ZonePreviewContext = createContext<SampleZone | null>(null);
+
 function PreviewPage() {
   const { zone: slug, _splat: path = '' } = previewRoute.useParams();
   const { publicHref, searchStr, hash } = useLocation();
-  const { preview } = previewRoute.useRouteContext();
-  const zone = preview.slug === slug ? preview : findZonePreview(slug);
+  const preview = useContext(ZonePreviewContext);
+  const zone = preview?.slug === slug ? preview : findZonePreview(slug);
   const page = zone?.pages.get(path);
   if (!zone || !page) throw notFound();
   return (
@@ -38,7 +40,7 @@ function PreviewPage() {
   );
 }
 
-const previewRoot = createRootRouteWithContext<{ preview: SampleZone }>()({
+const previewRoot = createRootRoute({
   component: () => (
     <ApplicationShell>
       <Outlet />
@@ -75,7 +77,6 @@ function PreviewRouter({ entry, preview }: { entry: string; preview: SampleZone 
     client.setQueryData(exposureQuery.queryKey, []);
     const router = createRouter({
       routeTree,
-      context: { preview },
       history: createMemoryHistory({ initialEntries: [entry] }),
       rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
     });
@@ -99,7 +100,9 @@ function PreviewRouter({ entry, preview }: { entry: string; preview: SampleZone 
   return (
     <QueryClientProvider client={client}>
       <AnonymousSessionContext value={true}>
-        <RouterProvider router={router} />
+        <ZonePreviewContext value={preview}>
+          <RouterProvider router={router} />
+        </ZonePreviewContext>
       </AnonymousSessionContext>
     </QueryClientProvider>
   );
