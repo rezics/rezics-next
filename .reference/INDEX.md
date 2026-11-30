@@ -2,6 +2,7 @@
 
 | Topic | Project | Clone path | Revision | Licence | Use |
 | --- | --- | --- | --- | --- | --- |
+| Community platforms and administration | 45 reference repositories | `community-platforms/` | [Pinned sources](../docs/research/community-platform-comparison-sources.json) | Listed per project | [Product gaps and recommendations](../docs/research/community-platform-comparison-codex.md) |
 | Search finite-scope delivery | Apache Kafka | `search-finite-scope/kafka` | `62dca4dd544bddfc0913ca199a704b95c94d23e1` | Apache-2.0 (`LICENSE`) | Read-only primary-source reference for partition-local offsets and commit-after-processing; do not install, build, run, or copy code. |
 | Economy | [TigerBeetle](https://github.com/tigerbeetle/tigerbeetle) | `economy/tigerbeetle` | `cc1c06a924e49b11089c521b2209d34c92caaf18` (0.17.9) | Apache-2.0 (`LICENSE`) | Transfer invariants, linked postings and reservation resolution. Pinned 2026-11-21. |
 | Economy | [Formance Ledger v2](https://github.com/formancehq/ledger) | `economy/formance-ledger-v2` | `83cd8dc7a66ba02a0418a36ec45663b19e26dcb3` (v2.4.18) | MIT (`LICENSE`) | PostgreSQL ledger locking, journal and idempotency. Pinned 2026-11-21. |
