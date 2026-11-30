@@ -2,6 +2,7 @@ import { expect, setDefaultTimeout } from 'bun:test';
 import type { Locator, Page, Response as PlaywrightResponse } from 'playwright';
 import { documentText, serializeDocument } from '@rezics/document';
 import type { KernelClient } from '@rezics/client';
+import { partitionOf, routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { subjectViewHref } from '../../src/subject/subject-href.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import {
@@ -505,6 +506,66 @@ async function findCurrentControlCatalogue(control: HostedReaderControl, revisio
     await Bun.sleep(1_000);
   }
   throw new Error(`Generated Book discovery omitted ${control.catalogueId} at revision ${revisionId}`);
+}
+
+async function observeBookDiscovery(
+  book: Pick<HostedReaderControl, 'subjectId' | 'catalogueId'>,
+  publicationId: string,
+): Promise<string> {
+  const subjectRoute = routeOf(book.subjectId);
+  const catalogueRoute = routeOf(book.catalogueId);
+  if (subjectRoute === null || catalogueRoute === null) return 'unavailable';
+  const { Pool } = await import('pg');
+  const pool = new Pool({
+    connectionString: stack.databaseUrl,
+    connectionTimeoutMillis: 750,
+    statement_timeout: 750,
+    query_timeout: 1_000,
+    options: '-c default_transaction_read_only=on',
+    max: 1,
+  });
+  try {
+    // Observe only this fixture's catalogue and the opening's exact creation envelope.
+    const { rows } = await pool.query(
+      `SELECT (c.route = $1 AND $2::uuid = ANY(r.subject_ids)) AS same_route_reference,
+         c.publication_id = $5 AS exact_current_release,
+         p.availability, p.visibility, p.author_erased, s.placement_count::text AS publication_placements,
+         st.source_epoch AS subject_thread_epoch, st.source_position::text AS subject_thread_position,
+         o.epoch AS source_epoch, o.position::text AS source_position,
+         (o.data->'subjectIds' ? ($2::uuid)::text) AS source_names_subject,
+         CASE
+           WHEN o.event_seq IS NULL OR cp.epoch IS NULL THEN NULL
+           WHEN cp.epoch <> o.epoch THEN 'other-epoch'
+           WHEN cp.position >= o.position THEN 'reached'
+           ELSE 'behind'
+         END AS effects_checkpoint,
+         h.state AS subject_thread_consumer, w.status AS subject_thread_workflow, w.queue_name AS subject_thread_queue
+       FROM content.hosted_catalogue c
+       LEFT JOIN content.post p ON (p.route, p.thread_id, p.post_id) = (c.route, c.thread_id, c.catalogue_id)
+       LEFT JOIN content.revision r ON (r.route, r.thread_id, r.post_id, r.revision_id) =
+         (p.route, p.thread_id, p.post_id, p.head_revision_id)
+       LEFT JOIN content.subject_thread st ON (st.route, st.subject_id, st.thread_id) = ($1, $2, c.thread_id)
+         AND st.thread_route = c.route
+       LEFT JOIN content.hosted_version_revision v ON (v.route, v.catalogue_id, v.revision_id) =
+         (c.route, c.catalogue_id, c.publication_id) AND v.revision_kind = 'publication' AND v.generation_kind = 'candidate'
+       LEFT JOIN content.hosted_tree_snapshot_version s ON (s.route, s.catalogue_id, s.generation_id, s.sequence) =
+         (v.route, v.catalogue_id, v.generation_id, v.sequence)
+       LEFT JOIN editorial.write_basis b ON (b.partition_no, b.transaction_id) = ($6, p.recorded_transaction_id)
+       LEFT JOIN core.outbox o ON (o.partition_no, o.epoch, o.position) = (b.partition_no, b.epoch, b.position)
+         AND o.type = 'com.rezics.content.thread.created.v1' AND o.subject = c.catalogue_id::text
+         AND o.data->>'threadId' = c.thread_id::text
+       LEFT JOIN core.consumer_checkpoint cp ON cp.partition_no = o.partition_no AND cp.consumer = 'effects'
+       LEFT JOIN core.history_event_consumer h ON (h.partition_no, h.position, h.event_seq, h.consumer) =
+         (o.partition_no, o.position, o.event_seq, 'content_subject_thread')
+       LEFT JOIN dbos.workflow_status w ON o.event_seq IS NOT NULL AND w.workflow_uuid =
+         concat('fx:', o.epoch, ':', o.partition_no, ':', o.position, ':', o.event_seq, ':content_subject_thread')
+       WHERE (c.route, c.catalogue_id) = ($3, $4) LIMIT 1`,
+      [subjectRoute, book.subjectId, catalogueRoute, book.catalogueId, publicationId, partitionOf(catalogueRoute)],
+    );
+    return JSON.stringify(rows[0] ?? null);
+  } finally {
+    await settledWithin(pool.end(), 1_000);
+  }
 }
 
 async function pickDraft(page: Page, title: string) {
@@ -2056,7 +2117,15 @@ nativeTest(
         exactReaderHref = memberPage.url();
         return { value: exactReaderHref, observation: `discovery-index=${index + 1} exact-url=${exactReaderHref}` };
       },
-      () => pageObservation(memberPage),
+      async () => {
+        const [browser, native] = await Promise.all([
+          pageObservation(memberPage),
+          observeBookDiscovery(control!, currentReleaseRevisionId ?? control!.publicationRevisionId).catch(
+            () => 'unavailable',
+          ),
+        ]);
+        return `${browser}; exact discovery readiness=${native}`;
+      },
     );
 
     if (discovery && occurrence) {
