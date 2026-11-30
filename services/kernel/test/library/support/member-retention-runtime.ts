@@ -17,7 +17,10 @@ if (import.meta.main) {
     await observeRetentionQueries(pool, async ({ connection, sql, result }) => {
       if (/member-retention: physical exact episode/i.test(sql) && result.rows.some((row) => row.purged))
         written.add(connection);
-      const source = mode === 'park' && /member-retention: due-key seek/i.test(sql) && result.rows.length > 0;
+      const source =
+        mode === 'park' &&
+        ((/member-retention: due-key seek/i.test(sql) && result.rows.length > 0) ||
+          (/member-retention: home-and-due-key seek/i.test(sql) && result.rows.some((row) => row.deletionId != null)));
       const committed = mode === 'crash' && written.has(connection) && /^COMMIT$/i.test(sql.trim());
       if (/^(COMMIT|ROLLBACK)$/i.test(sql.trim())) written.delete(connection);
       if (!parked && (source || committed)) {
