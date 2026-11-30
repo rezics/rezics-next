@@ -24,8 +24,8 @@ and page authority; a failed target retries exactly without popping history.
 The installed [native producer](../../../../../services/kernel/src/community/README.md#realm-member-page) mounts
 `GET /v1/realms/:realmId/members` (`realm.members`, public operation exposure, private `realm:manage` admission), with
 optional exact `accountId` inspection. Its installed schema caps pages at 20 rows, names at 4,096 UTF-16 units, cursors
-at 4,096 characters and serialized responses at 600,000 UTF-8 bytes. It publishes add/ban/unban advice and explicitly
-unavailable remove/role variants; it publishes no media grants. Its rows and selected observations expose the
+at 4,096 characters and serialized responses at 600,000 UTF-8 bytes. It publishes add, remove, ban and unban advice
+and an unavailable role variant. It publishes no media grants. Its rows and selected observations expose the
 producer-owned opaque `episode` binding; a leave/rejoin changes it. Ready pages also carry the current Realm label,
 producer page bound and viewer-scoped authority token. The installed generated `members.get` supplies the receiver
 request, response, row, selection and action types; production calls that operation directly. The production route
@@ -72,8 +72,8 @@ The mounted production source makes its bounded native GET through the session-o
 `member` to consumer `current` and `none` to `none`; absence is never treated as workflow `pending`. The composition has
 one entered Account lookup,
 uses the existing membership POST owner for selected add, and passes one selected identity through a narrow context
-to the default `RealmBansPanel`; that Panel remains the ban/unban writer. No remove, role, approve or mute command is
-added. Neither enumeration nor identity alone supplies action authority.
+to the default `RealmBansPanel`. That Panel remains the ban/unban writer. Neither enumeration nor identity alone
+supplies action authority.
 Pending membership does not certify participation.
 
 The add review names the exact Account and Realm. Its frozen intent keeps the Account, Realm, authority observation,
@@ -84,15 +84,28 @@ interval; that readback updates the selection and never advances the roster curs
 their existing command owner, reauthorization, immutable command, uncertain retry and readback. Changed selection,
 identity, advice or producer currentness retires the review before it can write.
 
+The remove review is available for one selected current member when the exact native removal advice is available.
+It sends the reviewed episode and roster authority to the mounted `DELETE /v1/realms/:realmId/members/:accountId`
+through the private Web server function. The request also binds the original browser session subject and CSRF
+observation and reuses its original idempotency key after an unknown outcome. Removal ends one membership
+episode. A later join follows the Realm's ordinary rules.
+
+The native acceptance returns one workflow receipt. The roster restarts from its first page and retains the receipt
+through transient read failures within the current management visit. Check status reads the exact Account under the
+current roster authority. A confirmed absence or a different current episode establishes that the reviewed episode
+ended. A still-current matching episode remains pending. A missing row from the bounded roster does not establish
+the result. An admitted confirmation refreshes the roster again. Denial or session retirement clears the receipt.
+
 ## Cost
 
 - Touches: one page request per explicit page operation, at most one selected request per deliberate selection,
   explicit retry or status check; no identity hydration, global scans, hidden refill, client sorting, accumulation or
   polling. Each roster move and page Retry issues one native GET; selection, exact lookup, selected retry or status
-  readback issues one exact-account GET. The unavailable fixture makes zero native requests; the installed route
-  requires the admitted browser session and viewer binding.
+  readback issues one exact-account GET. Accepted removal and confirmed removal readback each refresh the cursor-free
+  roster with one GET. The unavailable fixture makes zero native requests. The installed route requires the admitted
+  browser session and viewer binding.
 - Bound: one native page of at most 20 rows, one O(N) disclosed-row index, one exact selection, at most eight
-  predecessor coordinates, one current coordinate and one staged target. Each retained cursor is at most 4,096
+  predecessor coordinates, one current coordinate, one staged target and one in-memory removal receipt. Each retained cursor is at most 4,096
   code units under native admission. Prior pages and identities are not retained. The selected observation may stay in component memory
   during an explicit same-address status read so accepted work remains pending after a failed read; it is never shown
   as a fallback identity. Wire string and cursor caps come from the installed schema; media remains unavailable without published grants. Concealed rows carry no identity. The consumer rejects duplicate accounts,
@@ -127,7 +140,7 @@ browser review and growth evidence remain with the original member journey.
 source copies viewer authority and producer page bound without synthesizing either.
 `request.ts` resolves the admitted browser session and checks its subject before calling the native GET; `transport.ts`
 keeps this explicit read private and outside route loaders. The receiver uses the installed generated GET; source and
-typing evidence do not establish native execution. No new membership or ban writer is introduced. Preparation stays
+typing evidence do not establish native execution. The read transport does not mutate membership or bans. Preparation stays
 separate from a ready empty roster.
 
 Cost: native read transport

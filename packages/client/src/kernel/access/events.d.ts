@@ -16,6 +16,14 @@ export declare function ACCESS_EVENTS(): {
         accountId: Type.TString;
         at: Type.TString;
     }>;
+    readonly 'com.rezics.access.realm.claim.approve.v1': Type.TObject<{
+        realmId: Type.TString;
+        requestId: Type.TString;
+        claimantAccountId: Type.TString;
+        state: Type.TLiteral<"owned">;
+        orphanedAt: Type.TString;
+        approvedAt: Type.TString;
+    }>;
     readonly 'com.rezics.access.exposure.opened.v1': Type.TObject<{
         group: Type.TString;
         open: Type.TLiteral<boolean>;

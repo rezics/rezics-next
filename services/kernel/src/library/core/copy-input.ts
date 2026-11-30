@@ -136,6 +136,13 @@ function textValue(value: unknown, field: TextField): string | null {
   return value;
 }
 
+export function copyLocationValue(value: unknown): string | null {
+  const location = textValue(value, 'location');
+  if (location !== null && (!location.isWellFormed() || location.includes('\0')))
+    throw new CopyInvalidError('location');
+  return location;
+}
+
 function dateValue(value: unknown, field: DateField): string | null {
   if (value === null) return null;
   if (typeof value !== 'string' || !isoDate(value)) throw new CopyInvalidError(field);

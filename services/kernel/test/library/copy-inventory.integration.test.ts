@@ -5,7 +5,7 @@ import { fixture } from '../../../../packages/definitions/test/support/library-p
 import { createCopyCommands } from '../../src/library/copies.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
-import { newId } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { authenticateAccount } from '../support/admitted-access.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { createProfileEntryFixture, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
@@ -44,7 +44,7 @@ async function denyRead(subjectId: string): Promise<void> {
     `INSERT INTO access.resource_denial
        (route, resource_id, subject_id, subject_role, action, reason, valid, transaction_id)
      VALUES ($1, $2, $3, '', 'subject:read', 'resource', '(,)'::tstzrange, $4)`,
-    [route, subjectId, owner.accountId, randomUUID()],
+    [routeOf(subjectId), subjectId, owner.accountId, randomUUID()],
   );
 }
 
@@ -155,4 +155,43 @@ test('native filters select past unrelated pages, bind cursors, and keep tuple o
     cursor: first.next!,
   });
   expect(afterEdit.copies.map((copy) => copy.id)).toEqual([expected[2]!.id]);
+});
+
+test('shelf scans preserve exact location text, sparse continuation and owner isolation', async () => {
+  const target = await subject('Copy shelf target');
+  const location = 'North shelf / 二層  ';
+  async function create(actor: AccountActor, shelf: string | null, status: 'owned' | 'ordered') {
+    tick();
+    return (await commands.createCopy(actor, { subjectId: target, kind: 'physical', status, location: shelf }, key()))
+      .value.id;
+  }
+
+  await create(owner, location, 'owned');
+  const matching = await create(owner, location, 'ordered');
+  const unassigned = await create(owner, null, 'ordered');
+  const emptyText = await create(owner, '', 'ordered');
+  await create(owner, location.trimEnd(), 'ordered');
+  await create(other, location, 'ordered');
+
+  const filter = { location, subjectId: target, status: 'ordered', limit: 1 };
+  const first = await commands.listCopies(owner, filter);
+  expect(first.copies).toEqual([]);
+  expect(first.next).toBeString();
+  const second = await commands.listCopies(owner, { ...filter, cursor: first.next! });
+  expect(second.copies.map((row) => row.id)).toEqual([matching]);
+  expect(second.next).toBeNull();
+
+  await expect(commands.listCopies(owner, { ...filter, location: null, cursor: first.next! })).rejects.toMatchObject({
+    code: 'invalid_cursor',
+  });
+  await expect(commands.listCopies(other, { ...filter, cursor: first.next! })).rejects.toMatchObject({
+    code: 'invalid_cursor',
+  });
+  for (const [shelf, expected] of [
+    [null, unassigned],
+    ['', emptyText],
+  ] as const) {
+    const page = await commands.listCopies(owner, { location: shelf, subjectId: target, limit: 100 });
+    expect(page.copies.map((row) => row.id)).toEqual([expected]);
+  }
 });

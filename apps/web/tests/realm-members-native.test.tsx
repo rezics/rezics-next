@@ -2,11 +2,15 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import {
   readNativeRealmMembers,
+  validateRealmMemberRemove,
   validateRealmMembersRead,
   type NativeRealmMember,
   type NativeRealmMembersPage,
 } from '../src/community/members/native';
 import { nativeRealmMembersSource } from '../src/community/members/native-source';
+import { removeRealmMemberRequest } from '../src/community/members/request';
+import type { SessionEnv } from '../src/session/client';
+import { newCsrfToken } from '../src/session/csrf';
 
 const realmId = '00000000-0000-0000-0000-000000000010';
 const accountId = '00000000-0000-0000-0000-000000000020';
@@ -241,4 +245,101 @@ test('closed action advice admits only the selected Realm and mounted Accounts o
       kind: 'failed',
     });
   }
+});
+
+test('native removal advice must name the selected current episode', async () => {
+  const removal = {
+    state: 'available',
+    method: 'DELETE',
+    path: `/v1/realms/${realmId}/members/${accountId}`,
+    body: { episode: row.episode },
+    expectedStatus: 202,
+    outcome: 'Accepted; a membership workflow may still be pending.',
+  };
+  for (const [membership, advice, expected] of [
+    ['member', removal, 'ready'],
+    ['none', removal, 'failed'],
+    ['member', { ...removal, body: { episode: 'another episode' } }, 'failed'],
+    ['member', { ...removal, path: `/v1/realms/${realmId}/members/${realmId}` }, 'failed'],
+  ] as const) {
+    const client = createKernelClient('https://kernel.invalid', {
+      fetch: async () =>
+        Response.json({
+          ...page,
+          selected: { ...row, membership, actions: { ...row.actions, removeMember: advice } },
+        }),
+    });
+    expect((await readNativeRealmMembers(client, target, 'Bearer admitted')).kind).toBe(expected);
+  }
+});
+
+test('Web removal binds the original manager and forwards only the reviewed native operands', async () => {
+  const csrf = newCsrfToken();
+  const managerId = '00000000-0000-0000-0000-000000000030';
+  const idempotencyKey = '123e4567-e89b-42d3-a456-426614174000';
+  const authority = page.viewer.authority;
+  const episode = row.episode;
+  const receipt = { realmId, accountId, episode, workflowId: 'realm:manage:recorded-workflow' };
+  const command = validateRealmMemberRemove({
+    ...receipt,
+    authority,
+    idempotencyKey,
+    expectedReader: managerId,
+    expectedCredential: csrf,
+  });
+  expect(command).not.toHaveProperty('workflowId');
+  let requests = 0;
+  let nativeResponse = () => Response.json(receipt, { status: 202 });
+  const client = createKernelClient('https://kernel.invalid', {
+    fetch: async (input, init) => {
+      requests++;
+      const req = new Request(input, init);
+      expect(req.method).toBe('DELETE');
+      expect(new URL(req.url).pathname).toBe(`/v1/realms/${realmId}/members/${accountId}`);
+      expect(req.headers.get('authorization')).toBe('Bearer current-manager');
+      expect(req.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
+      expect(await req.json()).toEqual({ episode, authority });
+      return nativeResponse();
+    },
+  });
+  const origin = 'https://site.test';
+  let subject = managerId;
+  const credentialIfFresh = async () => ({
+    status: 'active',
+    accessToken: 'current-manager',
+    csrfToken: csrf,
+    subject,
+  });
+  const env = {
+    AUTH_ISSUER: 'https://auth.test',
+    API_RESOURCE: 'https://api.rezics.test',
+    WEBSITE_SCOPES: 'openid',
+    WEBSITE_CLIENT_ID: 'rezics-website',
+    WEBSITE_CLIENT_KEY: '{}',
+    SITE_ORIGINS: origin,
+    SESSIONS: { idFromName: (id: string) => id, get: () => ({ credentialIfFresh }) },
+  } as unknown as SessionEnv;
+  const issue = () =>
+    removeRealmMemberRequest(
+      command,
+      new Request(`${origin}/action`, {
+        method: 'POST',
+        headers: {
+          cookie: `__Host-rezics_session=${'A'.repeat(43)}`,
+          origin,
+          'X-CSRF-Token': csrf,
+        },
+      }),
+      env,
+      client,
+    );
+
+  expect(await issue()).toEqual({ kind: 'accepted', receipt });
+  nativeResponse = () => Response.json({ ...receipt, episode: 'another episode' }, { status: 202 });
+  expect(await issue()).toEqual({ kind: 'unknown' });
+  nativeResponse = () => Response.json({ code: 'precondition_failed' }, { status: 412 });
+  expect(await issue()).toEqual({ kind: 'changed' });
+  subject = accountId;
+  expect(await issue()).toEqual({ kind: 'denied' });
+  expect(requests).toBe(3);
 });

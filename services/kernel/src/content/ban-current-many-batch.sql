@@ -6,4 +6,4 @@ WITH input AS NOT MATERIALIZED (
 SELECT DISTINCT route, realm_id, account_id
 FROM input
 JOIN community.realm_ban USING (route, realm_id, account_id)
-WHERE upper_inf(valid) AND valid @> :at::timestamptz;
+WHERE valid @> :at::timestamptz;

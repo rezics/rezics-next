@@ -50,6 +50,8 @@ export type CopyPageOptions = {
     subjectId?: string;
     kind?: string;
     status?: string;
+    /** Omitted selects any location. Null selects only copies with no saved location. */
+    location?: string | null;
 };
 export type CopyFields = {
     status: string;

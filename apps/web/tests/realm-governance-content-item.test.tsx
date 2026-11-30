@@ -1,3 +1,4 @@
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { createElement } from 'react';
@@ -66,12 +67,12 @@ const ownClaim: RealmClaimStatus = {
 const ownClaimRead: RealmClaimStatusRead = { kind: 'ready', claimRequest: ownClaim, source: claimSnapshot };
 const longBanReason =
   'Repeated disruption across several public discussions continued after two moderator notices. The interruptions prevented other members from completing their topics, so this record preserves the complete reason used for the current restriction and its original review context.';
-const previousBan: RealmBanPage['items'][number] = {
+const previousBan: RealmBanPage['items'][number] = realmBanEpisodeFixture(realmId, {
   accountId: previousAccountId,
   reason: longBanReason,
   actor: null,
   at: '2026-10-30T09:15:00.000Z',
-};
+});
 const target: RealmBanTarget = {
   lookupHandle: 'river',
   account: {
@@ -401,6 +402,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
                   reason: input.reason,
                   actor: accountId,
                   at: approvedAt,
+                  expiresAt: input.expiresAt ?? null,
                   workflowId: 'membership-removal',
                 },
               };

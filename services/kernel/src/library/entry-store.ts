@@ -361,6 +361,7 @@ export async function pageCopies(
   kind: string | null = null,
   status: string | null = null,
   profileReadWork?: ProfileReadWork,
+  location?: string | null,
 ): Promise<Copy[]> {
   assertLimit(page.limit);
   const parameters = {
@@ -370,7 +371,7 @@ export async function pageCopies(
     after_copy_id: page.after?.copyId ?? null,
     limit: Math.min(MAX_LIBRARY_PAGE_SIZE, page.limit),
   };
-  const plan = copyPageStatementPlan(parameters, subjectId, kind, status);
+  const plan = copyPageStatementPlan(parameters, subjectId, kind, status, location);
   const rows = await plan.run(queryClient(client));
   if (rows.some((row) => row.libraryProfilePin === null)) {
     await assertCopyProfileRead(client, accountId, profileReadWork);

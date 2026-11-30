@@ -9,7 +9,13 @@ import { readSessionIdentity } from '../session/state';
 import { getLocale } from '../paraglide/runtime.js';
 import { prepareSession, viewerCredential, sessionSubject, requestCsrfToken } from '../session/request';
 import type { KernelClient } from '@rezics/client';
-import { copiesAddress, copiesQuery as validateQuery, copiesSubjectId, type CopiesAddress } from './copies-query';
+import {
+  copiesAddress,
+  copiesLocationSearch,
+  copiesQuery as validateQuery,
+  copiesSubjectId,
+  type CopiesAddress,
+} from './copies-query';
 export { copiesAddress, sameCopiesAddress, type CopiesAddress } from './copies-query';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
@@ -96,6 +102,7 @@ async function copiesPageBody(input: unknown, current: boolean): Promise<CopiesC
         subjectId: requested.subjectId,
         kind: requested.kind,
         status: requested.status,
+        ...copiesLocationSearch(requested),
         requestedCursor: requested.cursor,
         copies: [],
         next: null,
@@ -120,12 +127,14 @@ async function copiesPageBody(input: unknown, current: boolean): Promise<CopiesC
       ...(requested.subjectId ? { subjectId: requested.subjectId } : {}),
       ...(requested.kind ? { kind: requested.kind } : {}),
       ...(requested.status ? { status: requested.status } : {}),
+      ...copiesLocationSearch(requested),
       ...(requested.cursor ? { cursor: requested.cursor } : {}),
     },
     (authorization) => {
       // Filtered native list reads also dispatch. Certify this fresh preparation when the
       // observer has not yet seen that GET, including unsupported-predicate 400 outcomes.
-      if (requested.kind || requested.status) origin = prepared(request, authorization);
+      if (requested.kind || requested.status || requested.location !== undefined || requested.locationState)
+        origin = prepared(request, authorization);
     },
   );
   if (current && !origin?.subject) {
@@ -137,6 +146,7 @@ async function copiesPageBody(input: unknown, current: boolean): Promise<CopiesC
         subjectId: requested.subjectId,
         kind: requested.kind,
         status: requested.status,
+        ...copiesLocationSearch(requested),
         requestedCursor: requested.cursor,
         copies: [],
         next: null,

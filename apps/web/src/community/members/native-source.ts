@@ -17,6 +17,13 @@ export function browserRealmMembersSource(viewerId: string | null | undefined, c
         ? (await import('./transport')).readRealmMembers({ data, headers: { 'X-CSRF-Token': csrfToken } })
         : { kind: 'denied' },
     async (intent) => (await import('./commands')).addSelectedRealmMember(intent, csrfToken),
+    async (intent) => {
+      if (!viewerId || !csrfToken) return { kind: 'denied' };
+      return (await import('./transport')).removeRealmMember({
+        data: { ...intent, expectedReader: viewerId, expectedCredential: csrfToken },
+        headers: { 'X-CSRF-Token': csrfToken },
+      });
+    },
   );
 }
 
@@ -71,6 +78,7 @@ export function nativeRealmMembersSource(
   viewerId: string | null | undefined,
   reader: NativeReader,
   addMember?: NonNullable<RealmMembersSource['addMember']>,
+  removeMember?: NonNullable<RealmMembersSource['removeMember']>,
 ): RealmMembersSource {
   let pageBound = 0;
 
@@ -135,9 +143,11 @@ export function nativeRealmMembersSource(
           add: availability(selected.actions.addMember),
           ban: availability(selected.actions.ban),
           unban: availability(selected.actions.unban),
+          ...(removeMember ? { remove: availability(selected.actions.removeMember) } : {}),
         },
       };
     },
     ...(addMember ? { addMember } : {}),
+    ...(removeMember ? { removeMember } : {}),
   };
 }

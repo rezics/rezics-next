@@ -855,6 +855,9 @@ Authorization and the current-ban check still apply.
 
 `PUT /v1/realms/{realmId}/bans/{accountId}` opens a Realm-owned ban record and
 `realm_ban` identity denials for `realm:join` and `realm:participate` at the command's T.
+An optional `expiresAt` is an absolute UTC timestamp with milliseconds and must be strictly after T.
+The record and both denials share `[T, expiresAt)`. Omitting the end leaves the episode indefinite.
+The response returns the original episode's end or `null`, including on receipt replay.
 `banAccount` requires `realm:ban` on that Realm. Owners and moderators carry that action.
 A target holding the Realm's owner or moderator resource role is refused with 409 and
 must have the role removed first. Removal acceptance and delayed publication repeat this
@@ -868,24 +871,31 @@ answer exactly as for an anonymous reader. A read identity denial would also vet
 eligibility, so protected reads consult the ban record instead. Self-join checks Realm visibility first and returns
 `404 not_found` for a concealed protected Realm. A banned self-join on a readable public Realm and an authorized
 owner's add of a banned target return `403 forbidden`. Join and add-member acceptance and membership publication
-refuse a currently banned target without writing an operation, membership, grant or follow. After unban, the Realm's
-ordinary admission rules apply.
+refuse a currently banned target without writing an operation, membership, grant or follow. At the scheduled end or
+after an early unban, the Realm's ordinary admission rules apply. Exact protection and admission reads use the
+same half-open interval at authoritative T. Expiry needs no worker and does not restore membership or issue grants.
 An existing member is removed by Accounts' native leave workflow: publish closes the
 Realm interval before release clears the account's inverse slot and any membership-created
 follow of its Space in the same account-partition command. Explicit and Library follows
 retain their existing intent. The join step checks its exact inverse reservation before
 creating a follow, so delayed delivery cannot recreate an edge for the removed reservation.
-The workflow is keyed by the ban. Its operation commits the moderator as initiator (see Durable initiators
+The workflow is keyed by the ban. It may still finish against its original reservation after expiry or early unban.
+Its operation commits the moderator as initiator (see Durable initiators
 below), and each step needs that moderator's own `realm:ban` on the Realm; the member's
 permission is irrelevant. A non-member starts no workflow. Retrying a receipted
 ban resumes enqueueing with the same durable key.
 
 `DELETE /v1/realms/{realmId}/bans/{accountId}` requires the same action and ends both
-denials in the record's transaction. Both mutations use `Idempotency-Key`. Unban never
+denials in the record's transaction. Both mutations use `Idempotency-Key`. An elapsed episode is retained as
+history and never emits an unban event. Management confirms the admitted opening transaction UUID as
+`expectedEpisode`. A different or elapsed episode returns conflict before either denial changes. The same
+committed exact request replays its receipt, and independent API callers may omit the episode for an
+account-current DELETE. Unban never
 restores membership. Independent grants remain intact and become readable on the next
 request with the original bearer, without rejoining or regranting.
 `GET /v1/realms/{realmId}/bans` requires `realm:ban` and returns
-current records ordered by account ID. Its review envelope is described below. A record's `actor` is null once the moderator's account is erased. Denials stay on the Realm; content writes must check
+current records with their expiry. Finite episodes come first, by earliest end and then Account ID, followed by
+indefinite episodes ordered by Account ID. Its review envelope is described below. A record's `actor` is null once the moderator's account is erased. Denials stay on the Realm; content writes must check
 Realm participation directly, and public reads remain open.
 
 The Space home exposes Realm ban management through these native endpoints. Its personal current-ban list
@@ -899,7 +909,8 @@ A role-conflict response asks for genuine owner/moderator role removal before an
 ### Current ban review page
 
 `listBans` remains the producer for `GET /v1/realms/{realmId}/bans`. Existing `items` and `next` consumers keep
-all four native record fields. `account` and `moderator` present only Accounts' current bounded public identity
+the native record fields and the nullable `expiresAt`. The unban advice carries the immutable opening
+transaction UUID of the observed ban. `account` and `moderator` present only Accounts' current bounded public identity
 projection. A concealed/deleted/missing identity has the label `Account`, the operational account key and no
 link; the ban remains visible. A native null actor stays null, including after moderator erasure. No biography,
 operator identity, authentication state, private profile or former handle enters presentation. Accounts continues
@@ -911,8 +922,9 @@ requires both ordinary Realm and host Space reads, and a changed observation wit
 The default limit is 20, maximum 100. `selected` is `not-requested`, `current` with the actual current ban, or
 `absent` with the exact account key and its permitted presentation. Absence is operational absence after native
 ban admission, including after unban. The effective instant and internal transaction identity qualify the current
-episode; replacing it during hydration cannot substitute a new reason or moderator. There is no receipt/history
-lookup. The selection does not enter cursor binding and never moves the raw window or `next`. Continuations bind
+episode; expiry or replacement during hydration cannot substitute a new reason or moderator. The finite seek
+starts above the observation time in `realm_ban_expiry`; the separate indefinite seek uses `realm_ban_current`.
+There is no receipt/history lookup. The selection does not enter cursor binding and never moves the raw window or `next`. Continuations bind
 Realm, limit, viewer, client, delegation, authentication epoch, native partition epoch and Realm/Space lifecycle
 and source epochs. Invalid or stale cursors retain the native typed errors. Retry uses exactly the same cursor and
 selected key; an explicit restart omits the cursor. No count is inferred from exhaustion.
@@ -1079,10 +1091,10 @@ separate lifecycle check.
 `requestRealmClaim(deps, actor, realmId, { idempotencyKey, deadline })` uses ordinary `realm:participate` admission and an
 independent current `realm:read` check. It accepts only an orphan whose original `orphaned_at + 720 hours` has
 elapsed at authoritative command time. The database preserves that deadline during orphan retries. A native
-pending request is unique per Realm, original orphan instant and requester; a fresh idempotency key returns the
-same pending request without another event. The result is always `pending`; neither expiry nor requesting grants
-ownership. Approval requires a genuine platform decision establishing a native Access owner. The native command exposes no
-approval operation without that authority.
+request is unique per Realm, original orphan instant and requester. While it is pending, a fresh idempotency key
+returns the same request without another event. A withdrawn request remains the one request for that episode.
+A new request can be submitted during a later orphan episode after its own original waiting period.
+A successful request returns `pending`. Approval requires a genuine platform decision establishing a native Access owner.
 
 `POST /v1/realms/{realmId}/claimRequests` mounts this command as `realm.claim_request`, using the existing
 `realm:participate` action and its independent read admission. It requires an account, `Idempotency-Key` and a
@@ -1094,27 +1106,29 @@ waiting period. Approval remains a separate platform authority and is not expose
 
 `readOwnRealmClaim({pool, access, clock?}, actor, {realmId, requestId?}, {deadline})` in
 `realm-claim-status.ts` returns `RealmClaimStatus | null`. The closed status contains `realmId`, `requestId`,
-`state: 'pending' | 'approved'`, the stored original `orphanedAt` and `requestedAt`, nullable `approvedAt`, and
-`currentEpisode`. Dates are normalized to UTC ISO only for disclosure; episode identity retains native precision.
+`state: 'pending' | 'approved' | 'withdrawn'`, the stored original `orphanedAt` and `requestedAt`, nullable
+`approvedAt`, and `currentEpisode`. A withdrawn result also carries the original `withdrawnAt`.
+Dates are normalized to UTC ISO only for disclosure. Episode identity retains native precision.
 The actual authenticated account must equal the stored claimant. Current ordinary `realm:read`,
 `realm:participate` and host `space:read` admission apply before the request read and again before disclosure.
 Removed, hidden or denied containers return 404; unavailable native authority remains a typed failure.
 
-`GET /v1/realms/{realmId}/claimRequests/mine` returns `{claimRequest: RealmClaimStatus | null}` for only the
-current native orphan episode's exact `(route, realm_id, orphaned_at, account_id)` key. Null means known point
-absence after current admission, including an active Realm with no current orphan episode. The static route
-precedes `GET /v1/realms/{realmId}/claimRequests/{requestId}`, which returns `{claimRequest: RealmClaimStatus}`
-for an own exact receipt. Missing, unrelated and unreadable receipts share 404. Neither route lists history.
-An obsolete pending or approved receipt can have `currentEpisode: false`; approved is an original request fact,
+`GET /v1/realms/{realmId}/claimRequests/mine` reads only the current native orphan episode's exact
+`(route, realm_id, orphaned_at, account_id)` key. A null `claimRequest` means known point absence after current
+admission, including an active Realm with no current orphan episode. The static route precedes
+`GET /v1/realms/{realmId}/claimRequests/{requestId}`, which returns the claimant's exact `claimRequest`.
+Both results include current Realm continuity and new-claim advice. Missing, unrelated and unreadable receipts
+share 404. Neither route lists history.
+An obsolete receipt can have `currentEpisode: false`; approved is an original request fact,
 never current ownership or management authority. These reads neither reset the thirty-day clock nor resubmit.
 Accounts retains sole approval authority, source locking and account-erasure disposition remain unchanged, and
 the read adds no durable payload, event or locator.
 
-Cost per read: one locating snapshot and two admitted snapshots, each with one native partition key,
-one active Realm/Space binding and one continuity key. Each admitted snapshot reads at most one request:
-the existing `(route, realm_id, request_id)` primary key or `(route, realm_id, orphaned_at, account_id)` unique
-key. Each admission prepares three ordinary Access decisions on released anchors, then evaluates them at one
-native read time. Final disclosure repeats both source and authority; changed bindings, episode or receipt return
+Each read uses one locating snapshot and two admitted snapshots, each with one native partition key, one
+active Realm/Space binding and one continuity key. Each admitted snapshot starts with one request point read
+using the existing `(route, realm_id, request_id)` primary key or `(route, realm_id, orphaned_at, account_id)`
+unique key. Exact readback of an older request can also read the current unique key for request advice.
+Each admission prepares three ordinary Access decisions on released anchors and evaluates them at one native read time. Final disclosure repeats both source and authority; changed bindings, episode or receipt return
 typed unavailability. Rows and statements are constant, with logarithmic indexed key work plus bounded native
 Access work. No history, account-wide enumeration or new index is needed. Focused native outcomes live in
 `test/community/realm-claim-status.test.ts`; physical, growth, replay and erasure proof remains deferred.
@@ -1137,6 +1151,24 @@ a successful replay after its own state change. Resource-only event payloads do 
 claimant custody: the native command owner must declare their actual associations through shared-history facilities.
 The route consumes its exact public approval result directly; it does not invent command metadata or a second
 approval operation. No role gains approval or restoration actions through this seam.
+
+### Claimant withdrawal
+
+`POST /v1/realms/{realmId}/claimRequests/{requestId}:withdraw` uses the authenticated claimant's existing
+`realm:participate`, current Realm read and current host Space read admission before receipt replay. It accepts
+an `Idempotency-Key` and no request body. It locks the same native Realm/head and exact routed request as
+approval, in that order. It can transition only this claimant's pending request in the still-current orphan
+episode. A foreign or missing request is concealed as 404. Approval, withdrawal with another key, or episode
+replacement makes the attempted edit conflict. An authorized matching retry returns the original withdrawal
+receipt, including the original request and episode identifiers and authoritative withdrawal time.
+
+The transition writes one terminal state and its outbox event. Its receipt and event attach the claimant
+and actual command identities through shared History. Realm ownership and Access grants keep their current values. Pending review no longer includes the request, and reviewer inspection keeps its existing projection.
+Claimant `mine` and exact reads retain the withdrawn receipt under the existing admission and erasure policy.
+The fresh request stays blocked for the original episode, including after refresh. The effect uses fixed Realm,
+host and request points, one conditional write and the existing bounded receipt and event bundle.
+
+### Ownership succession
 
 `lockRealmOwnershipSource(tx, realmId)` locks the existing continuity fields, including a removed Realm for mechanical
 cleanup. `applyRealmOwnershipSuccession(tx, source, erasedAccountId)` itself calls Accounts'
@@ -1602,11 +1634,13 @@ pages return no viewer binding.
 
 Publication transaction IDs are opaque command UUIDs. The Realm route is bound by the membership, proof and receipt owner fields; reservation IDs remain anchored to the Account route.
 
-The exact selected Account identity is observed before Realm source selection. Page identities are read after source selection and again after action hydration. The Realm source confirms every current open interval against its immutable published transition proof and exact committed command receipt, then checks terminal evidence. A missing, provisional or inconsistent selected member produces `preparing` with the same cursor. The source and complete public identity observations are checked again after identity, ban and role hydration. The final Realm and management authority are rechecked before private roster data is returned. Current ban facts use exact Realm ban keys. Ban advice requires a separate current `realm:ban` check and the bounded Access role projection; a target beyond an incomplete role prefix receives uncertain advice. Identities contain only the public ID, kind, state, handle and display name; deleted identities retain the native tombstone shape. A private or missing display name uses `Member`. Add-member advice targets the existing accepted-202 command, and ban/unban advice names their native outcomes. Removal and role revision advice say no mounted method is available.
+The exact selected Account identity is observed before Realm source selection. Page identities are read after source selection and again after action hydration. The Realm source confirms every current open interval against its immutable published transition proof and exact committed command receipt, then checks terminal evidence. A missing, provisional or inconsistent selected member produces `preparing` with the same cursor. The source and complete public identity observations are checked again after identity, ban and role hydration. The final Realm and management authority are rechecked before private roster data is returned. Current ban facts use exact Realm ban keys. Ban advice requires a separate current `realm:ban` check and the bounded Access role projection; a target beyond an incomplete role prefix receives uncertain advice. Identities contain only the public ID, kind, state, handle and display name; deleted identities retain the native tombstone shape. A private or missing display name uses `Member`. Add-member advice targets the existing accepted-202 command, and ban/unban advice names their native outcomes. Removal advice authorizes a manager to review another current ordinary member’s exact episode. Missing identity or incomplete role observations withhold the control. Direct role revision still has no mounted roster method.
+
+`DELETE /v1/realms/{realmId}/members/{accountId}` requires the manager’s current `realm:manage` and the reviewed roster authority and episode. The acceptance checks the exact, committed and nonterminal reservation at command time and records a durable operation. A stale episode returns 412. The accepted 202 claims only the resulting workflow receipt. Current authority gates an exact-key replay. The workflow rechecks direct owner/moderator protection and ends only its stored reservation, without adding a ban or changing the Space follow. A later episode can join under ordinary rules and cannot be removed by this receipt.
 
 #### Cost
 
-- **Touches:** The mounted read performs two Realm reads, two current `realm:manage` checks, one partition epoch read, one raw open-key page with one lookahead, and at most 21 exact membership/proof/receipt/terminal checks. The final membership observation repeats at most 21 exact checks. Accounts reads the selected ID once before source selection when requested, then two deduplicated batches of at most 21 IDs, at most 43 identity-home queries total. The separate `realm:ban` authority is checked twice; when allowed, one exact ban statement covers at most 21 targets and two Access current-role page statements return at most 101 rows each. Serialization is capped at 600,000 UTF-8 bytes. Retry repeats these bounds at the same cursor.
+- **Touches:** The mounted read performs two Realm reads, two current `realm:manage` checks, one partition epoch read, one raw open-key page with one lookahead, and at most 21 exact membership/proof/receipt/terminal checks. The final membership observation repeats at most 21 exact checks. Accounts reads the selected ID once before source selection when requested, then two deduplicated batches of at most 21 IDs, at most 43 identity-home queries total. The separate `realm:ban` authority is checked at most twice. The action projection uses one exact ban statement covering at most 21 targets and two Access current-role page statements of at most 101 rows each. Only the current ban authority admits ban facts. Serialization is capped at 600,000 UTF-8 bytes. Retry repeats these bounds at the same cursor.
 - **Bound:** Raw output is at most 20 current members plus one selected Account; the cursor advances by the last raw open key, including a future-start key omitted from output. `realm_member_open` bounds the raw page and lookahead, with effective-time membership checked against each bounded open key; `realm_membership_proof_published_current` seeks the exact route, Realm, Account and publication transaction before receipt residuals, and terminal/current-ban checks use exact Community keys. Protected-role advice includes two role pages of at most 101 rows each, so it can observe 202 directory rows and perform 202 grant probes; an absent target beyond an incomplete prefix yields uncertain advice. Each page identity batch has at most 21 IDs routed to at most 21 homes; the selected pre-read has at most one ID, for 43 identity-home queries total. Names retain the owner limit of 4,096 UTF-16 units. The HMAC episode token binds only the observation and returns no native reservation or transaction identifier. Nested Access checks use their existing bounded actor, session, membership and grant prefixes; the whole serialized page remains capped at 600,000 UTF-8 bytes.
 - **Growth check:** `test/community/growth-member-page.test.ts` fixes the selected member, page size, and represented identity homes while the native growth fixture scales unrelated Realms and Accounts and the test grows that member's closed interval, proof, terminal, ban, role, and grant history through 256, 1,024, and 4,096. It captures the real request and checks for the Realm open-key, published-proof, exact ban/role/grant, and Account primary-key plans. Integration acceptance still owns empty, denied, provisional, stale, and retry episodes across every participating pool; skipped fixture or host setup is not a growth pass.
 
@@ -2369,7 +2403,6 @@ selected Realm avatars use the existing native media producer (one selected medi
 after preparation discards changed bindings. Search repeats the complete observation at final
 disclosure, including current action and media bindings. This adds four bounded owner rounds for
 S ≤ 100 and R ≤ S, rather than any per-card HTTP detail reads or unrestricted scans.
-
 
 ### Book editor same-home placement inventory
 

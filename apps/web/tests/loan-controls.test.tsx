@@ -4,6 +4,7 @@ import { act, type ReactNode } from 'react';
 import type { LoanWriteResult } from '../src/library/loans-read';
 import type { OpenCopyLoanRead } from '../src/library/loans-actions';
 import type { LoansOrigin } from '../src/library/loan-intent';
+import { loanVoidCopy } from '../src/library/loans-void-copy';
 import { illustrativeLoan, illustrativeLoanPage, loanStoryBoundary } from '../src/kernel/fake/loans';
 
 // Source-only acceptance. Execution, browser focus/geometry and native receipt proof are deferred.
@@ -44,6 +45,7 @@ mock.module('../src/library/loans-actions', () => ({
   createLoan: send,
   updateLoanDue: send,
   completeLoan: send,
+  voidRecordedLoan: send,
   readOpenCopyLoan: (input: { data: { copyId: string } }) => readCopyLoan(input),
 }));
 // Admission and navigation have their own lifetime acceptance; exercise the actual loan consumers here.
@@ -92,8 +94,9 @@ function button(host: Element, name: string, index = 0) {
 const click = async (node: HTMLElement) => {
   await act(async () => node.click());
 };
+const commandForm = '[data-slot="loan-command-form"]';
 const submit = async (host: Element) => {
-  const form = host.querySelector('form');
+  const form = host.querySelector(commandForm);
   if (!form) throw new Error('Missing selected operation form');
   await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
 };
@@ -115,16 +118,17 @@ test('supplied rows keep their order and mount fields only for the deliberately 
   const page = source();
   const view = await mount(<LoansPage page={page} address={address} originating={origin} onRefresh={() => {}} />);
   try {
-    expect(view.host.querySelectorAll('form')).toHaveLength(0);
+    expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
     expect(
       [...view.host.querySelectorAll('li')].map((item) => item.textContent!.includes(page.items[0]!.loan.copyId)),
     ).toEqual([true, false, false]);
     const review = button(view.host, m.library_loans_inspect());
     await click(review);
-    expect(view.host.querySelectorAll('form')).toHaveLength(0);
+    expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
+    expect(view.host.querySelector('[data-slot="loan-calendar-form"]')).not.toBeNull();
     const extend = button(view.host, m.library_loans_extend());
     await click(extend);
-    expect(view.host.querySelectorAll('form')).toHaveLength(1);
+    expect(view.host.querySelectorAll(commandForm)).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe(m.library_loans_extend());
     await click(button(view.host, m.library_loans_back()));
     expect(document.activeElement).toBe(extend);
@@ -162,7 +166,13 @@ test('initial Copy read preserves an edited field and deliberate refresh returns
     page: { ...source(), items: [] },
     item: null,
   };
-  const copy = { id: 'selected-copy', revision: 7 } as Parameters<typeof CopyLoanPanel>[0]['copy'];
+  const copy = {
+    id: 'selected-copy',
+    revision: 7,
+    kind: 'physical',
+    status: 'owned',
+    disposedOn: null,
+  } as Parameters<typeof CopyLoanPanel>[0]['copy'];
   const view = await mount(
     <>
       <input aria-label="Copy field" />
@@ -232,6 +242,58 @@ test('uncertain return survives close/reopen and replays exact input beside the 
   }
 });
 
+test('void review is cancellable and its exact retry renders a voided receipt without a return date', async () => {
+  const copy = loanVoidCopy('en');
+  const page = source();
+  const item = page.items[0]!;
+  const loan = { ...item.loan, actions: { ...item.loan.actions, void: { allowed: true, reason: null } } };
+  const terminal = { allowed: false, reason: 'voided' } as const;
+  const voided = illustrativeLoan({
+    ...loan,
+    revision: loan.revision + 1,
+    state: 'voided',
+    voidedOn: loanStoryBoundary.today,
+    actions: { extend: terminal, return: terminal },
+  });
+  let attempts = 0;
+  respond = async () =>
+    ++attempts === 1 ? { ok: false, reason: 'unavailable' } : { ok: true, loan: voided, boundary: loanStoryBoundary };
+  const open = { ...page, items: [{ ...item, loan }] };
+  const view = await mount(<LoansPage page={open} address={address} originating={origin} onRefresh={() => {}} />);
+  try {
+    const row = view.host.querySelector('li')!;
+    await click(button(row, m.library_loans_inspect()));
+    const voidTrigger = button(row, copy.voidLoan);
+    await click(voidTrigger);
+    expect(row.textContent).toContain(copy.explanation);
+    expect(row.querySelector(commandForm)!.querySelector('[aria-haspopup="dialog"]')).toBeNull();
+    expect(calls).toHaveLength(0);
+    await click(button(row, m.library_loans_back()));
+    expect(document.activeElement).toBe(voidTrigger);
+    await click(voidTrigger);
+    await submit(row);
+    expect(row.textContent).toContain(m.library_loans_unknown());
+    await click(button(row, m.library_loans_retry_exact()));
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.data).toEqual(calls[0]!.data);
+    expect(calls[0]!.data).toEqual({ loanId: loan.id, revision: loan.revision, idempotencyKey: expect.any(String) });
+    expect(row.textContent).toContain(copy.voidedOn);
+    expect(row.textContent).not.toContain(m.library_loans_returned());
+    expect(document.activeElement?.textContent).toBe(m.library_loans_receipt());
+
+    const historyAddress = { ...address, filter: 'history' as const };
+    const history = { ...page, filter: 'history' as const, items: [{ ...item, loan: voided }] };
+    await view.render(<LoansPage page={history} address={historyAddress} originating={origin} onRefresh={() => {}} />);
+    const retained = view.host.querySelector('li')!;
+    expect(retained.textContent).toContain(copy.voidedOn);
+    expect(retained.textContent).not.toContain(m.library_loans_returned());
+    await click(button(retained, m.library_loans_inspect()));
+    expect(retained.textContent).not.toContain(copy.voidLoan);
+  } finally {
+    await view.close();
+  }
+});
+
 test('a delayed receipt preserves focus after closing the loan and moving elsewhere', async () => {
   const write = deferred<LoanWriteResult>();
   respond = () => write.promise;
@@ -291,7 +353,7 @@ test('first conflict offers an explicit fresh read; a changed source clears the 
     expect(refreshed).toBe(1);
     await view.render(<LoansPage page={source()} address={address} originating={origin} onRefresh={() => {}} />);
     expect(document.activeElement).toBe(view.host.querySelector('h2'));
-    expect(view.host.querySelectorAll('form')).toHaveLength(0);
+    expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
     expect(view.host.textContent).not.toContain(m.library_loans_conflict());
   } finally {
     await view.close();
@@ -307,7 +369,7 @@ test('returned and concealed context use supplied facts without new commands or 
     expect(history.host.textContent).toContain(m.library_loans_copy_deleted());
     expect(history.host.textContent).toContain(m.library_loans_copy_missing());
     await click(button(history.host, m.library_loans_inspect()));
-    expect(history.host.querySelectorAll('form')).toHaveLength(0);
+    expect(history.host.querySelectorAll(commandForm)).toHaveLength(0);
     expect(
       [...history.host.querySelectorAll('button')].some((item) => item.textContent === m.library_loans_return()),
     ).toBe(false);

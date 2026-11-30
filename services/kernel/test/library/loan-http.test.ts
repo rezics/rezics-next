@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { encodeCursor } from '../../src/tokens/cursor.ts';
 import { testRouteKey } from '../support/test-kernel.ts';
@@ -353,6 +353,237 @@ test('maximum mounted open page retains its sentinel and rejects continuation af
   const empty = await send('GET', '/v1/copy-loans?filter=open&limit=100');
   expect(empty.status).toBe(200);
   expect(await empty.json()).toMatchObject({ items: [], nextCursor: null });
+}, 120_000);
+
+test('mounted loan predicates constrain the private rows and bind filtered continuations', async () => {
+  const owner = await native.identity(['subject:read', ...scopes]);
+  const send = (method: string, path: string, body?: unknown) => native.send(owner.bearer, method, path, body);
+  const subjectId = await native.createSubject('game', 'Filtered loans');
+  async function create(direction: 'borrowed' | 'lent', dueOn: string | null) {
+    const copyResponse = await send('POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned' });
+    expect(copyResponse.status).toBe(201);
+    const { copy } = (await copyResponse.json()) as { copy: { id: string; revision: number } };
+    const response = await send('POST', '/v1/copy-loans', {
+      copyId: copy.id,
+      copyRevision: copy.revision,
+      direction,
+      counterparty: { kind: 'name', name: 'Private filtered loan' },
+      startedOn: '2026-10-20',
+      dueOn,
+    });
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { loan: { id: string } }).loan.id;
+  }
+
+  const earlier = await create('borrowed', '2026-10-21');
+  const lent = await create('lent', '2026-10-22');
+  const onCutoff = await create('borrowed', '2026-10-23');
+  const later = await create('borrowed', '2026-10-24');
+  const undated = await create('borrowed', null);
+
+  const filtered = '/v1/copy-loans?direction=borrowed&dueThrough=2026-10-23&limit=1';
+  const first = await send('GET', filtered);
+  expect(first.status).toBe(200);
+  expect(first.headers.get('cache-control')).toBe('private, no-store');
+  const firstPage = (await first.json()) as { items: { loan: { id: string } }[]; nextCursor: string | null };
+  expect(firstPage.items.map(({ loan }) => loan.id)).toEqual([earlier]);
+  expect(firstPage.nextCursor).toBeString();
+
+  const continuation = `&cursor=${encodeURIComponent(firstPage.nextCursor!)}`;
+  const second = await send('GET', filtered + continuation);
+  expect(second.status).toBe(200);
+  expect(await second.json()).toMatchObject({
+    items: [{ loan: { id: onCutoff, dueOn: '2026-10-23' } }],
+    nextCursor: null,
+  });
+
+  for (const different of [filtered.replace('borrowed', 'lent'), filtered.replace('10-23', '10-24')]) {
+    const mismatch = await send('GET', different + continuation);
+    expect(mismatch.status).toBe(400);
+    expect(await mismatch.json()).toMatchObject({ code: 'invalid_cursor' });
+  }
+  const foreign = await native.send('owner', 'GET', filtered + continuation);
+  expect(foreign.status).toBe(400);
+  const foreignProblem = await foreign.text();
+  expect(foreignProblem).toContain('invalid_cursor');
+  expect(foreignProblem).not.toContain('Private filtered loan');
+
+  const directionOnly = await send('GET', '/v1/copy-loans?direction=borrowed');
+  expect(directionOnly.status).toBe(200);
+  expect(await directionOnly.json()).toMatchObject({
+    items: [earlier, onCutoff, later, undated].map((id) => ({ loan: { id } })),
+    nextCursor: null,
+  });
+
+  for (const path of ['/v1/copy-loans?dueThrough=2026-02-30', '/v1/copy-loans?filter=history&dueThrough=2026-10-23']) {
+    const invalid = await send('GET', path);
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ code: 'invalid_request' });
+  }
+
+  for (const [loanId, returnedOn] of [
+    [earlier, '2026-10-24'],
+    [onCutoff, '2026-10-25'],
+    [lent, '2026-10-26'],
+  ]) {
+    const returned = await send('POST', `/v1/copy-loans/${loanId}/return`, { revision: 1, returnedOn });
+    expect(returned.status).toBe(200);
+  }
+  const stale = await send('GET', filtered + continuation);
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ code: 'stale_cursor' });
+
+  const history = '/v1/copy-loans?filter=history&direction=borrowed&limit=1';
+  const historyFirst = await send('GET', history);
+  expect(historyFirst.status).toBe(200);
+  const historyPage = (await historyFirst.json()) as typeof firstPage;
+  expect(historyPage.items.map(({ loan }) => loan.id)).toEqual([onCutoff]);
+  expect(historyPage.nextCursor).toBeString();
+  const historySecond = await send('GET', `${history}&cursor=${encodeURIComponent(historyPage.nextCursor!)}`);
+  expect(historySecond.status).toBe(200);
+  expect(await historySecond.json()).toMatchObject({
+    items: [{ loan: { id: earlier, returnedOn: '2026-10-24' } }],
+    nextCursor: null,
+  });
+}, 120_000);
+
+test('voiding an exact open loan retains its private record and releases only its copy', async () => {
+  const owner = await native.identity(['subject:read', ...scopes]);
+  const send = (method: string, path: string, body?: unknown, key?: string) =>
+    native.send(owner.bearer, method, path, body, key);
+  const subjectId = await native.createSubject('game', 'Void a misrecorded loan');
+  const createdCopy = await send('POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned' });
+  expect(createdCopy.status).toBe(201);
+  const { copy } = (await createdCopy.json()) as { copy: { id: string; revision: number } };
+  const day = new Date(now).toISOString().slice(0, 10);
+  const original = {
+    copyId: copy.id,
+    copyRevision: copy.revision,
+    direction: 'lent',
+    counterparty: { kind: 'name', name: '  Original private name  ' },
+    startedOn: '2026-11-20',
+    dueOn: '2026-11-22',
+  };
+  const openPath = '/v1/copy-loans?filter=open&direction=lent';
+  const createPath = '/v1/copy-loans';
+  const copyPath = `/v1/copies/${copy.id}`;
+  const created = await send('POST', createPath, original);
+  expect(created.status).toBe(201);
+  const { loan } = (await created.json()) as { loan: { id: string; revision: number } };
+  const voidPath = `${createPath}/${loan.id}/void`;
+  const before = await send('GET', openPath);
+  expect(before.status).toBe(200);
+  const open = (await before.json()) as { generation: number };
+  expect(open).toMatchObject({ items: [{ loan: { id: loan.id, actions: { void: { allowed: true } } } }] });
+  expect((await send('POST', createPath, original)).status).toBe(409);
+  expect((await send('DELETE', `${copyPath}?revision=${copy.revision}`)).status).toBe(409);
+  expect((await send('POST', voidPath, { revision: loan.revision + 1 })).status).toBe(409);
+  const foreign = await native.send('owner', 'POST', voidPath, { revision: loan.revision });
+  expect(foreign.status).toBe(404);
+  expect(await foreign.text()).not.toContain(original.counterparty.name.trim());
+
+  // The Game fixture cannot produce lent; stage the retained status that other
+  // copy profiles can write while observing the actual Loan and Copy routes.
+  const changed = await native.pool.query<{ revision: number }>(
+    `UPDATE library.copy SET status='lent', revision=revision+1
+      WHERE route=$1 AND account_id=$2 AND copy_id=$3 RETURNING revision`,
+    [routeOf(copy.id), owner.actor.accountId, copy.id],
+  );
+  expect(changed.rows).toEqual([{ revision: copy.revision + 1 }]);
+  const lentRevision = copy.revision + 1;
+  const eligibility = await send('GET', openPath);
+  expect(eligibility.status).toBe(200);
+  expect(await eligibility.json()).toMatchObject({
+    items: [{ loan: { id: loan.id, actions: { void: { allowed: true } } }, copy: { status: 'lent' } }],
+  });
+  const extension = await send('PATCH', `${createPath}/${loan.id}`, { revision: loan.revision, dueOn: '2026-11-23' });
+  expect(extension.status).toBe(409);
+
+  const key = entryKey();
+  const body = { revision: loan.revision };
+  const result = await send('POST', voidPath, body, key);
+  expect(result.status).toBe(200);
+  expect(result.headers.get('cache-control')).toBe('private, no-store');
+  await result.body?.cancel();
+  const replay = await send('POST', voidPath, body, key);
+  expect(replay.status).toBe(200);
+  const originalRecord = {
+    id: loan.id,
+    copyId: copy.id,
+    direction: original.direction,
+    counterparty: original.counterparty,
+    startedOn: original.startedOn,
+    dueOn: original.dueOn,
+    returnedOn: null,
+    voidedOn: day,
+    revision: loan.revision + 1,
+  };
+  expect(await replay.json()).toMatchObject({
+    loan: {
+      ...originalRecord,
+      state: 'voided',
+      actions: {
+        extend: { allowed: false, reason: 'voided' },
+        return: { allowed: false, reason: 'voided' },
+      },
+    },
+  });
+  expect((await send('POST', voidPath, { revision: originalRecord.revision }, key)).status).toBe(422);
+  expect((await send('POST', voidPath, { revision: originalRecord.revision })).status).toBe(409);
+  const after = await send('GET', `${openPath}&dueThrough=9999-12-31`);
+  expect(after.status).toBe(200);
+  expect(await after.json()).toMatchObject({ generation: open.generation + 1, items: [], nextCursor: null });
+  const receipts = await native.pool.query(
+    `SELECT response FROM core.receipt
+      WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2 AND command_kind='library.copy-loan.void'`,
+    [partitionOf(routeOf(owner.actor.accountId)!), owner.actor.accountId],
+  );
+  expect(receipts.rows).toHaveLength(1);
+  expect(receipts.rows[0]?.response).toMatchObject(originalRecord);
+
+  const unchanged = await send('GET', copyPath);
+  expect(unchanged.status).toBe(200);
+  expect(await unchanged.json()).toMatchObject({ copy: { id: copy.id, status: 'lent', revision: lentRevision } });
+  const reset = await send('PATCH', copyPath, { revision: lentRevision, status: 'owned' });
+  expect(reset.status).toBe(200);
+  const { copy: ownedCopy } = (await reset.json()) as { copy: { revision: number } };
+  const replacement = await send('POST', createPath, {
+    ...original,
+    copyRevision: ownedCopy.revision,
+    startedOn: '2026-10-20',
+    dueOn: null,
+  });
+  expect(replacement.status).toBe(201);
+  const { loan: next } = (await replacement.json()) as { loan: { id: string; revision: number } };
+  expect(next.id).not.toBe(loan.id);
+  const deletePath = `${copyPath}?revision=${ownedCopy.revision}`;
+  expect((await send('DELETE', deletePath)).status).toBe(409);
+  const returned = await send('POST', `${createPath}/${next.id}/return`, {
+    revision: next.revision,
+    returnedOn: '2026-10-25',
+  });
+  expect(returned.status).toBe(200);
+  expect((await send('DELETE', deletePath)).status).toBe(204);
+
+  const historyPath = '/v1/copy-loans?filter=history&direction=lent&limit=1';
+  const history = await send('GET', historyPath);
+  expect(history.status).toBe(200);
+  const historyPage = (await history.json()) as { nextCursor: string };
+  expect(historyPage).toMatchObject({
+    items: [
+      {
+        loan: { ...originalRecord, state: 'voided', actions: { void: { allowed: false, reason: 'voided' } } },
+        copy: { state: 'deleted' },
+      },
+    ],
+    nextCursor: expect.any(String),
+  });
+  const continuation = await send('GET', `${historyPath}&cursor=${encodeURIComponent(historyPage.nextCursor)}`);
+  expect(continuation.status).toBe(200);
+  expect(await continuation.json()).toMatchObject({
+    items: [{ loan: { id: next.id, state: 'returned', returnedOn: '2026-10-25' }, copy: { state: 'deleted' } }],
+    nextCursor: null,
+  });
 }, 120_000);
 
 test('current account authorization fences exact loan receipt replay', async () => {

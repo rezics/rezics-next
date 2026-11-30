@@ -1,3 +1,4 @@
+import { isRealmBanExpiry } from './realm-ban-expiry';
 import { normalizeRealmBanTargetHandle, type BanTargetState } from './realm-ban-target';
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
@@ -23,10 +24,12 @@ export type BanReadState =
 export type BanWriteInput = {
   realmId: string;
   accountId: string;
-  action: 'ban' | 'unban';
   reason: string;
   idempotencyKey: string;
-};
+} & (
+  | { action: 'ban'; expiresAt?: string; expectedEpisode?: never }
+  | { action: 'unban'; expectedEpisode: string; expiresAt?: never }
+);
 export type BanWriteResult =
   | { ok: true; action: 'ban'; ban: RealmBanReceipt }
   | { ok: true; action: 'unban'; accountId: string }
@@ -64,6 +67,11 @@ export function validBanWrite(input: BanWriteInput): boolean {
     typeof input.reason === 'string' &&
     input.reason.length <= 1024 &&
     !input.reason.includes('\0') &&
+    (input.action === 'ban'
+      ? input.expectedEpisode === undefined && (input.expiresAt === undefined || isRealmBanExpiry(input.expiresAt))
+      : input.expiresAt === undefined &&
+        typeof input.expectedEpisode === 'string' &&
+        uuid.test(input.expectedEpisode)) &&
     typeof input.idempotencyKey === 'string' &&
     uuid.test(input.idempotencyKey)
   );
@@ -71,13 +79,15 @@ export function validBanWrite(input: BanWriteInput): boolean {
 
 export function validateBanWrite(input: BanWriteInput): BanWriteInput {
   if (!validBanWrite(input)) throw new Error('Invalid Realm ban change');
-  return {
+  const common = {
     realmId: input.realmId.toLowerCase(),
     accountId: input.accountId.toLowerCase(),
-    action: input.action,
     reason: input.reason,
     idempotencyKey: input.idempotencyKey,
   };
+  return input.action === 'ban'
+    ? { ...common, action: 'ban', ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }) }
+    : { ...common, action: 'unban', expectedEpisode: input.expectedEpisode.toLowerCase() };
 }
 
 /** The list itself is the current native realm:ban check; no cached role or membership flag grants controls. */
@@ -110,6 +120,10 @@ export async function loadRealmBans(
       !result.data ||
       !Array.isArray(result.data.items) ||
       result.data.items.length > REALM_BANS_PAGE_LIMIT ||
+      result.data.items.some((item) => item.expiresAt !== null && !isRealmBanExpiry(item.expiresAt)) ||
+      (result.data.selected?.state === 'current' &&
+        result.data.selected.ban.expiresAt !== null &&
+        !isRealmBanExpiry(result.data.selected.ban.expiresAt)) ||
       (result.data.next !== null && typeof result.data.next !== 'string')
     )
       return { state: 'unavailable' };
@@ -136,8 +150,11 @@ export async function writeRealmBan(
     const target = client.realms({ realmId: input.realmId }).bans({ accountId: input.accountId });
     const result =
       input.action === 'ban'
-        ? await target.put({ reason: input.reason }, { headers })
-        : await target.delete(undefined, { headers });
+        ? await target.put(
+            { reason: input.reason, ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }) },
+            { headers },
+          )
+        : await target.delete(undefined, { headers, query: { expectedEpisode: input.expectedEpisode } });
     const body = result.error?.value;
     if (isPlatformClosedProblem(result.status, body)) return { ok: false, reason: 'closed' };
     if (result.status === 401) return { ok: false, reason: 'signed-out' };
@@ -164,6 +181,7 @@ export async function writeRealmBan(
       !('ban' in result.data) ||
       result.data.ban.accountId !== input.accountId ||
       result.data.ban.realmId !== input.realmId ||
+      (result.data.ban.expiresAt !== null && !isRealmBanExpiry(result.data.ban.expiresAt)) ||
       (result.data.ban.workflowId !== null && typeof result.data.ban.workflowId !== 'string')
     )
       return { ok: false, reason: 'unavailable' };

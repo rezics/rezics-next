@@ -511,10 +511,12 @@ Realm participation can be public without membership. Direct owner/moderator res
 roles; creating a Realm does not create an owner membership. The
 [Realms/Spaces report](research/accounts-design-realms-spaces.md) supports retaining the current public self-join
 and direct manager-add model. There is no implicit invitation, recipient approval or request-to-join feature.
-Decision: retain the installed Realm member/self-leave and protected-ban cleanup writers; manage direct
-owner/moderator roles and tester gate grants through ordinary resource grants. Space following remains separate
-from Realm membership. Unsupported roster removal and membership-role revision advice stays unavailable rather
-than introducing a second membership or grant engine.
+Decision: one current exact Realm manager can remove another ordinary member through the existing Accounts
+membership workflow. The Realm command requires the reviewed roster authority and membership episode and
+commits an attributable receipt. The worker rechecks current manager authority and direct owner/moderator
+protection before ending the exact reservation. It creates no ban, changes no direct role and preserves the
+Space follow. The former member can join again under ordinary admission. Self-leave and protected-ban cleanup
+keep their installed authority and effects. Direct roles and tester gates remain resource grants.
 
 Ban and membership publication retain current authorization. At commit, a protected ban hides ordinary member
 reads and denies self-join and manager-add before native membership removal settles. Protected bans override

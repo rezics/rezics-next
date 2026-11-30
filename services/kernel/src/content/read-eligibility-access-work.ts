@@ -128,10 +128,9 @@ export function createReadEligibilityWork<E extends object>(
       bytes: bytes(parameters) + bytes([shape]),
       emptySeeks: 1,
     });
-  // ban-current.sql: realm_ban_current is UNIQUE(route,realm_id,account_id)
-  // WHERE upper_inf(valid), INCLUDE(valid). The current-time predicate cannot
-  // widen that one candidate; projection is just one boolean. At most two fixed
-  // identities (actor and delegating principal), never membership/history work.
+  // ban-current.sql: the temporal primary key admits at most one interval at T
+  // for each exact Realm and account. Projection is one boolean. The at most two
+  // identities are the actor and delegating principal.
   const banBound: AccessWork = Object.freeze({
     keys: 1,
     points: 1,

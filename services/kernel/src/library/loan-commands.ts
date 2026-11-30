@@ -35,11 +35,14 @@ import {
   parseLoanCreate,
   parseLoanExtend,
   parseLoanReturn,
+  parseLoanVoid,
   returnLoanRecord,
+  voidLoanRecord,
   type Loan,
+  type LoanDirection,
   type LoanState,
 } from './loan-model.ts';
-import { loanDueBoundary, type LoanDueBoundary } from './loan-date.ts';
+import { loanDate, loanDueBoundary, LoanInvalidError, type LoanDueBoundary } from './loan-date.ts';
 import { readLibraryProfileSource } from './profile-source.ts';
 import { hasCopyStatus } from './profile.ts';
 import { readIdentityMappings } from '../semantic/identity-adapters/read.ts';
@@ -80,12 +83,12 @@ type CopyRow = {
 };
 type LoanRow = LoanNativeRow;
 export type LoanFilter = 'open' | 'history';
-export type LoanAction = Readonly<{ allowed: boolean; reason: 'returned' | 'copy_unavailable' | null }>;
+export type LoanAction = Readonly<{ allowed: boolean; reason: 'returned' | 'voided' | 'copy_unavailable' | null }>;
 export type LoanPageItem = Readonly<{
   loan: Loan;
   state: LoanState;
   viewer: Readonly<{ state: 'owner' }>;
-  actions: Readonly<{ extend: LoanAction; return: LoanAction }>;
+  actions: Readonly<{ extend: LoanAction; return: LoanAction; void: LoanAction }>;
   copy: Readonly<{
     state: 'available' | 'deleted' | 'missing';
     id: string;
@@ -102,7 +105,13 @@ export type LoanPage = Readonly<{
   items: readonly LoanPageItem[];
   nextCursor: string | null;
 }>;
-type LoanPageRequest = { filter: LoanFilter; cursor?: string; limit: number };
+type LoanPageRequest = {
+  filter: LoanFilter;
+  direction?: LoanDirection;
+  dueThrough?: string;
+  cursor?: string;
+  limit: number;
+};
 
 type PreparedCreate = Readonly<{
   copy: CopyRow | null;
@@ -187,25 +196,22 @@ async function lockCopy(tx: CommandTransaction, route: number, accountId: string
   return readCopy(tx, route, accountId, copyId);
 }
 
-function dateText(value: string | Date | null): string | null {
-  if (value === null) return null;
-  return value instanceof Date ? value.toISOString().slice(0, 10) : value;
-}
-
 function loanFromRow(row: LoanRow): Loan {
   const counterparty =
     row.counterpartyKind === 'name'
       ? { kind: 'name' as const, name: row.counterpartyName! }
       : { kind: 'person' as const, personId: row.counterpartyPersonId! };
+  const { voidedOn } = row;
   return Object.freeze({
     id: row.loanId,
     accountId: row.accountId,
     copyId: row.copyId,
     direction: row.direction,
     counterparty: Object.freeze(counterparty),
-    startedOn: dateText(row.startedOn)!,
-    dueOn: dateText(row.dueOn),
-    returnedOn: dateText(row.returnedOn),
+    startedOn: row.startedOn,
+    dueOn: row.dueOn,
+    returnedOn: row.returnedOn,
+    ...(voidedOn === null ? {} : { voidedOn }),
     revision: Number(row.revision),
   });
 }
@@ -214,13 +220,16 @@ function rowItem(row: LoanRow, boundary: LoanDueBoundary): LoanPageItem {
   const loan = loanFromRow(row);
   const state = loanState(loan, boundary);
   const available = row.copySubjectId !== null && row.copyDeletionId === null && row.copyDisposedOn === null;
-  const reason = state === 'returned' ? 'returned' : available ? null : 'copy_unavailable';
+  const terminal = state === 'returned' || state === 'voided' ? state : null;
+  const reason = terminal ?? (available ? null : 'copy_unavailable');
   const action = Object.freeze({ allowed: reason === null, reason });
+  const voidReason = terminal ?? (available && row.copyStatus !== 'disposed' ? null : 'copy_unavailable');
+  const voidAction = Object.freeze({ allowed: voidReason === null, reason: voidReason });
   return Object.freeze({
     loan,
     state,
     viewer: Object.freeze({ state: 'owner' as const }),
-    actions: Object.freeze({ extend: action, return: action }),
+    actions: Object.freeze({ extend: action, return: action, void: voidAction }),
     copy: Object.freeze({
       state:
         row.copySubjectId === null
@@ -239,14 +248,23 @@ function rowItem(row: LoanRow, boundary: LoanDueBoundary): LoanPageItem {
   });
 }
 
-function cursorBinding(accountId: string, filter: LoanFilter): CursorBinding {
+function cursorBinding(
+  accountId: string,
+  filter: LoanFilter,
+  direction: LoanDirection | undefined,
+  dueThrough: string | undefined,
+): CursorBinding {
   return {
     operation: 'copy-loan.list',
     parameters: {
       accountId,
       filter,
+      // Existing returned rows keep their closing key. A void advances the
+      // generation before entering history, invalidating prior continuations.
       order: filter === 'open' ? 'dueOn-asc-loanId-asc' : 'returnedOn-desc-loanId-desc',
       lifetime: 'generation-15m-v1',
+      ...(direction === undefined ? {} : { direction }),
+      ...(dueThrough === undefined ? {} : { dueThrough }),
     },
   };
 }
@@ -291,7 +309,13 @@ async function readLoan(tx: Pick<PoolClient, 'query'>, route: number, accountId:
   return result.rows[0] ?? null;
 }
 
-async function lockLoan(tx: CommandTransaction, route: number, accountId: string, loanId: string): Promise<Loan> {
+async function lockLoan(
+  tx: CommandTransaction,
+  route: number,
+  accountId: string,
+  loanId: string,
+  operation: 'edit' | 'void' = 'edit',
+): Promise<Loan> {
   const initial = await executeLoanNative(tx, loanCopyLocatorPlan({ route, accountId, id: loanId }));
   const copyId = initial.rows[0]?.copyId;
   if (!copyId) throw new LoanNotFoundError();
@@ -302,10 +326,12 @@ async function lockLoan(tx: CommandTransaction, route: number, accountId: string
   if (!row) throw new LoanNotFoundError();
   if (
     row.returnedOn === null &&
+    row.voidedOn === null &&
     (row.copySubjectId === null ||
       row.copyDeletionId !== null ||
       row.copyDisposedOn !== null ||
-      row.copyStatus !== 'owned')
+      row.copyStatus === 'disposed' ||
+      (operation === 'edit' && row.copyStatus !== 'owned'))
   )
     throw new LoanConflictError('copy_unavailable');
   return loanFromRow(row);
@@ -539,6 +565,35 @@ export function createLoanCommands(config: Dependencies) {
     );
   }
 
+  async function voidLoan(actor: Actor, loanId: string, input: unknown, requestKey: string, deadline?: number) {
+    const owner = requireActor(actor, 'copy:update');
+    const parsed = parseLoanVoid(input);
+    const route = sameAccountRoute(owner.accountId, loanId);
+    const operationDeadline = deadline ?? deadlineFor(WORK_STEP_DEADLINE_MS);
+    return withRequestDeadline(operationDeadline, () =>
+      runner.ownAccountPrepared(
+        owner,
+        {
+          action: 'copy:update',
+          kind: 'library.copy-loan.void',
+          requestKey,
+          input: { loanId, ...parsed },
+          deadline: operationDeadline,
+          prepare: (attempt) =>
+            admitEntryAttempt(config, owner, 'copy:update', attempt, commandAttemptDeadline(attempt)),
+        },
+        async (tx, command) => {
+          const current = await lockLoan(tx, route, owner.accountId, loanId, 'void');
+          const time = authoritativeTimeValue(command.time);
+          const next = voidLoanRecord(current, parsed, loanDueBoundary(new Date(time)));
+          await updateLoan(tx, current, next, { transactionId: command.transactionId, time });
+          await bumpGeneration(tx, route, owner.accountId);
+          return { value: next, events: [event(owner.accountId, loanId)] };
+        },
+      ),
+    );
+  }
+
   async function listLoansWithObservation(
     actor: Actor,
     input: LoanPageRequest,
@@ -546,12 +601,13 @@ export function createLoanCommands(config: Dependencies) {
   ): Promise<{ page: LoanPage; revalidate: () => Promise<void> }> {
     const owner = requireActor(actor, 'copy:list');
     const route = routeOf(owner.accountId)!;
-    const filter = input.filter;
+    const { filter, direction, cursor } = input;
+    const dueThrough = input.dueThrough === undefined ? undefined : loanDate(input.dueThrough, 'dueThrough');
+    if (filter === 'history' && dueThrough !== undefined) throw new LoanInvalidError('dueThrough');
     const maxPage = filter === 'open' ? MAX_OPEN_LOAN_PAGE : MAX_HISTORY_LOAN_PAGE;
     const size = Math.max(1, Math.min(maxPage, input.limit));
-    const binding = cursorBinding(owner.accountId, filter);
+    const binding = cursorBinding(owner.accountId, filter, direction, dueThrough);
     const boundary = loanDueBoundary(clock());
-    const cursor = input.cursor;
     const operationDeadline = deadline ?? deadlineFor(WORK_STEP_DEADLINE_MS);
     const readPage = () =>
       withRequestDeadline(operationDeadline, () =>
@@ -562,6 +618,8 @@ export function createLoanCommands(config: Dependencies) {
           );
           const generation = Number(generationRow.rows[0]?.generation ?? 1);
           let after = cursor ? cursorAfter(tokens, binding, cursor, generation, filter) : null;
+          if (dueThrough !== undefined && after && (after.undated !== false || after.day > dueThrough))
+            throw new ProblemError('invalid_cursor');
           if (after?.undated === null) {
             const cursorRow = await executeLoanNative(
               client,
@@ -577,6 +635,8 @@ export function createLoanCommands(config: Dependencies) {
               route,
               accountId: owner.accountId,
               filter,
+              ...(direction === undefined ? {} : { direction }),
+              ...(dueThrough === undefined ? {} : { dueThrough }),
               after: after
                 ? {
                     day: after.day,
@@ -592,7 +652,9 @@ export function createLoanCommands(config: Dependencies) {
           const continuation =
             rows.rows.length > size && last
               ? [
-                  filter === 'open' ? (dateText(last.dueOn) ?? UNDATED_SORT_DAY) : dateText(last.returnedOn)!,
+                  filter === 'open'
+                    ? (last.dueOn ?? UNDATED_SORT_DAY)
+                    : (last.returnedOn ?? last.voidedOn)!,
                   last.loanId,
                   ...(filter === 'open' ? [last.dueOn === null ? 'undated' : 'dated'] : []),
                 ]
@@ -636,5 +698,5 @@ export function createLoanCommands(config: Dependencies) {
     await withRequestDeadline(operationDeadline, () => readOnly(pool, owner, operationDeadline, async () => undefined));
   }
 
-  return { createLoan, extendLoan, returnLoan, listLoans, listLoansWithObservation, assertCurrentOwner };
+  return { createLoan, extendLoan, returnLoan, voidLoan, listLoans, listLoansWithObservation, assertCurrentOwner };
 }

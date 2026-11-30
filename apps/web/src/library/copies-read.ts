@@ -26,7 +26,12 @@ import {
 import { isPlatformClosedError, isPlatformClosedProblem, PlatformClosedError } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import { copiesSubjectId } from './copies-query';
+import {
+  copiesLocationSearch,
+  copiesSubjectId,
+  matchesCopiesLocation,
+  type CopiesLocationFilter,
+} from './copies-query';
 import {
   type LibraryLabel,
   LibraryReadForbiddenError,
@@ -74,7 +79,7 @@ export type CopyItem = {
 type LoadedCopyItem = CopyItem & { nativeReadingContext?: NativeCopyListContext };
 export type LoadedCopiesPageData = Omit<CopiesPageData, 'copies'> & { copies: LoadedCopyItem[] };
 
-export type CopiesPageData = {
+export type CopiesPageData = CopiesLocationFilter & {
   signedIn: boolean;
   subjectId: string | null;
   kind?: string | null;
@@ -359,18 +364,16 @@ class CopyFilterUnavailableError extends Error {
   }
 }
 
-async function readCopyPage(
-  client: KernelClient,
-  authorization: string,
-  input: { subjectId?: string; kind?: string; status?: string; cursor?: string },
-  recovered?: () => void,
-) {
+type CopyPageInput = CopiesLocationFilter & { subjectId?: string; kind?: string; status?: string; cursor?: string };
+
+async function readCopyPage(client: KernelClient, authorization: string, input: CopyPageInput, recovered?: () => void) {
   const read = async (pageCursor?: string) => {
     const query: NativeCopyListQuery = {
       ...libraryListQuery(pageCursor),
       ...(input.subjectId ? { subjectId: input.subjectId } : {}),
       ...(input.kind ? { kind: input.kind } : {}),
       ...(input.status ? { status: input.status } : {}),
+      ...copiesLocationSearch(input),
     };
     const result = await client.copies.get({
       query,
@@ -379,8 +382,12 @@ async function readCopyPage(
     });
     const body = problemBody(result.error);
     if (result.status === 400 && isRecord(body) && body.code === 'invalid_cursor') throw new StaleCursorError();
-    if (result.status === 400 && (input.kind || input.status)) throw new CopyFilterUnavailableError();
-    return readLibraryResult(result);
+    if (result.status === 400 && (input.kind || input.status || input.location !== undefined || input.locationState))
+      throw new CopyFilterUnavailableError();
+    const page = readLibraryResult(result);
+    if (page.copies.some((copy) => !matchesCopiesLocation(copy.location, input)))
+      throw new CopyFilterUnavailableError();
+    return page;
   };
   try {
     return await read(input.cursor);
@@ -391,12 +398,12 @@ async function readCopyPage(
   }
 }
 
-/** One credential read, then one raw page of the viewer's copies, optionally filtered by subject. */
+/** One credential read and one raw page of the viewer's exact filtered inventory. */
 export async function loadCopiesPage(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { subjectId?: string; kind?: string; status?: string; cursor?: string },
+  input: CopyPageInput,
   onPrepared?: (authorization: string) => void,
 ): Promise<LoadedCopiesPageData> {
   const refused = await prepareSession(request, sessionEnv);
@@ -404,6 +411,7 @@ export async function loadCopiesPage(
   const subjectId = copiesSubjectId(input.subjectId) ?? null;
   const kind = input.kind ?? null;
   const status = input.status ?? null;
+  const location = copiesLocationSearch(input);
   const provenance = input.cursor ? { requestedCursor: input.cursor } : {};
   if (!authorization)
     return {
@@ -411,6 +419,7 @@ export async function loadCopiesPage(
       subjectId,
       kind,
       status,
+      ...location,
       ...provenance,
       copies: [],
       next: null,
@@ -427,6 +436,7 @@ export async function loadCopiesPage(
         ...(subjectId ? { subjectId } : {}),
         ...(kind ? { kind } : {}),
         ...(status ? { status } : {}),
+        ...location,
         ...(input.cursor ? { cursor: input.cursor } : {}),
       },
       () => {
@@ -440,6 +450,7 @@ export async function loadCopiesPage(
         subjectId,
         kind,
         status,
+        ...location,
         ...provenance,
         ...(cursorRestarted ? { cursorRestarted: true } : {}),
         inventoryState: 'unavailable',
@@ -455,6 +466,7 @@ export async function loadCopiesPage(
       subjectId,
       kind,
       status,
+      ...location,
       ...provenance,
       ...(cursorRestarted ? { cursorRestarted: true } : {}),
       inventoryState: 'forbidden',
@@ -474,6 +486,7 @@ export async function loadCopiesPage(
     subjectId,
     kind,
     status,
+    ...location,
     ...provenance,
     ...(cursorRestarted ? { cursorRestarted: true } : {}),
     ...(filterOptions === undefined ? {} : { filterOptions }),

@@ -65,15 +65,26 @@ function denialInput(input: ResourceDenialWrite) {
   };
 }
 
-/** Opens `[T, infinity)` for one denial key. An interval already open at T is left unchanged. */
-export async function recordResourceDenial(tx: CommandTransaction, input: ResourceDenialWrite): Promise<void> {
+/** Opens one denial interval from T, preserving an interval already in effect at T. */
+export async function recordResourceDenial(
+  tx: CommandTransaction,
+  input: ResourceDenialWrite & { expiresAt?: string },
+): Promise<void> {
   const at = requireResourceCommand(tx, input.resource, input.at);
+  const expiresAt = input.expiresAt === undefined ? null : Date.parse(input.expiresAt);
+  if (expiresAt !== null && (!Number.isFinite(expiresAt) || expiresAt <= Date.parse(at)))
+    throw new ResourceAccessWriteDeniedError();
   const key = denialInput(input);
-  const row = await recordStatement.run(tx, { ...key, at, transaction_id: Bun.randomUUIDv7() });
+  const row = await recordStatement.run(tx, {
+    ...key,
+    at,
+    expires_at: expiresAt === null ? null : new Date(expiresAt).toISOString(),
+    transaction_id: Bun.randomUUIDv7(),
+  });
   if (row.outcome !== 'open' && row.outcome !== 'inserted') throw new ResourceAccessWriteDeniedError();
 }
 
-/** Closes the open denial at T. No open row is left unchanged. */
+/** Closes the denial in effect at T. If no interval contains T, leaves the key unchanged. */
 export async function endResourceDenial(tx: CommandTransaction, input: ResourceDenialWrite): Promise<void> {
   const at = requireResourceCommand(tx, input.resource, input.at);
   const key = denialInput(input);

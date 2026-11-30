@@ -13,12 +13,13 @@ type MembershipInput = Extract<MembershipWorkInput, {
 }>;
 /** Shared by the HTTP issuer and the workflow authorizer. */
 export declare const REALM_MEMBERSHIP_SEAL_SCOPE = "community.realm.membership";
-export type MembershipOperationKind = 'join' | 'leave' | 'removal';
+export type MembershipOperationKind = 'join' | 'leave' | 'removal' | 'manager_removal';
 /** Command kind of each acceptance command. It is also the durable operation's kind. */
 export declare const MEMBERSHIP_OPERATION_COMMANDS: {
     readonly join: 'community.realm.join';
     readonly leave: 'community.realm.leave';
     readonly removal: 'community.realm.removal';
+    readonly manager_removal: 'community.realm.manager_removal';
 };
 /** The request's facts, committed with the operation. They carry no authority. */
 export type MembershipOperationFacts = Readonly<{

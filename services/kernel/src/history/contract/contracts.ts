@@ -230,6 +230,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.access.organization-created.v1': personal('subject', 'owner'),
   'com.rezics.access.organization-handle-published.v1': personal('subject'),
   'com.rezics.access.rating-counter.changed.v1': personal('subject', 'voter'),
+  'com.rezics.access.realm.claim.approve.v1': personal('subject'),
   'com.rezics.access.registration-expired.v1': personal('subject', 'operator'),
   'com.rezics.access.registration-handle-released.v1': personal('subject'),
   'com.rezics.access.role-grant.change.v1': personal('subject'),
