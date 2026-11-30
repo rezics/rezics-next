@@ -1312,7 +1312,7 @@ async function readSubjectNative(
         if (!component) return null;
         const rows = listed(
           (await readSubjectStatement.run(
-            preparedStatementClient(client, readSubjectStatement['~standard'].query.text, 'semantic_subject_detail_v3'),
+            preparedStatementClient(client, readSubjectStatement['~standard'].query.text, 'semantic_subject_detail_v4'),
             {
               route,
               subject_id: subjectId,

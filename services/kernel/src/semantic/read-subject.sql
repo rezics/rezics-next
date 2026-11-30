@@ -47,11 +47,15 @@ JOIN LATERAL (
            SELECT FROM semantic.merge_member AS member
            WHERE (member.route, member.subject_id) = (subject.route, subject.subject_id)
          ) AS has_members
+  -- The named generic plan needs an ordered, closed UUID range to seek both primary-key columns.
+  -- With simple equality it can filter every Subject sharing the route through the erasure index.
   FROM semantic.subject AS subject
-  WHERE subject.route = input.route AND subject.subject_id = input.subject_id
+  WHERE subject.route = input.route
+    AND subject.subject_id BETWEEN input.subject_id AND input.subject_id
     AND subject.visibility = 'visible'
     AND subject.route >= input.partition_no * 16
     AND subject.route < (input.partition_no + 1) * 16
+  ORDER BY subject.subject_id
   LIMIT 1
 ) AS s ON true
 LEFT JOIN LATERAL (

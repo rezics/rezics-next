@@ -91,7 +91,7 @@ export async function readTermDetailSnapshot(
     until,
     (client) =>
       client.query<SubjectReadRow & { epoch: number; position: string; digest: string; supported: boolean }>({
-        name: 'subject-term-detail',
+        name: 'subject-term-detail-v2',
         text: termDetailSql(),
         values: [
           routeOf(actor.accountId),
