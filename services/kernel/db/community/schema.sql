@@ -2576,6 +2576,13 @@ CREATE UNIQUE INDEX realm_ban_current ON community.realm_ban USING btree (route,
 
 
 --
+-- Name: realm_ban_expiry; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX realm_ban_expiry ON community.realm_ban USING btree (route, realm_id, upper(valid), account_id) INCLUDE (valid) WHERE (NOT upper_inf(valid));
+
+
+--
 -- Name: realm_claim_request_pending_review; Type: INDEX; Schema: community; Owner: -
 --
 

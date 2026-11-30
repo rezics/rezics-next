@@ -27,6 +27,7 @@ import { SitemapQuerySchema } from '../content/schemas.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '../http/request.ts';
 import { banReviewPageSchema, banReviewPageQuerySchema } from './ban-review-page-schemas.ts';
+import { realmBanExpiryPattern } from './ban-expiration.ts';
 import { listRealmDiscovery } from './discovery.ts';
 import { listRealmDirectory } from './realm-directory.ts';
 import { requestRealmClaim } from './realm-continuity.ts';
@@ -450,7 +451,13 @@ function strict<S extends TSchema>(schema: S) {
 
 const banParams = t.Object({ realmId: t.String(), accountId: id }, closed);
 const banRecord = t.Object(
-  { accountId: id, reason: t.String({ maxLength: 1024 }), actor: t.Union([id, t.Null()]), at: t.String() },
+  {
+    accountId: id,
+    reason: t.String({ maxLength: 1024 }),
+    actor: t.Union([id, t.Null()]),
+    at: t.String(),
+    expiresAt: t.Union([t.String({ pattern: realmBanExpiryPattern }), t.Null()]),
+  },
   closed,
 );
 const banResponse = t.Object(
@@ -3011,7 +3018,15 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
       {
         params: banParams,
         headers: commandHeaders(),
-        body: strict(t.Object({ reason: t.String({ maxLength: 1024 }) }, closed)),
+        body: strict(
+          t.Object(
+            {
+              reason: t.String({ maxLength: 1024 }),
+              expiresAt: t.Optional(t.String({ pattern: realmBanExpiryPattern })),
+            },
+            closed,
+          ),
+        ),
         response: {
           200: withHeaders(strict(banResponse), sessionHeader()),
           ...writeFailures(),
@@ -3034,7 +3049,11 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
             const result = await banAccount(
               banDependencies(),
               actor,
-              { ...params, reason: body.reason },
+              {
+                ...params,
+                reason: body.reason,
+                ...(body.expiresAt === undefined ? {} : { expiresAt: body.expiresAt }),
+              },
               { idempotencyKey: key, deadline: job.deadline },
             );
             session.record(result);

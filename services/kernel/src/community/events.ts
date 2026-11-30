@@ -1,6 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { Type } from 'typebox';
 import { SPACE_DISCOVERY_INVALIDATED, SpaceDiscoveryInvalidation } from './space-discovery-events.ts';
+import { realmBanExpiryPattern } from './ban-expiration.ts';
 
 const id = Type.String({
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
@@ -136,6 +137,7 @@ export function COMMUNITY_EVENTS() {
             reason: Type.String({ maxLength: 1024 }),
             actor: Type.Union([id, Type.Null()]),
             at: instant,
+            expiresAt: Type.Optional(Type.String({ pattern: realmBanExpiryPattern })),
             transactionId: id,
           },
           { additionalProperties: false },

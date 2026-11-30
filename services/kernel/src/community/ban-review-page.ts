@@ -10,6 +10,7 @@ import type { AccessClient, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import { RealmBanInputError } from './contract/index.ts';
+import { realmBanExpiry, realmBanExpiryPattern } from './ban-expiration.ts';
 import { type BanDependencies } from './ban.ts';
 import type {
   BanReviewIdentity,
@@ -136,22 +137,27 @@ export async function readBanReviewPage(
       throw new GrantDeniedError();
     return row;
   }
-  async function raw(prepared: Awaited<ReturnType<typeof admission>>, after: string) {
+  async function raw(prepared: Awaited<ReturnType<typeof admission>>, after: string, afterExpiry: string | null) {
     return snapshot(async (client) => {
       // The original realm:ban gate precedes source, page and exact inspection.
       if (!(await prepared.check(client, prepared.time))) throw new GrantDeniedError();
       const partition = await home(client);
-      const source = await sourceRead.run(client, {
+      const at = authoritativeTimeValue(prepared.time);
+      const source = await sourceRead.run(client, { route, realm_id: realmId, at });
+      if (!source) throw new GrantDeniedError();
+      const rows = await windowRead.run(client, {
         route,
         realm_id: realmId,
-        at: authoritativeTimeValue(prepared.time),
+        at,
+        after,
+        after_expiry: afterExpiry,
+        include_finite: after === start || afterExpiry !== null,
+        limit: limit + 1,
       });
-      if (!source) throw new GrantDeniedError();
-      const rows = await windowRead.run(client, { route, realm_id: realmId, after, limit: limit + 1 });
       const selected =
         query.selectedAccountId === undefined
           ? null
-          : await selectedRead.run(client, { route, realm_id: realmId, account_id: query.selectedAccountId });
+          : await selectedRead.run(client, { route, realm_id: realmId, account_id: query.selectedAccountId, at });
       for (const row of [...rows, ...(selected ? [selected] : [])]) {
         if (row.at === null) throw changed();
         bounded(row.reason, BAN_REVIEW_LIMITS.reasonBytes);
@@ -224,29 +230,33 @@ export async function readBanReviewPage(
   }
   return within(context.deadline, async () => {
     let after = start;
+    let afterExpiry: string | null = null;
     let continuation: ReturnType<typeof decodeCursor> | undefined;
     if (query.cursor !== undefined) {
       continuation = decodeCursor(deps.tokens, binding, query.cursor);
       if (!continuation.ok) throw new PublicationCursorError(continuation.reason);
       if (
-        continuation.after.length !== 4 ||
+        continuation.after.length !== 5 ||
         typeof continuation.after[0] !== 'string' ||
-        routeOf(continuation.after[0]) === null
+        routeOf(continuation.after[0]) === null ||
+        typeof continuation.after[1] !== 'string' ||
+        (continuation.after[1] !== '' && !new RegExp(realmBanExpiryPattern).test(continuation.after[1]))
       )
         throw new PublicationCursorError('invalid');
       after = continuation.after[0];
+      afterExpiry = continuation.after[1] || null;
     }
     const initialAccess = await admission();
     let initial;
     try {
-      initial = await raw(initialAccess, after);
+      initial = await raw(initialAccess, after, afterExpiry);
     } finally {
       releaseOperationalTime(initialAccess.time);
     }
     const epochs = (source: Source) => [source.realmVersion, source.spaceVersion, source.sourceEpoch];
     if (
       continuation?.ok &&
-      (continuation.epoch !== initial.epoch || !equal(continuation.after.slice(1), epochs(initial.source)))
+      (continuation.epoch !== initial.epoch || !equal(continuation.after.slice(2), epochs(initial.source)))
     )
       throw new PublicationCursorError('stale');
     const callerBefore = await callerState();
@@ -269,7 +279,7 @@ export async function readBanReviewPage(
     const finalAccess = await admission();
     try {
       if (!equal(callerBefore, await callerState())) throw changed();
-      const final = await raw(finalAccess, after);
+      const final = await raw(finalAccess, after, afterExpiry);
       if (!equal(initial, final)) throw changed();
       assertCaller();
       const item = (row: RawBan): BanReviewPageItem => {
@@ -279,6 +289,7 @@ export async function readBanReviewPage(
           reason: row.reason,
           actor: row.actor,
           at: row.at,
+          expiresAt: realmBanExpiry(row.expiresAt),
           account: present(row.accountId, people),
           moderator: row.actor === null ? null : present(row.actor, people),
           unban: {
@@ -298,7 +309,7 @@ export async function readBanReviewPage(
           initial.rows.length > limit && last
             ? encodeCursor(deps.tokens, binding, {
                 epoch: initial.epoch,
-                after: [last.accountId, ...epochs(initial.source)],
+                after: [last.accountId, realmBanExpiry(last.expiresAt) ?? '', ...epochs(initial.source)],
               })
             : null,
         context: finalTitles,

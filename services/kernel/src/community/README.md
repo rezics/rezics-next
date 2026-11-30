@@ -855,6 +855,9 @@ Authorization and the current-ban check still apply.
 
 `PUT /v1/realms/{realmId}/bans/{accountId}` opens a Realm-owned ban record and
 `realm_ban` identity denials for `realm:join` and `realm:participate` at the command's T.
+An optional `expiresAt` is an absolute UTC timestamp with milliseconds and must be strictly after T.
+The record and both denials share `[T, expiresAt)`. Omitting the end leaves the episode indefinite.
+The response returns the original episode's end or `null`, including on receipt replay.
 `banAccount` requires `realm:ban` on that Realm. Owners and moderators carry that action.
 A target holding the Realm's owner or moderator resource role is refused with 409 and
 must have the role removed first. Removal acceptance and delayed publication repeat this
@@ -868,24 +871,28 @@ answer exactly as for an anonymous reader. A read identity denial would also vet
 eligibility, so protected reads consult the ban record instead. Self-join checks Realm visibility first and returns
 `404 not_found` for a concealed protected Realm. A banned self-join on a readable public Realm and an authorized
 owner's add of a banned target return `403 forbidden`. Join and add-member acceptance and membership publication
-refuse a currently banned target without writing an operation, membership, grant or follow. After unban, the Realm's
-ordinary admission rules apply.
+refuse a currently banned target without writing an operation, membership, grant or follow. At the scheduled end or
+after an early unban, the Realm's ordinary admission rules apply. Exact protection and admission reads use the
+same half-open interval at authoritative T. Expiry needs no worker and does not restore membership or issue grants.
 An existing member is removed by Accounts' native leave workflow: publish closes the
 Realm interval before release clears the account's inverse slot and any membership-created
 follow of its Space in the same account-partition command. Explicit and Library follows
 retain their existing intent. The join step checks its exact inverse reservation before
 creating a follow, so delayed delivery cannot recreate an edge for the removed reservation.
-The workflow is keyed by the ban. Its operation commits the moderator as initiator (see Durable initiators
+The workflow is keyed by the ban. It may still finish against its original reservation after expiry or early unban.
+Its operation commits the moderator as initiator (see Durable initiators
 below), and each step needs that moderator's own `realm:ban` on the Realm; the member's
 permission is irrelevant. A non-member starts no workflow. Retrying a receipted
 ban resumes enqueueing with the same durable key.
 
 `DELETE /v1/realms/{realmId}/bans/{accountId}` requires the same action and ends both
-denials in the record's transaction. Both mutations use `Idempotency-Key`. Unban never
+denials in the record's transaction. Both mutations use `Idempotency-Key`. An elapsed episode is retained as
+history and never emits an unban event. Unban never
 restores membership. Independent grants remain intact and become readable on the next
 request with the original bearer, without rejoining or regranting.
 `GET /v1/realms/{realmId}/bans` requires `realm:ban` and returns
-current records ordered by account ID. Its review envelope is described below. A record's `actor` is null once the moderator's account is erased. Denials stay on the Realm; content writes must check
+current records with their expiry. Finite episodes come first, by earliest end and then Account ID, followed by
+indefinite episodes ordered by Account ID. Its review envelope is described below. A record's `actor` is null once the moderator's account is erased. Denials stay on the Realm; content writes must check
 Realm participation directly, and public reads remain open.
 
 The Space home exposes Realm ban management through these native endpoints. Its personal current-ban list
@@ -899,7 +906,7 @@ A role-conflict response asks for genuine owner/moderator role removal before an
 ### Current ban review page
 
 `listBans` remains the producer for `GET /v1/realms/{realmId}/bans`. Existing `items` and `next` consumers keep
-all four native record fields. `account` and `moderator` present only Accounts' current bounded public identity
+the native record fields and the nullable `expiresAt`. `account` and `moderator` present only Accounts' current bounded public identity
 projection. A concealed/deleted/missing identity has the label `Account`, the operational account key and no
 link; the ban remains visible. A native null actor stays null, including after moderator erasure. No biography,
 operator identity, authentication state, private profile or former handle enters presentation. Accounts continues
@@ -911,8 +918,9 @@ requires both ordinary Realm and host Space reads, and a changed observation wit
 The default limit is 20, maximum 100. `selected` is `not-requested`, `current` with the actual current ban, or
 `absent` with the exact account key and its permitted presentation. Absence is operational absence after native
 ban admission, including after unban. The effective instant and internal transaction identity qualify the current
-episode; replacing it during hydration cannot substitute a new reason or moderator. There is no receipt/history
-lookup. The selection does not enter cursor binding and never moves the raw window or `next`. Continuations bind
+episode; expiry or replacement during hydration cannot substitute a new reason or moderator. The finite seek
+starts above the observation time in `realm_ban_expiry`; the separate indefinite seek uses `realm_ban_current`.
+There is no receipt/history lookup. The selection does not enter cursor binding and never moves the raw window or `next`. Continuations bind
 Realm, limit, viewer, client, delegation, authentication epoch, native partition epoch and Realm/Space lifecycle
 and source epochs. Invalid or stale cursors retain the native typed errors. Retry uses exactly the same cursor and
 selected key; an explicit restart omits the cursor. No count is inferred from exhaustion.

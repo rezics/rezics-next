@@ -1,5 +1,6 @@
 import { t } from 'elysia';
 import type { Static } from 'typebox';
+import { realmBanExpiryPattern } from './ban-expiration.ts';
 
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
@@ -27,6 +28,7 @@ const item = t.Object(
     reason: t.String({ maxLength: 1024 }),
     actor: nullable(id),
     at: t.String(),
+    expiresAt: nullable(t.String({ pattern: realmBanExpiryPattern })),
     account: identity,
     moderator: nullable(identity),
     unban: t.Object(
