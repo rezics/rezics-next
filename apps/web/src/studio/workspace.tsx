@@ -205,6 +205,7 @@ export function StudioWorkbench({
         }
       : undefined);
   const unresolved = controller.hasUnresolvedCommand();
+  const pendingDraftBlock = controller.hasPendingDraftBlock();
   const atRisk = Boolean(
     organization.dirty ||
     organization.pending ||
@@ -915,6 +916,7 @@ export function StudioWorkbench({
                     startingBook ||
                     state.operation === 'publish' ||
                     state.operation === 'withdraw' ||
+                    pendingDraftBlock ||
                     (unresolved && Boolean(state.review))
                   }
                   onChange={(event) => controller.changeTitle(event.target.value)}
@@ -958,6 +960,7 @@ export function StudioWorkbench({
                     startingBook ||
                     state.operation === 'publish' ||
                     state.operation === 'withdraw' ||
+                    pendingDraftBlock ||
                     (unresolved && Boolean(state.review))
                   }
                   {...(draftDeviceIdentity

@@ -76,6 +76,7 @@ function HistoryFailure({ kind, outline = false }: { kind: StudioFailure['kind']
     case 'uncertain':
       return m.studio_book_history_uncertain({}, options);
     case 'stale':
+    case 'block-stale':
       return outline ? m.studio_book_history_outline_stale({}, options) : m.studio_book_history_stale({}, options);
     case 'unavailable':
       return outline

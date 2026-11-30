@@ -77,6 +77,7 @@ function publishedSignatures(): void {
   >();
   same<Equal<typeof commands.createPost, Command<model.PostInput, Ids>>>();
   same<Equal<typeof commands.revisePost, Command<model.RevisionInput, Ids>>>();
+  same<Equal<typeof commands.reapplyPostBlock, Command<model.PostBlockRevisionInput, Ids>>>();
   same<
     Equal<
       typeof reads.readBoard,
