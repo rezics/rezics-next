@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { createCheckpointPosition } from '../src/books/reader/checkpoint-position';
+import { createPassageReopen } from '../src/books/reader/passage-reopen';
 import { readChapterPassageBookmarks } from '../src/books/reader/passage-bookmarks';
 import type { BookChapterPage } from '../src/books/reader/source';
 
@@ -46,22 +47,13 @@ test('reader-private bookmark rows stay bound to the exact released chapter and 
   ).toBeNull();
 });
 
-test('an explicit saved passage reveal focuses only the admitted exact block', () => {
-  const window = new Window({ url: 'https://reader.test/' });
-  const { document } = window;
-  const article = document.createElement('article');
-  const block = document.createElement('p');
-  const next = document.createElement('button');
-  block.dataset.blockId = 'paragraph';
-  block.getBoundingClientRect = () => new window.DOMRect(0, 64, 160, 24);
-  article.append(block);
-  document.body.append(article, next);
+function pageFor(release = chapter.publicationRevisionId, occurrence = chapter.occurrenceId): BookChapterPage {
   const publication = {
     id: chapter.catalogueId,
     structureRevisionId: id(7),
-    releaseRevisionId: chapter.publicationRevisionId,
+    releaseRevisionId: release,
   };
-  const page: BookChapterPage = {
+  return {
     kind: 'chapter',
     title: 'Exact chapter',
     publicationTitle: 'The Book',
@@ -73,7 +65,7 @@ test('an explicit saved passage reveal focuses only the admitted exact block', (
       kind: 'chapter',
       publication,
       selection: {
-        occurrenceId: chapter.occurrenceId,
+        occurrenceId: occurrence,
         bodyLanguage: chapter.bodyLanguage,
         body: { postId: chapter.targetPostId, revisionId: chapter.targetRevisionId, sha256: chapter.targetSha256 },
       },
@@ -83,6 +75,64 @@ test('an explicit saved passage reveal focuses only the admitted exact block', (
     previous: { state: 'end' },
     next: { state: 'end' },
   };
+}
+
+test('a device passage reopens the exact retained chapter once for the originating live viewer', () => {
+  const navigation = createPassageReopen();
+  const first = '/en/books/' + chapter.catalogueId + '/read';
+  const search = new URLSearchParams({
+    view: 'chapter',
+    release: chapter.publicationRevisionId,
+    occurrence: chapter.occurrenceId,
+    bodyLanguage: chapter.bodyLanguage,
+    bodyPost: chapter.targetPostId,
+    bodyRevision: chapter.targetRevisionId,
+    bodySha256: chapter.targetSha256,
+  });
+  const href = first + '?' + search;
+  const address = { ...bookmark.address, documentPosition: { blockId: 'paragraph', offset: 0 as const } };
+  navigation.stage('alice', address, href);
+  navigation.observe(href);
+  expect(navigation.take('alice', pageFor())).toEqual(address);
+  expect(navigation.take('alice', pageFor())).toBeUndefined();
+
+  navigation.stage('alice', address, href);
+  expect(navigation.take('bob', pageFor())).toBeUndefined();
+  expect(navigation.take('alice', pageFor())).toBeUndefined();
+
+  navigation.stage('alice', address, href);
+  expect(navigation.take('alice', pageFor(id(10)))).toBeUndefined();
+  navigation.stage('alice', address, href);
+  expect(navigation.take('alice', pageFor(chapter.publicationRevisionId, id(10)))).toBeUndefined();
+
+  navigation.stage('alice', address, href);
+  navigation.observe(href.replace(chapter.targetRevisionId, id(10)));
+  expect(navigation.take('alice', pageFor())).toBeUndefined();
+
+  let cancel: (() => void) | undefined;
+  let retired = false;
+  navigation.stage('alice', address, href, (stop) => {
+    cancel = stop;
+    return () => {
+      retired = true;
+    };
+  });
+  cancel?.();
+  expect(retired).toBe(true);
+  expect(navigation.take('alice', pageFor())).toBeUndefined();
+});
+
+test('an explicit saved passage reveal focuses only the admitted exact block', () => {
+  const window = new Window({ url: 'https://reader.test/' });
+  const { document } = window;
+  const article = document.createElement('article');
+  const block = document.createElement('p');
+  const next = document.createElement('button');
+  block.dataset.blockId = 'paragraph';
+  block.getBoundingClientRect = () => new window.DOMRect(0, 64, 160, 24);
+  article.append(block);
+  document.body.append(article, next);
+  const page = pageFor();
   let current = true;
   const position = createCheckpointPosition(page, { current: article as unknown as HTMLElement }, () => current);
   const stop = position.connect();
