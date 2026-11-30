@@ -36,7 +36,8 @@ export declare function selectHostedCatalogue(deps: HostedDependencies, catalogu
         }>;
     }>;
 }>;
-export declare function readHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedCatalogueReadSelection, context: ReadContext): Promise<{
+export declare function readHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedCatalogueReadSelection, context: ReadContext, releaseAuthor?: string): Promise<{
+    currentReleaseAt?: string;
     value: {
         catalogueId: string;
         revisionId: string;
