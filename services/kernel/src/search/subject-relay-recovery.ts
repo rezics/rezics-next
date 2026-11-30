@@ -203,7 +203,7 @@ export function matchSubjectRelayReplay(
   version: bigint,
   intent: string | null,
   retryAction: string | null,
-): IndexAction | undefined {
+): Extract<IndexAction, { op: 'index' }> | undefined {
   if (current.op !== 'index') return;
   const action = { ...current, version };
   if (subjectRelayIntent(action) !== intent) return;

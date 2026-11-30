@@ -1441,28 +1441,33 @@ async function verifyClaimedSubjectRetry(source: 'same Source' | 'hidden before 
   expect(await checkpoint(t)).toBe(previous);
 }
 
+async function ordinaryRelayWriter(t: Awaited<ReturnType<typeof target>>) {
+  return (
+    await f.admin.query<{
+      dispatch_state: string;
+      writer_token: string | null;
+      writer_transaction_id: string;
+      writer_position: string;
+      relay_intent: string | null;
+      relay_receipt: string | null;
+      relay_rejected_action: string | null;
+      source_position: string | null;
+      visible_transaction_id: string | null;
+      settled_transaction_id: string | null;
+    }>(
+      `SELECT dispatch_state,writer_token,writer_transaction_id,writer_position::text,relay_intent,
+              relay_receipt,relay_rejected_action,source_position::text,visible_transaction_id,settled_transaction_id
+       FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
+      [t.partition, t.index, t.id],
+    )
+  ).rows[0];
+}
+
 test('a rejected Subject replay leaves a late original eligible for exact settlement', async () => {
   const t = await target();
   const guard = (search = f.search) =>
     createSearchWriterGuard({ ...f.options(t.prefix, search), ...t, recoverRelayEnrollment: true });
-  const readWriter = async () =>
-    (
-      await f.admin.query<{
-        dispatch_state: string;
-        writer_token: string | null;
-        relay_intent: string | null;
-        relay_receipt: string | null;
-        relay_rejected_action: string | null;
-        source_position: string | null;
-        visible_transaction_id: string | null;
-        settled_transaction_id: string | null;
-      }>(
-        `SELECT dispatch_state,writer_token,relay_intent,relay_receipt,relay_rejected_action,
-                source_position::text,visible_transaction_id,settled_transaction_id
-         FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
-        [t.partition, t.index, t.id],
-      )
-    ).rows[0];
+  const readWriter = () => ordinaryRelayWriter(t);
   const previous = await checkpoint(t);
   const lost = new Error('Injected loss of the original Subject response');
   let original: { lines: readonly unknown[]; options: Parameters<typeof f.search.bulk>[1] } | undefined;
@@ -1507,7 +1512,15 @@ test('a rejected Subject replay leaves a late original eligible for exact settle
       },
     }).recoverRelayDispatch!(t.partition, [t.id], readContext()),
   ).rejects.toBe(rejected);
-  expect(await readWriter()).toEqual(pending);
+  const claimed = await readWriter();
+  if (!claimed?.relay_rejected_action) throw new Error('The rejected replay lost its durable claim');
+  expect(pending).toEqual({ ...claimed, relay_rejected_action: null });
+  expect(decodeSubjectRelayRetry(claimed.relay_rejected_action)).toEqual({
+    op: 'index',
+    id: t.id,
+    version: BigInt(version),
+    document: delayed.lines[1] as SubjectDocument,
+  });
   expect(await checkpoint(t)).toBe(previous);
 
   const proofOnly = guard({
@@ -1528,6 +1541,89 @@ test('a rejected Subject replay leaves a late original eligible for exact settle
   });
   expect(settled!.visible_transaction_id).toBe(settled!.settled_transaction_id);
   expect(await checkpoint(t)).toBe(previous);
+}, 60_000);
+
+test('a concurrent receiptless Subject replay survives the initial request rejection', async () => {
+  const t = await target();
+  const guard = (search = f.search) =>
+    createSearchWriterGuard({ ...f.options(t.prefix, search), ...t, recoverRelayEnrollment: true });
+  const previous = await checkpoint(t);
+  const rejection = new OpenSearchError(429, {
+    error: {
+      type: 'circuit_breaking_exception',
+      reason: '[in_flight_requests] Data too large, data for [<http_request>]',
+    },
+  });
+  const entered = Promise.withResolvers<readonly unknown[]>();
+  const release = Promise.withResolvers<void>();
+  const initial = observe(
+    guard({
+      ...f.search,
+      async bulk(lines) {
+        entered.resolve(lines);
+        await release.promise;
+        throw rejection;
+      },
+    }).write(t.partition, [t.id], 0n),
+  );
+  try {
+    const originalLines = await Promise.race([
+      entered.promise,
+      initial.outcome.then((result) => {
+        throw new Error('The original Subject did not reach its transport barrier', {
+          cause: result.ok ? undefined : result.error,
+        });
+      }),
+    ]);
+    const { version } = (originalLines[0] as { index: { version: number } }).index;
+    const dispatched = await ordinaryRelayWriter(t);
+    expect(dispatched).toMatchObject({
+      dispatch_state: 'dispatched',
+      writer_token: expect.any(String),
+      relay_receipt: null,
+      relay_rejected_action: null,
+    });
+
+    const recovering = guard({
+      ...f.search,
+      async bulk(lines, options) {
+        expect(lines).toEqual(originalLines);
+        const claimed = await ordinaryRelayWriter(t);
+        release.resolve();
+        expect(await initial.outcome).toMatchObject({ ok: false });
+        expect(await ordinaryRelayWriter(t)).toEqual(claimed);
+        if (!claimed?.relay_rejected_action) throw new Error('The replay sent without a durable claim');
+        expect(dispatched).toEqual({ ...claimed, relay_rejected_action: null });
+        const action = decodeSubjectRelayRetry(claimed.relay_rejected_action);
+        expect(action).toEqual({
+          op: 'index',
+          id: t.id,
+          version: BigInt(version),
+          document: lines[1] as SubjectDocument,
+        });
+        expect(claimed.relay_intent).toBe(subjectRelayIntent(action));
+        expect(await checkpoint(t)).toBe(previous);
+        return f.search.bulk(lines, options);
+      },
+    });
+    expect(await recovering.recoverRelayDispatch!(t.partition, [t.id], readContext())).toBe(true);
+    const settled = await ordinaryRelayWriter(t);
+    expect(settled).toMatchObject({
+      dispatch_state: 'settled',
+      writer_token: null,
+      writer_transaction_id: dispatched!.writer_transaction_id,
+      writer_position: dispatched!.writer_position,
+      relay_receipt: null,
+      relay_rejected_action: null,
+      source_position: String(version),
+      visible_transaction_id: expect.any(String),
+    });
+    expect(settled!.visible_transaction_id).toBe(settled!.settled_transaction_id);
+    expect(await checkpoint(t)).toBe(previous);
+  } finally {
+    release.resolve();
+    await initial.outcome;
+  }
 }, 60_000);
 
 test('ordinary recovery settles a visible Book before a failed sibling replay and retains the late sibling ACK', async () => {
@@ -1551,11 +1647,12 @@ test('ordinary recovery settles a visible Book before a failed sibling replay an
         dispatch_state: string;
         relay_intent: string | null;
         relay_receipt: string | null;
+        relay_rejected_action: string | null;
         source_position: string | null;
         visible_transaction_id: string | null;
         settled_transaction_id: string | null;
       }>(
-        `SELECT original_id,writer_token,dispatch_state,relay_intent,relay_receipt,source_position::text,
+        `SELECT original_id,writer_token,dispatch_state,relay_intent,relay_receipt,relay_rejected_action,source_position::text,
                 visible_transaction_id,settled_transaction_id FROM search.identity_writer
          WHERE (partition_no,physical_target)=($1,$2) AND original_id=ANY($3::uuid[]) ORDER BY original_id`,
         [t.partition, t.index, [visible, missing]],
@@ -1607,7 +1704,15 @@ test('ordinary recovery settles a visible Book before a failed sibling replay an
                 source_position: String(version),
                 rank: { subjectType: 'schema:Book' },
               });
-              expect(outstanding).toEqual(secondPending);
+              if (!outstanding?.relay_rejected_action)
+                throw new Error('The sibling replay sent without a durable claim');
+              expect(secondPending).toEqual({ ...outstanding, relay_rejected_action: null });
+              expect(decodeSubjectRelayRetry(outstanding.relay_rejected_action)).toEqual({
+                op: 'index',
+                id: missing,
+                version: BigInt(version!),
+                document: replayed[1] as SubjectDocument,
+              });
               expect(await checkpoint(t)).toBe(previous);
               throw blocked;
             },
@@ -1629,6 +1734,7 @@ test('ordinary recovery settles a visible Book before a failed sibling replay an
     original_id: missing,
     dispatch_state: 'dispatched',
     writer_token: expect.any(String),
+    relay_rejected_action: null,
   });
   expect(JSON.parse(acknowledged!.relay_receipt!)).toMatchObject({
     version: String(version),
