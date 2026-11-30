@@ -39,6 +39,8 @@ import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Item
 import { propertySlotViews, slotId, slotView } from './slots.ts';
 import { chooseLabel } from './language.ts';
 import readSummaries from './summaries-read.sql';
+import readRequestedLanguageSummaries from './summaries-requested-language.sql';
+import { summaryLanguageProofKeys } from './summary-language-proof.ts';
 import readRepresentativeEditions from './summaries-representative-editions.sql';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import {
@@ -667,6 +669,7 @@ async function projectSummaries(
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
   const partitions = new Set<number>(releaseHome ? [0] : []);
+  const proofKeys = labelLanguages === undefined && !displayFallback ? summaryLanguageProofKeys(languages) : [];
   const dateProperty = deps.release.properties[PUBLICATION_DATE];
   const dateTypes =
     publicationDateFor?.size &&
@@ -706,11 +709,16 @@ async function projectSummaries(
       selected.push({ slot_id, ordinal: Number(ordinal) });
       slots.set(id, selected);
     }
+    const query = proofKeys.length ? readRequestedLanguageSummaries : readSummaries;
     const transport =
       subjects.length === 1
-        ? preparedStatementClient(deps.client, readSummaries['~standard'].query.text, 'semantic_single_summary_v1')
+        ? preparedStatementClient(
+            deps.client,
+            query['~standard'].query.text,
+            proofKeys.length ? 'semantic_single_summary_language_v1' : 'semantic_single_summary_v1',
+          )
         : deps.client;
-    const found = (await readSummaries.run(transport, {
+    const input = {
       context_id: GLOBAL_SUBJECT_CONTEXT,
       subjects: subjects.map((key) => ({
         ...key,
@@ -719,11 +727,16 @@ async function projectSummaries(
         publication_date: dateTypes.length && publicationDateFor?.has(key.id) ? slotId(key.id, PUBLICATION_DATE) : null,
         representatives: slots.get(key.id) ?? [],
       })),
-      bounded_labels: labelLanguages !== undefined,
-      label_languages: [...(labelLanguages ?? [])],
-      display_fallback: displayFallback,
       publication_date_types: dateTypes,
-    })) as Row[];
+    };
+    const found = (proofKeys.length
+      ? await readRequestedLanguageSummaries.run(transport, { ...input, requested_language_keys: proofKeys })
+      : await readSummaries.run(transport, {
+          ...input,
+          bounded_labels: labelLanguages !== undefined,
+          label_languages: [...(labelLanguages ?? [])],
+          display_fallback: displayFallback,
+        })) as Row[];
     const byId = new Map(found.map((row) => [row.id, row]));
     for (const { id } of subjects) {
       const row = byId.get(id);

@@ -1,0 +1,46 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { chooseLabel } from '@rezics/definitions/language';
+import { summaryLanguageProofKeys } from '../../src/semantic/summary-language-proof.ts';
+
+test('a matching explicit range makes the original language irrelevant to the public label and edition choice', () => {
+  for (const languages of [['zh-Hant', 'en'], ['fr-CA'], ['en-u-ca-gregory'], ['de', 'ja']]) {
+    for (const key of summaryLanguageProofKeys(languages)) {
+      const labels = { [key]: 'requested', pl: 'original', ru: 'alternative' };
+      expect(chooseLabel(labels, languages, null)).toEqual(chooseLabel(labels, languages, 'pl'));
+    }
+  }
+  expect(summaryLanguageProofKeys(['zh-Hant'])).toContain('zh');
+  expect(summaryLanguageProofKeys(['i-klingon'])).not.toContain('i');
+  expect(summaryLanguageProofKeys([' en'])).not.toContain('en');
+});
+
+test('an original can beat the implicit English fallback when explicit ranges miss', () => {
+  const labels = { en: 'English work', fr: 'Ouvrage français' };
+  for (const languages of [[], ['ja'], ['*'], ['en_not_a_range']]) {
+    expect(summaryLanguageProofKeys(languages).some((key) => Object.hasOwn(labels, key))).toBe(false);
+    expect(chooseLabel(labels, languages, 'fr')?.language).toBe('fr');
+    expect(chooseLabel(labels, languages, null)?.language).toBe('en');
+  }
+});
+
+test('requested-language SQL preserves the ordinary fallback, addressed Subjects and display choices', () => {
+  const read = (name: string) => readFileSync(new URL(`../../src/semantic/${name}`, import.meta.url), 'utf8');
+  const stock = read('summaries-read.sql');
+  const narrow = read('summaries-requested-language.sql');
+  function region(sql: string, first: string, after?: string) {
+    const start = sql.indexOf(first);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const end = after === undefined ? sql.length : sql.indexOf(after, start + first.length);
+    expect(end).toBeGreaterThan(start);
+    return sql.slice(start, end).trim().split('\n').map((line) => line.trim());
+  }
+  const original = 'WITH language_slot AS MATERIALIZED (';
+  expect(region(narrow, original, ')\n       END AS original')).toEqual(region(stock, original, ') AS original ON true'));
+  const from = 'FROM jsonb_to_recordset(:subjects';
+  expect(region(narrow, from, 'LEFT JOIN LATERAL')).toEqual(region(stock, from, 'LEFT JOIN LATERAL'));
+  const choices = "SELECT jsonb_agg(jsonb_build_object('property', slots.property";
+  expect(region(narrow, choices)).toEqual(region(stock, choices));
+  const labels = 'FROM semantic.current_label_fact AS label';
+  expect(region(narrow, labels, ') AS labels ON true')).toEqual(region(stock, labels, 'AND (NOT :bounded_labels'));
+});
