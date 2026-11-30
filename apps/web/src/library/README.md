@@ -45,6 +45,12 @@ confirmation, affected identity, warnings and truthful outcomes together inside 
 native ordering explanations use About this Collection view. Member-read failures and viewer-action availability
 remain at their reading locations. The editing organizer keeps its separate canvas and owner controls.
 
+An exhausted empty first members page shows the Collection or filter empty state. An empty continuing or
+later page reports page-local absence and retains the available continuation. A later page can restart at
+the first members page while preserving layout and accepted filters. Preparing, failed and unavailable reads
+have their own status and recovery. An owned collection window filled with saved queries shows those queries
+through the owner directory.
+
 Disclosures add no reads, scans, hydration or command paths. Signed-out readers can browse without entering the
 bulk forms; opening a form never grants authority or replaces native unavailable text. Closing and reopening retains
 the original draft, frozen review and uncertain intent. Native summaries support pointer and keyboard activation
@@ -143,6 +149,8 @@ the list below the `sm` breakpoint once interactive. The installed cursor, sort 
 and survive that presentation change. The Library Entries stories exercise three entries and 257 entries, with
 separate interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
 Activity dates stay intact in table rows while nearby actions wrap. Status labels wrap at word boundaries.
+An exhausted first page with an active Type or state filter offers the corresponding clear action in its
+empty panel. Each action resets the cursor and keeps the other filter and explicit sort and display choices.
 
 Library presentation resolves explicit valid URL choices first, then the current account's native shelf defaults, then
 the existing application defaults. Layouts use an exact absolute-IRI type scope when the address type is an IRI and

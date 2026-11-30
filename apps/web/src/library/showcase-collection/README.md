@@ -14,12 +14,13 @@ Presentation tests retain explicit unknown/empty/unavailable context states from
 
 ## Complete review visits
 
-Canonical entries are `pages-collections-showcase--books` and `pages-collections-showcase--mixed-media` in
-[Collection review](../../stories/collection-showcase.stories.tsx). The existing Library story group also exposes
-`pages-library-collection--complete-book-list` and `pages-library-collection--complete-mixed-media`; all older IDs
-remain available. Named states in Collection review are `--empty`, `--sparse-continuation`, `--unavailable-retry`,
-`--filtered-books`, `--grid`, `--member` and `--owner` (same `pages-collections-showcase` prefix). Main entries do not
-run navigation or viewport walks. Shared locale, viewport and theme globals remain freely changeable.
+Start with [Book collection](https://storybook.rezics.com/?path=/story/pages-collections-showcase--books) or
+[Mixed books, games and animation](https://storybook.rezics.com/?path=/story/pages-collections-showcase--mixed-media)
+under Lists → Collections → Collection Visit. The [visit stories](../../stories/lists/collections/collection-showcase.stories.tsx)
+also cover a signed-in member, an owner, a saved grid address, filtered Books, an empty Collection, a sparse members
+window and an unavailable read. The [prior Book link](https://storybook.rezics.com/?path=/story/pages-library-collection--complete-book-list)
+and [prior mixed-media link](https://storybook.rezics.com/?path=/story/pages-library-collection--complete-mixed-media)
+remain available as archived aliases. Use the locale, viewport and theme toolbar on each visit.
 
 These PageStory visits use the installed application router, Collection reader and Subject destinations. One
 isolated fake transport owns contract-shaped synthetic Books, Games and Anime, original local cover artwork,

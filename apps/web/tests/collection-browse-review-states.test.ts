@@ -4,7 +4,7 @@ import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { collectionLongNotesSparse, setCollectionStoryMode } from '../src/kernel/fake/collection-page-stories';
 import collection from '../src/kernel/recorded/library-collection.json' with { type: 'json' };
 
-const storiesPath = join(import.meta.dir, '../src/stories/library-collection.stories.tsx');
+const storiesPath = join(import.meta.dir, '../src/stories/lists/collections/library-collection.stories.tsx');
 const collectionId = collection.collection.id;
 
 type MemberPage = {

@@ -1,0 +1,87 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { collectionReviewCursor } from '../../../kernel/fake/a-collection-review';
+import { expect, userEvent, within } from 'storybook/test';
+import { reviewBooks, reviewGenres } from '../../../kernel/fixtures/collection-showcase';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { CollectionVisit } from './collection-visit-fixture';
+import { m } from '../../../paraglide/messages.js';
+import { pageReady } from '../../page';
+
+const meta = {
+  title: 'Lists/Collections/Collection Visit',
+  id: 'pages-collections-showcase',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'Read a complete Book or mixed-media Collection through the Collection and Subject routes. These synthetic fixtures supply original covers, facts and separate occurrences for repeated Subjects. Use Filters, switch List and Grid, follow a continuation, or open a Subject and return to its exact occurrence.',
+      },
+    },
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Books: Story = {
+  name: 'Book collection',
+  render: () => <CollectionVisit key={getLocale()} kind="books" />,
+};
+export const MixedMedia: Story = {
+  name: 'Mixed books, games and animation',
+  render: () => <CollectionVisit key={getLocale()} />,
+};
+export const Member: Story = {
+  render: () => <CollectionVisit key={getLocale()} member />,
+};
+export const Owner: Story = {
+  render: () => <CollectionVisit key={getLocale()} kind="owner" member />,
+};
+export const Grid: Story = {
+  render: () => <CollectionVisit key={getLocale()} query="layout=grid" />,
+};
+export const Empty: Story = {
+  render: () => <CollectionVisit key={getLocale()} kind="empty" />,
+};
+export const SparseContinuation: Story = {
+  render: () => <CollectionVisit key={getLocale()} kind="sparse" />,
+};
+export const BrowseSparseWindow: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <CollectionVisit key={getLocale()} kind="sparse" query="layout=grid" />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const empty = () => canvas.findByRole('heading', { name: m.library_dynamic_page_reader_empty() });
+    await expect(await empty()).toBeVisible();
+    await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
+    const more = canvas.getByRole('link', { name: m.library_collection_more() });
+    const address = new URL(more.getAttribute('href')!, window.location.origin);
+    await expect(address.searchParams.get('cursor')).toBe(collectionReviewCursor);
+    await expect(address.searchParams.get('layout')).toBe('grid');
+    await userEvent.click(more);
+    await expect(await canvas.findByRole('link', { name: reviewBooks[0]!.labels.en! })).toBeVisible();
+    const first = canvas.getByRole('link', { name: m.library_dynamic_page_reader_first_page() });
+    const firstAddress = new URL(first.getAttribute('href')!, window.location.origin);
+    await expect(firstAddress.searchParams.get('cursor')).toBeNull();
+    await expect(firstAddress.searchParams.get('layout')).toBe('grid');
+    await userEvent.click(first);
+    await expect(await empty()).toBeVisible();
+  },
+};
+export const UnavailableRetry: Story = {
+  render: () => <CollectionVisit key={getLocale()} kind="unavailable" />,
+};
+export const FilteredBooks: Story = {
+  render: () => (
+    <CollectionVisit
+      key={getLocale()}
+      kind="books"
+      query={new URLSearchParams({
+        type: 'schema:Book',
+        'f.schema:genre': reviewGenres[0].id,
+        'l.schema:genre': reviewGenres[0].label,
+      }).toString()}
+    />
+  ),
+};

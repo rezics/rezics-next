@@ -18,6 +18,7 @@ import { LibraryNavigation } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { FollowTargetControl } from './follow-target-control';
 import { CollectionReadActions, CollectionReadMembers } from './collection-page';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { collectionComparisonHref } from './collection-comparison/model';
 import { collectionViewerProjection } from './collection-viewer/model';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
@@ -446,7 +447,8 @@ function DynamicCollectionPageLifetime({
           {...(current.filterIgnored === undefined ? {} : { ignored: current.filterIgnored })}
           {...(current.filterStatus === undefined ? {} : { status: current.filterStatus })}
           {...(current.filterType === undefined ? {} : { filterType: current.filterType })}
-          empty={membersReady && current.members.length === 0 && !laterPage && !current.next}
+          empty={membersReady && current.members.length === 0}
+          emptyWindow={laterPage || Boolean(current.next)}
           emptyLabel={empty}
           {...(current.unavailable !== undefined ? { unavailable: current.unavailable } : {})}
         />
@@ -457,11 +459,6 @@ function DynamicCollectionPageLifetime({
           disabled={!membersReady || (current.filterIgnored?.length ?? 0) > 0}
           isCurrent={() => active.current}
         />
-        {membersReady && current.members.length === 0 && (laterPage || current.next) ? (
-          <p role="status" className="text-muted-foreground">
-            {m.library_dynamic_page_reader_empty()}
-          </p>
-        ) : null}
         <CollectionFilteredStatus
           key={`status:${observation}`}
           page={current}
@@ -471,10 +468,10 @@ function DynamicCollectionPageLifetime({
         />
         {current.preparing ? (
           current.filterStatus === 'preparing' ? null : (
-            <p role="status">{m.library_dynamic_preparing()}</p>
+            <EmptyState title={m.library_dynamic_preparing()} density="compact" role="status" />
           )
         ) : current.unavailable ? (
-          <p role="alert">{m.library_dynamic_unavailable()}</p>
+          <EmptyState title={m.library_dynamic_unavailable()} density="compact" role="alert" tone="attention" />
         ) : membersReady && current.members.length ? (
           <CollectionReadMembers
             members={current.members}

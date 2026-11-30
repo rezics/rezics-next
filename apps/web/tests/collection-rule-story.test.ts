@@ -12,7 +12,7 @@ import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('Collection rule editor Pages stories have a genuine existing page shell main while denied and unavailable rule bodies stay private and truthful', () => {
-  const story = source('../src/stories/library-collection-rule.stories.tsx');
+  const story = source('../src/stories/library/collections/library-collection-rule.stories.tsx');
   const page = source('../src/stories/page.tsx');
   const root = source('../.storybook/route-root.tsx');
   const shell = source('../src/shell/shell.tsx');
@@ -21,7 +21,7 @@ test('Collection rule editor Pages stories have a genuine existing page shell ma
   const fake = source('../src/kernel/fake/collection-rules.ts');
 
   expect(story).toContain("title: 'Library/Collections/Collection Rule'");
-  expect(story).toContain("import { AppShell } from '../shell/shell'");
+  expect(story).toContain("import { AppShell } from '../../../shell/shell'");
   expect(shell).toMatch(/<SidebarInset\s+id="main-content"/);
   expect(sidebar).toMatch(/function SidebarInset\b[\s\S]*?return\s*\(\s*<main\b/);
   expect(story).not.toMatch(/<main\b/);
@@ -29,7 +29,7 @@ test('Collection rule editor Pages stories have a genuine existing page shell ma
 
   // The routed examples already receive the production shell from PageStory's root.
   expect(page).toContain("import '../../.storybook/route-root'");
-  expect(root).toContain('return <AppShell>{children}</AppShell>');
+  expect(root).toContain('return <ApplicationShell>');
   const exports = [...story.matchAll(/export const (\w+): Story =/g)];
   expect(exports.map((entry) => entry[1])).toEqual([
     'Draft',

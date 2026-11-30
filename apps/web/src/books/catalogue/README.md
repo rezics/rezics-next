@@ -76,7 +76,7 @@ tests, typing, builds, browser checks and captures to the dev verifier; the exis
 The **Library → Reading → Book Library Visit** stories use the actual application router.
 `pages-books-catalogue--public-entry` opens `/books` and `--member-shelf-handoff` presents the signed-in shelf handoff.
 The preview follows the entry's separate-tab links and GET forms in its mounted router.
-[Book Library visit stories](../../stories/book-library-catalogue.stories.tsx)
+[Book Library visit stories](../../stories/library/reading/book-library-catalogue.stories.tsx)
 
 In **Discover → Search → Book Results**, `pages-books-catalogue--complete-book-list` opens the global Book results.
 `--empty`, `--sparse` and `--unavailable-recovery` cover Search recovery. `--large-book-list` supplies 240 Book

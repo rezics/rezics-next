@@ -45,7 +45,10 @@ const request = () =>
   new Request('https://web.test/action', { method: 'POST', headers: { authorization: 'Bearer current-viewer' } });
 
 test('canonical rule stories distinguish unavailable draft, actual create, private route and denial at shared widths', async () => {
-  const story = await readFile(new URL('../src/stories/library-collection-rule.stories.tsx', import.meta.url), 'utf8');
+  const story = await readFile(
+    new URL('../src/stories/library/collections/library-collection-rule.stories.tsx', import.meta.url),
+    'utf8',
+  );
   expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
     'Draft',
     'ActualCreate',
