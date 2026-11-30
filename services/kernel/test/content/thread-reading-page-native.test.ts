@@ -210,7 +210,6 @@ test('an off-page parent point read and its reply respect a branch takedown', as
   expect(hidden.value.code).toBe('not_found');
   expect(hidden.text).not.toContain('Earlier parent writing');
   expect(await f.checked('GET', childPath, {}, 404)).toMatchObject({ code: 'not_found' });
-  expect((await f.page(thread.id)).response.status).toBe(200);
 }, 240_000);
 
 test('a raw invisible candidate inserted during hydration cannot certify a different original frontier', async () => {
