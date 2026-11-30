@@ -317,7 +317,12 @@ export async function createOwnedErasureFixture() {
     }),
   });
   const options = { version: 1 as const, pool: db.pool, auth };
-  const people = await createPersonas(kernel, options);
+  const setup: { createHuman?: (name: string) => Promise<{ accountId: string; bearer: string }> } = {};
+  const people = await createPersonas(kernel, options, (create) => {
+    setup.createHuman = create;
+  });
+  const { createHuman } = setup;
+  if (!createHuman) throw new Error('Native erasure fixture could not provision an independent human');
   type Persona = typeof people.alice;
   async function request(as: Persona | null, method: string, path: string, body?: unknown) {
     return kernel.handle(
@@ -362,6 +367,7 @@ export async function createOwnedErasureFixture() {
     kernel,
     options,
     people,
+    createHuman,
     client,
     request,
     json,

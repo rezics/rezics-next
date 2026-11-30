@@ -33,7 +33,11 @@ export type PersonasOptions = {
  * Cost: nine human registrations, one automated registration and one organization,
  * plus a fixed number of native commands and tokens. unscoped calls reuse one account.
  */
-export async function createPersonas(kernel: TestKernel, options: PersonasOptions) {
+export async function createPersonas(
+  kernel: TestKernel,
+  options: PersonasOptions,
+  onCreateHuman?: (create: (name: string) => Promise<Persona>) => void,
+) {
   if (options.version !== PERSONAS_VERSION) throw new Error(`Unsupported personas version: ${options.version}`);
   const { auth, pool } = options;
   const context = () => ({ pool, deadline: Date.now() + 10000 });
@@ -167,6 +171,7 @@ export async function createPersonas(kernel: TestKernel, options: PersonasOption
     authorization: revocationApproval.reference,
   });
 
+  onCreateHuman?.(async (name) => identity(await person(name)));
   return {
     version: PERSONAS_VERSION,
     alice: identity(alice),

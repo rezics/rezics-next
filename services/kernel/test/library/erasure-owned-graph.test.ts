@@ -409,7 +409,7 @@ test('native owned graph crosses its finite segment boundary, commits heads last
 }, 90000);
 
 test('default native erasure releases the logical Everything registration and retires exact captures without a Library acknowledgement', async () => {
-  const as = f.people.operator;
+  const as = await f.createHuman('logical_everything_erasure');
   const row = (
     await f.json(as, 'POST', '/v1/collections', 201, { title: 'Terminal native source', visibility: 'private' })
   ).collection;
@@ -518,7 +518,8 @@ test('default native erasure releases the logical Everything registration and re
   if (!logical) throw new Error('Installed logical Everything registration has no exact native hold');
   expect(logical.released).toBe(false);
 
-  await deletePersona(f.options, as);
+  const erasure = await deletePersona(f.options, as);
+  expect(erasure.accountId).toBe(accountId);
   await terminal(as.accountId);
   for (const table of ['native_source_capture', 'native_source_receipt', 'native_source_hold'])
     expect(
