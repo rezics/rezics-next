@@ -319,15 +319,47 @@ test('only the current claimant can withdraw one exact pending request, with a r
 });
 
 test('simultaneous approval and withdrawal cannot both end the same exact claim', async () => {
-  const { realmId } = await createRealm();
-  await orphan(realmId);
-  const pending = await requestRealmClaim(deps(), claimant().actor, realmId, context());
-  const exact = `${base(realmId)}/${pending.value.requestId}`;
+  const approver = system.actors.moderator;
+  await seedGovernanceAuthority(
+    system.database.pool,
+    PLATFORM_RESOURCE.route,
+    PLATFORM_RESOURCE.id,
+    approver.actor.accountId,
+    ['realm:approve_claim'],
+  );
+
+  async function prepareClaim() {
+    const { realmId } = await createRealm();
+    await orphan(realmId);
+    // Mirror the ordinary approval fixture: the orphan has no remaining owner
+    // role, and the native role frontier must establish that absence.
+    await system.database.pool.query(
+      `DELETE FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2
+        AND subject_kind='identity' AND subject_role='' AND grant_role='community.realm.owner'`,
+      [routeOf(realmId), realmId],
+    );
+    await system.database.pool.query('SELECT access.advance_current_resource_roles($1)', [at]);
+    await system.database.pool.query('SELECT access.advance_current_resource_roles($1)', [at]);
+    const pending = await requestRealmClaim(deps(), claimant().actor, realmId, context());
+    const { requestId } = pending.value;
+    return { realmId, requestId, exact: `${base(realmId)}/${requestId}` };
+  }
+
+  const control = await prepareClaim();
+  const allowed = await request('POST', `${control.exact}:approve`, approver.bearer);
+  expect(allowed.status, await allowed.clone().text()).toBe(200);
+  expect(await allowed.json()).toMatchObject({
+    claim: { realmId: control.realmId, requestId: control.requestId, state: 'owned' },
+  });
+
+  const { exact } = await prepareClaim();
   const [withdraw, approve] = await Promise.all([
     request('POST', `${exact}:withdraw`),
-    request('POST', `${exact}:approve`, owner().bearer),
+    request('POST', `${exact}:approve`, approver.bearer),
   ]);
-  expect([withdraw.status, approve.status].sort()).toEqual([200, 409]);
+  expect([withdraw.status, approve.status].sort(), await Promise.all([withdraw.text(), approve.text()])).toEqual([
+    200, 409,
+  ]);
   expect((await status(exact))?.state).toBe(withdraw.status === 200 ? 'withdrawn' : 'approved');
 });
 
