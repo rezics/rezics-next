@@ -240,6 +240,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
+    'com.rezics.community.realm.claim-withdrawn.v1': EventClassification;
     'com.rezics.community.realm.created.v1': Readonly<{
         kind: 'non-personal';
         roles: readonly [];

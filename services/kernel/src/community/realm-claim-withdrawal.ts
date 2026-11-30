@@ -14,6 +14,7 @@ import {
   accessCommandAttempt,
   AuthenticationError,
   authorizeResource,
+  declareRealmClaimWithdrawalHistory,
   deriveAccess,
 } from './domain-ports.ts';
 import { withManagementReadConnection } from './management-read-connection.ts';
@@ -140,6 +141,9 @@ export function withdrawRealmClaim(
         claim.orphaned_at !== realm.orphaned_at
       )
         throw conflict();
+      const accountRoute = routeOf(actor.accountId);
+      if (accountRoute === null) throw notFound();
+      await declareRealmClaimWithdrawalHistory(tx, kind, { accountId: actor.accountId, accountRoute });
       const changed = await withdrawClaim.run(tx, {
         ...key,
         account: actor.accountId,

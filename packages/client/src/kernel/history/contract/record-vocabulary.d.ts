@@ -40,6 +40,7 @@ export declare const COMMAND_HISTORY_KINDS: Readonly<{
     'library.collection.publication.begin': 4001;
     'library.collection.publish-selected': 4002;
     'library.collection.publication.activate': 4003;
+    'community.realm.claim-withdraw': 5001;
 }>;
 export type CommandHistoryKind = string;
 export type CommandHistoryScopes = Readonly<{
