@@ -1,18 +1,21 @@
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
-import { deriveAccess } from '../access/derived-access.ts';
 import {
   authoritativeTimeValue,
   principalCommandIdentity,
   runCommand,
   type AuthoritativeTime,
 } from '../command/command.ts';
-import { declareCommandHistory } from '../history/application/index.ts';
-import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { accessCheck, accessCommandAttempt, AuthenticationError, authorizeResource } from './domain-ports.ts';
+import {
+  accessCheck,
+  accessCommandAttempt,
+  AuthenticationError,
+  authorizeResource,
+  deriveAccess,
+} from './domain-ports.ts';
 import { withManagementReadConnection } from './management-read-connection.ts';
 import { realmParticipationAnchor } from './participation.ts';
 import { allowRealmRead, realmReadEligibility } from './realm-read.ts';
@@ -137,13 +140,6 @@ export function withdrawRealmClaim(
         claim.orphaned_at !== realm.orphaned_at
       )
         throw conflict();
-      const accountRoute = routeOf(actor.accountId);
-      if (accountRoute === null) throw notFound();
-      const accounts = [{ accountId: actor.accountId, accountRoute, roles: ACCOUNT_ROLE_BITS.subject }];
-      await declareCommandHistory(tx, kind, {
-        response: { artifactType: 'command-receipt/v1', accounts },
-        events: [{ artifactType: 'outbox-event/v1', accounts }],
-      });
       const changed = await withdrawClaim.run(tx, {
         ...key,
         account: actor.accountId,
