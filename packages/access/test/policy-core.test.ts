@@ -86,3 +86,48 @@ test('temporal conformance uses exact half-open integer-microsecond intervals', 
     qualifyTemporalEvidence({ complete: true, intervals: [] }, '1'.repeat(MAX_POLICY_TEMPORAL_INTEGER_CHARS + 1)),
   ).toBeNull();
 });
+
+test('compiled formulas evaluate current facts and remain bound to their action declaration', () => {
+  const declaration = {
+    action: 'book:read',
+    anonymous: true,
+    authority: 'resource',
+    resourceTypes: ['book'],
+    globalReach: false,
+  } as const;
+  const make = (anonymous: boolean) => {
+    const result = compilePolicyCatalogue({
+      actions: [{ ...declaration, anonymous }],
+      roles: [],
+      resourceTypes: [{ type: 'book', standingRoles: [] }],
+    });
+    if (!result.ok) throw new Error('Invalid test catalogue');
+    return result.catalogue;
+  };
+  const publicCatalogue = make(true);
+  const privateCatalogue = make(false);
+  const request = {
+    action: 'book:read',
+    resourceType: 'book',
+    anonymous: true,
+    hasPrincipal: false,
+    mode: 'ordinary',
+  } as const;
+  const facts = {
+    standing: true,
+    assignment: true,
+    deadlineLive: true,
+    scope: false,
+    localDenial: false,
+    publicFloor: true,
+    actor: { actionGrant: false, resourceRoleGrant: false, ownAccount: false, authenticatedBenefit: false },
+  };
+  expect(decidePolicy(publicCatalogue, request, facts).decision).toBe('allow');
+  expect(decidePolicy(privateCatalogue, request, facts).decision).toBe('invalid');
+  facts.localDenial = true;
+  expect(decidePolicy(publicCatalogue, request, facts).decision).toBe('deny');
+  facts.localDenial = false;
+  expect(decidePolicy(publicCatalogue, { ...request, mode: 'explicit' }, facts).decision).toBe('deny');
+  facts.deadlineLive = false;
+  expect(decidePolicy(publicCatalogue, request, facts).decision).toBe('deny');
+});

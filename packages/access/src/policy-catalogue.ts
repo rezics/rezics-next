@@ -50,6 +50,13 @@ function dataArray(value: unknown, maximum: number): unknown[] | undefined {
   return value;
 }
 
+const compiledActions = new WeakSet<PolicyAction>();
+
+/** The compiler owns these immutable action declarations. */
+export function isCompiledPolicyAction(action: PolicyAction): boolean {
+  return compiledActions.has(action);
+}
+
 function sortedErrors(errors: PolicyCatalogueError[]): readonly PolicyCatalogueError[] {
   return Object.freeze(
     errors
@@ -274,7 +281,10 @@ export function compilePolicyCatalogue(input: PolicyCatalogueInput): PolicyCatal
     const actionByName: Record<string, PolicyAction> = Object.create(null);
     const roleByName: Record<string, PolicyRole> = Object.create(null);
     const resourceTypeByName: Record<string, PolicyResourceType> = Object.create(null);
-    for (const item of sortedActions) actionByName[item.action] = item;
+    for (const item of sortedActions) {
+      actionByName[item.action] = item;
+      compiledActions.add(item);
+    }
     for (const item of sortedRoles) roleByName[item.role] = item;
     for (const item of sortedTypes) resourceTypeByName[item.type] = item;
     return {

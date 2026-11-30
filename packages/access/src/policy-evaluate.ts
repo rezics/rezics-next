@@ -1,3 +1,4 @@
+import { isCompiledPolicyAction } from './policy-catalogue.ts';
 import {
   MAX_POLICY_EXPLANATION_BYTES,
   MAX_POLICY_EXPLANATION_NODES,
@@ -139,6 +140,9 @@ function grantFormula(
   return disjunction(terms);
 }
 
+// A compiled action has at most eight formula shapes across mode, principal and benefit.
+const compiledProfiles = new WeakMap<PolicyFormulaProfile['action'], Map<string, PolicyFormulaProfile>>();
+
 /** The one fixed policy formula used by scalar evaluation and specialization. */
 export function policyFormulaProfile(catalogue: PolicyCatalogue, request: PolicyRequest): PolicyFormulaProfile | null {
   if (!validRequest(request)) return null;
@@ -150,6 +154,11 @@ export function policyFormulaProfile(catalogue: PolicyCatalogue, request: Policy
     (request.anonymous && !action.anonymous)
   )
     return null;
+
+  const shape = `${request.mode}/${request.hasPrincipal}/${request.authenticatedBenefit === true}`;
+  const profiles = compiledProfiles.get(action);
+  const previous = profiles?.get(shape);
+  if (previous) return previous;
 
   const actorGrant = grantFormula('actor', request, action);
   const principalGrant = request.hasPrincipal ? grantFormula('principal', request, action) : constant(true);
@@ -166,7 +175,7 @@ export function policyFormulaProfile(catalogue: PolicyCatalogue, request: Policy
     global = conjunction([negate(operand('global.denial')), operand('scope'), globalActorGrant, globalPrincipalGrant]);
     granting = disjunction([local, global]);
   }
-  return Object.freeze({
+  const profile = Object.freeze({
     action,
     root: conjunction([operand('standing'), operand('assignment'), operand('deadline'), granting]),
     local,
@@ -177,6 +186,9 @@ export function policyFormulaProfile(catalogue: PolicyCatalogue, request: Policy
     ...(globalActorGrant ? { globalActorGrant } : {}),
     ...(globalPrincipalGrant ? { globalPrincipalGrant } : {}),
   });
+  if (profiles) profiles.set(shape, profile);
+  else if (isCompiledPolicyAction(action)) compiledProfiles.set(action, new Map([[shape, profile]]));
+  return profile;
 }
 
 export function evaluatePolicyFormula(node: PolicyFormulaNode, resolve: (name: PolicyOperandName) => Truth): Truth {
@@ -333,9 +345,14 @@ export function decidePolicy(catalogue: PolicyCatalogue, request: PolicyRequest,
   const isExplicit = request.mode === 'explicit';
   const canUseFloor = action.anonymous && !isExplicit;
   const useBenefit = request.authenticatedBenefit === true;
+  const observed = new Map<PolicyOperandName, Truth>();
   const factTruth = (name: PolicyOperandName): Truth => {
+    const prior = observed.get(name);
+    if (prior !== undefined) return prior;
     const evidence = policyFactEvidence(facts, name);
-    return evidence.status === 'present' ? truth(evidence.value) : 'unknown';
+    const value = evidence.status === 'present' ? truth(evidence.value) : 'unknown';
+    observed.set(name, value);
+    return value;
   };
   const evaluate = (node: PolicyFormulaNode | undefined): Truth =>
     node ? evaluatePolicyFormula(node, factTruth) : 'false';
