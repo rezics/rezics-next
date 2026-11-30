@@ -23,11 +23,14 @@ import { activeRelease, GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import type {
   ZoneConfigureInput,
   ZoneCreateInput,
+  ZoneDuplicateInput,
   ZoneHoldInput,
   ZonePublishInput,
   ZonePurgeInput,
   ZoneTakedownInput,
 } from './contract.ts';
+import { duplicateLayout } from './duplicate-layout.ts';
+import { zoneReadable } from './resource-projection.ts';
 import { requireZoneAccount, zoneIdentity, zoneOwned } from './resource-reads.ts';
 import { claimZonePresentationMedia, zoneImages } from './adapters/presentation-media.ts';
 import {
@@ -52,6 +55,9 @@ import {
 
 export type ZoneMutation = 'configure' | 'publish' | 'delete' | 'restore' | 'takedown' | 'release_takedown';
 export type ZonePlatformMutation = 'hold' | 'release_hold' | 'purge';
+type ZoneBirthRequest =
+  | { kind: 'create'; input: ZoneCreateInput }
+  | { kind: 'duplicate'; id: string; expected: string; input: ZoneDuplicateInput };
 
 /** Platform hold/purge enter Access, then bind the operator so History enrollment has evidence. */
 function bindZonePlatformHistory(tx: CommandTransaction, actor: ZoneAccountActor): void {
@@ -92,6 +98,29 @@ function denied(ports: ZoneResourceAccessPort, error: unknown): never {
   throw error;
 }
 
+function validateConfiguration(
+  configuration: ZoneConfigureInput['configuration'],
+  release: NonNullable<Awaited<ReturnType<typeof activeRelease>>>,
+  duplicate = false,
+) {
+  const violations = validateZoneConfiguration(platformRegistry, configuration, {
+    filters: new Set(Object.keys(release.release.filters ?? {})),
+  });
+  const reserved = configuration.pages.flatMap((page, index) =>
+    page.route.split('/')[0] === 'subjects' ? [{ pointer: `/pages/${index}/route`, code: 'invalid' as const }] : [],
+  );
+  const errors = [...violations, ...reserved];
+  if (!errors.length) return;
+  if (duplicate && errors.some(({ pointer }) => pointer !== '/primaryLanguage' && !pointer.startsWith('/labels/')))
+    throw new ProblemError('conflict');
+  throw new ProblemError('invalid_request', {
+    errors: errors.map(({ pointer, code }) => ({
+      pointer: duplicate ? pointer : `/configuration${pointer}`,
+      code: code === 'limit' ? 'out_of_range' : 'invalid_format',
+    })),
+  });
+}
+
 /** Native create, configure, publish, delete, restore, takedown and platform lifecycle. Access is the bound port. */
 export function createZoneCommands(dependencies: ZoneCommandDependencies) {
   const { pool, access, tokens, clock } = dependencies;
@@ -105,19 +134,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
   ): Promise<PreparedConfiguration> {
     const release = await activeRelease(pool);
     if (!release) throw new ProblemError('semantic_not_ready');
-    const violations = validateZoneConfiguration(platformRegistry, body.configuration, {
-      filters: new Set(Object.keys(release.release.filters ?? {})),
-    });
-    const reserved = body.configuration.pages.flatMap((page, index) =>
-      page.route.split('/')[0] === 'subjects' ? [{ pointer: `/pages/${index}/route`, code: 'invalid' as const }] : [],
-    );
-    if (violations.length || reserved.length)
-      throw new ProblemError('invalid_request', {
-        errors: [...violations, ...reserved].map((item) => ({
-          pointer: `/configuration${item.pointer}`,
-          code: item.code === 'limit' ? 'out_of_range' : 'invalid_format',
-        })),
-      });
+    validateConfiguration(body.configuration, release);
     // Existing owning read API supplies current Collection state and native Access, with the caller's actor.
     // Each source checkout is released before the Zone command partition is entered. No source facts are cached.
     const sources = [];
@@ -200,8 +217,27 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
     requireZoneAccount(actor);
     if (input.configuration.avatarMediaId || input.configuration.headerArtworkMediaId)
       throw new ProblemError('invalid_request');
+    return await birth(actor, { kind: 'create', input }, key, deadline);
+  }
+
+  async function duplicate(
+    actor: ZoneActor,
+    id: string,
+    input: ZoneDuplicateInput,
+    expected: string,
+    key: string,
+    deadline: number,
+  ) {
+    requireZoneAccount(actor);
+    return await birth(actor, { kind: 'duplicate', id, expected, input }, key, deadline);
+  }
+
+  async function birth(actor: ZoneAccountActor, request: ZoneBirthRequest, key: string, deadline: number) {
     const route = routeOf(actor.accountId)!;
+    const partition = partitionOf(route);
     const resource = { route, id: newId(route) };
+    const source = request.kind === 'duplicate' ? zoneIdentity(request.id) : null;
+    if (source && partitionOf(source.route) !== partition) throw new ProblemError('forbidden');
     let provenance: { transactionId: string; at: string } | null = null;
     const base = ports.parentCreationAuthorization({
       access,
@@ -225,22 +261,65 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
         },
       },
     });
-    const prepared = prepareConfiguration(base, actor, input, deadline, resource, 'zone:create', false);
+    const prepared = prepareConfiguration(
+      base,
+      actor,
+      request.kind === 'create' ? request.input : null,
+      deadline,
+      source ?? resource,
+      source ? 'zone:read' : 'zone:create',
+      source !== null,
+    );
+    const heads = new WeakMap<AuthoritativeTime, ZoneHead>();
+    const authorization: CommandAuthorization = source
+      ? {
+          ...prepared.authorization,
+          async authorize(tx, attempt, evidence) {
+            const mode = await prepared.authorization.authorize(tx, attempt, evidence);
+            const at = authoritativeTimeValue(attempt.time);
+            if (!(await hasZoneOwnerRole(tx, source.route, source.id, actor.accountId, at))) throw ports.grantDenied();
+            const row = await lockZoneHead(tx, source.route, source.id);
+            if (!row || !zoneReadable(row) || !row.mounts || !(await zoneOwnerIsActive(tx, row)))
+              throw new ProblemError('not_found');
+            heads.set(attempt.time, row);
+            return mode;
+          },
+        }
+      : prepared.authorization;
+    const digest =
+      request.kind === 'create'
+        ? requestDigest('zone.create', actor, request.input)
+        : requestDigest('zone.duplicate', actor, { id: request.id, expected: request.expected, input: request.input });
     const identity = principalCommandIdentity(actor);
     try {
       return await runCommand(
         pool,
         {
           ...identity,
-          partition: partitionOf(route),
+          partition,
           deadline,
           clock,
-          receipt: { kind: 'zone.create', key, digest: requestDigest('zone.create', actor, input) },
-          authorization: prepared.authorization,
+          receipt: { kind: 'zone.create', key, digest },
+          authorization,
         },
         async (tx, command) => {
           const attempt = currentCommand(tx);
-          const configuration = prepared.prepared(attempt)!;
+          let input: ZoneCreateInput;
+          let releaseDigest: string;
+          if (request.kind === 'duplicate') {
+            const row = heads.get(attempt.time);
+            if (!row) throw new Error('Missing authorized Zone source');
+            if (row.revision !== request.expected) throw new ProblemError('precondition_failed');
+            const configuration = duplicateLayout(row, request.input);
+            const release = await activeRelease(tx);
+            if (!release) throw new ProblemError('semantic_not_ready');
+            validateConfiguration(configuration, release, true);
+            input = { configuration, visibility: 'private', mounts: [] };
+            releaseDigest = release.digest;
+          } else {
+            input = request.input;
+            releaseDigest = prepared.prepared(attempt)!.releaseDigest;
+          }
           const at = authoritativeTimeValue(command.time);
           provenance = { transactionId: command.transactionId, at };
           const row = await insertZone(tx, {
@@ -249,7 +328,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
             visibility: input.visibility,
             configuration: input.configuration,
             mounts: input.mounts,
-            releaseDigest: configuration.releaseDigest,
+            releaseDigest,
             at,
             transactionId: command.transactionId,
           });
@@ -524,7 +603,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
       denied(ports, error);
     }
   }
-  return { create, mutate, platform };
+  return { create, duplicate, mutate, platform };
 }
 
 export type { ZoneAccessHandle, ZoneAccountActor, ZoneActor };

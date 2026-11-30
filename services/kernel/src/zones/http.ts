@@ -17,6 +17,7 @@ import { createZoneCollectionAdapter } from '../library/zone-collection-adapter.
 import {
   ZoneCollectionListResponseSchema,
   ZoneCreateInputSchema,
+  ZoneDuplicateInputSchema,
   ZoneConfigureInputSchema,
   ZonePublishInputSchema,
   ZoneTakedownInputSchema,
@@ -158,6 +159,29 @@ export function zoneRoutes(
         requireZoneAccount(actor);
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         const result = await admission.run('normal', job, () => commands().create(actor, body, key, job.deadline));
+        session.record(result);
+        set.status = 201;
+        set.headers.location = `/v1/zones/${result.value.zone.id}`;
+        cache(set, result.value.zone.revision);
+        return result.value;
+      },
+    )
+    .post(
+      customMethod('/v1/zones/:id', 'duplicate'),
+      {
+        params,
+        headers: conditionalHeaders(),
+        body: zoneSchema(ZoneDuplicateInputSchema()),
+        response: { 201: zoneSchema(ZoneResponseSchema()), ...failures() },
+        detail: { ...detail('duplicate', 'zone:create', false, true), 'x-resource-types': ['semantic.zone'] },
+      },
+      async ({ params, body, headers, actor, admission, job, session, set }) => {
+        requireZoneAccount(actor);
+        const expected = zoneIfMatch(headers['if-match']);
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const result = await admission.run('normal', job, () =>
+          commands().duplicate(actor, params.id, body, expected, key, job.deadline),
+        );
         session.record(result);
         set.status = 201;
         set.headers.location = `/v1/zones/${result.value.zone.id}`;

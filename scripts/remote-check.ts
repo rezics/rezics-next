@@ -2336,9 +2336,6 @@ flock -u 8
 exec 8>&-
 flock -u 6
 exec 6>&-
-mkdir -p ${ROOT}/bases
-# Retirement holds the bases lock only for renames; the parent slot descriptors stay open meanwhile.
-${retireExpiredBasesShell()}
 echo "SLOTS ${count}"
 run_id=
 run_directory=
@@ -5902,7 +5899,10 @@ export function cleanupScript(id: string, directory: string, unacknowledgedLease
   return `run_id=${quote(id)}
 run_slice=${runSlice(id)}
 run_directory=${quote(directory)}
-${cleanupCommands(true, 'controller-cleanup', false, unacknowledgedLeaseHost)}`;
+${cleanupCommands(true, 'controller-cleanup', false, unacknowledgedLeaseHost)}
+if [ -d ${quote(`${ROOT}/bases`)} ]; then
+  ${retireExpiredBasesShell()} </dev/null >/dev/null 2>&1 || true
+fi`;
 }
 
 export function stopRunScript(id: string, retainLeaseForReturns = false): string {
@@ -5929,37 +5929,35 @@ if systemctl is-active --quiet ${slice}; then exit 1; fi
 printf 'STOPPED\\n'`;
 }
 
-/** Serializes stale-base cleanup and reports the immutable current base used by this upload. */
 /**
- * Moves expired immutable bases aside under `bases/.lock`, then deletes them after the lock is released. A recursive
- * delete under the lock held every base lookup until it finished. Each run retires into its own directory, so
- * concurrent runs cannot remove one another's entries. The current base is never retired.
+ * Moves expired immutable bases aside during run cleanup, once the exclusive lock is available without waiting.
+ * Deletes run after releasing the lock. Both the current pointer and its target are kept.
  */
 export function retireExpiredBasesShell(root: string = ROOT): string {
-  return `retired=${root}/bases/.retired-$$
-mkdir -p "$retired"
-(
-  exec 9>"${root}/bases/.lock"
-  flock -x 9
-  current=$(readlink -f ${root}/bases/current 2>/dev/null || true)
-  for base in ${root}/bases/*; do
-    [ -d "$base" ] || continue
+  const bases = `${root}/bases`;
+  return `(
+  exec 9>>${quote(`${bases}/.lock`)}
+  flock -n -x 9 || exit 0
+  current=$(readlink -f ${quote(`${bases}/current`)} 2>/dev/null || true)
+  retired=$(mktemp -d ${quote(`${bases}/.retired-XXXXXX`)}) || exit 1
+  for base in ${quote(bases)}/*; do
+    [ -d "$base" ] && [ ! -L "$base" ] || continue
     [ "$base" = "$current" ] && continue
     if [ -n "$(find "$base" -maxdepth 0 -mmin +${BASE_RETENTION_SECONDS / 60})" ]; then mv -- "$base" "$retired/" || true; fi
   done
   flock -u 9
-)
-(rm -rf -- "$retired" </dev/null >/dev/null 2>&1 &)`;
+  exec 9>&-
+  (rm -rf -- "$retired" </dev/null >/dev/null 2>&1 &)
+)`;
 }
 
 function baseStateScript(): string {
   return `# REMOTE_CHECK_BASE_STATE
 set -eu
 mkdir -p ${ROOT}/bases
-${retireExpiredBasesShell()}
 current=$(readlink -f ${ROOT}/bases/current 2>/dev/null || true)
-if [ -n "$current" ] && [ -d "$current" ]; then
-  age=$(( $(date +%s) - $(stat -c %Y "$current") ))
+if [ -n "$current" ] && [ -d "$current" ] && modified=$(stat -c %Y "$current" 2>/dev/null); then
+  age=$(( $(date +%s) - modified ))
   printf 'BASE %s\\nAGE %s\\n' "$current" "$age"
 else
   printf 'BASE -\\nAGE -\\n'
@@ -5967,44 +5965,47 @@ fi
 if rsync --version 2>/dev/null | grep -qi zstd; then echo ZSTD 1; else echo ZSTD 0; fi`;
 }
 
-/** Refreshes only when the current immutable base is old enough; replacing the symlink is atomic. */
-function refreshBaseScript(id: string, directory: string, gitArtifactRelativePath?: string): string {
+/** Refreshes an old base when active uploads leave the lock available; replacing current is atomic. */
+export function refreshBaseScript(id: string, directory: string, gitArtifactRelativePath?: string, root = ROOT): string {
+  const bases = `${root}/bases`;
+  const staging = `${bases}/.new-${id}`;
   const removeGitArtifacts =
     gitArtifactRelativePath === undefined
       ? ''
-      : `rm -rf -- ${quote(`${ROOT}/bases/.new-${id}/${gitArtifactRelativePath}`)}`;
+      : `rm -rf -- ${quote(`${staging}/${gitArtifactRelativePath}`)}`;
   const removeProducerControls = [
     ...REMOTE_CHECK_PRODUCER_CONTROL_FILES,
     ...REMOTE_CHECK_PRODUCER_CONTROL_DIRECTORIES,
     ...REMOTE_CHECK_RUN_SCRATCH_PATHS,
   ]
-    .map((path) => `rm -rf -- ${quote(`${ROOT}/bases/.new-${id}/${path}`)}`)
+    .map((path) => `rm -rf -- ${quote(`${staging}/${path}`)}`)
     .join('\n  ');
   return `# REMOTE_CHECK_BASE_REFRESH
 set -eu
 if [ -d ${quote(directory)} ]; then
-mkdir -p ${ROOT}/bases
-exec 9>"${ROOT}/bases/.lock"
-flock -x 9
-current=$(readlink -f ${ROOT}/bases/current 2>/dev/null || true)
+mkdir -p ${quote(bases)}
+(
+exec 9>>${quote(`${bases}/.lock`)}
+flock -n -x 9 || exit 0
+current=$(readlink -f ${quote(`${bases}/current`)} 2>/dev/null || true)
 refresh=0
 if [ -z "$current" ] || [ ! -d "$current" ]; then refresh=1
 else age=$(( $(date +%s) - $(stat -c %Y "$current") )); [ "$age" -ge ${BASE_REFRESH_INTERVAL_SECONDS} ] && refresh=1 || true
 fi
 if [ "$refresh" -eq 1 ]; then
   name="$(date +%s)-${id}"
-  staging=${ROOT}/bases/.new-${id}
-  target=${ROOT}/bases/$name
+  staging=${quote(staging)}
+  target=${quote(bases)}/$name
   rm -rf -- "$staging"
   mkdir -p "$staging"
   cp -a ${quote(directory)}/. "$staging"/
   ${removeProducerControls}
   ${removeGitArtifacts}
   mv -- "$staging" "$target"
-  ln -s "$target" ${ROOT}/bases/.current-${id}
-  mv -Tf ${ROOT}/bases/.current-${id} ${ROOT}/bases/current
+  ln -s "$target" ${quote(`${bases}/.current-${id}`)}
+  mv -Tf ${quote(`${bases}/.current-${id}`)} ${quote(`${bases}/current`)}
 fi
-flock -u 9
+)
 fi`;
 }
 
@@ -9884,6 +9885,7 @@ async function runWithTransportRetries(
     let managedByRun = false;
     let uploaded = false;
     let allocationPublished = false;
+    let rehomedCleanup: RemoteCleanupReceipt;
     try {
       const control = sshControlContext.getStore();
       if (control) control.run = id;
@@ -9916,13 +9918,12 @@ async function runWithTransportRetries(
         transferTimeout(options),
         prepared.directory,
       );
-      if (!lease) {
-        await cleanupPreparedRun(prepared);
-        continue;
+      if (lease) {
+        prepared.host = lease.host;
+        managedByRun = true;
+        return await runLeased(lease, prepared, options, slotWaitStarted, performance.now(), signal);
       }
-      prepared.host = lease.host;
-      managedByRun = true;
-      return await runLeased(lease, prepared, options, slotWaitStarted, performance.now(), signal);
+      rehomedCleanup = await cleanupPreparedRun(prepared);
     } catch (error) {
       if (!managedByRun && allocationPublished) {
         let cleanup: RemoteCleanupReceipt | null = null;
@@ -9954,7 +9955,13 @@ async function runWithTransportRetries(
       lastFailure = error;
       failedHosts.add(error.host);
       transportAttempts += 1;
+      continue;
     }
+    await options.notStarted?.(
+      { host: host.name, run: id },
+      rehomedCleanup,
+      'placement changed before command execution',
+    );
   }
   throw lastFailure;
 }

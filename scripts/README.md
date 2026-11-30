@@ -236,8 +236,8 @@ Decision: retirement holds the host's exclusive lease lock through the control c
 holds that same lock shared before probing and through execution. A delayed control answer remains uncertain, even
 without a current lease. Affirmatively dead masters may be recovered at most once per minute. Five minutes of
 placement-probe timeouts emits one host environment event; it does not authorize retiring a live master.
-Expired immutable bases are renamed aside under `bases/.lock` and deleted after it is released, so a base lookup never
-waits behind another run's recursive delete.
+Verified run cleanup tries the exclusive `bases/.lock` without waiting for readers. It renames expired immutable
+bases aside and releases the lock before deleting them. The current symlink and its target stay pinned.
 Stderr reports connection work and probe failures (including `unix_listener` overflow) separately from admitted
 execution. `--exclude-hosts` and the wait line's `reservation N GiB` expose host exclusions and the memory reservation,
 including the 11 GiB wait that still places on host b.
@@ -920,9 +920,9 @@ remain separate questions for the existing compiler/health chain; this cohort su
    independent of the delivered native check result.
    Uploads use zstd compression when both rsync endpoints support it, and checksum against the host's
    `/srv/rezics-check/bases/current` tree so unchanged files are copied on the host. A missing base means a full upload.
-   After upload, a base older than 30 minutes is refreshed from the run tree and `current` switches atomically;
-   older runs can keep reading the previous tree. Bases older than two hours are removed during host cleanup, except
-   for the current base. The configured hosts file is re-read on every admission wait round. A valid update takes
+   After upload, a base older than 30 minutes is refreshed from the run tree when the exclusive lock is immediately
+   available, and `current` switches atomically. Uploads keep their shared lock for the transfer. Run cleanup retires
+   non-current bases older than two hours when it can acquire that lock. The configured hosts file is re-read on every admission wait round. A valid update takes
    effect immediately; a removed or unresponsive upload host is discarded and the workspace is selected and uploaded
    again on an eligible current host. While the uploaded host still answers, the wait stays on that host even if it is
    busy. Its admission probe refreshes the uploaded directory's liveness marker, preventing stale-run cleanup during

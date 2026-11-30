@@ -229,6 +229,13 @@ export function ZoneCreateInputSchema() {
   );
 }
 
+/** Duplication takes a new name. Only the source owner can supply the layout. */
+export function ZoneDuplicateInputSchema() {
+  return memoizedValue(ZoneDuplicateInputSchema, () =>
+    t.Object({ labels: configurationLabelsSchema(), primaryLanguage: ZonePrimaryLanguageSchema() }, closed),
+  );
+}
+
 /** Complete configure command input, before registry and saved-filter validation. */
 export function ZoneConfigureInputSchema() {
   return memoizedValue(ZoneConfigureInputSchema, () =>
@@ -240,6 +247,7 @@ export type ZonePublic = Static<ReturnType<typeof ZonePublicSchema>>;
 export type ZonePageRequest = Static<ReturnType<typeof ZonePageRequestSchema>>;
 export type ZonePageResponse = Static<ReturnType<typeof ZonePageResponseSchema>>;
 export type ZoneCreateInput = Static<ReturnType<typeof ZoneCreateInputSchema>>;
+export type ZoneDuplicateInput = Static<ReturnType<typeof ZoneDuplicateInputSchema>>;
 export type ZoneConfigureInput = Static<ReturnType<typeof ZoneConfigureInputSchema>>;
 
 // Additive resource envelopes. Page schemas above retain their common presentation ABI.

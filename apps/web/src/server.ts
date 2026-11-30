@@ -40,6 +40,7 @@ import { hostedBookEpubResponse } from './books/reader/epub.server';
 import { chapterPrintPath, type ChapterPrintBinding } from './books/reader/chapter-print-offer';
 import { chapterPrintResponse } from './books/reader/chapter-print.server';
 import { boardAtomId, boardAtomResponse } from './threads/board-atom.server.ts';
+import { authorReleaseAtomId, authorReleaseFeedResponse } from './syndication/author-releases.server.ts';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
 import { orderStatusResponse } from './checkout/order.server.ts';
 import { startCheckout } from './checkout/start.ts';
@@ -430,6 +431,20 @@ async function fetchRequest(request: Request): Promise<Response> {
     return (
       refused ??
       boardAtomResponse(request, atomBoard, publicEnv.PUBLIC_ORIGIN, baseLocale, () =>
+        configuredKernelOrigin() ? kernelClient(baseLocale) : undefined,
+      )
+    );
+  }
+  const atomAuthor = authorReleaseAtomId(url.pathname);
+  if (atomAuthor !== undefined) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `author-atom:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return (
+      refused ??
+      authorReleaseFeedResponse(request, atomAuthor, publicEnv.PUBLIC_ORIGIN, baseLocale, () =>
         configuredKernelOrigin() ? kernelClient(baseLocale) : undefined,
       )
     );
