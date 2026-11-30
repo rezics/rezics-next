@@ -8444,6 +8444,8 @@
   "literary_intro": "Describe the work, then add evidence for each fact. Proposals need review before they can change the current view.",
   "literary_reader_about_reading": "About this reading",
   "literary_reader_aliases": "Other names",
+  "literary_reader_citation_download": "Download citation (CSL-JSON)",
+  "literary_reader_citation_download_failed": "Could not download the citation.",
   "literary_reader_descriptions": "Descriptions",
   "literary_reader_detail_hint": "Open a title in a new tab to keep your place here.",
   "literary_reader_editions": "Compare editions",
