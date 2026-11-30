@@ -12,12 +12,8 @@ may still use temporary subagents directly without opening a new project worker 
 
 ## Owner communication
 
-Owners may contact anyone directly, including the Supermanager. Use direct conversation for questions,
-feedback, coordination and useful handoffs. Keep routine progress, results and completion evidence in the visible
-owner record. Share updates when requested or when they help the recipient's work.
-
-When the maintainer asks for project status, the coordinator reads the current owner records and reports the
-verified state.
+Owners may contact anyone directly, including the Supermanager. Share useful updates directly and keep routine
+progress and completion evidence in the owner record. The Supermanager reports project status when asked.
 
 ## Feedback is not a gate
 
@@ -29,11 +25,9 @@ release, or authority gate.
 
 ## From brief to delivery
 
-1. **Assign one owner.** State the user outcome, write boundary, dependencies, acceptance and known evidence.
-   Brief the owner as a colleague: lead with what needs to be true, give the constraints that actually matter,
-   and link prior work instead of retelling it. Let the owner choose the approach, delegate, and decide the next
-   in-scope step. Do not open another session or worktree for a duplicate assignment. Keep one integration writer
-   per unit.
+1. **Assign one owner.** Give the outcome, essential constraints and acceptance. Link relevant contracts and
+   evidence. Reuse the existing owner, session and worktree for follow-ups. The owner chooses the approach and
+   keeps one integration writer per unit.
 2. **Have that owner design.** If reference sites matter, the owner opens them, inspects the relevant flows and
    records what worked, what to reject and why, and what access prevented inspection. A coordinator's summary
    does not replace this. For a user-facing redesign, write and share the desktop and mobile proposal, section
