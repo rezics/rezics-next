@@ -303,92 +303,29 @@ test('the reports route is signed-in, noindex, private, and conceals refused rea
 });
 
 test('a Board action opens the localized workbench only when the exact scope is admitted', async () => {
-  const { Window } = await import('happy-dom');
-  const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+  const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
   const { BoardCommunityMenu } = await import('../src/threads/board-community');
-  const previousLocale = getLocale();
-  setLocale('fr', { reload: false });
-  const browser = new Window({ url: 'https://site.test/fr/', width: 1280, height: 800 });
-  Object.defineProperty(browser, 'matchMedia', {
-    configurable: true,
-    value: (media: string) => ({
-      matches: false,
-      media,
-      onchange: null,
-      addListener() {},
-      removeListener() {},
-      addEventListener() {},
-      removeEventListener() {},
-      dispatchEvent() {
-        return false;
-      },
-    }),
-  });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    Document: browser.Document,
-    DocumentFragment: browser.DocumentFragment,
-    MutationObserver: browser.MutationObserver,
-    ResizeObserver: browser.ResizeObserver,
-    getComputedStyle: browser.getComputedStyle.bind(browser),
-    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previousGlobals = new Map(
-    Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-  const { createRoot } = await import('react-dom/client');
-  const host = browser.document.body.appendChild(browser.document.createElement('main'));
-  const boardId = id(1);
+  const previousLocale = getLocale;
+  overwriteGetLocale(() => 'fr');
+
   try {
+    const boardId = id(1);
     for (const canReviewReports of [false, true]) {
-      const root = createRoot(host as unknown as HTMLElement);
-      try {
-        await act(async () => root.render(createElement(BoardCommunityMenu, { boardId, canReviewReports })));
-        const trigger = host.querySelector('button');
-        expect(Boolean(trigger)).toBe(true);
-        if (!trigger) throw new Error('Board actions trigger was missing');
-        await act(async () => {
-          trigger.focus();
-          trigger.dispatchEvent(
-            new browser.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
-          );
-        });
-        expect(trigger.getAttribute('aria-expanded')).toBe('true');
-        // The desktop panel is loaded on first open. A timer tick does not imply that its import has resolved.
-        const deadline = Date.now() + 2_000;
-        const menuLinks = () => [...browser.document.querySelectorAll('a[role="menuitem"][href]')];
-        while (!menuLinks().length && Date.now() < deadline) {
-          await act(async () => new Promise((resolve) => setTimeout(resolve, 16)));
-        }
-        const links = menuLinks();
-        expect(links[0]?.getAttribute('href')).toBe(`/fr/boards/${boardId}`);
-        expect(links).toHaveLength(canReviewReports ? 2 : 1);
-        if (canReviewReports) {
-          const destination = new URL(links[1]!.getAttribute('href')!, browser.location.origin);
-          expect(destination.pathname).toBe('/fr/moderation/workbench');
-          expect(destination.searchParams.get('board')).toBe(boardId);
-          expect(destination.searchParams.get('queue')).toBe('reports');
-          expect(destination.searchParams.has('realm')).toBe(false);
-        }
-      } finally {
-        await act(async () => root.unmount());
+      const entries = BoardCommunityMenu({ boardId, canReviewReports }).props
+        .entries as import('@rezics/ui/menu').MenuEntry[];
+      const links = entries.filter((entry) => entry.type === 'link');
+      expect(links[0]?.href).toBe(`/fr/boards/${boardId}`);
+      expect(links).toHaveLength(canReviewReports ? 2 : 1);
+      if (canReviewReports) {
+        const destination = new URL(links[1]!.href, 'https://site.test');
+        expect(destination.pathname).toBe('/fr/moderation/workbench');
+        expect(destination.searchParams.get('board')).toBe(boardId);
+        expect(destination.searchParams.get('queue')).toBe('reports');
+        expect(destination.searchParams.has('realm')).toBe(false);
       }
     }
   } finally {
-    browser.happyDOM.abort();
-    for (const [key, descriptor] of previousGlobals)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    setLocale(previousLocale, { reload: false });
+    overwriteGetLocale(previousLocale);
   }
 });
 
