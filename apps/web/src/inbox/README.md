@@ -37,8 +37,12 @@ viewer-scoped native summary and a deliberate retry when that read fails. A vali
 absolute wait on the current viewer; expiry enables that retry and does not fetch. Count, page and acknowledgement
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
-Inbox links to `/settings#notifications` for supported preferences. The thread watch toggle remains on its existing
-thread page; board subscription management remains in the existing Settings Watches section.
+Inbox shows the native reason and links optional kinds to the exact switch in Settings Notifications. Returning
+re-admits the same Inbox filter and cursor and focuses the original row's preference link when still available.
+The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
+Watches. A notice with a current admitted discussion action can open its private discussion mute. The point read
+runs only when a control is expanded. Muting gates future optional delivery without acknowledging an existing
+notice or changing the account's unread summary calculation.
 
 **Decision:** Inbox publishes the same Library consumer port and adapter as Settings so the web-performance/web-library pair has one typed Collection/Shelf contract. Inbox pages do not mount Collection privacy or Shelf editors; `/settings` composition binds `adapters/library.ts` and `adapters/library-view.tsx`.
 
