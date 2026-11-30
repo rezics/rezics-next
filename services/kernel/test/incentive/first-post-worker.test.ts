@@ -196,8 +196,8 @@ test('the configured Kernel Worker dispatches a public opening and its exact tak
         actionId: xp.actionId,
         sourceEventId: original.eventId,
       });
-      expect(grant).not.toBeNull();
-      expect(xp.result).toEqual({ status: 'succeeded', ownerReceiptId: grant?.entryId });
+      if (!grant) throw new Error('Progression did not preserve the exact XP grant');
+      expect(xp.result).toEqual({ status: 'succeeded', ownerReceiptId: grant.entryId });
       expect(await readContributionTrack(pool, accountId)).toMatchObject({
         progress: { version: 1, totalXp: 100, level: 2 },
         activity: [{ kind: 'first_post', xpDelta: 100 }],
