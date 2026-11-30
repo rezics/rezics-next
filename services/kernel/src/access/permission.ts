@@ -372,12 +372,15 @@ async function readPermissionTime(
   if (configured && !Number.isFinite(configured.getTime())) throw new TypeError('Invalid command clock');
   const observedAt = Date.now();
   const input = { at: configured?.toISOString() ?? '' };
-  if (inverseAccount && !work) {
-    const row = await nativeSourceQuery(client, timeEmptyInverse, {
+  if (inverseAccount) {
+    const exact = {
       ...input,
       route: routeOf(inverseAccount),
       account_id: inverseAccount,
-    });
+    };
+    const row = await accessNativeWork(work, 'time-empty-inverse', exact, {}, () =>
+      nativeSourceQuery(client, timeEmptyInverse, exact),
+    );
     return row?.at
       ? { at: row.at, databaseAt: row.databaseAt, observedAt, emptyInverse: row.emptyInverse === true }
       : undefined;
@@ -896,12 +899,17 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       );
       // Every source query has its own bounded checkout before resource checkout.
       // None holds a connection while another partition is consulted.
-      const inverseAccount =
+      const compactSubjectDetail =
         compiledPermissionChecks.getStore() === 'subject-detail' &&
         action === 'subject:read' &&
-        !page &&
         !context.work &&
-        !time &&
+        !time;
+      const boundedRead = action === 'collection:read' || (action === 'subject:read' && context.work !== undefined);
+      const inverseAccount =
+        (compactSubjectDetail || boundedRead) &&
+        !page &&
+        !shared &&
+        !benefit &&
         !attempt &&
         actor.kind === 'account' &&
         actor.requestedBy === null &&

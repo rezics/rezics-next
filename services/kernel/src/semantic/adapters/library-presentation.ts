@@ -13,6 +13,7 @@ import type {
 } from '../../library/contract/semantic-observation.ts';
 import type { WorkDimensions } from '../../library/contract/work-dimensions.ts';
 import { accessCheckout, EMPTY_ACCESS_WORK, type AccessWorkAccounting } from '../../access/work.ts';
+import { accessRoot } from '../../access/derived-access.ts';
 import { nativeSourceQuery } from '../../database/native-source-query.ts';
 import { withBoundedReadOnlyTransaction } from '../../database/pool.ts';
 import referenceRead from '../read-subject-reference.sql';
@@ -69,7 +70,7 @@ export function createLibrarySubjectIdentityAdapter(
 
 /** One current Subject reference for a caller that already established the identity mapping. */
 export async function readExactLibrarySubjectReference(
-  { pool, access, actor, at, context }: LibrarySubjectIdentityContext & {
+  { pool, access: suppliedAccess, actor, at, context }: LibrarySubjectIdentityContext & {
     at: AuthoritativeTime;
     context: AccessContext & { work: AccessWorkAccounting };
   },
@@ -78,6 +79,7 @@ export async function readExactLibrarySubjectReference(
   const route = routeOf(id);
   if (route === null) return { state: 'absent' };
   const { work, deadline } = context;
+  const access = accessRoot(suppliedAccess);
   if (!access.prepare) work.unavailable('Semantic exact Subject Access preparation');
   const check = await accessCheck(
     access,

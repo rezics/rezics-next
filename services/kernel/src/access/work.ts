@@ -273,6 +273,7 @@ const rowBytes = (row: unknown, count: number) => 2 + count * (bytes(row) + 1);
 export function accessNativeDeclaration(
   operation:
     | 'time'
+    | 'time-empty-inverse'
     | 'assignment'
     | 'inverse'
     | 'membership'
@@ -386,6 +387,12 @@ export function accessNativeDeclaration(
     case 'time':
       rows = 1;
       projection = bytes({ at: timestamp, databaseAt: timestamp });
+      break;
+    case 'time-empty-inverse':
+      // One coverage point and one first-row seek in the member's inverse range.
+      points = examinedKeys = 2;
+      rows = 8;
+      projection = bytes({ at: timestamp, databaseAt: timestamp, emptyInverse: false });
       break;
     case 'assignment':
       examinedKeys = points = rows = 2; // unique assignment + its account
