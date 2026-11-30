@@ -5,6 +5,7 @@ import { createPool } from '../src/database/pool.ts';
 import { projectBatch, readBatch, type Envelope } from '../src/events/log.ts';
 import { relayConcurrencyForPool, startRelays, type Relay } from '../src/events/relays.ts';
 import scanPartitions from '../src/events/scan-partitions.sql';
+import { advanceScheduledCheckpoint, withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
 import { readWorkerConfig } from '../src/worker.ts';
 import { workerTestEnv } from './support/worker-env.ts';
 
@@ -21,6 +22,109 @@ const CREATED = 'com.rezics.subject.created.v1';
 let nextPartition = 1024 + Math.floor(Math.random() * 2048);
 const freshPartition = () => nextPartition++;
 const freshConsumer = () => `test_${crypto.randomUUID().replaceAll('-', '')}`;
+
+test('scheduled consumers share a commit only on one partition and skip locked or stale checkpoints', async () => {
+  const home = freshPartition();
+  const partitions = [home, home, home, home, freshPartition()];
+  const consumers = partitions.map(freshConsumer);
+  await admin.query(
+    'INSERT INTO core.consumer_checkpoint(partition_no,consumer) SELECT * FROM unnest($1::integer[], $2::text[])',
+    [partitions, consumers],
+  );
+  const blocker = await admin.connect();
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT 1 FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2 FOR UPDATE', [
+      consumers[2],
+      home,
+    ]);
+    const advance = (i: number, previous: bigint) =>
+      advanceScheduledCheckpoint(pool, {
+        partition: partitions[i]!,
+        consumer: consumers[i]!,
+        previous: { epoch: null, position: previous },
+        next: { epoch: 1, position: 1n },
+      });
+    expect(
+      await withScheduledRelay(pool, () => Promise.all(consumers.map((_, i) => advance(i, i === 3 ? 2n : 0n)!))),
+    ).toEqual([true, true, false, false, true]);
+    const committed = await admin.query<{ consumer: string; tx: string }>(
+      'SELECT consumer, xmin::text AS tx FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[]) AND position=1',
+      [consumers],
+    );
+    const transactions = new Map(committed.rows.map((row) => [row.consumer, row.tx]));
+    expect(transactions.size).toBe(3);
+    expect(transactions.get(consumers[0]!)).toBe(transactions.get(consumers[1]!));
+    expect(transactions.get(consumers[0]!)).not.toBe(transactions.get(consumers[4]!));
+    await blocker.query('ROLLBACK');
+    expect(await withScheduledRelay(pool, async () => advance(2, 0n))).toBe(true);
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [consumers]);
+  }
+});
+
+test('scheduled checkpoints wait behind the active home commit without taking another connection', async () => {
+  const home = freshPartition();
+  const other = freshPartition();
+  const consumers = [freshConsumer(), freshConsumer(), freshConsumer(), freshConsumer()];
+  const url = new URL(databaseUrl!);
+  const name = `relay_${crypto.randomUUID()}`;
+  url.searchParams.set('application_name', name);
+  const workers = createPool(url.href, { max: 4 });
+  const blocker = await admin.connect();
+  const submit = (partition: number, consumer: string) =>
+    withScheduledRelay(workers, () =>
+      advanceScheduledCheckpoint(workers, {
+        partition,
+        consumer,
+        previous: { epoch: null, position: 0n },
+        next: { epoch: 1, position: 1n },
+      })!,
+    );
+  const pending: Promise<boolean>[] = [];
+  try {
+    await blocker.query(
+      'INSERT INTO core.consumer_checkpoint(partition_no,consumer) SELECT * FROM unnest($1::int[], $2::text[])',
+      [[home, home, home, other], consumers],
+    );
+    await append(home, null);
+    await append(other, null);
+    await blocker.query('BEGIN');
+    // Hold exactly the native home every advancing checkpoint on this partition needs.
+    await blocker.query('SELECT FROM search.freshness_home WHERE partition_no=$1 FOR NO KEY UPDATE', [home]);
+    pending.push(submit(home, consumers[0]!));
+    const waiters = async () =>
+      (
+        await admin.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND application_name=$1 AND wait_event_type='Lock'",
+          [name],
+        )
+      ).rows[0]!.n;
+    const deadline = Date.now() + 3000;
+    while ((await waiters()) === 0 && Date.now() < deadline) await Bun.sleep(5);
+    expect(await waiters()).toBe(1);
+    pending.push(submit(home, consumers[1]!), submit(home, consumers[2]!), submit(home, consumers[1]!));
+    // This independent native write also gives the queued submissions time to dispatch.
+    expect(await submit(other, consumers[3]!)).toBe(true);
+    expect(await waiters()).toBe(1);
+    await blocker.query('COMMIT');
+    expect(await Promise.all(pending)).toEqual([true, true, true, false]);
+    const txs = await admin.query<{ tx: string }>(
+      'SELECT xmin::text AS tx FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[]) ORDER BY array_position($1::text[],consumer)',
+      [consumers.slice(0, 3)],
+    );
+    expect(txs.rows[0]!.tx).not.toBe(txs.rows[1]!.tx);
+    expect(txs.rows[1]!.tx).toBe(txs.rows[2]!.tx);
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+    await Promise.allSettled(pending);
+    await workers.end();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [consumers]);
+  }
+});
 
 /** Appends one envelope as the fence does, or only advances the head when `type` is null. */
 async function append(partition: number, type: string | null = CREATED): Promise<bigint> {

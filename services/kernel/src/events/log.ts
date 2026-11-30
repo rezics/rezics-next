@@ -6,6 +6,7 @@ import advanceCheckpoint from './advance-checkpoint.sql';
 import compareAdvanceCheckpoint from './compare-advance-checkpoint.sql';
 import ensureCheckpoint from './ensure-checkpoint.sql';
 import readLog from './read-log.sql';
+import { advanceScheduledCheckpoint } from './scheduled-checkpoints.ts';
 
 export { EVENT_TYPES } from './catalogue.ts';
 
@@ -352,19 +353,29 @@ export async function projectBatch(
     await options.apply(envelopes);
     const last = envelopes.at(-1)!;
     options.observe?.({ stage: 'checkpoint' });
-    const advanced = await withConnection(pool, async (client) =>
-      compareAdvanceCheckpoint.run(client, {
-        partition_no: options.partition,
-        consumer: options.consumer,
-        expected_epoch: checkpoint.epoch ?? 0,
-        expected_epoch_is_null: checkpoint.epoch === null,
-        expected_position: checkpoint.position,
-        next_epoch: last.epoch,
-        next_position: last.position,
-      }),
-    );
-    options.observe?.({ stage: advanced.length === 0 ? 'checkpoint_busy' : 'checkpoint_advanced' });
-    if (advanced.length === 0) return { status: 'busy' };
+    const scheduled = advanceScheduledCheckpoint(pool, {
+      partition: options.partition,
+      consumer: options.consumer,
+      previous: checkpoint,
+      next: last,
+    });
+    const advanced = scheduled
+      ? await scheduled
+      : (
+          await withConnection(pool, async (client) =>
+            compareAdvanceCheckpoint.run(client, {
+              partition_no: options.partition,
+              consumer: options.consumer,
+              expected_epoch: checkpoint.epoch ?? 0,
+              expected_epoch_is_null: checkpoint.epoch === null,
+              expected_position: checkpoint.position,
+              next_epoch: last.epoch,
+              next_position: last.position,
+            }),
+          )
+        ).length > 0;
+    options.observe?.({ stage: advanced ? 'checkpoint_advanced' : 'checkpoint_busy' });
+    if (!advanced) return { status: 'busy' };
   }
   if (reason) return stop(reason, envelopes.length, position);
   return { status: 'read', envelopes: envelopes.length, position };

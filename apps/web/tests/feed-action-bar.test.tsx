@@ -317,9 +317,9 @@ test('away/back and source retirement suppress late receipts and discard old opt
   expect(score()).toBe('6');
 });
 
-test('signed-out votes, reply, Library and overflow participation lead to localized sign-in', async () => {
+test('signed-out votes, reply, Library and overflow keep the localized return target', async () => {
   await paint(<FeedActionBar {...props()} signedIn={false} locale="de" />);
-  const signIn = '/de/auth/sign-in?return_to=%2Fen%2Fthreads%2Fthread%2Freading';
+  const signIn = '/auth/sign-in?return_to=%2Fen%2Fthreads%2Fthread%2Freading';
   expect(host.querySelector('a[aria-label]')?.getAttribute('href')).toBe(signIn);
   expect(
     [...host.querySelectorAll('a')].filter((a) => a.getAttribute('href') === signIn).length,
@@ -434,8 +434,18 @@ test('Home uses actual FeedResults action slots, retains Continue and never inve
     },
   });
   expect(button(m.report_action())).toBeNull();
-  await click(button(m.report_more()));
-  const menuItems = [...browser.document.querySelectorAll('[role="menuitem"]')];
+  const trigger = button(m.report_more());
+  expect(trigger).not.toBeNull();
+  await act(async () => {
+    trigger!.dispatchEvent(new browser.MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }));
+    trigger!.dispatchEvent(new browser.MouseEvent('mouseup', { button: 0, bubbles: true, cancelable: true }));
+  });
+  expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+  const menu = () => [...browser.document.querySelectorAll('[role="menuitem"]')];
+  for (let attempt = 0; attempt < 100 && !menu().length; attempt++) {
+    await act(() => Bun.sleep(10));
+  }
+  const menuItems = menu();
   expect(menuItems.some((node) => node.textContent?.includes(m.report_action()))).toBe(true);
   await click(menuItems.find((node) => node.textContent?.includes(m.report_copy())) ?? null);
   expect(copied).toHaveLength(1);

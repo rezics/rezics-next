@@ -1,6 +1,30 @@
 {
   "reports": [
     {
+      "path": "docs/research/community-platform-comparison-codex.md",
+      "topic": "community-platform-comparison",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/seo-sharing-posters-codex.md",
+      "topic": "seo-sharing-posters",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/ui-sdk-adoption-codex.md",
+      "topic": "ui-sdk-adoption",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/web-repository-candidates-codex.md",
+      "topic": "web-repository-candidates",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/profile-relative-address-resolution-astra.md",
       "topic": "profile-relative-address-resolution",
       "researcher": "gpt-6.2-astra",

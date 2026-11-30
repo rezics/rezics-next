@@ -60,12 +60,13 @@ export function storybookLaunchPlan(
 ): LaunchPlan {
   if (args[0] === '--app') {
     const forwarded = args.slice(1);
-    const buildOnly = forwarded[0] === '--build-bundled';
+    const buildFlagIndex = forwarded.indexOf('--build-bundled');
+    const buildOnly = buildFlagIndex !== -1;
     const release = releaseWebOutput(env);
     const catalogue = !release && Boolean(env[catalogueWebOutputEnv]);
     if (buildOnly && !catalogue && !release) throw new Error('Bundled Web build requires a private output directory');
-    if (buildOnly) forwarded.shift();
     const hosts = storybookHosts(forwarded);
+    if (buildOnly) forwarded.splice(buildFlagIndex, 1);
     for (const host of hosts) {
       if (!isLoopbackHost(host)) {
         throw new Error(`Local Web may bind only to a loopback address; received "${host}".`);

@@ -51,7 +51,8 @@ import {
   type BoardRowOccurrence,
 } from './board-navigation';
 import { ConversationKind } from './conversation-presentation';
-import { NativeDocumentImage } from './document-media-image';
+import { PostImageGallery } from './post-image-gallery';
+import { boardPostPhotos } from './board-feed-data';
 
 const consumedContinuationStates = new WeakSet<object>();
 let lastObservedHistoryIndex: number | null = null;
@@ -105,9 +106,11 @@ function ThreadCard({
     boardReturn,
   );
   const [revealed, setRevealed] = useState(false);
+  const photos = useMemo(() => boardPostPhotos(thread, openingCard), [thread, openingCard]);
   const safePreview = boardThreadPreview(thread);
   const revealedPreview = boardThreadPreview(thread, true);
-  const hasSpoilers = safePreview !== revealedPreview;
+  const textSpoiler = safePreview !== revealedPreview;
+  const hasSpoilers = textSpoiler || photos.all.length !== photos.visible.length;
   const preview = revealed ? revealedPreview : safePreview;
   const title = available ? (thread.title ?? preview ?? m.threads_untitled()) : m.thread_post_deleted();
   const openingUnavailable = available && thread.firstPost.availability !== 'available';
@@ -140,12 +143,6 @@ function ThreadCard({
       : undefined
     : authors?.[thread.authorId];
   const openingAuthor = openingCard?.authors.openingPost;
-  const image =
-    available && thread.firstPost.availability === 'available' && openingCard?.media.state === 'available'
-      ? openingCard.media.images.find(
-          (image) => thread.firstPost.availability === 'available' && thread.firstPost.mediaIds.includes(image.id),
-        )
-      : undefined;
 
   return (
     <li
@@ -196,9 +193,11 @@ function ThreadCard({
           openingAuthor.id !== thread.authorId ? (
             <Byline author={openingAuthor} createdAt={thread.firstPost.createdAt} now={now} size="sm" />
           ) : null}
-          {image && (!hasSpoilers || revealed) ? (
-            <NativeDocumentImage image={image} alt="" locale={locale} inspectable={false} />
-          ) : null}
+          <PostImageGallery
+            images={revealed ? photos.all : textSpoiler ? [] : photos.visible}
+            locale={locale}
+            href={href}
+          />
           {openingCard?.media.state === 'unavailable' ? (
             <p className="text-sm text-muted-foreground">{m.content_edition_image_unavailable()}</p>
           ) : null}
@@ -216,6 +215,8 @@ function ThreadCard({
             {...(replyCount === undefined ? {} : { replyCount })}
             {...(openingCard ? { reaction: boardOpeningReaction(openingCard, signedIn, origin) } : {})}
             {...(reply ? { reply } : {})}
+            replyUnavailable={!!openingCard && !reply}
+            publicShareHref={canonicalHref}
             overflow={<CopyDiscussionLink href={canonicalHref} />}
           >
             {counts?.state === 'unavailable' ? (
@@ -241,7 +242,6 @@ function ThreadCard({
                     );
                   })
               : null}
-            {signedIn ? null : <CopyDiscussionLink href={canonicalHref} />}
             {pinControl}
             {lastActivityAt ? (
               <time

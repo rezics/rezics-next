@@ -1,0 +1,699 @@
+{
+  "reference_directory": ".reference/community-platforms",
+  "projects": [
+    {
+      "project": "Apache Answer",
+      "checkout": "answer",
+      "repository": "https://github.com/apache/answer",
+      "revision": "9e6ca4a01d2462491323dbe04cd14ec34303e503",
+      "licence": "Apache-2.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "internal/service/question_common/question.go"
+      ],
+      "observation": "A question distinguishes its accepted answer, last answer and close reason. Closing stores the reason and emits activity.",
+      "implication": "Treat a resolved Q&A thread as an optional Board purpose. A Subject rating question has different authority."
+    },
+    {
+      "project": "Archive of Our Own",
+      "checkout": "ao3",
+      "repository": "https://github.com/otwcode/otwarchive",
+      "revision": "452391b648f2fb06b55c36133812449747634504",
+      "licence": "GPL-2.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "app/controllers/chapters_controller.rb",
+        "features/bookmarks/bookmark_privacy.feature"
+      ],
+      "observation": "Chapters have distinct manage, preview and post paths. Bookmark scenarios distinguish a private bookmark from the visibility of the work.",
+      "implication": "Test author-only drafts, a selected public release and a private reader bookmark as three independent states."
+    },
+    {
+      "project": "Bangumi Server",
+      "checkout": "bangumi",
+      "repository": "https://github.com/bangumi/server",
+      "revision": "522cc1dedb6ff4f683b17856c3ba970e820ab6b4",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "LICENSE.txt"
+      ],
+      "source_files": [
+        "ctrl/update_subject_collection.go"
+      ],
+      "observation": "The subject collection update handles personal comment, rating and state and conditionally creates timeline activity.",
+      "implication": "A Library edit should produce exactly the allowed activity. Private progress and a public rating remain independently attributable."
+    },
+    {
+      "project": "BookStack",
+      "checkout": "bookstack",
+      "repository": "https://github.com/BookStackApp/BookStack",
+      "revision": "99701156ac01b411855398df797c64111eb99732",
+      "licence": "MIT",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "app/Permissions/EntityPermissionEvaluator.php"
+      ],
+      "observation": "An entity permission evaluator considers the hierarchy, user roles, ownership and fallback rules.",
+      "implication": "Test how private parents, child documents and publication interact. A readable Subject cannot grant access to a private notebook."
+    },
+    {
+      "project": "BookWyrm",
+      "checkout": "bookwyrm",
+      "repository": "https://github.com/bookwyrm-social/bookwyrm",
+      "revision": "8e3cb8ac7c8830013ef5ea3767eef4e785a9004e",
+      "licence": "Anti-Capitalist Software License 1.4",
+      "licence_files": [
+        "LICENSE.md"
+      ],
+      "source_files": [
+        "bookwyrm/models/import_job.py"
+      ],
+      "observation": "An import job carries review/privacy options, individual failures, retry state and an explicit no-book-match reason.",
+      "implication": "For personal list imports show unresolved items, accepted rows and safe continuation without republishing private reviews."
+    },
+    {
+      "project": "Calibre-Web",
+      "checkout": "calibre-web",
+      "repository": "https://github.com/janeczku/calibre-web",
+      "revision": "6e840acbda8d62fdd159bf3855c01872d629a914",
+      "licence": "GPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "cps/kobo_sync_status.py"
+      ],
+      "observation": "Kobo sync status holds per-user book records, archives and shelf state.",
+      "implication": "If device sync becomes a product, separate device acknowledgement from shelf membership, reading position and actual progress."
+    },
+    {
+      "project": "Directus",
+      "checkout": "directus",
+      "repository": "https://github.com/directus/directus",
+      "revision": "db8d476e87e74056c69d681671d875c2bc11e1a3",
+      "licence": "MSCL-1.0-GPL",
+      "licence_files": [
+        "license"
+      ],
+      "source_files": [
+        "api/src/permissions/lib/fetch-policies.ts"
+      ],
+      "observation": "Current policy lookup combines user and role policies and filters eligible access rows in the current context.",
+      "implication": "A staff permissions explanation needs a named actor, action and resource. Let Access supply the result."
+    },
+    {
+      "project": "Discourse",
+      "checkout": "discourse",
+      "repository": "https://github.com/discourse/discourse",
+      "revision": "69e8ebf6a98843327e16bb16633440ba235ac31c",
+      "licence": "GPL-2.0",
+      "licence_files": [
+        "LICENSE.txt"
+      ],
+      "source_files": [
+        "app/controllers/reviewable_claimed_topics_controller.rb",
+        "app/models/topic_user.rb",
+        "lib/new_post_manager.rb"
+      ],
+      "observation": "A reviewable topic can be claimed and released. A competing claim returns a conflict. The reader's last-read post and first-post approval rules live in separate flows.",
+      "implication": "Separate case ownership, read position and admission. Each solves a different REZICS problem."
+    },
+    {
+      "project": "Discuz! Q",
+      "checkout": "discuzq",
+      "repository": "https://gitee.com/Discuz/Discuz-Q",
+      "revision": "35fb7bbe6552200817d07b97f717af94df632abf",
+      "licence": "Apache-2.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "app/Api/Controller/Report/BatchUpdateReportsController.php"
+      ],
+      "observation": "The admin bulk report update caps the selection at 100, validates and saves each row inside a loop, and can return an error after prior saves.",
+      "implication": "If bulk moderation is adopted, give a result per selected item and permit retry of the remainder."
+    },
+    {
+      "project": "Discuz! X",
+      "checkout": "discuzx",
+      "repository": "https://github.com/DiscuzTeam/DiscuzX",
+      "revision": "efae342e6a5bcfcc91d2ddb046804535fc73e2e8",
+      "licence": "Discuz! X custom terms",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "upload/source/app/forum/child/modcp/report.php",
+        "upload/source/app/admin/child/recyclebin/list.php"
+      ],
+      "observation": "Board moderators handle reports by forum scope. The site recycle bin offers distinct restore and permanent deletion actions.",
+      "implication": "Surface local reports and an exact recovery route. Preserve REZICS erasure and restoration rules for each resource."
+    },
+    {
+      "project": "Django admin",
+      "checkout": "django",
+      "repository": "https://github.com/django/django",
+      "revision": "c67d872765e05ebd009fadf7de8d834b01bae9e4",
+      "licence": "BSD-3-Clause",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "django/contrib/admin/models.py"
+      ],
+      "observation": "Log entries retain an action type, object representation and structured change message for history presentation.",
+      "implication": "Make staff actions traceable to an exact target and reason. Summarize sensitive operands through the owning module."
+    },
+    {
+      "project": "Flarum",
+      "checkout": "flarum",
+      "repository": "https://github.com/flarum/framework",
+      "revision": "e3bb4f6fb6e59fcc903398aa3fbef493f9fa0e6e",
+      "licence": "MIT",
+      "licence_files": [
+        "LICENSE.md"
+      ],
+      "source_files": [
+        "extensions/tags/src/Access/DiscussionPolicy.php",
+        "extensions/lock/src/Access/DiscussionPolicy.php"
+      ],
+      "observation": "Restricted tag permissions apply to discussions. The lock extension can prevent replies to a locked discussion.",
+      "implication": "Support readable, closed conversations if needed. REZICS tags and Subject links should never confer Board authority."
+    },
+    {
+      "project": "Forem",
+      "checkout": "forem",
+      "repository": "https://github.com/forem/forem",
+      "revision": "662f0911c9f8f1dbdbe9586060ca433c5c8f12de",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "LICENSE.md"
+      ],
+      "source_files": [
+        "app/services/tag_moderators/add.rb"
+      ],
+      "observation": "Adding a tag moderator attaches a user to a particular tag and updates community-facing moderator communication.",
+      "implication": "A specialist assignment may identify whom to ask. REZICS still needs a grant on the actual decision target."
+    },
+    {
+      "project": "Ghost",
+      "checkout": "ghost",
+      "repository": "https://github.com/TryGhost/Ghost",
+      "revision": "439932687856694de61d7270b69a0958ee7207cf",
+      "licence": "MIT",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "apps/admin/src/editor/post-revisions.ts"
+      ],
+      "observation": "The editor parses revision IDs, titles, content and timestamps and handles two timestamp representations.",
+      "implication": "Make the selected saved revision identifiable in Studio and test that selecting another draft never changes the reader's publication."
+    },
+    {
+      "project": "Grafana",
+      "checkout": "grafana",
+      "repository": "https://github.com/grafana/grafana",
+      "revision": "3650c5136e676ae447d044b3ddab7e15683f4ef5",
+      "licence": "AGPL-3.0, see LICENSING.md for exceptions",
+      "licence_files": [
+        "LICENSE",
+        "LICENSING.md"
+      ],
+      "source_files": [
+        "pkg/services/ngalert/accesscontrol/silences.go"
+      ],
+      "observation": "The silence service differentiates reading, creating and updating an alert silence and filters results by the caller's access.",
+      "implication": "Operational visibility and the ability to change monitoring need independent permissions. Route interventions to operators."
+    },
+    {
+      "project": "Halo",
+      "checkout": "halo",
+      "repository": "https://github.com/halo-dev/halo",
+      "revision": "f2bacb1ca0993660e7088b0c08a4cb35a06dc791",
+      "licence": "GPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "application/src/main/java/run/halo/app/core/endpoint/console/CommentEndpoint.java"
+      ],
+      "observation": "Console endpoints distinguish listing comments and creating a comment or reply on behalf of the console user, including approval state.",
+      "implication": "Record who authored an intervention and who moderated it. A staff reply should retain its author."
+    },
+    {
+      "project": "HumHub",
+      "checkout": "humhub",
+      "repository": "https://github.com/humhub/humhub",
+      "revision": "98876d09b3eb05a60886682845665969bfd1787c",
+      "licence": "AGPL-3.0-only or commercial",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "protected/humhub/modules/space/controllers/MembershipController.php"
+      ],
+      "observation": "Space membership requests, invitations and acceptance have distinct entry points. Invitation requires a scoped permission.",
+      "implication": "A protected Realm application or invitation would need its own pending, withdrawal, revocation and acceptance contract."
+    },
+    {
+      "project": "Keycloak",
+      "checkout": "keycloak",
+      "repository": "https://github.com/keycloak/keycloak",
+      "revision": "d0284ffeb094f3b1e8b2c5a528d2d1c6314a33b1",
+      "licence": "Apache-2.0",
+      "licence_files": [
+        "LICENSE.txt"
+      ],
+      "source_files": [
+        "services/src/main/java/org/keycloak/services/resources/admin/AdminEventBuilder.java"
+      ],
+      "observation": "The admin event builder records realm, actor context, resource path and outcome and removes secrets from representations.",
+      "implication": "Use a minimal staff audit reference that resolves a currently authorized detail. Omit raw credentials and private mutations from a shared index."
+    },
+    {
+      "project": "KOReader",
+      "checkout": "koreader",
+      "repository": "https://github.com/koreader/koreader",
+      "revision": "07d7b22098ef1693f090a881abf27ca5a25fa50a",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "COPYING"
+      ],
+      "source_files": [
+        "frontend/apps/reader/modules/readerbookmark.lua"
+      ],
+      "observation": "The bookmark reader can find, select, navigate to and remove saved positions or highlights.",
+      "implication": "Separate a personal selection of several remembered passages from the single explicit hosted-book checkpoint."
+    },
+    {
+      "project": "Lemmy",
+      "checkout": "lemmy",
+      "repository": "https://github.com/LemmyNet/lemmy",
+      "revision": "b424bccb2be72c8fba68f211a1bfcdfd84e6b222",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "crates/api/api/src/reports/report_combined/list.rs",
+        "crates/api/api/src/reports/post_report/resolve.rs"
+      ],
+      "observation": "A list filters reports by community and resolution. Resolving a post report checks local community moderation and records the resolver and conclusion.",
+      "implication": "Filter the queue on the original target and let the responsible owner decide. Federation is a separate product choice."
+    },
+    {
+      "project": "Mastodon",
+      "checkout": "mastodon",
+      "repository": "https://github.com/mastodon/mastodon",
+      "revision": "9bd703117f9945f9a3ac657ba045e2549898bfcc",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "app/services/approve_appeal_service.rb",
+        "app/services/appeal_service.rb"
+      ],
+      "observation": "An appeal refers to a specific strike. Approval branches according to the original action and notifies the affected account.",
+      "implication": "Follow a successful appeal through the action it can reverse and through later visibility checks."
+    },
+    {
+      "project": "Matomo",
+      "checkout": "matomo",
+      "repository": "https://github.com/matomo-org/matomo",
+      "revision": "9babb0c7868eabea82d34447e6e157fa92a4e2fb",
+      "licence": "GPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "plugins/PrivacyManager/Model/DataSubjects.php"
+      ],
+      "observation": "The data-subject module scopes visit records to sites and supports finding, exporting and deleting matching data.",
+      "implication": "A proposed Space metrics view must respect erasure and avoid letting the administrator drill through to private reading histories."
+    },
+    {
+      "project": "Meilisearch",
+      "checkout": "meilisearch",
+      "repository": "https://github.com/meilisearch/meilisearch",
+      "revision": "9a44a8e825f20a028f80d1c7f76ff2a146e743e7",
+      "licence": "MIT / BSL-1.1 / OpenLDAP by component",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "crates/meilisearch/src/routes/tasks.rs"
+      ],
+      "observation": "Task routes expose task identifiers, index filters, task status and distinct cancellation/deletion operations.",
+      "implication": "Let an operator inspect an exact indexing failure and its effect on a public result. Keep repair actions at the owning service."
+    },
+    {
+      "project": "Metabase",
+      "checkout": "metabase",
+      "repository": "https://github.com/metabase/metabase",
+      "revision": "c8f3542aacd57feb16e42bba8f97b19e51d6d0df",
+      "licence": "AGPL for inspected source, separate commercial tree",
+      "licence_files": [
+        "LICENSE.txt"
+      ],
+      "source_files": [
+        "src/metabase/permissions/collection_permissions.clj"
+      ],
+      "observation": "Collection permission code computes permission for each requested collection and a visible-collections filter.",
+      "implication": "A permission to view an aggregate dashboard should give access only to its admitted metrics and drill-downs."
+    },
+    {
+      "project": "Misago",
+      "checkout": "misago",
+      "repository": "https://github.com/rafalp/Misago",
+      "revision": "4a37d19d3d9f74064c75cdda6856350b2daea5df",
+      "licence": "GPL-2.0",
+      "licence_files": [
+        "LICENSE.rst"
+      ],
+      "source_files": [
+        "misago/threads/merge.py",
+        "misago/threads/tests/test_merge_threads.py"
+      ],
+      "observation": "Thread merge requires a choice when polls conflict. Tests cover what happens to votes and notifications.",
+      "implication": "Start with a related or duplicate link. Price the fate of permalinks, votes, watchers, citations and reports before destructive moves."
+    },
+    {
+      "project": "Modrinth",
+      "checkout": "modrinth",
+      "repository": "https://github.com/modrinth/code",
+      "revision": "0444aa6d1f98d017b8bd608c06796f973093c805",
+      "licence": "AGPL-3.0 for the two inspected packages",
+      "licence_files": [
+        "apps/frontend/LICENSE",
+        "apps/labrinth/LICENSE.txt"
+      ],
+      "source_files": [
+        "apps/labrinth/src/routes/v3/version_file.rs",
+        "apps/frontend/src/components/ui/moderation/ModerationQueueToolbar.vue"
+      ],
+      "observation": "Version file routes filter by hash, compatibility and visibility. The frontend queue toolbar supports searching review work.",
+      "implication": "Keep distribution review, exact version selection and client recovery separate. A withdrawn artifact must disappear for the next ordinary caller."
+    },
+    {
+      "project": "MyBB",
+      "checkout": "mybb",
+      "repository": "https://github.com/mybb/mybb",
+      "revision": "7d57a9d8fbaa5e8368f384206dcdb60ff812118d",
+      "licence": "LGPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "modcp.php"
+      ],
+      "observation": "The moderator control panel groups report handling, moderation logs and shared moderator notes behind moderator permissions.",
+      "implication": "Add a scoped route from an operational decision to its history. Free-form shared notes would need their own readers and retention."
+    },
+    {
+      "project": "NeoDB",
+      "checkout": "neodb",
+      "repository": "https://github.com/neodb-social/neodb",
+      "revision": "c3c62bff53a8f7f5b9746ce212de24a5e54808d3",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "neodb/journal/models/mark.py"
+      ],
+      "observation": "A personal mark combines shelf placement, rating, comment, visibility and optional item-specific progress.",
+      "implication": "Test one reader changing visibility and progress against both the private shelf and the public Subject."
+    },
+    {
+      "project": "NodeBB",
+      "checkout": "nodebb",
+      "repository": "https://github.com/NodeBB/NodeBB",
+      "revision": "02180152d8928b779f06065ac19fa948666120d9",
+      "licence": "GPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "src/flags.js",
+        "src/privileges/categories.js"
+      ],
+      "observation": "Flags carry assignee and history. Category privileges include a check for moving topics between the source and destination.",
+      "implication": "Consider claim and handoff on an exact case. A future move needs permission at both boards."
+    },
+    {
+      "project": "Open Library",
+      "checkout": "openlibrary",
+      "repository": "https://github.com/internetarchive/openlibrary",
+      "revision": "9dd59f034a5e55015149319dc25c52ca0587655d",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "openlibrary/fastapi/merge_authors.py"
+      ],
+      "observation": "Author merge takes a selected master and duplicate authors through a librarian dependency and a redirect-aware merge engine.",
+      "implication": "Triage suspected duplicate authors or works to a privileged identity decision with an inspectable survivor."
+    },
+    {
+      "project": "OpenRefine",
+      "checkout": "openrefine",
+      "repository": "https://github.com/OpenRefine/OpenRefine",
+      "revision": "1b6566a9169ea2fb380f6ce4f1aef592fae4b3ca",
+      "licence": "BSD-3-Clause",
+      "licence_files": [
+        "LICENSE.txt"
+      ],
+      "source_files": [
+        "modules/core/src/main/java/com/google/refine/history/HistoryEntry.java",
+        "main/src/com/google/refine/commands/recon/ReconJudgeOneCellCommand.java"
+      ],
+      "observation": "A reconciliation judgment applies to a selected value and candidate. Project history stores a change that can be applied and reverted.",
+      "implication": "Distinguish provider suggestions, human judgments and published facts. Re-evaluate dependent decisions before undoing an adoption."
+    },
+    {
+      "project": "PeerTube",
+      "checkout": "peertube",
+      "repository": "https://github.com/Chocobozzz/PeerTube",
+      "revision": "5a30488ddd469d5d72491c5569385f53bd6bb3bc",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "client/src/app/shared/shared-moderation/abuse.service.ts"
+      ],
+      "observation": "The moderation client distinguishes abuse state and recipient filters and can list messages associated with an individual report.",
+      "implication": "For media complaints, give the reviewer an allowed object and version reference. Case correspondence needs its own disclosure decision."
+    },
+    {
+      "project": "phpBB",
+      "checkout": "phpbb",
+      "repository": "https://github.com/phpbb/phpbb",
+      "revision": "0a2263d82c19dcb3b16ba42082cc772328e0835f",
+      "licence": "GPL-2.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "phpBB/includes/mcp/mcp_queue.php"
+      ],
+      "observation": "The moderator queue distinguishes approving or disapproving a post, including posts edited after approval, with notification handling.",
+      "implication": "Specify whether editing a held or approved revision invalidates a review. Bind a decision to the reviewed revision."
+    },
+    {
+      "project": "React-admin",
+      "checkout": "react-admin",
+      "repository": "https://github.com/marmelab/react-admin",
+      "revision": "5b27baf2a1d93be72801329d11cfe89ceb34a041",
+      "licence": "MIT",
+      "licence_files": [
+        "LICENSE.md"
+      ],
+      "source_files": [
+        "packages/ra-core/src/auth/useCanAccess.ts"
+      ],
+      "observation": "The access hook is scoped to an action, resource and optional record. It distinguishes pending, error and permission results.",
+      "implication": "Use the interaction as a reference. Pages should consume REZICS's existing action advice and bounded pages."
+    },
+    {
+      "project": "RuoYi-Vue",
+      "checkout": "ruoyi",
+      "repository": "https://github.com/yangzongzhuan/RuoYi-Vue",
+      "revision": "ce2072b810ee642516b7795dfd52bab28c89beb2",
+      "licence": "MIT",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "ruoyi-framework/src/main/java/com/ruoyi/framework/aspectj/DataScopeAspect.java",
+        "ruoyi-admin/src/main/java/com/ruoyi/web/controller/monitor/SysOperlogController.java"
+      ],
+      "observation": "Data filters distinguish all, custom and department scopes. Operation-log listing, export and removal have distinct permission checks.",
+      "implication": "Distinguish reading an activity summary, opening a case and exporting data. REZICS resources can have overlapping grants."
+    },
+    {
+      "project": "Saleor",
+      "checkout": "saleor",
+      "repository": "https://github.com/saleor/saleor",
+      "revision": "e1ccf4d580025b06c2ff01441a1e798dc4635f24",
+      "licence": "BSD-3-Clause",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "saleor/graphql/order/mutations/order_grant_refund_create.py"
+      ],
+      "observation": "Creating a granted refund validates amounts, order lines and reason, then returns a specific granted refund object.",
+      "implication": "In gated Commerce, distinguish support's interpretation, provider confirmation, entitlement changes and accounting effects."
+    },
+    {
+      "project": "Simple Machines Forum",
+      "checkout": "smf",
+      "repository": "https://github.com/SimpleMachines/SMF",
+      "revision": "e3735194ee0d52ea8e44590855255ee38fb683a5",
+      "licence": "BSD-3-Clause",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "Sources/Actions/Moderation/Home.php"
+      ],
+      "observation": "The moderation home shows different blocks for group requests, reported posts and reported members according to permission.",
+      "implication": "Offer a compact staff task index with independently authorized entries. Fetch each sensitive queue only on entry."
+    },
+    {
+      "project": "Symphony",
+      "checkout": "symphony",
+      "repository": "https://github.com/88250/symphony",
+      "revision": "c3e204806f98410d7f8484825de4ef9f85c13f9f",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "src/main/java/org/b3log/symphony/service/ReportMgmtService.java"
+      ],
+      "observation": "A report distinguishes untouched, handled and ignored states. Handling can notify the reporter.",
+      "implication": "Keep REZICS's reporter-facing disposition and test both dismissal and action after refresh."
+    },
+    {
+      "project": "Vanilla Forums core (historical mirror)",
+      "checkout": "vanilla",
+      "repository": "https://github.com/prosembler/vanilla",
+      "revision": "d207ac11009c6661a88c9ca505ce8786ad039b7f",
+      "licence": "GPL-2.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "applications/dashboard/models/class.logmodel.php",
+        "applications/vanilla/models/class.categorymodel.php"
+      ],
+      "observation": "The operation history distinguishes a prepublication hold, moderation, spam and deletion. Category reading also records a per-user mark-read time.",
+      "implication": "Show when a contribution is waiting versus already removed. Keep user read state independent of moderation status.",
+      "provenance": "Historical tag 2021.009 at the same commit in the prosembler/vanilla and darkalchemy/vanilla-forums mirrors. The original vanilla/vanilla URL was unavailable during the study."
+    },
+    {
+      "project": "Vanilla official add-ons",
+      "checkout": "vanilla-addons",
+      "repository": "https://github.com/vanilla/addons",
+      "revision": "9f743c10c605336c23199a2b0fa40257d115d62b",
+      "licence": "GPL-2.0 for Forum Merge",
+      "licence_files": [
+        "plugins/ForumMerge/LICENSE.md"
+      ],
+      "source_files": [
+        "plugins/ForumMerge/class.forummerge.plugin.php"
+      ],
+      "observation": "Forum Merge exposes an import administration action guarded by a management permission and accepts a legacy slug and category-merge choice.",
+      "implication": "Treat migration as a separate import product with explicit identity mapping, operator scope and resumability."
+    },
+    {
+      "project": "Wagtail",
+      "checkout": "wagtail",
+      "repository": "https://github.com/wagtail/wagtail",
+      "revision": "9599540ea5648de7d5ecf09eb4b9794fb084b4b6",
+      "licence": "BSD-3-Clause",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "wagtail/admin/views/reports/workflows.py"
+      ],
+      "observation": "Workflow reports filter by task, status and reviewability and restrict displayed objects to those the staff user can edit.",
+      "implication": "An editor worklist can point to reviewable work across supported content types while each owner checks publication."
+    },
+    {
+      "project": "Wikibase",
+      "checkout": "wikibase",
+      "repository": "https://github.com/wikimedia/Wikibase",
+      "revision": "b2625bcf0a472b9f2b7ed81da6cb404f08070fa8",
+      "licence": "GPL-2.0 with path exceptions",
+      "licence_files": [
+        "COPYING"
+      ],
+      "source_files": [
+        "repo/includes/Api/MergeItems.php",
+        "repo/includes/Api/SetReference.php"
+      ],
+      "observation": "Entity merging reports redirect and conflict information. Creating or changing a reference operates on a selected statement.",
+      "implication": "Route editorial correction to a precise statement and source, and reserve entity merge for authorized reviewers."
+    },
+    {
+      "project": "WordPress",
+      "checkout": "wordpress",
+      "repository": "https://github.com/WordPress/wordpress-develop",
+      "revision": "1f84b51ab56ddd3bcab0be9be94ee477708642d6",
+      "licence": "GPL-2.0-or-later",
+      "licence_files": [
+        "src/license.txt"
+      ],
+      "source_files": [
+        "src/wp-admin/erase-personal-data.php"
+      ],
+      "observation": "The personal-data erasure screen separates confirmed requests, request state and the staff action.",
+      "implication": "Give staff an exact privacy request with outstanding work and evidence. Preserve the existing REZICS erasure lifecycle."
+    },
+    {
+      "project": "Zammad",
+      "checkout": "zammad",
+      "repository": "https://github.com/zammad/zammad",
+      "revision": "9b42f818d905f668fd15a20f58055a4dbf9c6e13",
+      "licence": "AGPL-3.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "app/models/ticket/escalation.rb",
+        "app/models/ticket/overviews.rb"
+      ],
+      "observation": "Ticket overviews evaluate the current user's access and overview conditions. Escalation timing is recalculated following a commit.",
+      "implication": "Start staff triage with action owner and oldest outstanding work. Service deadlines need a staffing commitment."
+    },
+    {
+      "project": "Zulip",
+      "checkout": "zulip",
+      "repository": "https://github.com/zulip/zulip",
+      "revision": "5b8df403541cc74ff7c0861d8f735a53bef6ab21",
+      "licence": "Apache-2.0",
+      "licence_files": [
+        "LICENSE"
+      ],
+      "source_files": [
+        "zerver/actions/user_topics.py",
+        "zerver/views/message_flags.py"
+      ],
+      "observation": "Personal topic visibility settings and marking messages read are separate, including topic and channel operations.",
+      "implication": "Test a private return-to-discussion marker independently of a watch, a follow and an Inbox acknowledgement."
+    }
+  ]
+}

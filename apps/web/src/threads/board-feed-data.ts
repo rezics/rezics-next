@@ -1,3 +1,5 @@
+import { attachedDocumentPhotoAlts, checkDocument } from '@rezics/document';
+import { projectPostPhotos } from './post-photo-source';
 import type { BoardPageAuthor, loadBoardPageWithAuthors } from '../identity/page-loaders';
 import {
   BOARD_PINNED_SECTION_LIMIT,
@@ -70,6 +72,27 @@ export function boardThreadPreview(thread: BoardFeedThread, revealSpoilers = fal
     }
   }
   return words.length ? words.join(' ').slice(0, 280) : null;
+}
+
+export function boardPostPhotos(thread: BoardFeedThread, card?: BoardOpeningCard) {
+  const post = thread.firstPost;
+  if (
+    thread.availability !== 'available' ||
+    post.availability !== 'available' ||
+    card?.media.state !== 'available' ||
+    !card.media.images.length ||
+    !checkDocument(post.body)
+  )
+    return { visible: [], all: [] };
+  const { images } = card.media;
+  const collect = (reveal: boolean) =>
+    projectPostPhotos(
+      thread.id,
+      post.mediaIds,
+      attachedDocumentPhotoAlts(post.body.doc, post.mediaIds, reveal),
+      images,
+    );
+  return { visible: collect(false), all: collect(true) };
 }
 
 /** An omitted aggregate makes no zero claim. Do not substitute opening-post counts for thread counts. */
