@@ -126,6 +126,7 @@ export function LiteraryAssertionView({
 }
 
 export function LiteraryNativeWindow({
+  comparison,
   window,
   definitions,
   locale,
@@ -139,6 +140,7 @@ export function LiteraryNativeWindow({
   previousHref,
   continued = false,
 }: {
+  comparison?: ReactNode;
   window: LiteraryWindow;
   definitions: LiteraryDefinitions;
   locale: string;
@@ -167,6 +169,7 @@ export function LiteraryNativeWindow({
       <h3 lang={title.lang} className="font-medium [overflow-wrap:anywhere]">
         {title.text || m.subject_relations({}, o)}
       </h3>
+      {comparison}
       {(state !== 'ready' || continued || native.next) && (
         <div className="min-w-0 space-y-1 border-l border-border pl-3">
           {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}

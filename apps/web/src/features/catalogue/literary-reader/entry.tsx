@@ -32,8 +32,9 @@ import { LiteraryFacts } from './facts';
 import { LiteraryStreams } from './streams';
 import { LiteraryOverviewDestinations } from './overview';
 import { literaryFields, literaryView, literaryVisibleFamily } from './presentation';
+import { EditionChoice } from './edition-choice';
 
-/** No read is started here. Metadata, assertions and windows all belong to the ordinary native page. */
+/** The opening reading uses the ordinary native page's metadata, assertions and windows. */
 export function LiteraryReaderEntry({
   work,
   related = {},
@@ -469,9 +470,31 @@ export function LiteraryReaderEntry({
                         previous: nextHistory,
                       })
                     : undefined;
+                  const comparison =
+                    current &&
+                    grain === 'work' &&
+                    view === 'editions' &&
+                    native.property === 'schema:exampleOfWork' &&
+                    native.direction === 'inverse' &&
+                    state === 'ready' &&
+                    digest ? (
+                      <EditionChoice
+                        work={work.id}
+                        rows={projected.rows.filter((row) => literaryGrain(row.type, definitions) === 'edition')}
+                        locale={locale}
+                        context={context}
+                        realm={realm}
+                        viewer={viewer}
+                        digest={digest}
+                        reader={reader}
+                        returnToFor={rowReturnTo}
+                        node={native.node}
+                      />
+                    ) : undefined;
                   return (
                     <LiteraryNativeWindow
                       key={`${native.node}:${native.property}:${native.direction}`}
+                      comparison={comparison}
                       window={projected}
                       definitions={definitions}
                       locale={locale}
