@@ -37,6 +37,11 @@ The ordinary Subject composition supplies covers, names, facts and admitted cont
 the actual work, series or Edition identity and directed bibliography windows. Semantic bibliography does not
 become Content's authored chapter table of contents. Missing creator or publication context is not hydrated here.
 
+An explicit ISBN lookup checks the pasted number and sends its normalized ISBN-13 to the anonymous
+Semantic Edition resolver. A complete single match opens the exact canonical Edition. Distinct matches
+remain selectable. A reader can send a deliberately chosen Edition to the existing private copy draft
+with only its Subject ID. The draft owns editing, cancellation and submission.
+
 ## Personal Library handoff
 
 Each released choice offers its exact native type-filtered shelf through `shelfHref`. A current released literary
@@ -60,9 +65,9 @@ union of private rows.
 
 ## Capability and integration boundaries
 
-The entry performs three finite definition metadata reads in parallel and zero catalogue or shelf page reads.
-Following a destination uses its installed Search or Library application and transport. There are no per-result
-Subject reads, background catalogue requests, retained private payloads or alternate production adapters here.
+The initial entry performs three finite definition metadata reads in parallel. An ISBN submission adds one
+bounded native lookup. Following a destination uses its installed Search or Library application and transport.
+The entry keeps no private payloads and makes no background catalogue requests.
 Source readiness, native search/facet execution and private Library capabilities remain their owners' decisions.
 
 Route-tree and Paraglide message generation belong to integration; source declarations are provided without generated
