@@ -23,8 +23,8 @@ acceptance or an explicit scope change from the maintainer, not merely because a
 
 ## Release progress
 
-Report outstanding backend and frontend outcomes with their owners and smallest decisive checks. Distinguish a
-missing API from a defect in its consumer. Report the pinned candidate and its [release time
+When asked for release status, report outstanding backend and frontend outcomes with their owners and smallest
+decisive checks. Distinguish a missing API from a defect in its consumer. Report the pinned candidate and its [release time
 remaining](release.md#candidate-and-time-budget) separately from source progress on `dev`.
 
 ## Direct source integration
