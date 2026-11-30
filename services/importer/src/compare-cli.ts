@@ -364,7 +364,6 @@ function renderEditionCandidates(review: Awaited<ReturnType<typeof compareEditio
       `  ${terminalString(candidate.recordKey)}  ${terminalString(candidate.title)}`,
       `    ISBN-10: ${listed(candidate.isbn10)}`,
       `    ISBN-13: ${listed(candidate.isbn13)}`,
-      `    Proposed catalogue ISBN: ${listed(candidate.mappedIsbns)}`,
       `    Author identifiers: ${listed(candidate.authors)}`,
       `    Publication year: ${candidate.publicationYear ?? 'unavailable'}`,
       `    Provider publication date: ${candidate.publicationDate === null ? 'unavailable' : terminalString(candidate.publicationDate)}`,

@@ -374,12 +374,11 @@ export async function compareEditionCandidates(input: {
       .query(
         `SELECT record_key AS recordKey, record_revision AS recordRevision, digest,
                 converter_revision AS converterRevision,
-                CASE WHEN length(CAST(comparison_json AS BLOB)) <= ? THEN comparison_json END AS comparisonJson,
-                CASE WHEN length(CAST(operations_json AS BLOB)) <= ? THEN operations_json END AS operationsJson
+                CASE WHEN length(CAST(comparison_json AS BLOB)) <= ? THEN comparison_json END AS comparisonJson
          FROM preview_records WHERE preview_id=? AND source=? AND record_key IN (?,?) AND skipped=0
          LIMIT 2`,
       )
-      .all(MAX_DUMP_RECORD_BYTES, MAX_DUMP_RECORD_BYTES, previewId, source, record, other) as Parameters<
+      .all(MAX_DUMP_RECORD_BYTES, previewId, source, record, other) as Parameters<
       typeof editionCandidateEvidence
     >[0][];
     const candidates = [record, other].map((key) => {

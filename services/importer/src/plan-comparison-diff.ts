@@ -1,3 +1,4 @@
+import { openLibraryPublicationYear } from '@rezics/conversion/open-library';
 import { MAX_DUMP_RECORD_BYTES } from './dumps-bytes.ts';
 import { MAX_COMPARISON_PARTS_PER_RECORD, type ComparisonRecordRow } from './plan-comparison-store.ts';
 
@@ -293,7 +294,6 @@ type CapturedEdition = Readonly<{
   digest: string;
   converterRevision: string;
   comparisonJson: string | null;
-  operationsJson: string | null;
 }>;
 
 function editionText(value: unknown): string | null {
@@ -311,35 +311,6 @@ function editionTexts(value: unknown, read: (item: unknown) => string | null): s
 function editionKey(pattern: RegExp, value: unknown): string | null {
   const key = asRecord(value)?.key;
   return typeof key === 'string' && key.length <= 255 && pattern.exec(key)?.[0] === key ? key : null;
-}
-
-function capturedEditionValues(row: CapturedEdition) {
-  const parsed = row.operationsJson ? parseJsonField(row.operationsJson, 'Edition proposals') : null;
-  const operations = parsed?.ok ? asArray(parsed.value) : null;
-  const values = new Map<string, unknown[]>();
-  for (const operation of operations ?? []) {
-    const proposal = asRecord(operation);
-    if (
-      proposal?.operation !== 'propose' ||
-      proposal.recordRevision !== row.recordRevision ||
-      proposal.digest !== row.digest ||
-      proposal.converterRevision !== row.converterRevision
-    )
-      continue;
-    const property = propertyId(proposal.property);
-    const value = asRecord(proposal.value);
-    if ((property !== 'schema:datePublished' && property !== 'schema:isbn') || value?.type !== 'value') continue;
-    const previous = values.get(property);
-    if (previous) previous.push(value.content);
-    else values.set(property, [value.content]);
-  }
-  const time = asRecord(values.get('schema:datePublished')?.[0])?.time;
-  return {
-    publicationYear: typeof time === 'string' ? /^\+(\d{4})-/u.exec(time)?.[1] ?? null : null,
-    mappedIsbns: editionTexts(values.get('schema:isbn'), (value) =>
-      typeof value === 'string' && /^97[89][0-9]{10}$/u.test(value) ? value : null,
-    ),
-  };
 }
 
 export function editionCandidateEvidence(row: CapturedEdition) {
@@ -374,7 +345,7 @@ export function editionCandidateEvidence(row: CapturedEdition) {
     isbn13: editionTexts(record.isbn_13, editionText),
     authors: editionTexts(record.authors, (item) => editionKey(/^\/authors\/OL[1-9][0-9]*A$/u, item)),
     publicationDate,
-    ...capturedEditionValues(row),
+    publicationYear: publicationDate === null ? null : openLibraryPublicationYear(publicationDate),
     edition: {
       type: 'bf:Instance' as const,
       works: editionTexts(record.works, (item) => editionKey(/^\/works\/OL[1-9][0-9]*W$/u, item)),
