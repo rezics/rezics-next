@@ -507,6 +507,7 @@ export type BangumiJourneyOptions = {
   skipPersona?: boolean;
   skipSeed?: boolean;
   seedReport?: CrossMediaSeedReport;
+  onFrontendsReady?(web: string): void | Promise<void>;
   onMountedStart?(target: JourneyTarget): void | Promise<void>;
   onMountedVisit?(visit: JourneyMountedVisit): void | Promise<void>;
 };
@@ -683,6 +684,7 @@ export async function runBangumiJourney(options: BangumiJourneyOptions = {}) {
   const frontends = await startSeededWalkFrontends(root, { issuer, web });
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
+    await options.onFrontendsReady?.(web);
     browser = await chromium.launch({ headless: true, env: { ...process.env, TMPDIR: '/tmp/rw' } });
     const visits: {
       viewport: string;

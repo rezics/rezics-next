@@ -22,6 +22,7 @@ import {
   type WalkPostgresFailure,
 } from '@rezics/definitions/bulk';
 import { walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.ts';
+import { readWalkCharacterCover, type WalkCharacterCover } from '../../../scripts/walk-character-media.ts';
 import { walkStackLogPath, walkSubjectReadReason } from '../../../scripts/walk-stack.ts';
 import { createAccountTokenProvider, IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from './credentials.ts';
 import { parseWalkSelection, reviewedWalkProbe, type WalkSelection } from './imports-walk-selection.ts';
@@ -1650,10 +1651,11 @@ async function walkPersonCredits(api: string, report: CrossMediaSeedReport, publ
   };
 }
 
-async function walkAdoptedCharacters(api: string, report: CrossMediaSeedReport) {
+async function walkAdoptedCharacters(api: string, report: CrossMediaSeedReport, animeCharacterIds: readonly string[]) {
   const currents = report.characterCurrents ?? [];
   assert.ok(currents.length, 'seed omitted independent adopted Character reads');
   let rightsCreditedMedia = 0;
+  let animeCover: WalkCharacterCover | undefined;
   for (const current of currents) {
     const read = await currentSubject(api, current.currentSubjectId);
     assert.equal(read.subject.type, 'wd:Q95074');
@@ -1703,9 +1705,13 @@ async function walkAdoptedCharacters(api: string, report: CrossMediaSeedReport) 
         `${current.identity.externalId} current media omitted ${expected.format}-${expected.width}`,
       );
     rightsCreditedMedia += 1;
+    if (!animeCover && animeCharacterIds.includes(current.currentSubjectId)) {
+      const smallest = current.image.variants.toSorted((first, second) => first.width - second.width)[0];
+      if (smallest) animeCover = { characterId: current.currentSubjectId, mediaId: current.image.mediaId, ...smallest };
+    }
   }
-  assert.ok(rightsCreditedMedia > 0, 'no adopted Character image is currently served with rights credit');
-  return { characters: currents.length, rightsCreditedMedia };
+  assert.ok(animeCover, 'no current Character on anime 233 has a rights-credited cover variant');
+  return { characters: currents.length, rightsCreditedMedia, animeCover };
 }
 
 async function walkFranchise(api: string, publication: ShowcasePublicationResult) {
@@ -2052,6 +2058,7 @@ export async function runImportsPublicJourney(args: readonly string[] = []): Pro
     }
   };
 
+  let animeCharacterCover: WalkCharacterCover | undefined;
   const readCatalogue = async ({ report: seeded, publication: published }: PublishedWalkSeed) => {
     await recordStage('catalogue-readback');
     const api = stackOrigins().kernel;
@@ -2081,7 +2088,8 @@ export async function runImportsPublicJourney(args: readonly string[] = []): Pro
             }),
           ),
         );
-        const characterCurrent = await walkAdoptedCharacters(api, seeded);
+        const { animeCover, ...characterCurrent } = await walkAdoptedCharacters(api, seeded, characters);
+        animeCharacterCover = animeCover;
         return {
           id: anime.row.subjectId,
           episodes: episodes.length,
@@ -2145,10 +2153,16 @@ export async function runImportsPublicJourney(args: readonly string[] = []): Pro
       .map((row, index) => ({ row, index }))
       .filter(({ row }) => row.result !== 'unselected' && isMountedRow(row.id));
     const browserStarted = Date.now();
+    let mediaFailure: { cause: string; elapsedMs: number } | undefined;
     const recordMountedRows = async (cause?: string) => {
       for (const { row, index } of nativeRows) {
         if (rows[index]!.evidence.browser === 'passing') continue;
         const updated = mountedWalkRow(row, browserVisits, Date.now() - browserStarted, cause);
+        if (row.id === 'I05' && mediaFailure) {
+          updated.result = 'failing';
+          updated.cause = mediaFailure.cause;
+          updated.elapsedMs = (row.elapsedMs ?? 0) + mediaFailure.elapsedMs;
+        }
         await writeWalkRow(updated);
         rows[index] = updated;
       }
@@ -2158,6 +2172,21 @@ export async function runImportsPublicJourney(args: readonly string[] = []): Pro
       await runBangumiJourney({
         skipPersona: true,
         seedReport: seeded,
+        async onFrontendsReady(web) {
+          const anime = nativeRows.find(({ row }) => row.id === 'I05')?.row;
+          if (!anime || !animeCharacterCover) return;
+          await markActiveWalkRow('I05', Date.now());
+          try {
+            anime.evidence.servedMedia = await readWalkCharacterCover(web, animeCharacterCover);
+          } catch (error) {
+            const { characterId, mediaId, format, width } = animeCharacterCover;
+            const cause = walkFailureCause(error);
+            mediaFailure = { cause, elapsedMs: Date.now() - browserStarted };
+            anime.evidence.servedMedia = { characterId, mediaId, variant: `${format}-${width}`, cause };
+            console.error(`I05 Character cover failed; ${cause}`);
+          }
+          await recordMountedRows();
+        },
         async onMountedStart(work) {
           const id = work.role === 'anime' ? 'I05' : (work.series ?? work.sourceKey) === '499' ? 'I11' : 'I12';
           await markActiveWalkRow(id, Date.now());
