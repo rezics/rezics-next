@@ -118,6 +118,32 @@ function stamp(value: unknown): value is string {
     Number.isFinite(Date.parse(value))
   );
 }
+
+type ArchivedProgressTimes = { startedAt: string; completedAt: string | null; lastChangedAt: string };
+
+function archivedTimeMicros(value: string): bigint | null {
+  if (!stamp(value) || !date(value.slice(0, 10))) return null;
+  const offset = /[+-](\d{2})(?::\d{2})?$/.exec(value)?.[1];
+  if (offset !== undefined && Number(offset) > 15) return null;
+  const fraction = /\.(\d+)/.exec(value)?.[1] ?? '';
+  return BigInt(Date.parse(value)) * 1000n + BigInt(fraction.padEnd(6, '0').slice(3));
+}
+
+export function archivedProgressTimes(source: ArchivedProgressSession, now: number): ArchivedProgressTimes | null {
+  const started = archivedTimeMicros(source.started_at);
+  const completed = source.completed_at === null ? null : archivedTimeMicros(source.completed_at);
+  const changed = archivedTimeMicros(source.last_changed_at);
+  if (
+    started === null ||
+    changed === null ||
+    changed < started ||
+    changed > BigInt(now) * 1000n ||
+    (source.state === 'completed') !== (source.completed_at !== null) ||
+    (source.completed_at !== null && (completed === null || completed < started || completed > changed))
+  )
+    return null;
+  return { startedAt: source.started_at, completedAt: source.completed_at, lastChangedAt: source.last_changed_at };
+}
 function decimal(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 19 && /^(0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?$/.test(value);
 }

@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -6,14 +6,14 @@ import { m } from '../../paraglide/messages.js';
 import { readSubjectLabelPage } from '../labels-actions';
 import type { LibraryLabelSummary } from '../subject-labels.ts';
 import { shelfHref } from '../shelf-params';
-import type { ConsolidationResult, ReviewPage, SelectedAssignment } from './client';
+import type { ConsolidationResult, SelectedAssignment } from './client';
 import type { ConsolidationVisit, VisitOutcome } from './visit';
+import { ConsolidationImpactPreview, EvidenceValue } from './impact-preview';
 
 type Catalogue = Awaited<ReturnType<typeof readSubjectLabelPage>>;
 export type ConsolidationPicked = { selected: SelectedAssignment; title: string };
 type LabelContext = { id: string; name: string; revision?: number };
 type TargetRequest = { query: string; cursor?: string };
-type ReviewItem = ReviewPage['items'][number];
 type ResultItem = ConsolidationResult['items'][number];
 
 export type ConsolidationPanelProps = {
@@ -41,6 +41,7 @@ export type ConsolidationPanelProps = {
   onRestartPrefix(): void;
   onTargetSelect(label: LibraryLabelSummary): void;
   onStart(): void;
+  onRefreshReview(): void;
   onNextReview(): void;
   onConfirm(): void;
   onApply(): void;
@@ -78,6 +79,7 @@ export function ConsolidationPanel({
   onRestartPrefix,
   onTargetSelect,
   onStart,
+  onRefreshReview,
   onNextReview,
   onConfirm,
   onApply,
@@ -93,6 +95,7 @@ export function ConsolidationPanel({
   const evidence = visit?.review.evidence ?? [];
   const reviewItems = evidence.flatMap((page) => page.items);
   const ready = !!visit?.review.confirmation();
+  const reviewNeedsRefresh = visit?.reviewNeedsRefresh ?? false;
   const stage = !visit ? 'target' : confirmation ? 'result' : 'review';
   const reviewedSource = evidence[0]?.sourceLabel;
   const reviewedTarget = evidence[0]?.targetLabel;
@@ -274,7 +277,7 @@ export function ConsolidationPanel({
                     </summary>
                     <SelectedAssignments picked={picked} compact />
                   </details>
-                  <ReviewAssignments
+                  <ConsolidationImpactPreview
                     items={reviewItems}
                     titleFor={titleFor}
                     sourceName={sourceName}
@@ -308,7 +311,7 @@ export function ConsolidationPanel({
               {outcome === 'unknown' ? <p role="alert">{m.library_consolidation_unknown()}</p> : null}
               {outcome === 'rejected' ? (
                 <p role="alert">
-                  {m.library_consolidation_rejected()}{' '}
+                  {reviewNeedsRefresh ? m.library_consolidation_changed() : m.library_consolidation_rejected()}{' '}
                   {visit.rejection?.code ? <code>{visit.rejection.code}</code> : null}
                 </p>
               ) : null}
@@ -319,7 +322,7 @@ export function ConsolidationPanel({
 
         <footer className="shrink-0 border-t px-4 py-3 sm:px-6">
           <div className="flex flex-wrap justify-end gap-2">
-            {visit?.hasRetainedCommand ? (
+            {visit?.hasRetainedCommand && !reviewNeedsRefresh ? (
               <Button disabled={busy} onClick={onReplay}>
                 {m.library_consolidation_replay()}
               </Button>
@@ -329,7 +332,11 @@ export function ConsolidationPanel({
                 {m.library_consolidation_review()}
               </Button>
             ) : !confirmation ? (
-              visit.hasRetainedCommand ? null : visit.review.complete ? (
+              reviewNeedsRefresh ? (
+                <Button disabled={busy} onClick={onRefreshReview}>
+                  {m.library_consolidation_review()}
+                </Button>
+              ) : visit.hasRetainedCommand ? null : visit.review.complete ? (
                 <Button disabled={!ready || busy || visit.hasRetainedCommand} onClick={onConfirm}>
                   {m.library_consolidation_confirm()}
                 </Button>
@@ -401,56 +408,6 @@ function SelectedAssignments({
             <code className="mt-1 block break-all text-xs text-muted-foreground">
               {item.selected.subjectId} · {item.selected.assignmentId} · {item.selected.revision}
             </code>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function ReviewAssignments({
-  items,
-  titleFor,
-  sourceName,
-  targetName,
-  stateLabel,
-}: {
-  items: readonly ReviewItem[];
-  titleFor(subjectId: string): string;
-  sourceName: string;
-  targetName: string;
-  stateLabel(state: string): string;
-}) {
-  return (
-    <section aria-labelledby="consolidation-reviewed-items-heading" className="space-y-3">
-      <h4 id="consolidation-reviewed-items-heading" className="font-medium">
-        {m.library_consolidation_review()}
-      </h4>
-      <ol className="space-y-3">
-        {items.map((item) => (
-          <li key={item.selected.assignmentId} className="min-w-0 rounded-md border p-3 sm:p-4">
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-              <span className="h-auto break-words font-medium">{titleFor(item.selected.subjectId)}</span>
-              <span className="text-sm">{stateLabel(item.outcome)}</span>
-            </div>
-            <details className="mt-2 text-sm">
-              <summary className="min-h-10 cursor-pointer py-2">{m.library_selection_heading()}</summary>
-              <dl className="grid min-w-0 gap-x-4 gap-y-2 rounded bg-muted/50 p-3 sm:grid-cols-2">
-                <EvidenceValue label={sourceName}>
-                  {item.source
-                    ? `${item.source.id} · ${item.source.revision} · effective=${item.source.effective}`
-                    : '—'}
-                </EvidenceValue>
-                <EvidenceValue label={targetName}>
-                  {item.target
-                    ? `${item.target.id} · ${item.target.revision} · effective=${item.target.effective}`
-                    : '—'}
-                </EvidenceValue>
-                <EvidenceValue label={item.selected.subjectId}>
-                  {item.selected.assignmentId} · {item.selected.revision}
-                </EvidenceValue>
-              </dl>
-            </details>
           </li>
         ))}
       </ol>
@@ -611,16 +568,5 @@ function ResultAssignment({
         ) : null}
       </div>
     </li>
-  );
-}
-
-function EvidenceValue({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="h-auto break-words text-xs text-muted-foreground">{label}</dt>
-      <dd className="break-all">
-        <code>{children}</code>
-      </dd>
-    </div>
   );
 }

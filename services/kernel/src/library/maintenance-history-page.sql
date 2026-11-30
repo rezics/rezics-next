@@ -7,7 +7,9 @@ WITH input AS NOT MATERIALIZED (
     AND session_id = (SELECT session_id FROM input)
     AND state <> 'retired' AND account_id = :account_id::uuid
 ), page AS MATERIALIZED (
-  SELECT change.change_no, change.recorded_at
+  -- Import commands retain their audit time without advancing the recovered session's timeline.
+  SELECT change.change_no,
+         CASE WHEN change.intent->>'archiveRecovery' IS DISTINCT FROM 'true' THEN change.recorded_at END AS recorded_at
   FROM library.progress_change AS change
   WHERE change.route = (SELECT route FROM input)
     AND change.session_id = (SELECT session_id FROM input)
