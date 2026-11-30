@@ -2395,13 +2395,15 @@ nativeTest(
           ]);
           if (current.status !== 200 || current.error || !current.data)
             throw new Error(`Generated post-withdrawal control discovery returned ${current.status}`);
-          const discoveryPage = current.data as { items: { catalogueId: string }[] };
+          const discoveryPage = current.data as { items: { catalogueId: string }[]; nextCursor: string | null };
           expect(discoveryPage.items.some((item) => item.catalogueId === control!.catalogueId)).toBe(false);
+          expect(discoveryPage.nextCursor).toBeNull();
           expect(owner.item.publicationId).toBeTruthy();
           expect(owner.item.publicationId).not.toBe(currentReleaseRevisionId);
           expect(owner.item.headRevisionId).toBe(before.item.headRevisionId);
           const retained = pointRevision ?? control!.chapter;
           expect(draft).toMatchObject({ revisionId: retained.revisionId, sha256: retained.sha256 });
+          expect(serializeDocument(draft.body)).toBe(serializeDocument(retained.body));
           expect(direct.status).toBe(404);
           const historical = await assertPublishedBody(
             control!.anonymous,
