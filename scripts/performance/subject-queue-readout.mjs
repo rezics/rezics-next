@@ -148,7 +148,7 @@ export function summarizeSubjectQueue(capture) {
     consumer,
     incarnation,
     books: bookResults,
-    ...(schedule && { observedGrants: schedule.turns }),
+    ...(schedule && { observedGrants: schedule.turns, observedReadyWaits: schedule.readyWaits }),
     readiness: {
       zeroMs,
       oneMs,

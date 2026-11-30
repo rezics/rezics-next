@@ -96,6 +96,10 @@ test('reads captured ordinary scheduler observations without crediting Book comp
     { partition: 7, through: '14', claimedAtMs: 40, releasedAtMs: 65, outcome: 'read' },
     { partition: 8, through: '8', claimedAtMs: 60, releasedAtMs: 85, outcome: 'failed' },
   ]);
+  assert.deepEqual(queue.observedReadyWaits, [
+    { partition: 7, through: '14', observedReadyAtMs: 20, claimedAtMs: 40, observedReadyToClaimMs: 20 },
+    { partition: 8, through: '8', observedReadyAtMs: 20, claimedAtMs: 60, observedReadyToClaimMs: 40 },
+  ]);
   assert.equal(queue.books[0].settlement, null);
   assert.equal(queue.books[0].checkpoint, null);
   assert.equal(queue.books[0].durableToCheckpointMs, null);

@@ -19,12 +19,15 @@ export function subjectScheduleReadout({ intervalMs, consumer, observations }) {
   const [start, end] = intervalMs;
   const readiness = [];
   const turns = [];
+  const readyWaits = [];
   const claims = new Map();
+  let readyHeads = new Map();
   let ready = null;
   let previous;
 
   function censor() {
     ready = null;
+    readyHeads.clear();
     claims.clear();
   }
 
@@ -69,12 +72,30 @@ export function subjectScheduleReadout({ intervalMs, consumer, observations }) {
         )
       )
         throw new Error('Invalid ready homes in Subject scheduler scan');
-      ready = [...new Set(edge.homes.map(({ partition }) => partition))].sort((a, b) => a - b);
+      const next = new Map();
+      for (const { partition, through } of edge.homes) {
+        if (next.has(partition) && next.get(partition).through !== through)
+          throw new Error('Conflicting head positions in Subject scheduler scan');
+        const prior = readyHeads.get(partition);
+        next.set(partition, prior?.through === through ? prior : { through, observedReadyAtMs: edge.atMs });
+      }
+      readyHeads = next;
+      ready = [...next.keys()].sort((a, b) => a - b);
     } else if (edge.kind === 'claim') {
       const { partition, through } = edge;
       if (!isPartition(partition) || !isThrough(through) || claims.has(partition))
         throw new Error('Invalid or overlapping Subject scheduler claim');
       claims.set(partition, { partition, through, claimedAtMs: edge.atMs });
+      const head = readyHeads.get(partition);
+      if (head?.through === through && head.observedReadyAtMs >= start && edge.atMs <= end)
+        readyWaits.push({
+          partition,
+          through,
+          observedReadyAtMs: head.observedReadyAtMs,
+          claimedAtMs: edge.atMs,
+          observedReadyToClaimMs: edge.atMs - head.observedReadyAtMs,
+        });
+      readyHeads.delete(partition);
       if (ready?.includes(partition)) ready = ready.filter((home) => home !== partition);
     } else if (edge.kind === 'release') {
       const { partition, outcome } = edge;
@@ -86,10 +107,11 @@ export function subjectScheduleReadout({ intervalMs, consumer, observations }) {
     } else if (edge.kind === 'reset') {
       // The ready set is discarded; already claimed turns can release while pause/stop drains.
       ready = null;
+      readyHeads.clear();
     } else {
       throw new Error('Unknown Subject scheduler observation');
     }
   }
 
-  return { readiness, turns };
+  return { readiness, turns, readyWaits };
 }
