@@ -4,6 +4,7 @@ import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { GrantDeniedError } from '../access/contract/index.ts';
+import { AuthenticationError } from '../access/contract/authentication.ts';
 import { customMethod } from '../http/custom-method.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
@@ -12,11 +13,20 @@ import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol'
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { moderationRoutes } from './moderation-routes.ts';
 import { createAppeal, resolveAppeal, listAppeals, type AppealDependencies } from './appeals.ts';
+import { readOwnAppealStatus } from './own-appeal-status.ts';
 import { ContentPageQuerySchema, strictContentSchema } from './schemas.ts';
 
 const params = t.Object({ id: t.String() }, { additionalProperties: false });
 const statement = t.String({ minLength: 1, maxLength: 2000 });
 const receipt = t.Object({ id: t.String() }, { additionalProperties: false });
+const ownAppealStatus = t.Object(
+  {
+    id: t.String(),
+    decisionId: t.String(),
+    status: t.Union([t.Literal('pending'), t.Literal('upheld'), t.Literal('reversed')]),
+  },
+  { additionalProperties: false },
+);
 function privateHeaders() {
   return memoizedValue(privateHeaders, () => ({ [SESSION_HEADER]: t.String(), 'cache-control': t.String() }));
 }
@@ -254,7 +264,7 @@ async function operation<T>(work: () => Promise<T>, denied: 'not_found' | 'forbi
 }
 
 export function appealRoutes(app: ReturnType<typeof moderationRoutes>, deps: AppealDependencies) {
-  const writes = app
+  const pointRoutes = app
     .post(
       customMethod('/v1/moderation-decisions/:id', 'appeal'),
       {
@@ -310,6 +320,32 @@ export function appealRoutes(app: ReturnType<typeof moderationRoutes>, deps: App
             }),
           'forbidden',
         ),
+    )
+    .get(
+      '/v1/moderation-appeals/:id',
+      {
+        params,
+        response: { 200: withHeaders(strictContentSchema(ownAppealStatus), privateHeaders()), ...readFailures() },
+        detail: {
+          operationId: 'moderation_appeal.get',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          description: 'Read the current status of an exact appeal receipt as the submitting account.',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      ({ params: { id }, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        return operation(() =>
+          admission.run('normal', job, async () => {
+            const result = await readOwnAppealStatus(deps, id, request, { actor, deadline: job.deadline });
+            if (!result) throw new ProblemError('not_found');
+            session.record(result.anchor);
+            return result.value;
+          }),
+        );
+      },
     );
   const listOptions = {
     params,
@@ -319,7 +355,7 @@ export function appealRoutes(app: ReturnType<typeof moderationRoutes>, deps: App
       ...readFailures(),
     },
   };
-  const board = writes.get(
+  const board = pointRoutes.get(
     '/v1/boards/:id/appeals',
     {
       ...listOptions,
