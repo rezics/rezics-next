@@ -44,7 +44,9 @@ export async function waitForSecurityReply<T>(
     return await Promise.race([
       abandoned,
       Promise.resolve()
-        .then(() => (controller.signal.aborted ? { kind: 'unknown' as const } : dispatch(controller.signal)))
+        .then<T | UnconfirmedSecurityReply>(() =>
+          controller.signal.aborted ? { kind: 'unknown' } : dispatch(controller.signal),
+        )
         .then(receive, () => ({ kind: 'unknown' as const })),
     ]);
   } finally {
