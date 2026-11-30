@@ -12,7 +12,18 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
-import { Archive, ArrowLeft, ExternalLink, Gamepad2, LibraryBig, Play, Plus, Puzzle, Upload } from 'lucide-react';
+import {
+  Archive,
+  ArrowLeft,
+  ExternalLink,
+  Gamepad2,
+  LibraryBig,
+  Play,
+  Plus,
+  Puzzle,
+  Upload,
+  Wrench,
+} from 'lucide-react';
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import logo from '../../assets/rezics.png';
@@ -30,7 +41,7 @@ import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
 import { GameIcon, InstalledGames, instanceMetadata } from './installed-games';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
-import { Packages } from './packages';
+import { OpenSourceGames, Packages } from './packages';
 import { Saves, useAutomaticBackup } from './saves';
 import { StopGame } from './stop-game';
 import './styles.css';
@@ -41,6 +52,7 @@ type GameNavigation = { panel: string; focusId?: string };
 type View =
   | { type: 'library' }
   | { type: 'installed' }
+  | { type: 'open-source' }
   | { type: 'extensions' }
   | { type: 'archive' }
   | { type: 'game'; instance: Instance; navigation?: GameNavigation }
@@ -228,6 +240,13 @@ function Launcher() {
               >
                 Installed
               </Button>
+              <Button
+                variant={view.type === 'open-source' ? 'secondary' : 'ghost'}
+                aria-pressed={view.type === 'open-source'}
+                onClick={() => setView({ type: 'open-source' })}
+              >
+                Open-source games
+              </Button>
             </div>
           </header>
         )}
@@ -250,6 +269,8 @@ function Launcher() {
             </Button>
             <Failure error={libraryAction.error} />
           </div>
+        ) : view.type === 'open-source' ? (
+          <OpenSourceGames api={api} instances={instances.data ?? []} onInstall={created} />
         ) : view.type === 'archive' ? (
           <ArchivedInstances api={api} back={openInstalled} openInstance={created} />
         ) : view.type === 'create' ? (
@@ -323,7 +344,7 @@ function Launcher() {
 }
 
 function isLibraryView(view: View['type']) {
-  return view === 'library' || view === 'installed';
+  return view === 'library' || view === 'installed' || view === 'open-source';
 }
 
 function Game({
@@ -349,6 +370,8 @@ function Game({
 }) {
   const api = window.launcher;
   const action = useAction();
+  const repair = useAction();
+  const [repaired, setRepaired] = useState(false);
   const subjectAction = useAction();
   const automaticBackup = useAutomaticBackup(api, instance.id);
   const [{ revision: launchRevision, finishedAt: launchFinishedAt }, setLaunchAttempt] = useState({
@@ -458,12 +481,30 @@ function Game({
           </div>
         </div>
         <div className="actions">
+          {instance.openSource && (
+            <Button
+              id="open-source-repair"
+              variant="outline"
+              disabled={action.pending || repair.pending || activeSession !== null || backingUp}
+              onClick={() => {
+                setRepaired(false);
+                void repair.run(async () => {
+                  await api.repairOpenSourceGame(instance.id);
+                  await resolveLaunchIssue('open-source-game');
+                  setRepaired(true);
+                  refresh();
+                });
+              }}
+            >
+              <Wrench aria-hidden="true" data-icon="inline-start" /> Repair game
+            </Button>
+          )}
           {instance.kind !== 'minecraft' && (
             <ConfirmAction
               label="Archive instance"
               title={`Archive ${instance.name}?`}
               description="This removes the instance from Installed and keeps its REZICS link and backup history. The game and its saves stay in their current folders."
-              disabled={action.pending || activeSession !== null || backingUp}
+              disabled={action.pending || repair.pending || activeSession !== null || backingUp}
               confirm={async () => {
                 await api.setLocalGameArchived(instance.id, true);
                 refresh();
@@ -475,10 +516,15 @@ function Game({
             <Button
               size="lg"
               disabled={
-                action.pending || session !== null || backingUp || (instance.kind === 'minecraft' && preparingMinecraft)
+                action.pending ||
+                repair.pending ||
+                session !== null ||
+                backingUp ||
+                (instance.kind === 'minecraft' && preparingMinecraft)
               }
               onClick={() =>
                 void action.run(async () => {
+                  setRepaired(false);
                   try {
                     await api.launch(instance.id);
                   } finally {
@@ -496,6 +542,13 @@ function Game({
       </header>
       <Failure error={subjectAction.error} />
       {action.pending && <Pending>Preparing game…</Pending>}
+      {repair.pending && <Pending>Verifying and repairing game files…</Pending>}
+      <Failure error={repair.error} />
+      {repaired && (
+        <p className="muted" role="status">
+          Game verified and ready to play.
+        </p>
+      )}
       {selectedPanel !== 'saves' && backingUp && <Pending>Backing up saves…</Pending>}
       {selectedPanel !== 'saves' && automaticBackup.status?.state === 'failed' && (
         <div className="grid gap-2">

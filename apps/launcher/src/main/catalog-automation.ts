@@ -27,6 +27,31 @@ export const catalogCommands = {
       return { value: await core.listReleases(text(packageId), optionalText(cursor, 4096)) };
     },
   },
+  'review-open-source-release': {
+    input: 'json',
+    description: 'Review source evidence and the compatible build for an exact game release.',
+    async run(core, argument, signal) {
+      return { value: await core.reviewOpenSourceRelease(releaseReference(record(argument)), signal) };
+    },
+  },
+  'install-open-source-release': {
+    input: 'json',
+    description: 'Install the verified build from a confirmed open-source release review.',
+    async run(core, argument, signal) {
+      const fields = record(argument);
+      const revision = reviewRevision(fields.revision, 'open-source release');
+      const value = await core.installOpenSourceRelease({ ...releaseReference(fields), revision }, signal);
+      return { value, installedChanged: true };
+    },
+  },
+  'repair-open-source-game': {
+    input: 'text',
+    argument: 'instance-id',
+    description: 'Repair the pinned executable for an installed open-source game.',
+    async run(core, argument, signal) {
+      return { value: await core.repairOpenSourceGame(text(argument), signal) };
+    },
+  },
   'preview-rezics-package': {
     input: 'json',
     async run(core, argument, signal) {

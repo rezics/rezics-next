@@ -2,6 +2,7 @@ import { PLATFORM_RESOURCE } from '../access/bootstrap-governance.ts';
 import { authoritativeTimeValue, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import type { Pool } from 'pg';
+import { jsonParameter } from '../database/json.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccountActor } from '../request/access.ts';
 import { launcherSearchKey, readLauncherRelease } from './catalogue.ts';
@@ -56,6 +57,26 @@ function releaseEvent(action: 'published' | 'withdrawn', reference: LauncherRele
   };
 }
 
+function validateArtifactUrl(artifactUrl: string) {
+  let url: URL;
+  try {
+    url = new URL(artifactUrl);
+  } catch {
+    throw new ProblemError('invalid_request', { detail: 'Invalid artifact URL.' });
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    artifactUrl.includes('\\') ||
+    !url.hostname
+  )
+    throw new ProblemError('invalid_request', {
+      detail: 'Use a public HTTPS artifact URL without credentials or a fragment.',
+    });
+}
+
 function validatePublication(packageId: string, input: PublishLauncherRelease) {
   const { package: pkg, release } = input;
   if (pkg.id !== packageId || release.packageId !== packageId || release.compatibility.kind !== pkg.kind)
@@ -67,25 +88,20 @@ function validatePublication(packageId: string, input: PublishLauncherRelease) {
     throw new ProblemError('invalid_request', { detail: 'A package needs a title and publisher.' });
   if (Buffer.byteLength(titleKey) > LAUNCHER_TITLE_KEY_BYTES)
     throw new ProblemError('invalid_request', { detail: 'The normalized package title is too large.' });
+  if ('artifacts' in release) {
+    const targets = new Set<string>();
+    for (const { platform, arch, url } of release.artifacts) {
+      const target = `${platform}/${arch}`;
+      if (targets.has(target))
+        throw new ProblemError('invalid_request', { detail: 'Supply one artifact per platform and architecture.' });
+      targets.add(target);
+      validateArtifactUrl(url);
+    }
+    return titleKey;
+  }
   if (pkg.kind === 'overlay-panel' && release.artifact.size > 16_384)
     throw new ProblemError('invalid_request', { detail: 'Overlay panel artifacts must fit within 16 KiB.' });
-  let url: URL;
-  try {
-    url = new URL(release.artifact.url);
-  } catch {
-    throw new ProblemError('invalid_request', { detail: 'Invalid artifact URL.' });
-  }
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    url.hash ||
-    release.artifact.url.includes('\\') ||
-    !url.hostname
-  )
-    throw new ProblemError('invalid_request', {
-      detail: 'Use a public HTTPS artifact URL without credentials or a fragment.',
-    });
+  validateArtifactUrl(release.artifact.url);
   const seen = new Set<string>();
   for (const requirement of release.requires) {
     if (seen.has(requirement.packageId) || requirement.packageId === packageId)
@@ -101,6 +117,7 @@ function compatibleDependency(release: LauncherRelease, dependency: LauncherRele
   if (!dependency || release.compatibility.kind !== dependency.compatibility.kind) return false;
   if (release.compatibility.kind === 'overlay-panel') return true;
   return (
+    release.compatibility.kind === 'minecraft-mod' &&
     dependency.compatibility.kind === 'minecraft-mod' &&
     release.compatibility.gameVersion === dependency.compatibility.gameVersion &&
     release.compatibility.loader === dependency.compatibility.loader
@@ -134,14 +151,18 @@ export function publishLauncherRelease(
       subject_id: pkg.subjectId ?? null,
     });
     if (!reserved) throw new ProblemError('conflict', { detail: 'Published package metadata is immutable.' });
+    const native = 'artifacts' in release ? release : undefined;
+    const artifact = 'artifact' in release ? release.artifact : undefined;
     const inserted = await releasePublish.run(tx, {
       package_id: packageId,
       id: release.id,
       version: release.version,
       compatibility: JSON.stringify(release.compatibility),
-      artifact_url: release.artifact.url,
-      artifact_size: String(release.artifact.size),
-      artifact_sha256: release.artifact.sha256,
+      artifact_url: artifact?.url ?? null,
+      artifact_size: artifact ? BigInt(artifact.size) : null,
+      artifact_sha256: artifact?.sha256 ?? null,
+      provenance: native ? jsonParameter(native.provenance) : null,
+      artifacts: native ? jsonParameter(native.artifacts) : null,
       requirements: JSON.stringify(release.requires),
       published_at: authoritativeTimeValue(time),
     });

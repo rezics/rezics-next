@@ -3,7 +3,7 @@ import {
   overlayPanelLimit,
   type CatalogInstallPreview,
   type CatalogInstallReview,
-  type CatalogRelease,
+  type AddonCatalogRelease,
   type ModrinthInstallPreview,
   type InstalledOverlayExtension,
   type OverlayPanel,
@@ -63,7 +63,7 @@ async function stageOverlayPanel(
   return { panel, panelDigest: overlayPanelDigest(panel), integrity: fingerprint(artifact) };
 }
 
-function catalogArtifact(release: CatalogRelease): Artifact {
+function catalogArtifact(release: AddonCatalogRelease): Artifact {
   const { url, size, sha256: digest } = release.artifact;
   return { algorithm: 'sha256', url, size, digest };
 }
@@ -184,7 +184,7 @@ async function installPlan(
   return { next: replaceInstalled(current, next), artifacts };
 }
 
-function checkRelease(launcher: string, target: MinecraftModTarget | undefined, release: CatalogRelease) {
+function checkRelease(launcher: string, target: MinecraftModTarget | undefined, release: AddonCatalogRelease) {
   const compatibility = release.compatibility;
   if (
     compatibility.kind === 'overlay-panel' &&
@@ -252,6 +252,7 @@ export class Packages {
         this.catalog.exact(item, signal),
         this.catalog.package(item.packageId, signal),
       ]).catch((error: unknown) => missingCatalogRelease(error, item, item === ref ? 'selected' : 'required'));
+      if (!('artifact' in release)) throw new Error('Review native games through the open-source catalogue.');
       checkRelease(this.launcherVersion, target, release);
       if (pkg.kind !== release.compatibility.kind) throw new Error('The catalog has inconsistent package metadata.');
       if (release.compatibility.kind === 'overlay-panel' && release.artifact.size > overlayPanelArtifactLimit) {
@@ -491,6 +492,7 @@ export class Packages {
     const release = await this.catalog
       .exact(ref, signal)
       .catch((error: unknown) => missingCatalogRelease(error, ref, 'installed'));
+    if (!('artifact' in release)) throw new Error('Choose an installed add-on release.');
     checkRelease(this.launcherVersion, target, release);
     if (release.version !== record.version) throw new Error('REZICS returned a different installed release.');
     return catalogArtifact(release);
