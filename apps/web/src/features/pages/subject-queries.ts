@@ -5,6 +5,7 @@ import { notFound } from '@tanstack/react-router';
 import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { personalRead, publicRead } from '../../kernel/query';
+import { readWithin } from '../../kernel/read-deadline';
 import { labelUndoRevisionParam } from '../../library/labels-address';
 import { loadSubjectLabelDocument, loadSubjectLibrarySlot, type SubjectLabelUndo } from '../../library/subject-slot';
 import { loadSettingsPage } from '../../settings/preferences';
@@ -566,6 +567,13 @@ const readSubjectRatings = createServerFn({ method: 'GET', strict: false })
     signal.throwIfAborted();
     const { client } = await subjectKernelClient(data.locale);
     signal.throwIfAborted();
+    // This optional public source can be part of the initial document.
+    if (data.source === 'question') {
+      return readWithin((signal) => readRatings(client, data.id, 'question', signal), signal, 3_000).catch(() => {
+        signal.throwIfAborted();
+        return failedRatingSources('question');
+      });
+    }
     return readRatings(client, data.id, data.source, signal);
   });
 
