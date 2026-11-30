@@ -25,7 +25,7 @@ const savedSuffix = ' Visit B saved this line.';
 const serverFunction = '**/_serverFn/**';
 
 function paragraph(page: Page) {
-  return page.locator(editorSelector).locator('p[data-block-id]');
+  return page.locator(editorSelector).last().locator('p[data-block-id]');
 }
 
 async function appendToParagraph(page: Page, suffix: string) {
@@ -40,7 +40,7 @@ nativeTest(
   '07A compares the same paragraph after a native revision conflict and preserves unsaved text and Undo',
   180_000,
   async () => {
-    const { boardId } = await createPublishAttachmentWorkBoard(stack);
+    const { boardId, conceptId } = await createPublishAttachmentWorkBoard(stack);
     const writer = nativeKernelClient(stack, 'alice');
     const created = await writer.threads.post(
       {
@@ -48,12 +48,16 @@ nativeTest(
         title: 'Native Studio revision conflict',
         body: fromPlainText(originalText, 'blocks'),
         licence: 'LicenseRef-rezics-terms',
+        subjectIds: [conceptId],
         visibility: 'draft',
       },
       { headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
     );
-    if (created.status !== 201 || created.error || !created.data?.thread.firstPost.id)
-      throw new Error(`Native Studio conflict draft creation returned HTTP ${created.status}`);
+    if (created.status !== 201 || created.error || !created.data?.thread.firstPost.id) {
+      const problem = created.error?.value;
+      const code = problem && typeof problem === 'object' && 'code' in problem ? String(problem.code) : 'no code';
+      throw new Error(`Native Studio conflict draft creation returned HTTP ${created.status} (${code})`);
+    }
     const postId = created.data.thread.firstPost.id;
     const original = await readNativePost(writer, postId);
     const studio = `/en/studio?postId=${encodeURIComponent(postId)}`;
@@ -62,13 +66,17 @@ nativeTest(
     const visitB = await signedIn.context.newPage();
     for (const page of [visitA, visitB]) page.setDefaultTimeout(30_000);
     await visitB.goto(new URL(studio, stack.web).href, { waitUntil: 'domcontentloaded' });
+    await Promise.all(
+      [visitA, visitB].map((page) => page.locator('html[data-hydrated]').waitFor({ state: 'attached' })),
+    );
     await Promise.all([visitA, visitB].map((page) => paragraph(page).waitFor({ state: 'visible' })));
     expect(await paragraph(visitA).innerText()).toBe(originalText);
     expect(await paragraph(visitB).innerText()).toBe(originalText);
     const block = await paragraph(visitA).getAttribute('data-block-id');
     if (!block) throw new Error('Studio draft omitted the original paragraph identity');
     expect(await paragraph(visitB).getAttribute('data-block-id')).toBe(block);
-    const originalEditor = await visitA.locator(editorSelector).elementHandle();
+    const editor = visitA.locator(editorSelector).last();
+    const originalEditor = await editor.elementHandle();
     await appendToParagraph(visitA, workingSuffix);
     await appendToParagraph(visitB, savedSuffix);
 
@@ -144,9 +152,7 @@ nativeTest(
       expect(await visitA.evaluate(() => navigator.clipboard.readText())).toBe(originalText + workingSuffix);
       await review.getByRole('button', { name: 'Cancel', exact: true }).click();
       await review.waitFor({ state: 'hidden' });
-      expect(await visitA.locator(editorSelector).evaluate((node, original) => node === original, originalEditor)).toBe(
-        true,
-      );
+      expect(await editor.evaluate((node, original) => node === original, originalEditor)).toBe(true);
       expect(await paragraph(visitA).innerText()).toBe(originalText + workingSuffix);
       await paragraph(visitA).click();
       await visitA.keyboard.press('Control+z');
