@@ -13551,5 +13551,14 @@
   "report_realm_actions": "Realm actions",
   "report_realm_title": "Report this Realm",
   "report_space_actions": "Space actions",
-  "report_space_title": "Report this Space"
+  "report_space_title": "Report this Space",
+  "review_rating_board_realm": "This board’s Realm",
+  "review_rating_choose": "Choose ratings",
+  "review_rating_cite": "Cite my rating ({units})",
+  "review_rating_find_links": "Find reviews citing this rating",
+  "review_rating_global": "Global",
+  "review_rating_more": "Show more",
+  "review_rating_no_links": "You have no reviews citing this rating.",
+  "review_rating_remove": "Remove",
+  "review_rating_source": "Rating source"
 }

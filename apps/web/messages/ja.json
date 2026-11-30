@@ -13497,5 +13497,14 @@
   "report_realm_actions": "コミュニティの操作",
   "report_realm_title": "このコミュニティを通報",
   "report_space_actions": "スペースの操作",
-  "report_space_title": "このスペースを通報"
+  "report_space_title": "このスペースを通報",
+  "review_rating_board_realm": "この掲示板の Realm",
+  "review_rating_choose": "評価を選択",
+  "review_rating_cite": "自分の評価を引用（{units}）",
+  "review_rating_find_links": "この評価を引用したレビューを探す",
+  "review_rating_global": "全体",
+  "review_rating_more": "さらに表示",
+  "review_rating_no_links": "この評価を引用したレビューはありません。",
+  "review_rating_remove": "削除",
+  "review_rating_source": "評価の提供元"
 }

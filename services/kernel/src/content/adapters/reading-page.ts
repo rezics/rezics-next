@@ -11,7 +11,7 @@ import type { ConversationActivitySelection } from '../conversation-activity.ts'
 import { prepareFeedContentContext } from '../feed-context.ts';
 import { feedCapabilities } from './feed-bind.ts';
 import { readDocumentMediaPresentations } from '../media-presentation.ts';
-import { readCitationDisclosure, type PostEntry } from '../reads.ts';
+import { readCitationDisclosure, readCitationQuestions, type PostEntry } from '../reads.ts';
 import type { ReadingPageCapabilities } from './reading-page-bind.ts';
 
 /** Composition adapts Access's producer contract into these Content consumption operands. */
@@ -32,6 +32,8 @@ function citationPost(post: PostEntry): ReadingPageCitationPost {
     availability: post.availability,
     ...('revisionId' in post ? { revisionId: post.revisionId } : {}),
     voteCitation: 'voteCitation' in post ? post.voteCitation : null,
+    ...('voteCitations' in post && post.voteCitations ? { voteCitations: post.voteCitations } : {}),
+    currentQuestions: readCitationQuestions(post),
     disclosure: readCitationDisclosure(post),
   };
 }

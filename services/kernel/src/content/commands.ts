@@ -34,6 +34,9 @@ import { withConnection } from '../database/pool.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { isStoredRatingUnit, ratingQuestionHistogramIndex } from '../rating/question-scale.ts';
+import { MAX_REVIEW_CITATIONS, type StoredReviewCitations } from './review-citations.ts';
+import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
+import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
 import questionScaleRead from '../rating/question-scale-read.sql';
 import { InvalidDocumentError, validateContentDocument, type ValidatedContentDocument } from './document.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
@@ -165,7 +168,8 @@ function reviewCitation(value: unknown): ReviewVoteCitation | undefined {
     routeOf(citation.questionId) === null ||
     !isStoredRatingUnit(citation.units) ||
     !Number.isSafeInteger(citation.revision) ||
-    (citation.revision as number) < 1
+    (citation.revision as number) < 1 ||
+    (citation.revision as number) > 2147483647
   )
     throw new InvalidDocumentError();
   return {
@@ -174,6 +178,57 @@ function reviewCitation(value: unknown): ReviewVoteCitation | undefined {
     revision: citation.revision as number,
   };
 }
+function proposedReviewCitations(body: { voteCitation?: ReviewVoteCitation; voteCitations?: ReviewVoteCitation[] }) {
+  if (body.voteCitations !== undefined && (!Array.isArray(body.voteCitations) || body.voteCitation !== undefined))
+    throw new InvalidDocumentError('Submit only one review citation selection');
+  const values = body.voteCitations ?? (body.voteCitation === undefined ? [] : [body.voteCitation]);
+  if (values.length > MAX_REVIEW_CITATIONS) throw new InvalidDocumentError('Too many review citations');
+  const citations = values.map((value) => {
+    const citation = reviewCitation(value);
+    if (!citation) throw new InvalidDocumentError();
+    return citation;
+  });
+  if (new Set(citations.map((citation) => citation.questionId)).size !== citations.length)
+    throw new InvalidDocumentError('Repeated review citation question');
+  return citations;
+}
+
+async function requireReviewQuestions(
+  dependencies: ContentCommandDependencies,
+  actor: Actor,
+  citations: readonly ReviewVoteCitation[],
+  deadline: number,
+) {
+  for (const citation of citations) {
+    if (
+      citation.questionId !== STANDARD_QUESTION_ID &&
+      !(await readVisibleRatingQuestion(dependencies, actor, citation.questionId, deadline))
+    )
+      throw new InvalidDocumentError('Vote citation question is unavailable');
+  }
+}
+
+async function currentReviewCitations(
+  tx: CommandTransaction,
+  authorId: string,
+  subjectId: string,
+  citations: readonly ReviewVoteCitation[],
+  retained: readonly ReviewVoteCitation[] = [],
+): Promise<StoredReviewCitations> {
+  for (const citation of citations) {
+    if (
+      !retained.some(
+        (value) =>
+          value.questionId === citation.questionId &&
+          value.units === citation.units &&
+          value.revision === citation.revision,
+      )
+    )
+      await currentReviewCitation(tx, authorId, subjectId, citation);
+  }
+  return citations.length > 1 ? [...citations] : (citations[0] ?? null);
+}
+
 async function currentReviewCitation(
   tx: CommandTransaction,
   authorId: string,
@@ -628,7 +683,7 @@ async function appendRevision(
   mediaIds: readonly string[],
   transactionId: string,
   time: AuthoritativeTime,
-  voteCitation: ReviewVoteCitation | null = null,
+  voteCitation: StoredReviewCitations = null,
 ) {
   await insertRevision.run(tx, {
     route: route(value.threadId),
@@ -843,6 +898,8 @@ export async function createThread(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
+    const citations = proposedReviewCitations(body);
+    if (threadKind === 'review') await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
       slow.assertAllowed(command.time);
       if (
@@ -855,12 +912,13 @@ export async function createThread(
       const isReview = threadKind === 'review';
       if (isReview && (body.subjectIds.length !== 1 || routeOf(body.subjectIds[0]!) === null))
         throw new InvalidDocumentError('A review must name exactly one subject');
-      if (!isReview && body.voteCitation !== undefined) throw new InvalidDocumentError();
+      if (!isReview && (body.voteCitation !== undefined || body.voteCitations !== undefined))
+        throw new InvalidDocumentError();
       // Validate the entire opening before inserting either member of the
       // deferred thread/post cycle. Keep validation after authorized replay.
       const validated = document(body.body, body.licence, body.subjectIds);
       const citation = isReview
-        ? await currentReviewCitation(tx, author.accountId, body.subjectIds[0]!, body.voteCitation)
+        ? await currentReviewCitations(tx, author.accountId, body.subjectIds[0]!, citations)
         : null;
       const mediaIds = mediaReferences(body.mediaIds === undefined ? [] : body.mediaIds, target.route);
       const at = authoritativeTimeValue(command.time);
@@ -1108,6 +1166,8 @@ export async function revisePost(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
+    const citations = proposedReviewCitations(body);
+    await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
       container.slow.assertAllowed(command.time);
       const previous = container.current.posts[0]!;
@@ -1137,8 +1197,11 @@ export async function revisePost(
           [...body.title].length > 1024)
       )
         throw new InvalidDocumentError('Only a review opening revision may change its title');
-      const citation = reviewCitation(body.voteCitation);
-      if (citation && (container.current.thread.kind !== 'review' || !isFirstPost)) throw new InvalidDocumentError();
+      if (
+        (body.voteCitation !== undefined || body.voteCitations !== undefined) &&
+        (container.current.thread.kind !== 'review' || !isFirstPost)
+      )
+        throw new InvalidDocumentError();
       const revisedSubjectIdsInput = body.subjectIds === undefined ? previous.subject_ids : body.subjectIds;
       if (
         container.current.thread.kind === 'review' &&
@@ -1147,9 +1210,19 @@ export async function revisePost(
           revisedSubjectIdsInput[0] !== container.current.thread.review_subject_id)
       )
         throw new InvalidDocumentError('A review must retain exactly its target subject');
-      const currentCitation = citation
-        ? await currentReviewCitation(tx, author.accountId, container.current.thread.review_subject_id!, citation)
-        : null;
+      const previousCitations = previous.vote_citation as StoredReviewCitations;
+      let currentCitation = previousCitations;
+      if (body.voteCitation !== undefined || body.voteCitations !== undefined) {
+        if (previous.author_account_id !== author.accountId)
+          throw new InvalidDocumentError('Only the author can select review ratings');
+        currentCitation = await currentReviewCitations(
+          tx,
+          author.accountId,
+          container.current.thread.review_subject_id!,
+          citations,
+          Array.isArray(previousCitations) ? previousCitations : previousCitations ? [previousCitations] : [],
+        );
+      }
       const revisedSubjectIds = await appendRevision(
         tx,
         value,

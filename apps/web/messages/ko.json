@@ -13497,5 +13497,14 @@
   "report_realm_actions": "커뮤니티 작업",
   "report_realm_title": "이 커뮤니티 신고",
   "report_space_actions": "공간 작업",
-  "report_space_title": "이 공간 신고"
+  "report_space_title": "이 공간 신고",
+  "review_rating_board_realm": "이 게시판의 Realm",
+  "review_rating_choose": "평가 선택",
+  "review_rating_cite": "내 평가 인용 ({units})",
+  "review_rating_find_links": "이 평가를 인용한 리뷰 찾기",
+  "review_rating_global": "전체",
+  "review_rating_more": "더 보기",
+  "review_rating_no_links": "이 평가를 인용한 리뷰가 없습니다.",
+  "review_rating_remove": "삭제",
+  "review_rating_source": "평가 출처"
 }

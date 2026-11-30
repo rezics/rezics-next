@@ -1607,6 +1607,8 @@ export function postEditFailureText(failure: EditFailure): string {
 
 type InlinePostEditorProps = {
   initialBody: DocumentSnapshot;
+  reviewSelectionKey?: string | undefined;
+  onReviewSelectionLock?: (locked: boolean) => void;
   initialMediaIds?: readonly string[];
   allowPublish?: boolean;
   ownDraftContext?: Readonly<{
@@ -1649,6 +1651,8 @@ export function InlinePostEditor(props: InlinePostEditorProps) {
 function InlinePostEditorContent({
   initialBody,
   initialMediaIds = [],
+  reviewSelectionKey,
+  onReviewSelectionLock,
   allowPublish = false,
   ownDraftContext,
   inspectionAdmission,
@@ -1692,8 +1696,19 @@ function InlinePostEditorContent({
   const editIntent = useRef(new ReplyIntent(idempotencyKey));
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
+  const citationLocked = submitting || editIntent.current.unresolved || Boolean(acknowledged);
+  useLayoutEffect(() => {
+    onReviewSelectionLock?.(citationLocked);
+  }, [onReviewSelectionLock, citationLocked]);
   const commandContext = (action: 'save' | 'publish') =>
-    JSON.stringify([containerId, revisionId, session?.subject, session?.csrfToken, action]);
+    JSON.stringify([
+      containerId,
+      revisionId,
+      session?.subject,
+      session?.csrfToken,
+      action,
+      ...(reviewSelectionKey !== undefined ? [reviewSelectionKey] : []),
+    ]);
   const uncertainChanged = !editIntent.current.canPrepare(
     { title: '', body, mediaIds: mediaIdsFromSources(imageSources(body)) },
     null,
@@ -1727,6 +1742,7 @@ function InlinePostEditorContent({
     const host = liveEditorHost();
     if (host && hostText(host) !== initialHostText()) liveHostDirtyRef.current = true;
     if (
+      reviewSelectionKey !== undefined ||
       liveHostDirtyRef.current ||
       JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
       snapshotPhaseRef.current !== 'ready' ||
@@ -1738,6 +1754,7 @@ function InlinePostEditorContent({
   }
   const departureSignature = JSON.stringify([
     bodyRef.current,
+    reviewSelectionKey,
     revisionId,
     pendingRef.current,
     submitting,

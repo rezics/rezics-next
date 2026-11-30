@@ -174,7 +174,7 @@ function NewThreadEditor({
       ? [contentSubjectPreset(origin.presetSubject, origin.presetSubjectTitle ?? m.thread_discussion_subject())]
       : [],
   );
-  const [voteCitation, setVoteCitation] = useState<VoteCitation | undefined>();
+  const [voteCitations, setVoteCitations] = useState<VoteCitation[]>([]);
   const lockedSubmissionContext = useRef({
     active: false,
     value: undefined as ThreadSubmissionContext | undefined,
@@ -197,19 +197,27 @@ function NewThreadEditor({
     (next: string | null) => {
       if (!lifetime.isEditable(ticket)) return;
       setSubjectId(next);
-      setVoteCitation(undefined);
+      setVoteCitations([]);
     },
     [lifetime, ticket],
   );
   const handleVoteCitationChange = useCallback(
-    (next: VoteCitation | undefined) => {
-      if (lifetime.isEditable(ticket)) setVoteCitation(next);
+    (next: VoteCitation[]) => {
+      if (lifetime.isEditable(ticket)) setVoteCitations(next);
     },
     [lifetime, ticket],
   );
   const liveSubmissionContext: ThreadSubmissionContext | undefined = bound
     ? review
-      ? { kind: 'review', subjectId: subjectId ?? '', ...(voteCitation ? { voteCitation } : {}) }
+      ? {
+          kind: 'review',
+          subjectId: subjectId ?? '',
+          ...(voteCitations.length === 1
+            ? { voteCitation: voteCitations[0]! }
+            : voteCitations.length
+              ? { voteCitations }
+              : {}),
+        }
       : { subjectIds: discussionSubjects.map((subject) => subject.id) }
     : undefined;
   renderedSubmissionContext.current = liveSubmissionContext;
@@ -267,7 +275,8 @@ function NewThreadEditor({
                     {...(origin.presetSubject ? { initialSubjectId: origin.presetSubject } : {})}
                     {...(origin.presetSubjectTitle ? { initialSubjectTitle: origin.presetSubjectTitle } : {})}
                     onSubjectChange={handleSubjectChange}
-                    onVoteCitationChange={handleVoteCitationChange}
+                    onVoteCitationsChange={handleVoteCitationChange}
+                    {...(board.realmId ? { realmId: board.realmId } : {})}
                     disabled={!editable}
                     searchScope={searchScope}
                   />
@@ -355,7 +364,7 @@ function NewThreadEditor({
 }
 
 type ThreadSubmissionContext =
-  | { kind: 'review'; subjectId: string; voteCitation?: VoteCitation }
+  | { kind: 'review'; subjectId: string; voteCitation?: VoteCitation; voteCitations?: VoteCitation[] }
   | { subjectIds: string[] };
 
 function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): ThreadSubmissionContext | undefined {
@@ -364,6 +373,7 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
   return {
     kind: 'review',
     subjectId: context.subjectId,
+    ...(context.voteCitations ? { voteCitations: context.voteCitations.map((vote) => ({ ...vote })) } : {}),
     ...(context.voteCitation ? { voteCitation: { ...context.voteCitation } } : {}),
   };
 }

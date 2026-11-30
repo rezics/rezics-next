@@ -1,3 +1,4 @@
+import { revisionCitations } from './review-citations.ts';
 import { parseDiscoveryFilter } from '@rezics/filter';
 import { deadlineClient } from './access-port.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -161,7 +162,7 @@ function witness(
     !('voteCitation' in thread.firstPost)
   )
     return { state: 'refused' };
-  const citation = thread.firstPost.voteCitation;
+  const citation = revisionCitations(thread.firstPost).find((entry) => entry.questionId === question);
   if (
     readCitationDisclosure(thread) === 'withheld' ||
     (candidate.voteRevision !== undefined && citation?.revision !== candidate.voteRevision)

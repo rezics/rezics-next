@@ -13497,5 +13497,14 @@
   "report_realm_actions": "Acciones de la comunidad",
   "report_realm_title": "Denunciar esta comunidad",
   "report_space_actions": "Acciones del espacio",
-  "report_space_title": "Denunciar este espacio"
+  "report_space_title": "Denunciar este espacio",
+  "review_rating_board_realm": "Realm de este foro",
+  "review_rating_choose": "Elegir valoraciones",
+  "review_rating_cite": "Citar mi valoración ({units})",
+  "review_rating_find_links": "Buscar reseñas que citan esta valoración",
+  "review_rating_global": "Global",
+  "review_rating_more": "Mostrar más",
+  "review_rating_no_links": "Ninguna de tus reseñas cita esta valoración.",
+  "review_rating_remove": "Quitar",
+  "review_rating_source": "Fuente de la valoración"
 }

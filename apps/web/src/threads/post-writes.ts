@@ -22,7 +22,13 @@ type StartThreadBase = {
 export type VoteCitation = { questionId: string; units: number; revision: number };
 export type StartThreadInput = StartThreadBase &
   (
-    | { kind: 'review'; subjectId: string; subjectIds?: never; voteCitation?: VoteCitation }
+    | {
+        kind: 'review';
+        subjectId: string;
+        subjectIds?: never;
+        voteCitation?: VoteCitation;
+        voteCitations?: VoteCitation[];
+      }
     | { kind: 'rules'; licence: 'LicenseRef-rezics-terms'; subjectIds?: never; subjectId?: never; voteCitation?: never }
     | ({ kind?: undefined; voteCitation?: undefined; licence?: string; visibility?: 'published' | 'draft' } & (
         | { subjectIds: string[]; subjectId?: never }
@@ -85,6 +91,7 @@ export async function startThreadRequest(
           ? {
               kind: 'review' as const,
               subjectIds,
+              ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
               ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
             }
           : { subjectIds }),
@@ -119,6 +126,8 @@ export async function startThreadRequest(
 }
 
 export type RevisePostInput = {
+  voteCitations?: VoteCitation[];
+  voteCitation?: VoteCitation;
   postId: string;
   revisionId: string;
   body: import('@rezics/document').DocumentSnapshot;
@@ -153,6 +162,8 @@ export async function revisePostRequest(
     const result = await client.posts({ id: input.postId }).revisions.post(
       {
         body: input.body,
+        ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
+        ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
         mediaIds: input.mediaIds ?? [],
         ...(input.licence === undefined ? {} : { licence: input.licence }),
         ...(input.subjectIds === undefined ? {} : { subjectIds: input.subjectIds }),

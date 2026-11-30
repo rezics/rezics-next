@@ -13497,5 +13497,14 @@
   "report_realm_actions": "Actions de la communauté",
   "report_realm_title": "Signaler cette communauté",
   "report_space_actions": "Actions de l’espace",
-  "report_space_title": "Signaler cet espace"
+  "report_space_title": "Signaler cet espace",
+  "review_rating_board_realm": "Realm de ce forum",
+  "review_rating_choose": "Choisir des notes",
+  "review_rating_cite": "Citer ma note ({units})",
+  "review_rating_find_links": "Trouver les critiques citant cette note",
+  "review_rating_global": "Global",
+  "review_rating_more": "Afficher plus",
+  "review_rating_no_links": "Aucune de vos critiques ne cite cette note.",
+  "review_rating_remove": "Retirer",
+  "review_rating_source": "Source de la note"
 }

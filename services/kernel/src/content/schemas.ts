@@ -15,6 +15,7 @@ import type { ContributedPostEntry } from './contribution-present.ts';
 import { CommunityPresentationSchema } from './community-presentation-model.ts';
 export { CommunityPresentationSchema } from './community-presentation-model.ts';
 import { REACTION_KINDS } from './events.ts';
+import { MAX_REVIEW_CITATIONS } from './review-citations.ts';
 import { MAX_RATING_STORED_UNITS } from '../rating/question-scale.ts';
 import type { AuthorPostEntry, AuthorThreadEntry } from './author-item-reads.ts';
 import { AuthorConversationActivitySchema } from './author-item-context-schema.ts';
@@ -342,6 +343,7 @@ function item() {
     sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
     mediaIds: media,
     voteCitation: t.Union([voteCitation(), t.Null()]),
+    voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
     revisedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
     attribution: t.Optional(ContributionAttributionSchema()),
     parent: t.Optional(t.Object({ postId: ContentIdSchema, attribution: ContributionAttributionSchema() }, closed)),
@@ -484,6 +486,7 @@ export function ThreadInputSchema() {
         visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
         mediaIds: t.Optional(media),
         voteCitation: t.Optional(voteCitation()),
+        voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
       },
       closed,
     ),
@@ -517,6 +520,7 @@ export function RevisionInputSchema() {
         boardId: t.Optional(ContentIdSchema),
         mediaIds: t.Optional(media),
         voteCitation: t.Optional(voteCitation()),
+        voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
       },
       closed,
     ),
@@ -788,6 +792,11 @@ function historyReviewItem() {
           state: t.Literal('available'),
           citation: voteCitation(),
           question: historyQuestion,
+          citations: t.Optional(
+            t.Array(t.Object({ citation: voteCitation(), question: historyQuestion }, closed), {
+              maxItems: MAX_REVIEW_CITATIONS,
+            }),
+          ),
         },
         closed,
       ),

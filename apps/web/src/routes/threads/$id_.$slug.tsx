@@ -5,8 +5,9 @@ import { draftFetch, InlinePostEditor, SignInPrompt } from '../../threads/compos
 import { erasePost, restorePost as restorePostAction, revisePost, type WriteFailure } from '../../threads/actions';
 import type { ThreadSubject } from '../../threads/subjects';
 import type { VoteCitation } from '../../threads/post-writes';
-import { ConversationKind, ThreadReviewContext, publishedCitationForPost } from '../../threads/thread-reading-context';
+import { ConversationKind, ThreadReviewContext, publishedCitationsForPost } from '../../threads/thread-reading-context';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
+import { ReviewRatingSelection } from '../../threads/review-rating-selection';
 import { exactRevisionHref, exactRevisionRoute } from '../../threads/exact-revision-href';
 import { PostHistory } from '../../threads/post-history';
 import { FeedActionBar, feedFeedbackEntries } from '../../features/feed/action-bar';
@@ -851,6 +852,8 @@ export function ThreadReadingPost({
       threadPageOperation(composed, target, `${target.kind}.clear_reaction`, post) === 'available');
   const reactionsAvailable = reactionFieldsAvailable && (!composed || composed.currentness.reactions === 'current');
   const [editing, setEditing] = useState(false);
+  const [editSelectionLocked, setEditSelectionLocked] = useState(false);
+  const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
   const [editKey, setEditKey] = useState('');
   const [restoreError, setRestoreError] = useState('');
   const [existingReviewId, setExistingReviewId] = useState<string>();
@@ -1256,7 +1259,7 @@ export function ThreadReadingPost({
                   currentVote={ownsPost ? (currentVote ?? null) : null}
                   review={review}
                   showLicence={false}
-                  publishedCitation={publishedCitationForPost(composed?.reviewContext, post)}
+                  publishedCitations={publishedCitationsForPost(composed?.reviewContext, post)}
                   reviewTarget={
                     composed?.reviewContext?.source.postId === post.id &&
                     composed.reviewContext.source.revisionId === post.revisionId
@@ -1338,6 +1341,8 @@ export function ThreadReadingPost({
                   if (!commandReady() || !ownsPost) return;
                   const key = crypto.randomUUID();
                   editOwner.current = { lifetime, ticket, key };
+                  setEditSelectionLocked(false);
+                  setEditCitations(undefined);
                   setEditKey(key);
                   setEditing(true);
                 }}
@@ -1363,56 +1368,78 @@ export function ThreadReadingPost({
       }
     >
       {editing ? (
-        <InlinePostEditor
-          initialBody={post.body}
-          initialMediaIds={post.mediaIds}
-          inspectionAdmission={{
-            authority: editOwner.current?.lifetime ?? lifetime,
-            current: () => {
+        <>
+          {review && post.subjectIds.length === 1 && composed?.reviewContext?.source.postId === post.id ? (
+            <ReviewRatingSelection
+              key={editKey}
+              disabled={editSelectionLocked}
+              subjectId={post.subjectIds[0]!}
+              initialQuestions={
+                publishedCitationsForPost(composed?.reviewContext, post)?.flatMap((citation) =>
+                  citation.state === 'available' && citation.currentQuestion ? [citation.currentQuestion] : [],
+                ) ?? []
+              }
+              value={editCitations ?? post.voteCitations ?? (post.voteCitation ? [post.voteCitation] : [])}
+              onChange={(votes) => {
+                const owner = editOwner.current;
+                if (!editSelectionLocked && owner?.lifetime.isCommandReady(owner.ticket)) setEditCitations(votes);
+              }}
+            />
+          ) : null}
+          <InlinePostEditor
+            reviewSelectionKey={editCitations === undefined ? undefined : JSON.stringify(editCitations)}
+            onReviewSelectionLock={setEditSelectionLocked}
+            initialBody={post.body}
+            initialMediaIds={post.mediaIds}
+            inspectionAdmission={{
+              authority: editOwner.current?.lifetime ?? lifetime,
+              current: () => {
+                const owner = editOwner.current;
+                return !!owner && owner.lifetime.isCurrent(owner.ticket);
+              },
+            }}
+            revisionId={post.revisionId}
+            idempotencyKey={editKey}
+            containerId={post.threadId}
+            onCancel={cancelEdit}
+            onSubmit={async ({ body, revisionId, idempotencyKey, mediaIds }) => {
               const owner = editOwner.current;
-              return !!owner && owner.lifetime.isCurrent(owner.ticket);
-            },
-          }}
-          revisionId={post.revisionId}
-          idempotencyKey={editKey}
-          containerId={post.threadId}
-          onCancel={cancelEdit}
-          onSubmit={async ({ body, revisionId, idempotencyKey, mediaIds }) => {
-            const owner = editOwner.current;
-            if (
-              !owner ||
-              !owner.lifetime.isCommandReady(owner.ticket) ||
-              owner.lifetime.binding.postId !== post.id ||
-              owner.lifetime.binding.threadId !== post.threadId
-            )
-              return { ok: false, reason: 'unavailable' };
-            const command = {
-              postId: owner.lifetime.binding.postId,
-              body,
-              revisionId,
-              idempotencyKey,
-              mediaIds: [...mediaIds],
-              ...('licence' in post && typeof post.licence === 'string' ? { licence: post.licence } : {}),
-            };
-            if (!owner.lifetime.isCommandReady(owner.ticket)) return { ok: false, reason: 'unavailable' };
-            const result = await revisePost({
-              data: command,
-              headers: { 'X-CSRF-Token': owner.lifetime.csrfToken },
-              fetch: draftFetch(body),
-            });
-            if (!owner.lifetime.isCurrent(owner.ticket)) return { ok: false, reason: 'unavailable' };
-            return result;
-          }}
-          onSuccess={(updated) => {
-            const owner = editOwner.current;
-            if (!owner || !owner.lifetime.isCurrent(owner.ticket)) return;
-            editOwner.current = undefined;
-            setEditing(false);
-            if (!owner.lifetime.isCurrent(owner.ticket)) return;
-            onChange(updated);
-            if (owner.lifetime.isCurrent(owner.ticket)) void onMutation();
-          }}
-        />
+              if (
+                !owner ||
+                !owner.lifetime.isCommandReady(owner.ticket) ||
+                owner.lifetime.binding.postId !== post.id ||
+                owner.lifetime.binding.threadId !== post.threadId
+              )
+                return { ok: false, reason: 'unavailable' };
+              const command = {
+                postId: owner.lifetime.binding.postId,
+                body,
+                revisionId,
+                idempotencyKey,
+                mediaIds: [...mediaIds],
+                ...(editCitations === undefined ? {} : { voteCitations: editCitations }),
+                ...('licence' in post && typeof post.licence === 'string' ? { licence: post.licence } : {}),
+              };
+              if (!owner.lifetime.isCommandReady(owner.ticket)) return { ok: false, reason: 'unavailable' };
+              const result = await revisePost({
+                data: command,
+                headers: { 'X-CSRF-Token': owner.lifetime.csrfToken },
+                fetch: draftFetch(body),
+              });
+              if (!owner.lifetime.isCurrent(owner.ticket)) return { ok: false, reason: 'unavailable' };
+              return result;
+            }}
+            onSuccess={(updated) => {
+              const owner = editOwner.current;
+              if (!owner || !owner.lifetime.isCurrent(owner.ticket)) return;
+              editOwner.current = undefined;
+              setEditing(false);
+              if (!owner.lifetime.isCurrent(owner.ticket)) return;
+              onChange(updated);
+              if (owner.lifetime.isCurrent(owner.ticket)) void onMutation();
+            }}
+          />
+        </>
       ) : (
         <>
           <ThreadPostReadingBody

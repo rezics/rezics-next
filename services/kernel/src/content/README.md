@@ -1841,7 +1841,8 @@ Ordinary site edits omit `licence`, allowing the native revision command to inhe
 New posts retain the site's default licence. This journey offers no relicensing control. Edits preserve the
 canonical document and its block IDs, and a 412 retains the author's draft for recovery.
 
-The post and history interfaces display each revision's own `subjectIds`, licence and optional `voteCitation`.
+The post and history interfaces display each revision's own `subjectIds`, licence and eligible vote citations.
+The first eligible citation is also exposed as `voteCitation` for clients of the singular interface.
 Current thread references and later votes never replace these immutable values. Labels reuse the existing bounded
 Semantic subject summaries: one deduplicated page-level lookup within the four-subject display bound. Every stored
 reference remains visible; unresolved labels use neutral reference text and the recorded ID without a link.
@@ -1855,8 +1856,11 @@ current vote through the existing own-vote GET. An absent, cleared or unavailabl
 Global Context may hold several reviews boards, and a Realm one.
 
 A review is a thread of kind `review` on a reviews board, with exactly one target subject. Its opening post may
-cite the author's current vote by question, units and revision. Each citation is stored on an immutable post
-revision and is never rewritten when the vote changes; a later post revision may cite a newer vote.
+cite up to five of the author's votes on distinct questions. Each citation stores question, units and revision
+on the immutable post revision. A later vote leaves that snapshot intact. Editing the review keeps the prior
+selection unless the author supplies a replacement list. An empty list removes all citations, while adding or
+replacing one requires the author's current vote. The prior singular input still selects one vote. Readers
+receive only citations whose question remains visible to the current reader.
 
 The review thread, its posts and its revisions live at the author's route, in the author's partition. This keeps
 the vote primary-key read and the one-live-review index probe in the same partition as the write, and distributes

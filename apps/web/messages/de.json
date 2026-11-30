@@ -13497,5 +13497,14 @@
   "report_realm_actions": "Realm-Aktionen",
   "report_realm_title": "Diesen Realm melden",
   "report_space_actions": "Space-Aktionen",
-  "report_space_title": "Diesen Space melden"
+  "report_space_title": "Diesen Space melden",
+  "review_rating_board_realm": "Realm dieses Forums",
+  "review_rating_choose": "Bewertungen auswählen",
+  "review_rating_cite": "Meine Bewertung zitieren ({units})",
+  "review_rating_find_links": "Rezensionen zu dieser Bewertung finden",
+  "review_rating_global": "Global",
+  "review_rating_more": "Mehr anzeigen",
+  "review_rating_no_links": "Keine deiner Rezensionen zitiert diese Bewertung.",
+  "review_rating_remove": "Entfernen",
+  "review_rating_source": "Bewertungsquelle"
 }

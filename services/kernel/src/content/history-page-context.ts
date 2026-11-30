@@ -1,3 +1,4 @@
+import { citationFields, MAX_REVIEW_CITATIONS, revisionCitations } from './review-citations.ts';
 import { readAccountDiscoverySummaries, readViewerActions } from './access-port.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -27,7 +28,7 @@ const HISTORY_AUTHOR_LIMIT = HISTORY_REVISION_LIMIT + 2;
 const HISTORY_MENTION_LIMIT = 100;
 const HISTORY_SUBJECT_LIMIT = 4;
 const HISTORY_MEDIA_PER_REVISION = 32;
-const HISTORY_QUESTION_LIMIT = HISTORY_REVISION_LIMIT;
+const HISTORY_QUESTION_LIMIT = HISTORY_REVISION_LIMIT * MAX_REVIEW_CITATIONS;
 const ACCOUNT_SUMMARY_BATCH_LIMIT = 100;
 const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
 const MAX_AUTHOR_DISPLAY_BYTES = 32 * 1024;
@@ -251,7 +252,13 @@ type HistoryActionReference =
   | Readonly<{ type: 'content.thread'; id: string }>
   | Readonly<{ type: 'content.post'; id: string; sourceRevisionId: string }>;
 type HistoryReviewItem =
-  | Readonly<{ revisionId: string; state: 'available'; citation: ReviewCitation; question: RatingQuestionView }>
+  | Readonly<{
+      revisionId: string;
+      state: 'available';
+      citation: ReviewCitation;
+      question: RatingQuestionView;
+      citations?: { citation: ReviewCitation; question: RatingQuestionView }[];
+    }>
   | Readonly<{ revisionId: string; state: 'unavailable'; citation: null; question: null }>;
 
 function reviewItems(
@@ -260,13 +267,23 @@ function reviewItems(
   readableSubjects: ReadonlySet<string>,
   unavailable = false,
 ): HistoryReviewItem[] {
-  return posts.map((post) => {
-    const citation = post.voteCitation;
-    const question = citation ? questions.get(citation.questionId) : null;
+  return posts.map<HistoryReviewItem>((post) => {
     const subjectId = post.subjectIds[0];
-    return !unavailable && citation && question && subjectId && readableSubjects.has(subjectId)
-      ? { revisionId: post.revisionId, state: 'available' as const, citation, question }
-      : { revisionId: post.revisionId, state: 'unavailable' as const, citation: null, question: null };
+    const admitted =
+      !unavailable && subjectId && readableSubjects.has(subjectId)
+        ? revisionCitations(post).flatMap((citation) => {
+            const question = questions.get(citation.questionId);
+            return question ? [{ citation, question }] : [];
+          })
+        : [];
+    return admitted[0]
+      ? {
+          revisionId: post.revisionId,
+          state: 'available',
+          ...admitted[0],
+          ...(admitted.length > 1 ? { citations: admitted } : {}),
+        }
+      : { revisionId: post.revisionId, state: 'unavailable', citation: null, question: null };
   });
 }
 
@@ -276,7 +293,7 @@ async function readReviewQuestions(
   posts: readonly ItemView[],
   deadline: number,
 ): Promise<ReadonlyMap<string, RatingQuestionView | null>> {
-  const ids = [...new Set(posts.flatMap((post) => (post.voteCitation ? [post.voteCitation.questionId] : [])))];
+  const ids = [...new Set(posts.flatMap((post) => revisionCitations(post).map((citation) => citation.questionId)))];
   if (ids.length > HISTORY_QUESTION_LIMIT) throw new RangeError('History question bound exceeded');
   const questions = await Promise.all(
     ids.map(async (id) => {
@@ -547,14 +564,16 @@ export async function readContentHistoryPage(
     reviewState = 'unavailable';
     reviewItemsForPage = reviewItems(selected.posts, questions, readableSubjects, true);
   }
-  const visibleCitationIds = new Set(
-    reviewItemsForPage.flatMap((item) => (item.state === 'available' ? [item.revisionId] : [])),
-  );
-  const outputRevisions = selected.posts.map((post) =>
-    initialThread.kind === 'review' && post.voteCitation && !visibleCitationIds.has(post.revisionId)
-      ? { ...post, voteCitation: null }
-      : post,
-  );
+  const scoresByRevision = new Map(reviewItemsForPage.map((item) => [item.revisionId, item]));
+  const outputRevisions = selected.posts.map((post) => {
+    if (initialThread.kind !== 'review') return post;
+    const item = scoresByRevision.get(post.revisionId);
+    const visible =
+      item?.state === 'available' ? (item.citations?.map((entry) => entry.citation) ?? [item.citation]) : [];
+    const clean = { ...post, ...citationFields(visible) };
+    if (visible.length < 2) delete clean.voteCitations;
+    return clean;
+  });
   const review =
     initialThread.kind === 'review'
       ? {

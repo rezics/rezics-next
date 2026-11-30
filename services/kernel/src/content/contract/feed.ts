@@ -296,7 +296,7 @@ export type FeedLaneCandidate = Readonly<{
   after?: string;
   /** Current Content witness carried by the source candidate; never serialized on FeedItem. */
   questionWitness?: Readonly<
-    { subjectId: string; threadId: string; voteRevision?: number } & (
+    { subjectId: string; threadId: string; voteRevision?: number; voteQuestionId?: string } & (
       | { kind: 'thread'; postId?: never }
       | { kind: 'post'; postId: string }
     )

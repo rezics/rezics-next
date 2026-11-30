@@ -95,7 +95,9 @@ function discoveryQuestionWitness(
       kind: 'thread',
       subjectId: context.target.subject.id,
       threadId: hit.key.id,
-      ...(context.citation.state === 'available' ? { voteRevision: context.citation.recorded.revision } : {}),
+      ...(context.citation.state === 'available'
+        ? { voteRevision: context.citation.recorded.revision, voteQuestionId: context.citation.recorded.questionId }
+        : {}),
     },
   };
 }
@@ -114,7 +116,7 @@ function followingQuestionWitness(
   const witness = {
     subjectId: thread.subjectIds[0]!,
     threadId: thread.id,
-    ...(citation === null ? {} : { voteRevision: citation.revision }),
+    ...(citation === null ? {} : { voteRevision: citation.revision, voteQuestionId: citation.questionId }),
   };
   if (item.destination.kind === 'thread') return { questionWitness: { kind: 'thread', ...witness } };
   if (item.destination.kind === 'post')

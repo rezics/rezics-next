@@ -1,6 +1,7 @@
+import { citationFields, revisionCitations, type StoredReviewCitations } from './review-citations.ts';
 import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
+import { ratingQuestionView, readVisibleRatingQuestion } from '../rating/question-directory.ts';
 import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
 import { createHash } from 'node:crypto';
 import {
@@ -230,7 +231,7 @@ type Row = {
   first_post_id: string | null;
   thread_kind: 'discussion' | 'review' | null;
   board_purpose: 'discussion' | 'reviews' | null;
-  vote_citation: ReviewVoteCitation | null;
+  vote_citation: StoredReviewCitations;
   title: string | null;
   visibility: Visibility;
   security_revision: string;
@@ -1794,6 +1795,18 @@ async function disclose(
   return disclosed;
 }
 
+export type CurrentCitationQuestion = {
+  id: string;
+  label: string;
+  revision: number;
+  realmId?: string;
+  scale: { min: number; max: number; displayStep: number };
+};
+const currentCitationQuestions = new WeakMap<object, CurrentCitationQuestion[]>();
+export function readCitationQuestions(post: PostEntry): CurrentCitationQuestion[] {
+  return currentCitationQuestions.get(post) ?? [];
+}
+
 const citationDisclosure = new WeakMap<object, 'absent' | 'visible' | 'withheld'>();
 
 /** The public context projector may distinguish a missing citation from one
@@ -1812,27 +1825,38 @@ async function readableCitation<T extends PostEntry | ThreadView>(
   value: T,
 ): Promise<T> {
   const post = 'firstPost' in value ? value.firstPost : value;
-  const citation = 'voteCitation' in post ? post.voteCitation : null;
-  if (!citation) {
+  const citations = 'voteCitation' in post ? revisionCitations(post) : [];
+  if (!citations.length || post.availability !== 'available') {
     citationDisclosure.set(post, 'absent');
     return value;
   }
-  if (citation.questionId === STANDARD_QUESTION_ID) {
+  const visible: ReviewVoteCitation[] = [];
+  const currentQuestions: CurrentCitationQuestion[] = [];
+  for (const citation of citations) {
+    if (citation.questionId === STANDARD_QUESTION_ID) {
+      visible.push(citation);
+      continue;
+    }
+    try {
+      const row = await readVisibleRatingQuestion(dependencies, context.actor, citation.questionId, context.deadline);
+      if (row) {
+        const { id, label, revision, scale, realmId } = ratingQuestionView(row);
+        currentQuestions.push({ id, label, revision, scale, ...(realmId ? { realmId } : {}) });
+        visible.push(citation);
+      }
+    } catch (error) {
+      if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
+    }
+  }
+  if (visible.length === citations.length) {
+    currentCitationQuestions.set(post, currentQuestions);
     citationDisclosure.set(post, 'visible');
     return value;
   }
-  let readable = false;
-  try {
-    readable = !!(await readVisibleRatingQuestion(dependencies, context.actor, citation.questionId, context.deadline));
-  } catch (error) {
-    if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
-  }
-  if (readable) {
-    citationDisclosure.set(post, 'visible');
-    return value;
-  }
-  const filtered = { ...post, voteCitation: null };
-  citationDisclosure.set(filtered, 'withheld');
+  const filtered = { ...post, ...citationFields(visible) };
+  if (visible.length < 2) delete filtered.voteCitations;
+  currentCitationQuestions.set(filtered, currentQuestions);
+  citationDisclosure.set(filtered, visible.length ? 'visible' : 'withheld');
   return ('firstPost' in value ? { ...value, firstPost: filtered } : filtered) as T;
 }
 
@@ -1864,7 +1888,13 @@ function itemView(post: Row, revision: Row, erased: boolean, withheld = false): 
     createdAt: post.created_at.toISOString(),
     revisedAt: post.revised_at === null ? null : post.revised_at.toISOString(),
     mediaIds: revision.media_ids,
-    voteCitation: erased ? null : revision.vote_citation,
+    ...citationFields(
+      erased || withheld || !revision.vote_citation
+        ? []
+        : Array.isArray(revision.vote_citation)
+          ? revision.vote_citation
+          : [revision.vote_citation],
+    ),
     revisionId: revision.id,
   };
   if (erased) return { ...metadata, removed: true, body: null, sha256: null, availability: 'erased' };

@@ -13551,5 +13551,14 @@
   "report_realm_actions": "社区操作",
   "report_realm_title": "举报此社区",
   "report_space_actions": "空间操作",
-  "report_space_title": "举报此空间"
+  "report_space_title": "举报此空间",
+  "review_rating_board_realm": "此版块的 Realm",
+  "review_rating_choose": "选择评分",
+  "review_rating_cite": "引用我的评分（{units}）",
+  "review_rating_find_links": "查找引用此评分的评论",
+  "review_rating_global": "全站",
+  "review_rating_more": "显示更多",
+  "review_rating_no_links": "你尚未在评论中引用此评分。",
+  "review_rating_remove": "移除",
+  "review_rating_source": "评分来源"
 }
