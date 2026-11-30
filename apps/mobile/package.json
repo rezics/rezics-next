@@ -1,0 +1,16 @@
+{
+  "name": "@rezics/mobile",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "android:sync": "cap sync android",
+    "android:sync:offline": "bun run --cwd ../web vite build --config vite.mobile-offline.config.ts && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0-rc.1",
+    "@capacitor/core": "9.0.0-rc.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0-rc.1"
+  }
+}
