@@ -678,6 +678,8 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
         if (operation === 'create') grantLocators.push(input);
       }
       enter('grants');
+      // Refresh the management bearer after account and credential setup, before authenticating the grantor.
+      await renewManagement();
       await grant(robot.accountId, importerScopes, 'create');
       if (statisticScopes.length) await grant(robot.accountId, statisticScopes, 'create');
       await grant(comparison.accountId, COMMON_ACTIONS, 'create');
