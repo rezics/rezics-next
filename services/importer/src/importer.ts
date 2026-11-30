@@ -27,7 +27,7 @@ import type {
   StagingCheckpointRequest,
 } from './import-contract.ts';
 import { throwAdmissionRefusal } from './source-destination.ts';
-import { ImportTransportError } from './import-client.ts';
+import { acceptedReceiptsBeforeBatchFailure, ImportTransportError } from './import-client.ts';
 import { reviewedCatalogueProblem, type ReviewedCatalogueProblem } from './http.ts';
 import {
   DIGEST,
@@ -770,23 +770,35 @@ export class Importer {
     if (signal.aborted) throw new Interrupted('Import was interrupted');
     const text = JSON.stringify(request);
     if (checkBatch(request).length || Buffer.byteLength(text) > 65536) throw new Error('Invalid public envelope');
+    const retainSuccessful = async (result: BatchWriteResult) => {
+      if (!retain) return;
+      const accepted = result.results.filter(success);
+      if (!accepted.length) return;
+      const keys = new Set(accepted.map(({ key }) => key));
+      const sent = { commands: request.commands.filter(({ key }) => keys.has(key)) };
+      const receipt = { results: accepted };
+      this.validateResult(sent, receipt);
+      await this.beforeBulkAcknowledgement(
+        result.results.length === request.commands.length ? request : sent,
+        result,
+        signal,
+      );
+      retain(sent, receipt);
+      request = { commands: request.commands.filter(({ key }) => !keys.has(key)) };
+    };
     const response = await write(async () => {
-      const result = await this.options.transport.batchWrite(request);
+      const result = await this.options.transport.batchWrite(request).catch(async (error: unknown) => {
+        const accepted = acceptedReceiptsBeforeBatchFailure(error);
+        if (accepted) await retainSuccessful(accepted);
+        throw error;
+      });
       if (signal.aborted) throw new Interrupted('Import was interrupted');
       this.validateResult(request, result);
       const overloaded = result.results.find(
         (entry) => entry.status === 503 && 'problem' in entry && entry.problem.retryable,
       );
       if (overloaded) {
-        if (retain) {
-          const accepted = result.results.filter(success);
-          if (accepted.length) {
-            await this.beforeBulkAcknowledgement(request, result, signal);
-            const keys = new Set(accepted.map(({ key }) => key));
-            retain({ commands: request.commands.filter(({ key }) => keys.has(key)) }, { results: accepted });
-            request = { commands: request.commands.filter(({ key }) => !keys.has(key)) };
-          }
-        }
+        await retainSuccessful(result);
         const problem = 'problem' in overloaded ? (overloaded.problem as Record<string, unknown>) : undefined;
         const code = problem?.code;
         const correlationId = reviewedCatalogueProblem(problem).request_id;

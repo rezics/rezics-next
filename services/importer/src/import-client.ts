@@ -287,6 +287,14 @@ export class ImportTransportError extends Error {
     this.correlationId = diagnostics.correlationId;
   }
 }
+
+const acceptedBatchReceipts = new WeakMap<ImportTransportError, BatchWriteResult>();
+
+/** Successful receipts from fully validated pages before a later part of the batch stopped. */
+export function acceptedReceiptsBeforeBatchFailure(error: unknown): BatchWriteResult | undefined {
+  return error instanceof ImportTransportError ? acceptedBatchReceipts.get(error) : undefined;
+}
+
 function copiedDiagnostics(error: ImportTransportError): Partial<ImportRequestDiagnostics> & { cause?: unknown } {
   return {
     ...(error.method === undefined ? {} : { method: error.method }),
@@ -708,9 +716,12 @@ export function createImportTransport(options: ImportTransportOptions) {
         };
         if (checkResult(reply.body).length) throw invalidReceipt();
         const result = reply.body as BatchWriteResult;
-        if (result.results.length !== request.commands.length) throw invalidReceipt();
+        if (
+          result.results.length !== request.commands.length ||
+          result.results.some((item, index) => item.key !== request.commands[index]!.key)
+        )
+          throw invalidReceipt();
         result.results.forEach((item, index) => {
-          if (item.key !== request.commands[index]!.key) throw invalidReceipt();
           results[sent[index]!] = item;
         });
         const pending = sent.filter((index) => {
@@ -770,6 +781,12 @@ export function createImportTransport(options: ImportTransportOptions) {
         }
       }
       return { results };
+    } catch (error) {
+      if (error instanceof ImportTransportError) {
+        const accepted = results.filter((item) => item.status === 200 || item.status === 201);
+        if (accepted.length) acceptedBatchReceipts.set(error, { results: accepted });
+      }
+      throw error;
     } finally {
       clearDeadline?.();
       stopObserving();

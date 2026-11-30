@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
+import { createImportTransport } from '../src/import-client.ts';
 import { parseResumeArgs, resumeUsage } from '../src/resume-cli.ts';
 import { Importer, importRunTransportFailure } from '../src/importer.ts';
 import { ImportSession } from '../src/import-session.ts';
@@ -36,6 +37,20 @@ function row(id = 1, title = 'Target') {
 
 async function* records(...rows: ReturnType<typeof row>[]) {
   yield* rows;
+}
+
+async function* selectedBangumiDump() {
+  yield new TextEncoder().encode(
+    JSON.stringify({
+      id: 26,
+      type: 2,
+      name: 'Example anime',
+      name_cn: '動畫範例',
+      date: '2026-11-30',
+      infobox: '{{Infobox animanga/TVAnime\n|放送开始=2026-11-30\n}}',
+      summary: 'A sourced fixture description.',
+    }) + '\n',
+  );
 }
 
 function fake() {
@@ -263,18 +278,6 @@ test('same-journal reopen delivers only unresolved proposals after a partial nat
   const path = join(dir, 'state.sqlite');
   const source = 'bangumi_cross_media';
   const selected = createSelectedFamilySourceRegistration('bangumi', source);
-  async function* input() {
-    yield new TextEncoder().encode(
-      JSON.stringify({
-        id: 26,
-        type: 2,
-        name: 'Example anime',
-        name_cn: '動畫範例',
-        date: '2026-11-30',
-        summary: 'A sourced fixture description.',
-      }) + '\n',
-    );
-  }
   const f = fake();
   const proposals: BatchWriteRequest[] = [];
   const problem = {
@@ -301,7 +304,7 @@ test('same-journal reopen delivers only unresolved proposals after a partial nat
   };
   let importer = new Importer({ path, transport, recordConcurrency: 1 });
   try {
-    const first = await importer.runDump(selected, input());
+    const first = await importer.runDump(selected, selectedBangumiDump());
     expect(first.status).toBe('bulk-failed');
     expect(importRunTransportFailure(first)?.correlationId).toBe(problem.request_id);
     const sealed = importer.session.store.activeRun(source)!;
@@ -319,6 +322,79 @@ test('same-journal reopen delivers only unresolved proposals after a partial nat
     expect(resumed.status).toBe('committed');
     expect(resumed.runId).toBe(sealed.id);
     expect(proposals).toEqual([original, { commands: original.commands.slice(1) }]);
+    expect(f.receipts.size).toBe(original.commands.length + 1);
+  } finally {
+    await importer.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('same-journal reopen skips a successful split page when the next page fails over HTTP', async () => {
+  const dir = directory();
+  const path = join(dir, 'state.sqlite');
+  const source = 'bangumi_cross_media';
+  const registration = createSelectedFamilySourceRegistration('bangumi', source);
+  const f = fake();
+  const proposalRequests: BatchWriteRequest[] = [];
+  const origin = 'https://api.test';
+  const problem = {
+    type: 'https://rezics.com/problems/deadline_exceeded',
+    title: 'Deadline exceeded',
+    status: 503,
+    code: 'deadline_exceeded',
+    retryable: true,
+  };
+  let reopen = false;
+  const native = createImportTransport({
+    origin,
+    tokenProvider: async () => 'test-token',
+    sleep: async () => {},
+    fetch: (async (request: Request) => {
+      const body = (await request.json()) as BatchWriteRequest;
+      if (body.commands[0]?.op === 'propose') {
+        proposalRequests.push(body);
+        if (!reopen && proposalRequests.length === 1)
+          return Response.json({ results: body.commands.map(({ key }) => ({ key, status: 503, problem })) });
+        if (!reopen && proposalRequests.length >= 3)
+          return Response.json(problem, {
+            status: 503,
+            headers: {
+              'content-type': 'application/problem+json',
+              'retry-after': '60',
+              'x-request-id': 'native-split-page-failure',
+            },
+          });
+      }
+      return Response.json(await f.transport.batchWrite(body));
+    }) as typeof fetch,
+  });
+  const transport = { ...f.transport, batchWrite: native.batch };
+  let importer = new Importer({ path, transport, recordConcurrency: 1 });
+  try {
+    const first = await importer.runDump(registration, selectedBangumiDump());
+    expect(first.status).toBe('bulk-failed');
+    expect(importRunTransportFailure(first)?.correlationId).toBe('native-split-page-failure');
+    expect(proposalRequests.map(({ commands }) => commands.length)).toEqual([5, 3, 2]);
+    const sealed = importer.session.store.activeRun(source)!;
+    const envelope = importer.session.store.pagePending(sealed, { limit: 8 })[0]!;
+    const original = proposalRequests[0]!;
+    expect(envelope.bytes).toBe(JSON.stringify(original));
+    expect(importer.session.store.unresolvedCommandKeys(sealed, '26', envelope.keys)).toEqual(
+      new Set(original.commands.slice(3).map(({ key }) => key)),
+    );
+    insertSourceDestination(importer.session.store.database, source, origin, 'first-use');
+    await importer.close();
+
+    reopen = true;
+    importer = new Importer({ path, transport, recordConcurrency: 1 });
+    const resumed = await importer.resumeExisting(registration);
+    expect(resumed.status).toBe('committed');
+    expect(resumed.runId).toBe(sealed.id);
+    expect(proposalRequests.slice(1)).toEqual([
+      { commands: original.commands.slice(0, 3) },
+      { commands: original.commands.slice(3) },
+      { commands: original.commands.slice(3) },
+    ]);
     expect(f.receipts.size).toBe(original.commands.length + 1);
   } finally {
     await importer.close();
