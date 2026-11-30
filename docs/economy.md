@@ -118,6 +118,12 @@ their own provider identities and signed economics. This evidence registration l
 payables and the provider movement consumption guard unchanged. Recognition and payout use separately adopted
 Commerce financial policy. There is no HTTP operation for this port.
 
+The unmounted test accrual port takes a separate trusted approval for one positive registered charge in a `test:`
+book. The approval fixes the creator, order, movement, evidence digest, asset, units and expense reference.
+The book transaction locks current direct creator admission, checks the retained evidence and asset scale, then posts
+one balanced expense and payable. Duplicate delivery returns the retained journal transaction and command operation.
+The approved units come from the test owner. General recognition still requires the adopted Commerce financial policy.
+
 Unique items transfer by generation at their item home. A trade protects both its item and its funding reservation
 before recording a durable commit or abort. After commit, reconcile ownership delivery and then release clearing
 funds to seller and fee accounts. Same-book fungible delivery can settle as a balanced multi-asset journal group.

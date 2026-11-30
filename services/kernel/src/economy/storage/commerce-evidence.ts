@@ -134,15 +134,17 @@ export async function postApprovedCreatorAccrual(
 
   const {
     rows: [asset],
-  } = await tx.query<{ scale: number }>(
-    'SELECT scale FROM economy.asset WHERE book_id = $1 AND asset_id = $2',
-    [bookId, assetId],
-  );
+  } = await tx.query<{ scale: number }>('SELECT scale FROM economy.asset WHERE book_id = $1 AND asset_id = $2', [
+    bookId,
+    assetId,
+  ]);
   if (!asset) return { kind: 'asset_missing' };
   if (asset.scale !== unit.exponent) return { kind: 'operation_conflict' };
 
   // A changed approval must meet the same native accrual identity and conflict.
-  const sourceId = createHash('sha256').update(JSON.stringify([namespace, 'test', movementId])).digest('hex');
+  const sourceId = createHash('sha256')
+    .update(JSON.stringify([namespace, 'test', movementId]))
+    .digest('hex');
   const ledger = createEconomyLedger({ transaction: (run) => run(tx), read: (run) => run(tx) }, bookId);
   const accrued = await ledger.creatorClearing.accrue({
     creatorId,
