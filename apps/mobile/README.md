@@ -1,0 +1,57 @@
+# REZICS Mobile
+
+The Android debug app hosts the existing `apps/web` TanStack Start application. The Web app owns route
+validation, publication disclosure, reading and account sessions. Capacitor packages the hosted WebView and supplies
+Android intent handling, history, and transport for the Web session handoff. Capacitor's hosted mode is a development
+configuration, so this project only exposes a debug build. iOS requires separate native setup and acceptance on macOS.
+
+## Android debug
+
+Install the workspace dependencies. Use Node 24 or newer for the Capacitor CLI, an Android SDK with
+`platforms;android-37.0`, and a compatible JDK. The tested toolchain uses Temurin 25 and Gradle 9.8.2.
+
+```sh
+cd apps/mobile
+export REZICS_MOBILE_WEB_ORIGIN=https://the-admitted-web-host.example
+bun run android:sync:offline
+cd android
+./gradlew testDebugUnitTest assembleDebug
+adb -s SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Use the exact origin that serves the existing Web app. For an Android emulator with a loopback development server,
+use `http://127.0.0.1:PORT` at sync and forward the same port with `adb -s SERIAL reverse tcp:PORT tcp:PORT`.
+Production Website configuration and account credentials stay with their hosts.
+
+## Reader links and Back
+
+Use a localized Web Book address with its explicit published release, and an occurrence and body pin for an exact
+chapter. Android forwards the path and search to the existing Web router. A warm link enters WebView history. Android
+Back returns to the prior Web history entry, or backgrounds the app when no earlier entry exists.
+
+For private testing, the app also accepts `com.rezics.mobile://open/<locale>/books/<id>/read?release=…`. An
+unverified canonical HTTPS link can be sent directly to the test app with a package-qualified Android intent. An
+ordinary HTTPS link needs the `rezics.com` Digital Asset Links association for the installed signing certificate.
+Verify that association separately with `adb shell pm get-app-links com.rezics.mobile`.
+
+## System-browser sign-in
+
+The existing Web sign-in link for a frozen Book opens in a system-browser Custom Tab. The app sends the current safe reader
+path, a random attempt and an S256 challenge. Android Keystore protects the pending verifier across an app restart.
+The Website's existing confidential OAuth client remains in charge of authentication. The handoff needs the matching Web BFF, which redirects the system browser to the configured HTTPS
+`/auth/mobile/return` App Link. Android accepts its most recent unexpired attempt and submits the opaque grant and
+local verifier through a same-origin form on the exact hosted reader document. The Website sets its own HttpOnly session cookie and
+redirects to the stored exact reader path. Returning without the callback cancels the pending attempt.
+
+An isolated HTTPS callback witness requires a matching Web BFF origin and an Android App Link association.
+
+## Downloaded chapters
+
+The Web reader can explicitly retain a complete CC0 chapter at its exact reading URL through `RezicsOfflineBook`.
+The Android library holds up to eight chapters in app-private storage, scoped to the serving Web origin.
+Each download can be reopened or removed independently. Saving another chapter at capacity requires removing a
+download first. Saving the same exact chapter updates its existing entry.
+
+`android:sync:offline` packages the existing Web reader and its assets in the debug APK. When Android starts offline,
+the app opens a retained chapter and the reader can navigate to another exact downloaded chapter through its library.
+The regular `android:sync` command prepares the hosted WebView without generating that reader bundle.

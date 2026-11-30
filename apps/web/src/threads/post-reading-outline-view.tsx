@@ -2,7 +2,7 @@ import { BottomSheet } from '@rezics/ui/bottom-sheet';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ReadingOutline } from './post-reading-outline';
 import type { PostReadingPosition } from './post-reading-position';
@@ -10,6 +10,32 @@ import type { PostReadingPosition } from './post-reading-position';
 // Per document, one active visit. The registration holds no document text and is removed on retirement.
 const activeOutlines = new WeakMap<Document, () => void>();
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
+
+function moveSectionFocus(event: KeyboardEvent<HTMLOListElement>) {
+  const { key } = event;
+  if (
+    event.defaultPrevented ||
+    event.nativeEvent.isComposing ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)
+  )
+    return;
+
+  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-section-position]'));
+  const index = buttons.findIndex((button) => button === event.target);
+  if (index < 0) return;
+
+  let target = index;
+  if (key === 'Home') target = 0;
+  else if (key === 'End') target = buttons.length - 1;
+  else if (key === 'ArrowUp') target = Math.max(0, index - 1);
+  else if (key === 'ArrowDown') target = Math.min(buttons.length - 1, index + 1);
+  event.preventDefault();
+  buttons[target]?.focus();
+}
 
 export function PostReadingOutlineView({
   outline,
@@ -25,6 +51,9 @@ export function PostReadingOutlineView({
   const [returning, setReturning] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
+  const sectionList = useRef<HTMLOListElement>(null);
+  const pendingHeading = useRef<number | null>(null);
+  const lastHeading = useRef<number | null>(null);
   const activeDocument = useRef<Document | null>(null);
   const transferFocus = useRef(false);
   const mobile = useIsMobile();
@@ -35,6 +64,7 @@ export function PostReadingOutlineView({
 
   const closeOther = useCallback(() => {
     transferFocus.current = true;
+    pendingHeading.current = null;
     position.cancel();
     setOpen(false);
   }, [position]);
@@ -60,14 +90,28 @@ export function PostReadingOutlineView({
         activeOutlines.set(document, closeOther);
       }
       transferFocus.current = false;
+      pendingHeading.current = null;
       setUnavailable(false);
-    } else if (!transferFocus.current) position.cancel();
+    } else if (!transferFocus.current) {
+      pendingHeading.current = null;
+      position.cancel();
+    }
     setOpen(next);
   }
   function complete(next: boolean) {
-    if (next || !position.isCurrent()) return;
+    if (!position.isCurrent()) return;
+    if (next) {
+      const list = sectionList.current;
+      const heading = lastHeading.current;
+      if (open && list && heading !== null && !list.contains(list.ownerDocument.activeElement)) {
+        list.querySelector<HTMLButtonElement>(`button[data-section-position="${heading}"]`)?.focus();
+      }
+      return;
+    }
     const result = position.complete();
     if (!position.isCurrent()) return;
+    if (result === 'jumped') lastHeading.current = pendingHeading.current;
+    pendingHeading.current = null;
     if (result) {
       setUnavailable(result === 'unavailable');
       setReturning(position.canReturn);
@@ -78,6 +122,7 @@ export function PostReadingOutlineView({
   }
   function choose(target: number) {
     if (!position.choose(target)) return;
+    pendingHeading.current = target;
     transferFocus.current = true;
     setOpen(false);
   }
@@ -88,12 +133,19 @@ export function PostReadingOutlineView({
       <p className="text-sm text-muted-foreground">
         {m.post_sections_count({ count: outline.entries.length }, options)}
       </p>
-      <ol className="m-0 list-none space-y-1 p-0">
+      <ol
+        ref={sectionList}
+        className="m-0 list-none space-y-1 p-0"
+        onKeyDown={(event) => {
+          if (position.isCurrent()) moveSectionFocus(event);
+        }}
+      >
         {outline.entries.map((entry) => (
           <li key={entry.position} data-heading-level={entry.level} style={{ paddingInlineStart: `${entry.depth}rem` }}>
             <Button
               variant="ghost"
               className={`${control} w-full justify-start py-2`}
+              data-section-position={entry.position}
               aria-label={m.post_sections_entry({ level: entry.level, label: entry.label }, options)}
               onClick={() => choose(entry.position)}
             >

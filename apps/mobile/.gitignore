@@ -1,0 +1,7 @@
+/android/app/src/main/assets/capacitor.config.json
+/android/app/src/main/assets/capacitor.plugins.json
+/android/app/src/main/assets/public/
+/android/app/capacitor.build.gradle
+/android/capacitor-cordova-android-plugins/
+/android/capacitor.settings.gradle
+/android/app/src/debug/assets/offline-reader/

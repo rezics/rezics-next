@@ -298,9 +298,24 @@ export function createStudioAccountPort(
       },
       signal,
     );
-    if (!result.ok) return result;
-    const selection = { ...result.value, permissions: { edit: true, publish: true } };
-    const entry = selectedEntries.get(save.postId);
+    return result.ok ? recordSavedOpening(save.postId, result.value) : result;
+  }
+
+  async function reapplyDraftBlock(
+    request: Parameters<PostDocumentPort['reapplyDraftBlock']>[0],
+    signal: AbortSignal,
+  ): Promise<StudioResult<StudioSelection>> {
+    const postId = request.base.postId;
+    const prior = selections.get(postId);
+    if (!prior?.native || prior.native.threadId !== request.threadId || !sameExact(prior.revision.exact, request.base))
+      return failure('block-stale', m.studio_revision_block_stale({}, accountOptions(locale)));
+    const result = await documents.reapplyDraftBlock(request, signal);
+    return result.ok ? recordSavedOpening(postId, result.value) : result;
+  }
+
+  function recordSavedOpening(postId: string, value: StudioSelection): StudioResult<StudioSelection> {
+    const selection = { ...value, permissions: { edit: true, publish: true } };
+    const entry = selectedEntries.get(postId);
     if (entry) {
       const updated = {
         ...entry,
@@ -311,12 +326,12 @@ export function createStudioAccountPort(
         subjectIds: selection.native?.subjectIds ?? entry.subjectIds,
         mediaIds: selection.revision.mediaIds,
       };
-      selectedEntries.set(save.postId, updated);
-      if (!visibleEntries.has(save.postId) && visibleEntries.size === 20)
+      selectedEntries.set(postId, updated);
+      if (!visibleEntries.has(postId) && visibleEntries.size === 20)
         visibleEntries.delete([...visibleEntries.keys()].at(-1)!);
-      visibleEntries.set(save.postId, updated);
+      visibleEntries.set(postId, updated);
     }
-    selections.set(save.postId, selection);
+    selections.set(postId, selection);
     return { ok: true, value: selection };
   }
 
@@ -477,6 +492,7 @@ export function createStudioAccountPort(
     createDraft: async () => failure('unavailable', m.studio_use_account_form({}, accountOptions(locale))),
     createNativeDraft,
     saveDraft,
+    reapplyDraftBlock,
     versions: (request, signal) => documents.versions(request, signal),
     revision: (request, signal) => documents.revision(request, signal),
     reviewPublication,
