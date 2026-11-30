@@ -589,6 +589,8 @@
   "auth_security_other_sessions_none": "沒有其他使用中的工作階段可登出。",
   "auth_security_other_sessions_only_current": "目前只有這個工作階段仍在使用中。先前的登出結果仍未確認。",
   "auth_security_other_sessions_review": "檢查登出其他工作階段",
+  "auth_security_other_sessions_step_up_action": "重新登入後檢查",
+  "auth_security_other_sessions_step_up_consequence": "重新登入會替換目前的 REZICS 帳號工作階段。你可能還需要重新登入網站。返回後，請檢查並確認登出其他工作階段。",
   "auth_security_passkey_absent": "此密碼金鑰不在完整清單中。這無法顯示先前那次移除做了什麼。",
   "auth_security_passkey_account_changed": "該密碼金鑰結果尚未確定時，帳戶已變更。此帳戶的密碼金鑰與該次註冊無關。",
   "auth_security_passkey_add": "新增密碼金鑰",
