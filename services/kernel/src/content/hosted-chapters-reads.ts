@@ -155,9 +155,37 @@ export async function readHostedCatalogue(
   catalogueId: string,
   selection: HostedCatalogueReadSelection,
   context: ReadContext,
+  releaseAuthor?: string,
 ) {
   const selected = await selectHostedCatalogue(deps, catalogueId, selection, context);
-  const final = await selected.finish();
+  const stampRequested =
+    context.actor.kind === 'anonymous' &&
+    releaseAuthor !== undefined &&
+    routeOf(releaseAuthor) !== null &&
+    selection.includeTitle === '1' &&
+    selected.view.kind === 'publication';
+  let releasedAt: string | undefined;
+  const final = await selected.finish(
+    stampRequested
+      ? async (client) => {
+          const stamp = await client.query<{ released_at: string }>(
+            `SELECT to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS released_at
+             FROM content.hosted_catalogue c
+             JOIN content.hosted_structure_revision r
+               ON (r.route,r.catalogue_id,r.revision_id)=(c.route,c.catalogue_id,c.publication_id)
+             JOIN content.hosted_version_revision v
+               ON (v.route,v.catalogue_id,v.revision_id)=(r.route,r.catalogue_id,r.revision_id)
+             JOIN content.hosted_tree_snapshot_version s
+               ON (s.route,s.catalogue_id,s.generation_id,s.sequence)=(v.route,v.catalogue_id,v.generation_id,v.sequence)
+             WHERE (c.route,c.catalogue_id,c.publication_id)=($1,$2,$3)
+               AND r.kind='publication' AND v.revision_kind='publication'
+               AND v.generation_kind='candidate' AND s.placement_count>0`,
+            [selected.route, catalogueId, selected.view.revisionId],
+          );
+          releasedAt = stamp.rows[0]?.released_at;
+        }
+      : undefined,
+  );
   const title =
     selection.includeTitle === '1' &&
     selected.view.kind === 'publication' &&
@@ -165,9 +193,11 @@ export async function readHostedCatalogue(
     final.post.documentKind === 'opening'
       ? final.post.title
       : null;
+  const currentReleaseAt = title !== null && final.post.authorId === releaseAuthor ? releasedAt : undefined;
   return {
     value: { ...selected.view, ...(title === null ? {} : { title }) },
     anchors: [final.anchor],
+    ...(currentReleaseAt ? { currentReleaseAt } : {}),
   };
 }
 

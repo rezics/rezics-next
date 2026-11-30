@@ -6,6 +6,7 @@ import {
   copyFileSync,
   existsSync,
   linkSync,
+  lutimesSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -34,7 +35,14 @@ import { onCheckHost } from './stack-run.ts';
 import { stopSpawned } from './walk-stack.ts';
 import { remoteLifetimeInfrastructureCause } from './worker-check.ts';
 import { CHECK_ARTIFACTS_MAX_BYTES, CHECK_ARTIFACTS_MAX_FILES } from './check-artifacts.ts';
-import { processGroupMembers, processIdentity, sameProcess } from './check-custody.ts';
+import {
+  processGroupMembers,
+  processIdentity,
+  remoteRunCustodyPath,
+  sameProcess,
+  writeAtomicJson,
+  type CheckRemoteRunCustody,
+} from './check-custody.ts';
 import { stageCheckGit } from './check-git.ts';
 import {
   DEFAULT_PREPARATION_TIMEOUT_MS,
@@ -57,6 +65,7 @@ import {
   CHECK_HOST_MIN_TMP_INODES,
   BASE_REFRESH_INTERVAL_SECONDS,
   BASE_RETENTION_SECONDS,
+  refreshBaseScript,
   retireExpiredBasesShell,
   sshControlDirectory,
   unixListenerFits,
@@ -1087,7 +1096,7 @@ if (script.includes('/proc/loadavg')) {
   console.log('MANIFEST ' + Buffer.from(JSON.stringify(manifest)).toString('base64'));
   console.log('ZSTD ' + (config.zstd === false ? '0' : '1'));
 } else if (script.includes('REMOTE_CHECK_BASE_STATE')) {
-  log({ kind: 'base', slotHeld: slotHeld() });
+  log({ kind: 'base', script, slotHeld: slotHeld() });
   console.log('BASE ' + (config.base ?? '-'));
   console.log('AGE ' + (config.baseAgeSeconds === undefined ? '-' : String(config.baseAgeSeconds)));
   console.log('ZSTD ' + (config.zstd === false ? '0' : '1'));
@@ -3566,7 +3575,22 @@ test('a pinned placement rehomes only after a healthy alternative can take its p
     c: { slots: 2, ordinaryBusy: 1 },
   });
   const directory = workspace();
-  const run = startRemote(env, directory, ['echo', 'rehome before command']);
+  const command = ['echo', 'rehome before command'];
+  const checkId = randomUUID();
+  const physicalRunId = randomUUID();
+  const custodyFile = remoteRunCustodyPath(env.FAKE_DIR!, physicalRunId);
+  writeAtomicJson(custodyFile, {
+    version: 1,
+    physicalRunId,
+    binding: { checkId, argv: command, remoteArgv: command, hostsFile: env.KERNEL_CHECK_REMOTE!, returns: [] },
+    status: 'running',
+    attempts: [],
+    updatedAt: new Date().toISOString(),
+  } satisfies CheckRemoteRunCustody);
+  env.REZICS_CHECK_REMOTE_CUSTODY_FILE = custodyFile;
+  env.REZICS_CHECK_REMOTE_CUSTODY_ID = checkId;
+  env.REZICS_CHECK_PHYSICAL_RUN_ID = physicalRunId;
+  const run = startRemote(env, directory, command);
   let exited = false;
   try {
     await waitFor(() =>
@@ -3588,10 +3612,11 @@ test('a pinned placement rehomes only after a healthy alternative can take its p
 
     rmSync(join(env.FAKE_DIR!, `${hostKey('c')}.slot.0`), { recursive: true, force: true });
     rmSync(join(env.FAKE_DIR!, `${hostKey('c')}.slot.0.memory`), { force: true });
-    expect(await run.child.exited).toBe(0);
+    const code = await run.child.exited;
     exited = true;
     const stderr = await run.stderr;
     await run.stdout;
+    expect(code, stderr).toBe(0);
     const pinned = stderr.indexOf('pinned placement b');
     const rehomed = stderr.indexOf('rehoming before command start from b to c');
     expect(pinned).toBeGreaterThanOrEqual(0);
@@ -3606,6 +3631,27 @@ test('a pinned placement rehomes only after a healthy alternative can take its p
         .filter((event) => event.kind === 'run')
         .map((event) => event.address),
     ).toEqual(['ops@c.test']);
+
+    const custody = JSON.parse(readFileSync(custodyFile, 'utf8')) as CheckRemoteRunCustody;
+    expect(custody.status).toBe('terminal');
+    expect(custody.attempts).toHaveLength(2);
+    const [retired, successor] = custody.attempts;
+    expect(retired).toMatchObject({ host: 'b', status: 'not-started', endedAt: expect.any(String) });
+    expect(retired!.cleanup).toEqual({
+      schema: 1,
+      host: 'b',
+      run: retired!.id,
+      status: 'verified',
+      supervisorStopped: true,
+      commandGroupTerminal: true,
+      containersRemoved: true,
+      runDirectoryRemoved: true,
+      failures: [],
+    });
+    const originalCleanup = events().filter((event) => event.kind === 'cleanup' && event.address === 'ops@b.test');
+    expect(originalCleanup).toHaveLength(1);
+    expect(originalCleanup[0]!.script).toContain(`run_id=${retired!.id}\n`);
+    expect(successor).toMatchObject({ host: 'c', status: 'terminal' });
   } finally {
     if (!exited) {
       run.child.kill('SIGTERM');
@@ -4294,25 +4340,63 @@ test('after a successful upload the host refreshes an old base atomically withou
   expect(args).toContain('--rsync-path=flock -s /srv/rezics-check/bases/.lock rsync');
   const refresh = seen.find((event) => event.kind === 'run')!.script as string;
   expect(refresh).toContain(`-ge ${BASE_REFRESH_INTERVAL_SECONDS}`);
-  expect(refresh).toContain('flock -x 9');
+  expect(refresh).toContain('flock -n -x 9');
   expect(refresh).toContain('cp -a');
   expect(refresh).toContain('mv -Tf');
   expect(refresh.indexOf('REMOTE_CHECK_BASE_REFRESH')).toBeLessThan(refresh.indexOf('systemd-run'));
 });
 
-test('bases older than the retention period are removed by host cleanup while the current base is kept', async () => {
+test('lookup and slot admission leave base retirement to verified run cleanup', async () => {
   const { env, events } = scenario({ a: { available: 8e9 } });
-  await remote(env, workspace(), ['true']);
+  const result = await remote(env, workspace(), ['true']);
+  expect(result.code, result.stderr).toBe(0);
 
-  const slot = events().find((event) => event.kind === 'slot' && event.granted === true)!;
-  const cleanup = slot.script as string;
+  const trace = events();
+  const lookup = trace.find((event) => event.kind === 'base')!;
+  const slot = trace.find((event) => event.kind === 'slot' && event.granted === true)!;
+  const cleanup = trace.find((event) => event.kind === 'cleanup')!.script as string;
+  expect(lookup.script).not.toContain('bases/.lock');
+  expect(slot.script).not.toContain('bases/.lock');
   expect(cleanup).toContain(`mmin +${BASE_RETENTION_SECONDS / 60}`);
   expect(cleanup).toContain('current=$(readlink -f /srv/rezics-check/bases/current');
   expect(cleanup).toContain('[ "$base" = "$current" ] && continue');
-  expect(cleanup).toContain('flock -x 9');
+  expect(cleanup).toContain('flock -n -x 9');
 });
 
-test('expired bases leave the bases lock as renames; the recursive delete runs after the lock is released', async () => {
+test('a stale base refresh skips active readers, then publishes atomically after they release', () => {
+  const checkRoot = mkdtempSync(join(repository, '.temp/base-refresh-'));
+  try {
+    const base = join(checkRoot, 'bases/old');
+    const current = join(checkRoot, 'bases/current');
+    const run = join(checkRoot, 'runs/test-run');
+    mkdirSync(base, { recursive: true });
+    mkdirSync(run, { recursive: true });
+    const old = new Date(Date.now() - 2 * BASE_REFRESH_INTERVAL_SECONDS * 1000);
+    utimesSync(base, old, old);
+    symlinkSync(base, current);
+    writeFileSync(join(run, 'payload'), 'updated');
+
+    const refresh = refreshBaseScript('test-run', run, undefined, checkRoot);
+    const whileReading = spawnSync(
+      'timeout',
+      ['--kill-after=1s', '2s', 'flock', '-s', join(checkRoot, 'bases/.lock'), 'sh', '-c', refresh],
+      { encoding: 'utf8' },
+    );
+    expect(whileReading.status, whileReading.stderr).toBe(0);
+    expect(readlinkSync(current)).toBe(base);
+    expect(existsSync(join(current, 'payload'))).toBe(false);
+
+    const refreshed = spawnSync('sh', ['-c', refresh], { encoding: 'utf8' });
+    expect(refreshed.status, refreshed.stderr).toBe(0);
+    expect(readlinkSync(current)).not.toBe(base);
+    expect(readFileSync(join(current, 'payload'), 'utf8')).toBe('updated');
+    expect(existsSync(base)).toBe(true);
+  } finally {
+    rmSync(checkRoot, { recursive: true, force: true });
+  }
+});
+
+test('base retirement skips active readers and preserves the current base and symlink after release', async () => {
   const checkRoot = mkdtempSync(join(repository, '.temp/base-retire-'));
   try {
     mkdirSync(join(checkRoot, 'bases/base-now'), { recursive: true });
@@ -4321,11 +4405,22 @@ test('expired bases leave the bases lock as renames; the recursive delete runs a
     symlinkSync(join(checkRoot, 'bases/base-now'), join(checkRoot, 'bases/current'));
     const old = new Date(Date.now() - 3 * BASE_RETENTION_SECONDS * 1000);
     utimesSync(join(checkRoot, 'bases/base-old'), old, old);
+    utimesSync(join(checkRoot, 'bases/base-now'), old, old);
+    lutimesSync(join(checkRoot, 'bases/current'), old, old);
+    const lock = join(checkRoot, 'bases/.lock');
+    const whileReading = spawnSync(
+      'timeout',
+      ['--kill-after=1s', '2s', 'flock', '-s', lock, 'sh', '-c', retireExpiredBasesShell(checkRoot)],
+      { encoding: 'utf8' },
+    );
+    expect(whileReading.status, whileReading.stderr).toBe(0);
+    expect(existsSync(join(checkRoot, 'bases/base-old/tree/payload'))).toBe(true);
     const retire = spawnSync('sh', ['-c', retireExpiredBasesShell(checkRoot)], { encoding: 'utf8' });
     expect(retire.status, retire.stderr).toBe(0);
     expect(existsSync(join(checkRoot, 'bases/base-old'))).toBe(false);
+    expect(existsSync(join(checkRoot, 'bases/base-now'))).toBe(true);
     expect(readlinkSync(join(checkRoot, 'bases/current'))).toBe(join(checkRoot, 'bases/base-now'));
-    expect(spawnSync('flock', ['-n', join(checkRoot, 'bases/.lock'), 'true']).status).toBe(0);
+    expect(spawnSync('flock', ['-n', lock, 'true']).status).toBe(0);
     for (
       let waited = 0;
       waited < 50 && readdirSync(join(checkRoot, 'bases')).some((name) => name.startsWith('.retired-'));

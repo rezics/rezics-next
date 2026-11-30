@@ -364,7 +364,7 @@ function start(): (route?: SubjectRoute) => void {
     const restoredPin = requested ? undefined : state.pins?.find((pin) => sameSubjectPin(pin, state.subject));
     let lastWebsiteUrl = requested?.href ?? (restoredPin ? origins.webOrigin : restoredWebsiteUrl(state));
     let checkpointTimer: NodeJS.Timeout | undefined;
-    let responseAdmitted = false;
+    let committedResponseAdmitted = false;
     let pinCheck: AbortController | undefined;
     let pinnedNavigation: { pin: WorkspacePin; restoring: boolean } | undefined;
     let subjectEntry = false;
@@ -421,11 +421,10 @@ function start(): (route?: SubjectRoute) => void {
     };
 
     contents.on('did-start-navigation', (event) => {
-      if (event.isMainFrame) cancelPinCheck();
-      if (event.isMainFrame && !event.isSameDocument) {
-        responseAdmitted = false;
-        if (!pinnedNavigation && isTrustedNavigation(event.url, websiteOnly)) lastWebsiteUrl = event.url;
-      }
+      if (!event.isMainFrame) return;
+      cancelPinCheck();
+      if (!event.isSameDocument && !pinnedNavigation && isTrustedNavigation(event.url, websiteOnly))
+        lastWebsiteUrl = event.url;
     });
     contents.on('will-redirect', (event) => {
       if (
@@ -437,13 +436,13 @@ function start(): (route?: SubjectRoute) => void {
     });
     contents.on('did-navigate', (_event, url, status) => {
       pinnedNavigation = undefined;
-      responseAdmitted = status >= 200 && status < 300;
-      if (responseAdmitted) remember(url);
+      committedResponseAdmitted = status >= 200 && status < 300;
+      if (committedResponseAdmitted) remember(url);
       recovery = false;
       updateVisibleView();
     });
     contents.on('did-navigate-in-page', (_event, url, mainFrame) => {
-      if (mainFrame && responseAdmitted) remember(url);
+      if (mainFrame && committedResponseAdmitted) remember(url);
     });
     contents.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
       if (mainFrame && code !== -3) showRecovery();
@@ -502,7 +501,7 @@ function start(): (route?: SubjectRoute) => void {
       },
       async pinSubject() {
         const pin =
-          responseAdmitted && !subjectEntry && !recovery && !contents.isLoadingMainFrame()
+          committedResponseAdmitted && !subjectEntry && !recovery && !contents.isLoadingMainFrame()
             ? subjectPinAt(contents.getURL(), origins.webOrigin)
             : undefined;
         if (!pin) {

@@ -60,7 +60,7 @@ import {
   type Offer,
   type Order,
 } from './model.ts';
-import { assertCheckoutEvidence, assertTransactionBound, decideCheckout } from './settlement.ts';
+import { assertCheckoutEvidence, assertTransactionBound, decideCheckoutWithPaidDisposition } from './settlement.ts';
 import * as store from './store.ts';
 import { appendCheckoutMoneyObservations } from './money-observation.ts';
 import metadataUpdate from './store-checkout-metadata.sql';
@@ -1310,7 +1310,8 @@ export function createCommerceCommands(config: {
           // Receipt replay and claim fencing precede evidence validation. Unavailable evidence rolls back
           // this apply, retaining the committed admission and durable work's retry/reconciliation debt.
           assertCheckoutEvidence(snapshot, state.order.settlement === 'paid' || snapshot.paymentStatus === 'paid');
-          let decision = decideCheckout(state, snapshot, claim ? 'admitted-revision' : 'legacy-time');
+          const checkout = decideCheckoutWithPaidDisposition(state, snapshot, claim ? 'admitted-revision' : 'legacy-time');
+          let { decision } = checkout;
           if (
             decision.changed &&
             !permitsBenefits &&
@@ -1363,14 +1364,13 @@ export function createCommerceCommands(config: {
             Date.parse(snapshot.observedAt) < Date.parse(state.order.observedAt)
           )
             throw new Unchanged();
-          // An unchanged loopback observation cannot advance private Work settlement a second time.
-          if (
-            order.workBuyout &&
+          // An equal-clock loopback replay can fill missing disposition evidence without repeating money effects.
+          const repeatedWorkObservation =
+            order.workBuyout !== undefined &&
             !decision.changed &&
             state.order.observedAt !== null &&
-            Date.parse(snapshot.observedAt) === Date.parse(state.order.observedAt)
-          )
-            throw new Unchanged();
+            Date.parse(snapshot.observedAt) === Date.parse(state.order.observedAt);
+          if (repeatedWorkObservation && checkout.paidDisposition === null) throw new Unchanged();
           const businessChanged = decision.changed;
           let applied: Extract<store.AppliedCheckoutDecision, { changed: true }>;
           if (decision.changed) {
@@ -1381,6 +1381,8 @@ export function createCommerceCommands(config: {
               amountTaxMinor: snapshot.amountTaxMinor,
               // The paid receipt's original observation survives later delivery or reconciliation.
               recordFirstPaid: snapshot.status === 'complete' && snapshot.paymentStatus === 'paid',
+              paidDisposition: checkout.paidDisposition,
+              claimedRefresh: claim !== undefined,
             });
             if (!result.changed) throw new Unchanged();
             applied = result;
@@ -1393,8 +1395,9 @@ export function createCommerceCommands(config: {
               newTransactions: [],
             };
           }
-          const release = verifiedAcquisitionRelease(applied.order, snapshot);
-          const dispositionChanged = await recordAcquisitionDisposition(tx, applied.order, release);
+          const release = repeatedWorkObservation ? null : verifiedAcquisitionRelease(applied.order, snapshot);
+          const dispositionChanged =
+            !repeatedWorkObservation && (await recordAcquisitionDisposition(tx, applied.order, release));
           if (applied.order.workBuyout) {
             if (release !== null && dispositionChanged)
               await finalizeWorkUpgradeCredit(tx, applied.order.buyerAccountId, id, 'released');
@@ -1411,14 +1414,16 @@ export function createCommerceCommands(config: {
               }
             }
           }
-          const observations = permitsBenefits
-            ? await appendCheckoutMoneyObservations(tx, r, applied.order, snapshot, {
-                transactionId: command.transactionId,
-                time: authoritativeTimeValue(command.time),
-              })
-            : [];
+          const observations =
+            permitsBenefits && !repeatedWorkObservation
+              ? await appendCheckoutMoneyObservations(tx, r, applied.order, snapshot, {
+                  transactionId: command.transactionId,
+                  time: authoritativeTimeValue(command.time),
+                })
+              : [];
           if (!businessChanged) {
-            if (!observations.length && !dispositionChanged) throw new Unchanged();
+            const hasOtherMetadata = observations.length > 0 || dispositionChanged;
+            if (!hasOtherMetadata && checkout.paidDisposition === null) throw new Unchanged();
             const row = await metadataUpdate.run(tx, {
               route: r,
               id,
@@ -1426,12 +1431,18 @@ export function createCommerceCommands(config: {
               observed_at: snapshot.observedAt,
               at: authoritativeTimeValue(command.time),
               transaction_id: command.transactionId,
+              paid_disposition: checkout.paidDisposition ?? '',
+              claimed_refresh: claim !== undefined,
+              has_other_metadata: hasOtherMetadata,
             });
-            if (!row) throw new SupersededRefresh();
+            if (!row) {
+              if (hasOtherMetadata) throw new SupersededRefresh();
+              throw new Unchanged();
+            }
             applied = {
               ...applied,
               order: { ...applied.order, revision: row.revision, observedAt: snapshot.observedAt },
-              moneyMetadataChanged: true,
+              ...(hasOtherMetadata ? { moneyMetadataChanged: true } : {}),
             };
           }
           const events: CommandEvent[] = [updated(id, applied.order.revision, order.workBuyout)];

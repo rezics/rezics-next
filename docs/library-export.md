@@ -59,6 +59,8 @@ ranges in the same artifact used for download and releases its index and rows wh
 Cancellation during traversal, viewer or session replacement, unmount and terminal failure clear private bytes.
 Return uses locale-aware `/library` with no shelf or filter operands.
 
+The export and recovery pages also host the independently versioned [private Passage Notebook](library-passage-notebook.md).
+
 ## Canonical inventory and omissions
 
 The format is `https://rezics.com/formats/library-export`, `version:1`, with coverage

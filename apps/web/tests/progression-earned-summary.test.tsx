@@ -43,8 +43,12 @@ test('shows exact level progress and the source while only the unfinished reward
   );
   const rewards = within(view.getByRole('region', { name: 'Rewards' }));
   const [achievement, credit] = rewards.getAllByRole('listitem');
+  const pendingReason =
+    'Your original post is recorded. Refresh contribution progress to check for a confirmed reward result.';
   expect(within(achievement!).getByText('Unlocked')).toBeTruthy();
+  expect(within(achievement!).queryByText(pendingReason)).toBeNull();
   expect(within(credit!).getByText('Pending')).toBeTruthy();
+  expect(within(credit!).getByText(pendingReason)).toBeTruthy();
   expect(rewards.queryByText('Available to spend')).toBeNull();
 });
 
@@ -76,8 +80,12 @@ test('reads a correction without a hidden source and preserves independent final
   expect(view.getByText('Contribution corrected')).toBeTruthy();
   expect(view.getByText('-100 XP')).toBeTruthy();
   expect(view.queryByRole('link')).toBeNull();
-  expect(view.getByText('Unlocked')).toBeTruthy();
-  expect(view.getByText('Not awarded')).toBeTruthy();
+  const [achievement, credit] = within(view.getByRole('region', { name: 'Rewards' })).getAllByRole('listitem');
+  const refusedReason = 'This request was ineligible under the rules for this reward.';
+  expect(within(achievement!).getByText('Unlocked')).toBeTruthy();
+  expect(within(achievement!).queryByText(refusedReason)).toBeNull();
+  expect(within(credit!).getByText('Not awarded')).toBeTruthy();
+  expect(within(credit!).getByText(refusedReason)).toBeTruthy();
   expect(view.queryByText('Available to spend')).toBeNull();
 });
 

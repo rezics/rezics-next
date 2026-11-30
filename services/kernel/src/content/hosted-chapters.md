@@ -710,6 +710,14 @@ the default response and every other reader schema keep their existing shape. Th
 `hostedCatalogues({ id }).get` query and strict `HostedRevision` decoder must opt in and accept `title` before the
 mounted reader uses it. This projection adds no native read and selects no chapter body.
 
+The anonymous author Atom endpoint at `/feeds/authors/{accountId}/releases.atom` considers at most five
+current public discussion openings from the native author window. It requests the ordinary Hosted publication
+read with `includeTitle=1` and the public account ID in `rezics-release-author`. The result carries
+`rezics-release-published-at` only when the final native opening observation matches the author and the exact
+selected release is still the current nonempty publication. The timestamp comes from the committed revision.
+Web rechecks the same anonymous author window before emitting titles and exact reader links. Release IDs
+remain stable across fetches, and the response uses no-store.
+
 `hosted_catalogue.for_subject` lists current public publications associated with an
 existing Subject. Candidates come from indexed `subject_thread` rows and same-route
 published catalogue-post subject references. Each page inspects at most 21 raw
@@ -756,6 +764,17 @@ catalogue, original selector, selected immutable revision, kind, parent/origin, 
 client, delegation, authentication epoch and scope ceiling. They retain the original partition epoch, navigation
 origin and 15-minute lifetime. A later release or draft edit does not move a continuing page to another revision.
 Changed query bindings, invalid tokens and replaced partition epochs return 400.
+
+### Dormant stage-review preview
+
+The stage-review projection pairs one Content-owned passage and review opening with Library's current exact
+self checkpoint. It requires the same Edition, publication, occurrence, language, document and block, with the
+checkpoint at or past the passage end. After the first admitted opening it checks the checkpoint again and
+revalidates the current opening before deriving the excerpt. A withheld result carries no preview fields.
+
+Activation requires a retained Content association that keeps stage opinions outside the Global aggregate,
+the Library self-only checkpoint adapter, and a private authorization boundary. The ordinary review and
+Hosted reading routes retain their existing contracts.
 
 ## Author outline
 

@@ -912,6 +912,15 @@ balance movements, never a debit/reversal inferred from status. These requiremen
 [payment-evidence corrections](../../../../docs/research/commerce-payment-evidence-settlement.md#findings-requiring-a-correction-or-explicit-adoption)
 without claiming a new native or promoted-main result.
 
+The buyer-home order keeps its first verified paid observation and original command transaction. It separately
+records the Checkout observation that established its last verified paid disposition. An exact associated
+complete paid Session can confirm the payment, and complete adverse evidence can record a full refund or a
+blocking dispute. A full refund takes precedence. The fenced apply can record this fact independently of an
+entitlement change. Replay preserves the first-paid receipt. Earlier orders without that original witness keep
+an unknown disposition. The server-only point read requires the exact order, buyer, seller and offer revision.
+Prepaid author support still needs an admitted offer revision that binds its authorized author beneficiary and
+fixed term before this payment evidence can be used for support.
+
 Compatible indivisible-benefit policy:
 
 - Partial refunds retain the whole benefit. Aggregate full same-charge/currency pending or requires-action refunds

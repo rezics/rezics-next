@@ -281,6 +281,8 @@ export type EditableCollectionPage = Omit<CollectionPageData, 'memberCount'> &
     filterReleaseKey?: string;
     /** Whether the visible first member page can be exported as a complete public ItemList. */
     publicExport: boolean;
+    /** The current unfiltered occurrence window was read through public disclosure. */
+    publicMemberWindow?: true;
     typeRatios?: Record<string, string>;
     /** Public visibility can be shown without granting owner controls. */
     disclosedVisibility?: 'public' | 'unlisted';
@@ -669,6 +671,15 @@ export async function loadEditableCollectionPage(
     ...(input.filterParams ? { filterParams: input.filterParams } : {}),
     ...(input.filterReleaseKey ? { filterReleaseKey: input.filterReleaseKey } : {}),
     ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+    ...(curatedCollection.visibility === 'public' &&
+    anonymousPublicMembers &&
+    memberState === 'ready' &&
+    !input.filter &&
+    !filterStatus &&
+    !input.filterIgnored?.length &&
+    !Object.keys(input.search ?? {}).length
+      ? { publicMemberWindow: true as const }
+      : {}),
     publicExport:
       memberState === 'ready' &&
       credentialMode === 'anonymous' &&

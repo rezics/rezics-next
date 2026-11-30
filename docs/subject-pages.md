@@ -1478,6 +1478,12 @@ cannot be selected. Each confirmation has its own idempotency key; uncertain ret
 A 409 retains both draft and comparison, requires a reread and another explicit confirmation, and never silently
 resubmits against a new head. Current denial removes review data from display; missing or hidden remains concealed.
 
+An Edition date's rejected Global proposal can supply a fresh correction draft once its exact contribution
+lifecycle confirms the original author. The draft copies the submitted date and citations beside the current
+selection, and the rejected decision remains in its original review. Sending requires the changed-set review.
+A newer Subject revision or changed date slot refreshes that comparison and requires another explicit review
+while preserving the author's draft.
+
 Successful commands reread the ordinary public subject with session continuity. Only the exact candidate in that
 slot at an admitted selected rank confirms public selection. A committed adoption with no confirmed public result
 stays pending. The canonical reader is refreshed and linked after confirmation; private proposal JSON never replaces

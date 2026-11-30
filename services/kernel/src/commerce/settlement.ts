@@ -158,12 +158,23 @@ export function assertCheckoutEvidence(snapshot: CheckoutSnapshot, requirePaymen
   }
 }
 
+export type PaidDisposition = 'confirmed' | 'refund' | 'dispute';
+
 /** Decide from the current provider snapshot without performing effects or mutating the input. */
 export function decideCheckout(
   state: SettlementState,
   snapshot: CheckoutSnapshot,
   precedence: 'legacy-time' | 'admitted-revision' = 'legacy-time',
 ): CheckoutDecision {
+  return decideCheckoutWithPaidDisposition(state, snapshot, precedence).decision;
+}
+
+/** Payment evidence is independent of whether the current buyer or product permits a grant. */
+export function decideCheckoutWithPaidDisposition(
+  state: SettlementState,
+  snapshot: CheckoutSnapshot,
+  precedence: 'legacy-time' | 'admitted-revision' = 'legacy-time',
+): { decision: CheckoutDecision; paidDisposition: PaidDisposition | null } {
   assertTransactionBound(snapshot.transactions);
   if (snapshot.sessionId !== state.order.checkoutSessionId) {
     throw new CheckoutMismatchError('Checkout Session differs from the recorded session');
@@ -174,7 +185,7 @@ export function decideCheckout(
     state.order.observedAt !== null &&
     Date.parse(snapshot.observedAt) < Date.parse(state.order.observedAt)
   ) {
-    return { changed: false };
+    return { decision: { changed: false }, paidDisposition: null };
   }
 
   const { order } = state;
@@ -206,6 +217,14 @@ export function decideCheckout(
     throw new StripeUnavailableError('Checkout current Session does not prove a paid benefit grant or restore');
   }
   const reason = fullyRefunded ? 'refund' : 'dispute';
+  const paidDisposition =
+    settlement === 'paid' &&
+    Number.isFinite(Date.parse(snapshot.observedAt)) &&
+    (!desired || (snapshot.status === 'complete' && snapshot.paymentStatus === 'paid'))
+      ? desired
+        ? 'confirmed'
+        : reason
+      : null;
 
   let entitlement: EntitlementAction = { kind: 'none' };
   if (state.entitlement === null) {
@@ -219,14 +238,17 @@ export function decideCheckout(
   }
 
   if (settlement === state.order.settlement && entitlement.kind === 'none' && newTransactions.length === 0) {
-    return { changed: false };
+    return { decision: { changed: false }, paidDisposition };
   }
   return {
-    changed: true,
-    settlement,
-    paymentIntentId: snapshot.paymentIntentId,
-    observedAt: snapshot.observedAt,
-    entitlement,
-    newTransactions,
+    paidDisposition,
+    decision: {
+      changed: true,
+      settlement,
+      paymentIntentId: snapshot.paymentIntentId,
+      observedAt: snapshot.observedAt,
+      entitlement,
+      newTransactions,
+    },
   };
 }
