@@ -3,7 +3,9 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
+import { createKernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { createSubjectIndexer, IndexWriteError, type SubjectApplyGuard } from '../../src/search/indexer.ts';
 import { createSubjectIndex, discoveryIndexUuid, subjectIndexName } from '../../src/search/indices.ts';
@@ -24,8 +26,10 @@ import { advanceWriterPublicationAdmission, lockPublicationFence } from '../../s
 import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
 import { scopeOrderedNameKey } from '../../src/search/scope-ordered.ts';
 import { assertCompleteSearch } from '../../src/search/complete-search.ts';
-import type { SubjectDocument } from '../../src/search/document.ts';
+import { bulkLines, type SubjectDocument } from '../../src/search/document.ts';
+import { createRealAccess } from '../semantic/real-access.ts';
 import { readContext } from '../semantic/support/public-filter-source.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createCoverageFixture, holdBulk } from './coverage-fixture.ts';
 import { admitTestRankBuild } from './support/type-collection-rank-build.ts';
 
@@ -803,6 +807,210 @@ function recoverableSubjectRelay(t: Awaited<ReturnType<typeof target>>, search =
     writer: createSearchWriterGuard({ ...options, recoverRelayEnrollment: true }),
   });
 }
+
+test('ordinary Subject replaces a known-not-sent index action after a durable terms revision', async () => {
+  const key = crypto.randomUUID();
+  const t = await target(subjectTarget(f.routeKey, f.accountId, key).id);
+  const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(f.search, t.index);
+  const baseline = recoverableSubjectRelay(t);
+  let warmed = await baseline.run(t.partition);
+  while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await baseline.run(t.partition);
+  expect(warmed.status).toBe('read');
+  const previous = await checkpoint(t);
+  const title = 'Original indexed terms';
+  expect((await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: title } }, key)).subject.id).toBe(t.id);
+  const writer = async () =>
+    (
+      await f.admin.query<{
+        incarnation: string;
+        owner_epoch: number;
+        writer_token: string | null;
+        writer_transaction_id: string;
+        writer_position: string;
+        dispatch_state: string;
+        relay_intent: string | null;
+        relay_receipt: string | null;
+        relay_rejected_action: string | null;
+        source_position: string | null;
+        visible_transaction_id: string | null;
+        settled_transaction_id: string | null;
+        settled_position: string | null;
+      }>(
+        `SELECT incarnation,owner_epoch,writer_token,writer_transaction_id,writer_position::text,dispatch_state,
+                relay_intent,relay_receipt,relay_rejected_action,source_position::text,
+                visible_transaction_id,settled_transaction_id,settled_position::text
+         FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
+        [t.partition, t.index, t.id],
+      )
+    ).rows[0]!;
+  const rejected = new OpenSearchError(429, {
+    error: {
+      type: 'circuit_breaking_exception',
+      reason: '[in_flight_requests] Data too large, data for [<http_request>]',
+    },
+  });
+  let rejectedWire: readonly unknown[] | undefined;
+  await expect(
+    recoverableSubjectRelay(t, {
+      ...f.search,
+      async bulk(lines) {
+        rejectedWire = lines;
+        throw rejected;
+      },
+    }).run(t.partition),
+  ).rejects.toBe(rejected);
+  const originalWriter = await writer();
+  expect(originalWriter).toMatchObject({
+    incarnation,
+    dispatch_state: 'dispatched',
+    writer_token: expect.any(String),
+    relay_receipt: null,
+    relay_rejected_action: expect.any(String),
+    source_position: null,
+    visible_transaction_id: null,
+    settled_transaction_id: null,
+    settled_position: null,
+  });
+  expect(JSON.parse(originalWriter.relay_rejected_action!)).toMatchObject({
+    rejected: 'http_request',
+    proof: 'initial_index_not_sent',
+  });
+  const original = decodeRejectedSubjectRelay(originalWriter.relay_rejected_action!);
+  expect(original).toMatchObject({ op: 'index', id: t.id, document: { id: t.id, names: [title] } });
+  expect(rejectedWire).toEqual(bulkLines(writeAlias, [original]));
+  expect(originalWriter.relay_intent).toBe(subjectRelayIntent(original));
+  const documentPath = '/' + t.index + '/_doc/' + t.id;
+  await expect(f.search.request('GET', documentPath)).rejects.toMatchObject({ status: 404 });
+  expect(await checkpoint(t)).toBe(previous);
+
+  const revisedTitle = 'Revised indexed terms';
+  const proposal = { route: 0, id: GLOBAL_CONTEXT };
+  const access = await createRealAccess(f.admin, { editor: f.accountId }, ['statement:propose', 'subject:read'], {
+    registered: ['editor'],
+  });
+  const kernel = createKernel({
+    pool: f.pool,
+    routeKey: f.routeKey,
+    access: access.access,
+    writeRate: access.writeRate,
+    receiptKeys: testReceiptKeys(),
+  });
+  await access.grant(proposal, 'editor', 'statement:propose');
+  try {
+    const revised = await kernel.handle(
+      new Request(`http://kernel.test/v1/subjects/${t.id}/terms`, {
+        method: 'PATCH',
+        headers: {
+          authorization: `Bearer ${access.bearer('editor')}`,
+          'content-type': 'application/json',
+          'idempotency-key': JSON.stringify(crypto.randomUUID()),
+          'if-match': '"1"',
+        },
+        body: JSON.stringify({ labels: { en: revisedTitle } }),
+      }),
+    );
+    const body: unknown = await revised.json();
+    expect(revised.status, JSON.stringify(body)).toBe(200);
+    expect(body).toEqual({ subject: t.id, revision: 2 });
+  } finally {
+    await access.revoke(proposal, 'editor', 'statement:propose');
+  }
+  const { rows: revisions } = await f.admin.query<{ position: string; epoch: number }>(
+    `SELECT position::text,epoch FROM core.outbox WHERE partition_no=$1 AND subject=$2
+       AND type='com.rezics.subject.revised.v1' AND data=$3::jsonb`,
+    [t.partition, t.id, JSON.stringify({ id: t.id, revision: 2, kind: 'terms' })],
+  );
+  expect(revisions).toHaveLength(1);
+  const revision = BigInt(revisions[0]!.position);
+  expect(revisions[0]!.epoch).toBe(originalWriter.owner_epoch);
+  expect(revision).toBeGreaterThan(original.version);
+  expect(await writer()).toEqual(originalWriter);
+  expect(await checkpoint(t)).toBe(previous);
+
+  const dispatch: {
+    sent?: { writer: Awaited<ReturnType<typeof writer>>; version: bigint; document: SubjectDocument };
+  } = {};
+  const searchPath = '/' + t.index + '/_search';
+  const proofPaths = new Set([searchPath, '/' + t.index + '/_mget', documentPath]);
+  const proofReads: string[] = [];
+  const result = await recoverableSubjectRelay(t, {
+    ...f.search,
+    async request<T>(...args: Parameters<typeof f.search.request>) {
+      if (proofPaths.has(args[1])) proofReads.push(args[1]);
+      return f.search.request<T>(...args);
+    },
+    async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]) {
+      expect(dispatch.sent).toBeUndefined();
+      expect(lines).toHaveLength(2);
+      const { version } = (lines[0] as { index: { version: number } }).index;
+      const freshVersion = BigInt(version);
+      const document = lines[1] as SubjectDocument;
+      expect(lines[0]).toEqual({ index: { _index: writeAlias, _id: t.id, version, version_type: 'external' } });
+      expect(document).toMatchObject({ id: t.id, names: [revisedTitle] });
+      expect(freshVersion).toBeGreaterThan(original.version);
+      expect(freshVersion).toBeGreaterThanOrEqual(revision);
+      expect(options?.query?.refresh).toBe('wait_for');
+      const freshWriter = await writer();
+      expect(freshWriter).toMatchObject({
+        incarnation,
+        owner_epoch: originalWriter.owner_epoch,
+        dispatch_state: 'dispatched',
+        writer_token: expect.any(String),
+        relay_intent: subjectRelayIntent({ op: 'index', id: t.id, version: freshVersion, document }),
+        relay_receipt: null,
+        relay_rejected_action: null,
+        source_position: null,
+        visible_transaction_id: null,
+        settled_transaction_id: expect.any(String),
+        settled_position: expect.any(String),
+      });
+      expect(freshWriter.writer_token).not.toBe(originalWriter.writer_token);
+      expect(freshWriter.writer_transaction_id).not.toBe(originalWriter.writer_transaction_id);
+      expect(freshWriter.settled_transaction_id).not.toBe(originalWriter.writer_transaction_id);
+      expect(freshWriter.settled_transaction_id).not.toBe(freshWriter.writer_transaction_id);
+      const cancellation = BigInt(freshWriter.settled_position!);
+      expect(cancellation).toBeGreaterThan(revision);
+      expect(cancellation).toBeLessThan(BigInt(freshWriter.writer_position));
+      expect(await checkpoint(t)).toBe(previous);
+      dispatch.sent = { writer: freshWriter, version: freshVersion, document };
+      return f.search.bulk<T>(lines, options);
+    },
+  }).run(t.partition);
+  expect(proofReads).toEqual([]);
+  if (!dispatch.sent || result.status !== 'read')
+    throw new Error('The ordinary relay did not dispatch and checkpoint the revised Book');
+  const { writer: freshWriter, version: freshVersion, document } = dispatch.sent;
+  const settled = await writer();
+  expect(settled).toMatchObject({
+    dispatch_state: 'settled',
+    writer_token: null,
+    writer_transaction_id: freshWriter.writer_transaction_id,
+    relay_intent: null,
+    relay_receipt: null,
+    relay_rejected_action: null,
+    source_position: String(freshVersion),
+    visible_transaction_id: expect.any(String),
+  });
+  expect(settled.visible_transaction_id).toBe(settled.settled_transaction_id);
+  expect(settled.visible_transaction_id).not.toBe(freshWriter.settled_transaction_id);
+  expect(result.position).toBeGreaterThanOrEqual(revision);
+  expect(await checkpoint(t)).toBe(result.position);
+  const { body } = await f.search.request<{ hits: { hits: unknown[] } }>(
+    'POST',
+    searchPath,
+    { version: true, query: { ids: { values: [t.id] } } },
+    { query: { allow_partial_search_results: false } },
+  );
+  assertCompleteSearch(body);
+  expect(body.hits.hits).toEqual([
+    expect.objectContaining({
+      _index: t.index,
+      _id: t.id,
+      _version: Number(freshVersion),
+      _source: document,
+    }),
+  ]);
+}, 60_000);
 
 test('ordinary Subject prepares the listing and native name key concurrently before dispatch', async () => {
   const key = crypto.randomUUID();

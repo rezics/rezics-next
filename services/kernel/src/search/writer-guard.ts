@@ -72,6 +72,7 @@ import { prepareSubjectRelayActions } from './subject-relay-actions.ts';
 import {
   decodeRejectedSubjectRelay,
   findSubjectRelayReplayCandidates,
+  initialSubjectRelayRejectionProof,
   matchSubjectRelayReplay,
   proveSubjectRelayDispatch,
   retainSubjectRelayRetry,
@@ -2055,17 +2056,23 @@ export function createSearchWriterGuard(options: {
 
       if (outcomes.failure) throw outcomes.failure;
     }
-    async function retryRejected() {
-      // Claim one confirmed rejection. An index retry keeps its exact body under uncertain custody.
+    async function retryRejected(ordinaryObligation?: bigint): Promise<'cancelled' | void> {
+      // Resolve one confirmed rejection. A claimed index retry keeps its exact body under uncertain custody.
       const row = await withReadTransaction(
         options.pool,
         async (tx) =>
           (
             await tx.query<
-              Omit<RelayDispatch, 'source_position'> & { relay_rejected_action: string; confirmed_siblings: boolean }
+              Omit<RelayDispatch, 'source_position'> & {
+                relay_rejected_action: string;
+                initial_not_sent: boolean | null;
+                confirmed_siblings: boolean;
+              }
             >(
               `SELECT r.original_id, r.owner_epoch, r.writer_token, r.writer_transaction_id, r.writer_position::text,
-                  r.relay_intent, r.relay_rejected_action, EXISTS (
+                  r.relay_intent, r.relay_rejected_action,
+                  r.relay_rejected_action::jsonb->>'proof'='${initialSubjectRelayRejectionProof}' AS initial_not_sent,
+                  EXISTS (
                     SELECT FROM search.identity_writer AS w
                     WHERE (w.partition_no,w.physical_target,w.incarnation,w.owner_epoch)=
                           (r.partition_no,r.physical_target,r.incarnation,r.owner_epoch)
@@ -2097,18 +2104,33 @@ export function createSearchWriterGuard(options: {
         action.version < receipt.position
       )
         throw pending;
-      const retryAction = action.op === 'index' ? retainSubjectRelayRetry(action) : null;
-      const claimed = await runCommand(options.pool, commandOptions, async (tx, context) => {
+      let cancel = false;
+      if (ordinaryObligation !== undefined && row.initial_not_sent && action.op === 'index') {
+        // Older markers may describe a rejected replay of an earlier uncertain transport.
+        const floor = action.version > ordinaryObligation ? action.version : ordinaryObligation;
+        const { actions } = await prepareActions(partition, [action.id], floor, true);
+        cancel = !matchSubjectRelayReplay(actions[0]!, action.version, row.relay_intent, null);
+        if (cancel) await checkAllocation();
+      }
+      const retryAction = !cancel && action.op === 'index' ? retainSubjectRelayRetry(action) : null;
+      const updated = await runCommand(options.pool, commandOptions, async (tx, context) => {
         const own = await native(tx, context.transactionId);
         if (own.epoch !== receipt.epoch || action.version >= own.position) throw pending;
         await publicationAdmission(tx);
         const target = await gate(tx, own, incarnation, writeAlias, false);
         if (target.closed_token) throw pending;
         const changedRow = await tx.query(
-          `UPDATE search.identity_writer SET relay_rejected_action=$11
+          `UPDATE search.identity_writer SET relay_rejected_action=$11,
+             writer_token=CASE WHEN $12::boolean THEN NULL ELSE writer_token END,
+             relay_intent=CASE WHEN $12 THEN NULL ELSE relay_intent END,
+             dispatch_state=CASE WHEN $12 THEN 'cancelled' ELSE dispatch_state END,
+             settled_transaction_id=CASE WHEN $12 THEN $13::uuid ELSE settled_transaction_id END,
+             settled_position=CASE WHEN $12 THEN $14::bigint ELSE settled_position END
            WHERE partition_no=$1 AND physical_target=$2 AND original_id=$3 AND incarnation=$4 AND owner_epoch=$5
              AND writer_token=$6 AND writer_transaction_id=$7 AND writer_position=$8 AND relay_intent=$9
-             AND relay_rejected_action=$10 AND closed_job IS NULL AND dispatch_state='dispatched'`,
+             AND relay_rejected_action=$10 AND closed_job IS NULL AND dispatch_state='dispatched'
+             AND relay_receipt IS NULL
+             AND (NOT $12 OR relay_rejected_action::jsonb->>'proof'='${initialSubjectRelayRejectionProof}')`,
           [
             partition,
             options.index,
@@ -2121,13 +2143,18 @@ export function createSearchWriterGuard(options: {
             row.relay_intent,
             row.relay_rejected_action,
             retryAction,
+            cancel,
+            own.transactionId,
+            String(own.position),
           ],
         );
         if (!changedRow.rowCount) return noEffect(false);
         return { value: true, events: changed() };
       });
+      if (!updated.value) return;
+      if (cancel) return 'cancelled';
       // Index claims go through the live engine and current Source checks in ordinary recovery.
-      if (claimed.value && retryAction === null) await submit(row.writer_token, receipt, [action]);
+      if (retryAction === null) await submit(row.writer_token, receipt, [action]);
     }
     async function retryReceiptlessIndex(candidates: readonly string[]) {
       const { rows: originals } = await options.pool.query<RelayDispatch>(
@@ -3118,10 +3145,10 @@ export function createSearchWriterGuard(options: {
       });
       const enrollment = await enrollWriter().catch(async (error) => {
         if (!relay || (error !== pending && error !== publicationFenced && error !== generationClosed)) throw error;
-        if (error === pending) await retryRejected();
+        const rejection = error === pending ? await retryRejected(obligation) : undefined;
         const recovered = await recoverRelay();
-        if (!recovered || error !== pending) throw error;
-        // Settlement covers the original version. Apply the current batch through the ordinary Source path.
+        if ((rejection !== 'cancelled' && !recovered) || error !== pending) throw error;
+        // Keep the current batch behind a fresh Source apply after settling or cancelling the original.
         return enrollWriter();
       });
       const receipt = enrollment.value;

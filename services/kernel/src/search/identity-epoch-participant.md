@@ -62,6 +62,13 @@ owner epoch and physical incarnation, requires an empty relay receipt, and prese
 Calling bulk ends this cancellation authority, even if the call fails. A later process needs durable evidence
 to resolve an uncertain dispatch.
 
+An ordinary initial index dispatch can retain proof that the OpenSearch HTTP request breaker rejected it
+before the bulk handler. While that exact rejection remains unclaimed, the relay checks the current Source.
+If the original action has changed, cancellation and a retry claim compete for the same native writer row.
+Cancellation preserves the earlier visible receipt and Source position. A fresh apply must still cover the
+full captured batch before the checkpoint moves. Historical rejection receipts without initial-dispatch proof,
+and retries that have already claimed the original, cannot use this cancellation.
+
 Each newly created physical Subject index receives a fresh opaque write alias in the same engine creation request.
 The guard never installs or repairs an alias on an existing index. Missing legacy allocation metadata is unavailable.
 Guarded bulk uses that alias with `require_alias`, all active shards, external versions and refresh visibility,

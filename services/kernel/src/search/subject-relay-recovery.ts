@@ -9,6 +9,8 @@ type SubjectRelaySubmission =
   | { kind: 'response'; items: (string | null)[]; failure?: IndexWriteError }
   | { kind: 'not_sent'; items: string[]; failure: OpenSearchError };
 
+export const initialSubjectRelayRejectionProof = 'initial_index_not_sent';
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -42,7 +44,11 @@ export async function submitSubjectRelay(
     return {
       kind: 'not_sent',
       items: actions.map((action) =>
-        JSON.stringify({ rejected: 'http_request', action: { ...action, version: String(action.version) } }),
+        JSON.stringify({
+          rejected: 'http_request',
+          ...(action.op === 'index' && { proof: initialSubjectRelayRejectionProof }),
+          action: { ...action, version: String(action.version) },
+        }),
       ),
       failure: error,
     };
