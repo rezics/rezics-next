@@ -1,5 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { getByRole, getByText } from '@testing-library/dom';
+import { getByRole, getByText, queryByRole } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act, createElement, Fragment, type MouseEvent } from 'react';
 import * as start from '../.storybook/react-start';
@@ -875,6 +875,85 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     await view.settle(() => !row('chosen') && !group());
   } finally {
     await view.unmount();
+  }
+});
+
+test('a grouped Inbox notice can read, set and clear the exact conversation mute', async () => {
+  const threadId = '019b0000-0000-7000-8000-000000000001';
+  const rows = ['selected', 'sibling', 'moderation'].map((id) => {
+    const reportId = id === 'moderation' ? 'private-report' : null;
+    return {
+      ...notice(id),
+      kind: reportId ? 'moderation_decision' : 'reply',
+      threadId,
+      reportId,
+      href: reportId ? `/en/moderation/reports/${reportId}` : `/threads/${threadId}#post-${id}`,
+      target: {
+        state: 'available' as const,
+        threadId,
+        postId: id,
+        boardId: 'board',
+        threadTitle: 'Current discussion',
+        boardTitle: null,
+      },
+      actions: {
+        open: reportId
+          ? { kind: 'report_outcome' as const, reportId }
+          : { kind: 'thread_post' as const, threadId, postId: id },
+        markSeen: { method: 'POST' as const, path: `/v1/accounts/alice/notifications/${id}:markSeen` },
+      },
+    };
+  });
+  const muteTransport = await import('../src/inbox/conversation-mute-transport');
+  const preferencesTransport = await import('../src/settings/actions');
+  let muted = false;
+  const requestMute = spyOn(muteTransport, 'requestConversationMute').mockImplementation(async ({ data }) => {
+    muted = data.muted ?? muted;
+    return { kind: 'current', muted };
+  });
+  const savePreferences = spyOn(preferencesTransport, 'saveNotifications').mockImplementation(async () => {
+    throw new Error('Unexpected account-wide preference write');
+  });
+  const acknowledge = mock(async () => {});
+  const originalMarkPageCalls = seenCommands.length;
+  const view = await mountRouted(async () => readyInboxPage(rows, null, 'alice'), acknowledge);
+  const group = () => view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]');
+  try {
+    await view.settle(() => !!group());
+    const selected = group()!.querySelector<HTMLElement>('[data-notice-id="selected"]')!;
+    const moderation = view.host.querySelector<HTMLElement>('[data-notice-id="moderation"]')!;
+    const options = { name: m.inbox_conversation_mute_options() };
+    expect(queryByRole(moderation, 'button', options)).toBeNull();
+    expect(requestMute).not.toHaveBeenCalled();
+
+    await act(async () => {
+      group()!.open = true;
+      getByRole(selected, 'button', options).click();
+    });
+    const choice = (name: string) => queryByRole(selected, 'button', { name });
+    await view.settle(() => !!choice(m.inbox_conversation_mute()));
+    await act(async () => choice(m.inbox_conversation_mute())!.click());
+    await view.settle(() => !!choice(m.inbox_conversation_unmute()));
+    await act(async () => choice(m.inbox_conversation_unmute())!.click());
+    await view.settle(() => !!choice(m.inbox_conversation_mute()));
+
+    expect(requestMute.mock.calls.map(([request]) => request.data)).toEqual([
+      { viewerId: 'alice', threadId },
+      { viewerId: 'alice', threadId, muted: true },
+      { viewerId: 'alice', threadId, muted: false },
+    ]);
+    expect(requestMute.mock.calls.map(([request]) => new Headers(request.headers).get('X-CSRF-Token'))).toEqual(
+      Array.from({ length: 3 }, () => 'original-token'),
+    );
+    expect(view.host.querySelectorAll('[data-notice-id][data-unread="true"]')).toHaveLength(3);
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(seenCommands).toHaveLength(originalMarkPageCalls);
+    expect(savePreferences).not.toHaveBeenCalled();
+    expect(view.preferenceWrites).toEqual([]);
+  } finally {
+    await view.unmount();
+    requestMute.mockRestore();
+    savePreferences.mockRestore();
   }
 });
 
