@@ -120,6 +120,23 @@ try {
   assert.deepEqual(await windowSize(), size, 'The restored window dimensions differ from the saved dimensions.');
   assert.equal(externalRequests, 0, 'External navigation reached the canary after the denial check.');
   console.log('GIO restart restored ' + warmId + ' and ' + size.width + '×' + size.height + ' window dimensions.');
+
+  const shell = await evaluate<number>("require('electron').BrowserWindow.getAllWindows()[0].webContents.id");
+  await evaluate(
+    "require('electron').Menu.getApplicationMenu().items.find((item) => item.label === 'File')" +
+      ".submenu.items.find((item) => item.label === 'Open Subject Link…').click()",
+  );
+  await until('The local Subject form did not appear', () =>
+    evaluate<boolean>(websiteAction(shell, "document.querySelector('#subject-entry').hidden === false")),
+  );
+  await submitSubjectEntry(shell, 'file:///unselected.jsonld');
+  await until('The Subject form did not refuse a file URL', () =>
+    evaluate<boolean>(websiteAction(shell, "document.querySelector('#subject-error').hidden === false")),
+  );
+  assert.equal((await observeSubject(warmId, warmTitle)).url, warm.url);
+  await submitSubjectEntry(shell, `${webOrigin}/en/subjects/${coldId}`);
+  await observeSubject(coldId, coldTitle);
+  console.log('The native Subject form refused a file URL and opened an existing Web Subject URL.');
   await stop();
 } catch (error) {
   const lines = (await readFile(logPath, 'utf8')).split('\n');
@@ -157,6 +174,18 @@ function link(id: string): string {
 function websiteAction(contents: number, script: string): string {
   return (
     "require('electron').webContents.fromId(" + contents + ').executeJavaScript(' + JSON.stringify(script) + ', true)'
+  );
+}
+
+async function submitSubjectEntry(contents: number, input: string): Promise<void> {
+  await evaluate(
+    websiteAction(
+      contents,
+      `document.querySelector('#subject-url').value = ${JSON.stringify(input)};
+       document.querySelector('#subject-entry').requestSubmit();`,
+    ),
+    'submit the local Subject form',
+    true,
   );
 }
 
