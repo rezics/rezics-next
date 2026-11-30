@@ -5465,6 +5465,8 @@
   "library_collection_draft_navigation_title": "¿Salir del borrador de la colección?",
   "library_collection_draft_navigation_unsaved": "Tienes cambios sin guardar en la colección.",
   "library_collection_edit": "Editar",
+  "library_collection_hide_finished_books": "Ocultar los libros terminados de esta página",
+  "library_collection_all_finished_hidden": "El filtro oculta todos los libros de esta página.",
   "library_collection_empty": "Esta colección aún no tiene miembros.",
   "library_collection_export_copied": "ItemList copiada.",
   "library_collection_export_copy": "Copiar ItemList",

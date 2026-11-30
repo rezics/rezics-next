@@ -5465,6 +5465,8 @@
   "library_collection_draft_navigation_title": "离开此收藏集草稿？",
   "library_collection_draft_navigation_unsaved": "你有未保存的收藏集更改。",
   "library_collection_edit": "编辑",
+  "library_collection_hide_finished_books": "隐藏此页已读完的书",
+  "library_collection_all_finished_hidden": "此页的书已全部被筛选器隐藏。",
   "library_collection_empty": "这个收藏集还没有成员。",
   "library_collection_export_copied": "已复制 ItemList。",
   "library_collection_export_copy": "复制 ItemList",

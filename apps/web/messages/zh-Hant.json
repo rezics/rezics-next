@@ -5465,6 +5465,8 @@
   "library_collection_draft_navigation_title": "要離開收藏集草稿嗎？",
   "library_collection_draft_navigation_unsaved": "收藏集有尚未儲存的變更。",
   "library_collection_edit": "編輯",
+  "library_collection_hide_finished_books": "隱藏此頁已讀完的書",
+  "library_collection_all_finished_hidden": "此頁的書已全部被篩選條件隱藏。",
   "library_collection_empty": "這個收藏集還沒有成員。",
   "library_collection_export_copied": "已複製 ItemList。",
   "library_collection_export_copy": "複製 ItemList",
