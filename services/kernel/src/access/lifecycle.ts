@@ -163,6 +163,10 @@ export type AuthenticationBarrierReceipt = {
 export type LifecycleRequest = Omit<PermissionContext, 'pool'> & { actor: AccountActor };
 type LifecycleReadBoundary = Pick<LifecycleRequest, 'deadline' | 'work'>;
 export type LifecycleCommand = { accountId: string; key: string };
+export type EmailChangeManagement = {
+  prepare(attempt: CommandAttempt): Promise<object>;
+  authorize(tx: AccessClient, attempt: CommandAttempt, proof: object): Promise<void>;
+};
 export type AuthenticationBarrierCommand = LifecycleCommand & {
   purpose: 'consent-reduction' | 'recovery' | 'email-change';
   expectedMinimumAuthnEpoch: number;
@@ -1295,6 +1299,7 @@ export function createLifecycleInternals(
       value: AuthenticationBarrierCommand,
       verifyAtAttempt: () => Promise<boolean>,
       management?: OpeningManagement,
+      emailManagement?: EmailChangeManagement,
     ) {
       const input = { ...value };
       const route = accountRoute(input.accountId);
@@ -1351,9 +1356,25 @@ export function createLifecycleInternals(
               // advance never needs it, so a refusal here is only held until the lock shows the floor.
               const opening =
                 input.openingReceiptId === undefined ? undefined : await readOpening(attempt).catch(() => undefined);
-              return { verified, opening };
+              let email: { proof: object } | { error: unknown } | undefined;
+              if (input.purpose === 'email-change' && emailManagement) {
+                try {
+                  email = { proof: await emailManagement.prepare(attempt) };
+                } catch (error) {
+                  email = { error };
+                }
+              }
+              return { verified, opening, email };
             },
-            async authorize(tx, attempt, prepared: { verified: boolean; opening?: PreparedOpening }) {
+            async authorize(
+              tx,
+              attempt,
+              prepared: {
+                verified: boolean;
+                opening?: PreparedOpening;
+                email?: { proof: object } | { error: unknown };
+              },
+            ) {
               requireAllowed(prepared.verified === true);
               const { opening } = prepared;
               // Route then id order, the operator's account included, as every lock of the pair.
@@ -1394,7 +1415,11 @@ export function createLifecycleInternals(
                 return 'receipt-only';
               }
               requireAllowed(Date.parse(input.proofExpiresAt) > Date.parse(authoritativeTimeValue(attempt.time)));
-              if (input.purpose === 'email-change') requireAllowed(!automated && !account.fenced);
+              if (input.purpose === 'email-change') {
+                requireAllowed(!automated && !account.fenced && emailManagement && prepared.email);
+                if ('error' in prepared.email) throw prepared.email.error;
+                await emailManagement.authorize(tx, attempt, prepared.email.proof);
+              }
               if (automated) {
                 requireAllowed(management && opening);
                 const current = await openingRow(tx);

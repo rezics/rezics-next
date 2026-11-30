@@ -1,10 +1,11 @@
 import type {
   EmailChangeAccessPorts,
   EmailChangeBarrierRequest,
+  EmailChangeBarrierProof,
   EmailChangeCompletionRequest,
   EmailChangeProofPort,
 } from '@rezics/auth-contract';
-import type { createLifecycleInternals } from './lifecycle.ts';
+import type { EmailChangeManagement, createLifecycleInternals } from './lifecycle.ts';
 import { LifecycleDeniedError } from './contract/errors.ts';
 import { routeOf } from '../route/route.ts';
 
@@ -70,9 +71,11 @@ const sameRequest = (proof: EmailChangeBarrierRequest, input: EmailChangeBarrier
 export function createEmailChangeBarrierCapabilities({
   lifecycle,
   proofs,
+  management,
 }: {
   lifecycle: Lifecycle;
   proofs: EmailChangeProofPort;
+  management: (proof: EmailChangeBarrierProof) => EmailChangeManagement;
 }): EmailChangeAccessPorts {
   async function resolve(input: EmailChangeBarrierRequest) {
     const proof = await proofs.verifyBarrier({ ...input });
@@ -103,8 +106,14 @@ export function createEmailChangeBarrierCapabilities({
           },
           async () => {
             const current = await resolve(input);
-            return current.digest === proof.digest && current.expiresAt === proof.expiresAt;
+            return (
+              current.digest === proof.digest &&
+              current.expiresAt === proof.expiresAt &&
+              JSON.stringify(current.principal) === JSON.stringify(proof.principal)
+            );
           },
+          undefined,
+          management(proof),
         ),
       );
       const receipt = await lifecycle.readFenceReceipt(input.accountId, result.value.receiptId);

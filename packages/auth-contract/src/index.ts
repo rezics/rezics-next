@@ -1,5 +1,6 @@
 import type { EmailChangeAccessPorts } from './email-change-barrier.ts';
 export type {
+  EmailChangePrincipal,
   EmailChangeBarrierRequest,
   EmailChangeBarrierReceipt,
   EmailChangeCompletionRequest,
