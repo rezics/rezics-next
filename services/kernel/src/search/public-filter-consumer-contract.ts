@@ -81,6 +81,8 @@ export type PublicFilterConsumerCapture =
   | Readonly<{
       status: 'captured';
       queried: PublicFilterQueriedObservation;
+      /** Original consumer whose Source scope was verified for this keyset rollover. */
+      predecessor?: PublicFilterConsumer;
       repair: PublicFilterConsumerJob;
       cost: PublicFilterCost;
     }>
@@ -149,7 +151,11 @@ export interface PublicFilterConsumerOperations {
     refill?: PublicFilterConsumerRefill,
   ): Promise<DiscoveryConsumerQuery>;
   capture(
-    request: Readonly<{ plan: PublicCanonicalCaptureInput; snapshot: 'pit' | 'prepared' }>,
+    request: Readonly<{
+      plan: PublicCanonicalCaptureInput;
+      snapshot: 'pit' | 'prepared';
+      predecessor?: PublicFilterConsumer;
+    }>,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture>;
   query(

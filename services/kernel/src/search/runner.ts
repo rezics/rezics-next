@@ -30,8 +30,13 @@ import { CollectionDiscoveryReadinessError } from './collection-discovery.ts';
 import { resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches, readDiscoveryPhysicalIdentity } from './indices.ts';
 import type { PublicPreparation } from './public-preparation.ts';
+import {
+  currentSubjectProjectionObservation,
+  currentSubjectScheduleObservation,
+  currentSubjectTransportMode,
+} from './subject-schedule-observation.ts';
 import type { Pool, PoolClient } from 'pg';
-import { relayConcurrencyForPool, startRelays } from '../events/relays.ts';
+import { relayConcurrencyForPool, startRelays, type RelayScheduleObservation } from '../events/relays.ts';
 import {
   OpenSearchError,
   SearchUnavailableError,
@@ -120,6 +125,9 @@ export async function startSearchIndexing(options: {
   intervalMs?: number;
   discoverMs?: number;
   concurrency?: number;
+  maxSubjectTransportHomes?: number;
+  durableSubjectTransportReady?: true;
+  observeSubjectSchedule?: (observation: RelayScheduleObservation) => void;
   retireAfterMs?: number;
   discovery?: {
     routeKey: Uint8Array;
@@ -140,6 +148,10 @@ export async function startSearchIndexing(options: {
   if (!Number.isFinite(retireAfterMs) || retireAfterMs < 0)
     throw new RangeError('retireAfterMs must be a non-negative finite number');
   const lifetime = new AbortController();
+  const observeSubjectSchedule = options.observeSubjectSchedule ?? currentSubjectScheduleObservation();
+  const observeSubjectProjection = currentSubjectProjectionObservation();
+  const fixtureDurableReady = currentSubjectTransportMode() === 'durable-ready';
+  const maxSubjectTransportHomes = fixtureDurableReady ? 2 : options.maxSubjectTransportHomes;
   const search = runnerSearch(options.search, lifetime.signal);
   const relayLifetime = new AbortController();
   const relaySearch = runnerSearch(options.search, relayLifetime.signal);
@@ -280,6 +292,7 @@ export async function startSearchIndexing(options: {
                 listing: options.listing,
                 index: subjectIndexName(options.prefix, generation),
                 recoverRelayEnrollment: true,
+                ...((fixtureDurableReady || options.durableSubjectTransportReady) && { retainRelayReady: true }),
               }),
             });
           }),
@@ -300,7 +313,12 @@ export async function startSearchIndexing(options: {
             // A replacement must inherit intent before its first partition scan can run.
             paused,
             ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
-            concurrency: options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES),
+            ...(observeSubjectSchedule ? { observeSchedule: observeSubjectSchedule } : {}),
+            ...(observeSubjectProjection ? { observeProjection: observeSubjectProjection } : {}),
+            ...(maxSubjectTransportHomes === undefined ? {} : { maxTransportHomes: maxSubjectTransportHomes }),
+            concurrency: fixtureDurableReady
+              ? 1
+              : (options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES)),
           }),
         );
         current = next;

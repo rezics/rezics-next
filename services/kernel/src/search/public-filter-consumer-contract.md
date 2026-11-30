@@ -77,6 +77,11 @@ The page layer can certify EOF only at `consumed === examined && window.exhauste
 continuation retains the actual execution/consumed locator within its existing bound. Native exhaustion does not
 replace final `readStatus` authorization. No raw frontier or new authority is public.
 
+A signed Subject continuation that has spent its original allowance can start a prepared capture at its retained
+keyset and rating phase. The successor has its own observation and allowance. Search can change the read-definition
+and corresponding projection generation only after Source resolves the predecessor and verifies the same source,
+meaning, dependencies, predicate and order. The physical target, incarnation and consumer generation must match.
+
 If an unpublished Subject observation has adopted its original Source cut while receiver
 acknowledgments are pending, Search moves its repair work to that observation and retains the
 registration's bootstrap pointer. A capture with either snapshot kind returns the same active

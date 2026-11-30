@@ -10,10 +10,12 @@ import {
 } from '../../src/search/opensearch.ts';
 import {
   decodeRejectedSubjectRelay,
+  decodeSubjectRelayReady,
   decodeSubjectRelayRetry,
   findSubjectRelayReplayCandidates,
   matchSubjectRelayReplay,
   proveSubjectRelayDispatch,
+  retainSubjectRelayReady,
   retainSubjectRelayRetry,
   submitSubjectRelay,
   subjectRelayIntent,
@@ -491,6 +493,31 @@ test('a retained Subject retry keeps the exact action and cannot decode as a kno
       }),
     ),
   ).toThrow('Invalid retained Subject relay retry');
+});
+
+test('an unsent Subject ready record preserves only a safe exact index action', () => {
+  const stored = retainSubjectRelayReady(action);
+  expect(decodeSubjectRelayReady(stored)).toEqual(action);
+  expect(subjectRelayIntent(decodeSubjectRelayReady(stored))).toBe(subjectRelayIntent(action));
+  expect(() => decodeSubjectRelayRetry(stored)).toThrow('Invalid retained Subject relay rejection');
+  expect(() => decodeRejectedSubjectRelay(stored)).toThrow('Invalid retained Subject relay rejection');
+  const invalidVersion = BigInt(Number.MAX_SAFE_INTEGER) + 1n;
+  expect(() => retainSubjectRelayReady({ ...action, version: invalidVersion })).toThrow(
+    'Invalid retained Subject relay ready action',
+  );
+  expect(() =>
+    decodeSubjectRelayReady(
+      JSON.stringify({ ...JSON.parse(stored), action: { ...action, version: String(invalidVersion) } }),
+    ),
+  ).toThrow('Invalid retained Subject relay ready action');
+  expect(() =>
+    decodeSubjectRelayReady(
+      JSON.stringify({
+        ...JSON.parse(stored),
+        action: { op: 'delete', id: action.id, version: String(action.version) },
+      }),
+    ),
+  ).toThrow('Invalid retained Subject relay ready action');
 });
 
 test('ambiguous transport errors propagate with no rejected-action receipt', async () => {

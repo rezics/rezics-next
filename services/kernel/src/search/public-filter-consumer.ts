@@ -42,6 +42,7 @@ import type {
   PublicFilterConsumer,
   PublicFilterDependencyKey,
   PublicFilterProjectionMeaning,
+  PublicFilterSourceDefinition,
 } from '../semantic/index.ts';
 import {
   PUBLIC_FILTER_PREPARATION_BATCH_SIZE,
@@ -76,6 +77,21 @@ export type CompiledPublicFilterConsumerCapture = Readonly<{
   textLeaves: ReturnType<typeof compileText>['leaves'];
   dependencyKeys: readonly PublicFilterDependencyKey[];
 }>;
+
+function sameKeysetScope(previous: PublicFilterSourceDefinition, next: PublicFilterSourceDefinition): boolean {
+  const original = previous.capture;
+  const successor = next.capture;
+  if ('representation' in original || 'purpose' in original || 'representation' in successor || 'purpose' in successor)
+    return false;
+  if (!successor.after || previous.meaning.digest !== next.meaning.digest) return false;
+  const { after: _oldAfter, ratingPhase: _oldPhase, ...oldQuery } = original;
+  const { after: _newAfter, ratingPhase: _newPhase, ...newQuery } = successor;
+  return (
+    isDeepStrictEqual(previous.source, next.source) &&
+    isDeepStrictEqual(previous.dependencyKeys, next.dependencyKeys) &&
+    isDeepStrictEqual(oldQuery, newQuery)
+  );
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -681,6 +697,7 @@ import type {
 } from '../semantic/index.ts';
 import type {
   PublicCanonicalCaptureInput,
+  PublicFilterConsumerOperations,
   PublicFilterConsumerOperationsFactory,
   PublicDiscoveryConsumerOperations,
   PublicFilterConsumerQuery,
@@ -1387,6 +1404,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   }
   type Page = {
     context: PublicFilterConsumerContext;
+    predecessor?: PublicFilterConsumer;
     bookBinding?: boolean;
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation'> & {
       queried: PublicFilterQueriedObservation;
@@ -3265,6 +3283,31 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         ),
       );
       if (registered.status !== 'registered') return m.unavailable('registration_missing');
+      const previous = page?.predecessor;
+      if (previous && !isDeepStrictEqual(previous, registered.consumer)) {
+        const next = registered.consumer;
+        if (
+          !binding.readDefinition ||
+          !previous.readDefinition ||
+          previous.projectionGeneration !== previous.readDefinition ||
+          next.projectionGeneration !== next.readDefinition ||
+          !isDeepStrictEqual(
+            { ...previous, readDefinition: next.readDefinition, projectionGeneration: next.projectionGeneration },
+            next,
+          )
+        )
+          return m.unavailable('incarnation_changed');
+        const original = m.take(
+          await binding.readDefinition({ source: config.source, id: previous.readDefinition }, context),
+        );
+        if (original.status !== 'resolved')
+          return m.unavailable(original.reason === 'deadline' ? 'deadline' : 'source_pending');
+        if (
+          original.definition.readDefinition !== previous.readDefinition ||
+          !sameKeysetScope(original.definition, resolved.definition)
+        )
+          return m.unavailable('incarnation_changed');
+      }
       const registration = registered.registration;
       if (page && snapshot === 'pit' && !publication && 'bookTypeList' in canonical && canonical.bookTypeList)
         page.bookBinding = true;
@@ -4557,15 +4600,25 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     return save(work, encoded, false, m);
   }
   async function captureForPage(
-    request: Readonly<{ plan: PublicCanonicalCaptureInput; snapshot: 'pit' | 'prepared' }>,
+    request: Parameters<PublicFilterConsumerOperations['capture']>[0],
     incoming: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture> {
     const context = Object.freeze({ deadline: incoming.deadline });
     const page = newPage(context);
-    const result = await capturePlan(request.plan, request.snapshot, context, page);
+    const { plan, snapshot, predecessor } = request;
+    if (predecessor) {
+      if (snapshot !== 'prepared' || 'purpose' in plan || 'representation' in plan || !plan.after)
+        return page.m.unavailable('incarnation_changed');
+      page.predecessor = predecessor;
+    }
+    const result = await capturePlan(plan, snapshot, context, page);
     // The public report must not alias the private meter that will fund query,
     // own rows, all refills and finalization. Recognition is one-shot and native.
-    const reported = { ...result, cost: Object.freeze({ ...result.cost }) };
+    const reported = {
+      ...result,
+      ...(result.status === 'captured' && predecessor && { predecessor }),
+      cost: Object.freeze({ ...result.cost }),
+    };
     if (reported.status === 'captured') {
       page.queried = structuredClone(reported.queried);
       captures.set(reported, page);
