@@ -61,7 +61,7 @@ export function achievementPostWorkModule(
               queue: 'effects',
               workflowName,
               workflowId: `${WORK_APPLICATION}:${workflowName}:${locator.eventId}`,
-              queuePartitionKey: String(locator.partition),
+              queuePartitionKey: `achievement-post:${locator.partition}`,
               input: { accounts: [] },
               arguments: [locator],
             });
