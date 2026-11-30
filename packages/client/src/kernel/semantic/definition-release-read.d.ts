@@ -9,7 +9,7 @@ export declare function readRelease(pool: Pool | CommandTransaction, digest: str
     composed?: boolean;
 }): Promise<Release | null>;
 /** Observe each base digest on the caller's snapshot. Only uncached immutable bodies cross the wire. */
-export declare function readBaseReleases(db: Db, digests: readonly string[], requireActiveHome?: boolean): Promise<Map<string, Release | null>>;
+export declare function readBaseReleases(db: Db, digests: readonly string[], requireActiveHome?: boolean, maxColdBodies?: number): Promise<Map<string, Release | null>>;
 type ActiveRelease = {
     digest: string;
     head: number;

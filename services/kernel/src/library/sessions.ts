@@ -45,7 +45,11 @@ import type {
   ProgressSessionUpdate,
 } from './progress-model.ts';
 import * as store from './progress-store.ts';
-import { readLibraryProfileSourceObservation, sameLibraryProfileAnchor } from './profile-source.ts';
+import {
+  readLibraryProfileSourceObservation,
+  sameLibraryProfileAnchor,
+  type LibraryProfileAnchor,
+} from './profile-source.ts';
 import type { LibraryProfilePin } from './profile.ts';
 import {
   compatibleProgressUnits,
@@ -104,7 +108,7 @@ export type ProgressSessionJournalAdmission = {
   prepare?: () => Promise<void>;
   assert: (tx: CommandTransaction) => Promise<void>;
 };
-type ExpectedProgressBinding = {
+export type ExpectedProgressIdentity = {
   subjectId: string;
   // Profile-only review binds the native identity epoch and immutable release.
   // Callers reviewing a particular source component also retain its exact coordinates.
@@ -112,30 +116,38 @@ type ExpectedProgressBinding = {
   acceptingType: string;
   identityEpoch: string;
   component?: { partition: number; epoch: number; position: string };
+};
+type ExpectedProgressBinding = ExpectedProgressIdentity & {
   profilePin: Extract<LibraryProfilePin, { provenance: 'profile' }>;
 };
+type ArchiveSessionStart = {
+  sourceTimes: { startedAt: string; lastChangedAt: string };
+  version: ExpectedProgressIdentity | null;
+};
+
+function assertExpectedIdentity(anchor: LibraryProfileAnchor | undefined, expected?: ExpectedProgressIdentity) {
+  if (
+    expected &&
+    (!anchor ||
+      anchor.subjectId !== expected.subjectId ||
+      (Object.hasOwn(expected, 'requestedSubjectId') && anchor.requestedSubjectId !== expected.requestedSubjectId) ||
+      anchor.acceptingType !== expected.acceptingType ||
+      anchor.identityEpoch.toString() !== expected.identityEpoch ||
+      (expected.component !== undefined &&
+        (anchor.component.partition !== expected.component.partition ||
+          anchor.component.epoch !== expected.component.epoch ||
+          anchor.component.position.toString() !== expected.component.position)))
+  )
+    throw new ProblemError('conflict');
+}
 
 function assertExpectedBinding(
   observation: Awaited<ReturnType<typeof readLibraryProfileSourceObservation>>,
   expected?: ExpectedProgressBinding,
 ) {
+  assertExpectedIdentity(observation?.anchor, expected);
   const source = observation?.source;
-  if (
-    expected &&
-    (!observation ||
-      !source ||
-      source.kind !== 'supported' ||
-      source.subjectId !== expected.subjectId ||
-      !sameLibraryProfilePin(source.pin, expected.profilePin) ||
-      (Object.hasOwn(expected, 'requestedSubjectId') &&
-        observation.anchor.requestedSubjectId !== expected.requestedSubjectId) ||
-      observation.anchor.acceptingType !== expected.acceptingType ||
-      observation.anchor.identityEpoch.toString() !== expected.identityEpoch ||
-      (expected.component !== undefined &&
-        (observation.anchor.component.partition !== expected.component.partition ||
-          observation.anchor.component.epoch !== expected.component.epoch ||
-          observation.anchor.component.position.toString() !== expected.component.position)))
-  )
+  if (expected && (source?.kind !== 'supported' || !sameLibraryProfilePin(source.pin, expected.profilePin)))
     throw new ProblemError('conflict');
 }
 
@@ -270,9 +282,15 @@ export function createSessionCommands(config: Dependencies) {
     return session;
   }
 
-  async function startSession(actor: Actor, input: unknown, requestKey: string, expected?: ExpectedProgressBinding) {
+  async function startSession(
+    actor: Actor,
+    input: unknown,
+    requestKey: string,
+    expected?: ExpectedProgressBinding,
+    archive?: ArchiveSessionStart,
+  ) {
     const owner = account(actor, 'progress_session:create');
-    // Syntax normalization is the existing receipt input; trusted metadata never enters its digest.
+    // The archive operand changes the native effect and participates in receipt identity.
     const parsed = valid(parseSessionCreate(retainSessionOperands(input), 'syntax'));
     const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
     await admitComposedEntryProgress({ actor: owner, subjectId: parsed.subjectId, deadline });
@@ -284,7 +302,7 @@ export function createSessionCommands(config: Dependencies) {
         sessionOperation: 'start',
         deadline,
         requestKey,
-        input: parsed,
+        input: archive ? { ...parsed, archive } : parsed,
         async prepare(attempt) {
           try {
             const deps = { pool, access, actor: owner, at: attempt.time, deadline };
@@ -301,6 +319,7 @@ export function createSessionCommands(config: Dependencies) {
                   ? source
                   : (versionObservation?.source ?? null);
             assertExpectedBinding(observation, expected);
+            assertExpectedIdentity(versionObservation?.anchor, archive?.version ?? undefined);
             // Finish foreign preparation before the owning command checks out its connection.
             await verifyPreparedSource(deps, parsed.subjectId, observation);
             if (parsed.versionSubjectId !== null && parsed.versionSubjectId !== parsed.subjectId)
@@ -344,6 +363,7 @@ export function createSessionCommands(config: Dependencies) {
           { transactionId: command.transactionId, time },
           source.pin,
           meaningDescriptors,
+          archive?.sourceTimes,
         );
         await touchActivity(write, { subjectId: session.subjectId, time, completed: false });
         return { value: session, events: [event(session)] };
@@ -358,6 +378,7 @@ export function createSessionCommands(config: Dependencies) {
     requestKey: string,
     action: ProgressAction | 'record' | 'reopen' | 'retire',
     expected?: ExpectedProgressBinding,
+    archive?: { lastChangedAt: string; completedAt?: string },
   ) {
     const owner = account(actor, 'progress_session:update');
     const route = sameAccountRoute(owner.accountId, sessionId);
@@ -381,7 +402,7 @@ export function createSessionCommands(config: Dependencies) {
           action === 'reopen' || action === 'retire' || Boolean(expected) || (action === 'record' && !clearing),
         deadline,
         requestKey,
-        input: { sessionId, revision, ...record },
+        input: { sessionId, revision, ...record, ...(archive ? { archive } : {}) },
         async prepare(attempt) {
           try {
             if (action === 'reopen' || action === 'retire' || (expected && (action !== 'record' || clearing))) {
@@ -497,12 +518,23 @@ export function createSessionCommands(config: Dependencies) {
           intent = { lifecycle: action, previousState: current.state, previousCompletedAt: current.completedAt };
         } else {
           changes.state = valid(transition(current.state, action));
-          changes.completedAt = action === 'complete' ? context.time : null;
+          changes.completedAt = action === 'complete' ? (archive?.completedAt ?? context.time) : null;
         }
-        const session = await store.updateSession(tx, route, sessionId, revision, changes, context);
+        const session = await store.updateSession(
+          tx,
+          route,
+          sessionId,
+          revision,
+          changes,
+          context,
+          archive?.lastChangedAt,
+        );
         if (!session) throw new ProgressConflictError();
-        if (action === 'record' || action === 'reopen' || action === 'retire')
+        if (action === 'record' || action === 'reopen' || action === 'retire') {
+          // The change records this command's audit time. It does not advance the recovered occurrence timeline.
+          if (archive) intent = { ...(intent as Record<string, unknown>), archiveRecovery: true };
           await store.appendChange(tx, route, sessionId, session.revision, intent, context);
+        }
         // Corrections leave the current shelf and holdings untouched. Native source hooks
         // invalidate derived membership; they do not rewrite an independent Library entry.
         if (action !== 'reopen' && action !== 'retire')
@@ -522,21 +554,24 @@ export function createSessionCommands(config: Dependencies) {
     input: unknown,
     requestKey: string,
     expected?: ExpectedProgressBinding,
-  ) => update(actor, sessionId, input, requestKey, 'record', expected);
+    archive?: { lastChangedAt: string },
+  ) => update(actor, sessionId, input, requestKey, 'record', expected, archive);
   const completeSession = (
     actor: Actor,
     sessionId: string,
     input: unknown,
     requestKey: string,
     expected?: ExpectedProgressBinding,
-  ) => update(actor, sessionId, input, requestKey, 'complete', expected);
+    archive?: { lastChangedAt: string; completedAt: string },
+  ) => update(actor, sessionId, input, requestKey, 'complete', expected, archive);
   const abandonSession = (
     actor: Actor,
     sessionId: string,
     input: unknown,
     requestKey: string,
     expected?: ExpectedProgressBinding,
-  ) => update(actor, sessionId, input, requestKey, 'abandon', expected);
+    archive?: { lastChangedAt: string },
+  ) => update(actor, sessionId, input, requestKey, 'abandon', expected, archive);
   const reopenSession = (actor: Actor, sessionId: string, input: unknown, requestKey: string) =>
     update(actor, sessionId, input, requestKey, 'reopen');
   const retireSession = (actor: Actor, sessionId: string, input: unknown, requestKey: string) =>
@@ -793,13 +828,13 @@ export function createSessionCommands(config: Dependencies) {
             typeof keys[1] === 'string' &&
             routeOf(keys[1]) === routeOf(owner.accountId),
           (after, limit) =>
-            store.pageSessions(client, requireRoute(owner.accountId), owner.accountId, subjectId, {
+            store.pageSessionsWithCursor(client, requireRoute(owner.accountId), owner.accountId, subjectId, {
               after: after ? { startedAt: after[0] as string, sessionId: after[1] as string } : null,
               limit,
             }),
-          (row) => [row.startedAt, row.id],
+          (row) => [row.cursorStartedAt, row.session.id],
         );
-        return { sessions: result.rows, next: result.next };
+        return { sessions: result.rows.map(({ session }) => session), next: result.next };
       }),
     );
   }
@@ -850,7 +885,7 @@ export function createSessionCommands(config: Dependencies) {
         }
         const rows = await store.pageProgressDiscovery(client, route, owner.accountId, filter, after, size + 1);
         const shown = rows.slice(0, size);
-        const last = shown.at(-1)?.session;
+        const last = shown.at(-1);
         return {
           sessions: shown,
           generation,
@@ -859,7 +894,7 @@ export function createSessionCommands(config: Dependencies) {
             rows.length > size && last !== undefined && partition
               ? encodeCursor(tokens, binding, {
                   epoch: partition.epoch,
-                  after: [generation, last.startedAt, last.id],
+                  after: [generation, last.cursorStartedAt, last.session.id],
                 })
               : null,
         };

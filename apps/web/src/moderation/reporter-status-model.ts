@@ -3,8 +3,7 @@ import type { Kernel } from '@rezics/client';
 type NativeReport = Kernel['~Routes']['v1']['reports'][':id']['get']['response'][200]['report'];
 /** Narrow the installed reporter branch; inspection is a different native response. */
 type NativeReporterStatus = Extract<NativeReport, { targetAvailability: 'available' | 'unavailable' }>;
-export type ReporterStatus = Omit<NativeReporterStatus, 'outcome'> & {
-  outcome: NativeReporterStatus['outcome'] | 'withdrawn';
+export type ReporterStatus = NativeReporterStatus & {
   reporterId: string;
   reason: 'off_topic' | 'inappropriate' | 'spam' | 'illegal' | 'other';
 };

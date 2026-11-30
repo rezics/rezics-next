@@ -158,6 +158,9 @@ export declare function CONTENT_EVENTS(): {
     readonly 'com.rezics.content.report.resolved.v1': Type.TObject<{
         reportId: Type.TString;
     }>;
+    readonly 'com.rezics.content.report.withdrawn.v1': Type.TObject<{
+        reportId: Type.TString;
+    }>;
     readonly 'com.rezics.content.report.created.v1': Type.TObject<{
         reportId: Type.TString;
         targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"space">, Type.TLiteral<"realm">]>;
@@ -238,6 +241,10 @@ export declare function CONTENT_EVENTS(): {
         notebookId: Type.TString;
         subjectId: Type.TString;
         structureRevisionId: Type.TString;
+    }>;
+    readonly 'com.rezics.content.knowledge.notebook.renamed.v1': Type.TObject<{
+        notebookId: Type.TString;
+        metadataRevisionId: Type.TString;
     }>;
     readonly 'com.rezics.content.knowledge.document.created.v1': Type.TObject<{
         notebookId: Type.TString;

@@ -292,6 +292,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.edition.unpublished.v1': EventClassification;
     'com.rezics.content.edition.creator-indexed.v1': EventClassification;
     'com.rezics.content.knowledge.notebook.created.v1': EventClassification;
+    'com.rezics.content.knowledge.notebook.renamed.v1': EventClassification;
     'com.rezics.content.knowledge.document.created.v1': EventClassification;
     'com.rezics.content.knowledge.document.revised.v1': EventClassification;
     'com.rezics.content.knowledge.publication.changed.v1': EventClassification;
@@ -328,6 +329,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.report.created.v1': EventClassification;
     'com.rezics.content.report.evidence-erased.v1': EventClassification;
     'com.rezics.content.report.resolved.v1': EventClassification;
+    'com.rezics.content.report.withdrawn.v1': EventClassification;
     'com.rezics.content.revision.created.v1': EventClassification;
     'com.rezics.content.source_fence.taken_down.v1': EventClassification;
     'com.rezics.content.subject-thread.projected.v1': Readonly<{

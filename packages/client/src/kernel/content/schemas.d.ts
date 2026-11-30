@@ -159,6 +159,7 @@ export declare const ReportInputSchema: import("typebox").TObject<{
     reason: import("typebox").TUnion<[import("typebox").TLiteral<"off_topic">, import("typebox").TLiteral<"inappropriate">, import("typebox").TLiteral<"spam">, import("typebox").TLiteral<"illegal">, import("typebox").TLiteral<"other">]>;
     evidence: import("typebox").TOptional<import("typebox").TString>;
 }>;
+export declare const ReportOutcomeSchema: import("typebox").TUnion<[import("typebox").TLiteral<"actioned">, import("typebox").TLiteral<"dismissed">, import("typebox").TLiteral<"withdrawn">, import("typebox").TNull]>;
 export declare const ReportReceiptSchema: import("typebox").TObject<{
     reportId: import("typebox").TString;
 }>;
@@ -3070,7 +3071,7 @@ export declare const ReportPageResponseSchema: import("typebox").TObject<{
         reason: string;
         evidence: string | null;
         createdAt: string;
-        outcome: 'actioned' | 'dismissed' | null;
+        outcome: import("./reports.ts").ReportOutcome | null;
         resolvedAt: string | null;
         transactionId: string;
         reporterId: string | null;
@@ -3094,7 +3095,7 @@ export declare const CatalogueReportPageResponseSchema: import("typebox").TObjec
         reason: string;
         evidence: string | null;
         createdAt: string;
-        outcome: 'actioned' | 'dismissed' | null;
+        outcome: import("./reports.ts").ReportOutcome | null;
         resolvedAt: string | null;
         transactionId: string;
         reporterId: string | null;

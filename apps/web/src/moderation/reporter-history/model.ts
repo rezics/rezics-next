@@ -2,12 +2,8 @@ import type { Kernel } from '@rezics/client';
 
 type ReporterHistoryRoute = Kernel['~Routes']['v1']['reports']['me']['get'];
 export type ReporterHistoryQuery = ReporterHistoryRoute['query'];
-type NativeReporterHistoryPage = ReporterHistoryRoute['response'][200];
-type NativeReporterHistoryEntry = NativeReporterHistoryPage['entries'][number];
-export type ReporterHistoryEntry = Omit<NativeReporterHistoryEntry, 'outcome'> & {
-  outcome: NativeReporterHistoryEntry['outcome'] | 'withdrawn';
-};
-export type ReporterHistoryPage = Omit<NativeReporterHistoryPage, 'entries'> & { entries: ReporterHistoryEntry[] };
+export type ReporterHistoryPage = ReporterHistoryRoute['response'][200];
+export type ReporterHistoryEntry = ReporterHistoryPage['entries'][number];
 type Action = ReporterHistoryEntry['actions']['open'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function invalid(): never {

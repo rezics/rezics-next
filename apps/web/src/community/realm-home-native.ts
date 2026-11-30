@@ -5,6 +5,7 @@ import { boardCommunitySource } from '../threads/board-community-source';
 import { realmClaimSnapshot } from './realm-claim';
 import { presentRealmBoardRecent } from './realm-community/recent';
 import { readCommunity, type PublishedSubject, type RealmBoard, type ShelfPage, type SpacePageData } from './space';
+import { readReadingSchedule } from './reading-schedule';
 
 type RealmRoute = ReturnType<KernelClient['realms']>;
 type Result<T> = { status: number; data?: T | null; error?: unknown };
@@ -199,9 +200,20 @@ export function presentNativeRealmHome(
     (rules.value.postId !== selected.rules?.postId || rules.value.revisionId !== selected.rules?.revisionId)
   )
     throw new Error('Realm home presentation changed');
+  const { readingSchedule: schedule, ...community } = page.presentation as typeof page.presentation & {
+    readingSchedule?: unknown;
+  };
+  const manager = observation.actions.manage === 'admitted';
+  const scheduleAdmitted =
+    input.credentialMode === 'session' &&
+    (manager ||
+      (observation.viewer.state === 'member' &&
+        observation.viewer.membership === 'member' &&
+        observation.actions.participate === 'admitted'));
+  const readingSchedule = scheduleAdmitted ? readReadingSchedule(schedule) : undefined;
   const presentation = boardCommunitySource({
     realmId: input.realmId,
-    ...{ community: { ...page.presentation, join: { membership: 'unknown', action: null } } },
+    ...{ community: { ...community, join: { membership: 'unknown', action: null } } },
   });
   return {
     space: {
@@ -217,6 +229,7 @@ export function presentNativeRealmHome(
       visibility: page.realm.visibility,
       continuity,
       presentation: presentation ?? { state: 'unavailable', value: null },
+      ...(readingSchedule === undefined ? {} : { readingSchedule }),
       boards: boards(page.boards, input.realmId),
       published: publications(page.publications, input.realmId),
       boardNext: page.boards.next,
