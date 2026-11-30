@@ -1889,11 +1889,17 @@ async function failedSnapshotFixture(
   exitCode = 70,
   cleanup: Partial<CheckRunFinalSettlement['cleanup']> = {},
   accept = true,
-  allocatedScratchName?: string,
+  {
+    allocatedScratchName,
+    separateCandidate = false,
+    returnPaths = ['contracts/openapi.json'],
+  }: { allocatedScratchName?: string; separateCandidate?: boolean; returnPaths?: string[] } = {},
 ) {
   const root = fixtureRoot();
   const state = privateDirectory(root, 'state');
-  const { candidate } = gitCandidate(root);
+  const { candidate: repository } = gitCandidate(root);
+  const candidate = separateCandidate ? join(root, 'linked-candidate') : repository;
+  if (separateCandidate) git(repository, ['worktree', 'add', '--detach', candidate, 'HEAD']);
   mkdirSync(join(candidate, 'contracts'));
   const priorOutput = '{"prior":"caller source"}\n';
   writeFileSync(join(candidate, 'contracts/openapi.json'), priorOutput);
@@ -1901,10 +1907,11 @@ async function failedSnapshotFixture(
   git(candidate, ['commit', '-m', 'fixture generated source']);
   const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
   const sourceRejected = exitCode === 0 && cleanup.source === 'changed';
-  const returns = sourceRejected ? [] : ['contracts/openapi.json'];
-  const scratch = allocatedScratchName === undefined ? undefined : join(candidate, '.temp', allocatedScratchName);
+  const returns = sourceRejected ? [] : returnPaths;
+  const scratchParent = join(repository, '.temp');
+  const scratch = allocatedScratchName === undefined ? undefined : join(scratchParent, allocatedScratchName);
   const allocation = scratch === undefined ? undefined : { scratch, workspace: join(scratch, 'workspace') };
-  const frozen = await prepareCandidateSnapshot(candidate, sourceRevision, undefined, returns, allocation);
+  const frozen = await prepareCandidateSnapshot(candidate, sourceRevision, scratchParent, returns, allocation);
   const snapshot = {
     workspace: frozen.workspace,
     scratch: frozen.scratch,
@@ -1994,7 +2001,7 @@ async function failedSnapshotFixture(
     native,
     finalSha256: record.finalCustody?.originalFinalSha256 ?? '7'.repeat(64),
   };
-  return { candidate, priorOutput, snapshot, registration, options, final, record, decision };
+  return { candidate, repository, priorOutput, snapshot, registration, options, final, record, decision };
 }
 
 test('explicit failed snapshot discard retains native70, missing returns and immutable non-green final', async () => {
@@ -2053,6 +2060,27 @@ test('explicit discard retires a source-rejected native success and preserves it
   expect(existsSync(f.snapshot.workspace)).toBe(false);
   expect(encodeCheckRunFinalSettlement(result.final!)).toBe(original);
   expect(readFileSync(join(f.candidate, 'source.txt'), 'utf8')).toBe('later caller work\n');
+});
+
+test('failed snapshot discard accepts an absent candidate after timing returns are abandoned', async () => {
+  const returnPaths = ['apps/web/.cache/check-timings.json'];
+  const f = await failedSnapshotFixture(1, {}, true, { separateCandidate: true, returnPaths });
+  git(f.repository, ['worktree', 'remove', '--', f.candidate]);
+  const discard = () =>
+    discardRegisteredCheckRunFailedSnapshot(f.registration.invocationId, f.registration.nonce, true, f.options);
+
+  mkdirSync(f.candidate);
+  git(f.candidate, ['init', '-b', 'main']);
+  await expect(discard()).rejects.toThrow('snapshot directory is outside the recorded candidate Git repository');
+  expect(existsSync(f.snapshot.workspace)).toBe(true);
+  rmSync(f.candidate, { recursive: true });
+
+  const result = await discard();
+  expect(result.snapshotCustody).toBe('removed');
+  expect(existsSync(f.snapshot.scratch)).toBe(false);
+  expect(result.returns).toEqual(returnPaths);
+  expect(result.native?.exitCode).toBe(1);
+  expect(result.final).toEqual(f.final);
 });
 
 test('failed snapshot discard refuses absent abandonment and changed nonce, binding, physical or native identity', async () => {
@@ -2299,7 +2327,7 @@ test('failed snapshot CLI requires the original nonce and explicit return abando
 
 test('failed snapshot discard admits the exact prepared allocation path produced by prepareCandidateSnapshot', async () => {
   const name = `check-run-${randomUUID()}`;
-  const f = await failedSnapshotFixture(70, {}, true, name);
+  const f = await failedSnapshotFixture(70, {}, true, { allocatedScratchName: name });
   expect(basename(f.snapshot.scratch)).toBe(name);
   const result = await discardRegisteredCheckRunFailedSnapshot(
     f.registration.invocationId,
@@ -2318,7 +2346,7 @@ test('failed snapshot discard admits the exact prepared allocation path produced
 test('failed snapshot discard rejects unsupported suffixes even for registered source-matching Git worktrees', async () => {
   const stem = `check-run-${randomUUID()}`;
   for (const name of [`${stem}-`, `${stem}-abc12`, `${stem}-abc1234`, `${stem}-abc_12`, `${stem}-abc123-extra`]) {
-    const f = await failedSnapshotFixture(70, {}, true, name);
+    const f = await failedSnapshotFixture(70, {}, true, { allocatedScratchName: name });
     expect(git(f.snapshot.workspace, ['rev-parse', 'HEAD'])).toBe(f.record.binding.sourceRevision);
     await expect(
       discardRegisteredCheckRunFailedSnapshot(f.registration.invocationId, f.registration.nonce, true, f.options),

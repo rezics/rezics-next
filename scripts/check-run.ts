@@ -916,7 +916,7 @@ function snapshotRemovalHold(record: CheckRunInvocationRecord): { reason: string
   };
 }
 
-function assertExactSnapshotWorktree(record: CheckRunInvocationRecord): void {
+function assertExactSnapshotWorktree(record: CheckRunInvocationRecord, { allowMissingCandidate = false } = {}): void {
   const candidate = record.candidateWorkspace;
   const snapshot = record.snapshot;
   if (!candidate || !snapshot || resolve(candidate) !== candidate)
@@ -949,7 +949,7 @@ function assertExactSnapshotWorktree(record: CheckRunInvocationRecord): void {
       throw new CheckRunUnavailable(`check-run: ${label} is owned by another user`);
     if (realpathSync(path) !== path) throw new CheckRunUnavailable(`check-run: ${label} path changed`);
   }
-  const candidateRequired = record.returns.length > 0 || !directoryIsAbsent(candidate);
+  const candidateRequired = (record.returns.length > 0 && !allowMissingCandidate) || !directoryIsAbsent(candidate);
   if (
     candidateRequired &&
     (realpathSync(candidate) !== candidate || git(candidate, ['rev-parse', '--show-toplevel']) !== candidate)
@@ -1083,7 +1083,8 @@ export async function discardRegisteredCheckRunFailedSnapshot(
     },
     async (record) => {
       const snapshot = record.snapshot!;
-      assertExactSnapshotWorktree(record);
+      // Explicit abandonment removes the need for a return destination, while any existing candidate still has to match.
+      assertExactSnapshotWorktree(record, { allowMissingCandidate: true });
       const before = [lstatSync(snapshot.scratch), lstatSync(snapshot.workspace)];
       if (
         (await inputFingerprint(
@@ -1093,7 +1094,7 @@ export async function discardRegisteredCheckRunFailedSnapshot(
         )) !== record.binding.sourceSha256
       )
         throw new CheckRunUnavailable('check-run: retained failed snapshot source identity changed');
-      assertExactSnapshotWorktree(record);
+      assertExactSnapshotWorktree(record, { allowMissingCandidate: true });
       const current = [lstatSync(snapshot.scratch), lstatSync(snapshot.workspace)];
       if (current.some((info, index) => info.dev !== before[index]!.dev || info.ino !== before[index]!.ino))
         throw new CheckRunUnavailable('check-run: retained failed snapshot directory ownership changed');
