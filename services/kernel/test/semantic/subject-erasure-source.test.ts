@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import { currentCommand, noEffect, runCommand } from '../../src/command/command.ts';
 import { enrollRevisionErasureSource, recordSemanticSourceCommit } from '../../src/semantic/erasure-producer.ts';
 import { acknowledgeSearchErasure } from '../../src/search/erasure.ts';
@@ -368,6 +370,58 @@ test('repeated native Source capture keeps one write-basis row and reopens a com
   } finally {
     await client.query('ROLLBACK');
     client.release();
+  }
+}, 60_000);
+
+test('independent homes can commit interleaved locator capture without a completed home', async () => {
+  const provenance = async (home: number) => {
+    const { accountId } = await f.author();
+    const origin = randomUUID();
+    const { rows } = await f.db.admin.query<{ key: string }>(
+      'INSERT INTO semantic.erasure_provenance(partition_no,transaction_id) VALUES($1,$2) RETURNING record_key::text AS key',
+      [home, origin],
+    );
+    return { home, accountId, origin, key: rows[0]!.key };
+  };
+  const left = await provenance(64);
+  const right = await provenance(128);
+  const record = (client: PoolClient, source: typeof left, role: 'actor' | 'operator') =>
+    client.query("SELECT semantic.record_erasure_locator($1,$2,$3,'write_basis',$4,$5,1)", [
+      source.home,
+      source.accountId,
+      role,
+      source.key,
+      source.origin,
+    ]);
+
+  const first = await f.db.pool.connect();
+  try {
+    const second = await f.db.pool.connect();
+    try {
+      await first.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      await second.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      // Interleave the first home's writes with the full second transaction to expose a shared predicate lock.
+      await record(first, left, 'operator');
+      await record(second, right, 'operator');
+      await record(second, right, 'actor');
+      await second.query('COMMIT');
+      await record(first, left, 'actor');
+      await first.query('COMMIT');
+    } finally {
+      await second.query('ROLLBACK').finally(() => second.release());
+    }
+  } finally {
+    await first.query('ROLLBACK').finally(() => first.release());
+  }
+
+  for (const source of [left, right]) {
+    const { rows } = await f.db.admin.query<{ role: string }>(
+      `SELECT role FROM semantic.erasure_source_record
+       WHERE partition_no=$1 AND account_id=$2 AND store='write_basis' AND record_key=$3
+         AND source_transaction_id=$4 AND native_present ORDER BY role`,
+      [source.home, source.accountId, source.key, source.origin],
+    );
+    expect(rows).toEqual([{ role: 'actor' }, { role: 'operator' }]);
   }
 }, 60_000);
 
