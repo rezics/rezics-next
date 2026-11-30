@@ -29,7 +29,8 @@ import { readPostRevisionHeaders } from './post-revision-headers-read';
 export type PostDocumentPort = Pick<
   StudioPort,
   'isCurrent' | 'documents' | 'open' | 'createDraft' | 'saveDraft' | 'versions' | 'revision'
->;
+> &
+  Required<Pick<StudioPort, 'readCurrentDraft'>>;
 export type PostDocumentVisit = Readonly<{
   projectId: string;
   accountId: string;
@@ -192,6 +193,13 @@ export function createPostDocumentPort(visit: PostDocumentVisit): PostDocumentPo
     documents: async () => failure('unavailable', m.studio_no_inventory({}, options)),
     createDraft: async () => failure('unavailable', m.studio_no_title_draft({}, options)),
     open,
+    async readCurrentDraft(input, signal) {
+      const result = await open(input, signal);
+      if (!result.ok) return result;
+      return result.value.permissions.edit && result.value.native?.threadId === input.threadId
+        ? result
+        : unavailable(visit.locale);
+    },
     async saveDraft(input, signal) {
       if (!admitted(input.projectId, input.postId, signal)) return unavailable(visit.locale);
       if (!visit.csrfToken || !origin.csrfReady) return failure('denied', m.studio_write_session({}, options));

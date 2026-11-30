@@ -204,7 +204,17 @@ Open **Extensions** and **Overlay settings** to choose the same preferences in t
 running with Overlay turned off reports `overlay.state: "disabled"`. Re-enabling starts it for that
 same game. The shortcut can be set while Overlay is off or while no game is open.
 
-### REZICS packages and Overlay extensions without a window
+### Open-source games without a window
+
+Use the Host command convention above with an existing profile. Discover games with
+`search-rezics-packages` and JSON `{"kind":"native-game"}`. Use `rezics-package-releases` with the selected
+`packageId` to list exact versions and platforms. `review-open-source-release` accepts a JSON `packageId` and
+`releaseId` and returns the source declaration, compatible artifact and review revision. Add its `revision`
+to that input and submit it to `install-open-source-release`. Use the returned instance ID with `start-game`
+on the running Host. If `launch-report` points to game repair, run `repair-open-source-game <instance-id>`
+and start the same instance again.
+
+## REZICS packages and Overlay extensions without a window
 
 Pass a JSON file with `kind` of `overlay-panel` or `minecraft-mod` and optional `query` and `cursor` to
 `search-rezics-packages`. Use `rezics-package-releases` with `packageId` and an optional `cursor` to list

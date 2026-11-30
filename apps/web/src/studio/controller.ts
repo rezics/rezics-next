@@ -41,6 +41,7 @@ export type WorkingDocument = Readonly<{
   title: string;
   body: DocumentSnapshot;
   dirty: boolean;
+  conflicted: boolean;
   snapshotPending: boolean;
   invalid: boolean;
   uploading: boolean;
@@ -206,6 +207,7 @@ function working(source: StudioSelection, generation = 0): WorkingDocument {
     body: workingBody(source, source.revision.body),
     title: source.revision.title,
     dirty: false,
+    conflicted: false,
     snapshotPending: false,
     invalid: false,
     uploading: false,
@@ -328,7 +330,13 @@ export class StudioController {
       const result = await action(request.signal);
       if (!this.current() || request.signal.aborted || this.request !== request) return false;
       if (!result.ok) {
-        this.patch({ issue: result.error });
+        const selected = this.state.selected;
+        this.patch({
+          issue: result.error,
+          ...(operation === 'save' && result.error.kind === 'stale' && selected && this.port.readCurrentDraft
+            ? { selected: { ...selected, conflicted: true } }
+            : {}),
+        });
         return false;
       }
       apply(result.value);
@@ -418,6 +426,37 @@ export class StudioController {
       review: null,
     });
   };
+  readConflictRevision = async (signal: AbortSignal): Promise<StudioResult<StudioRevision>> => {
+    const selected = this.state.selected;
+    if (signal.aborted || !this.current() || !selected?.conflicted || !this.port.readCurrentDraft)
+      return { ok: false, error: failure('unavailable') };
+    const source = selected.source;
+    const { postId, revisionId } = source.revision.exact;
+    const threadId = source.native?.threadId ?? null;
+    const current = () =>
+      !signal.aborted &&
+      this.isEditorCurrent(postId, selected.editorGeneration) &&
+      this.state.selected?.source === source &&
+      this.state.selected.conflicted;
+    try {
+      const result = await this.port.readCurrentDraft({ projectId: this.input.projectId, postId, threadId }, signal);
+      if (!current()) return { ok: false, error: failure('unavailable') };
+      if (!result.ok) return result;
+      const latest = result.value;
+      if (
+        !latest.permissions.edit ||
+        (latest.native?.threadId ?? null) !== threadId ||
+        latest.revision.exact.postId !== postId ||
+        latest.revision.exact.revisionId === revisionId ||
+        !(await validRevision(latest.revision))
+      )
+        return { ok: false, error: failure('unavailable') };
+      if (!current()) return { ok: false, error: failure('unavailable') };
+      return { ok: true, value: latest.revision };
+    } catch {
+      return { ok: false, error: failure('unavailable') };
+    }
+  };
   createDraft = async (title: string): Promise<boolean> => {
     if (
       !this.current() ||
@@ -470,6 +509,7 @@ export class StudioController {
       !this.current() ||
       this.state.operation ||
       !selected?.source.permissions.edit ||
+      selected.conflicted ||
       (this.hasUnresolvedCommand() && !this.saveAttempt)
     )
       return false;

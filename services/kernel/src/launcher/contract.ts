@@ -13,7 +13,7 @@ export const PACKAGE_ID_PATTERN = `^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-
 export const RELEASE_ID_PATTERN = `^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}${end}`;
 export const packageId = t.String({ pattern: PACKAGE_ID_PATTERN, maxLength: 160 });
 export const releaseId = t.String({ pattern: RELEASE_ID_PATTERN, maxLength: 128 });
-export const packageKind = t.Union([t.Literal('overlay-panel'), t.Literal('minecraft-mod')]);
+export const packageKind = t.Union([t.Literal('overlay-panel'), t.Literal('minecraft-mod'), t.Literal('native-game')]);
 export const subjectId = t.String({ pattern: `^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}${end}` });
 
 export const cataloguePackage = t.Object(
@@ -46,25 +46,62 @@ const compatibility = t.Union([
   ),
 ]);
 
+const artifactFields = {
+  url: t.String({ minLength: 9, maxLength: 2048, pattern: `^https://[^\\u0000-\\u0020\\u007f]+${end}` }),
+  size: t.Integer({ minimum: 1, maximum: LAUNCHER_ARTIFACT_MAX_BYTES }),
+  sha256: t.String({ pattern: `^[a-f0-9]{64}${end}` }),
+};
+const releaseFields = { packageId, id: releaseId, version };
 export const releaseReference = t.Object({ packageId, releaseId }, closed);
-export const catalogueRelease = t.Object(
+const addonRelease = t.Object(
   {
-    packageId,
-    id: releaseId,
-    version,
+    ...releaseFields,
     compatibility,
-    artifact: t.Object(
-      {
-        url: t.String({ minLength: 9, maxLength: 2048, pattern: `^https://[^\\u0000-\\u0020\\u007f]+${end}` }),
-        size: t.Integer({ minimum: 1, maximum: LAUNCHER_ARTIFACT_MAX_BYTES }),
-        sha256: t.String({ pattern: `^[a-f0-9]{64}${end}` }),
-      },
-      closed,
-    ),
+    artifact: t.Object(artifactFields, closed),
     requires: t.Array(releaseReference, { maxItems: LAUNCHER_REQUIRED_RELEASE_LIMIT }),
   },
   closed,
 );
+
+const nativeGameLicenses = [
+  'Apache-2.0',
+  'BSD-2-Clause',
+  'BSD-3-Clause',
+  'GPL-3.0-only',
+  'GPL-3.0-or-later',
+  'ISC',
+  'MIT',
+  'MPL-2.0',
+] as const;
+const githubRepository = `^https://github[.]com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/(?![.]{1,2}${end})(?![^/]*[.]git${end})[A-Za-z0-9_.-]{1,100}${end}`;
+const nativeGameRelease = t.Object(
+  {
+    ...releaseFields,
+    compatibility: t.Object({ kind: t.Literal('native-game') }, closed),
+    requires: t.Tuple([]),
+    provenance: t.Object(
+      {
+        repository: t.String({ pattern: githubRepository }),
+        commit: t.String({ pattern: `^[a-f0-9]{40}${end}` }),
+        license: t.Enum(nativeGameLicenses),
+      },
+      closed,
+    ),
+    artifacts: t.Array(
+      t.Object(
+        {
+          ...artifactFields,
+          platform: t.Union([t.Literal('linux'), t.Literal('win32')]),
+          arch: t.Union([t.Literal('x64'), t.Literal('arm64')]),
+        },
+        closed,
+      ),
+      { minItems: 1, maxItems: 4 },
+    ),
+  },
+  closed,
+);
+export const catalogueRelease = t.Union([addonRelease, nativeGameRelease]);
 
 export const publishedRelease = t.Object({ package: cataloguePackage, release: catalogueRelease }, closed);
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
@@ -83,5 +120,6 @@ export function cataloguePage<T extends TSchema>(item: T) {
 
 export type LauncherPackage = Static<typeof cataloguePackage>;
 export type LauncherRelease = Static<typeof catalogueRelease>;
+export type NativeGameRelease = Static<typeof nativeGameRelease>;
 export type LauncherReleaseReference = Static<typeof releaseReference>;
 export type PublishLauncherRelease = Static<typeof publishedRelease>;

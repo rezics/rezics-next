@@ -138,6 +138,14 @@ async function mounted(
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en' });
+  // Happy DOM supplies no layout boxes. Keep the production focus visibility guard in the mounted fixture.
+  Object.defineProperty(window.HTMLElement.prototype, 'getClientRects', {
+    configurable: true,
+    value(this: HTMLElement) {
+      const boxes = this.isConnected ? [new window.DOMRect(0, 0, 100, 24)] : [];
+      return Object.assign(boxes, { item: (index: number) => boxes[index] ?? null });
+    },
+  });
   const globals = {
     ...Object.fromEntries(
       [
@@ -162,12 +170,13 @@ async function mounted(
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
   try {
-    await run({ host, render: (node) => act(async () => root.render(node)) });
+    await run({ host, render: (node) => act(async () => root.render(h(PageVisitBinding, { children: node }))) });
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.abort();
@@ -234,7 +243,7 @@ test('walks to a child and back to the freshly admitted Concept window with its 
     await pending.complete(1);
     const childRow = host.querySelector(`[data-concept-hierarchy-row="${child}"]`)!;
     const childLink = childRow.querySelector('a') as HTMLAnchorElement;
-    expect(document.activeElement).toBe(childLink);
+    expect(document.activeElement === childLink).toBe(true);
     const childAddress = new URL(childLink.href);
     const visit = parseConceptVisitDescriptor(childAddress.searchParams.get('conceptVisit'));
     expect(childAddress.pathname).toContain(`/${child}/`);
@@ -321,7 +330,7 @@ test('a changed binding never restores its old cursor; a concealed row announces
     );
     await pending.complete(0);
     await pending.complete(1, { concealChild: true });
-    expect(host.textContent).toContain('selected row is no longer disclosed');
+    expect(host.textContent).toContain('The selected row is no longer shown on this page.');
     expect(document.activeElement?.id).toBe('concept-narrower-heading');
     expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Restart hierarchy')).toBe(
       true,
@@ -346,7 +355,7 @@ test('a lost descriptor and unsupported pin keep a fresh Concept and the safe wo
     await pending.complete(0);
     expect(host.textContent).toContain('Child concept');
     expect(host.textContent).toContain('This saved Concept position could not be used');
-    expect(host.textContent).toContain('cannot resolve pinned history');
+    expect(host.textContent).toContain('The requested historical pin cannot be shown.');
     expect(host.textContent).not.toContain('Child on selected page');
     const originalReturn = [...host.querySelectorAll('a')]
       .map((link) => new URL((link as HTMLAnchorElement).href))

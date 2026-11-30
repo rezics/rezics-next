@@ -7788,7 +7788,7 @@ type FinishedRsync = { code: number; bytesSent?: number; vanishedFiles: number }
 
 function rsyncProgressBytes(line: string): number | undefined {
   const match = line.match(
-    /^\s*((?:\d+|\d{1,3}(?:,\d{3})+))\s+(100|[1-9]?\d)%(?:\s+(?:(?:\d+(?:\.\d+)?|--\.-)\s*[kMGT]?B\/s\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s+\(xfr#\d+,\s+(?:to-chk|ir-chk)=\d+\/\d+\))?))?\s*$/,
+    /^\s*((?:\d+|\d{1,3}(?:,\d{3})+))B?\s+(100|[1-9]?\d)%(?:\s+(?:(?:\d+(?:\.\d+)?|--\.-)\s*[kMGT]?B\/s\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s+\(xfr#\d+,\s+(?:to-chk|ir-chk)=\d+\/\d+\))?))?\s*$/,
   );
   if (!match) return undefined;
   const bytes = Number(match[1]!.replaceAll(',', ''));
@@ -8840,8 +8840,8 @@ async function recoverPreparedInputs(prepared: PreparedRun): Promise<RemotePrepa
   const script = `# REMOTE_CHECK_PREPARED_INPUTS\nfile=${quote(file)}; if [ -r "$file" ]; then head -c 4096 "$file"; else exit 4; fi`;
   try {
     const result = await boundedSsh(prepared.host, prepared.connectionId, script, 'prepared input evidence', 5_000);
-    if (result.code !== 0 || Buffer.byteLength(result.output) > 4096) return null;
-    const value: unknown = JSON.parse(result.output);
+    if (result.code !== 0 || Buffer.byteLength(result.stdout) > 4096) return null;
+    const value: unknown = JSON.parse(result.stdout);
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const item = value as Record<string, unknown>;
     if (
@@ -9011,7 +9011,7 @@ print(json.dumps({'native':read_json('physical-run-status.json'),'preparedInputs
     'reconciliation status',
     10_000,
   );
-  if (observed.code !== 0 || Buffer.byteLength(observed.output) > 96 * 1024)
+  if (observed.code !== 0 || Buffer.byteLength(observed.stdout) > 96 * 1024)
     throw new RemoteTransportError(
       host.name,
       'reconciliation status',
@@ -9025,7 +9025,7 @@ print(json.dumps({'native':read_json('physical-run-status.json'),'preparedInputs
   const evidenceFailures: string[] = [];
   let root: Record<string, unknown>;
   try {
-    const value: unknown = JSON.parse(observed.output);
+    const value: unknown = JSON.parse(observed.stdout);
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid reconciliation response');
     root = value as Record<string, unknown>;
     if (

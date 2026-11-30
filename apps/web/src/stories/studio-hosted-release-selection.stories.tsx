@@ -106,6 +106,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
                     availability: 'available',
                     title: 'Tide pools',
                     target: { threadId: id(70), postId: id(71), revisionId: id(72), sha256: 'a'.repeat(64) },
+                    selectedLanguage: 'fr',
                   },
                 ],
           nextCursor: cursor === null ? 'exact-second-page' : null,
@@ -211,6 +212,7 @@ export const TwoPagesThenFreezeDesktop: Story = {
     await userEvent.click(await canvas.findByRole('checkbox', { name: /Northern coast/ }));
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
     await userEvent.click(await canvas.findByRole('button', { name: selection.next }));
+    await expect(await canvas.findByText('fr', { exact: true })).toBeVisible();
     await userEvent.click(await canvas.findByRole('checkbox', { name: /Tide pools/ }));
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
     await userEvent.click(await canvas.findByRole('button', { name: selection.freeze }));
@@ -230,6 +232,7 @@ export const LostBatchThenFreezePhone: Story = {
     await expect(canvas.getByRole('button', { name: selection.freeze })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: copy.retry }));
     await userEvent.click(await canvas.findByRole('button', { name: selection.next }));
+    await expect(await canvas.findByText('fr', { exact: true })).toBeVisible();
     await userEvent.click(await canvas.findByRole('checkbox', { name: /Tide pools/ }));
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
     await userEvent.click(await canvas.findByRole('button', { name: selection.freeze }));

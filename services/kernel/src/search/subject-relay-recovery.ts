@@ -3,7 +3,19 @@ import canonicalize from 'canonicalize';
 import { assertCompleteSearch } from './complete-search.ts';
 import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
-import { retainIndexWriteItems } from './write-actions.ts';
+import { IndexWriteError, retainIndexWriteItem, retainIndexWriteItems } from './write-actions.ts';
+
+type SubjectRelaySubmission =
+  | { kind: 'response'; items: (string | null)[]; failure?: IndexWriteError }
+  | { kind: 'not_sent'; items: string[]; failure: OpenSearchError };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function encodeRelayReceipt(action: IndexAction, bulk: unknown): string {
+  return JSON.stringify({ op: action.op, version: String(action.version), bulk });
+}
 
 /** OpenSearch charges <http_request> before calling its bulk handler. Other failures can follow mutation. */
 export async function submitSubjectRelay(
@@ -11,7 +23,7 @@ export async function submitSubjectRelay(
   index: string,
   writeAlias: string,
   actions: readonly IndexAction[],
-): Promise<{ items: string[]; failure?: OpenSearchError }> {
+): Promise<SubjectRelaySubmission> {
   let bulk: unknown;
   try {
     bulk = await search.bulk(bulkLines(writeAlias, actions), {
@@ -26,18 +38,58 @@ export async function submitSubjectRelay(
     )
       throw error;
     return {
+      kind: 'not_sent',
       items: actions.map((action) =>
         JSON.stringify({ rejected: 'http_request', action: { ...action, version: String(action.version) } }),
       ),
       failure: error,
     };
   }
+  if (isRecord(bulk) && bulk.errors === true) return retainPartialSubjectReceipts(bulk, index, actions);
   const items = retainIndexWriteItems(bulk, index, actions);
   return {
-    items: actions.map((action, i) =>
-      JSON.stringify({ op: action.op, version: String(action.version), bulk: items[i] }),
-    ),
+    kind: 'response',
+    items: actions.map((action, i) => encodeRelayReceipt(action, items[i])),
   };
+}
+
+function retainPartialSubjectReceipts(
+  response: Record<string, unknown>,
+  index: string,
+  actions: readonly IndexAction[],
+): SubjectRelaySubmission {
+  const { items } = response;
+  if (!Array.isArray(items) || items.length !== actions.length) throw new IndexWriteError([response]);
+  const receipts = actions.map((action, offset) => {
+    const item: unknown = items[offset];
+    if (!isRecord(item) || Object.keys(item).length !== 1) throw new IndexWriteError(items);
+    const result = item[action.op];
+    if (!isRecord(result) || result._id !== action.id || result._index !== index) throw new IndexWriteError(items);
+    if (result.error === undefined)
+      return encodeRelayReceipt(action, retainIndexWriteItem({ errors: false, items: [item] }, index, action));
+
+    const { error, status } = result;
+    if (
+      typeof status !== 'number' ||
+      !Number.isInteger(status) ||
+      status < 400 ||
+      status >= 600 ||
+      !isRecord(error) ||
+      typeof error.type !== 'string' ||
+      !error.type.length ||
+      typeof error.reason !== 'string' ||
+      !error.reason.length ||
+      (error.index !== undefined && error.index !== index) ||
+      ['_version', 'result', '_shards', '_seq_no', '_primary_term', 'forced_refresh'].some((key) =>
+        Object.hasOwn(result, key),
+      )
+    )
+      throw new IndexWriteError(items);
+    // Failed siblings have no receipt, even when the engine gives a definite item error.
+    return null;
+  });
+  if (receipts.every((receipt) => receipt !== null)) throw new IndexWriteError(items);
+  return { kind: 'response', items: receipts, failure: new IndexWriteError(items) };
 }
 
 export function decodeRejectedSubjectRelay(stored: string): IndexAction {
@@ -63,7 +115,62 @@ function documentDigest(document: unknown): string {
   return createHash('sha256').update(json).digest('hex');
 }
 
-export class SubjectRelayProofPending extends SearchUnavailableError {}
+export class SubjectRelayProofPending extends SearchUnavailableError {
+  constructor(
+    message: string,
+    readonly missingIds?: readonly string[],
+  ) {
+    super(message);
+  }
+}
+
+function needsReplay(document: unknown, index: string, id: string, originalVersion: bigint): boolean | undefined {
+  if (!isRecord(document)) return undefined;
+  if (document._index !== index || document._id !== id || 'error' in document) return undefined;
+  if (document.found === false) return true;
+  const version = document._version;
+  if (document.found !== true || typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
+    return undefined;
+  return BigInt(version) < originalVersion;
+}
+
+/** Choose at most one replay after validating all realtime metadata in this home. */
+export async function findSubjectRelayReplayCandidate(
+  search: OpenSearch,
+  index: string,
+  versions: ReadonlyMap<string, bigint>,
+): Promise<string | undefined> {
+  const entries = [...versions];
+  if (!entries.length) return;
+  if (entries.length === 1) {
+    const [id, version] = entries[0]!;
+    const { status, body } = await search
+      .request<{ found?: boolean }>('GET', `/${index}/_doc/${id}`)
+      .catch((error: unknown) => {
+        if (!(error instanceof OpenSearchError) || error.status !== 404) throw error;
+        return { status: 404, body: error.body as { found?: boolean } };
+      });
+    if ((status === 404 && body?.found === false) || (status === 200 && body?.found === true)) {
+      if (needsReplay(body, index, id, version)) return id;
+    }
+    return;
+  }
+
+  const { status, body } = await search.request<{ docs?: unknown[] }>(
+    'POST',
+    `/${index}/_mget`,
+    { ids: entries.map(([id]) => id) },
+    { query: { realtime: true, refresh: false, _source: false } },
+  );
+  if (status !== 200 || !Array.isArray(body?.docs) || body.docs.length !== entries.length) return;
+  let selected: string | undefined;
+  for (const [offset, [id, version]] of entries.entries()) {
+    const eligible = needsReplay(body.docs[offset], index, id, version);
+    if (eligible === undefined) return;
+    if (eligible && selected === undefined) selected = id;
+  }
+  return selected;
+}
 
 /** Each expected entry is keyed by its original dispatch row. A delete needs an actual bulk receipt. */
 export async function proveSubjectRelayDispatch(
@@ -81,21 +188,31 @@ export async function proveSubjectRelayDispatch(
   );
   assertCompleteSearch(observed.body);
   const hits = observed.body.hits?.hits;
-  if (observed.status !== 200 || !Array.isArray(hits) || hits.length !== expected.size)
+  if (observed.status !== 200 || !Array.isArray(hits) || hits.length > expected.size)
     throw new SubjectRelayProofPending('Search relay original dispatch is not visible');
   const actions = new Map<string, IndexAction>();
+  const seen = new Set<string>();
   for (const hit of hits) {
     // A retained successful bulk receipt fixes the exact external version even for a writer predating intent hashes.
     const identity = expected.get(hit?._id);
+    const originalVersion = Number(/^([1-9]\d{0,15})(?::[a-f0-9]{64})?$/.exec(identity ?? '')?.[1]);
     if (
       !hit ||
       hit._index !== index ||
       !Number.isSafeInteger(hit._version) ||
       hit._version < 1 ||
+      !Number.isSafeInteger(originalVersion) ||
       hit._source === null ||
       typeof hit._source !== 'object' ||
       Array.isArray(hit._source) ||
-      actions.has(hit._id) ||
+      seen.has(hit._id)
+    )
+      throw new SubjectRelayProofPending('Search relay visible winner conflicts with its original dispatch');
+    seen.add(hit._id);
+    // A predecessor in the refresh view does not establish absence at the live write boundary.
+    if (hit._version < originalVersion) continue;
+    if (
+      hit._version !== originalVersion ||
       (identity !== String(hit._version) && identity !== `${hit._version}:${documentDigest(hit._source)}`)
     )
       throw new SubjectRelayProofPending('Search relay visible winner conflicts with its original dispatch');
@@ -105,6 +222,11 @@ export async function proveSubjectRelayDispatch(
       version: BigInt(hit._version),
       document: hit._source as SubjectDocument,
     });
+  }
+  if (actions.size !== expected.size) {
+    // The caller must still verify absent or older candidates against the live document before replay.
+    const missing = [...expected.keys()].filter((id) => !actions.has(id));
+    throw new SubjectRelayProofPending('Search relay original dispatch is not visible', missing);
   }
   return actions;
 }

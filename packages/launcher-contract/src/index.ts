@@ -230,6 +230,7 @@ export type Instance = {
   kind: 'minecraft' | 'visual-novel' | 'local';
   subjectId?: string;
   minecraft?: MinecraftSelection & { prepared: boolean; settings?: MinecraftSettings };
+  openSource?: OpenSourceInstallation;
 };
 
 export type ArchivedMinecraftInstance = Instance & { kind: 'minecraft'; revision: string };
@@ -289,7 +290,7 @@ export type RestorePreview = {
   };
 };
 
-export type PackageKind = 'overlay-panel' | 'minecraft-mod';
+export type PackageKind = 'overlay-panel' | 'minecraft-mod' | 'native-game';
 export type CatalogPackage = {
   id: string;
   kind: PackageKind;
@@ -299,16 +300,45 @@ export type CatalogPackage = {
   subjectId?: string;
 };
 export type ReleaseRef = { packageId: string; releaseId: string };
-export type CatalogRelease = {
-  id: string;
-  packageId: string;
-  version: string;
+type CatalogReleaseIdentity = { id: string; packageId: string; version: string };
+
+export type AddonCatalogRelease = CatalogReleaseIdentity & {
   compatibility:
     | { kind: 'overlay-panel'; launcherRange: string }
     | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric' };
   artifact: { url: string; size: number; sha256: string };
   requires: ReleaseRef[];
 };
+export const openSourceLicenses = [
+  'Apache-2.0',
+  'BSD-2-Clause',
+  'BSD-3-Clause',
+  'GPL-3.0-only',
+  'GPL-3.0-or-later',
+  'ISC',
+  'MIT',
+  'MPL-2.0',
+] as const;
+
+export type OpenSourceArtifact = AddonCatalogRelease['artifact'] & {
+  platform: 'linux' | 'win32';
+  arch: 'x64' | 'arm64';
+};
+export type OpenSourceRelease = CatalogReleaseIdentity & {
+  compatibility: { kind: 'native-game' };
+  provenance: { repository: string; commit: string; license: (typeof openSourceLicenses)[number] };
+  artifacts: OpenSourceArtifact[];
+  requires: [];
+};
+export type CatalogRelease = AddonCatalogRelease | OpenSourceRelease;
+export type OpenSourceInstallation = ReleaseRef & { version: string };
+export type OpenSourceReleaseReview = {
+  revision: string;
+  package: CatalogPackage;
+  release: OpenSourceRelease;
+  artifact: OpenSourceArtifact;
+};
+
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
 export type PackageInstallProgress =
@@ -414,9 +444,10 @@ export type LaunchIssue = {
     | 'modpack'
     | 'saves'
     | 'executable'
+    | 'open-source-game'
     | 'crash'
     | 'unknown';
-  action: 'account' | 'settings' | 'mods' | 'packs' | 'repair' | 'saves' | 'none';
+  action: 'account' | 'settings' | 'mods' | 'packs' | 'repair' | 'open-source-repair' | 'saves' | 'none';
   summary: string;
 };
 
@@ -608,6 +639,10 @@ export interface LauncherApi {
   ): Promise<void>;
   listPackages(kind: PackageKind, q?: string, cursor?: string): Promise<Page<CatalogPackage>>;
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
+  reviewOpenSourceRelease(ref: ReleaseRef): Promise<OpenSourceReleaseReview>;
+  openOpenSourceCommit(review: ReleaseRef & { revision: string }): Promise<void>;
+  installOpenSourceRelease(review: ReleaseRef & { revision: string }): Promise<Instance>;
+  repairOpenSourceGame(instanceId: string): Promise<Instance>;
   listInstalled(instanceId?: string): Promise<InstalledPackage[]>;
   installPackage(ref: ReleaseRef, instanceId?: string): Promise<void>;
   uninstallPackage(packageId: string, instanceId?: string): Promise<void>;

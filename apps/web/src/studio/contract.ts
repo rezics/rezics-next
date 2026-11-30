@@ -108,6 +108,7 @@ export type BookStructureChange =
       document: ExactDocument;
       makeDefault: boolean;
     }
+  | { kind: 'remove-language'; occurrenceId: string; language: string }
   /** Remove only this occurrence subtree; never erase Posts or mutate previous manifests. */
   | { kind: 'remove'; occurrenceId: string };
 
@@ -213,6 +214,11 @@ export interface StudioPort {
     signal: AbortSignal,
   ): Promise<StudioResult<StudioPage<StudioDocument>>>;
   open(input: { projectId: string; postId: string }, signal: AbortSignal): Promise<StudioResult<StudioSelection>>;
+  /** Read the authorized head for comparison without replacing the active document or its write baseline. */
+  readCurrentDraft?(
+    input: { projectId: string; postId: string; threadId: string | null },
+    signal: AbortSignal,
+  ): Promise<StudioResult<StudioSelection>>;
   createDraft(
     input: { projectId: string; title: string; idempotencyKey: string },
     signal: AbortSignal,

@@ -10,6 +10,7 @@ import {
   LAUNCHER_TITLE_KEY_BYTES,
   type LauncherPackage,
   type LauncherRelease,
+  type NativeGameRelease,
 } from './contract.ts';
 import packageBrowse from './package-browse.sql';
 import packageRead from './package-read.sql';
@@ -31,9 +32,11 @@ type ReleaseRow = {
   id: string;
   version: string;
   compatibility: string;
-  artifact_url: string;
-  artifact_size: string;
-  artifact_sha256: string;
+  artifact_url: string | null;
+  artifact_size: string | null;
+  artifact_sha256: string | null;
+  provenance: string | null;
+  artifacts: string | null;
   requirements: string;
 };
 
@@ -41,7 +44,9 @@ type ReadConfig = { pool: Pool; tokens: KeyRing };
 
 function packageView(row: PackageRow, visibleSubjects: ReadonlySet<string>): LauncherPackage {
   const { id, kind, publisher, title, summary, subject_id } = row;
-  if (kind !== 'overlay-panel' && kind !== 'minecraft-mod') throw new Error('Invalid stored Launcher package kind');
+  if (kind !== 'overlay-panel' && kind !== 'minecraft-mod' && kind !== 'native-game') {
+    throw new Error('Invalid stored Launcher package kind');
+  }
   return {
     id,
     kind,
@@ -53,11 +58,24 @@ function packageView(row: PackageRow, visibleSubjects: ReadonlySet<string>): Lau
 }
 
 function releaseView(row: ReleaseRow): LauncherRelease {
+  const identity = { id: row.id, packageId: row.package_id, version: row.version };
+  const compatibility = JSON.parse(row.compatibility) as LauncherRelease['compatibility'];
+  if (compatibility.kind === 'native-game') {
+    if (row.provenance === null || row.artifacts === null) throw new Error('Incomplete stored native game release');
+    return {
+      ...identity,
+      compatibility,
+      requires: [],
+      provenance: JSON.parse(row.provenance) as NativeGameRelease['provenance'],
+      artifacts: JSON.parse(row.artifacts) as NativeGameRelease['artifacts'],
+    };
+  }
+  if (row.artifact_url === null || row.artifact_size === null || row.artifact_sha256 === null) {
+    throw new Error('Incomplete stored Launcher artifact');
+  }
   return {
-    id: row.id,
-    packageId: row.package_id,
-    version: row.version,
-    compatibility: JSON.parse(row.compatibility) as LauncherRelease['compatibility'],
+    ...identity,
+    compatibility,
     artifact: { url: row.artifact_url, size: Number(row.artifact_size), sha256: row.artifact_sha256 },
     requires: JSON.parse(row.requirements) as LauncherRelease['requires'],
   };

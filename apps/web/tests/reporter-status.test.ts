@@ -74,10 +74,11 @@ test('only the own-submission DTO is accepted and private additions cannot cross
 });
 
 test('successful receipt is retained and the served status route uses the private owning reader', async () => {
-  const [actions, route, reader] = await Promise.all([
+  const [actions, route, reader, router] = await Promise.all([
     readFile(new URL('../src/report/content-actions.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/routes/moderation/reports.$id.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/moderation/reporter-status-read.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/router.tsx', import.meta.url), 'utf8'),
   ]);
   expect(actions).toContain('setReportId(result.reportId)');
   expect(actions).toContain('/moderation/reports/${reportId}');
@@ -85,6 +86,7 @@ test('successful receipt is retained and the served status route uses the privat
   expect(route).toContain('noindex, nofollow');
   expect(reader).toContain('private, no-store');
   expect(reader).toContain('result.status === 404');
+  expect(router).toContain('rememberPrivateReaderDocument(router)');
   expect(isSignedInPath('/en/moderation/reports/report-1')).toBe(true);
 });
 

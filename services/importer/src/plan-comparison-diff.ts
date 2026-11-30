@@ -1,5 +1,17 @@
 import { MAX_DUMP_RECORD_BYTES } from './dumps-bytes.ts';
-import { MAX_COMPARISON_PARTS_PER_RECORD } from './plan-comparison-store.ts';
+import { MAX_COMPARISON_PARTS_PER_RECORD, type ComparisonRecordRow } from './plan-comparison-store.ts';
+
+export const EDITION_PAGE_COUNT = 'schema:numberOfPages';
+export const OPEN_LIBRARY_EDITION_KEY = /^\/books\/OL[1-9][0-9]*M$/u;
+
+export type PageCountObservation = Readonly<{
+  source: string;
+  record: string;
+  revision: string;
+  digest: string;
+  converter: string;
+  pages: string | null;
+}>;
 
 export type ComparisonDomain =
   | 'fact'
@@ -273,6 +285,38 @@ function asArray(value: unknown): unknown[] | null {
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+export function editionPageCountObservations(source: string, row: ComparisonRecordRow) {
+  function observation(
+    json: string | null,
+    revision: string | null,
+    digest: string | null,
+    converter: string | null,
+  ): PageCountObservation | null {
+    if (!json || !revision || !digest || !converter) return null;
+    const parsed = parseJsonField(json, 'Edition comparison');
+    if (!parsed.ok) return null;
+    const side = asRecord(parsed.value);
+    const display = asRecord(side?.display);
+    const record = asRecord(display?.normalized);
+    if (display?.sourceKind !== 'openlibrary' || record?.key !== row.recordKey) return null;
+    const pages = record.number_of_pages;
+    if (pages !== undefined && (typeof pages !== 'number' || !Number.isSafeInteger(pages) || pages < 1)) return null;
+    return {
+      source,
+      record: row.recordKey,
+      revision,
+      digest,
+      converter,
+      pages: pages === undefined ? null : String(pages),
+    };
+  }
+
+  return {
+    previous: observation(row.leftJson, row.leftRevision, row.leftDigest, row.leftConverter),
+    incoming: observation(row.rightJson, row.rightRevision, row.rightDigest, row.rightConverter),
+  };
 }
 
 function unresolved(operation: Record<string, unknown>): boolean {

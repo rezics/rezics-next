@@ -91,7 +91,9 @@ must produce the initial release. Only then do later private body edits and draf
 release remains unchanged. Anonymous native byte reads and actual reader controls prove the French title/body,
 Automatic, unchanged interface locale, exact links, and browser Back/Forward. Another member saves and resumes the
 French checkpoint and follows Library Continue; its stored exact body/language remains French while English opens
-without reusing that block position.
+without reusing that block position. The member enters from the Subject catalogue chooser and opens the chapter
+from the published outline. The witness ties the selected release, placement, and body to the original anonymous
+read and to the chapter reached through Library Continue.
 
 The prepublished control retains its independent point consent/publication, original chapter, supplied catalogue
 title, checkpoint, old-link-after-move and withdrawal assertions. It cannot replace the private author's activation

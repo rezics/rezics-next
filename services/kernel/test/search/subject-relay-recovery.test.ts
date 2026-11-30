@@ -1,0 +1,286 @@
+import { expect, test } from 'bun:test';
+import type { SubjectDocument } from '../../src/search/document.ts';
+import { OpenSearchError, type OpenSearch } from '../../src/search/opensearch.ts';
+import {
+  decodeRejectedSubjectRelay,
+  findSubjectRelayReplayCandidate,
+  proveSubjectRelayDispatch,
+  submitSubjectRelay,
+  subjectRelayIntent,
+} from '../../src/search/subject-relay-recovery.ts';
+import { IndexWriteError } from '../../src/search/write-actions.ts';
+
+const index = 'subjects';
+const action = { op: 'index', id: 'applied', version: 2n, document: { id: 'applied' } as SubjectDocument } as const;
+const missing = { ...action, id: 'missing', document: { id: 'missing' } as SubjectDocument };
+const expected = new Map([
+  [action.id, subjectRelayIntent(action)],
+  [missing.id, subjectRelayIntent(missing)],
+]);
+const hit = { _index: index, _id: action.id, _version: 2, _source: action.document };
+const predecessor = { _index: index, _id: missing.id, _version: 1, _source: { id: missing.id, names: ['old'] } };
+
+function transport(hits: unknown[], failed = 0): OpenSearch {
+  return {
+    async request<T>() {
+      return {
+        status: 200,
+        body: {
+          timed_out: false,
+          _shards: { total: 1, successful: 1 - failed, skipped: 0, failed },
+          hits: { hits },
+        } as T,
+      };
+    },
+    async bulk() {
+      throw new Error('The evidence reader does not write');
+    },
+  };
+}
+
+test('a complete proof of a subset identifies only the missing original', async () => {
+  await expect(proveSubjectRelayDispatch(transport([hit]), index, expected)).rejects.toMatchObject({
+    missingIds: ['missing'],
+  });
+  await expect(
+    proveSubjectRelayDispatch(transport([hit]), index, new Map([[action.id, subjectRelayIntent(action)]])),
+  ).resolves.toEqual(new Map([[action.id, action]]));
+});
+
+test.each([
+  [transport([{ ...hit, _source: { ...action.document, names: ['different'] } }]), 'conflicts'],
+  [transport([hit], 1), 'shard completion'],
+] as const)('an unverified subset cannot identify replay candidates', async (search, message) => {
+  const proof = proveSubjectRelayDispatch(search, index, expected);
+  await expect(proof).rejects.toThrow(message);
+  await expect(proof).rejects.not.toHaveProperty('missingIds', ['missing']);
+});
+
+test('a complete proof identifies a visible predecessor without replaying its exact sibling', async () => {
+  await expect(proveSubjectRelayDispatch(transport([hit, predecessor]), index, expected)).rejects.toMatchObject({
+    missingIds: [missing.id],
+  });
+});
+
+test.each([
+  ['equal version with a different digest', [hit, { ...predecessor, _version: 2 }], 0, 'conflicts'],
+  [
+    'newer version with the same document',
+    [hit, { ...predecessor, _version: 3, _source: missing.document }],
+    0,
+    'conflicts',
+  ],
+  ['duplicate predecessors', [predecessor, predecessor], 0, 'conflicts'],
+  ['a foreign original', [hit, { ...predecessor, _id: 'foreign', _source: { id: 'foreign' } }], 0, 'conflicts'],
+  ['incomplete shards', [hit, predecessor], 1, 'shard completion'],
+] as const)('%s cannot identify replay candidates', async (_name, hits, failed, message) => {
+  const proof = proveSubjectRelayDispatch(transport([...hits], failed), index, expected);
+  await expect(proof).rejects.toThrow(message);
+  const error = await proof.catch((failure: unknown) => failure);
+  expect((error as { missingIds?: unknown }).missingIds).toBeUndefined();
+});
+
+function realtime(result: { status: number; body: unknown } | OpenSearchError) {
+  const requests: Parameters<OpenSearch['request']>[] = [];
+  const search: OpenSearch = {
+    ...transport([]),
+    async request<T>(...request: Parameters<OpenSearch['request']>) {
+      requests.push(request);
+      if (result instanceof OpenSearchError) throw result;
+      return { status: result.status, body: result.body as T };
+    },
+  };
+  return { search, requests };
+}
+
+const absent = (id: string) => ({ _index: index, _id: id, found: false });
+const present = (id: string, version: number) => ({ _index: index, _id: id, found: true, _version: version });
+
+test.each([
+  [present('older', 3), absent('missing')],
+  [absent('missing'), present('older', 3)],
+] as const)('one ordered realtime read selects the first absent or older original', async (first, second) => {
+  const ids = ['newer', 'exact', first._id, second._id];
+  const versions = new Map(ids.map((id) => [id, 4n]));
+  const { search, requests } = realtime({
+    status: 200,
+    body: { docs: [present('newer', 5), present('exact', 4), first, second] },
+  });
+  await expect(findSubjectRelayReplayCandidate(search, index, versions)).resolves.toBe(first._id);
+  expect(requests).toEqual([
+    ['POST', `/${index}/_mget`, { ids }, { query: { realtime: true, refresh: false, _source: false } }],
+  ]);
+});
+
+const missingFirst = absent('first');
+const exactSecond = present('second', 4);
+const twoVersions = new Map([
+  ['first', 4n],
+  ['second', 4n],
+]);
+
+test.each([
+  ['too few', [missingFirst]],
+  ['too many', [missingFirst, exactSecond, absent('extra')]],
+  ['out of order', [exactSecond, missingFirst]],
+  ['wrong index', [missingFirst, { ...exactSecond, _index: 'retired' }]],
+  ['wrong ID', [missingFirst, present('other', 4)]],
+  ['duplicate ID', [missingFirst, missingFirst]],
+  ['invalid found', [missingFirst, { ...exactSecond, found: 'true' }]],
+  ['missing version', [missingFirst, { ...exactSecond, _version: undefined }]],
+  ['unsafe version', [missingFirst, present('second', Number.MAX_SAFE_INTEGER + 1)]],
+  ['item error', [missingFirst, { ...exactSecond, error: { type: 'shard_not_available_exception' } }]],
+] as const)('realtime docs that are %s invalidate the whole candidate read', async (_name, docs) => {
+  const { search } = realtime({ status: 200, body: { docs } });
+  await expect(findSubjectRelayReplayCandidate(search, index, twoVersions)).resolves.toBeUndefined();
+});
+
+test('a single original uses GET and requires an exact missing or older document', async () => {
+  const id = 'original';
+  const versions = new Map([[id, 4n]]);
+  for (const [response, candidate] of [
+    [new OpenSearchError(404, absent(id)), id],
+    [{ status: 200, body: present(id, 3) }, id],
+    [{ status: 200, body: present(id, 4) }, undefined],
+    [{ status: 200, body: present(id, 5) }, undefined],
+    [{ status: 200, body: absent(id) }, undefined],
+    [new OpenSearchError(404, { ...absent(id), _index: 'retired' }), undefined],
+    [new OpenSearchError(404, { ...present(id, 3) }), undefined],
+  ] as const) {
+    const { search, requests } = realtime(response);
+    await expect(findSubjectRelayReplayCandidate(search, index, versions)).resolves.toBe(candidate);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.slice(0, 2)).toEqual(['GET', `/${index}/_doc/${id}`]);
+  }
+});
+
+const writeAlias = 'subjects-writer';
+const confirmed = {
+  _index: index,
+  _id: action.id,
+  _version: 2,
+  _seq_no: 8,
+  _primary_term: 1,
+  status: 201,
+  result: 'created',
+  _shards: { total: 2, successful: 2, failed: 0 },
+  forced_refresh: true,
+};
+const failed = {
+  _index: index,
+  _id: missing.id,
+  status: 409,
+  error: {
+    type: 'version_conflict_engine_exception',
+    reason: 'current version is higher or equal to the one provided',
+    index,
+    index_uuid: 'physical-generation',
+    shard: '0',
+  },
+};
+const responseItem = { index: confirmed };
+const failedItem = { index: failed };
+
+function bulkReply(response: unknown) {
+  const requests: Parameters<OpenSearch['bulk']>[] = [];
+  const search: OpenSearch = {
+    ...transport([]),
+    async bulk<T>(...request: Parameters<OpenSearch['bulk']>) {
+      requests.push(request);
+      if (response instanceof Error) throw response;
+      return response as T;
+    },
+  };
+  return { search, requests };
+}
+
+test.each([false, true])('a complete mixed bulk retains only the exact success (reverse=%s)', async (reverse) => {
+  const actions = reverse ? [missing, action] : [action, missing];
+  const items = reverse ? [failedItem, responseItem] : [responseItem, failedItem];
+  const { search, requests } = bulkReply({ took: 4, errors: true, items });
+  const outcome = await submitSubjectRelay(search, index, writeAlias, actions);
+  const receipt = { op: 'index', version: '2', bulk: { errors: false, items: [responseItem] } };
+  expect(outcome.kind).toBe('response');
+  expect(outcome.failure).toBeInstanceOf(IndexWriteError);
+  expect(outcome.items.map((item) => (item === null ? null : JSON.parse(item)))).toEqual(
+    reverse ? [null, receipt] : [receipt, null],
+  );
+  expect(requests).toEqual([
+    [
+      actions.flatMap(({ id, version, document }) => [
+        { index: { _index: writeAlias, _id: id, version: Number(version), version_type: 'external' } },
+        document,
+      ]),
+      { query: { require_alias: true, wait_for_active_shards: 'all', refresh: 'wait_for' } },
+    ],
+  ]);
+});
+
+test('a native delete-not-found receipt remains positive beside an item mapping failure', async () => {
+  const deletion = { op: 'delete', id: action.id, version: action.version } as const;
+  const deleteReceipt = { delete: { ...confirmed, status: 404, result: 'not_found' } };
+  const mappingError = {
+    index: {
+      _index: index,
+      _id: missing.id,
+      status: 400,
+      error: { type: 'mapper_parsing_exception', reason: 'failed to parse field' },
+    },
+  };
+  const { search } = bulkReply({ errors: true, items: [deleteReceipt, mappingError] });
+  const outcome = await submitSubjectRelay(search, index, writeAlias, [deletion, missing]);
+  expect(outcome.kind).toBe('response');
+  expect(outcome.failure).toBeInstanceOf(IndexWriteError);
+  expect(outcome.items.map((item) => (item === null ? null : JSON.parse(item)))).toEqual([
+    { op: 'delete', version: '2', bulk: { errors: false, items: [deleteReceipt] } },
+    null,
+  ]);
+});
+
+test.each([
+  ['invalid top-level flag', 'true', [responseItem, failedItem]],
+  ['unreported failure', false, [responseItem, failedItem]],
+  ['reported failure without a failed item', true, [responseItem, { index: { ...confirmed, _id: missing.id } }]],
+  ['wrong count', true, [responseItem]],
+  ['wrong order', true, [failedItem, responseItem]],
+  ['different action', true, [responseItem, { delete: failed }]],
+  ['foreign index', true, [responseItem, { index: { ...failed, _index: 'retired' } }]],
+  ['foreign ID', true, [responseItem, { index: { ...failed, _id: action.id } }]],
+  ['malformed error', true, [responseItem, { index: { ...failed, error: 'failed' } }]],
+  ['foreign error index', true, [responseItem, { index: { ...failed, error: { ...failed.error, index: 'retired' } } }]],
+  ['positive fields on a failure', true, [responseItem, { index: { ...failed, _version: 2 } }]],
+  ['invalid positive version', true, [{ index: { ...confirmed, _version: 1 } }, failedItem]],
+  [
+    'incomplete positive shards',
+    true,
+    [{ index: { ...confirmed, _shards: { total: 2, successful: 1, failed: 1 } } }, failedItem],
+  ],
+] as const)('a bulk with %s cannot retain any receipt', async (_name, errors, items) => {
+  const { search } = bulkReply({ errors, items });
+  await expect(submitSubjectRelay(search, index, writeAlias, [action, missing])).rejects.toBeInstanceOf(
+    IndexWriteError,
+  );
+});
+
+test('a request-wide HTTP breaker rejection retains replayable actions without engine receipts', async () => {
+  const failure = new OpenSearchError(429, {
+    error: { type: 'circuit_breaking_exception', reason: '[parent] Data too large, data for [<http_request>]' },
+  });
+  const { search } = bulkReply(failure);
+  const outcome = await submitSubjectRelay(search, index, writeAlias, [action, missing]);
+  expect(outcome.kind).toBe('not_sent');
+  expect(outcome.failure).toBe(failure);
+  expect(outcome.items.map((item) => decodeRejectedSubjectRelay(item!))).toEqual([action, missing]);
+});
+
+test('ambiguous transport errors propagate with no rejected-action receipt', async () => {
+  for (const failure of [
+    new Error('transport ended before its response'),
+    new OpenSearchError(429, {
+      error: { type: 'circuit_breaking_exception', reason: '[parent] Data too large, data for [<transport_request>]' },
+    }),
+  ]) {
+    const { search } = bulkReply(failure);
+    await expect(submitSubjectRelay(search, index, writeAlias, [action, missing])).rejects.toBe(failure);
+  }
+});

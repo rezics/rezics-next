@@ -11,7 +11,9 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import type { contentRoutes } from './routes.ts';
 import { strictContentSchema } from './schema-validation.ts';
-import { HostedIdSchema } from './hosted-chapters-schemas.ts';
+import { HostedChapterTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
+import { failures as readFailures, operation as readOperation } from './hosted-chapter-http.ts';
+import { readHostedPublicationComparison } from './hosted-publication-comparison.ts';
 import {
   ContentNotFoundError as CommandNotFoundError,
   ContentForbiddenError,
@@ -57,6 +59,35 @@ import {
 const closed = { additionalProperties: false } as const;
 const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
 const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
+
+const reviewBody = t.Union([
+  t.Null(),
+  t.Object({ title: t.String(), target: HostedChapterTargetSchema, isDefault: t.Boolean() }, closed),
+]);
+const comparisonResponse = t.Object(
+  {
+    catalogueId: HostedIdSchema,
+    stageId: HostedIdSchema,
+    candidateGenerationId: HostedIdSchema,
+    sourceRevisionId: HostedIdSchema,
+    expectedPublicationId: t.Union([HostedIdSchema, t.Null()]),
+    items: t.Array(
+      t.Object(
+        {
+          occurrenceId: HostedIdSchema,
+          language: t.Union([t.String(), t.Null()]),
+          change: t.Union([t.Literal('added'), t.Literal('replaced'), t.Literal('removed'), t.Literal('unavailable')]),
+          before: reviewBody,
+          after: reviewBody,
+        },
+        closed,
+      ),
+      { maxItems: 20 },
+    ),
+    nextCursor: t.Union([t.String(), t.Null()]),
+  },
+  closed,
+);
 
 function params() {
   return memoizedValue(params, () => t.Object({ id: HostedIdSchema }, closed));
@@ -157,6 +188,52 @@ export function hostedPublicationPreparationRoutes(
   deps: HostedPublicationPreparationDependencies,
 ) {
   return app
+    .get(
+      '/v1/hostedCatalogues/:id/publicationPreparations/:stageId/comparison',
+      {
+        params: stageParams(),
+        query: strictContentSchema(
+          t.Object(
+            {
+              candidateGenerationId: HostedIdSchema,
+              expectedPublicationId: t.Optional(HostedIdSchema),
+              cursor: t.Optional(t.String({ maxLength: 2048 })),
+            },
+            closed,
+          ),
+        ),
+        response: { 200: withHeaders(strictContentSchema(comparisonResponse), responseHeaders), ...readFailures() },
+        detail: {
+          'x-exposure': 'public',
+          'x-resource-types': ['content.post'],
+          'x-action': 'post:revise',
+          security: [{ bearerAuth: [] }],
+          operationId: 'hosted_catalogue.prepare_release_comparison',
+        },
+      },
+      async ({ actor, params: { id, stageId }, query, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const result = await readOperation(async () => {
+          try {
+            return await admission.run('normal', job, () =>
+              readHostedPublicationComparison(deps, id, stageId, query, { actor, deadline: job.deadline }),
+            );
+          } catch (error) {
+            if (
+              error instanceof HostedPublicationStagingConflictError ||
+              error instanceof HostedVersionReleaseCandidateError
+            )
+              throw new ProblemError('precondition_failed');
+            if (error instanceof HostedVersionReleaseCandidateNotFoundError) throw new ProblemError('not_found');
+            throw error;
+          }
+        });
+        for (const anchor of result.anchors)
+          session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
     .post(
       customMethod('/v1/hostedCatalogues/:id', 'prepareRelease'),
       {

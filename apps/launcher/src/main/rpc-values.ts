@@ -33,7 +33,8 @@ export function optionalText(value: unknown, max = 256): string | undefined {
 }
 
 export function catalogKind(value: unknown) {
-  if (value !== 'overlay-panel' && value !== 'minecraft-mod') throw new Error('Choose a package category.');
+  if (value !== 'overlay-panel' && value !== 'minecraft-mod' && value !== 'native-game')
+    throw new Error('Choose a package category.');
   return value;
 }
 

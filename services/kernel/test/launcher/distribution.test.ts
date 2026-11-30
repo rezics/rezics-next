@@ -188,6 +188,75 @@ test('curated releases use native authorization, immutable publish, exact read a
   await status(await fixture.send('steward', 'POST', releases, body), 409, 'conflict');
 }, 120_000);
 
+test('publishes and reads an exact native game release with two verified build identities', async () => {
+  const game = { ...pkg, id: `${label}.puzzle`, kind: 'native-game', title: 'Fixture Puzzle' };
+  const gameReleases = `${collection}/${game.id}/releases`;
+  const release = {
+    packageId: game.id,
+    id: 'v1.0.0',
+    version: '1.0.0',
+    compatibility: { kind: 'native-game' },
+    requires: [],
+    provenance: {
+      repository: 'https://github.com/example/fixture-puzzle',
+      commit: 'a'.repeat(40),
+      license: 'MIT',
+    },
+    artifacts: [
+      { platform: 'linux', arch: 'x64', url: 'https://example.test/puzzle-linux', size: 128, sha256: 'b'.repeat(64) },
+      {
+        platform: 'win32',
+        arch: 'arm64',
+        url: 'https://example.test/puzzle-windows.exe',
+        size: 240,
+        sha256: 'c'.repeat(64),
+      },
+    ],
+  };
+  const exactPath = `${gameReleases}/${release.id}`;
+  await status(await fixture.send('steward', 'POST', '/v1/platform/exposure/launcher_distribution:open'), 200);
+  await status(await fixture.send('outsider', 'POST', gameReleases, { package: game, release }), 403, 'forbidden');
+  for (const invalid of [
+    { ...release, provenance: { ...release.provenance, repository: `${release.provenance.repository}/tree/main` } },
+    { ...release, provenance: { ...release.provenance, commit: 'main' } },
+    { ...release, provenance: { ...release.provenance, license: 'CC-BY-NC-4.0' } },
+    { ...release, artifacts: [release.artifacts[0], { ...release.artifacts[1], platform: 'linux', arch: 'x64' }] },
+    { ...release, artifacts: [{ ...release.artifacts[0], url: 'https://user@example.test/puzzle' }] },
+    { ...release, requires: [{ packageId: pkg.id, releaseId: guide.id }] },
+    { ...release, packageId: pkg.id },
+  ]) {
+    await status(
+      await fixture.send('steward', 'POST', gameReleases, { package: game, release: invalid }),
+      400,
+      'invalid_request',
+    );
+  }
+
+  const key = randomUUID();
+  const body = { package: game, release };
+  expect(await status(await fixture.send('steward', 'POST', gameReleases, body, key), 201)).toEqual(release);
+  expect(await status(await fixture.send('steward', 'POST', gameReleases, body, key), 201)).toEqual(release);
+  const changed = {
+    ...body,
+    release: { ...release, artifacts: release.artifacts.map((artifact) => ({ ...artifact, sha256: 'd'.repeat(64) })) },
+  };
+  await status(await fixture.send('steward', 'POST', gameReleases, changed, key), 422, 'idempotency_conflict');
+  await status(await fixture.send('steward', 'POST', gameReleases, changed), 409, 'conflict');
+  expect(
+    await status(await fixture.send('anonymous', 'GET', `${collection}?kind=native-game&q=Fixture%20Puzzle`), 200),
+  ).toEqual({ items: [game], nextCursor: null });
+  expect(await status(await fixture.send('anonymous', 'GET', exactPath), 200)).toEqual(release);
+  expect(await status(await fixture.send('anonymous', 'GET', gameReleases), 200)).toEqual({
+    items: [release],
+    nextCursor: null,
+  });
+  await status(await fixture.send('steward', 'POST', `${exactPath}:withdraw`), 200);
+  await status(await fixture.send('anonymous', 'GET', exactPath), 404, 'not_found');
+  expect(
+    await status(await fixture.send('anonymous', 'GET', `${collection}?kind=native-game&q=Fixture%20Puzzle`), 200),
+  ).toEqual({ items: [], nextCursor: null });
+}, 120_000);
+
 test('cursor pages use title order and exact release order and reject reuse under a different query', async () => {
   // Seed released fixture facts directly to exercise growth without introducing an HTTP batch publisher.
   const entries = 33;

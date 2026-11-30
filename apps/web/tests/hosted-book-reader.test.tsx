@@ -190,6 +190,25 @@ test('the contents page owns one chapter outline in its reading canvas', async (
   ).toBe(true);
 });
 
+test('offline reading keeps local text and display while the live session and navigation are unavailable', async () => {
+  const book = createIllustrativeHostedBook();
+  const chapter = await book.chapter();
+  const source = observed(book.source);
+  await mount(source, chapter, { credentialMode: 'offline-public' });
+  const body = await waitForChapter('The keeper opened the eastern shutters.');
+  const reads = source.read.mock.calls.length;
+  expect(host.querySelector('[data-slot="book-outline"]')).toBeNull();
+  expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.book_reader_contents())).toBe(
+    false,
+  );
+  await act(async () => {
+    client.setQueryData(['session'], { state: 'unavailable', subject: null, csrfToken: null });
+  });
+  await settle();
+  expect(host.querySelector('article.book-reading-display')).toBe(body);
+  expect(source.read.mock.calls).toHaveLength(reads);
+});
+
 test('opening contents publishes one complete outline update', async () => {
   const book = createIllustrativeHostedBook();
   await book.ready;

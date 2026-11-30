@@ -2,6 +2,7 @@ import { expect, setDefaultTimeout } from 'bun:test';
 import type { Locator, Page, Response as PlaywrightResponse } from 'playwright';
 import { documentText, serializeDocument } from '@rezics/document';
 import type { KernelClient } from '@rezics/client';
+import { partitionOf, routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { subjectViewHref } from '../../src/subject/subject-href.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import {
@@ -163,6 +164,8 @@ nativeTest(
   async () => {
     const discussionThread = new StageJournal();
     const control = await createPrepublishedReaderControl(stack);
+    const directPost = await control.member.posts({ id: control.chapter.postId }).get();
+    expect(directPost.status, 'The member can read this chapter only through its Book').toBe(404);
     const unrelated = await control.author.subjects.post(
       { type: 'schema:Book', labels: { en: 'No associated published Book' } },
       { headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
@@ -234,6 +237,7 @@ nativeTest(
       await page.goForward();
       await page.waitForURL((url) => url.pathname === discussionPath);
       await openingLink.waitFor({ state: 'visible' });
+      const subjectUrl = page.url();
       const threadPath = `/${locale}/threads/${control.opening.threadId}`;
       const threadDocuments: { path: string; status: number }[] = [];
       const observeThreadDocument = (response: PlaywrightResponse) => {
@@ -244,7 +248,7 @@ nativeTest(
       };
       page.on('response', observeThreadDocument);
       await discussionThread.run(
-        'read the exact original discussion thread after its mounted Subject link',
+        'read the original discussion thread and return to the exact chapter through browser history',
         async () => {
           await openingLink.click();
           await page.waitForURL((url) => url.pathname === threadPath || url.pathname.startsWith(`${threadPath}/`), {
@@ -254,7 +258,13 @@ nativeTest(
           await page
             .getByText(documentText(control.opening.body), { exact: true })
             .waitFor({ state: 'visible', timeout: 15_000 });
-          return { value: true, observation: `thread=${control.opening.threadId}` };
+          await page.goBack({ waitUntil: 'domcontentloaded' });
+          await page.waitForURL(subjectUrl);
+          await openingLink.waitFor({ state: 'visible' });
+          await page.goBack({ waitUntil: 'domcontentloaded' });
+          await page.waitForURL(chapterUrl.href);
+          await exactBody.waitFor({ state: 'visible' });
+          return { value: true, observation: `thread=${control.opening.threadId} chapter-return=${chapterUrl.href}` };
         },
         async () => `documents=${JSON.stringify(threadDocuments)} ${await pageObservation(page)}`,
       );
@@ -477,16 +487,16 @@ async function readMovedPlacement(
   throw new Error(`Generated Book structure did not place ${occurrenceId} ${relation} ${partTitle}`);
 }
 
-async function findCurrentControlCatalogue(control: HostedReaderControl, revisionId: string) {
+async function findCurrentCatalogue(client: KernelClient, subjectId: string, catalogueId: string, revisionId: string) {
   const signal = AbortSignal.timeout(30_000);
   while (!signal.aborted) {
-    const listing = await control.member.subjects({ id: control.subjectId }).hostedCatalogues.get({
+    const listing = await client.subjects({ id: subjectId }).hostedCatalogues.get({
       query: { includeTitle: '1', limit: '20' },
       fetch: { signal },
     });
     if (listing.status === 200 && !listing.error && listing.data) {
       const index = listing.data.items.findIndex(
-        (item) => item.catalogueId === control.catalogueId && item.revisionId === revisionId,
+        (item) => item.catalogueId === catalogueId && item.revisionId === revisionId,
       );
       if (index >= 0)
         return { index, title: listing.data.items[index]!.title?.trim() || `Published book ${index + 1}` };
@@ -504,7 +514,120 @@ async function findCurrentControlCatalogue(control: HostedReaderControl, revisio
     // The Subject-thread effect becomes visible independently of the Book release receipt.
     await Bun.sleep(1_000);
   }
-  throw new Error(`Generated Book discovery omitted ${control.catalogueId} at revision ${revisionId}`);
+  throw new Error(`Generated Book discovery omitted ${catalogueId} at revision ${revisionId}`);
+}
+
+async function selectReaderLanguage(page: Page, title: string, language: string) {
+  const languageControls = page.locator('[data-slot="book-language-controls"]');
+  await languageControls.locator('summary').click();
+  await languageControls.getByRole('button').filter({ hasText: title }).click();
+  await page.waitForURL((url) => url.searchParams.get('bodyLanguage') === language);
+  await page.getByRole('heading', { name: title, exact: true }).waitFor({ state: 'visible' });
+}
+
+async function observeContentFailure(statement: string, parameters: (number | string)[]): Promise<string> {
+  const { Pool } = await import('pg');
+  const pool = new Pool({
+    connectionString: stack.databaseUrl,
+    connectionTimeoutMillis: 750,
+    statement_timeout: 750,
+    query_timeout: 1_000,
+    options: '-c default_transaction_read_only=on',
+    max: 1,
+  });
+  try {
+    const { rows } = await pool.query(statement, parameters);
+    return JSON.stringify(rows[0] ?? null);
+  } finally {
+    await settledWithin(pool.end(), 1_000);
+  }
+}
+
+async function observeSavedDraft(authorId: string, postId: string, revisionId: string): Promise<string> {
+  const authorRoute = routeOf(authorId);
+  const postRoute = routeOf(postId);
+  if (authorRoute === null || postRoute === null) return 'unavailable';
+  // Read the browser fixture's exact saved revision and the locator work triggered by that revision.
+  return observeContentFailure(
+    `SELECT p.head_revision_id = $5 AS saved_revision_is_head,
+         r.revision_id IS NOT NULL AS saved_revision_recorded,
+         p.draft_locator_pending, a.draft_state, a.draft_revision_id = $5 AS saved_revision_projected,
+         o.position::text AS saved_revision_event_position,
+         CASE
+           WHEN o.event_seq IS NULL OR cp.epoch IS NULL THEN NULL
+           WHEN cp.epoch <> o.epoch THEN 'other-epoch'
+           WHEN cp.position >= o.position THEN 'reached'
+           ELSE 'behind'
+         END AS effects_checkpoint,
+         l.state AS locator_obligation, h.state AS locator_consumer, w.status AS locator_workflow
+       FROM content.post p
+       LEFT JOIN content.revision r ON (r.route, r.thread_id, r.post_id, r.revision_id) =
+         (p.route, p.thread_id, p.post_id, $5)
+       LEFT JOIN content.author_item a ON (a.route, a.author_account_id, a.item_kind, a.item_id) =
+         ($1, $2, 'post', p.post_id) AND a.thread_id = p.thread_id
+       LEFT JOIN editorial.write_basis b ON (b.partition_no, b.transaction_id) = ($6, r.recorded_transaction_id)
+       LEFT JOIN core.outbox o ON (o.partition_no, o.epoch, o.position) = (b.partition_no, b.epoch, b.position)
+         AND o.type = 'com.rezics.content.revision.created.v1' AND o.subject = p.post_id::text
+         AND o.data->>'itemId' = p.post_id::text
+         AND o.data->>'threadId' = p.thread_id::text AND o.data->>'revisionId' = r.revision_id::text
+       LEFT JOIN core.consumer_checkpoint cp ON cp.partition_no = o.partition_no AND cp.consumer = 'effects'
+       LEFT JOIN LATERAL (
+         SELECT concat('fx:', o.epoch, ':', o.partition_no, ':', o.position, ':', o.event_seq, ':content_author_item') AS id
+         WHERE o.event_seq IS NOT NULL
+       ) fx ON true
+       LEFT JOIN access.erasure_locator_work l ON l.workflow_id = fx.id
+       LEFT JOIN core.history_event_consumer h ON (h.partition_no, h.position, h.event_seq, h.consumer) =
+         (o.partition_no, o.position, o.event_seq, 'content_author_item') AND h.workflow_id = fx.id
+       LEFT JOIN dbos.workflow_status w ON w.workflow_uuid = fx.id
+       WHERE (p.route, p.post_id, p.author_account_id) = ($3, $4, $2) LIMIT 1`,
+    [authorRoute, authorId, postRoute, postId, revisionId, partitionOf(postRoute)],
+  ).catch(() => 'unavailable');
+}
+
+async function observeBookDiscovery(
+  book: Pick<HostedReaderControl, 'subjectId' | 'catalogueId'>,
+  publicationId: string,
+): Promise<string> {
+  const subjectRoute = routeOf(book.subjectId);
+  const catalogueRoute = routeOf(book.catalogueId);
+  if (subjectRoute === null || catalogueRoute === null) return 'unavailable';
+  // Observe only this fixture's catalogue and the opening's exact creation envelope.
+  return observeContentFailure(
+    `SELECT (c.route = $1 AND $2::uuid = ANY(r.subject_ids)) AS same_route_reference,
+         c.publication_id = $5 AS exact_current_release,
+         p.availability, p.visibility, p.author_erased, s.placement_count::text AS publication_placements,
+         st.source_epoch AS subject_thread_epoch, st.source_position::text AS subject_thread_position,
+         o.epoch AS source_epoch, o.position::text AS source_position,
+         (o.data->'subjectIds' ? ($2::uuid)::text) AS source_names_subject,
+         CASE
+           WHEN o.event_seq IS NULL OR cp.epoch IS NULL THEN NULL
+           WHEN cp.epoch <> o.epoch THEN 'other-epoch'
+           WHEN cp.position >= o.position THEN 'reached'
+           ELSE 'behind'
+         END AS effects_checkpoint,
+         h.state AS subject_thread_consumer, w.status AS subject_thread_workflow, w.queue_name AS subject_thread_queue
+       FROM content.hosted_catalogue c
+       LEFT JOIN content.post p ON (p.route, p.thread_id, p.post_id) = (c.route, c.thread_id, c.catalogue_id)
+       LEFT JOIN content.revision r ON (r.route, r.thread_id, r.post_id, r.revision_id) =
+         (p.route, p.thread_id, p.post_id, p.head_revision_id)
+       LEFT JOIN content.subject_thread st ON (st.route, st.subject_id, st.thread_id) = ($1, $2, c.thread_id)
+         AND st.thread_route = c.route
+       LEFT JOIN content.hosted_version_revision v ON (v.route, v.catalogue_id, v.revision_id) =
+         (c.route, c.catalogue_id, c.publication_id) AND v.revision_kind = 'publication' AND v.generation_kind = 'candidate'
+       LEFT JOIN content.hosted_tree_snapshot_version s ON (s.route, s.catalogue_id, s.generation_id, s.sequence) =
+         (v.route, v.catalogue_id, v.generation_id, v.sequence)
+       LEFT JOIN editorial.write_basis b ON (b.partition_no, b.transaction_id) = ($6, p.recorded_transaction_id)
+       LEFT JOIN core.outbox o ON (o.partition_no, o.epoch, o.position) = (b.partition_no, b.epoch, b.position)
+         AND o.type = 'com.rezics.content.thread.created.v1' AND o.subject = c.catalogue_id::text
+         AND o.data->>'threadId' = c.thread_id::text
+       LEFT JOIN core.consumer_checkpoint cp ON cp.partition_no = o.partition_no AND cp.consumer = 'effects'
+       LEFT JOIN core.history_event_consumer h ON (h.partition_no, h.position, h.event_seq, h.consumer) =
+         (o.partition_no, o.position, o.event_seq, 'content_subject_thread')
+       LEFT JOIN dbos.workflow_status w ON o.event_seq IS NOT NULL AND w.workflow_uuid =
+         concat('fx:', o.epoch, ':', o.partition_no, ':', o.position, ':', o.event_seq, ':content_subject_thread')
+       WHERE (c.route, c.catalogue_id) = ($3, $4) LIMIT 1`,
+    [subjectRoute, book.subjectId, catalogueRoute, book.catalogueId, publicationId, partitionOf(catalogueRoute)],
+  ).catch(() => 'unavailable');
 }
 
 async function pickDraft(page: Page, title: string) {
@@ -680,10 +803,15 @@ async function assertPublishedLanguage(
   return value;
 }
 
+async function openBookPlacementForm(page: Page) {
+  const outline = page.getByRole('region', { name: 'Book table of contents', exact: true });
+  await outline.getByRole('button', { name: 'Add part or chapter', exact: true }).click();
+  return page.getByRole('form', { name: 'Add part or chapter', exact: true });
+}
+
 async function addChapterFromPicker(page: Page, title: string, draftTitle: string) {
   await pickDraft(page, draftTitle);
-  const form = page.locator('details.studio-placement-form');
-  await form.locator('summary').click();
+  const form = await openBookPlacementForm(page);
   await form.getByLabel('Placement title', { exact: true }).fill(title);
   await form.getByRole('button', { name: 'Add chapter', exact: true }).click();
   await page.getByRole('button', { name: title, exact: true }).waitFor({ state: 'visible' });
@@ -691,9 +819,7 @@ async function addChapterFromPicker(page: Page, title: string, draftTitle: strin
 
 async function addPartInStudio(page: Page, title: string) {
   const organizer = page.getByRole('region', { name: 'Book table of contents', exact: true });
-  await organizer.waitFor({ state: 'visible' });
-  const form = organizer.locator('details.studio-placement-form');
-  await form.locator('summary').click();
+  const form = await openBookPlacementForm(page);
   await form.getByRole('combobox', { name: 'Add', exact: true }).click();
   await page.getByRole('option', { name: 'Part', exact: true }).click();
   await form.getByLabel('Placement title', { exact: true }).fill(title);
@@ -704,17 +830,18 @@ async function addPartInStudio(page: Page, title: string) {
 async function movePlacementUnderPart(page: Page, placementTitle: string, partTitle: string) {
   const organizer = page.getByRole('region', { name: 'Book table of contents', exact: true });
   await organizer.getByRole('button', { name: `Organize ${placementTitle}`, exact: true }).click();
-  await organizer.getByRole('button', { name: 'Move to…', exact: true }).click();
-  await organizer.getByRole('combobox', { name: 'Destination', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move to…', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Move to…', exact: true });
+  await form.getByRole('combobox', { name: 'Destination', exact: true }).click();
   await page.getByRole('option', { name: new RegExp(partTitle) }).click();
-  await organizer.getByRole('button', { name: 'Move placement', exact: true }).click();
+  await form.getByRole('button', { name: 'Move placement', exact: true }).click();
   await organizer.getByText(partTitle, { exact: true }).waitFor({ state: 'visible' });
 }
 
 async function movePlacementUp(page: Page, placementTitle: string) {
   const organizer = page.getByRole('region', { name: 'Book table of contents', exact: true });
   await organizer.getByRole('button', { name: `Organize ${placementTitle}`, exact: true }).click();
-  await organizer.getByRole('button', { name: `Move up ${placementTitle}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: `Move up ${placementTitle}`, exact: true }).click();
 }
 
 async function openBookStudio(page: Page, catalogueId: string) {
@@ -887,7 +1014,7 @@ nativeTest(
           async () => {
             await page.getByRole('button', { name: 'Version history', exact: true }).click();
             const versions = page.getByRole('region', { name: 'Document versions', exact: true });
-            await expect(versions).toBeVisible();
+            await versions.waitFor({ state: 'visible' });
             const original = versions.locator('li').filter({ hasText: seed!.chapterOne.revisionId });
             await original.getByRole('button', { name: /^Compare /u }).click();
             await versions.getByRole('heading', { name: 'Selected version', exact: true }).waitFor({
@@ -900,7 +1027,9 @@ nativeTest(
               state: 'visible',
             });
             await versions.getByText(oneText, { exact: true }).waitFor({ state: 'visible' });
-            expect(await original.innerText()).toContain(seed!.chapterOne.revisionId);
+            for (const revision of [seed!.chapterOne, chapterOne!]) {
+              await revealExactVersion(versions.locator('li').filter({ hasText: revision.revisionId }), revision);
+            }
             return {
               value: true,
               observation:
@@ -1041,14 +1170,15 @@ nativeTest(
       }
 
       if (book) {
-        partTitle = 'Under the Lanterns';
         await journal.run(
           'create a part through the Book Studio outline',
           async () => {
-            await addPartInStudio(page, partTitle!);
+            const title = 'Under the Lanterns';
+            await addPartInStudio(page, title);
             const outline = await readStructure(seed!.author, catalogueId!);
-            const part = outline.items.find((item) => item.kind === 'part' && item.title === partTitle);
-            if (!part) throw new Error('Generated Book structure readback omitted part ' + partTitle);
+            const part = outline.items.find((item) => item.kind === 'part' && item.title === title);
+            if (!part) throw new Error('Generated Book structure readback omitted part ' + title);
+            partTitle = title;
             return { value: part, observation: 'part=' + part.occurrenceId + ' position=' + part.position };
           },
           () => pageObservation(page),
@@ -1097,7 +1227,13 @@ nativeTest(
                 placement.target?.revisionId,
             };
           },
-          () => pageObservation(page),
+          async () => {
+            const [browser, draft] = await Promise.all([
+              pageObservation(page),
+              observeSavedDraft(seed!.authorAccountId, chapterTwo!.id, chapterTwo!.revisionId),
+            ]);
+            return `${browser}; exact saved-draft readiness=${draft}`;
+          },
         );
       } else {
         journal.unreached('mounted Root Append', 'Book start or chapter two saved-version readback failed');
@@ -1220,7 +1356,9 @@ nativeTest(
               revisionId: chapterOne!.revisionId,
               sha256: chapterOne!.sha256,
             });
-            const prepareLink = page.getByRole('link', { name: 'Prepare the whole Book', exact: true });
+            const preparation = page.getByRole('region', { name: 'Prepare and publish', exact: true });
+            await preparation.getByRole('button', { name: 'Prepare and publish', exact: true }).click();
+            const prepareLink = preparation.getByRole('link', { name: 'Prepare the whole Book', exact: true });
             const prepareHref = await prepareLink.getAttribute('href');
             if (!prepareHref) throw new Error('Book Studio did not expose the mounted preparation route');
             await prepareLink.click();
@@ -1259,12 +1397,12 @@ nativeTest(
             if (await excluded.count()) expect(await excluded.isChecked()).toBe(false);
             if (await excludedPart.count()) expect(await excludedPart.isChecked()).toBe(false);
             await selection.getByRole('button', { name: 'Add checked placements from this page', exact: true }).click();
-            await selection.getByRole('button', { name: 'Freeze stored selection', exact: true }).waitFor({
-              state: 'visible',
-            });
-            const count = selection.locator('dd').nth(0);
-            await count.waitFor({ state: 'visible' });
-            expect(await count.innerText()).toBe('1');
+            const acknowledged = selection
+              .locator('dt')
+              .filter({ hasText: /^Acknowledged inputs$/u })
+              .locator('xpath=following-sibling::dd[1]')
+              .filter({ hasText: /^1$/u });
+            await acknowledged.waitFor({ state: 'visible' });
             await selection.getByRole('button', { name: 'Freeze stored selection', exact: true }).click();
             await page.getByRole('button', { name: 'Resume preparation', exact: true }).waitFor({
               state: 'visible',
@@ -1304,13 +1442,10 @@ nativeTest(
               ` unselectedOccurrence=${chapterTwoOccurrence ?? 'unavailable'}` +
               ` unselectedRevision=${chapterTwo?.revisionId ?? 'unavailable'}`;
             await page.getByRole('button', { name: 'Seal private candidate', exact: true }).click();
-            await page
-              .getByText('Private candidate sealed. It has not been published. The existing release stays current.', {
-                exact: true,
-              })
-              .waitFor({ state: 'visible', timeout: 90_000 });
             const activation = preparedActivation(page);
-            await activation.getByText(stageId, { exact: true }).waitFor({ state: 'visible' });
+            await activation
+              .getByRole('button', { name: 'Check this sealed candidate', exact: true })
+              .waitFor({ state: 'visible', timeout: 90_000 });
             const sealed = await seed!.author
               .hostedCatalogues({ id: catalogueId! })
               .publicationPreparations({ stageId })
@@ -1328,7 +1463,7 @@ nativeTest(
             expect(afterSeal.item.publicationId).toBeNull();
             const omittedDraft = await seed!.member.posts({ id: chapterTwo!.id }).get();
             expect(omittedDraft.status).toBe(404);
-            const view = await page.locator('main').innerText();
+            const view = await activation.innerText();
             expect(view).toMatch(/Candidate chapters\s+1/u);
             candidateSealed = true;
             return {
@@ -1585,14 +1720,7 @@ nativeTest(
                 await reader
                   .getByRole('heading', { name: chapterOneTitle!, exact: true })
                   .waitFor({ state: 'visible' });
-                await reader.locator('[data-slot="book-language-controls"] summary').click();
-                await reader
-                  .locator('[data-slot="book-language-controls"]')
-                  .getByRole('button')
-                  .filter({ hasText: frenchTitle })
-                  .click();
-                await reader.waitForURL((url) => url.searchParams.get('bodyLanguage') === 'fr');
-                await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
+                await selectReaderLanguage(reader, frenchTitle, 'fr');
                 await reader
                   .locator('article.book-reading-display')
                   .getByText(frenchText, { exact: true })
@@ -1641,13 +1769,39 @@ nativeTest(
 
           if (frenchExactHref)
             await journal.run(
-              'member checkpoint and Continue retain French exact identity without applying its block position to English',
+              'member discovers the selected release and resumes its exact French chapter through Library Continue',
               async () => {
-                const target = new URL(frenchExactHref!);
-                const member = await hostedSignIn('bob', target.pathname + target.search);
+                const { title } = await findCurrentCatalogue(
+                  seed!.member,
+                  seed!.subjectId,
+                  catalogueId!,
+                  authorRelease!,
+                );
+                expect(title).toBe(seed!.opening.title);
+                const discoveryPath = `/en/books/${encodeURIComponent(seed!.subjectId)}/read?view=catalogues`;
+                const member = await hostedSignIn('bob', discoveryPath);
                 const reader = pageFrom(member);
                 await hydrate(reader);
-                await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
+                const chooserUrl = new URL(reader.url());
+                expect(chooserUrl.pathname + chooserUrl.search).toBe(discoveryPath);
+                await reader.getByRole('link', { name: title, exact: true }).click();
+                await reader.getByRole('link', { name: `Read chapter · ${chapterOneTitle}`, exact: true }).click();
+                await reader
+                  .getByRole('heading', { name: chapterOneTitle!, exact: true })
+                  .waitFor({ state: 'visible' });
+                const chapterUrl = new URL(reader.url());
+                expect(chapterUrl.pathname).toBe(`/en/books/${catalogueId}/read`);
+                expect(chapterUrl.searchParams.get('subject')).toBe(seed!.subjectId);
+                expect(chapterUrl.searchParams.get('catalogueReturn')).toBe('1');
+                expect(chapterUrl.searchParams.get('release')).toBe(authorRelease);
+                expect(chapterUrl.searchParams.get('occurrence')).toBe(chapterOneOccurrence);
+                await selectReaderLanguage(reader, frenchTitle, 'fr');
+                const selectedBody = new URL(reader.url()).searchParams;
+                const anonymousBody = new URL(frenchExactHref!).searchParams;
+                for (const field of ['release', 'occurrence', 'bodyPost', 'bodyRevision', 'bodySha256']) {
+                  expect(selectedBody.get(field)).toBe(anonymousBody.get(field));
+                }
+                expect(await reader.locator('article.book-reading-display').innerText()).toContain(frenchText);
                 const anchor = reader.locator('article.book-reading-display [data-block-id]').first();
                 const blockId = await anchor.getAttribute('data-block-id');
                 if (!blockId) throw new Error('French body did not expose its authored block identity');
@@ -1689,9 +1843,10 @@ nativeTest(
                 await reader
                   .getByRole('heading', { name: chapterOneTitle!, exact: true })
                   .waitFor({ state: 'visible' });
-                await reader
-                  .getByRole('link', { name: 'Resume saved chapter', exact: true })
-                  .waitFor({ state: 'visible' });
+                const resume = reader
+                  .getByRole('region', { name: 'Reading checkpoint', exact: true })
+                  .getByRole('link', { name: 'Continue reading', exact: true });
+                await resume.waitFor({ state: 'visible' });
                 expect(
                   await reader.evaluate(
                     () => (window as Window & { __bookLanguageScrollCalls?: unknown[] }).__bookLanguageScrollCalls,
@@ -1707,7 +1862,7 @@ nativeTest(
                     documentPosition: { blockId, offset: 0 },
                   },
                 });
-                await reader.getByRole('link', { name: 'Resume saved chapter', exact: true }).click();
+                await resume.click();
                 await reader.waitForURL((url) => url.searchParams.get('bodyLanguage') === 'fr');
                 await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
                 await reader.goto(`${stack.web}/en/library/continue`, { waitUntil: 'domcontentloaded' });
@@ -1717,11 +1872,21 @@ nativeTest(
                   .filter({ hasText: frenchTitle });
                 await continuation.click();
                 await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
-                expect(new URL(reader.url()).searchParams.get('bodySha256')).toBe(chapterFrench!.sha256);
+                const resumed = new URL(reader.url()).searchParams;
+                for (const field of [
+                  'release',
+                  'occurrence',
+                  'bodyLanguage',
+                  'bodyPost',
+                  'bodyRevision',
+                  'bodySha256',
+                ]) {
+                  expect(resumed.get(field)).toBe(selectedBody.get(field));
+                }
                 expect(await reader.locator('article.book-reading-display').innerText()).toContain(frenchText);
                 return {
                   value: current.data,
-                  observation: `savedLanguage=fr savedRevision=${chapterFrench!.revisionId} block=${blockId} EnglishOffsetReuse=false resumed/Continue=fr`,
+                  observation: `subject=${seed!.subjectId} catalogue=${catalogueId} release=${authorRelease} occurrence=${chapterOneOccurrence} savedLanguage=fr savedRevision=${chapterFrench!.revisionId} block=${blockId} EnglishOffsetReuse=false resumed/Continue=fr`,
                 };
               },
             );
@@ -1761,7 +1926,7 @@ nativeTest(
         'activate the selected private candidate through mounted checks and explicit publication',
         'later private French edits do not change either frozen published language',
         'anonymous reader chooses a published French body, Automatic and exact browser history without changing interface locale',
-        'member checkpoint and Continue retain French exact identity without applying its block position to English',
+        'member discovers the selected release and resumes its exact French chapter through Library Continue',
       ])
         journal.unreached(label, 'Generated private fixture setup did not complete');
     }
@@ -1890,7 +2055,13 @@ nativeTest(
               placement.target?.sha256,
           };
         },
-        () => pageObservation(ownerPage),
+        async () => {
+          const [browser, draft] = await Promise.all([
+            pageObservation(ownerPage),
+            observeSavedDraft(control!.authorAccountId, revised.id, revised.revisionId),
+          ]);
+          return `${browser}; exact saved-draft readiness=${draft}`;
+        },
       );
     } else {
       journal.unreached(
@@ -2039,7 +2210,12 @@ nativeTest(
     const discovery = await journal.run(
       'member opens the control through current Book subject discovery',
       async () => {
-        const { index, title: catalogueTitle } = await findCurrentControlCatalogue(control!, currentReleaseRevisionId!);
+        const { index, title: catalogueTitle } = await findCurrentCatalogue(
+          control!.member,
+          control!.subjectId,
+          control!.catalogueId,
+          currentReleaseRevisionId!,
+        );
         // Auth may have rendered the chooser before native Subject discovery settled.
         await memberPage.goto(new URL(discoveryPath, stack.web).href, { waitUntil: 'domcontentloaded' });
         await hydrate(memberPage);
@@ -2056,7 +2232,13 @@ nativeTest(
         exactReaderHref = memberPage.url();
         return { value: exactReaderHref, observation: `discovery-index=${index + 1} exact-url=${exactReaderHref}` };
       },
-      () => pageObservation(memberPage),
+      async () => {
+        const [browser, native] = await Promise.all([
+          pageObservation(memberPage),
+          observeBookDiscovery(control!, currentReleaseRevisionId ?? control!.publicationRevisionId),
+        ]);
+        return `${browser}; exact discovery readiness=${native}`;
+      },
     );
 
     if (discovery && occurrence) {
@@ -2102,9 +2284,9 @@ nativeTest(
           await memberPage.reload({ waitUntil: 'domcontentloaded' });
           await hydrate(memberPage);
           await memberPage
-            .getByRole('link', { name: 'Resume saved chapter', exact: true })
-            .waitFor({ state: 'visible' });
-          await memberPage.getByRole('link', { name: 'Resume saved chapter', exact: true }).click();
+            .getByRole('region', { name: 'Reading checkpoint', exact: true })
+            .getByRole('link', { name: 'Continue reading', exact: true })
+            .click();
           await memberPage.waitForURL((url) => url.searchParams.get('occurrence') === control!.occurrenceId);
           await memberPage
             .getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true })

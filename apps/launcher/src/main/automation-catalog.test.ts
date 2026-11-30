@@ -1,6 +1,6 @@
 import type {
   CatalogPackage,
-  CatalogRelease,
+  AddonCatalogRelease,
   InstalledOverlayExtension,
   OverlayPanel,
   ReleaseRef,
@@ -22,7 +22,7 @@ test.skipIf(process.platform === 'win32')(
     const request = join(root, 'Package command.json');
     const script = resolve(import.meta.dir, '../../scripts/host.ts');
     const packages = new Map<string, CatalogPackage>();
-    const releases = new Map<string, CatalogRelease>();
+    const releases = new Map<string, AddonCatalogRelease>();
     const artifacts = new Map<string, Buffer>();
     const extensionEvents: string[] = [];
     const modEvents: string[] = [];
@@ -35,7 +35,7 @@ test.skipIf(process.platform === 'win32')(
       releaseId: string,
       title: string,
       body: Buffer,
-      compatibility: CatalogRelease['compatibility'],
+      compatibility: AddonCatalogRelease['compatibility'],
       requires: ReleaseRef[] = [],
     ) {
       const url = `https://artifacts.example.test/${packageId}/${releaseId}`;

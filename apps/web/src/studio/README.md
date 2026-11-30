@@ -280,6 +280,16 @@ separately runs that suite and `tests/studio-workspace-language.test.tsx`, plus 
 keyboard, phone, themes and all eight locales. Tests, typing, builds, browser and capture remain unverified in this
 source attempt.
 
+## Revision conflict recovery
+
+A stale draft save leaves the working editor and its undo history available. **Review revision conflict** makes an
+authorized read of the current head for the same draft and compares changed text by stable block ID. The writer can
+copy an unsent passage, close the review, or continue editing. Closing the review leaves both bodies intact.
+
+The review owns its read lifetime. A canceled or retired review discards late results, and a comparison never
+advances the writer’s original save baseline. Reopening the draft through the existing Studio flow loads the
+current head after the writer has chosen how to keep their unsent changes.
+
 ## Saved-version language
 
 Decision: Book and column version comparison uses complete `studio_revision_*` messages in all eight launch locales,
@@ -904,6 +914,10 @@ Post editing keep their existing owners. Authors enter the published language/ti
 and explicitly attach. The canonical default can declare a language only with its unchanged exact target; other
 bodies remain alternatives. No Post ID entry, new picker, body copy or Post write is added.
 
+To remove a language alternative from the draft, enter its canonical language code and review the removal in the
+same form. Confirmation sends the exact draft head and chapter occurrence through the existing language command.
+The action applies to alternatives. The next prepared release uses the updated draft associations.
+
 The Book organizer sends the association through its existing CAS, idempotency and uncertain-command pipeline.
 Unknown recovery retains the original version, language, title, default choice and key; native failure preserves
 saved Posts. The form also composes the existing exact source-permission control as a separate explicit action.
@@ -1027,6 +1041,9 @@ page at the retained source revision. A changed pointer requires fresh review; n
 while an exact prior receipt still replays. Older receipts can omit these additive IDs; the client reads fresh
 progress for the binding before opening a page. No current draft is substituted and no selected-ID listing is added.
 
+Available chapter choices show the pinned default body revision and its declared language from that outline page.
+Adding an occurrence submits its default body and all associated language alternatives together.
+
 Selection sources read before design: the [Prepared Book publication contract](../../../../services/kernel/src/content/hosted-chapters.md#prepared-book-publication),
 `hosted-publication-preparation-routes.ts` and schemas, the existing preparation visit and transport,
 `HostedOutlineWindow`, and the owner outline transport. Focused deferred acceptance adds
@@ -1071,6 +1088,12 @@ sealed candidate generation and previous release.
 Each explicit check advances one native page of at most 20 targets; pause retains the candidate, and a native restart
 uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
 The final Activate action is separate. Progress, pass identity and decimal counts come from native replies.
+
+Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit
+page reads Content's authorized comparison for the same catalogue, stage and candidate generation. Studio matches
+the returned source revision and publication before showing added, changed or removed chapter-language targets.
+Unavailable entries carry no language or body metadata. A page can contain no changes and still have a continuation.
+Comparison reads never advance the authority pass or send an activation command.
 
 An ambiguous command retains its original body, idempotency key, viewer comparison and CSRF credential in memory for
 exact replay. Reading a current publication cannot settle that command. Once activation is acknowledged, current

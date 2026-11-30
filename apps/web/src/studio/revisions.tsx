@@ -1,13 +1,219 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { documentParagraphs, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostReadingBody } from '../threads/post-reading-body';
+import { DocumentBody } from '../document-body';
 import { fullDateTime } from '../threads/byline-time';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { sameExact, type ExactDocument, type StudioPresentation, type StudioRevision } from './contract';
-import type { StudioController, StudioState } from './controller';
+import type { StudioController, StudioState, WorkingDocument } from './controller';
+import { revisionConflictCopy } from './revision-conflict-copy';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
+
+function textBlocks(document: DocumentSnapshot) {
+  const blocks = new Map<string, DocumentNode>();
+  const collect = (node: DocumentNode) => {
+    const id = node.attrs?.id;
+    if (typeof id === 'string' && (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock')) {
+      blocks.set(id, node);
+    } else {
+      node.content?.forEach(collect);
+    }
+  };
+  collect(document.doc);
+  return blocks;
+}
+
+function changedPassages(original: DocumentSnapshot, working: DocumentSnapshot, saved: DocumentSnapshot) {
+  const originalBlocks = new Map(documentParagraphs(original).map(({ id, text }) => [id, text]));
+  const savedText = new Map(documentParagraphs(saved).map(({ id, text }) => [id, text]));
+  const savedBlocks = textBlocks(saved);
+  const workingBlocks = textBlocks(working);
+  return documentParagraphs(working).flatMap(({ id, text }, index) => {
+    const block = workingBlocks.get(id);
+    if (!block || originalBlocks.get(id) === text || savedText.get(id) === text) return [];
+    return [{ id, number: index + 1, text, working: block, saved: savedBlocks.get(id) }];
+  });
+}
+
+function containsSpoiler(node: DocumentNode): boolean {
+  return Boolean(node.marks?.some((mark) => mark.type === 'spoiler') || node.content?.some(containsSpoiler));
+}
+
+function ConflictPassage({ body, block, label }: { body: DocumentSnapshot; block: DocumentNode; label: string }) {
+  const document = useMemo(
+    () => ({ ...body, doc: { type: 'doc', content: [block] } }) satisfies DocumentSnapshot,
+    [body, block],
+  );
+  return (
+    <section aria-label={label} className="min-w-0">
+      <h4>{label}</h4>
+      <DocumentBody document={document} className="mx-0! min-w-0 max-w-full [overflow-wrap:anywhere]" />
+    </section>
+  );
+}
+
+/** The comparison is a private, read-only visit. The writing canvas still owns the editor and working document. */
+export function StudioRevisionConflict({
+  controller,
+  selected,
+  onCancel,
+}: {
+  controller: StudioController;
+  selected: WorkingDocument;
+  onCancel: () => void;
+}) {
+  const locale = getLocale();
+  const options = { locale };
+  const copy = revisionConflictCopy[locale];
+  const heading = useRef<HTMLHeadingElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const [latest, setLatest] = useState<StudioRevision | 'unavailable' | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [selectedBlock, selectBlock] = useState<string>();
+  const [clipboard, setClipboard] = useState<{
+    blockId: string;
+    body: DocumentSnapshot;
+    status: 'copied' | 'failed';
+  }>();
+  const id = useId();
+  useLayoutEffect(() => {
+    heading.current?.focus();
+  }, []);
+  useLayoutEffect(() => {
+    const read = new AbortController();
+    request.current = read;
+    void controller.readConflictRevision(read.signal).then((result) => {
+      if (!read.signal.aborted && controller.current()) setLatest(result.ok ? result.value : 'unavailable');
+    });
+    return () => read.abort();
+  }, [controller, attempt]);
+  const { snapshotPending, invalid, body, source } = selected;
+  const original = source.revision.body;
+  const passages = useMemo(
+    () =>
+      latest && latest !== 'unavailable' && !snapshotPending && !invalid
+        ? changedPassages(original, body, latest.body)
+        : [],
+    [latest, snapshotPending, invalid, body, original],
+  );
+  const passage = passages.find((item) => item.id === selectedBlock) ?? passages[0];
+
+  async function copyPassage(blockId: string, text: string) {
+    const current = request.current;
+    const active = () => {
+      const live = controller.snapshot().selected;
+      return !current?.signal.aborted && controller.current() && live === selected;
+    };
+    if (!current || !active()) return;
+    let status: 'copied' | 'failed' = 'failed';
+    try {
+      await navigator.clipboard.writeText(text);
+      status = 'copied';
+    } catch {
+      // The passage remains selectable for manual copying.
+    }
+    if (active()) setClipboard({ blockId, body, status });
+  }
+
+  return (
+    <section
+      aria-labelledby={id}
+      className="studio-stack min-w-0 rounded-lg border border-border bg-card p-4"
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || event.key !== 'Escape') return;
+        event.stopPropagation();
+        onCancel();
+      }}
+    >
+      <div className="studio-section-heading flex-wrap gap-3">
+        <h3 id={id} ref={heading} tabIndex={-1}>
+          {copy.review}
+        </h3>
+        <Button type="button" variant="outline" className={control} onClick={onCancel}>
+          {m.editor_cancel({}, options)}
+        </Button>
+      </div>
+      {latest === null ? <p role="status">{m.studio_workspace_opening({}, options)}</p> : null}
+      {latest === 'unavailable' ? (
+        <div className="studio-stack">
+          <p role="status">{m.studio_workspace_failure_unavailable({}, options)}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className={control}
+            onClick={() => {
+              setLatest(null);
+              setAttempt(attempt + 1);
+            }}
+          >
+            {m.studio_workspace_retry({}, options)}
+          </Button>
+        </div>
+      ) : null}
+      {latest && latest !== 'unavailable' ? (
+        <>
+          <ExactVersionDetails exact={latest.exact} />
+          {snapshotPending || invalid ? (
+            <p role="status">
+              {invalid
+                ? m.studio_workspace_snapshot_error({}, options)
+                : m.studio_workspace_snapshot_pending({}, options)}
+            </p>
+          ) : passage ? (
+            <>
+              {passages.length > 1 ? (
+                <label>
+                  {copy.changedBlocks}{' '}
+                  <select value={passage.id} onChange={(event) => selectBlock(event.currentTarget.value)}>
+                    {passages.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.number.toLocaleString(locale)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <div className="grid min-w-0 gap-4 md:grid-cols-2">
+                {passage.saved ? (
+                  <ConflictPassage
+                    body={latest.body}
+                    block={passage.saved}
+                    label={m.studio_revision_current({}, options)}
+                  />
+                ) : (
+                  <section aria-label={m.studio_revision_current({}, options)} className="min-w-0">
+                    <h4>{m.studio_revision_current({}, options)}</h4>
+                    <p>{copy.blockAbsent}</p>
+                  </section>
+                )}
+                <ConflictPassage body={body} block={passage.working} label={copy.unsent} />
+              </div>
+              <div className="studio-action-row">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={control}
+                  disabled={!passage.text || containsSpoiler(passage.working)}
+                  onClick={() => void copyPassage(passage.id, passage.text)}
+                >
+                  {copy.copyUnsent}
+                </Button>
+                {clipboard?.blockId === passage.id && clipboard.body === body ? (
+                  <p role="status">{clipboard.status === 'copied' ? copy.copied : copy.copyFailed}</p>
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <p role="status">{copy.noTextChanges}</p>
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}
 
 export function ExactVersionDetails({ exact }: { exact: ExactDocument }) {
   const options = { locale: getLocale() };

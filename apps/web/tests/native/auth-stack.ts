@@ -175,6 +175,7 @@ export async function startAuthStack(
     preparedMessages?: boolean;
     useHeadlessShell?: boolean;
     traceModules?: boolean;
+    webTurnstileOrigin?: string;
   } = {},
 ): Promise<NativeAuthStack> {
   const lifecycle = currentNativeLifecycle();
@@ -343,7 +344,7 @@ export async function startAuthStack(
         ? traceWebModuleFailure(stack.web, stack.memoryObservation?.())
         : undefined;
     privateBrowser = await launchPrivateBrowser(
-      [stack.web, origin, turnstile.url.origin],
+      [stack.web, origin, turnstile.url.origin, ...(options.webTurnstileOrigin ? [options.webTurnstileOrigin] : [])],
       moduleFailureTrace,
       options.useHeadlessShell,
     );

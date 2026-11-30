@@ -179,6 +179,7 @@ const typed = [
   'GET /v1/hostedCatalogues/:id/occurrences/:occurrenceId/body',
   'GET /v1/hostedCatalogues/:id/occurrences/:occurrenceId/languages',
   'GET /v1/hostedCatalogues/:id/occurrences/:occurrenceId/navigation',
+  'GET /v1/hostedCatalogues/:id/publicationPreparations/:stageId/comparison',
   'GET /v1/subjects/:id/hostedCatalogues',
   'GET /v1/knowledge/documents/:id',
   'GET /v1/knowledge/documents/:id/export',
@@ -727,6 +728,11 @@ test('the Eden contract covers all supported routes and the default kernel omits
   expect(paths['/v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/body']?.get?.operationId).toBe(
     'hosted_catalogue.occurrence_body',
   );
+  expect(paths['/v1/hostedCatalogues/{id}/publicationPreparations/{stageId}/comparison']?.get).toMatchObject({
+    operationId: 'hosted_catalogue.prepare_release_comparison',
+    'x-action': 'post:revise',
+    security: [{ bearerAuth: [] }],
+  });
   expect(paths['/v1/posts/{id}:issueRevisionDisclosure']?.post).toMatchObject({
     operationId: 'post.issue_revision_disclosure',
     'x-action': 'post:revise',

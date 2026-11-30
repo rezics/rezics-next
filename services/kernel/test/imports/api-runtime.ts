@@ -41,6 +41,7 @@ import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
 import { createMediaBoundary } from './media-boundary.ts';
 import { createApiCapture } from './api-capture.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import '../support/native-history-composition.ts';
 
@@ -485,10 +486,20 @@ export async function openApiRuntime(
         principal_id: string;
         command_kind: string;
         idempotency_key: string;
+        transaction_id: string;
       }>(
-        'SELECT partition_no,principal_kind,principal_id,command_kind,idempotency_key FROM core.receipt WHERE partition_no=$1 AND principal_kind=$2 AND principal_id=$3 AND command_kind=$4 AND idempotency_key=$5',
-        [partitionOf(route), 'account', known.actor, kind, key],
+        `SELECT partition_no,principal_kind,principal_id,command_kind,idempotency_key,transaction_id FROM core.receipt
+         WHERE partition_no=$1 AND principal_kind=$2 AND principal_id=$3 AND command_kind=$4
+           AND idempotency_key=ANY($5::text[])`,
+        [
+          partitionOf(route),
+          'account',
+          known.actor,
+          kind,
+          nativeReceiptKeyCandidates(database.pool, kind, known.actor, key),
+        ],
       );
+      if (found.rows.length > 1) throw new Error('More than one native receipt matches the imported command');
       return found.rows[0] ? JSON.stringify(found.rows[0]) : null;
     }
 

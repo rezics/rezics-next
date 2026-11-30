@@ -71,6 +71,17 @@ Evidence limits: local cases use fixtures and fake transports. They establish pr
 
 Decision: retain the ordinary proposal-only Open Library CLI and separate Work/Edition bindings; reviewers adopt Work dates and Edition page counts/ISBNs independently. Only optional Work first_publish_date creates its independently cited schema:datePublished assertion; existing publish_date behavior stays separate. [Conversion cases](../../packages/conversion/tests/open-library-first-publication.test.ts) pin precision, citation, digest changes, malformed values and Edition exclusion. [Native cases](../../services/kernel/test/imports/open-library-first-publication.test.ts) retain separate selection, adoption and current public reads.
 
+### Open Library Edition page-count correction
+
+An editor proposes, accepts and adopts a cited page-count correction on exact Edition `OL7353617M`.
+An import operator compares retained revision 28 with a synthetic competing revision 29 in the
+[Edition refresh review](../import-review.md#review-an-open-library-edition-page-count-refresh).
+The review presents both provider observations with their record identities and a fresh public Global selection.
+The installed CLI journey commits the incoming proposal, loses the response, redelivers the same request and
+rereads the unchanged editorial selection, one competing proposal, and the separate Work.
+The native binding is `Open Library edition pages, work relations and cover operator lifecycle`.
+[Native case](../../services/kernel/test/imports/openlibrary-cli-edition-media.test.ts)
+
 ### VNDB facts, tags and relations
 
 Preserve native keys, source revisions, null/empty distinctions, exact table origins, selected release names and alias meaning. Decision: VNDB staff/voice credited names use the exact selected alias, never relationship notes; retained release, identity and statistics assertions stay unchanged. Public tags and weights require selected work rows and current reviewed Scheme/Concept reads. Tag removal retracts only importer-owned candidates. User lists, votes and notes are not imported into catalogue proposals.

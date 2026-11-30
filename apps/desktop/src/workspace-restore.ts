@@ -1,0 +1,148 @@
+import { randomUUID } from 'node:crypto';
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  fsyncSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { isSubjectId, isSubjectLocale } from './protocol';
+
+export type WorkspaceSubject = { id: string; locale?: string };
+export type WindowBounds = { x: number; y: number; width: number; height: number };
+export type WorkspaceState = {
+  version: 1;
+  subject?: WorkspaceSubject;
+  bounds?: WindowBounds;
+  maximized?: boolean;
+};
+
+const maximumStateBytes = 1024;
+const maximumCoordinate = 1_000_000;
+
+export function readWorkspaceState(path: string): WorkspaceState | undefined {
+  try {
+    if (!lstatSync(path).isFile()) return undefined;
+    const file = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      if (!fstatSync(file).isFile()) return undefined;
+      const bytes = Buffer.alloc(maximumStateBytes + 1);
+      let length = 0;
+      while (length < bytes.length) {
+        const count = readSync(file, bytes, length, bytes.length - length, null);
+        if (count === 0) break;
+        length += count;
+      }
+      if (length > maximumStateBytes) return undefined;
+      return workspaceState(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length))));
+    } finally {
+      closeSync(file);
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeWorkspaceState(path: string, state: WorkspaceState): void {
+  const snapshot = workspaceState(state);
+  if (!snapshot) throw new TypeError('Invalid desktop workspace state.');
+  const parent = dirname(path);
+  mkdirSync(parent, { recursive: true, mode: 0o700 });
+  const temporary = join(parent, `.workspace-${randomUUID()}.tmp`);
+  const file = openSync(temporary, 'wx', 0o600);
+  try {
+    try {
+      writeFileSync(file, JSON.stringify(snapshot), 'utf8');
+      fsyncSync(file);
+    } finally {
+      closeSync(file);
+    }
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+
+export function restoreWindowBounds(
+  bounds: WindowBounds | undefined,
+  workAreas: readonly WindowBounds[],
+): WindowBounds | undefined {
+  if (!bounds || !windowBounds(bounds)) return undefined;
+  let display: WindowBounds | undefined;
+  let overlap = 0;
+  for (const area of workAreas) {
+    if (!windowBounds(area)) continue;
+    const width = Math.min(bounds.x + bounds.width, area.x + area.width) - Math.max(bounds.x, area.x);
+    const height = Math.min(bounds.y + bounds.height, area.y + area.height) - Math.max(bounds.y, area.y);
+    const intersection = Math.max(width, 0) * Math.max(height, 0);
+    if (!display || intersection > overlap) {
+      display = area;
+      overlap = intersection;
+    }
+  }
+  if (!display) return undefined;
+  const width = Math.min(bounds.width, display.width);
+  const height = Math.min(bounds.height, display.height);
+  return {
+    x: overlap
+      ? clamp(bounds.x, display.x, display.x + display.width - width)
+      : display.x + Math.floor((display.width - width) / 2),
+    y: overlap
+      ? clamp(bounds.y, display.y, display.y + display.height - height)
+      : display.y + Math.floor((display.height - height) / 2),
+    width,
+    height,
+  };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function workspaceState(value: unknown): WorkspaceState | undefined {
+  if (!record(value) || value.version !== 1) return undefined;
+  const state: WorkspaceState = { version: 1 };
+  if (value.subject !== undefined) {
+    if (!record(value.subject) || !isSubjectId(value.subject.id)) return undefined;
+    state.subject = { id: value.subject.id };
+    if (value.subject.locale !== undefined) {
+      if (!isSubjectLocale(value.subject.locale)) return undefined;
+      state.subject.locale = value.subject.locale;
+    }
+  }
+  if (value.bounds !== undefined) {
+    const bounds = windowBounds(value.bounds);
+    if (!bounds) return undefined;
+    state.bounds = bounds;
+  }
+  if (value.maximized !== undefined) {
+    if (typeof value.maximized !== 'boolean') return undefined;
+    state.maximized = value.maximized;
+  }
+  return state;
+}
+
+function windowBounds(value: unknown): WindowBounds | undefined {
+  if (!record(value)) return undefined;
+  const { x, y, width, height } = value;
+  if (!coordinate(x) || !coordinate(y) || !coordinate(width) || !coordinate(height) || width < 1 || height < 1) {
+    return undefined;
+  }
+  return { x, y, width, height };
+}
+
+function coordinate(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && Math.abs(value) <= maximumCoordinate;
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

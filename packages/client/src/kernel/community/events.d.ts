@@ -253,6 +253,23 @@ export declare function COMMUNITY_EVENTS(): {
         subjectRevisionId: Type.TNull;
         publishedAt: Type.TString;
     }>;
+    readonly 'com.rezics.community.publication-subject-candidate.projected.v1': Type.TObject<{
+        subjectId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-intent.opened.v1': Type.TObject<{
+        intentId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-intent.aborted.v1': Type.TObject<{
+        intentId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-subject-reservation.recorded.v1': Type.TObject<{
+        subjectId: Type.TString;
+    }>;
+    readonly 'com.rezics.community.publication-subject-reservation.dispatched.v1': Type.TObject<{
+        intentId: Type.TString;
+        subjectId: Type.TString;
+        realmId: Type.TString;
+    }>;
     readonly 'com.rezics.community.realm-discovery.applied.v1': Type.TObject<{
         realmId: Type.TString;
         generation: Type.TString;

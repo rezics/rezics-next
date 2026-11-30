@@ -243,3 +243,55 @@ test('language association resolves the admitted exact source and retains origin
   });
   expect(adapter.currentStructure()?.revision).toBe(publicationRevisionId);
 });
+
+test('removing a draft alternative retains the canonical body and replays the same native command', async () => {
+  const draft = { ...structure, defaultLanguages: { [firstChapterId]: 'en' } };
+  const revised = { ...draft, revision: { ...draft.revision, revisionId: publicationRevisionId } };
+  const unavailable = async () => ({ ok: false as const, error: { kind: 'unavailable' as const, message: 'Unused' } });
+  const calls: Parameters<NonNullable<HostedBookNative['bindLanguage']>>[] = [];
+  const native: HostedBookNative = {
+    listHistory: unavailable,
+    listOwn: unavailable,
+    readOwn: unavailable,
+    read: async () => ok(draft),
+    create: unavailable,
+    revise: unavailable,
+    publish: unavailable,
+    bindLanguage: async (...input) => {
+      calls.push(input);
+      return calls.length === 1 ? { ok: false, error: { kind: 'uncertain', message: 'Unknown' } } : ok(revised);
+    },
+  };
+  const adapter = new HostedBookAdapter(native, () => true, unavailable);
+  const signal = new AbortController().signal;
+  await adapter.load(catalogueId, signal);
+  const input = {
+    catalogueId,
+    expectedRevision: structureRevisionId,
+    idempotencyKey: '019a8c75-4e19-8d2f-8a36-94dd410dd880',
+    change: { kind: 'remove-language' as const, occurrenceId: firstChapterId, language: 'fr' },
+  };
+  expect(await adapter.change({ ...input, change: { ...input.change, language: 'en' } }, signal)).toMatchObject({
+    ok: false,
+    error: { kind: 'invalid' },
+  });
+  expect(calls).toHaveLength(0);
+
+  expect((await adapter.change(input, signal)).ok).toBe(false);
+  expect(adapter.hasUnresolvedCommand()).toBe(true);
+  expect((await adapter.change(input, signal)).ok).toBe(true);
+  expect(calls).toHaveLength(2);
+  expect(calls[0]).toEqual([
+    catalogueId,
+    firstChapterId,
+    { expectedRevisionId: structureRevisionId, language: 'fr', title: 'Opening', target: null },
+    input.idempotencyKey,
+    signal,
+  ]);
+  expect(calls[1]).toEqual(calls[0]);
+  expect(adapter.currentStructure()?.placements[1]).toMatchObject({
+    defaultLanguage: 'en',
+    target: { kind: 'chapter', document: { postId: firstPostId, revisionId: firstPostRevisionId, sha256: digest } },
+  });
+  expect(adapter.currentStructure()?.revision).toBe(publicationRevisionId);
+});

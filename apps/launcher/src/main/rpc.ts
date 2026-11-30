@@ -161,6 +161,22 @@ export function createDesktopRpc(
       return core.listPackages(catalogKind(kind), optionalText(query, 120), optionalText(cursor, 4096));
     },
     listReleases: (id, cursor) => core.listReleases(text(id), optionalText(cursor, 4096)),
+    reviewOpenSourceRelease: (ref) => core.reviewOpenSourceRelease(releaseReference(record(ref))),
+    openOpenSourceCommit(review) {
+      const fields = record(review);
+      return core.openOpenSourceCommit({
+        ...releaseReference(fields),
+        revision: reviewRevision(fields.revision, 'open-source release'),
+      });
+    },
+    installOpenSourceRelease(review) {
+      const fields = record(review);
+      return core.installOpenSourceRelease({
+        ...releaseReference(fields),
+        revision: reviewRevision(fields.revision, 'open-source release'),
+      });
+    },
+    repairOpenSourceGame: (id) => core.repairOpenSourceGame(text(id)),
     listInstalled: (id) => core.listInstalled(optionalText(id)),
     previewCatalogInstall: (ref, id) => core.previewCatalogInstall(releaseReference(record(ref)), optionalText(id)),
     installReviewedCatalogPackage: (ref, revision, attempt, id) =>

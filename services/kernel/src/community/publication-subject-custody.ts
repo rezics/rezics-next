@@ -22,6 +22,7 @@ import {
   type PublicationIntentInput,
 } from './publication-intent.ts';
 import { preparePublicationSubject } from './publication-preparation-subject.ts';
+import { insertPublicationSubjectCandidate } from './publication-subject-candidate.ts';
 import type { PublicationContext, PublicationDependencies } from './publication.ts';
 
 const PREPARING = Object.freeze({ kind: 'preparing' as const });
@@ -251,11 +252,7 @@ export async function stageCrossHomePublication(
         ],
       );
       if (changed.rowCount !== 1) throw new PublicationCustodyUnavailable();
-      await tx.query(
-        `INSERT INTO community.publication_subject_candidate (route,subject_id,realm_id) VALUES ($1,$2,$3)
-         ON CONFLICT (route,subject_id,realm_id) DO NOTHING`,
-        [route, subjectId, realmId],
-      );
+      await insertPublicationSubjectCandidate(tx, route, subjectId, realmId);
       const value = { intentId, subjectId, realmId };
       return {
         value,

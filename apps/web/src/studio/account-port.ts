@@ -469,6 +469,10 @@ export function createStudioAccountPort(
       request.projectId === projectId
         ? open(request.postId, signal)
         : Promise.resolve(failure('denied', m.studio_open_current_account({}, accountOptions(locale)))),
+    readCurrentDraft: (request, signal) =>
+      selections.get(request.postId)?.native?.threadId === request.threadId
+        ? documents.readCurrentDraft(request, signal)
+        : Promise.resolve({ ok: false, error: unavailable(locale) }),
     createDraft: async () => failure('unavailable', m.studio_use_account_form({}, accountOptions(locale))),
     createNativeDraft,
     saveDraft,

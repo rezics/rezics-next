@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "REZICS Local Editor",
+  "version": "0.1.0",
+  "identifier": "app.rezics.local-editor",
+  "build": {
+    "beforeDevCommand": "bun run dev:ui",
+    "beforeBuildCommand": "bun run build:ui",
+    "devUrl": "http://127.0.0.1:1422",
+    "frontendDist": "../.temp/ui"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "REZICS Local Editor",
+        "width": 1100,
+        "height": 780,
+        "minWidth": 560,
+        "minHeight": 400
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": { "active": false, "icon": [] }
+}

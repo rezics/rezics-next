@@ -3,13 +3,13 @@ import { act, createElement, useSyncExternalStore } from 'react';
 import type { StudioState } from '../src/studio/controller';
 import type { BookOrganizerPort, BookStructure, StudioPort } from '../src/studio/contract';
 import { installPostReadingDom } from './post-reading-dom';
-import { chooseSelect, selectOptions, selectTrigger } from './support/select';
+import { selectOptions, selectTrigger } from './support/select';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
 const { default: userEvent } = await import('@testing-library/user-event');
-const { getByRole } = await import('@testing-library/dom');
-const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+const { getAllByRole, getByRole, queryByRole } = await import('@testing-library/dom');
+const { getLocale, overwriteGetLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const { fromPlainText } = await import('@rezics/document');
 const { StudioController } = await import('../src/studio/controller');
 const { BookOrganizer } = await import('../src/studio/book-organizer');
@@ -45,6 +45,23 @@ function OrganizationHarness({
 }
 
 afterAll(() => dom.restore());
+
+async function chooseOption(control: HTMLButtonElement, name: string, index = 0) {
+  const user = userEvent.setup({ document });
+  await act(async () => user.click(control));
+  const list = document.getElementById(control.getAttribute('aria-controls')!)!;
+  const option = getAllByRole(list, 'option', { name, exact: true })[index]!;
+  await act(async () => user.click(option));
+}
+
+async function openOrganizationMenu(user: ReturnType<typeof userEvent.setup>, host: HTMLElement, name: string) {
+  await act(async () => user.click(getByRole(host, 'button', { name, exact: true })));
+  return getByRole(document.body, 'menu');
+}
+
+async function chooseOrganizationAction(user: ReturnType<typeof userEvent.setup>, menu: HTMLElement, name: string) {
+  await act(async () => user.click(getByRole(menu, 'menuitem', { name, exact: true })));
+}
 
 const unavailable = async () => ({ ok: false as const, error: { kind: 'unavailable' as const, message: 'Unused' } });
 const port: StudioPort = {
@@ -124,22 +141,29 @@ test('placement Selects retain labels, exact parents, root and saved-document el
     const form = host.querySelector<HTMLFormElement>('.studio-placement-form')!;
     const kind = selectTrigger(form);
     const parent = selectTrigger(form, 1);
+    const title = getByRole<HTMLInputElement>(form, 'textbox', { name: 'Placement title' });
     expect(form.querySelector('select')).toBeNull();
     expect([...form.querySelectorAll('label')].map((label) => label.htmlFor)).toContain(kind.id);
     expect([...form.querySelectorAll('label')].map((label) => label.htmlFor)).toContain(parent.id);
     expect(kind.textContent).toContain('Saved document as chapter');
     expect(parent.textContent).toContain('Book root');
     expect(document.getElementById(kind.getAttribute('aria-describedby')!)!.textContent).toContain('Saved document');
-    expect((await selectOptions(parent)).map((option) => option.dataset.value)).toEqual(['', 'first', 'second']);
-    await chooseSelect(parent, 'second');
+    expect((await selectOptions(parent)).map((option) => option.textContent)).toEqual([
+      'Book root',
+      'Same title',
+      'Same title',
+    ]);
+    await chooseOption(parent, 'Same title', 1);
     expect(parent.textContent).toContain('Same title');
-    await act(async () => user.type(form.querySelector('input:not([type="hidden"])')!, 'Placed'));
+    await act(async () => user.type(title, 'Placed'));
     await act(async () => user.click(kind));
     await act(async () => user.keyboard('{Escape}'));
     expect(kind.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(kind);
     expect(organize).not.toHaveBeenCalled();
     const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(title.value).toBe('Placed');
+    expect(submit.disabled).toBe(false);
     await act(async () => user.click(submit));
     expect(organize).toHaveBeenLastCalledWith({
       kind: 'insert',
@@ -148,11 +172,11 @@ test('placement Selects retain labels, exact parents, root and saved-document el
       title: 'Placed',
       target: { kind: 'chapter', document: exact },
     });
-    await chooseSelect(parent, '');
+    await chooseOption(parent, 'Book root');
     expect(parent.textContent).toContain('Book root');
-    await chooseSelect(kind, 'part');
+    await chooseOption(kind, 'Part');
     expect(kind.textContent).toContain('Part');
-    await act(async () => user.type(form.querySelector('input:not([type="hidden"])')!, 'Root part'));
+    await act(async () => user.type(title, 'Root part'));
     await act(async () => user.click(submit));
     expect(organize).toHaveBeenLastCalledWith({
       kind: 'insert',
@@ -161,8 +185,8 @@ test('placement Selects retain labels, exact parents, root and saved-document el
       title: 'Root part',
       target: { kind: 'part' },
     });
-    await chooseSelect(kind, 'chapter');
-    await act(async () => user.type(form.querySelector('input:not([type="hidden"])')!, 'Next'));
+    await chooseOption(kind, 'Saved document as chapter');
+    await act(async () => user.type(title, 'Next'));
     for (const flag of ['dirty', 'snapshotPending', 'invalid', 'uploading'] as const) {
       await render({ ...initial, selected: { ...initial.selected!, [flag]: true } });
       expect(submit.disabled).toBe(true);
@@ -251,23 +275,17 @@ test('Move to uses labelled exact destinations, retains failures and rechecks th
   const user = userEvent.setup({ document });
   try {
     await render();
-    const entry = [...host.querySelectorAll('.studio-toc-entry')].find(
-      (entry) => entry.querySelector('.studio-toc-open')?.textContent === 'source',
-    )!;
-    entry.querySelector<HTMLDetailsElement>('details')!.open = true;
-    const buttons = [...entry.querySelectorAll<HTMLButtonElement>('button')];
-    await act(async () => user.click(buttons.find((button) => button.textContent === 'Move to…')!));
+    await chooseOrganizationAction(user, await openOrganizationMenu(user, host, 'Organize source'), 'Move to…');
     const form = host.querySelector<HTMLFormElement>('.studio-move-form')!;
+    expect(form.textContent).toContain('Pinned version: pinned-revision');
     const parent = selectTrigger(form);
     const before = selectTrigger(form, 1);
     const parents = await selectOptions(parent);
-    expect(parents.map((option) => option.dataset.value)).toEqual(['', 'distant', 'empty']);
-    expect(parents[1]!.textContent).toContain('2 · Same title');
-    expect(parents[2]!.textContent).toContain('3 · Same title');
-    await chooseSelect(parent, 'distant');
+    expect(parents.map((option) => option.textContent)).toEqual(['Book root', '2 · Same title', '3 · Same title']);
+    await chooseOption(parent, '2 · Same title');
     expect(before.textContent).toContain('End of list');
-    expect((await selectOptions(before)).map((option) => option.dataset.value)).toEqual(['anchor', '']);
-    await chooseSelect(before, 'anchor');
+    expect((await selectOptions(before)).map((option) => option.textContent)).toEqual(['2.1 · anchor', 'End of list']);
+    await chooseOption(before, '2.1 · anchor');
     expect(requests).toHaveLength(0);
     const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     await act(async () => user.click(submit));
@@ -297,13 +315,13 @@ test('Move to uses labelled exact destinations, retains failures and rechecks th
     expect(requests[1]!.change).toEqual(requests[0]!.change);
     expect(host.querySelector('.studio-move-form')).toBeNull();
     expect(controller.snapshot().structure!.revision).toBe('moved');
-    expect(controller.snapshot().selectedOccurrences).toEqual(new Set(['source']));
-    await render();
     expect(
-      [...host.querySelectorAll('.studio-toc-entry')].find(
-        (entry) => entry.querySelector('.studio-toc-open')?.textContent === 'source',
-      )!.textContent,
-    ).toContain('Pinned version: pinned-revision');
+      controller.snapshot().structure!.placements.find(({ occurrenceId }) => occurrenceId === 'source'),
+    ).toMatchObject({
+      parentOccurrenceId: 'distant',
+      target: { kind: 'chapter', document: exact },
+    });
+    expect(controller.snapshot().selectedOccurrences).toEqual(new Set(['source']));
   } finally {
     await act(async () => root.unmount());
     disconnect();
@@ -312,8 +330,8 @@ test('Move to uses labelled exact destinations, retains failures and rechecks th
 });
 
 test('current locale translates nested placement and removal names while authored titles and exact versions stay unchanged', async () => {
-  const previousLocale = getLocale();
-  setLocale('en', { reload: false });
+  const previousLocale = getLocale;
+  overwriteGetLocale(() => 'en');
   const exact = { postId: 'post', revisionId: 'pinned-revision-α', sha256: 'c'.repeat(64) };
   const saved = { ...exact, revisionId: 'saved-revision-β', sha256: 'd'.repeat(64) };
   const partTitle = 'Part One / 作者 {title}';
@@ -376,16 +394,11 @@ test('current locale translates nested placement and removal names while authore
     const form = host.querySelector<HTMLFormElement>('.studio-placement-form')!;
     const input = getByRole(form, 'textbox', { name: 'Placement title' }) as HTMLInputElement;
     await act(async () => user.type(input, 'New chapter / 原稿'));
-    const chapter = [...host.querySelectorAll<HTMLElement>('.studio-toc-entry')].find(
-      (entry) => entry.querySelector('.studio-toc-open')?.textContent === chapterTitle,
-    )!;
-    chapter.querySelector<HTMLDetailsElement>('details')!.open = true;
-    setLocale('ja', { reload: false });
+    overwriteGetLocale(() => 'ja');
     await render();
     expect(getByRole(host, 'region', { name: 'ブックの目次' })).toBeTruthy();
     expect(getByRole(host, 'heading', { name: '目次' })).toBeTruthy();
     expect(host.textContent).toContain('3 / 10');
-    expect(host.textContent).toContain('1 章中 0 章を選択');
     expect(getByRole(form, 'heading').textContent).toBe('部または章を追加');
     expect(getByRole(form, 'textbox', { name: '配置タイトル' })).toBe(input);
     expect(input.value).toBe('New chapter / 原稿');
@@ -397,7 +410,7 @@ test('current locale translates nested placement and removal names while authore
       `選択中の文書：${draftTitle}。配置する前にすべての変更を保存してください。`,
     );
     expect((await selectOptions(parent)).map((option) => option.textContent)).toContain(`— ${nestedTitle}`);
-    await chooseSelect(parent, 'nested');
+    await chooseOption(parent, `— ${nestedTitle}`);
     await act(async () => user.click(getByRole(form, 'button', { name: '章を追加', exact: true })));
     expect(organize).toHaveBeenLastCalledWith({
       kind: 'insert',
@@ -406,30 +419,28 @@ test('current locale translates nested placement and removal names while authore
       title: 'New chapter / 原稿',
       target: { kind: 'chapter', document: saved },
     });
-    await chooseSelect(kind, 'part');
+    await chooseOption(kind, '部');
     expect(kind.textContent).toContain('部');
     expect(getByRole(form, 'button', { name: '部を追加', exact: true })).toBeTruthy();
-    expect(chapter.querySelector('summary')!.getAttribute('aria-label')).toBe(`「${chapterTitle}」を整理`);
+    const chapterMenu = () => openOrganizationMenu(user, host, `「${chapterTitle}」を整理`);
+    const menu = await chapterMenu();
     for (const name of ['上へ移動', '下へ移動', '一階層下げる', '一階層上げる'])
-      expect(getByRole(chapter, 'button', { name: `「${chapterTitle}」を${name}`, exact: true }).textContent).toBe(
-        name,
-      );
-    expect(chapter.textContent).toContain(`固定バージョン：${exact.revisionId}`);
-    await act(async () => user.click(getByRole(chapter, 'button', { name: chapterTitle, exact: true })));
+      expect(getByRole(menu, 'menuitem', { name: `「${chapterTitle}」を${name}`, exact: true })).toBeTruthy();
+    await act(async () => user.keyboard('{Escape}'));
+    await act(async () => user.click(getByRole(host, 'button', { name: chapterTitle, exact: true })));
     expect(onOpen).toHaveBeenCalledWith(exact.postId);
-    await act(async () => user.click(getByRole(chapter, 'button', { name: '保存済みバージョンを使用', exact: true })));
+    await chooseOrganizationAction(user, await chapterMenu(), '保存済みバージョンを使用');
     expect(organize).toHaveBeenLastCalledWith({ kind: 'pin', occurrenceId: 'chapter', document: saved });
-    await act(async () =>
-      user.click(getByRole(chapter, 'button', { name: `「${chapterTitle}」を一階層上げる`, exact: true })),
-    );
+    await chooseOrganizationAction(user, await chapterMenu(), `「${chapterTitle}」を一階層上げる`);
     expect(organize).toHaveBeenLastCalledWith({
       kind: 'move',
       occurrenceId: 'chapter',
       parentOccurrenceId: 'part',
       beforeOccurrenceId: null,
     });
-    await act(async () => user.click(getByRole(chapter, 'button', { name: '名前を変更', exact: true })));
-    const renameForm = host.querySelector<HTMLFormElement>('.studio-organization-form')!;
+    await chooseOrganizationAction(user, await chapterMenu(), '名前を変更');
+    const renameForm = getByRole<HTMLFormElement>(host, 'form', { name: '名前を変更', exact: true });
+    expect(renameForm.textContent).toContain(`固定バージョン：${exact.revisionId}`);
     const rename = getByRole(renameForm, 'textbox', { name: '配置タイトル' }) as HTMLInputElement;
     expect(rename.value).toBe(chapterTitle);
     await act(async () => user.clear(rename));
@@ -437,16 +448,14 @@ test('current locale translates nested placement and removal names while authore
     await act(async () => user.click(getByRole(renameForm, 'button', { name: '名前を変更', exact: true })));
     expect(organize).toHaveBeenLastCalledWith({ kind: 'rename', occurrenceId: 'chapter', title: 'Renamed / 改稿' });
     const callsBeforeRemoval = organize.mock.calls.length;
-    await act(async () => user.click(getByRole(chapter, 'button', { name: '削除…', exact: true })));
+    await chooseOrganizationAction(user, await chapterMenu(), '削除…');
     const leafConfirmation = getByRole(host, 'group', { name: `「${chapterTitle}」を削除`, exact: true });
     expect(leafConfirmation.textContent).toContain('この配置を削除しますか？文書と過去の公開版は保持されます。');
     await act(async () =>
       user.click(getByRole(leafConfirmation.closest('form')!, 'button', { name: '配置を保持', exact: true })),
     );
     expect(organize.mock.calls).toHaveLength(callsBeforeRemoval);
-    const part = host.querySelector<HTMLElement>('.studio-toc-entry')!;
-    part.querySelector<HTMLDetailsElement>('details')!.open = true;
-    await act(async () => user.click(getByRole(part, 'button', { name: '削除…', exact: true })));
+    await chooseOrganizationAction(user, await openOrganizationMenu(user, host, `「${partTitle}」を整理`), '削除…');
     const confirmation = getByRole(host, 'group', { name: `「${partTitle}」を削除`, exact: true });
     expect(confirmation.textContent).toContain(
       'この配置とその配下の配置を削除しますか？文書と過去の公開版は保持されます。',
@@ -456,12 +465,12 @@ test('current locale translates nested placement and removal names while authore
       user.click(getByRole(confirmation.closest('form')!, 'button', { name: '配置を削除', exact: true })),
     );
     expect(organize).toHaveBeenLastCalledWith({ kind: 'remove', occurrenceId: 'part' });
-    expect(host.querySelector('.studio-part-title')!.textContent).toBe(partTitle);
-    expect(chapter.querySelector('.studio-toc-open')!.textContent).toBe(chapterTitle);
+    expect(getByRole(host, 'button', { name: partTitle, exact: true }).textContent).toBe(partTitle);
+    expect(getByRole(host, 'button', { name: chapterTitle, exact: true }).textContent).toBe(chapterTitle);
     expect(host.querySelector('.studio-technical summary')!.textContent).toBe('構成のバージョン');
     expect([...host.querySelectorAll('.studio-technical dt')].map((label) => label.textContent)).toEqual([
       'カタログ',
-      '版',
+      '改訂',
     ]);
     expect([...host.querySelectorAll('.studio-technical dd')].map((value) => value.textContent)).toEqual([
       'book-unchanged',
@@ -472,7 +481,7 @@ test('current locale translates nested placement and removal names while authore
     host.remove();
     organize.mockRestore();
     onOpen.mockRestore();
-    setLocale(previousLocale, { reload: false });
+    overwriteGetLocale(previousLocale);
   }
 });
 
@@ -520,8 +529,7 @@ test('navigation dismissal retains a pending organization form and exact unknown
     act(async () => root.render(<OrganizationHarness controller={controller} outlineVisible={outlineVisible} />));
   try {
     await render();
-    host.querySelector<HTMLDetailsElement>('.studio-toc-actions')!.open = true;
-    await act(async () => user.click(getByRole(host, 'button', { name: 'Rename', exact: true })));
+    await chooseOrganizationAction(user, await openOrganizationMenu(user, host, 'Organize Original'), 'Rename');
     const form = getByRole(host, 'form', { name: 'Rename', exact: true });
     const title = getByRole(form, 'textbox', { name: 'Placement title' }) as HTMLInputElement;
     await act(async () => user.clear(title));
@@ -547,7 +555,7 @@ test('navigation dismissal retains a pending organization form and exact unknown
     expect(title.value).toBe('Newer local title');
     expect(getByRole(form, 'button', { name: 'Rename', exact: true }).hasAttribute('disabled')).toBe(false);
     await render();
-    expect(host.querySelector('.studio-part-title')!.textContent).toBe('Submitted');
+    expect(getByRole(host, 'button', { name: 'Submitted', exact: true })).toBeTruthy();
     expect(title.value).toBe('Newer local title');
   } finally {
     finish();
@@ -592,22 +600,33 @@ test('add, rename and remove recheck current identities without resetting retain
     await render();
     await act(async () => user.click(getByRole(host, 'button', { name: 'Add part or chapter', exact: true })));
     const form = host.querySelector<HTMLFormElement>('.studio-placement-form')!;
-    await chooseSelect(selectTrigger(form), 'part');
-    await chooseSelect(selectTrigger(form, 1), 'part');
+    await chooseOption(selectTrigger(form), 'Part');
+    const parent = selectTrigger(form, 1);
+    await chooseOption(parent, 'Part');
+    expect(parent.textContent).toContain('Part');
     const title = getByRole(form, 'textbox', { name: 'Placement title' }) as HTMLInputElement;
     await act(async () => user.type(title, 'Retained part'));
+    const submit = getByRole<HTMLButtonElement>(form, 'button', { name: 'Add part', exact: true });
     fresh.mockReturnValue(removed);
-    await act(async () => user.click(getByRole(form, 'button', { name: 'Add part', exact: true })));
+    await act(async () => user.click(submit));
     expect(organize).not.toHaveBeenCalled();
     await render(removed);
     expect(title.value).toBe('Retained part');
-    expect((getByRole(form, 'button', { name: 'Add part' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(parent.textContent).toContain('Choose a destination');
+    expect(submit.disabled).toBe(true);
+    fresh.mockReturnValue(snapshot);
+    await render();
+    expect(parent.textContent).toContain('Part');
+    fresh.mockReturnValue(removed);
+    await render(removed);
+    await chooseOption(parent, 'Book root');
+    expect(title.value).toBe('Retained part');
+    expect(submit.disabled).toBe(false);
     fresh.mockReturnValue(snapshot);
     await render();
     await act(async () => user.click(getByRole(form, 'button', { name: 'Cancel', exact: true })));
     for (const action of ['Rename', 'Remove…']) {
-      host.querySelector<HTMLDetailsElement>('.studio-toc-actions')!.open = true;
-      await act(async () => user.click(getByRole(host, 'button', { name: action, exact: true })));
+      await chooseOrganizationAction(user, await openOrganizationMenu(user, host, 'Organize Part'), action);
       const currentForm = host.querySelector<HTMLFormElement>('.studio-organization-form')!;
       if (action === 'Rename') {
         await act(async () => user.type(getByRole(currentForm, 'textbox', { name: 'Placement title' }), ' changed'));
@@ -741,6 +760,136 @@ test('chapter language form uses an inspected exact saved version and replays an
     expect(save).not.toHaveBeenCalled();
     expect(controller.snapshot().selected?.source.revision.exact).toEqual(exact);
     expect(controller.snapshot().selected?.body).toBe(currentBody);
+  } finally {
+    await act(async () => root.unmount());
+    disconnect();
+    host.remove();
+    setLocale(previousLocale, { reload: false });
+  }
+});
+
+test('confirmed alternate-language removal targets the reviewed chapter and retains the dirty editor', async () => {
+  const previousLocale = getLocale();
+  setLocale('en', { reload: false });
+  const exact = { postId: 'saved-post', revisionId: 'saved-revision', sha256: 'a'.repeat(64) };
+  const structure: BookStructure = {
+    catalogueId: 'book',
+    revision: 'draft-head',
+    canOrganize: true,
+    limits: { maxDepth: 2, maxPlacements: 10 },
+    placements: [
+      {
+        occurrenceId: 'chapter',
+        parentOccurrenceId: null,
+        title: 'Chapter',
+        defaultLanguage: 'en',
+        target: { kind: 'chapter', document: exact },
+      },
+    ],
+  };
+  const writes: Parameters<BookOrganizerPort['change']>[0][] = [];
+  const save = mock(unavailable);
+  const open = mock(unavailable);
+  const create = mock(unavailable);
+  const consent = mock(unavailable);
+  const controller = new StudioController(
+    {
+      visitKey: 'remove-chapter-language',
+      projectId: 'book',
+      title: 'Book',
+      profile: { kind: 'book', structure },
+      documents: { items: [], nextCursor: null },
+      publications: { items: [], nextCursor: null },
+      canCreateDraft: true,
+      canPublish: true,
+      initialSelection: {
+        revision: {
+          exact,
+          title: 'Saved title',
+          body: fromPlainText('Saved body', 'blocks'),
+          mediaIds: [],
+          savedAt: '2026-11-15T01:00:00Z',
+        },
+        permissions: { edit: true, publish: true },
+      },
+    },
+    { ...port, saveDraft: save, open, createDraft: create },
+    {
+      canBindChapterLanguage: () => true,
+      createSourceConsent: consent,
+      change: async (input) => {
+        writes.push(structuredClone(input));
+        return writes.length === 1
+          ? { ok: false, error: { kind: 'uncertain', message: 'Recover the same command' } }
+          : { ok: true, value: { ...structure, revision: 'unbound-head' } };
+      },
+    },
+  );
+  const disconnect = controller.connect();
+  const unsaved = fromPlainText('Writer text still in the editor', 'blocks');
+  controller.changeBody(unsaved);
+  const before = controller.snapshot();
+  const host = document.body.appendChild(document.createElement('main'));
+  const root = createRoot(host);
+  const user = userEvent.setup({ document });
+  try {
+    await act(async () => root.render(createElement(OrganizationHarness, { controller })));
+    await act(async () => user.click(getByRole(host, 'button', { name: 'Organize Chapter', exact: true })));
+    await act(async () =>
+      user.click(getByRole(document.body, 'menuitem', { name: 'Chapter body languages', exact: true })),
+    );
+    const form = getByRole(host, 'form', { name: 'Chapter body languages' });
+    const language = getByRole(form, 'textbox', { name: 'Language code' });
+    const review = getByRole<HTMLButtonElement>(form, 'button', { name: 'Review language removal' });
+    const reviewName = 'Remove a language from the draft?';
+    await act(async () => {
+      await user.clear(getByRole(form, 'textbox', { name: 'Chapter title in this language' }));
+      await user.type(language, 'en');
+    });
+    expect(review.disabled).toBe(true);
+    await act(async () => {
+      await user.clear(language);
+      await user.type(language, 'fr');
+      await user.click(review);
+    });
+    const confirmation = getByRole(form, 'region', { name: reviewName });
+    expect(confirmation.textContent).toContain('Chapter · fr');
+    expect(writes).toHaveLength(0);
+    await act(async () => user.click(getByRole(confirmation, 'button', { name: 'Keep language' })));
+    expect(queryByRole(form, 'region', { name: reviewName })).toBeNull();
+    expect(document.activeElement).toBe(review);
+    expect(writes).toHaveLength(0);
+
+    await act(async () => user.click(review));
+    const confirm = getByRole(form, 'button', { name: 'Remove draft language' });
+    const snapshot = spyOn(controller, 'snapshot');
+    try {
+      snapshot.mockReturnValue({ ...before, structure: { ...structure, revision: 'another-head' } });
+      await act(async () => confirm.click());
+      snapshot.mockReturnValue({
+        ...before,
+        selected: { ...before.selected!, editorGeneration: before.selected!.editorGeneration + 1 },
+      });
+      await act(async () => confirm.click());
+      expect(writes).toHaveLength(0);
+    } finally {
+      snapshot.mockRestore();
+    }
+
+    await act(async () => user.click(confirm));
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ catalogueId: 'book', expectedRevision: 'draft-head' });
+    expect(writes[0]?.change).toEqual({ kind: 'remove-language', occurrenceId: 'chapter', language: 'fr' });
+    await act(async () => user.click(getByRole(form, 'button', { name: 'Recover the same association' })));
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toEqual(writes[0]);
+    expect(controller.snapshot().structure?.revision).toBe('unbound-head');
+    expect(controller.snapshot().selected).toBe(before.selected);
+    expect(controller.snapshot().selected?.body).toBe(unsaved);
+    expect(save).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(consent).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());
     disconnect();

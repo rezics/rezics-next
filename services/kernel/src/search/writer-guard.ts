@@ -69,6 +69,7 @@ import { OpenSearchError, type OpenSearch, type SearchRequestOptions, type Searc
 import { subjectPartition, type SubjectListingSource, type SubjectSource } from './source.ts';
 import {
   decodeRejectedSubjectRelay,
+  findSubjectRelayReplayCandidate,
   proveSubjectRelayDispatch,
   SubjectRelayProofPending,
   subjectRelayIntent,
@@ -1986,12 +1987,16 @@ export function createSearchWriterGuard(options: {
       transport = options.search,
     ) {
       const outcomes = await submitSubjectRelay(transport, options.index, writeAlias, actions);
-      await runCommand(options.pool, commandOptions, async (tx, context) => {
-        const hold = await native(tx, context.transactionId);
-        if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
-        await gate(tx, hold, incarnation, writeAlias, false);
-        const saved = await tx.query(
-          `UPDATE search.identity_writer AS w SET
+      const retained = outcomes.items.flatMap((item, offset) =>
+        item === null ? [] : [{ id: actions[offset]!.id, item }],
+      );
+      if (retained.length) {
+        await runCommand(options.pool, commandOptions, async (tx, context) => {
+          const hold = await native(tx, context.transactionId);
+          if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
+          await gate(tx, hold, incarnation, writeAlias, false);
+          const saved = await tx.query(
+            `UPDATE search.identity_writer AS w SET
                relay_receipt=CASE WHEN NOT $10::boolean THEN input.receipt END,
                relay_rejected_action=CASE WHEN $10 THEN input.receipt END
              FROM unnest($8::uuid[],$9::text[]) AS input(id,receipt)
@@ -1999,22 +2004,23 @@ export function createSearchWriterGuard(options: {
                AND w.writer_token=$5 AND w.writer_transaction_id=$6 AND w.writer_position=$7
                AND w.original_id=input.id AND w.dispatch_state='dispatched' AND w.relay_receipt IS NULL AND w.relay_rejected_action IS NULL
              RETURNING w.original_id`,
-          [
-            partition,
-            options.index,
-            incarnation,
-            receipt.epoch,
-            token,
-            receipt.transactionId,
-            String(receipt.position),
-            actions.map(({ id }) => id),
-            outcomes.items,
-            outcomes.failure !== undefined,
-          ],
-        );
-        if (saved.rowCount !== actions.length) throw unavailable('Search writer lost its original bulk dispatch');
-        return { value: null, events: changed() };
-      });
+            [
+              partition,
+              options.index,
+              incarnation,
+              receipt.epoch,
+              token,
+              receipt.transactionId,
+              String(receipt.position),
+              retained.map(({ id }) => id),
+              retained.map(({ item }) => item),
+              outcomes.kind === 'not_sent',
+            ],
+          );
+          if (saved.rowCount !== retained.length) throw unavailable('Search writer lost its original bulk dispatch');
+          return { value: null, events: changed() };
+        });
+      }
 
       if (outcomes.failure) throw outcomes.failure;
     }
@@ -2077,47 +2083,29 @@ export function createSearchWriterGuard(options: {
       });
       if (claimed.value) await submit(row.writer_token, receipt, [action]);
     }
-    async function retryReceiptlessIndex() {
-      const original = (
-        await options.pool.query<RelayDispatch>(
-          `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
+    async function retryReceiptlessIndex(candidates: readonly string[]) {
+      const { rows: originals } = await options.pool.query<RelayDispatch>(
+        `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
                   writer_position::text,relay_intent,source_position::text
            FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3
              AND original_id=ANY($4::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND closed_job IS NULL AND relay_receipt IS NULL AND relay_rejected_action IS NULL
              AND relay_intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$'
-           ORDER BY original_id LIMIT 1`,
-          [partition, options.index, incarnation, ids],
-        )
-      ).rows[0];
-      if (!original?.relay_intent) return false;
-      const version = BigInt(original.relay_intent.split(':', 1)[0]!);
+           ORDER BY original_id`,
+        [partition, options.index, incarnation, candidates],
+      );
+      const versions = new Map<string, bigint>();
+      for (const row of originals) {
+        if (!row.relay_intent) continue;
+        const version = BigInt(row.relay_intent.split(':', 1)[0]!);
+        if (version >= BigInt(row.writer_position) && version <= BigInt(Number.MAX_SAFE_INTEGER))
+          versions.set(row.original_id, version);
+      }
+      const selected = await findSubjectRelayReplayCandidate(options.search, options.index, versions);
+      if (!selected) return false;
+      const original = originals.find((row) => row.original_id === selected)!;
+      const version = versions.get(selected)!;
       const position = BigInt(original.writer_position);
-      if (version < position) return false;
-      const { status, body } = await options.search
-        .request<{ found?: boolean; _version?: number; _id?: string; _index?: string }>(
-          'GET',
-          `/${options.index}/_doc/${original.original_id}`,
-        )
-        .catch((error: unknown) => {
-          if (!(error instanceof OpenSearchError) || error.status !== 404) throw error;
-          return {
-            status: 404,
-            body: error.body as { found?: boolean; _index?: string; _id?: string; _version?: number },
-          };
-        });
-      if (
-        body?._id !== original.original_id ||
-        body._index !== options.index ||
-        !(
-          (status === 404 && body.found === false) ||
-          (status === 200 &&
-            body.found === true &&
-            Number.isSafeInteger(body._version) &&
-            BigInt(body._version!) < version)
-        )
-      )
-        return false;
       const {
         actions: [current],
       } = await prepareActions(partition, [original.original_id], position);
@@ -2357,7 +2345,12 @@ export function createSearchWriterGuard(options: {
         return await settleRelay(null, includeLegacy);
       } catch (error) {
         if (error instanceof TypeCollectionRankReadbackRequired) return settleRelay(null, includeLegacy);
-        if (!(error instanceof SubjectRelayProofPending) || !(await retryReceiptlessIndex())) throw error;
+        if (
+          !(error instanceof SubjectRelayProofPending) ||
+          !error.missingIds?.length ||
+          !(await retryReceiptlessIndex(error.missingIds))
+        )
+          throw error;
         return settleRelay(null, includeLegacy);
       }
     }
@@ -2377,6 +2370,7 @@ export function createSearchWriterGuard(options: {
     ...publication,
     async recoverRelayDispatch(partition, input, context) {
       const ids = keys(partition, input);
+      // Settle retained receipts before an original that still needs a transport attempt.
       const original = await withReadTransaction(
         options.pool,
         async (tx) =>
@@ -2386,7 +2380,7 @@ export function createSearchWriterGuard(options: {
            FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2
              AND original_id=ANY($3::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND (relay_intent IS NOT NULL OR relay_receipt IS NOT NULL)
-           ORDER BY (relay_receipt IS NULL AND relay_rejected_action IS NULL), original_id LIMIT 1`,
+           ORDER BY (relay_receipt IS NULL), (relay_rejected_action IS NULL), original_id LIMIT 1`,
               [partition, options.index, ids],
             )
           ).rows[0],

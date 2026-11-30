@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "local-manuscript-window",
+  "description": "Open and save user-selected manuscripts from the main window.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-destroy",
+    "allow-open-manuscript",
+    "allow-save-manuscript",
+    "allow-save-manuscript-as"
+  ]
+}

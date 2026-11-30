@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import type { HostedDependencies } from '../../src/content/hosted-chapters-model.ts';
 import {
@@ -20,10 +20,10 @@ import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(180_000);
 let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
-beforeAll(async () => {
+beforeEach(async () => {
   f = await hostedChaptersFixture();
 });
-afterAll(async () => {
+afterEach(async () => {
   await f?.close();
 });
 
@@ -155,7 +155,11 @@ async function cleanup(locator: HostedPublicationStagingLocator, stepId = f.newO
 }
 
 test('failed staging with 513 inputs reclaims private rows in bounded steps and replays receipts', async () => {
-  const { partId, chapterId, created, published } = await createPublishedDraft();
+  const { partId, chapterId, target, created, published } = await createPublishedDraft();
+  const publicPath = `/v1/hostedCatalogues/${f.catalogueId}/occurrences/${chapterId}?kind=publication&revisionId=${published.revisionId}`;
+  const publicBefore = await f.native.call('GET', publicPath, undefined, { anonymous: true });
+  expect(publicBefore.status).toBe(200);
+  expect(publicBefore.value).toMatchObject({ occurrence: { target }, document: { sha256: target.sha256 } });
 
   const unrelated = await begin(created.revisionId, published.revisionId, 'whole');
   await advanceTo(unrelated, 'ready');
@@ -221,22 +225,34 @@ test('failed staging with 513 inputs reclaims private rows in bounded steps and 
   if (catalogueRoute === null) throw new Error('Hosted fixture catalogue has no route');
   const preserved = await f.native.pool.query(
     `SELECT c.publication_id,
-       (SELECT count(*) FROM content.hosted_placement p
-        WHERE p.route=c.route AND p.catalogue_id=c.catalogue_id AND p.revision_id=$3
-          AND p.occurrence_id=ANY($4::uuid[]))::text AS published_links,
-       (SELECT count(*) FROM content.hosted_placement p
-        WHERE p.route=c.route AND p.catalogue_id=c.catalogue_id AND p.revision_id=$5)::text AS source_placements,
-       (SELECT count(*) FROM content.hosted_occurrence o
-        WHERE o.route=c.route AND o.catalogue_id=c.catalogue_id AND o.occurrence_id=ANY($4::uuid[]))::text AS source_occurrences
-     FROM content.hosted_catalogue c WHERE c.route=$1 AND c.catalogue_id=$2`,
-    [catalogueRoute, f.catalogueId, published.revisionId, [partId, chapterId], created.revisionId],
+       published_snapshot.placement_count::text AS published_placements,
+       draft_snapshot.placement_count::text AS source_placements,
+       (SELECT count(*)::text FROM content.hosted_occurrence o
+        WHERE (o.route, o.catalogue_id) = (c.route, c.catalogue_id)
+          AND o.occurrence_id = ANY($5::uuid[])) AS source_occurrences
+     FROM content.hosted_catalogue c
+     JOIN content.hosted_version_revision published_revision
+       ON (published_revision.route, published_revision.catalogue_id, published_revision.revision_id) =
+          (c.route, c.catalogue_id, $3) AND published_revision.revision_kind = 'publication'
+     JOIN content.hosted_tree_snapshot_version published_snapshot
+       ON (published_snapshot.route, published_snapshot.catalogue_id, published_snapshot.generation_id, published_snapshot.sequence) =
+          (published_revision.route, published_revision.catalogue_id, published_revision.generation_id, published_revision.sequence)
+     JOIN content.hosted_version_revision draft_revision
+       ON (draft_revision.route, draft_revision.catalogue_id, draft_revision.revision_id) =
+          (c.route, c.catalogue_id, $4) AND draft_revision.revision_kind = 'structure'
+     JOIN content.hosted_tree_snapshot_version draft_snapshot
+       ON (draft_snapshot.route, draft_snapshot.catalogue_id, draft_snapshot.generation_id, draft_snapshot.sequence) =
+          (draft_revision.route, draft_revision.catalogue_id, draft_revision.generation_id, draft_revision.sequence)
+     WHERE (c.route, c.catalogue_id) = ($1, $2)`,
+    [catalogueRoute, f.catalogueId, published.revisionId, created.revisionId, [partId, chapterId]],
   );
   expect(preserved.rows[0]).toMatchObject({
     publication_id: published.revisionId,
-    published_links: '2',
+    published_placements: '2',
     source_placements: '2',
     source_occurrences: '2',
   });
+  expect(await f.native.call('GET', publicPath, undefined, { anonymous: true })).toEqual(publicBefore);
   expect(await counts(unrelated)).toMatchObject({ candidate_count: '2', target_count: '1' });
   let cancelledCleanup = await cleanup(unrelated);
   while (!cancelledCleanup.progress.completed) cancelledCleanup = await cleanup(unrelated);

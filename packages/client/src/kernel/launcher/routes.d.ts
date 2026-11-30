@@ -44,7 +44,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                     body: unknown;
                     params: {};
                     query: {
-                        kind: "minecraft-mod" | "overlay-panel";
+                        kind: "minecraft-mod" | "native-game" | "overlay-panel";
                         q?: string;
                         cursor?: string;
                     };
@@ -53,7 +53,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                         200: {
                             items: {
                                 id: string;
-                                kind: "minecraft-mod" | "overlay-panel";
+                                kind: "minecraft-mod" | "native-game" | "overlay-panel";
                                 publisher: string;
                                 title: string;
                                 summary: string;
@@ -141,7 +141,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                         response: {
                             200: {
                                 id: string;
-                                kind: "minecraft-mod" | "overlay-panel";
+                                kind: "minecraft-mod" | "native-game" | "overlay-panel";
                                 publisher: string;
                                 title: string;
                                 summary: string;
@@ -230,7 +230,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                             headers: unknown;
                             response: {
                                 200: {
-                                    items: {
+                                    items: ({
                                         packageId: string;
                                         id: string;
                                         version: string;
@@ -251,7 +251,27 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             packageId: string;
                                             releaseId: string;
                                         }[];
-                                    }[];
+                                    } | {
+                                        packageId: string;
+                                        id: string;
+                                        version: string;
+                                        compatibility: {
+                                            kind: "native-game";
+                                        };
+                                        requires: [];
+                                        provenance: {
+                                            repository: string;
+                                            commit: string;
+                                            license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
+                                        };
+                                        artifacts: {
+                                            url: string;
+                                            size: number;
+                                            sha256: string;
+                                            platform: "linux" | "win32";
+                                            arch: "arm64" | "x64";
+                                        }[];
+                                    })[];
                                     nextCursor: string | null;
                                 };
                                 400: Response | {
@@ -358,6 +378,26 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             packageId: string;
                                             releaseId: string;
                                         }[];
+                                    } | {
+                                        packageId: string;
+                                        id: string;
+                                        version: string;
+                                        compatibility: {
+                                            kind: "native-game";
+                                        };
+                                        requires: [];
+                                        provenance: {
+                                            repository: string;
+                                            commit: string;
+                                            license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
+                                        };
+                                        artifacts: {
+                                            url: string;
+                                            size: number;
+                                            sha256: string;
+                                            platform: "linux" | "win32";
+                                            arch: "arm64" | "x64";
+                                        }[];
                                     };
                                     400: Response | {
                                         type: unknown;
@@ -437,7 +477,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                             body: {
                                 package: {
                                     id: string;
-                                    kind: "minecraft-mod" | "overlay-panel";
+                                    kind: "minecraft-mod" | "native-game" | "overlay-panel";
                                     publisher: string;
                                     title: string;
                                     summary: string;
@@ -463,6 +503,26 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                     requires: {
                                         packageId: string;
                                         releaseId: string;
+                                    }[];
+                                } | {
+                                    packageId: string;
+                                    id: string;
+                                    version: string;
+                                    compatibility: {
+                                        kind: "native-game";
+                                    };
+                                    requires: [];
+                                    provenance: {
+                                        repository: string;
+                                        commit: string;
+                                        license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
+                                    };
+                                    artifacts: {
+                                        url: string;
+                                        size: number;
+                                        sha256: string;
+                                        platform: "linux" | "win32";
+                                        arch: "arm64" | "x64";
                                     }[];
                                 };
                             };
@@ -495,6 +555,26 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         packageId: string;
                                         releaseId: string;
                                     }[];
+                                } | {
+                                    packageId: string;
+                                    id: string;
+                                    version: string;
+                                    compatibility: {
+                                        kind: "native-game";
+                                    };
+                                    requires: [];
+                                    provenance: {
+                                        repository: string;
+                                        commit: string;
+                                        license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
+                                    };
+                                    artifacts: {
+                                        url: string;
+                                        size: number;
+                                        sha256: string;
+                                        platform: "linux" | "win32";
+                                        arch: "arm64" | "x64";
+                                    }[];
                                 };
                                 201: {
                                     packageId: string;
@@ -516,6 +596,26 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                     requires: {
                                         packageId: string;
                                         releaseId: string;
+                                    }[];
+                                } | {
+                                    packageId: string;
+                                    id: string;
+                                    version: string;
+                                    compatibility: {
+                                        kind: "native-game";
+                                    };
+                                    requires: [];
+                                    provenance: {
+                                        repository: string;
+                                        commit: string;
+                                        license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
+                                    };
+                                    artifacts: {
+                                        url: string;
+                                        size: number;
+                                        sha256: string;
+                                        platform: "linux" | "win32";
+                                        arch: "arm64" | "x64";
                                     }[];
                                 };
                                 400: Response | {

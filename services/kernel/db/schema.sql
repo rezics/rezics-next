@@ -4863,6 +4863,13 @@ CREATE TRIGGER public_filter_repair_owner_revision AFTER UPDATE OF epoch, write_
 
 
 --
+-- Name: partition publication_subject_handoff_home_gate; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER publication_subject_handoff_home_gate BEFORE UPDATE OF node, write_state, moved_to, epoch ON core.partition FOR EACH ROW EXECUTE FUNCTION community.guard_publication_subject_handoff_home();
+
+
+--
 -- Name: record_history_locator record_history_preserve_copy; Type: TRIGGER; Schema: core; Owner: -
 --
 
