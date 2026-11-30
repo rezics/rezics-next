@@ -1,4 +1,6 @@
 import { expect } from 'bun:test';
+import type { Page } from 'playwright';
+import { expect as browserExpect } from 'playwright/test';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -85,6 +87,14 @@ async function createWork(label: string) {
   };
 }
 
+async function openWorkRating(page: Page) {
+  const rating = page.locator('details[data-slot="book-rating-personal"]');
+  const summary = rating.locator(':scope > summary');
+  await summary.waitFor({ state: 'visible' });
+  if ((await rating.getAttribute('open')) === null) await summary.click();
+  return rating;
+}
+
 async function rateSubject() {
   const label = 'Native personal rating journey Work';
   const { subjectId, pageUrl, votePath } = await createWork(label);
@@ -109,13 +119,14 @@ async function rateSubject() {
         ({ fixtureRequest, method, url }) => !fixtureRequest && method === 'GET' && url === `/v1/subjects/${subjectId}`,
       ),
   ).toBe(true);
-  const noScriptSlider = noScriptPage.getByRole('slider', { name: 'Your rating' });
+  const noScriptForm = (await openWorkRating(noScriptPage)).locator('noscript form');
+  const noScriptSlider = noScriptForm.getByRole('slider');
   await noScriptSlider.waitFor({ state: 'visible' });
   await noScriptSlider.focus();
   await noScriptSlider.press('ArrowRight');
   await noScriptSlider.press('ArrowRight');
   const noScriptNavigation = noScriptPage.waitForNavigation({ waitUntil: 'domcontentloaded' });
-  await noScriptPage.getByRole('button', { name: 'Save rating', exact: true }).click();
+  await noScriptForm.getByRole('button', { name: 'Save rating', exact: true }).click();
   const noScriptReturn = await noScriptNavigation;
   expect(noScriptReturn?.status()).toBe(200);
   await noScriptContext.close();
@@ -125,33 +136,34 @@ async function rateSubject() {
 
   const page = browserReader.context.pages().at(-1)!;
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  const control = page.getByRole('slider', { name: 'Your rating' });
+  const rating = await openWorkRating(page);
+  const control = rating.getByRole('slider');
+  const value = rating.locator('[data-slot="rating-control-value"]');
+  const status = rating.locator('[data-slot="rating-control-reserved"]');
+  const save = rating.getByRole('button', { name: 'Save rating', exact: true });
   await control.waitFor({ state: 'visible' });
   await control.press('Home');
   for (let step = 0; step < 15; step++) await page.keyboard.press('ArrowRight');
-  await page.locator('[data-slot="rating-control-value"]').waitFor({ state: 'visible' });
-  expect(await page.locator('[data-slot="rating-control-value"]').innerText()).toContain('15 / 20');
-  await page.getByRole('button', { name: 'Save rating', exact: true }).click();
-  await page.waitForFunction(
-    () => document.querySelector('[data-slot="rating-control-reserved"]')?.getAttribute('aria-busy') === 'false',
-  );
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'visible' });
-  expect(await page.locator('[data-slot="own-rating"]').innerText()).toContain('15 / 20');
+  await browserExpect(value).toHaveText('15 / 20');
+  await save.click();
+  await browserExpect(save).toHaveAttribute('aria-disabled', 'true');
+  await browserExpect(status).toHaveAttribute('aria-busy', 'false');
+  await browserExpect(value).toHaveText('15 / 20');
 
   const ownVote = await stack.kernel(votePath, undefined, 'alice');
   expect(ownVote.status, await ownVote.clone().text()).toBe(200);
   expect(await ownVote.json()).toMatchObject({ units: 15 });
   expect((await stack.kernel(votePath, undefined, 'bob')).status).toBe(404);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'visible' });
-  expect(await page.locator('[data-slot="own-rating"]').innerText()).toContain('15 / 20');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await openWorkRating(page);
+  await browserExpect(value).toHaveText('15 / 20');
 
-  await page.getByRole('slider', { name: 'Your rating' }).press('Delete');
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'detached' });
-  await page.waitForFunction(
-    () => document.querySelector('[data-slot="rating-control-reserved"]')?.getAttribute('aria-busy') === 'false',
-  );
+  await control.press('Delete');
+  await browserExpect(value).toHaveText('Not rated');
+  await browserExpect(status).toHaveAttribute('aria-busy', 'false');
   const cleared = await stack.kernel(votePath, undefined, 'alice');
   expect(cleared.status).toBe(404);
 
