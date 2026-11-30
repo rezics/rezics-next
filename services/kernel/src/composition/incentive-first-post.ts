@@ -43,7 +43,8 @@ function evidence(input: FirstPostActionInput): AchievementEvidence {
     sourceId: input.postId,
     eventId: input.sourceEventId,
     occurredAt: input.occurredAt,
-    profileSafe: false,
+    profileSafe: true,
+    contentPublication: { epoch: input.original.epoch, position: input.original.position },
   };
 }
 
@@ -205,6 +206,7 @@ export function createFirstPostTrialComposition(config: FirstPostTrialConfig) {
                   (await lockRecipient(tx, fact)) &&
                   (await lockFirstPostIssuance(tx, fact.accountId)) &&
                   (await achievementEligibility(tx, fact)),
+                config.credit.node,
               ),
             );
             return achievementAction(input, outcome);
