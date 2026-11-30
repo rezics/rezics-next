@@ -1257,7 +1257,10 @@ function subjectRoutes(
           throw new ProblemError('invalid_request', { errors: [{ pointer: '/isbn', code: 'invalid_format' }] });
         const languages = languageRanges(request.headers.get('accept-language'));
         const result = await admission.run('normal', job, () =>
-          readIsbnEditions({ pool, access: access(), routeKey }, { isbn: query.isbn, languages, deadline: job.deadline }),
+          readIsbnEditions(
+            { pool, access: access(), routeKey },
+            { isbn: query.isbn, languages, deadline: job.deadline },
+          ),
         );
         requireLiveJob(job);
         return result;
