@@ -3,7 +3,19 @@ import canonicalize from 'canonicalize';
 import { assertCompleteSearch } from './complete-search.ts';
 import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
-import { retainIndexWriteItems } from './write-actions.ts';
+import { IndexWriteError, retainIndexWriteItem, retainIndexWriteItems } from './write-actions.ts';
+
+type SubjectRelaySubmission =
+  | { kind: 'response'; items: (string | null)[]; failure?: IndexWriteError }
+  | { kind: 'not_sent'; items: string[]; failure: OpenSearchError };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function encodeRelayReceipt(action: IndexAction, bulk: unknown): string {
+  return JSON.stringify({ op: action.op, version: String(action.version), bulk });
+}
 
 /** OpenSearch charges <http_request> before calling its bulk handler. Other failures can follow mutation. */
 export async function submitSubjectRelay(
@@ -11,7 +23,7 @@ export async function submitSubjectRelay(
   index: string,
   writeAlias: string,
   actions: readonly IndexAction[],
-): Promise<{ items: string[]; failure?: OpenSearchError }> {
+): Promise<SubjectRelaySubmission> {
   let bulk: unknown;
   try {
     bulk = await search.bulk(bulkLines(writeAlias, actions), {
@@ -26,18 +38,58 @@ export async function submitSubjectRelay(
     )
       throw error;
     return {
+      kind: 'not_sent',
       items: actions.map((action) =>
         JSON.stringify({ rejected: 'http_request', action: { ...action, version: String(action.version) } }),
       ),
       failure: error,
     };
   }
+  if (isRecord(bulk) && bulk.errors === true) return retainPartialSubjectReceipts(bulk, index, actions);
   const items = retainIndexWriteItems(bulk, index, actions);
   return {
-    items: actions.map((action, i) =>
-      JSON.stringify({ op: action.op, version: String(action.version), bulk: items[i] }),
-    ),
+    kind: 'response',
+    items: actions.map((action, i) => encodeRelayReceipt(action, items[i])),
   };
+}
+
+function retainPartialSubjectReceipts(
+  response: Record<string, unknown>,
+  index: string,
+  actions: readonly IndexAction[],
+): SubjectRelaySubmission {
+  const { items } = response;
+  if (!Array.isArray(items) || items.length !== actions.length) throw new IndexWriteError([response]);
+  const receipts = actions.map((action, offset) => {
+    const item: unknown = items[offset];
+    if (!isRecord(item) || Object.keys(item).length !== 1) throw new IndexWriteError(items);
+    const result = item[action.op];
+    if (!isRecord(result) || result._id !== action.id || result._index !== index) throw new IndexWriteError(items);
+    if (result.error === undefined)
+      return encodeRelayReceipt(action, retainIndexWriteItem({ errors: false, items: [item] }, index, action));
+
+    const { error, status } = result;
+    if (
+      typeof status !== 'number' ||
+      !Number.isInteger(status) ||
+      status < 400 ||
+      status >= 600 ||
+      !isRecord(error) ||
+      typeof error.type !== 'string' ||
+      !error.type.length ||
+      typeof error.reason !== 'string' ||
+      !error.reason.length ||
+      (error.index !== undefined && error.index !== index) ||
+      ['_version', 'result', '_shards', '_seq_no', '_primary_term', 'forced_refresh'].some((key) =>
+        Object.hasOwn(result, key),
+      )
+    )
+      throw new IndexWriteError(items);
+    // Failed siblings have no receipt, even when the engine gives a definite item error.
+    return null;
+  });
+  if (receipts.every((receipt) => receipt !== null)) throw new IndexWriteError(items);
+  return { kind: 'response', items: receipts, failure: new IndexWriteError(items) };
 }
 
 export function decodeRejectedSubjectRelay(stored: string): IndexAction {
@@ -72,9 +124,8 @@ export class SubjectRelayProofPending extends SearchUnavailableError {
   }
 }
 
-function needsReplay(value: unknown, index: string, id: string, originalVersion: bigint): boolean | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const document = value as { _index?: string; _id?: string; found?: boolean; _version?: number; error?: unknown };
+function needsReplay(document: unknown, index: string, id: string, originalVersion: bigint): boolean | undefined {
+  if (!isRecord(document)) return undefined;
   if (document._index !== index || document._id !== id || 'error' in document) return undefined;
   if (document.found === false) return true;
   const version = document._version;

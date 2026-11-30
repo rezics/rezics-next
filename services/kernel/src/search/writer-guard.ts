@@ -1987,12 +1987,16 @@ export function createSearchWriterGuard(options: {
       transport = options.search,
     ) {
       const outcomes = await submitSubjectRelay(transport, options.index, writeAlias, actions);
-      await runCommand(options.pool, commandOptions, async (tx, context) => {
-        const hold = await native(tx, context.transactionId);
-        if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
-        await gate(tx, hold, incarnation, writeAlias, false);
-        const saved = await tx.query(
-          `UPDATE search.identity_writer AS w SET
+      const retained = outcomes.items.flatMap((item, offset) =>
+        item === null ? [] : [{ id: actions[offset]!.id, item }],
+      );
+      if (retained.length) {
+        await runCommand(options.pool, commandOptions, async (tx, context) => {
+          const hold = await native(tx, context.transactionId);
+          if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
+          await gate(tx, hold, incarnation, writeAlias, false);
+          const saved = await tx.query(
+            `UPDATE search.identity_writer AS w SET
                relay_receipt=CASE WHEN NOT $10::boolean THEN input.receipt END,
                relay_rejected_action=CASE WHEN $10 THEN input.receipt END
              FROM unnest($8::uuid[],$9::text[]) AS input(id,receipt)
@@ -2000,22 +2004,23 @@ export function createSearchWriterGuard(options: {
                AND w.writer_token=$5 AND w.writer_transaction_id=$6 AND w.writer_position=$7
                AND w.original_id=input.id AND w.dispatch_state='dispatched' AND w.relay_receipt IS NULL AND w.relay_rejected_action IS NULL
              RETURNING w.original_id`,
-          [
-            partition,
-            options.index,
-            incarnation,
-            receipt.epoch,
-            token,
-            receipt.transactionId,
-            String(receipt.position),
-            actions.map(({ id }) => id),
-            outcomes.items,
-            outcomes.failure !== undefined,
-          ],
-        );
-        if (saved.rowCount !== actions.length) throw unavailable('Search writer lost its original bulk dispatch');
-        return { value: null, events: changed() };
-      });
+            [
+              partition,
+              options.index,
+              incarnation,
+              receipt.epoch,
+              token,
+              receipt.transactionId,
+              String(receipt.position),
+              retained.map(({ id }) => id),
+              retained.map(({ item }) => item),
+              outcomes.kind === 'not_sent',
+            ],
+          );
+          if (saved.rowCount !== retained.length) throw unavailable('Search writer lost its original bulk dispatch');
+          return { value: null, events: changed() };
+        });
+      }
 
       if (outcomes.failure) throw outcomes.failure;
     }

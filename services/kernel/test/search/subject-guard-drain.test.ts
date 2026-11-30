@@ -4,7 +4,7 @@ import { runCommand } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
-import { createSubjectIndexer, type SubjectApplyGuard } from '../../src/search/indexer.ts';
+import { createSubjectIndexer, IndexWriteError, type SubjectApplyGuard } from '../../src/search/indexer.ts';
 import { createSubjectIndex, discoveryIndexUuid, subjectIndexName } from '../../src/search/indices.ts';
 import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
 import { subjectPartition } from '../../src/search/source.ts';
@@ -769,32 +769,37 @@ test.each(['intent', 'legacy', 'mismatch'])(
   60_000,
 );
 
-test('a lost Subject bulk response skips a realtime exact original and replays only its older sibling', async () => {
+async function sameHomeBookTarget() {
   const firstKey = crypto.randomUUID();
   const first = subjectTarget(f.routeKey, f.accountId, firstKey).id;
   const t = await target(first);
-  let secondKey: typeof firstKey | undefined;
-  let second: string | undefined;
   for (let attempt = 0; attempt < 100_000; attempt++) {
-    const key = crypto.randomUUID();
-    const candidate = subjectTarget(f.routeKey, f.accountId, key).id;
-    if (candidate !== first && subjectPartition(candidate) === t.partition) {
-      secondKey = key;
-      second = candidate;
-      break;
-    }
+    const secondKey = crypto.randomUUID();
+    const second = subjectTarget(f.routeKey, f.accountId, secondKey).id;
+    if (second === first || subjectPartition(second) !== t.partition) continue;
+    const books = [
+      { id: first, key: firstKey },
+      { id: second, key: secondKey },
+    ] as const;
+    return { t, books: first < second ? books : ([books[1], books[0]] as const) };
   }
-  if (!secondKey || !second) throw new Error('Could not select two Books in one home');
-  const [applied, missing] = [first, second].sort() as [string, string];
-  const appliedKey = applied === first ? firstKey : secondKey;
-  const missingKey = missing === first ? firstKey : secondKey;
-  const relay = (search = f.search) => {
-    const options = { ...f.options(t.prefix, search), ...t };
-    return createSubjectIndexer({
-      ...options,
-      writer: createSearchWriterGuard({ ...options, recoverRelayEnrollment: true }),
-    });
-  };
+  throw new Error('Could not select two Books in one home');
+}
+
+function recoverableSubjectRelay(t: Awaited<ReturnType<typeof target>>, search = f.search) {
+  const options = { ...f.options(t.prefix, search), ...t };
+  return createSubjectIndexer({
+    ...options,
+    writer: createSearchWriterGuard({ ...options, recoverRelayEnrollment: true }),
+  });
+}
+
+test('a lost Subject bulk response skips a realtime exact original and replays only its older sibling', async () => {
+  const {
+    t,
+    books: [{ id: applied, key: appliedKey }, { id: missing, key: missingKey }],
+  } = await sameHomeBookTarget();
+  const relay = (search = f.search) => recoverableSubjectRelay(t, search);
   const visibleVersions = async () => {
     const { body } = await f.search.request<{ hits: { hits: { _id: string; _version: number }[] } }>(
       'POST',
@@ -962,6 +967,149 @@ test('a lost Subject bulk response skips a realtime exact original and replays o
   } finally {
     await restoreRefresh();
   }
+}, 60_000);
+
+test('an acknowledged mixed Subject bulk retains the successful original and replays only the rejected sibling', async () => {
+  const { t, books } = await sameHomeBookTarget();
+  const [{ id: applied }, { id: missing }] = books;
+  const initial = recoverableSubjectRelay(t);
+  let warmed = await initial.run(t.partition);
+  while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await initial.run(t.partition);
+  expect(warmed.status).toBe('read');
+  const previous = await checkpoint(t);
+  for (const { id, key } of books) {
+    const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: id } }, key);
+    expect(created.subject.id).toBe(id);
+  }
+
+  const readWriters = async () =>
+    (
+      await f.admin.query<{
+        original_id: string;
+        writer_token: string | null;
+        dispatch_state: string;
+        relay_intent: string | null;
+        relay_receipt: string | null;
+        relay_rejected_action: string | null;
+        source_position: string | null;
+        visible_transaction_id: string | null;
+        settled_transaction_id: string | null;
+      }>(
+        `SELECT original_id,writer_token,dispatch_state,relay_intent,relay_receipt,relay_rejected_action,
+                source_position::text,visible_transaction_id,settled_transaction_id FROM search.identity_writer
+         WHERE (partition_no,physical_target)=($1,$2) AND original_id=ANY($3::uuid[]) ORDER BY original_id`,
+        [t.partition, t.index, [applied, missing]],
+      )
+    ).rows;
+  const searchPath = '/' + t.index + '/_search';
+  const visible = async () => {
+    const { body } = await f.search.request<{ hits: { hits: { _id: string; _version: number }[] } }>(
+      'POST',
+      searchPath,
+      { version: true, query: { ids: { values: [applied, missing] } } },
+      { query: { allow_partial_search_results: false } },
+    );
+    return new Map(body.hits.hits.map(({ _id, _version }) => [_id, _version]));
+  };
+  const metadata = (line: unknown) => (line as { index: { _id: string; version: number } }).index;
+  const sent: { attempt?: { missingLines: readonly unknown[]; version: number; firstItem: unknown } } = {};
+  await expect(
+    recoverableSubjectRelay(t, {
+      ...f.search,
+      async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]): Promise<T> {
+        expect(lines).toHaveLength(4);
+        const { version } = metadata(lines[0]);
+        expect(metadata(lines[0])._id).toBe(applied);
+        expect(metadata(lines[2])).toMatchObject({ _id: missing, version });
+        expect(options?.query?.refresh).toBe('wait_for');
+        const engine = await f.search.bulk<{ errors: boolean; items: unknown[] }>(
+          [...lines.slice(0, 3), { ...(lines[3] as SubjectDocument), public_collection_count: { invalid: true } }],
+          options,
+        );
+        expect(engine).toMatchObject({
+          errors: true,
+          items: [
+            { index: { _index: t.index, _id: applied, _version: version, status: 201 } },
+            {
+              index: {
+                _index: t.index,
+                _id: missing,
+                status: 400,
+                error: {
+                  type: expect.stringMatching(/parsing_exception$/),
+                  reason: expect.stringContaining('public_collection_count'),
+                },
+              },
+            },
+          ],
+        });
+        sent.attempt = { missingLines: lines.slice(2), version, firstItem: engine.items[0] };
+        return engine as T;
+      },
+    }).run(t.partition),
+  ).rejects.toBeInstanceOf(IndexWriteError);
+  const original = sent.attempt;
+  if (!original) throw new Error('The actual mixed bulk did not return both positional results');
+  const dispatched = await readWriters();
+  expect(dispatched).toMatchObject([
+    {
+      original_id: applied,
+      dispatch_state: 'dispatched',
+      relay_receipt: expect.any(String),
+      relay_rejected_action: null,
+    },
+    { original_id: missing, dispatch_state: 'dispatched', relay_receipt: null, relay_rejected_action: null },
+  ]);
+  expect(dispatched[0]!.writer_token).toBeString();
+  expect(dispatched[1]!.writer_token).toBe(dispatched[0]!.writer_token);
+  expect(dispatched[1]!.relay_intent).toStartWith(String(original.version) + ':');
+  const receipt = JSON.parse(dispatched[0]!.relay_receipt!);
+  expect(receipt).toMatchObject({
+    op: 'index',
+    version: String(original.version),
+    bulk: { errors: false, items: [{ index: { _index: t.index, _id: applied, _version: original.version } }] },
+  });
+  expect(original.firstItem).toMatchObject(receipt.bulk.items[0]);
+  expect(await checkpoint(t)).toBe(previous);
+  expect(await visible()).toEqual(new Map([[applied, original.version]]));
+
+  const proofs: unknown[] = [];
+  const lookups: string[] = [];
+  const replayed: string[][] = [];
+  await recoverableSubjectRelay(t, {
+    ...f.search,
+    async request<T>(...args: Parameters<typeof f.search.request>) {
+      if (args[0] === 'POST' && args[1] === searchPath) proofs.push(args[2]);
+      if (args[0] === 'GET' && args[1].startsWith('/' + t.index + '/_doc/')) lookups.push(args[1]);
+      return f.search.request<T>(...args);
+    },
+    async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]): Promise<T> {
+      if (!replayed.length) {
+        expect(lines).toEqual(original.missingLines);
+        expect(await readWriters()).toEqual(dispatched);
+      } else {
+        for (const row of await readWriters()) {
+          expect(row.source_position).toBe(String(original.version));
+          expect(row.visible_transaction_id).toBeString();
+          expect(row.visible_transaction_id).toBe(row.settled_transaction_id);
+        }
+      }
+      expect(await checkpoint(t)).toBe(previous);
+      replayed.push(lines.filter((_, offset) => offset % 2 === 0).map((line) => metadata(line)._id));
+      return f.search.bulk<T>(lines, options);
+    },
+  }).run(t.partition);
+  expect(proofs).toEqual([expect.objectContaining({ query: { ids: { values: [missing] } } })]);
+  expect(lookups).toEqual(['/' + t.index + '/_doc/' + missing]);
+  expect(replayed).toEqual([[missing], [applied, missing]]);
+  const final = await visible();
+  expect(final.size).toBe(2);
+  for (const row of await readWriters()) {
+    expect(row).toMatchObject({ dispatch_state: 'settled', writer_token: null, relay_receipt: null });
+    expect(Number(row.source_position)).toBeGreaterThan(original.version);
+    expect(final.get(row.original_id)).toBe(Number(row.source_position));
+  }
+  expect(await checkpoint(t)).toBeGreaterThan(previous);
 }, 60_000);
 
 test.each(['open', 'closed', 'previous writer', 'build after receipt', 'build during readback'])(

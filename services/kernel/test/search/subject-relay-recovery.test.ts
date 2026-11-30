@@ -2,10 +2,13 @@ import { expect, test } from 'bun:test';
 import type { SubjectDocument } from '../../src/search/document.ts';
 import { OpenSearchError, type OpenSearch } from '../../src/search/opensearch.ts';
 import {
+  decodeRejectedSubjectRelay,
   findSubjectRelayReplayCandidate,
   proveSubjectRelayDispatch,
+  submitSubjectRelay,
   subjectRelayIntent,
 } from '../../src/search/subject-relay-recovery.ts';
+import { IndexWriteError } from '../../src/search/write-actions.ts';
 
 const index = 'subjects';
 const action = { op: 'index', id: 'applied', version: 2n, document: { id: 'applied' } as SubjectDocument } as const;
@@ -148,5 +151,136 @@ test('a single original uses GET and requires an exact missing or older document
     await expect(findSubjectRelayReplayCandidate(search, index, versions)).resolves.toBe(candidate);
     expect(requests).toHaveLength(1);
     expect(requests[0]?.slice(0, 2)).toEqual(['GET', `/${index}/_doc/${id}`]);
+  }
+});
+
+const writeAlias = 'subjects-writer';
+const confirmed = {
+  _index: index,
+  _id: action.id,
+  _version: 2,
+  _seq_no: 8,
+  _primary_term: 1,
+  status: 201,
+  result: 'created',
+  _shards: { total: 2, successful: 2, failed: 0 },
+  forced_refresh: true,
+};
+const failed = {
+  _index: index,
+  _id: missing.id,
+  status: 409,
+  error: {
+    type: 'version_conflict_engine_exception',
+    reason: 'current version is higher or equal to the one provided',
+    index,
+    index_uuid: 'physical-generation',
+    shard: '0',
+  },
+};
+const responseItem = { index: confirmed };
+const failedItem = { index: failed };
+
+function bulkReply(response: unknown) {
+  const requests: Parameters<OpenSearch['bulk']>[] = [];
+  const search: OpenSearch = {
+    ...transport([]),
+    async bulk<T>(...request: Parameters<OpenSearch['bulk']>) {
+      requests.push(request);
+      if (response instanceof Error) throw response;
+      return response as T;
+    },
+  };
+  return { search, requests };
+}
+
+test.each([false, true])('a complete mixed bulk retains only the exact success (reverse=%s)', async (reverse) => {
+  const actions = reverse ? [missing, action] : [action, missing];
+  const items = reverse ? [failedItem, responseItem] : [responseItem, failedItem];
+  const { search, requests } = bulkReply({ took: 4, errors: true, items });
+  const outcome = await submitSubjectRelay(search, index, writeAlias, actions);
+  const receipt = { op: 'index', version: '2', bulk: { errors: false, items: [responseItem] } };
+  expect(outcome.kind).toBe('response');
+  expect(outcome.failure).toBeInstanceOf(IndexWriteError);
+  expect(outcome.items.map((item) => (item === null ? null : JSON.parse(item)))).toEqual(
+    reverse ? [null, receipt] : [receipt, null],
+  );
+  expect(requests).toEqual([
+    [
+      actions.flatMap(({ id, version, document }) => [
+        { index: { _index: writeAlias, _id: id, version: Number(version), version_type: 'external' } },
+        document,
+      ]),
+      { query: { require_alias: true, wait_for_active_shards: 'all', refresh: 'wait_for' } },
+    ],
+  ]);
+});
+
+test('a native delete-not-found receipt remains positive beside an item mapping failure', async () => {
+  const deletion = { op: 'delete', id: action.id, version: action.version } as const;
+  const deleteReceipt = { delete: { ...confirmed, status: 404, result: 'not_found' } };
+  const mappingError = {
+    index: {
+      _index: index,
+      _id: missing.id,
+      status: 400,
+      error: { type: 'mapper_parsing_exception', reason: 'failed to parse field' },
+    },
+  };
+  const { search } = bulkReply({ errors: true, items: [deleteReceipt, mappingError] });
+  const outcome = await submitSubjectRelay(search, index, writeAlias, [deletion, missing]);
+  expect(outcome.kind).toBe('response');
+  expect(outcome.failure).toBeInstanceOf(IndexWriteError);
+  expect(outcome.items.map((item) => (item === null ? null : JSON.parse(item)))).toEqual([
+    { op: 'delete', version: '2', bulk: { errors: false, items: [deleteReceipt] } },
+    null,
+  ]);
+});
+
+test.each([
+  ['invalid top-level flag', 'true', [responseItem, failedItem]],
+  ['unreported failure', false, [responseItem, failedItem]],
+  ['reported failure without a failed item', true, [responseItem, { index: { ...confirmed, _id: missing.id } }]],
+  ['wrong count', true, [responseItem]],
+  ['wrong order', true, [failedItem, responseItem]],
+  ['different action', true, [responseItem, { delete: failed }]],
+  ['foreign index', true, [responseItem, { index: { ...failed, _index: 'retired' } }]],
+  ['foreign ID', true, [responseItem, { index: { ...failed, _id: action.id } }]],
+  ['malformed error', true, [responseItem, { index: { ...failed, error: 'failed' } }]],
+  ['foreign error index', true, [responseItem, { index: { ...failed, error: { ...failed.error, index: 'retired' } } }]],
+  ['positive fields on a failure', true, [responseItem, { index: { ...failed, _version: 2 } }]],
+  ['invalid positive version', true, [{ index: { ...confirmed, _version: 1 } }, failedItem]],
+  [
+    'incomplete positive shards',
+    true,
+    [{ index: { ...confirmed, _shards: { total: 2, successful: 1, failed: 1 } } }, failedItem],
+  ],
+] as const)('a bulk with %s cannot retain any receipt', async (_name, errors, items) => {
+  const { search } = bulkReply({ errors, items });
+  await expect(submitSubjectRelay(search, index, writeAlias, [action, missing])).rejects.toBeInstanceOf(
+    IndexWriteError,
+  );
+});
+
+test('a request-wide HTTP breaker rejection retains replayable actions without engine receipts', async () => {
+  const failure = new OpenSearchError(429, {
+    error: { type: 'circuit_breaking_exception', reason: '[parent] Data too large, data for [<http_request>]' },
+  });
+  const { search } = bulkReply(failure);
+  const outcome = await submitSubjectRelay(search, index, writeAlias, [action, missing]);
+  expect(outcome.kind).toBe('not_sent');
+  expect(outcome.failure).toBe(failure);
+  expect(outcome.items.map((item) => decodeRejectedSubjectRelay(item!))).toEqual([action, missing]);
+});
+
+test('ambiguous transport errors propagate with no rejected-action receipt', async () => {
+  for (const failure of [
+    new Error('transport ended before its response'),
+    new OpenSearchError(429, {
+      error: { type: 'circuit_breaking_exception', reason: '[parent] Data too large, data for [<transport_request>]' },
+    }),
+  ]) {
+    const { search } = bulkReply(failure);
+    await expect(submitSubjectRelay(search, index, writeAlias, [action, missing])).rejects.toBe(failure);
   }
 });
