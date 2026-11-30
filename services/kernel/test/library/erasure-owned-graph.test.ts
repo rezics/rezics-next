@@ -9,18 +9,29 @@ import {
   type NativeSourceIdentity,
 } from '../../src/library/native-source-custody.ts';
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
+import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
+import { CANONICAL_SOURCE_WORKFLOW } from '../../src/library/canonical-source-store.ts';
+import { readOwnerIndexWorkFrontier } from '../../src/library/owner-index.ts';
+import { nextOwnerPin } from '../../src/library/owner-index-metadata.ts';
+import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { libraryScopeSourceKey } from '../../src/semantic/identity-scoped-observations.ts';
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { testTokens } from '../support/test-kernel.ts';
 import { createOwnedErasureFixture } from './support/erasure-worker.ts';
 
 let f: Awaited<ReturnType<typeof createOwnedErasureFixture>>;
+let workerReady: Promise<void> | undefined;
 beforeAll(async () => {
   f = await createOwnedErasureFixture();
 }, 360000);
 afterAll(async () => {
   await f?.close();
 });
+
+function startWorker() {
+  return (workerReady ??= f.start());
+}
 
 type Result = {
   state: string;
@@ -235,7 +246,7 @@ test('default native worker removes private sessions/history, labels, archives, 
   expect((await f.request(as, 'GET', `/v1/progressSessions/${session.id}`)).status).toBe(401);
   expect((await f.request(as, 'GET', `/v1/libraryImports/vndb/${vndb.uploadId}/labels`)).status).toBe(401);
   expect((await f.request(as, 'GET', `/v1/libraryImports/bangumi/${bangumi.uploadId}`)).status).toBe(401);
-  await f.start();
+  await startWorker();
   const results = await terminal(as.accountId);
   expect(results.reduce((sum, result) => sum + result.owned.removed, 0)).toBeGreaterThan(10);
   for (const table of [
@@ -397,7 +408,7 @@ test('native owned graph crosses its finite segment boundary, commits heads last
   ).toEqual([]);
 }, 90000);
 
-test('existing terminal runner retires released native capture children and final writer fences without a participant ACK or late hold recreation', async () => {
+test('default native erasure releases the logical Everything registration and retires exact captures without a Library acknowledgement', async () => {
   const as = f.people.operator;
   const row = (
     await f.json(as, 'POST', '/v1/collections', 201, { title: 'Terminal native source', visibility: 'private' })
@@ -453,13 +464,89 @@ test('existing terminal runner retires released native capture children and fina
     }));
     expect(result.value.status).toBe(operation === 'readAndHold' ? 'held' : 'released');
   }
+
+  const { accountId } = as;
+  const subjectId = await f.subject();
+  await f.json(as, 'PUT', `/v1/libraryEntries/${subjectId}`, 201, { state: 'planned' });
+  await startWorker();
+  for (let turn = 0; turn < 24; turn++) {
+    const ownerFrontier = await readOwnerIndexWorkFrontier(f.db.pool, accountId);
+    const metadata = ownerFrontier?.phase === 'ready';
+    if (metadata && (await nextOwnerPin(f.db.pool, accountId)) === undefined) break;
+    const handle = await f.client.enqueue(
+      { workflowName: OWNER_INDEX_WORKFLOW, queueName: 'workflows', workflowID: crypto.randomUUID() },
+      { accounts: [accountId], frontier: ownerFrontier, metadata },
+    );
+    await handle.getResult();
+  }
+  const collectionId = builtinCollectionId(accountId, { kind: 'everything' });
+  const incarnation = `${collectionId}:everything`;
+  const partition = partitionOf(route);
+  const sourceKey = libraryScopeSourceKey(
+    { route, collectionId, incarnation, scope: 'private_builtin' },
+    { accountId },
+  );
+  let sourceState: unknown;
+  for (let turn = 0; turn < 40; turn++) {
+    const handle = await f.client.enqueue(
+      { workflowName: CANONICAL_SOURCE_WORKFLOW, queueName: 'workflows', workflowID: crypto.randomUUID() },
+      { accounts: [accountId], collectionId },
+    );
+    sourceState = await handle.getResult();
+    if (sourceState === 'ready') break;
+    // Default maintenance can win the same native capture or registration fence.
+    if (sourceState === 'unavailable') await Bun.sleep(100);
+  }
+  expect(sourceState).toBe('ready');
+  const {
+    rows: [logical],
+  } = await f.db.pool.query<{ captureId: string; registration: string; released: boolean }>(
+    `SELECT s.capture_id AS "captureId",s.registration,h.released
+     FROM library.canonical_source_head head
+     JOIN library.canonical_source_generation g USING (route,collection_id,generation)
+     JOIN semantic.identity_scope_summary s
+       ON (s.partition_no,s.source_key,s.scope_id)=($4,$5,'collection-source')
+      AND (s.capture_id,s.revision)=(g.query_capture_id,g.query_capture_revision)
+     JOIN library.native_source_capture c
+       ON (c.route,c.capture_id)=(g.route,s.capture_id)
+      AND (c.collection_id,c.account_id,c.incarnation,c.scope)=($2,$3,$6,'private_builtin')
+     JOIN library.native_source_hold h ON (h.route,h.capture_id,h.hold_id)=(c.route,s.capture_id,s.registration)
+     WHERE (head.route,head.collection_id,g.logical_owner_id)=($1,$2,$3)
+       AND c.complete AND s.state='ready'`,
+    [route, collectionId, accountId, partition, sourceKey, incarnation],
+  );
+  if (!logical) throw new Error('Installed logical Everything registration has no exact native hold');
+  expect(logical.released).toBe(false);
+
   await deletePersona(f.options, as);
   await terminal(as.accountId);
   for (const table of ['native_source_capture', 'native_source_receipt', 'native_source_hold'])
     expect(
-      (await f.db.pool.query(`SELECT 1 FROM library.${table} WHERE route=$1 AND capture_id=$2`, [route, captureId]))
-        .rows,
+      (
+        await f.db.pool.query(`SELECT 1 FROM library.${table} WHERE route=$1 AND capture_id IN ($2,$3)`, [
+          route,
+          captureId,
+          logical.captureId,
+        ])
+      ).rows,
     ).toEqual([]);
+  expect(
+    (
+      await f.db.pool.query(
+        `SELECT state FROM semantic.identity_scope_summary
+         WHERE (partition_no,source_key,scope_id,registration,capture_id)=($1,$2,'collection-source',$3,$4)`,
+        [partition, sourceKey, logical.registration, logical.captureId],
+      )
+    ).rows,
+  ).toEqual([{ state: 'retired' }]);
+  const { rows: graphReceipts } = await f.db.admin.query<{ response: { blocked: boolean; removed: number } }>(
+    `SELECT response FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+      AND command_kind='library.account-graph.purge' AND response->>'kind'='native_source_capture'
+      AND response->>'parent'=$3 ORDER BY position`,
+    [partition, accountId, logical.captureId],
+  );
+  expect(graphReceipts.some(({ response }) => response.blocked)).toBe(true);
+  expect(graphReceipts.filter(({ response }) => !response.blocked && response.removed > 0)).toHaveLength(1);
   expect(
     (
       await f.db.pool.query('SELECT 1 FROM library.native_source_fence WHERE route=$1 AND account_id=$2', [
@@ -485,4 +572,4 @@ test('existing terminal runner retires released native capture children and fina
       ])
     ).rows,
   ).toEqual([]);
-}, 90000);
+}, 180000);

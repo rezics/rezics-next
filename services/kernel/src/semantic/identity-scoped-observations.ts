@@ -1196,6 +1196,13 @@ export function createIdentityScopedObservations(
   suppliedNativePublicOutput?: NativePublicOutputPort,
 ): S.IdentityScopedObservations & {
   advanceFrozenLibrarySourceRetirement(input: FrozenLibrarySource): Promise<boolean>;
+  advanceTerminalEverythingRetirement(input: {
+    route: number;
+    accountId: string;
+    collectionId: string;
+    captureId: string;
+    deadline: number;
+  }): Promise<'progress' | 'released' | 'waiting'>;
 } {
   const nativePublicOutput = () => suppliedNativePublicOutput ?? requireLibraryDomain().nativePublicOutput!;
   async function advance(
@@ -1306,7 +1313,11 @@ export function createIdentityScopedObservations(
             !same(locked.source, prior.source)
           )
             throw unavailable();
-          if (captured.status === 'complete' && locked.scan_complete && locked.capture_id === captured.capture.captureId)
+          if (
+            captured.status === 'complete' &&
+            locked.scan_complete &&
+            locked.capture_id === captured.capture.captureId
+          )
             return noEffect(false);
           if (!same(locked.frontier ?? {}, prior.frontier ?? {})) {
             if (
@@ -1793,7 +1804,7 @@ export function createIdentityScopedObservations(
   }
 
   async function retireScope(
-    input: S.IdentityScopeRetireInput,
+    input: S.IdentityScopeRetireInput & { expectedCaptureId?: string },
     onProgress?: () => void,
   ): Promise<S.IdentityScopeRetireResult> {
     const measured = work();
@@ -1810,7 +1821,8 @@ export function createIdentityScopedObservations(
       if (
         !row ||
         !same(row.source, input.key.source) ||
-        (input.expectedRegistration !== undefined && row.registration !== input.expectedRegistration)
+        (input.expectedRegistration !== undefined && row.registration !== input.expectedRegistration) ||
+        (input.expectedCaptureId !== undefined && row.capture_id !== input.expectedCaptureId)
       )
         return noEffect(null);
       const changed = row.state !== 'retiring' && row.state !== 'retired';
@@ -1893,6 +1905,7 @@ export function createIdentityScopedObservations(
           !locked ||
           !same(locked.source, input.key.source) ||
           locked.registration !== row.registration ||
+          (input.expectedCaptureId !== undefined && locked.capture_id !== input.expectedCaptureId) ||
           locked.state !== 'retiring' ||
           locked.active !== 0
         )
@@ -1938,6 +1951,60 @@ export function createIdentityScopedObservations(
   }
 
   return {
+    async advanceTerminalEverythingRetirement({ route, accountId, collectionId, captureId, deadline }) {
+      const scopeId = 'collection-source';
+      const incarnation = `${collectionId}:everything`;
+      const sourceKey = libraryScopeSourceKey(
+        { route, collectionId, incarnation, scope: 'private_builtin' },
+        { accountId },
+      );
+      const current = await withReadTransaction(
+        pool,
+        async (tx) =>
+          (
+            await tx.query<Pick<Head, 'source' | 'registration' | 'capture'> & { ownerEpoch: number }>(
+              `SELECT s.source,s.registration,s.capture,c.owner_epoch AS "ownerEpoch"
+           FROM library.native_source_capture c
+           JOIN library.fact_source_head f ON (f.route,f.account_id)=(c.route,c.account_id)
+           JOIN access.account a ON (a.route,a.account_id)=(c.route,c.account_id)
+           JOIN access.erasure e ON (e.route,e.account_id)=(a.route,a.account_id)
+           JOIN semantic.identity_scope_summary s ON (s.partition_no,s.source_key,s.scope_id,s.capture_id)=($1,$2,$3,c.capture_id)
+           JOIN library.native_source_receipt r ON (r.route,r.capture_id)=(c.route,c.capture_id)
+           JOIN library.native_source_hold h
+             ON (h.route,h.capture_id,h.hold_id,h.transaction_id)=(c.route,c.capture_id,s.registration,r.transaction_id)
+           WHERE (c.route,c.account_id,c.collection_id,c.capture_id,c.incarnation)=($4,$5,$6,$7,$8)
+             AND c.collection_id=library.everything_source_id(c.account_id) AND c.scope='private_builtin'
+             AND c.complete AND s.scan_complete AND a.state='deleted' AND a.authn_fenced AND e.version=1
+             AND NOT EXISTS (SELECT 1 FROM access.erasure_acknowledgement k
+               WHERE (k.route,k.account_id,k.participant)=(e.route,e.account_id,'library'))`,
+              [partitionOf(route), sourceKey, scopeId, route, accountId, collectionId, captureId, incarnation],
+            )
+          ).rows[0],
+        deadline,
+      );
+      if (
+        !current ||
+        current.capture.kind !== 'library' ||
+        current.source.kind !== 'library' ||
+        current.source.identity.ownerEpoch !== current.ownerEpoch ||
+        identityScopeAddress({ source: current.source, scopeId }).source !== sourceKey
+      )
+        return 'waiting';
+      let progressed = false;
+      const result = await retireScope(
+        {
+          key: { source: current.source, scopeId },
+          expectedRegistration: current.registration,
+          expectedCaptureId: captureId,
+          allowance: { ...current.capture.allowance, reservationId: randomUUID() },
+          deadline,
+        },
+        () => {
+          progressed = true;
+        },
+      );
+      return result.status === 'retired' ? 'released' : progressed ? 'progress' : 'waiting';
+    },
     async advanceFrozenLibrarySourceRetirement(input) {
       const { route, collectionId, generation, accountId, incarnation, ownerEpoch, deadline } = input;
       const scopeId = 'collection-source';

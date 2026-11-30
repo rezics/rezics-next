@@ -8,6 +8,8 @@ import { ERASURE_PARTICIPANTS } from '../access/contract/erasure.ts';
 import { ACCESS_EVENTS } from './access-port.ts';
 import { noEffect, runCommand } from '../command/command.ts';
 import { partitionOf } from '../route/route.ts';
+import { createIdentityScopedObservations } from '../semantic/identity-scoped-observations.ts';
+import { withIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import { purgeAccountFactsPage } from './account-fact-purge.ts';
@@ -17,6 +19,7 @@ import probe from './erasure-probe.sql';
 import { purgeOwnedGraphPage } from './erasure-owned-graph.ts';
 import { initialGraphCheckpoint, runOwnedGraphSegment, type GraphCheckpoint } from './erasure-owned-work.ts';
 import { advanceFrozenCollection } from './collection-source-work.ts';
+import { builtinCollectionId } from './builtin-identity.ts';
 
 import type { ShelfMaintenanceOps } from './shelf-maintenance-ops-contract.ts';
 
@@ -27,7 +30,7 @@ const WORKFLOW = 'library.accountErasure';
 // missing producer/locator/minimizer into an attestation that no data applies.
 const BLOCKERS = Object.freeze([
   'native_source_fence: historical unattributed Collection controls have no provable owner after parent/capture removal; no global scan or guessed backfill',
-  'native_source_hold: release-to-terminal reinspection/wakeup and foreign Source/destination disposition custody are not delivered',
+  'native_source_hold: deferred release wakeup and foreign Source/destination disposition custody are not delivered',
   'identity_epoch_participant_work/identity_epoch_participant_scope/identity_epoch_participant_handoff/identity_epoch_source_basis/owner_identity_scope/owner_identity_candidate: exact Source/receiving/control closure and minimizer custody remain pending',
   'bulk_effect: target-home effects have no account-home producer locator or late-disposition fence',
   'collection_listing_history: pre-migration history with no exact surviving curator header remains unattributed; no global scan or guessed backfill',
@@ -101,6 +104,29 @@ export function registerLibraryErasure(context: WorkContext, maintenance?: Shelf
   const graphPage = DBOS.registerStep(
     async (input: Parameters<typeof purgeOwnedGraphPage>[1]) => {
       const page = await purgeOwnedGraphPage(pool, input);
+      if (
+        input.kind === 'native_source_capture' &&
+        page.blocked &&
+        page.nativeHoldBlocked !== false &&
+        page.parent !== null &&
+        page.pendingCollection === builtinCollectionId(input.accountId, { kind: 'everything' })
+      ) {
+        const deadline = workStepDeadline();
+        const { parent: captureId, pendingCollection: collectionId } = page;
+        const retirement = await withIdentitySourceConsumerMaintenance({ pool, env: context.env }, { deadline }, () =>
+          createIdentityScopedObservations(pool).advanceTerminalEverythingRetirement({
+            route: requireRoute(input.accountId),
+            accountId: input.accountId,
+            collectionId,
+            captureId,
+            deadline,
+          }),
+        );
+        if (retirement === 'progress') return { ...page, blocked: false, nativeDone: false };
+        // The first receipt stays blocked after release. Reinspect its exact capture with
+        // a distinct receipt, including when retrying a step whose reinspection already committed.
+        return purgeOwnedGraphPage(pool, input, captureId);
+      }
       if (input.kind === 'collectionLocal' && page.blocked && page.parent !== null) {
         const frozen = await advanceFrozenCollection(
           context,
