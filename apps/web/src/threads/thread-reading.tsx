@@ -39,6 +39,7 @@ import { authorErasureSessionSource } from './author-erasure-lifetime';
 import { ThreadActivity } from './thread-activity/view';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import { mentionsForThreadPost } from './thread-page-context';
+import { AcceptedAnswerCard } from './accepted-answer-card';
 
 export type ThreadReadingPage = LoadedThreadPage & {
   authors: PageAuthors;
@@ -148,6 +149,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     documentMentions: _documentMentions,
     composed: _composed,
     conversationActivity: _activity,
+    acceptedAnswer: _acceptedAnswer,
     ...safePage
   } = page;
   void [
@@ -160,6 +162,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     _documentMentions,
     _composed,
     _activity,
+    _acceptedAnswer,
   ];
   return {
     ...safePage,
@@ -256,7 +259,21 @@ export function ThreadReading({
   }, [location]);
   const displayTitle = thread.title;
   function setPosts(update: (posts: ThreadReadingPage['posts']) => ThreadReadingPage['posts']) {
-    setReading((current) => ({ ...current, page: { ...current.page, posts: update(current.page.posts) } }));
+    setReading((current) => {
+      const { acceptedAnswer, ...page } = current.page;
+      const posts = update(page.posts);
+      const removed =
+        acceptedAnswer &&
+        posts.posts.some(
+          (post) =>
+            post.availability !== 'available' &&
+            (post.id === page.thread.firstPost.id || post.id === acceptedAnswer.postId),
+        );
+      return {
+        ...current,
+        page: { ...page, posts, ...(acceptedAnswer && !removed ? { acceptedAnswer } : {}) },
+      };
+    });
   }
   const [replyTarget, setReplyTarget] = useState<{ parentId: string | null; focusRequest: number }>({
     parentId: null,
@@ -456,6 +473,9 @@ export function ThreadReading({
       >
         <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-5">
           {renderHeader(displayTitle, page)}
+          {pageCurrent && page.acceptedAnswer ? (
+            <AcceptedAnswerCard answer={page.acceptedAnswer} locale={getLocale()} />
+          ) : null}
           <ThreadActivity
             key={pageCallbackRevision}
             activity={page.conversationActivity}

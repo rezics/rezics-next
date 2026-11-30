@@ -14,6 +14,17 @@ test('content API can start without Turnstile credentials and anonymous admissio
   expect(config.anonymousVerifier).toBeUndefined();
 });
 
+test('accepted answers are disabled by default and configuration names one exact routed Board', () => {
+  const boardId = '00000000-0000-8000-8000-000500000001';
+  expect(readContentConfig({}).acceptedAnswerBoardId).toBeUndefined();
+  expect(readContentConfig({ CONTENT_ACCEPTED_ANSWER_BOARD_ID: boardId }).acceptedAnswerBoardId).toBe(boardId);
+  for (const value of ['', 'questions', `${boardId},${boardId}`, ` ${boardId}`]) {
+    expect(() => readContentConfig({ CONTENT_ACCEPTED_ANSWER_BOARD_ID: value })).toThrow(
+      'CONTENT_ACCEPTED_ANSWER_BOARD_ID',
+    );
+  }
+});
+
 test('content configuration binds the real Siteverify transport to the report hostname and action', async () => {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {

@@ -29,7 +29,7 @@ import { spaceReadEligibility } from '../community/space.ts';
 import { authoritativeTimeValue, releaseOperationalTime } from '../command/command.ts';
 import { realmReadEligibility } from '../community/realm.ts';
 import { createReadEligibilityWork } from './read-eligibility-access-work.ts';
-import type { AuthoritativeTime } from '../command/command.ts';
+import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import { prepareEditionSubject, type EditionSourceAuthorization } from './edition-subject.ts';
@@ -2532,6 +2532,140 @@ export async function readPostMetadata(
           | undefined,
       )) as Anchored<NativePostMetadata | null>,
   );
+}
+
+/** Retain the exact discussion and the candidate's complete read chain for one answer decision. */
+export async function prepareDiscussionAnswerChange(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access'>,
+  actor: Extract<Actor, { kind: 'account' }>,
+  boardId: string,
+  threadId: string,
+  answer: Readonly<{ postId: string; revisionId: string }> | null,
+  deadline: number,
+  attempt?: CommandAttempt,
+) {
+  const context = { actor, deadline };
+  const baseContext = { pool: dependencies.pool, deadline };
+  const accessContext = attempt ? commandAccessContext(baseContext, attempt) : baseContext;
+  const observed = await snapshot(dependencies, threadId, context, async (client) => {
+    const thread = await point(client, 'thread', threadId);
+    if (thread?.thread_kind !== 'discussion' || thread.board_id !== boardId || !thread.first_post_id) return null;
+    const opening = await chain(client, threadId, thread.first_post_id);
+    const reply =
+      answer && answer.postId !== thread.first_post_id
+        ? await chain(client, threadId, answer.postId, answer.revisionId)
+        : null;
+    return { opening, reply };
+  });
+  const opening = observed.value?.opening;
+  const first = opening?.posts[0];
+  if (!opening || !first) throw new ContentNotFoundError();
+  const boardObserved = await snapshot(dependencies, boardId, context, (client) => point(client, 'board', boardId));
+  const board = boardObserved.value;
+  if (!board || board.board_purpose !== 'discussion' || !admissible(board, actor, false))
+    throw new ContentNotFoundError();
+
+  async function prepareChain(value: Chain | null, selectedReply: boolean) {
+    const revision = value?.revision;
+    if (!value || revision?.availability !== 'available' || revision.revision_restriction === 'hard') return null;
+    const rows = [value.thread, ...value.posts];
+    if (
+      !rows.every((row) => ['published', 'protected'].includes(row.visibility) && admissible(row, actor, false)) ||
+      (selectedReply && value.posts[0]?.head_id !== revision.id)
+    )
+      return null;
+    const expected = fingerprint(value);
+    const checks = await Promise.all(
+      rows.map((row) =>
+        accessCheck(
+          dependencies.access,
+          actor,
+          `${row.kind}:read`,
+          readResource(
+            row,
+            observed,
+            false,
+            false,
+            false,
+            undefined,
+            row === value.posts[0] && revision.revision_restriction === 'public',
+          ),
+          accessContext,
+        ),
+      ),
+    );
+    return async (client: AccessClient, time?: AuthoritativeTime) => {
+      const current = await chain(client, threadId, value.posts[0]?.id, selectedReply ? revision.id : undefined);
+      if (fingerprint(current) !== expected) return false;
+      for (const check of checks) if (!(await check(client, time))) return false;
+      return true;
+    };
+  }
+
+  const openingCheck = await prepareChain(opening, false);
+  if (!openingCheck) throw new ContentNotFoundError();
+  const boardCheck = await prepare(
+    dependencies,
+    board,
+    context,
+    boardObserved,
+    false,
+    false,
+    undefined,
+    false,
+    accessContext,
+  );
+  const realm = board.realm_id ? { route: route(board.realm_id), id: board.realm_id } : null;
+  if (realm && realm.route !== route(boardId)) throw new ContentNotFoundError();
+  const realmCheck = realm
+    ? await accessCheck(
+        dependencies.access,
+        actor,
+        'realm:read',
+        { ...realm, eligibility: realmReadEligibility(realm) },
+        accessContext,
+      )
+    : null;
+  const author =
+    opening.thread.author_id === actor.accountId && first.author_id === actor.accountId
+      ? await accessCheck(
+          dependencies.access,
+          actor,
+          'post:revise',
+          { route: route(first.id), id: first.id },
+          accessContext,
+        )
+      : null;
+  const moderator = await accessCheck(
+    dependencies.access,
+    actor,
+    'moderation:takedown',
+    realm ?? { route: route(boardId), id: boardId },
+    accessContext,
+  );
+  const replyCheck = await prepareChain(observed.value?.reply ?? null, true);
+  return {
+    async readCurrent(client: AccessClient, time?: AuthoritativeTime) {
+      const threadHome = await readPartition(client, observed.anchor.partition.partitionNo);
+      const boardHome = await readPartition(client, boardObserved.anchor.partition.partitionNo);
+      const sameHome = (current: Partition | null, initial: Partition) =>
+        current !== null &&
+        current.node === initial.node &&
+        current.epoch === initial.epoch &&
+        current.writeState === initial.writeState;
+      return (
+        sameHome(threadHome, observed.anchor.partition) &&
+        sameHome(boardHome, boardObserved.anchor.partition) &&
+        (await boardCheck(client, time)) &&
+        (!realmCheck || (await realmCheck(client, time))) &&
+        (await openingCheck(client, time))
+      );
+    },
+    async mayChange(client: AccessClient, time?: AuthoritativeTime) {
+      return Boolean(author && (await author(client, time))) || (await moderator(client, time));
+    },
+    replyCheck,
+  };
 }
 
 async function list(

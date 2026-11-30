@@ -84,6 +84,7 @@ import { clearReaction, setReaction, type ReactionKind } from './reactions.ts';
 import { readThreadWatchState, unwatchThread, watchThread } from './watch.ts';
 import { watchRoutes } from './watch-routes.ts';
 import { readThreadReadingPosition, setThreadReadingPosition } from './thread-reading-position.ts';
+import { ACCEPTED_ANSWER_ACTION, readAcceptedAnswer, setAcceptedAnswer } from './accepted-answer.ts';
 import type { ContentRuntime } from './runtime.ts';
 import {
   readContentReadingPage,
@@ -174,6 +175,14 @@ export type Dependencies = ContentCommandDependencies &
     id: () => string;
   }>;
 const params = t.Object({ id: t.String() }, { additionalProperties: false });
+const answerSelectionId = t.Union([t.String({ format: 'uuid' }), t.Null()]);
+const answerReference = t.Union([
+  t.Object(
+    { postId: t.String({ format: 'uuid' }), revisionId: t.String({ format: 'uuid' }) },
+    { additionalProperties: false },
+  ),
+  t.Null(),
+]);
 function readFailures() {
   return memoizedValue(readFailures, () => ({
     400: problemSchema('invalid_request'),
@@ -2172,6 +2181,86 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
     );
 
   return routes
+    .get(
+      '/v1/threads/:id/accepted-answer',
+      {
+        params,
+        response: {
+          200: withHeaders(
+            t.Object({ selectionId: answerSelectionId, answer: answerReference }, { additionalProperties: false }),
+            sessionHeader(),
+          ),
+          ...readFailures(),
+        },
+        detail: {
+          operationId: 'thread.accepted_answer',
+          description: 'Read the accepted reply revision under current discussion disclosure.',
+          'x-resource-types': ['content.thread'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'thread:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await readAcceptedAnswer(dependencies, id, actor, job.deadline);
+            session.record(sessionComponent(result.anchor));
+            return result.value;
+          }),
+        );
+      },
+    )
+    .put(
+      '/v1/threads/:id/accepted-answer',
+      {
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        params,
+        headers: commandHeaders(),
+        body: strictContentSchema(
+          t.Object(
+            { expectedSelectionId: answerSelectionId, answer: answerReference },
+            { additionalProperties: false },
+          ),
+        ),
+        response: {
+          204: withHeaders(t.Void(), sessionHeader()),
+          ...writeFailures(),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          operationId: 'thread.set_accepted_answer',
+          description:
+            'Choose an exact current reply revision or withdraw the observed selection as the author or moderator.',
+          'x-authority-resource-types': ['content.thread'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': ACCEPTED_ANSWER_ACTION,
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, body, actor, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        await contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await setAcceptedAnswer(
+              dependencies,
+              id,
+              actor,
+              body,
+              requestContext(request, job.deadline, dependencies),
+            );
+            session.record(result);
+            set.status = 204;
+          }),
+        );
+      },
+    )
     .get(
       '/v1/threads/:id/reading-position',
       {

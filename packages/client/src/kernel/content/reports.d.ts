@@ -23,6 +23,7 @@ export type ReportTarget = Readonly<{
     id: string;
 }>;
 export declare const CATALOGUE_REPORT_PAGE_LIMIT = 50;
+export declare const RELATED_REPORT_CASE_LIMIT = 10;
 export declare const SUBJECT_REPORT_INSPECTIONS_PER_CANDIDATE = 4;
 export declare const CATALOGUE_REPORT_SNAPSHOT_CEILING: number;
 export type ReportSelection = Readonly<{
@@ -50,6 +51,7 @@ export type ReportView = Readonly<{
     transactionId: string;
     reporterId: string | null;
 }>;
+export type RelatedReportCase = Pick<ReportView, 'id' | 'outcome' | 'createdAt' | 'resolvedAt'>;
 /** The reporter's submitted record, without moderator-only storage metadata. */
 export type ReporterReportView = Pick<ReportView, 'id' | 'target' | 'revisionId' | 'reason' | 'evidence' | 'reporterId' | 'createdAt' | 'outcome' | 'resolvedAt'> & Readonly<{
     targetAvailability: 'available' | 'unavailable';
@@ -98,6 +100,8 @@ export declare function readReport(dependencies: ReportDependencies, reportId: R
  * before the private row is retained; a missing current target does not turn a
  * retained, independently authorized report into a concealed report. */
 export declare function readModerationReportReference(dependencies: ReportDependencies, reportId: ReportId, context: ReadContext): Promise<Anchored<ReportView | null>>;
+/** Read the newest independent cases on the selected report's exact readable target. */
+export declare function readRelatedReportCases(dependencies: ReportDependencies, reportId: ReportId, context: ReportReadContext): Promise<readonly RelatedReportCase[]>;
 export type ReportTargetInspection = Readonly<{
     state: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable';
     value: unknown | null;

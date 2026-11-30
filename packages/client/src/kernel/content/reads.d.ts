@@ -1,7 +1,7 @@
 import { type StoredReviewCitations } from './review-citations.ts';
 import { type RealmSubjectReadContext } from './realm-subject-disclosure-work.ts';
 import type { Pool } from 'pg';
-import type { AuthoritativeTime } from '../command/command.ts';
+import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import type { RevisionDisclosureReaderGate, RevisionDisclosureTarget } from './revision-disclosure-model.ts';
@@ -334,6 +334,17 @@ export declare function readOwnDraftMetadata(dependencies: ContentReadDependenci
 /** Exact Post metadata follows the same native chain and current Access checks as
  * ordinary reads, while keeping canonical revision bytes out of the selected row. */
 export declare function readPostMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, revisionId?: RevisionId, retain?: RetainContentRead<NativePostMetadata>): Promise<Anchored<NativePostMetadata | null>>;
+/** Retain the exact discussion and the candidate's complete read chain for one answer decision. */
+export declare function prepareDiscussionAnswerChange(dependencies: Pick<ContentReadDependencies, 'pool' | 'access'>, actor: Extract<Actor, {
+    kind: 'account';
+}>, boardId: string, threadId: string, answer: Readonly<{
+    postId: string;
+    revisionId: string;
+}> | null, deadline: number, attempt?: CommandAttempt): Promise<{
+    readCurrent(client: AccessClient, time?: AuthoritativeTime): Promise<boolean>;
+    mayChange(client: AccessClient, time?: AuthoritativeTime): Promise<boolean>;
+    replyCheck: ((client: AccessClient, time?: AuthoritativeTime) => Promise<boolean>) | null;
+}>;
 /** `beforeFinal` receives the disclosed entries and runs once, before the thread's final disclosure. */
 export declare function listThreadPosts(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext, cursor?: string, limit?: number, beforeFinal?: (entries: readonly PostEntry[]) => Promise<void>): Promise<Page<PostEntry>>;
 export declare function listPostRevisions(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, cursor?: string, limit?: number): Promise<NativePostRevisionPage>;

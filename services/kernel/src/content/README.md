@@ -1552,6 +1552,16 @@ that experience gap.
   report, revision, authority, nested-disclosure and serialized-byte growth measurements remain deferred; no new
   physical ceiling is claimed.
 
+### Related moderation cases
+
+The internal related-case read starts from an exact selected report ID. Current target readability and
+`moderation:read_reports` authority are checked before the target index scan and again after the case reads.
+One exact target index scan selects at most ten other cases in newest-first order. Each candidate must match its
+native report route, target kind, target ID and creation timestamp. A missing candidate is skipped without refill.
+The response contains each case's ID, timestamps and independent native outcome, including `withdrawn`.
+The selected report is checked again before the result is returned. Workbench currently groups cases within its
+own queue window.
+
 ## Board moderation decision history
 
 `GET /v1/boards/{id}/moderation-history` returns `{ entries, nextCursor, viewer }`, newest first, with `limit` 1–100
@@ -1945,6 +1955,19 @@ and discussion threads require a discussion board. The `board_identity` trigger 
 command check cannot race a purpose change. Thread insert and update triggers never read the board. Board
 listings and the subject thread index receive reviews through the same projections as discussion threads whose
 boards live in other partitions.
+
+### Accepted answers on the configured Board
+
+The Kernel HTTP configuration can name one discussion Board by its routed UUID in
+`CONTENT_ACCEPTED_ANSWER_BOARD_ID`. With the setting absent, the accepted-answer endpoint returns 404 and the
+ordinary reading page does not look up a selection. The command and both reads bind the exact Board on the
+native Thread. The ordinary Board, Thread and reply disclosure rules still apply.
+
+An author with current revise authority on the opening Post or a moderator with current takedown authority on
+the Board's Realm or Global Board can choose one exact current reply revision or clear the observed selection.
+Each change checks the selection ID and a successful withdrawal retains a new selection ID. The reading page
+shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
+reader links to the exact revision. Votes and ratings are independent.
 
 ### Public review discovery
 

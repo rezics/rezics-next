@@ -3,6 +3,7 @@ import type { ViewerActionBindings } from '../access/content-adapter.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { ContentReadDependencies, PostEntry, ThreadView } from './reads.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
+import type { ContentRuntime } from './runtime.ts';
 import type { ViewerActionResources } from '../access/viewer-actions.ts';
 export declare const READING_PAGE_REPLY_LIMIT = 20;
 export declare const READING_PAGE_REQUEST_BYTES: number;
@@ -287,6 +288,11 @@ export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
             }>>;
         }>;
     }>>;
+    acceptedAnswer: import("typebox").TOptional<import("typebox").TObject<{
+        postId: import("typebox").TString;
+        revisionId: import("typebox").TString;
+        excerpt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+    }>>;
     authorErasure: import("typebox").TOptional<import("typebox").TObject<{
         authorId: import("typebox").TString;
         mayErase: import("typebox").TBoolean;
@@ -299,7 +305,7 @@ export type ReadingPageViewerActionRuntime = Readonly<{
     guestSecurity: ReadonlyMap<string, 'anonymous' | 'authenticated' | 'unknown'>;
     clock: () => Date;
 }>;
-export type ReadingPageDependencies = ContentReadDependencies & Readonly<{
+export type ReadingPageDependencies = ContentReadDependencies & Pick<ContentRuntime, 'acceptedAnswerBoardId'> & Readonly<{
     routeKey: Uint8Array;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
 }>;
@@ -710,6 +716,11 @@ export declare function readContentReadingPage(dependencies: ReadingPageDependen
                     })[];
                 }[];
             };
+        };
+        acceptedAnswer?: {
+            postId: string;
+            revisionId: string;
+            excerpt: string | null;
         };
         authorErasure?: {
             authorId: string;

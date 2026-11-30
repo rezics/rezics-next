@@ -5679,6 +5679,10 @@ CREATE TABLE content.thread (
     kind text DEFAULT 'discussion'::text NOT NULL,
     review_subject_id uuid,
     review_live boolean DEFAULT true NOT NULL,
+    answer_selection_id uuid,
+    accepted_answer_post_id uuid,
+    accepted_answer_revision_id uuid,
+    CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),
     CONSTRAINT thread_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
     CONSTRAINT thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
@@ -10217,6 +10221,14 @@ ALTER TABLE ONLY content.review_census_contribution
 
 ALTER TABLE ONLY content.revision
     ADD CONSTRAINT revision_route_thread_id_post_id_fkey FOREIGN KEY (route, thread_id, post_id) REFERENCES content.post(route, thread_id, post_id);
+
+
+--
+-- Name: thread thread_accepted_answer_revision_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.thread
+    ADD CONSTRAINT thread_accepted_answer_revision_fk FOREIGN KEY (route, thread_id, accepted_answer_post_id, accepted_answer_revision_id) REFERENCES content.revision(route, thread_id, post_id, revision_id);
 
 
 --
