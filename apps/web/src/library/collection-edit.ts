@@ -96,6 +96,7 @@ function validateAddMember(input: unknown) {
     subjectId: identifier(value, 'subjectId'),
     note: (typeof note === 'string' ? note : null) as string | null,
     idempotencyKey: text(value, 'idempotencyKey'),
+    ...(value.revision === undefined ? {} : { revision: revision(value) }),
   };
 }
 

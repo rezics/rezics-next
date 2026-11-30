@@ -236,7 +236,7 @@ export async function addCollectionMemberRecord(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { collectionId: string; subjectId: string; note: string | null; idempotencyKey: string },
+  input: { collectionId: string; subjectId: string; note: string | null; idempotencyKey: string; revision?: number },
 ): Promise<CollectionWriteResult> {
   if (!input.collectionId || !input.subjectId || !uuid.test(input.idempotencyKey)) {
     return { ok: false, reason: 'invalid' };
@@ -247,13 +247,20 @@ export async function addCollectionMemberRecord(
   const session = await writeSession(request, sessionEnv);
   if (!asSession(session)) return session;
   try {
+    const expected = input.revision;
+    const headers = {
+      ...kernelHeaders(session.authorization, input.idempotencyKey),
+      ...(expected === undefined ? {} : { 'if-match': `"${expected}"` }),
+    };
     const result = await client
       .collections({ collectionId: input.collectionId })
-      .members.post(
-        { subjectId: input.subjectId, ...(input.note === null ? {} : { note: input.note }) },
-        { headers: kernelHeaders(session.authorization, input.idempotencyKey) as never },
-      );
-    return fromKernel(result, createdMemberId(result.data));
+      .members.post({ subjectId: input.subjectId, ...(input.note === null ? {} : { note: input.note }) }, { headers });
+    const outcome = fromKernel(result, createdMemberId(result.data));
+    if (!outcome.ok || expected === undefined) return outcome;
+    const revision = Number(result.response?.headers.get('Library-Collection-Revision'));
+    return Number.isSafeInteger(revision) && revision > expected
+      ? { ...outcome, revision }
+      : { ok: false, reason: 'unavailable' };
   } catch (error) {
     return refused(error);
   }
