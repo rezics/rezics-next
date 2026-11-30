@@ -1,3 +1,4 @@
+import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
 import { readAccount } from './access-port.ts';
 import { GrantDeniedError } from '../access/contract/errors.ts';
@@ -17,6 +18,8 @@ import {
 import { STANDARD_QUESTION_ID, VOTE_SCOPE } from '../rating/votes.ts';
 import type { IdentityMapping } from '../semantic/identity-epoch-contract.ts';
 import { observeIdentityMappingsForRecheck, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
+import { isCompletedBookState, readBookProfilePin, type BookProfilePin } from './viewer-book-completion.ts';
+import { peekLibraryDomain } from './domain-binding.ts';
 import viewerEntries from './viewer-facts-entries.sql';
 import type { ViewerFact, ViewerFactInput, ViewerFactsPage, ViewerQuestion, ViewerVoteFact } from './contract/index.ts';
 export type {
@@ -39,8 +42,9 @@ export {
   viewerFactsResponseSchema,
 } from './viewer-facts-schema.ts';
 export const VIEWER_FACTS_SCOPE = 'library_entry:read';
+const MAX_BOOK_COMPLETION_COLD_RELEASES = 4;
 
-type Dependencies = { pool: Pool; access: Access; coLocatedHomes?: true };
+type Dependencies = { pool: Pool; access: Access; coLocatedHomes?: true; bookCompletion?: boolean };
 type MappingRecord = Readonly<{ subjectId: string; mapping: IdentityMapping }>;
 export type PreparedViewerFacts = Readonly<{
   accountId: string;
@@ -51,10 +55,15 @@ export type PreparedViewerFacts = Readonly<{
   rows: readonly ViewerFactInput[];
   canReadEntries: boolean;
   canReadVotes: boolean;
+  bookCompletion: boolean;
 }>;
 
 type EntryRow = Awaited<ReturnType<typeof viewerEntries.run>>[number];
-type EntryReadStage = Readonly<{ ids: readonly string[]; fingerprint: string }>;
+type EntryReadStage = Readonly<{
+  ids: readonly string[];
+  fingerprint: string;
+  books: readonly { index: number; pin: BookProfilePin; state: string }[];
+}>;
 // Native preparations belong to this reader instance and never cross the staged API as DTOs.
 type NativeStage = {
   reader: ReturnType<typeof createOwnCountedVoteReader>;
@@ -160,6 +169,7 @@ function entryFingerprint(prepared: PreparedViewerFacts, rows: readonly EntryRow
         selected?.incarnationId ?? null,
         selected?.state ?? null,
         selected ? Number(selected.revision) : null,
+        selected?.profilePin ?? null,
       ];
     }),
   );
@@ -225,6 +235,7 @@ async function prepareFacts(
     rows: Object.freeze(rows),
     canReadEntries,
     canReadVotes,
+    bookCompletion: dependencies.bookCompletion === true,
   });
   if (paired) mappingVisits.set(prepared, { pool: dependencies.pool, basis: observation.basis });
   if (canReadVotes && questionId === STANDARD_QUESTION_ID && question) {
@@ -271,10 +282,9 @@ export async function readViewerFacts(
       route,
       account_id: actor.accountId,
       subject_ids: entryIds,
+      include_book_completion: prepared.bookCompletion,
     });
   }
-  if (prepared.canReadEntries)
-    entryReadStages.set(prepared, { ids: entryIds, fingerprint: entryFingerprint(prepared, entryRows) });
   const entries = new Map(entryRows.map((row) => [row.subjectId, row]));
 
   const native = nativeStages.get(prepared);
@@ -293,10 +303,15 @@ export async function readViewerFacts(
     native?.read?.status === 'read' ? native.read.rows.map((row) => [row.countingTargetId, row]) : [],
   );
 
-  const rows = prepared.rows.map((input): ViewerFact => {
+  const books: EntryReadStage['books'][number][] = [];
+  const rows = prepared.rows.map((input, index): ViewerFact => {
     const mapping = mappingByOriginal.get(input.subjectId)!;
     const target = canonicalTarget(mapping, input.subjectId)!;
     const rowEntry = entries.get(input.subjectId) ?? entries.get(target);
+    if (prepared.bookCompletion && rowEntry?.state) {
+      const pin = readBookProfilePin(rowEntry.profilePin);
+      if (pin) books.push({ index, pin, state: rowEntry.state });
+    }
     const entry = !prepared.canReadEntries
       ? ({ state: 'unavailable', reason: 'scope' } as const)
       : rowEntry
@@ -333,10 +348,54 @@ export async function readViewerFacts(
           })();
     return { rowKey: input.rowKey, subjectId: input.subjectId, entry, vote };
   });
+  if (prepared.canReadEntries)
+    entryReadStages.set(prepared, { ids: entryIds, fingerprint: entryFingerprint(prepared, entryRows), books });
   const page: ViewerFactsPage = { state: 'current', question: prepared.question, rows };
   if (new TextEncoder().encode(JSON.stringify(page)).byteLength > MAX_VIEWER_FACTS_RESPONSE_BYTES)
     return unavailable('response_limit');
   return page;
+}
+
+/** Resolve the page's already-accepted Book releases after the owner snapshot closes. */
+export async function attachViewerBookCompletion(
+  pool: Pool,
+  prepared: PreparedViewerFacts,
+  facts: Extract<ViewerFactsPage, { state: 'current' }>,
+  resourceTypes: readonly string[],
+  deadline: number,
+) {
+  const disclosure = peekLibraryDomain()?.identityDisclosure;
+  const books = entryReadStages.get(prepared)?.books;
+  if (!disclosure?.readBaseReleases || !books?.length) return facts;
+  const candidates = books.filter(({ index, pin }) => resourceTypes[index] === pin.acceptingType);
+  if (!candidates.length) return facts;
+  const digests = [...new Set(candidates.map(({ pin }) => pin.releaseDigest))];
+  let releases: ReadonlyMap<string, unknown>;
+  try {
+    const readBaseReleases = disclosure.readBaseReleases;
+    releases = await withRequestDeadline(deadline, () =>
+      readBaseReleases(pool, digests, MAX_BOOK_COMPLETION_COLD_RELEASES),
+    );
+  } catch {
+    // An unavailable original release withholds completion evidence.
+    return facts;
+  }
+  const completed = new Set(
+    candidates.flatMap(({ index, pin, state }) => {
+      const release = releases.get(pin.releaseDigest);
+      return release && isCompletedBookState({ digest: pin.releaseDigest, release: release as Release }, pin, state)
+        ? [index]
+        : [];
+    }),
+  );
+  return {
+    ...facts,
+    rows: facts.rows.map((fact, index): ViewerFact =>
+      completed.has(index) && fact.entry.state === 'present'
+        ? { ...fact, entry: { ...fact.entry, bookCompleted: true } }
+        : fact,
+    ),
+  };
 }
 
 /** Recheck every authority term after the caller releases its account-home snapshot. */
@@ -367,6 +426,7 @@ export async function viewerFactsCurrent(
               route: routeOf(actor.accountId)!,
               account_id: actor.accountId,
               subject_ids: [...stage.ids],
+              include_book_completion: prepared.bookCompletion,
             }),
           readOptions,
         )

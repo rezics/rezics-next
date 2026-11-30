@@ -1,0 +1,151 @@
+import type { InstalledOpenSourceRelease, Instance, OpenSourceArtifactIdentity } from '@rezics/launcher-contract';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useCallback, useRef, useState } from 'react';
+import type { DesktopApi } from '../shared/desktop';
+import { Failure, Pager, Pending, usePaging, useRemote } from './actions';
+import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
+
+type InstalledReleaseApi = Pick<DesktopApi, 'readInstalledOpenSourceRelease'> & OpenSourceReviewApi;
+
+const installedStatus: Record<InstalledOpenSourceRelease['status'], string> = {
+  published: 'The exact installed build is still listed.',
+  'metadata-changed': 'The catalogue entry differs from the installed build.',
+  unknown: 'The catalogue could not confirm whether the installed release is still listed.',
+  unavailable: 'The installed release is no longer listed in the REZICS catalogue.',
+};
+const number = new Intl.NumberFormat();
+
+function describeBuild(artifact: OpenSourceArtifactIdentity) {
+  return `${openSourceTarget(artifact)} · ${number.format(artifact.size)} bytes`;
+}
+
+export function InstalledReleaseCatalogue({
+  api,
+  instance,
+  back,
+  onInstall,
+}: {
+  api: InstalledReleaseApi;
+  instance: Instance;
+  back: () => void;
+  onInstall: (instance: Instance) => void;
+}) {
+  const paging = usePaging();
+  const { cursor } = paging;
+  const load = useCallback(
+    async () => ({ cursor, result: await api.readInstalledOpenSourceRelease(instance.id, cursor) }),
+    [api, cursor, instance.id],
+  );
+  const read = useRemote(load);
+  const loading = read.pending || (!read.error && read.data?.cursor !== cursor);
+  const result = loading || read.error ? undefined : read.data?.result;
+  const installed = read.data?.result.installed;
+  const replacements = result?.status === 'unavailable' ? result.replacements : undefined;
+  const nextCursor = replacements?.nextCursor;
+  const [selected, setSelected] = useState<string>();
+  const returnFocus = useRef<HTMLButtonElement>(null);
+
+  function closeReview() {
+    returnFocus.current?.focus();
+    setSelected(undefined);
+  }
+
+  return (
+    <div className="stack">
+      <div className="section-heading">
+        <h3 className="wrap-anywhere">{instance.name} installed release</h3>
+        <Button variant="outline" onClick={back}>
+          Back to game
+        </Button>
+      </div>
+      {installed && (
+        <dl className="grid min-w-0 gap-2 text-sm">
+          <div className="wrap-anywhere">
+            <dt className="muted">Installed version</dt>
+            <dd>
+              {installed.version} · {installed.packageId} ({installed.releaseId})
+            </dd>
+          </div>
+          <div className="wrap-anywhere">
+            <dt className="muted">Installed build and SHA-256</dt>
+            <dd>
+              {describeBuild(installed.artifact)} · <code>{installed.artifact.sha256}</code>
+            </dd>
+          </div>
+        </dl>
+      )}
+      {loading && <Pending>Checking published releases…</Pending>}
+      <Failure error={read.error} retry={read.reload} />
+      {result?.status === 'unknown' ? (
+        <Failure error={installedStatus.unknown} retry={read.reload} />
+      ) : (
+        result && (
+          <p className="muted" role="status">
+            {installedStatus[result.status]}
+          </p>
+        )
+      )}
+      {replacements === null && <Failure error="Could not check compatible replacements." retry={read.reload} />}
+      {replacements && installed && (
+        <section className="stack" aria-labelledby="compatible-replacements">
+          <h4 id="compatible-replacements">Compatible replacements</h4>
+          {replacements.items.length === 0 && (
+            <p className="muted">
+              {cursor || replacements.nextCursor
+                ? 'No compatible replacements on this page.'
+                : 'No compatible replacement is currently available.'}
+            </p>
+          )}
+          <ul className="rows">
+            {replacements.items.map(({ id, version, publisher, provenance, artifact }) => (
+              <li className="row-item" key={id}>
+                <div className="row-content">
+                  <div className="row-text">
+                    <strong>{version}</strong>
+                    {id !== version && <span className="muted">{id}</span>}
+                    <span className="muted">
+                      {publisher} · {describeBuild(artifact)}
+                    </span>
+                  </div>
+                  <Button
+                    ref={selected === id ? returnFocus : undefined}
+                    variant="outline"
+                    aria-label={`Review replacement ${version}`}
+                    aria-expanded={selected === id}
+                    aria-disabled={selected === id || undefined}
+                    disabled={selected !== undefined && selected !== id}
+                    onClick={() => setSelected(id)}
+                  >
+                    Review replacement
+                  </Button>
+                </div>
+                {selected === id ? (
+                  <OpenSourceReleaseReview
+                    api={api}
+                    packageId={installed.packageId}
+                    releaseId={id}
+                    cancel={closeReview}
+                    done={onInstall}
+                  />
+                ) : (
+                  <p className="muted mb-2 wrap-anywhere">
+                    {provenance.license} · {provenance.repository} · <code>{provenance.commit}</code>
+                    {' · SHA-256 '}
+                    <code>{artifact.sha256}</code>
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!selected && (cursor || nextCursor) && (
+        <Pager
+          cursor={cursor}
+          previous={paging.previous}
+          next={nextCursor ? () => paging.next(nextCursor) : undefined}
+        />
+      )}
+    </div>
+  );
+}

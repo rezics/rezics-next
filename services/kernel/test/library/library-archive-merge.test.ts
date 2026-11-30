@@ -99,6 +99,22 @@ async function makeUpload(person: Identity, value: unknown = artifact) {
   return { id: status.uploadId as string, status };
 }
 
+async function observationAdmissionReceiptCount(accountId: string, requestKey: string) {
+  const command = 'library.entry.source-observation.admit';
+  const { rows } = await f.pool.query<{ count: string }>(
+    `SELECT count(*)::text AS count FROM core.receipt
+     WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+       AND command_kind=$3 AND idempotency_key=ANY($4::text[])`,
+    [
+      partitionOf(routeOf(accountId)!),
+      accountId,
+      command,
+      nativeReceiptKeyCandidates(f.pool, command, accountId, requestKey),
+    ],
+  );
+  return rows[0]!.count;
+}
+
 beforeAll(async () => {
   f = await createProfileEntryFixture({ openLibraryPortability: true, gameUnits: ['page'] });
   for (const group of ['personal_library', 'reading_progress', 'collections'])
@@ -612,22 +628,7 @@ test('the actual installed archive is privately reviewed, explicitly merged and 
       })
     ).status,
   ).toBe(409);
-  const observationReceipt = await f.pool.query<{ count: string }>(
-    `SELECT count(*)::text AS count FROM core.receipt
-     WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
-       AND command_kind='library.entry.source-observation.admit' AND idempotency_key=ANY($3::text[])`,
-    [
-      partitionOf(routeOf(main.actor.accountId)!),
-      main.actor.accountId,
-      nativeReceiptKeyCandidates(
-        f.pool,
-        'library.entry.source-observation.admit',
-        main.actor.accountId,
-        observationKey,
-      ),
-    ],
-  );
-  expect(observationReceipt.rows[0]?.count).toBe('1');
+  expect(await observationAdmissionReceiptCount(main.actor.accountId, observationKey)).toBe('1');
   const currentAnnotation = await personal.readPersonalEntry(main.actor, subjects[0]);
   const currentEntry = await f.commands.readEntry(main.actor, subjects[0]);
   const annotationEpoch = await f.pool.query<{ review_revision: number }>(
@@ -1801,7 +1802,7 @@ test('a merged canonical target invalidates the reviewed observation identity', 
   const row = (await previewAll(identityOwner, id)).records.find(
     (item: any) => item.section === 'provenance' && item.evidence.observation.recordId === 'source-visible-row',
   )!;
-  await json(
+  const review = await json(
     await send(identityOwner, 'PATCH', `${mergePath}/${id}/review`, {
       items: [
         {
@@ -1816,24 +1817,48 @@ test('a merged canonical target invalidates the reviewed observation identity', 
       ],
     }),
   );
+  expect(review.reviewed).toEqual([{ ordinal: row.ordinal, status: 'mapped', reviewRevision: 1 }]);
+  const reviewRevision = review.reviewed[0].reviewRevision;
   const merged = await send(identityOwner, 'POST', '/v1/subjects:merge', { subjects: [survivor, redirected] });
   expect([200, 202]).toContain(merged.status);
   const admission = (await merged.json()) as { operation?: { id?: string }; survivor?: string; redirected?: string };
+  let operationPath: string | undefined;
   if (merged.status === 202) {
     if (typeof admission.operation?.id !== 'string') throw new Error('Native merge admission has no operation');
+    operationPath = `/v1/subjectIdentityOperations/${admission.operation.id}`;
+    expect(merged.headers.get('location')).toBe(operationPath);
     await f.drainIdentityMerge(admission.operation.id);
   } else expect(admission).toMatchObject({ survivor, redirected });
   for (const id of [survivor, redirected]) await f.awaitCurrentIdentity(id);
+  if (operationPath) {
+    const completed = await send(identityOwner, 'GET', operationPath);
+    if (completed.status !== 200) throw new Error(`${completed.status}: ${await completed.text()}`);
+    expect(await completed.json()).toMatchObject({
+      operation: { id: admission.operation?.id, done: true, result: { survivor, redirected } },
+    });
+  }
   expect(await identityEpochStore().readMapping(f.pool, redirected)).toMatchObject({
     state: 'mapped',
     terminal: survivor,
   });
-  const applied = await json(await send(identityOwner, 'POST', `${mergePath}/${id}/apply`, selected([row.ordinal])));
-  expect(applied.applied).toMatchObject([{ status: 'stale' }]);
+  const applied = await json(
+    await send(identityOwner, 'POST', `${mergePath}/${id}/apply`, selected([row.ordinal], reviewRevision)),
+  );
+  expect(applied.applied).toMatchObject([{ ordinal: row.ordinal, status: 'stale', result: { visibility: 'private' } }]);
+  const accountId = identityOwner.actor.accountId;
+  const requestKey = `archive-merge-${id.replaceAll('-', '')}-${row.ordinal}-${reviewRevision}`;
+  expect(await observationAdmissionReceiptCount(accountId, requestKey)).toBe('0');
   const personal = createEntryPersonalCommands({ pool: f.pool, access: f.access });
   expect(
     await personal.readSourceObservation(identityOwner.actor, survivor, 'archive-fixture', 'source-visible-row'),
   ).toBeNull();
+  const observations = await f.pool.query(
+    `SELECT 1 FROM library.entry_source_observation
+     WHERE route=$1 AND account_id=$2 AND subject_id=ANY($3::uuid[])
+       AND provider='archive-fixture' AND record_id='source-visible-row'`,
+    [routeOf(accountId), accountId, [redirected, survivor]],
+  );
+  expect(observations.rows).toEqual([]);
 });
 
 test('unsupported archived observation tokens stay private evidence with a field reason', async () => {

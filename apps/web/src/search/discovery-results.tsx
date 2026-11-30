@@ -246,6 +246,7 @@ export function DiscoveryResults({
   subjectHrefFor,
   renderPersonal,
   creditRoleLabels,
+  emptyAction,
 }: {
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
@@ -254,6 +255,7 @@ export function DiscoveryResults({
   factDefinitions?: import('./work-context/facts').ResultFactDefinitions | undefined;
   restartHref?: string | undefined;
   subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
+  emptyAction?: ReactNode;
   /** Role labels keyed by lowercase id; an unlabelled role shows its id. */
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
 }) {
@@ -273,7 +275,9 @@ export function DiscoveryResults({
           }
           busy={state.status === 'loading'}
           actions={
-            restartHref && state.status !== 'ready' && state.status !== 'loading' ? (
+            state.status === 'ready' ? (
+              emptyAction
+            ) : restartHref && state.status !== 'loading' ? (
               <a data-discovery-restart href={restartHref} className={buttonVariants({ variant: 'outline' })}>
                 {state.status === 'restart'
                   ? m.discovery_restart_action({}, options)

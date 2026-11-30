@@ -19,6 +19,7 @@ type ExactChapter = {
 
 type NativeOfflineBookBridge = {
   readExactChapter(input: { href: string }): Promise<unknown>;
+  listExactChapters?(): Promise<unknown>;
   storeExactChapter?(input: { href: string; manifest: unknown }): Promise<void>;
   removeExactChapter?(input: { href: string }): Promise<void>;
 };
@@ -33,6 +34,20 @@ type NativeBookWindow = Window & {
 type OfflineVisit =
   | { state: 'offline-unavailable' }
   | { state: 'offline-ready'; book: OfflineHostedBook; remove?: () => Promise<void> };
+
+type OfflineBookChange = { kind: 'saved' | 'removed'; href: string };
+const offlineBookListeners = new Set<(change: OfflineBookChange) => void>();
+
+export function subscribeOfflineBookChanges(listener: (change: OfflineBookChange) => void) {
+  offlineBookListeners.add(listener);
+  return () => {
+    offlineBookListeners.delete(listener);
+  };
+}
+
+export function notifyOfflineBookChange(change: OfflineBookChange) {
+  offlineBookListeners.forEach((listener) => listener(change));
+}
 
 export function offlineChapterSelection(input: HostedBookVisitInput): ExactChapter | undefined {
   const { view, release, occurrence, bodyPost, bodyRevision, bodySha256, bodyLanguage } = input.search;
@@ -61,7 +76,7 @@ export function offlineChapterHref(input: HostedBookVisitInput): string | undefi
   if (selection) return hostedBookHref(input.catalogueId, input.locale, selection);
 }
 
-function bridgeForNativeHost(): NativeOfflineBookBridge | undefined {
+export function bridgeForNativeHost(): NativeOfflineBookBridge | undefined {
   if (typeof window === 'undefined') return;
   const capacitor = (window as NativeBookWindow).Capacitor;
   if (capacitor?.isNativePlatform?.() !== true) return;
@@ -126,14 +141,21 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
     if (typeof bridgeForNativeHost()?.storeExactChapter !== 'function') return;
     const controller = new AbortController();
     lifetime.current = controller.signal;
+    const stop = subscribeOfflineBookChanges((change) => {
+      if (change.kind === 'removed' && change.href === href)
+        setStatus((current) => (current === 'saved' ? 'offered' : current));
+    });
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]);
     void fetch(offer, { method: 'HEAD', credentials: 'omit', redirect: 'error', signal })
       .then((response) => {
         if (response.status === 204 && !signal.aborted) setStatus('offered');
       })
       .catch(() => {});
-    return () => controller.abort();
-  }, [offer]);
+    return () => {
+      controller.abort();
+      stop();
+    };
+  }, [href, offer]);
   if (!status) return null;
 
   async function download() {
@@ -153,6 +175,7 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
       signal.throwIfAborted();
       if (!exact) throw new Error('Offline chapter does not match the active reading');
       await bridge.storeExactChapter({ href, manifest });
+      notifyOfflineBookChange({ kind: 'saved', href });
       if (!current.aborted) setStatus('saved');
     } catch {
       if (!current.aborted) setStatus('error');
@@ -189,6 +212,16 @@ export function OfflineBookVisitView({
   const [removal, setRemoval] = useState<{ visit: OfflineVisit; status: Status }>();
   const status = removal?.visit === visit ? removal.status : undefined;
   const options = { locale };
+  useEffect(() => {
+    if (visit.state !== 'offline-ready') return;
+    const { book } = visit;
+    const href = offlineBookHref(book.address, book.locale);
+    return subscribeOfflineBookChanges((change) => {
+      if (change.kind !== 'removed' || change.href !== href) return;
+      book.retire();
+      setRemoval({ visit, status: 'removed' });
+    });
+  }, [visit]);
   if (visit.state === 'offline-unavailable' || status === 'removed')
     return (
       <section className="mx-auto grid max-w-3xl gap-4 px-4 py-8">
@@ -207,6 +240,7 @@ export function OfflineBookVisitView({
       await remove();
       book.retire();
       setRemoval({ visit, status: 'removed' });
+      notifyOfflineBookChange({ kind: 'removed', href: offlineBookHref(book.address, book.locale) });
     } catch {
       setRemoval({ visit, status: 'error' });
     }

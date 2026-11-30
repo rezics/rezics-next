@@ -5,15 +5,21 @@ import { access, mkdir, mkdtemp, readFile, readlink, realpath, rm, writeFile } f
 import { createConnection, createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { developmentProfileName } from '../src/development-profile';
+import type { WorkspacePin, WorkspaceState } from '../src/workspace-restore';
 
 const desktopRoot = resolve(import.meta.dirname, '..');
 const fixture = [
-  { id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01', title: 'Kokoro' },
+  { id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01', title: 'Kokoro', frenchTitle: 'Le Pauvre Cœur des hommes' },
   { id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e03', title: 'The Tale of the Bamboo Cutter' },
 ] as const;
 const [coldId = fixture[0].id, warmId = fixture[1].id] = process.argv.slice(2);
 const coldTitle = process.env.REZICS_DESKTOP_COLD_TITLE ?? (coldId === fixture[0].id ? fixture[0].title : undefined);
 const warmTitle = process.env.REZICS_DESKTOP_WARM_TITLE ?? (warmId === fixture[1].id ? fixture[1].title : undefined);
+const pinTitle =
+  process.env.REZICS_DESKTOP_PIN_TITLE ?? (coldId === fixture[0].id ? fixture[0].frenchTitle : undefined);
+const coldPin = { id: coldId, locale: 'fr' };
+const warmPin = { id: warmId, locale: 'en' };
+const acceptPinWithdrawal = process.env.REZICS_DESKTOP_ACCEPT_PIN_WITHDRAWAL === '1';
 assert.equal(process.platform, 'linux', 'This acceptance launches a Linux package through GIO.');
 assert.ok(process.env.DISPLAY || process.env.WAYLAND_DISPLAY, 'A Linux graphical session is required.');
 assert.ok(
@@ -64,9 +70,10 @@ const external = Bun.serve({
   },
 });
 try {
-  await launchPackaged(link(coldId));
-  const cold = await observeSubject(coldId, coldTitle);
+  await launchPackaged(link(coldId, coldPin.locale));
+  const cold = await observeSubject(coldId, pinTitle, coldPin.locale);
   console.log('Cold GIO activation rendered ' + coldId + '.');
+  await pinCurrentSubject(coldPin);
 
   await evaluate(
     "void require('electron').app.on('second-instance', () => { globalThis.deliveries = (globalThis.deliveries ?? 0) + 1; })",
@@ -163,6 +170,7 @@ try {
   const rejectedDownload = await observeDownload(warm.id, 'text/html', 'unselected.html');
   assert.equal(rejectedDownload.prevented, true, 'An unrelated download was admitted.');
   console.log('A Web Collection blob reached native Save options and an unrelated download was refused.');
+  await pinCurrentSubject(warmPin);
 
   const size = { width: 910, height: 670 };
   assert.notDeepEqual(await windowSize(), size, 'The clean profile already has the requested acceptance size.');
@@ -174,8 +182,9 @@ try {
     return actual.width === size.width && actual.height === size.height;
   });
   await stop();
-  const saved = JSON.parse(await readFile(join(userData, 'workspace.json'), 'utf8')) as { subject?: { id?: string } };
+  const saved = await savedWorkspace();
   assert.equal(saved.subject?.id, warmId, 'Wrong Subject in the persisted checkpoint.');
+  assert.deepEqual(saved.pins, [coldPin, warmPin], 'A persisted pin must contain only its Subject ID and locale.');
 
   await launchPackaged();
   await observeSubject(warmId, warmTitle);
@@ -183,11 +192,16 @@ try {
   assert.equal(externalRequests, 0, 'External navigation reached the canary after the denial check.');
   console.log('GIO restart restored ' + warmId + ' and ' + size.width + '×' + size.height + ' window dimensions.');
 
+  await openPinnedSubject(coldPin);
+  const reopened = await observeSubject(coldId, pinTitle, coldPin.locale);
+  assert.equal(reopened.url, cold.url, 'The saved pin reopened a different canonical address.');
+  assert.deepEqual(reopened.headings, cold.headings, 'The reopened Subject headings differ from the original.');
+  console.log('The native menu reopened the exact ' + coldPin.locale + ' pin after restart: ' + coldId + '.');
+  await openPinnedSubject(warmPin);
+  await observeSubject(warmId, warmTitle);
+
   const shell = await evaluate<number>("require('electron').BrowserWindow.getAllWindows()[0].webContents.id");
-  await evaluate(
-    "require('electron').Menu.getApplicationMenu().items.find((item) => item.label === 'File')" +
-      ".submenu.items.find((item) => item.label === 'Open Subject Link…').click()",
-  );
+  await clickMenuItem(fileMenuItem('Open Subject Link…'));
   await until('The local Subject form did not appear', () =>
     evaluate<boolean>(websiteAction(shell, "document.querySelector('#subject-entry').hidden === false")),
   );
@@ -199,6 +213,57 @@ try {
   await submitSubjectEntry(shell, `${webOrigin}/en/subjects/${coldId}`);
   await observeSubject(coldId, coldTitle);
   console.log('The native Subject form refused a file URL and opened an existing Web Subject URL.');
+
+  if (acceptPinWithdrawal) {
+    await openPinnedSubject(warmPin);
+    const beforeWithdrawal = await observeSubject(warmId, warmTitle);
+    await waitForFixtureWithdrawal(coldPin);
+    await evaluate(`(() => {
+      const { dialog, webContents } = require('electron');
+      const show = dialog.showMessageBox;
+      dialog.showMessageBox = async (...args) => {
+        dialog.showMessageBox = show;
+        globalThis.withdrawalNotice = args.at(-1).message;
+        return { response: 0, checkboxChecked: false };
+      };
+      webContents.fromId(${beforeWithdrawal.id}).on('did-start-navigation', (details) => {
+        if (details.isMainFrame) globalThis.withdrawalNavigation = true;
+      });
+    })()`);
+    await openPinnedSubject(coldPin);
+    await until('The withdrawn pin did not show a native notice', () =>
+      evaluate<string>('globalThis.withdrawalNotice'),
+    );
+    assert.equal(await evaluate('globalThis.withdrawalNotice'), 'This Subject is no longer public.');
+    assert.equal(
+      await evaluate(`Boolean(${pinnedSubjectItem(coldPin)})`),
+      false,
+      'The withdrawn pin stayed in the menu.',
+    );
+    assert.equal(
+      await evaluate('Boolean(globalThis.withdrawalNavigation)'),
+      false,
+      'The withdrawn pin initiated a navigation.',
+    );
+    assert.equal((await observeSubject(warmId, warmTitle)).url, beforeWithdrawal.url);
+    await stop();
+    assert.deepEqual((await savedWorkspace()).pins, [warmPin], 'The workspace retained the withdrawn pin.');
+    await launchPackaged();
+    await observeSubject(warmId, warmTitle);
+    assert.equal(
+      await evaluate(`Boolean(${pinnedSubjectItem(coldPin)})`),
+      false,
+      'The withdrawn pin returned after restart.',
+    );
+    assert.equal(
+      await evaluate(`Boolean(${pinnedSubjectItem(warmPin)})`),
+      true,
+      'The public pin disappeared after restart.',
+    );
+    console.log(
+      'Fresh Web admission refused the withdrawn pin. It stayed removed across restart while the public pin remained.',
+    );
+  }
   await stop();
 } catch (error) {
   const lines = (await readFile(logPath, 'utf8')).split('\n');
@@ -229,8 +294,69 @@ try {
   await rm(profile, { recursive: true, force: true });
 }
 
-function link(id: string): string {
-  return 'rezics-desktop://open/en/subjects/' + id;
+function link(id: string, locale: string): string {
+  return `rezics-desktop://open/${locale}/subjects/${id}`;
+}
+
+function fileMenuItem(label: string): string {
+  return (
+    `require('electron').Menu.getApplicationMenu().items.find(item => item.label === 'File')` +
+    `.submenu.items.find(item => item.label === ${JSON.stringify(label)})`
+  );
+}
+
+function pinnedSubjectItem({ id, locale }: WorkspacePin): string {
+  return `${fileMenuItem('Pinned Subjects')}.submenu.items.find(item => item.label === ${JSON.stringify(`${locale} · ${id}`)})`;
+}
+
+async function clickMenuItem(item: string): Promise<void> {
+  assert.equal(
+    await evaluate(
+      `(() => {
+    const item = ${item};
+    if (!item?.enabled) return false;
+    item.click();
+    return true;
+  })()`,
+      'activate the native menu item',
+    ),
+    true,
+    'Expected an enabled native menu item.',
+  );
+}
+
+async function pinCurrentSubject(pin: WorkspacePin): Promise<void> {
+  await clickMenuItem(fileMenuItem('Pin Current Subject'));
+  await until(`The native menu did not retain ${pin.locale} · ${pin.id}`, () =>
+    evaluate<boolean>(`Boolean(${pinnedSubjectItem(pin)})`),
+  );
+}
+
+function openPinnedSubject(pin: WorkspacePin): Promise<void> {
+  return clickMenuItem(`${pinnedSubjectItem(pin)}.submenu.items.find(item => item.label === 'Open')`);
+}
+
+async function savedWorkspace(): Promise<WorkspaceState> {
+  return JSON.parse(await readFile(join(userData, 'workspace.json'), 'utf8'));
+}
+
+async function waitForFixtureWithdrawal(pin: WorkspacePin): Promise<void> {
+  // The fixture calls native moderation and verifies anonymous denial before atomically writing { id, locale }.
+  const marker = join(profile, 'withdrawal-complete.json');
+  console.log('Desktop pin withdrawal ready ' + JSON.stringify({ ...pin, marker }));
+  await until(
+    'The fixture did not acknowledge Subject withdrawal',
+    async () => {
+      try {
+        assert.deepEqual(JSON.parse(await readFile(marker, 'utf8')), pin, 'The fixture acknowledged a different pin.');
+        return true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        return false;
+      }
+    },
+    120_000,
+  );
 }
 
 function websiteAction(contents: number, script: string): string {
@@ -376,8 +502,12 @@ async function launchPackaged(uri?: string): Promise<void> {
   console.log('GIO started the packaged Electron executable with sandboxing enabled.');
 }
 
-async function observeSubject(id: string, title: string | undefined): Promise<{ id: number; url: string }> {
-  const path = '/en/subjects/' + id;
+async function observeSubject(
+  id: string,
+  title: string | undefined,
+  locale = 'en',
+): Promise<{ id: number; url: string; headings: string[] }> {
+  const path = `/${locale}/subjects/${id}`;
   const rendered = await until(
     'The Web view did not visibly render Subject ' + id,
     async () => {
@@ -418,7 +548,7 @@ async function observeSubject(id: string, title: string | undefined): Promise<{ 
     'The Web renderer does not have a seccomp filter.',
   );
   assert.equal(rendered.state.bridge, false, 'The rendered Web view exposed a native bridge.');
-  return rendered;
+  return { id: rendered.id, url: rendered.url, headings: rendered.state.headings };
 }
 
 async function deliveryCount(count: number): Promise<boolean> {

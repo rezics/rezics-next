@@ -77,6 +77,11 @@ export interface AuthorizationCapability {
 /** Original and terminal identity/disclosure. Semantic implements this at composition. */
 export interface IdentityDisclosureCapability {
   readRelease(source: unknown, digest: string, options?: Readonly<{ composed?: boolean }>): Promise<unknown>;
+  readBaseReleases?(
+    source: unknown,
+    digests: readonly string[],
+    maxColdBodies: number,
+  ): Promise<ReadonlyMap<string, unknown>>;
   readOriginalTerminal(input: {
     actor: LibraryActor;
     subjectId: string;

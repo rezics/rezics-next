@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -8,6 +17,7 @@ import { RelativeTime } from '@rezics/ui/relative-time';
 import { Bell, Flag, Gavel, MessageCircleReply } from 'lucide-react';
 import {
   inboxPageQuery,
+  inboxPageQueryKey,
   inboxViewerQueryKey,
   markInboxViewerNoticeSeen,
   markInboxViewerSeen,
@@ -44,6 +54,7 @@ import {
   inboxKindLabel,
   inboxTargetContext,
   inboxSeenFailure,
+  type InboxKindFilter,
   type InboxNoticeSeenAttempt,
   type InboxPage,
   type InboxSeenAttempt,
@@ -70,6 +81,7 @@ type InboxLoadedSeenIntent = Readonly<{
 type InboxPageIntent = Readonly<{
   viewer: InboxViewer;
   selection: InboxSelection;
+  kind: InboxKindFilter | undefined;
   cursor: string | undefined;
   readId: number;
 }>;
@@ -383,11 +395,13 @@ export function InboxPageView({
   acknowledgeNotice,
   historyKey: suppliedHistoryKey,
   content,
+  additionalNotices,
 }: {
   loadPage?: InboxPageLoader;
   acknowledgeNotice?: NoticeSeenStoryTransport;
   historyKey?: string;
   content: InboxContentPort;
+  additionalNotices?: ReactNode;
 }) {
   const router = useRouter({ warn: false });
   const routedHistoryKey = useRouterState({
@@ -433,13 +447,17 @@ export function InboxPageView({
         loadPage={loadPage}
         acknowledgeNotice={acknowledgeNotice}
         content={content}
+        additionalNotices={additionalNotices}
       />
     );
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
-      <h1 className="font-display text-3xl font-semibold tracking-tight">{m.inbox_heading()}</h1>
-      <InboxEntryState state={state} sessionRead={sessionRead} SignInPrompt={content.SignInPrompt} />
-    </div>
+    <>
+      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+        <h1 className="font-display text-3xl font-semibold tracking-tight">{m.inbox_heading()}</h1>
+        <InboxEntryState state={state} sessionRead={sessionRead} SignInPrompt={content.SignInPrompt} />
+      </div>
+      {additionalNotices}
+    </>
   );
 }
 
@@ -452,6 +470,7 @@ export function ViewerInboxPage({
   loadPage,
   acknowledgeNotice,
   content,
+  additionalNotices,
 }: {
   viewer: InboxViewer;
   csrfToken: string | null;
@@ -460,6 +479,7 @@ export function ViewerInboxPage({
   loadPage?: InboxPageLoader | undefined;
   acknowledgeNotice?: NoticeSeenStoryTransport | undefined;
   content: InboxContentPort;
+  additionalNotices?: ReactNode;
 }) {
   const ambient = useInboxAmbient();
   const router = useRouter({ warn: false });
@@ -486,7 +506,7 @@ export function ViewerInboxPage({
   );
   const [pagination, setPagination] = useState(() =>
     admittedReturn
-      ? inboxPaginationFor(admittedReturn.selection, episode, 0, admittedReturn.cursor)
+      ? inboxPaginationFor(admittedReturn.selection, episode, 0, admittedReturn.cursor, admittedReturn.kind)
       : inboxPaginationFor('all', episode),
   );
   const boundaryId = useId();
@@ -504,16 +524,17 @@ export function ViewerInboxPage({
   const [returnNoticeId, setReturnNoticeId] = useState<string | null>(null);
   const resolvedReturnId = useRef<string | null>(null);
   const returnDataUpdateCount = useRef<number | null>(null);
-  const { cursor, selection, readId } = pagination;
+  const { cursor, selection, kind, readId } = pagination;
   const pageIntentRef = useRef<InboxPageIntent | null>(null);
   if (
     !pageIntentRef.current ||
     pageIntentRef.current.viewer !== viewer ||
     pageIntentRef.current.selection !== selection ||
+    pageIntentRef.current.kind !== kind ||
     pageIntentRef.current.cursor !== cursor ||
     pageIntentRef.current.readId !== readId
   )
-    pageIntentRef.current = Object.freeze({ viewer, selection, cursor, readId });
+    pageIntentRef.current = Object.freeze({ viewer, selection, kind, cursor, readId });
   const pageIntent = pageIntentRef.current!;
   const pageRetryAtRef = useRef<{ intent: InboxPageIntent; deadline: number }>({ intent: pageIntent, deadline: 0 });
   const markedThrough = useRef<string | null>(null);
@@ -549,6 +570,7 @@ export function ViewerInboxPage({
     episodeOwnerCurrent,
     pageInstance,
     readId,
+    kind,
   );
   const pageQuery = useQuery(pageQueryOptions);
   const received = receiveInboxPage(pagination, pageQuery.data, pageQuery.isError);
@@ -557,7 +579,12 @@ export function ViewerInboxPage({
   const readable = readableInboxPage(received);
   const visibleItems = readable?.items ?? [];
   const page =
-    !observationRecoveryView?.page && !pageQuery.isError && pageQuery.data?.signedIn && pageQuery.data.state === 'ready'
+    !observationRecoveryView?.page &&
+    !pageQuery.isError &&
+    pageQuery.data?.signedIn &&
+    pageQuery.data.state === 'ready' &&
+    pageQuery.data.selection === selection &&
+    pageQuery.data.kind === kind
       ? pageQuery.data
       : null;
   const admittedMarkSeen = page?.actions?.markSeen ?? null;
@@ -646,14 +673,7 @@ export function ViewerInboxPage({
     (intent: InboxPageIntent) => {
       if (intent.viewer !== viewer || !episodeOwnerCurrent()) return true;
       return (
-        queryClient.getQueryState([
-          ...inboxViewerQueryKey(viewer),
-          episode,
-          intent.selection,
-          intent.cursor ?? null,
-          pageInstance,
-          intent.readId,
-        ])?.fetchStatus === 'fetching'
+        queryClient.getQueryState(inboxPageQueryKey(viewer, episode, intent, pageInstance))?.fetchStatus === 'fetching'
       );
     },
     [episode, episodeOwnerCurrent, pageInstance, queryClient, viewer],
@@ -668,14 +688,9 @@ export function ViewerInboxPage({
       if (!active.current || !episodeOwnerCurrent()) return;
       setPagination((current) => {
         if (!active.current || !episodeOwnerCurrent()) return current;
-        const refreshed = queryClient.getQueryState<InboxPage>([
-          ...inboxViewerQueryKey(viewer),
-          episode,
-          current.selection,
-          current.cursor ?? null,
-          pageInstance,
-          current.readId,
-        ]);
+        const refreshed = queryClient.getQueryState<InboxPage>(
+          inboxPageQueryKey(viewer, episode, current, pageInstance),
+        );
         return confirm(
           receiveInboxPage(current, refreshed?.data, refreshed?.status === 'error' || (observation?.page ?? false)),
         );
@@ -704,8 +719,10 @@ export function ViewerInboxPage({
     const currentPage = received.current;
     const matchesAddress =
       data.selection === receipt.selection &&
+      data.kind === receipt.kind &&
       data.viewer.accountId === viewer.subject &&
       received.selection === receipt.selection &&
+      received.kind === receipt.kind &&
       received.cursor === receipt.cursor &&
       currentPage?.viewer.accountId === viewer.subject;
     const item = matchesAddress ? currentPage?.items.find((candidate) => candidate.id === receipt.noticeId) : undefined;
@@ -902,6 +919,7 @@ export function ViewerInboxPage({
       read.data?.signedIn &&
       read.data.state === 'ready' &&
       read.data.selection === selection &&
+      read.data.kind === kind &&
       read.data.viewer.accountId === viewer.subject &&
       read.data.items.some((candidate) => candidate.id === noticeId)
     ) {
@@ -911,6 +929,7 @@ export function ViewerInboxPage({
       armInboxReturn(router, {
         historyKey,
         selection,
+        ...(kind === undefined ? {} : { kind }),
         cursor,
         noticeId,
         owner: {
@@ -927,6 +946,7 @@ export function ViewerInboxPage({
               !current.data?.signedIn ||
               current.data.state !== 'ready' ||
               current.data.selection !== selection ||
+              current.data.kind !== kind ||
               current.data.viewer.accountId !== viewer.subject ||
               !current.data.items.some((candidate) => candidate.id === noticeId)
             )
@@ -945,7 +965,7 @@ export function ViewerInboxPage({
     void router.navigate({ href: item.href });
   };
 
-  const chooseSelection = (next: InboxSelection) => {
+  const chooseFilters = (nextSelection: InboxSelection, nextKind: InboxKindFilter | undefined) => {
     if (
       !active.current ||
       pageIntentRef.current !== pageIntent ||
@@ -956,7 +976,7 @@ export function ViewerInboxPage({
       pageWaitActive(pageIntent)
     )
       return;
-    const first = selectInboxPage(received, next);
+    const first = selectInboxPage(received, nextSelection, nextKind);
     if (first === received) return;
     retireInboxReturn(router);
     setReturnNoticeState(null);
@@ -1182,7 +1202,7 @@ export function ViewerInboxPage({
   const emptyPageTitle =
     selection === 'unread'
       ? m.inbox_triage_no_unread_loaded()
-      : readable?.next
+      : kind !== undefined || readable?.next
         ? m.inbox_triage_no_loaded()
         : m.inbox_empty();
   const failure = showPageFailure ? (
@@ -1343,7 +1363,7 @@ export function ViewerInboxPage({
     </>
   );
 
-  return (
+  const inbox = (
     <div className="mx-auto w-full max-w-5xl pb-8">
       <header className="min-w-0 border-b border-border pb-5">
         <h1 id={boundaryId} ref={boundary} tabIndex={-1} className="font-display text-3xl font-semibold tracking-tight">
@@ -1398,30 +1418,42 @@ export function ViewerInboxPage({
             <section aria-label={m.inbox_triage_scope()} className="mt-4 min-w-0">
               <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-2">
-                  <div
-                    role="group"
-                    aria-label={m.inbox_triage_filter_group()}
-                    className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1"
-                  >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      role="group"
+                      aria-label={m.inbox_triage_filter_group()}
+                      className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1"
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-pressed={selection === 'all'}
+                        aria-disabled={pageQuery.isFetching}
+                        className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
+                        onClick={() => chooseFilters('all', kind)}
+                      >
+                        {m.inbox_triage_filter_all()}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-pressed={selection === 'unread'}
+                        aria-disabled={pageQuery.isFetching}
+                        className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
+                        onClick={() => chooseFilters('unread', kind)}
+                      >
+                        {m.inbox_triage_filter_unread()}
+                      </Button>
+                    </div>
                     <Button
                       type="button"
                       variant="outline"
-                      aria-pressed={selection === 'all'}
+                      aria-pressed={kind === 'mention'}
                       aria-disabled={pageQuery.isFetching}
-                      className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
-                      onClick={() => chooseSelection('all')}
+                      className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal aria-pressed:border-primary aria-pressed:font-semibold"
+                      onClick={() => chooseFilters(selection, kind === 'mention' ? undefined : 'mention')}
                     >
-                      {m.inbox_triage_filter_all()}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-pressed={selection === 'unread'}
-                      aria-disabled={pageQuery.isFetching}
-                      className="h-auto min-h-10 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
-                      onClick={() => chooseSelection('unread')}
-                    >
-                      {m.inbox_triage_filter_unread()}
+                      {m.inbox_kind_mention()}
                     </Button>
                   </div>
                   <p className="max-w-prose text-sm text-muted-foreground">{m.inbox_triage_scope()}</p>
@@ -1594,5 +1626,11 @@ export function ViewerInboxPage({
         </>
       )}
     </div>
+  );
+  return (
+    <>
+      {inbox}
+      {kind === undefined ? additionalNotices : null}
+    </>
   );
 }

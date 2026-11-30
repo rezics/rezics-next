@@ -330,6 +330,7 @@ function reasonLabel(reason: string): string {
 
 function outcomeLabel(entry: ReporterHistoryEntry): string {
   if (entry.outcome === null) return m.reporter_status_pending();
+  if (entry.outcome === 'withdrawn') return m.reporter_status_withdrawn();
   return entry.outcome === 'actioned' ? m.moderation_actioned() : m.moderation_dismissed();
 }
 
@@ -449,7 +450,7 @@ function HistoryEntry({
             </dd>
           </div>
           <div className="flex flex-wrap gap-x-2">
-            <dt>{m.reporter_status_reviewed()}</dt>
+            <dt>{entry.outcome === 'withdrawn' ? m.reporter_status_withdrawn() : m.reporter_status_reviewed()}</dt>
             <dd>
               {entry.resolvedAt ? (
                 <time dateTime={entry.resolvedAt}>{timeLabel(entry.resolvedAt)}</time>

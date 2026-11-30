@@ -20,6 +20,7 @@ import { readStoredLabelAssignment, type PrivateLabelAssignment } from './label-
 import reservations from './label-assignment-reservations.sql';
 import parents from './label-consolidation-parents.sql';
 import { readPersonalLabel } from './label-store.ts';
+import { readOwnerFactVersion } from './owner-fact-version.ts';
 import { resolveSubject } from './subject-anchor.ts';
 
 /** Independent of catalogue size, assignment history and deleted-parent cardinality. */
@@ -54,6 +55,18 @@ export type LabelConsolidationReview = {
 type Client = Pick<PoolClient, 'query'>;
 const invalid = () => new ProblemError('invalid_request');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export function labelConsolidationSelectionDigest(
+  accountId: string,
+  sourceLabelId: string,
+  targetLabelId: string,
+  items: readonly LabelConsolidationSelection[],
+  factVersion: bigint | null,
+): string {
+  return createHash('sha256')
+    .update(JSON.stringify([accountId, sourceLabelId, targetLabelId, items, factVersion?.toString() ?? null]))
+    .digest('hex');
+}
+
 function object(value: unknown, fields: string[]): Record<string, unknown> {
   if (
     !value ||
@@ -215,6 +228,9 @@ export function createLabelConsolidationReview(deps: {
     try {
       const page = await snapshot(actor, deadline, async (client, route, home) => {
         const current = await labels(client, route);
+        const factVersion = await readOwnerFactVersion(client, account.accountId);
+        const position = home.position.toString();
+        const cursorVersion = `${position}:${factVersion ?? 'missing'}`;
         let offset = 0;
         if (input.cursor !== undefined) {
           const cursor = await decodeListCursor(deps.tokens, binding, input.cursor, clock());
@@ -228,7 +244,7 @@ export function createLabelConsolidationReview(deps: {
             typeof cursor.after[1] !== 'string'
           )
             throw new ProblemError('invalid_cursor');
-          if (cursor.epoch !== home.epoch || cursor.after[1] !== home.position.toString())
+          if (cursor.epoch !== home.epoch || cursor.after[1] !== cursorVersion)
             throw new ProblemError('stale_cursor');
           offset = cursor.after[0];
         }
@@ -239,7 +255,9 @@ export function createLabelConsolidationReview(deps: {
           ...current,
           offset,
           epoch: home.epoch,
-          position: home.position.toString(),
+          position,
+          cursorVersion,
+          factVersion,
           time: at,
         };
       });
@@ -253,7 +271,11 @@ export function createLabelConsolidationReview(deps: {
       }
       const result = await snapshot(actor, deadline, async (client, route, home) => {
         const current = await labels(client, route);
-        if (home.epoch !== page.epoch || home.position.toString() !== page.position)
+        if (
+          home.epoch !== page.epoch ||
+          home.position.toString() !== page.position ||
+          (await readOwnerFactVersion(client, account.accountId)) !== page.factVersion
+        )
           throw new ProblemError('stale_cursor');
         const items: LabelConsolidationReviewItem[] = [];
         for (const item of selected) {
@@ -298,14 +320,20 @@ export function createLabelConsolidationReview(deps: {
         const offset = page.offset + selected.length;
         return {
           ...current,
-          selection,
+          selection: labelConsolidationSelectionDigest(
+            account.accountId,
+            sourceId,
+            input.targetLabelId,
+            input.items,
+            page.factVersion,
+          ),
           items,
           next:
             offset < input.items.length
               ? await encodeListCursor(
                   deps.tokens,
                   binding,
-                  { epoch: page.epoch, after: [offset, page.position] },
+                  { epoch: page.epoch, after: [offset, page.cursorVersion] },
                   clock(),
                 )
               : null,
@@ -327,7 +355,11 @@ export function createLabelConsolidationReview(deps: {
           current.targetLabel.revision !== result.targetLabel.revision
         )
           throw new LibraryConflictError();
-        if (home.epoch !== page.epoch || home.position.toString() !== page.position)
+        if (
+          home.epoch !== page.epoch ||
+          home.position.toString() !== page.position ||
+          (await readOwnerFactVersion(client, account.accountId)) !== page.factVersion
+        )
           throw new ProblemError('stale_cursor');
       });
       if (Buffer.byteLength(JSON.stringify(result)) > LABEL_CONSOLIDATION_REVIEW_LIMITS.responseBytes)

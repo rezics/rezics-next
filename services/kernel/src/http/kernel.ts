@@ -787,8 +787,15 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       clock,
     };
   };
-  const viewerPersonalActions: ViewerPersonalActionsReader = (actor, rows, questionId, deadline) =>
-    readViewerPersonalActionsPage({ pool: dependencies.pool, viewerActionRuntime }, actor, rows, questionId, deadline);
+  const viewerPersonalActions: ViewerPersonalActionsReader = (actor, rows, questionId, deadline, bookCompletion) =>
+    readViewerPersonalActionsPage(
+      { pool: dependencies.pool, viewerActionRuntime },
+      actor,
+      rows,
+      questionId,
+      deadline,
+      bookCompletion,
+    );
   const feed = feedRoutes(continued as unknown as ReturnType<typeof definitionRoutes>, {
     tokens,
     pool: dependencies.pool,

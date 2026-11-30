@@ -54,6 +54,8 @@ evidence as zero. Create starts only on explicit intent. Ambiguous retries keep 
 request key and operands. Progress reports collected records and returned pages without inventing a total. Empty
 intermediate pages continue. Local assembly stores each page as its own chunk and writes `{manifest,records}` once
 after the final manifest. Partial, stale, expired, cancelled or limit outcomes expose no downloadable file.
+The completed visit can preview one exact private artifact row by section and row number. The preview indexes byte
+ranges in the same artifact used for download and releases its index and rows when the current visit retires.
 Cancellation during traversal, viewer or session replacement, unmount and terminal failure clear private bytes.
 Return uses locale-aware `/library` with no shelf or filter operands.
 

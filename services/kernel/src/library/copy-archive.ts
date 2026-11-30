@@ -23,9 +23,15 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { withConnection } from '../database/pool.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
-import { createSessionCommands, ProgressConflictError, ProgressInvalidError } from './sessions.ts';
+import {
+  createSessionCommands,
+  ProgressConflictError,
+  ProgressInvalidError,
+  type ExpectedProgressIdentity,
+} from './sessions.ts';
 import { createEpisodeProgressCommands, MAX_EPISODE_IDS, type EpisodeProgressView } from './episode-progress.ts';
 import {
+  readLibraryProfileAnchor,
   readLibraryProfileSourceObservation,
   sameLibraryProfileAnchor,
   type LibraryProfileAnchor,
@@ -43,6 +49,7 @@ import {
 import type { ProgressSession } from './progress-model.ts';
 import type { ArchivedProgressMeasure, ArchivedProgressSession, ArchivedProgressUnit } from './copy-archive-format.ts';
 import {
+  archivedProgressTimes,
   COPY_ARCHIVE_LIMITS,
   parseCopyArchive,
   type ArchivedHolding,
@@ -87,6 +94,8 @@ type ProgressReviewRequest = CopyArchiveProgressReviewRequest;
 type ProgressRecoveryPlan = {
   subjectId: string;
   versionSubjectId: string | null;
+  version?: ExpectedProgressIdentity | null;
+  sourceTimes?: NonNullable<ReturnType<typeof archivedProgressTimes>>;
   mode: ProgressMode;
   unit: string;
   total: string | null;
@@ -156,6 +165,7 @@ export type CopyArchiveProgressReview = {
     sourceTimes: { startedAt: string; completedAt: string | null; lastChangedAt: string };
   };
   current: {
+    versionSubjectId?: string | null;
     profile: {
       kind: 'supported' | 'unsupported';
       subjectId: string;
@@ -277,10 +287,7 @@ function parseReviewRequest(value: unknown): ProgressReviewRequest {
   };
 }
 
-function profileBinding(
-  anchor: LibraryProfileAnchor,
-  source: NonNullable<LibraryProfileSource>,
-): NonNullable<ProgressReviewEvidence['binding']> {
+function identityBinding(anchor: LibraryProfileAnchor) {
   return {
     subjectId: anchor.subjectId,
     requestedSubjectId: anchor.requestedSubjectId,
@@ -291,8 +298,14 @@ function profileBinding(
       epoch: anchor.component.epoch,
       position: anchor.component.position.toString(),
     },
-    pin: source.kind === 'supported' ? source.pin : null,
   };
+}
+
+function profileBinding(
+  anchor: LibraryProfileAnchor,
+  source: NonNullable<LibraryProfileSource>,
+): NonNullable<ProgressReviewEvidence['binding']> {
+  return { ...identityBinding(anchor), pin: source.kind === 'supported' ? source.pin : null };
 }
 
 function nativeBinding(binding: NonNullable<ProgressReviewEvidence['binding']>) {
@@ -338,17 +351,20 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
       releaseOperationalTime(at);
     }
   };
-  const profileObservation = async (actor: Actor, subjectId: string) => {
+  const observeArchiveSubject = async <T>(
+    actor: Actor,
+    subjectId: string,
+    observe: (input: Parameters<typeof readLibraryProfileAnchor>[0], subjectId: string) => Promise<T>,
+  ) => {
     const at = await withConnection(deps.pool, (client) => mintReadTime(client, clock));
     try {
-      return await readLibraryProfileSourceObservation(
-        { pool: deps.pool, access: deps.access, actor, at, deadline: deadlineFor(5000) },
-        subjectId,
-      );
+      return await observe({ pool: deps.pool, access: deps.access, actor, at, deadline: deadlineFor(5000) }, subjectId);
     } finally {
       releaseOperationalTime(at);
     }
   };
+  const profileObservation = (actor: Actor, subjectId: string) =>
+    observeArchiveSubject(actor, subjectId, readLibraryProfileSourceObservation);
   function owner(actor: Actor) {
     if (actor.kind !== 'account') throw new ProblemError('authentication_required');
     if (routeOf(actor.accountId) === null || !actor.scopes.includes('copy:list')) throw new ProblemError('forbidden');
@@ -690,7 +706,7 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
           : [];
         if (new Set(units.map((row) => row.source_unit_id)).size !== request.unitIds.length)
           throw new ProblemError('invalid_request');
-        return { replay: null, route, session, units, expiresAt: h.expires_at };
+        return { replay: null, route, session, units, expiresAt: h.expires_at, now };
       },
       'progress_session:read',
     );
@@ -698,6 +714,16 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
     signal?.throwIfAborted();
     const observation = await profileObservation(actor, request.subjectId);
     if (!observation || observation.source.subjectId !== request.subjectId) throw missing();
+    const archived = evidence.session.evidence;
+    const sourceTimes = archivedProgressTimes(archived, evidence.now);
+    const edition = archived.version_subject_id;
+    const versionAnchor =
+      edition === null
+        ? null
+        : edition === request.subjectId
+          ? observation.anchor
+          : await observeArchiveSubject(actor, edition, readLibraryProfileAnchor);
+    const versionSubjectId = versionAnchor ? edition : null;
     let unitReview: { unitId: string; admission: 'member' | 'detached' | 'unavailable' }[] = [];
     const canonicalUnitIds = request.unitIds.filter(
       (unitId) =>
@@ -737,7 +763,6 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
     )
       throw new ProblemError('conflict');
     const binding = profileBinding(observation.anchor, observation.source),
-      archived = evidence.session.evidence,
       unsupported: string[] = [],
       measureReviews: CopyArchiveProgressReview['measures'] = [];
     let plan: ProgressRecoveryPlan | null = null;
@@ -749,10 +774,17 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
     const stateAdmitted =
       archived.state === 'active' || archived.state === 'completed' || archived.state === 'abandoned';
     if (!stateAdmitted) unsupported.push('historical-state-not-expressible');
-    if (archived.version_subject_id !== null) unsupported.push('version-subject-mapping-not-supported');
+    if (edition !== null && versionAnchor === null) unsupported.push('version-subject-mapping-not-supported');
+    if (sourceTimes === null) unsupported.push('historical-timeline-not-admitted');
     if (!Object.hasOwn(archived, 'additional_measures')) unsupported.push('additional-measures-not-in-source-record');
 
-    if (stateAdmitted && archived.mode === request.mode && observation.source.kind === 'supported') {
+    if (stateAdmitted && sourceTimes && archived.mode === request.mode && observation.source.kind === 'supported') {
+      const occurrence = {
+        subjectId: request.subjectId,
+        versionSubjectId,
+        version: versionAnchor ? identityBinding(versionAnchor) : null,
+        sourceTimes,
+      };
       const profile = observation.source.profile,
         descriptor = progressUnit(profile, request.mode, request.unit),
         currentUnit = nativeProgressUnit(profile, { mode: request.mode, unit: request.unit });
@@ -911,30 +943,16 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
           descriptor,
         );
         applicable &&= create.ok;
-        if (applicable && archived.state !== 'active') {
+        if (applicable) {
           plan = {
-            subjectId: request.subjectId,
-            versionSubjectId: null,
+            ...occurrence,
             mode: 'scalar_amount',
             unit: request.unit,
             total,
             additionalMeasures,
             records,
             unitIds: [],
-            transition: archived.state === 'completed' ? 'complete' : 'abandon',
-            unsupported,
-          };
-        } else if (applicable) {
-          plan = {
-            subjectId: request.subjectId,
-            versionSubjectId: null,
-            mode: 'scalar_amount',
-            unit: request.unit,
-            total,
-            additionalMeasures,
-            records,
-            unitIds: [],
-            transition: null,
+            transition: archived.state === 'completed' ? 'complete' : archived.state === 'abandoned' ? 'abandon' : null,
             unsupported,
           };
         }
@@ -957,8 +975,7 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
         } else if (archived.position !== null || archived.locator !== null) unsupported.push('incomplete-cursor-value');
         if (parsedCreate.ok)
           plan = {
-            subjectId: request.subjectId,
-            versionSubjectId: null,
+            ...occurrence,
             mode: 'cursor_position',
             unit: request.unit,
             total: null,
@@ -983,8 +1000,7 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
         if (archived.completed_unit_count > 0) unsupported.push('local-unit-facts-not-recovered');
         if (parsedCreate.ok && (episodeCount === 0 || admittedIds.length > 0))
           plan = {
-            subjectId: request.subjectId,
-            versionSubjectId: null,
+            ...occurrence,
             mode: 'completed_units',
             unit: request.unit,
             total: null,
@@ -1033,10 +1049,15 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
             lastChangedAt: archived.last_changed_at,
           },
         },
-        current: { profile: profileSummary, mode: request.mode, unit: request.unit },
+        current: {
+          profile: profileSummary,
+          mode: request.mode,
+          unit: request.unit,
+          versionSubjectId: versionAnchor?.subjectId ?? null,
+        },
         measures: measureReviews,
         completedUnits: unitReview,
-        unsupportedHistoricalDates: ['started_at', 'completed_at', 'last_changed_at'],
+        unsupportedHistoricalDates: plan ? [] : ['started_at', 'completed_at', 'last_changed_at'],
         unsupported,
         applicable: plan !== null,
         recovery: plan === null ? 'unsupported' : unsupported.length ? 'partial' : 'complete',
@@ -1123,7 +1144,7 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
         kind: 'create',
         input: {
           subjectId: plan.subjectId,
-          versionSubjectId: null,
+          versionSubjectId: plan.versionSubjectId,
           mode: plan.mode,
           unit: plan.unit,
           ...(plan.mode === 'scalar_amount' ? { total: plan.total } : {}),
@@ -1543,13 +1564,17 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
       signal?.throwIfAborted();
       const { command } = activeReservation,
         expected = nativeBinding(activeReservation.evidence.binding!);
+      // The immutable review owns the historical operands for every checkpointed step.
+      const sourceTimes = activeReservation.plan.sourceTimes;
+      const archiveUpdate = sourceTimes && { lastChangedAt: sourceTimes.lastChangedAt };
       let sessionId = activeReservation.sessionId,
         sessionRevision: number | null = null,
         nativeReceipt: { partition: number; epoch: number; position: bigint } | null = null;
       try {
         switch (command.kind) {
           case 'create': {
-            const created = await sessions.startSession(actor, command.input, command.key, expected);
+            const archive = sourceTimes && { sourceTimes, version: activeReservation.plan.version ?? null };
+            const created = await sessions.startSession(actor, command.input, command.key, expected, archive);
             nativeReceipt = created;
             sessionId = created.value.id;
             sessionRevision = created.value.revision;
@@ -1560,7 +1585,14 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
             if (typeof commandSessionId !== 'string') throw new Error('Invalid archive progress Session command');
             const input = { ...command.input };
             delete input.sessionId;
-            const recorded = await sessions.recordProgress(actor, commandSessionId, input, command.key, expected);
+            const recorded = await sessions.recordProgress(
+              actor,
+              commandSessionId,
+              input,
+              command.key,
+              expected,
+              archiveUpdate,
+            );
             nativeReceipt = recorded;
             sessionId = commandSessionId;
             sessionRevision = recorded.value.revision;
@@ -1572,7 +1604,14 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
             const input = { ...command.input };
             delete input.sessionId;
             delete input.clear;
-            const recorded = await episodes.recordEpisodes(actor, commandSessionId, input, command.key, expected);
+            const recorded = await episodes.recordEpisodes(
+              actor,
+              commandSessionId,
+              input,
+              command.key,
+              expected,
+              archiveUpdate,
+            );
             nativeReceipt = recorded;
             sessionId = commandSessionId;
             sessionRevision = recorded.value.revision;
@@ -1585,10 +1624,15 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
             if (typeof commandSessionId !== 'string' || typeof revision !== 'number')
               throw new Error('Invalid archive transition command');
             const input = { revision };
+            if (command.kind === 'complete' && sourceTimes?.completedAt === null)
+              throw new Error('Archive completion has no reviewed source time');
+            const archiveCompletion = sourceTimes?.completedAt
+              ? { lastChangedAt: sourceTimes.lastChangedAt, completedAt: sourceTimes.completedAt }
+              : undefined;
             const transitioned =
               command.kind === 'complete'
-                ? await sessions.completeSession(actor, commandSessionId, input, command.key, expected)
-                : await sessions.abandonSession(actor, commandSessionId, input, command.key, expected);
+                ? await sessions.completeSession(actor, commandSessionId, input, command.key, expected, archiveCompletion)
+                : await sessions.abandonSession(actor, commandSessionId, input, command.key, expected, archiveUpdate);
             nativeReceipt = transitioned;
             sessionId = commandSessionId;
             sessionRevision = transitioned.value.revision;

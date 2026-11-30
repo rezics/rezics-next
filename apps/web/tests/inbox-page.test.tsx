@@ -1,4 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
+import { getByRole, getByText } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act, createElement, Fragment, type MouseEvent } from 'react';
 import * as start from '../.storybook/react-start';
@@ -210,6 +211,7 @@ async function mount(
 async function mountRouted(
   loadPage: (query: InboxPageQuery) => Promise<InboxPage>,
   acknowledgeNotice?: (attempt: InboxNoticeSeenAttempt, csrfToken: string) => Promise<void>,
+  additionalNotices?: string,
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, {
@@ -235,6 +237,7 @@ async function mountRouted(
         loadPage,
         content: inboxContent,
         historyKey,
+        ...(additionalNotices ? { additionalNotices } : {}),
         ...(acknowledgeNotice ? { acknowledgeNotice } : {}),
       });
     },
@@ -549,17 +552,18 @@ test('a failed unread summary stays unavailable on a usable page, and Retry-Afte
     await tick();
     expect(countReads).toBe(2);
     expect(pageReads).toBe(1);
-    expect(view.host.textContent).toContain(m.inbox_unread_count({ count: '4' }));
-    expect(
-      [...view.host.querySelectorAll('[aria-label]')].some(
-        (node) => node.getAttribute('aria-label') === m.inbox_unread_count({ count: '4' }),
-      ),
-    ).toBe(true);
+    const countText = m.inbox_unread_count({ count: '4' });
+    const summary = getByRole(view.host, 'status', { name: m.inbox_unread_summary() });
+    expect(summary.textContent).toContain(countText);
+    const badgeText = getByText(view.host, countText, { selector: '.sr-only' });
+    expect(badgeText.closest('[aria-hidden="true"]')).toBeNull();
     expect(seenCommands).toHaveLength(0);
-    view.client.setQueryData(sessionQuery.queryKey, {
-      state: 'signed-in',
-      subject: 'bob',
-      csrfToken: 'original-token',
+    await act(async () => {
+      view.client.setQueryData(sessionQuery.queryKey, {
+        state: 'signed-in',
+        subject: 'bob',
+        csrfToken: 'original-token',
+      });
     });
     await expect(fetchInboxUnreadCount(viewer, inboxAmbient.now)).rejects.toThrow('Inbox viewer changed');
   } finally {
@@ -682,6 +686,60 @@ test('Previous and browser return re-admit the exact unread address and restore 
     expect(seenCommands).toEqual([]);
   } finally {
     stopReturnEvents();
+    await view.unmount();
+  }
+});
+
+test('Mention follows a sparse page and returns to the exact filtered cursor', async () => {
+  const queries: InboxPageQuery[] = [];
+  let nextReads = 0;
+  const view = await mountRouted(
+    async (query) => {
+      queries.push(query);
+      if (query.kind === undefined) return readyInboxPage([notice('unfiltered')], null, 'alice', query.selection);
+      if (!query.cursor) return readyInboxPage([], 'mention-older', 'alice', query.selection, query.kind);
+      const text = ++nextReads === 1 ? 'Selected mention' : 'Current mention';
+      const item = { ...notice('older-mention', true, { text }), kind: 'mention' };
+      return readyInboxPage([item], null, 'alice', query.selection, query.kind);
+    },
+    undefined,
+    'Achievement notices',
+  );
+  try {
+    await view.settle(() => view.host.textContent?.includes('unfiltered') === true);
+    expect(view.host.textContent).toContain('Achievement notices');
+    await view.click(m.inbox_kind_mention());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    expect(view.host.textContent).not.toContain('Achievement notices');
+    await view.click(m.inbox_next_page());
+    await view.settle(() => view.host.textContent?.includes('Selected mention') === true);
+    expect(view.host.textContent).not.toContain(m.inbox_triage_mark_help());
+    const destination = view.host.querySelector<HTMLAnchorElement>('[data-notice-id="older-mention"] a[href]');
+    expect(destination).not.toBeNull();
+    await act(async () => {
+      destination!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0 }));
+    });
+    await view.settle(() => view.host.textContent?.includes('Thread destination') === true);
+    await act(async () => view.router.history.back());
+    await view.settle(() => view.host.textContent?.includes('Current mention') === true);
+    expect(view.host.textContent).toContain(m.inbox_return_notice_restored());
+    expect(document.activeElement).toBe(
+      view.host.querySelector('[data-notice-id="older-mention"] [data-inbox-notice-action]'),
+    );
+    await view.click(m.inbox_triage_filter_unread());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    await view.click(m.inbox_kind_mention());
+    await view.settle(() => view.host.textContent?.includes('unfiltered') === true);
+    expect(view.host.textContent).toContain('Achievement notices');
+    expect(queries).toEqual([
+      { selection: 'all' },
+      { selection: 'all', kind: 'mention' },
+      { selection: 'all', kind: 'mention', cursor: 'mention-older' },
+      { selection: 'all', kind: 'mention', cursor: 'mention-older' },
+      { selection: 'unread', kind: 'mention' },
+      { selection: 'unread' },
+    ]);
+  } finally {
     await view.unmount();
   }
 });

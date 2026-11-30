@@ -13,6 +13,7 @@ import { CollectionMemberDetails } from '../collection-member-row';
 import type { CollectionMember } from '../reads';
 import { ConfiguredAspect } from './choice-summary';
 import { loadedTypeContexts } from './model';
+import { GuideBranches } from './guide-branches';
 
 /** A local view of supplied public member facts, isolated from reader and preview media reveal state. */
 export function LoadedOccurrencePreview({
@@ -64,6 +65,7 @@ export function LoadedOccurrencePreview({
           {m.collection_choice_unavailable_count({ count: context.unavailable })}
         </p>
       ) : null}
+      <GuideBranches members={members} scope={scope} />
       {members.length ? (
         <ReadingDisclosureScope value={scope}>
           <ol className="min-w-0 space-y-4" data-preview-occurrences>

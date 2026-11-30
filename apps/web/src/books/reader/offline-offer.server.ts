@@ -11,6 +11,10 @@ const offerSchema = v.strictObject({
   href: v.pipe(v.string(), v.minLength(1), v.maxLength(1024)),
   authorId: hostedId,
 });
+const offerConfigSchema = v.union([offerSchema, v.strictTuple([offerSchema, offerSchema])]);
+type Offer = v.InferOutput<typeof offerSchema>;
+export type NativeOfflineBookOfferConfig = Offer | readonly [Offer, Offer];
+
 const headers = {
   'cache-control': 'private, no-store',
   'referrer-policy': 'no-referrer',
@@ -21,19 +25,13 @@ const offerReadTimeout = 10_000;
 type OfferReader = Pick<HostedCatalogueApi, 'body' | 'catalogue'>;
 type OfferReaderFactory = (locale: OfflineHostedBookManifest['locale'], signal: AbortSignal) => OfferReader | undefined;
 
-/** Only the configured canonical exact chapter can enter the offer's native read path. */
-function configuredOffer(config: string | undefined, href: string) {
-  if (!config || config.length > 4096 || href.length > 1024) return;
-  let input: unknown;
+function exactOffer({ href, authorId }: Offer) {
   let parsedHref: URL;
   try {
-    input = JSON.parse(config);
     parsedHref = new URL(href, 'https://offer.invalid');
   } catch {
     return;
   }
-  const configResult = v.safeParse(offerSchema, input);
-  if (!configResult.success || configResult.output.href !== href) return;
   const [, locale, , catalogueId] = parsedHref.pathname.split('/');
   const address = v.safeParse(hostedBookVisitSchema, {
     catalogueId,
@@ -54,6 +52,7 @@ function configuredOffer(config: string | undefined, href: string) {
   });
   if (href !== canonical) return;
   return {
+    href,
     catalogueId: address.output.catalogueId,
     locale: address.output.locale,
     release,
@@ -62,8 +61,28 @@ function configuredOffer(config: string | undefined, href: string) {
     bodyRevision,
     bodySha256,
     bodyLanguage,
-    authorId: configResult.output.authorId,
+    authorId,
   };
+}
+
+/** Each configured chapter must have its own exact canonical address and author opt-in. */
+function configuredOffer(config: string | undefined, href: string) {
+  if (!config || config.length > 4096 || href.length > 1024) return;
+  let input: unknown;
+  try {
+    input = JSON.parse(config);
+  } catch {
+    return;
+  }
+  const parsed = v.safeParse(offerConfigSchema, input);
+  if (!parsed.success) return;
+  const offers = parsed.output;
+  if (!Array.isArray(offers)) return offers.href === href ? exactOffer(offers) : undefined;
+
+  const first = exactOffer(offers[0]);
+  const second = exactOffer(offers[1]);
+  if (!first || !second || first.href === second.href) return;
+  return [first, second].find((offer) => offer.href === href);
 }
 
 export async function offlineBookOfferResponse(

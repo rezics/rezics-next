@@ -59,6 +59,12 @@ the recorded paid total. Exclusive tax is named only when that mode was captured
 not presented as a settlement date.
 Missing currency has its own unavailable label in every supported locale; it is not described as a missing amount.
 
+The buying decision pairs the price with separate currency and tax-treatment rows. The receipt lists the recorded
+unit price and tax before the emphasized paid total, with customer-currency presentment on its own row. Each label
+stays with its value at narrow widths. The page owner supplies exact display strings and availability messages.
+Offer amount references and order technical evidence use native disclosures within their respective sections.
+[Checkout Summary layout reference](https://github.com/astralyxdev/astralyx-ui/blob/64a2e43/src/components/ui/checkout-summary.tsx)
+
 Decision: Orders history preserves the prepared-session `502 session_unavailable` failure before any native history
 read. Both current-reader and legacy page APIs retain that failure. A recorded integer and currency with missing
 unit facts render as the exact raw amount with an explicit unknown-unit explanation, rather than an unavailable
@@ -159,6 +165,10 @@ retry those operands unchanged. Recorded history continues to use its captured u
 and explicit unknown meaning, without combining incompatible records.
 Unavailable current price configuration retains an admitted seller's form and draft; it cannot complete correction
 review. Authority withdrawal still retires the private display and command origin.
+
+Offer creation groups currency, amount, and the live localized price preview together. The tax code has its own
+help, and the form ends with the result and create, review, or retry actions. The exact Edition and selling scope
+lead the form. Technical provenance remains available after the actions.
 
 The offer page keeps its received observation until deliberate review. Inspection never changes a command's original
 observation, draft, key or recovery. Selection retires with the current origin or visit; a missing row offers an

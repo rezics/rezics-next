@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { createPurchaseReaderOrigin, purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { Exposure } from '../kernel/exposure';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
@@ -14,6 +15,7 @@ import { BenefitDetails } from './benefit-details';
 import { OrderAccessRecovery } from './order-access-recovery';
 import { OrderHistoryReceiptFrame } from './order-history-workspace';
 import { formatMinorAmount } from './money';
+import { PurchaseAmountRow } from './purchase-summary';
 import {
   createReconciliationRequest,
   requestOrderReconciliation,
@@ -380,31 +382,39 @@ function OrderLifetime({
                 )}
               </div>
             </div>
-            <div className="min-w-0 space-y-4 border-t pt-4">
+            <div className="min-w-0 border-t border-border pt-4">
               {order.settlement === 'paid' && (
-                <h2 id="receipt-heading" className="text-xl font-semibold">
+                <h2 id="receipt-heading" className="mb-2 text-lg font-semibold">
                   {m.order_receipt()}
                 </h2>
               )}
-              <dl className="grid min-w-0 grid-cols-1 gap-y-1 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-2 [&>dd]:mb-3 [&>dd]:break-words sm:[&>dd]:mb-0">
-                <dt className="text-muted-foreground">{m.order_currency()}</dt>
-                <dd>{money?.currency?.toUpperCase() || m.order_currency_unavailable()}</dd>
-                <dt className="text-muted-foreground">
-                  {money?.taxBehavior === 'exclusive' ? m.order_recorded_price_exclusive() : m.order_recorded_price()}
-                </dt>
-                <dd>{price || m.statements_amount_unavailable()}</dd>
+              <dl className="min-w-0 divide-y divide-border text-sm">
+                <PurchaseAmountRow
+                  label={m.order_currency()}
+                  value={money?.currency?.toUpperCase() || m.order_currency_unavailable()}
+                />
+                <PurchaseAmountRow
+                  label={
+                    money?.taxBehavior === 'exclusive' ? m.order_recorded_price_exclusive() : m.order_recorded_price()
+                  }
+                  value={price || m.statements_amount_unavailable()}
+                />
                 {order.settlement === 'paid' && (
                   <>
-                    <dt className="text-muted-foreground">{m.order_paid_total()}</dt>
-                    <dd>{total || m.order_paid_total_unavailable()}</dd>
-                    <dt className="text-muted-foreground">{m.order_presentment_total()}</dt>
-                    <dd>
-                      {customerTotal && presentment
-                        ? `${customerTotal} ${presentment.currency.toUpperCase()}`
-                        : m.order_presentment_unavailable()}
-                    </dd>
-                    <dt className="text-muted-foreground">{m.order_recorded_tax()}</dt>
-                    <dd>{tax || m.order_tax_unavailable()}</dd>
+                    <PurchaseAmountRow label={m.order_recorded_tax()} value={tax || m.order_tax_unavailable()} />
+                    <PurchaseAmountRow
+                      label={m.order_paid_total()}
+                      value={total || m.order_paid_total_unavailable()}
+                      emphasized
+                    />
+                    <PurchaseAmountRow
+                      label={m.order_presentment_total()}
+                      value={
+                        customerTotal && presentment
+                          ? `${customerTotal} ${presentment.currency.toUpperCase()}`
+                          : m.order_presentment_unavailable()
+                      }
+                    />
                   </>
                 )}
               </dl>
@@ -562,11 +572,8 @@ function OrderLifetime({
         ) : null
       }
       evidence={
-        <details className="min-w-0 text-sm">
-          <summary className="cursor-pointer content-center rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {m.order_technical_details()}
-          </summary>
-          <dl className="space-y-3 [overflow-wrap:anywhere]">
+        <NativeDisclosure label={m.order_technical_details()}>
+          <dl className="space-y-3">
             <div>
               <dt className="text-muted-foreground">{m.order_reference()}</dt>
               <dd className="mt-1 select-all font-mono">{order.id}</dd>
@@ -578,7 +585,7 @@ function OrderLifetime({
               </div>
             ) : null}
           </dl>
-        </details>
+        </NativeDisclosure>
       }
     />
   );

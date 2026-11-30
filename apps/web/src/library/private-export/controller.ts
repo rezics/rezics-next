@@ -14,6 +14,7 @@ import {
   type ExportManifest,
   type ExportPage,
   type ExportPort,
+  type ExportSection,
   type ExportStatus,
   type ExportUnknown,
 } from './contract';
@@ -104,6 +105,7 @@ export function createExportJourney(input: {
     cost.retain({
       recordBytes: assembly.retainedRecordBytes(),
       pageBytes: assembly.retainedPageBytes(),
+      indexBytes: assembly.retainedIndexBytes(),
       manifest,
       artifactBytes: artifact ? artifact.bytes.byteLength : 0,
     });
@@ -182,6 +184,11 @@ export function createExportJourney(input: {
     notice = null;
     enterTerminal('expired');
     return true;
+  }
+
+  function previewRecord(section: ExportSection, row: number) {
+    if (!live() || stop || expired()) return null;
+    return assembly.previewRecord(section, row);
   }
 
   function acceptStatus(status: ExportStatus): ExportJourneySnapshot | null {
@@ -495,6 +502,8 @@ export function createExportJourney(input: {
     cancel,
     download,
     replay,
+    previewRecord,
+    expire: expireIfNeeded,
     restart,
     retire,
     live,

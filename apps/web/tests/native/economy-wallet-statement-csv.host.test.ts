@@ -1,0 +1,119 @@
+import { expect } from 'bun:test';
+import { text } from 'node:stream/consumers';
+import { Pool } from 'pg';
+import { expect as browserExpect } from 'playwright/test';
+import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/governance-reach.ts';
+import { createEconomyLedger } from '../../../../services/kernel/src/economy/ledger.ts';
+import { bookFixtureDatabase } from '../../../../services/kernel/test/economy/fixtures/book-reconciliation-native.ts';
+import { startAuthStack } from './auth-stack.ts';
+import { nativeTest } from './lifecycle.ts';
+import { startNativeWebStack } from './stack.ts';
+
+const assetId = 'statement-csv-credit';
+const rawOperationId = '=SUM(1,2)';
+const rawUnits = '9007199254740993';
+const walletPath = `/en/economy/wallet?asset=${assetId}`;
+const expectPage = browserExpect.configure({ timeout: 45_000 });
+
+function value<T>(result: { kind: 'ok'; value: T } | { kind: string }): T {
+  if (result.kind !== 'ok' || !('value' in result)) throw new Error(`Wallet CSV fixture failed: ${result.kind}`);
+  return result.value;
+}
+
+nativeTest(
+  'an admitted tester exports only the current statement page, with a fresh grant check',
+  900_000,
+  async () => {
+    const binding = { bookId: `test:web-wallet-csv-${crypto.randomUUID()}`, node: 'b' };
+    const stack = await startNativeWebStack({ economy: binding });
+    const auth = await startAuthStack(stack);
+    const [alice, bob] = await Promise.all([stack.authPersona('alice'), stack.authPersona('bob')]);
+    const { accountId } = alice;
+
+    async function setAdmission(action: 'grant' | 'revoke') {
+      await stack.authPersona('governor', 'renew');
+      const response = await stack.kernel(
+        action === 'grant' ? '/v1/grants' : '/v1/grants:revoke',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+          body: JSON.stringify({
+            resource: { route: PLATFORM_RESOURCE.route, id: PLATFORM_RESOURCE.id },
+            subject: { kind: 'account', id: accountId },
+            actions: ['gate:economy'],
+            valid: '(,)',
+          }),
+        },
+        'governor',
+      );
+      expect(response.status, await response.text()).toBe(action === 'grant' ? 201 : 200);
+    }
+
+    const pool = new Pool({ connectionString: stack.databaseUrl });
+    try {
+      const ledger = createEconomyLedger(bookFixtureDatabase(pool), binding.bookId);
+      const wallet = { accountId, assetId };
+      const openingUnits = (BigInt(rawUnits) + 100n).toString();
+      value(await ledger.provisionAsset({ id: assetId, scale: 2, transferable: true }));
+      value(await ledger.issue({ ...wallet, operationId: 'opening', amount: openingUnits }));
+      value(
+        await ledger.transfer({ ...wallet, recipientId: bob.accountId, operationId: rawOperationId, amount: rawUnits }),
+      );
+      for (let position = 3; position <= 14; position++) {
+        value(await ledger.issue({ ...wallet, operationId: `statement-row-${position}`, amount: '1' }));
+      }
+      const firstPage = value(await ledger.readStatement({ ...wallet, limit: 12 }));
+      expect(firstPage.next).toBe('3');
+      const { entries } = value(await ledger.readStatement({ ...wallet, before: firstPage.next!, limit: 12 }));
+      expect(entries).toHaveLength(2);
+      expect(entries[0]).toMatchObject({ operationId: rawOperationId, postedDelta: `-${rawUnits}` });
+
+      const session = await auth.signIn('alice', { returnTo: walletPath, sessionOnly: true });
+      const page = session.continueOnPage();
+      page.setDefaultTimeout(45_000);
+      const url = new URL(walletPath, stack.web);
+      await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+      await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+      const denied = page.getByRole('alert').getByText('Economy is unavailable for this account.');
+      const downloadButton = page.getByRole('button', { name: 'Download current page as CSV', exact: true });
+      await expectPage(denied).toBeVisible();
+      await expectPage(downloadButton).toHaveCount(0);
+
+      await setAdmission('grant');
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      const statement = page.getByRole('region', { name: `${assetId} statement`, exact: true });
+      await statement.getByRole('link', { name: 'Next page', exact: true }).click();
+      await page.waitForURL((address) => address.searchParams.get('before') === firstPage.next);
+      await expectPage(statement.getByText(rawOperationId, { exact: true })).toBeVisible();
+      const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
+      expect(download.suggestedFilename()).toBe('wallet-statement.csv');
+      expect(await text(await download.createReadStream())).toBe(
+        [
+          '"recorded_at_utc","asset_id","scale","posted_delta_minor_units","held_delta_minor_units","operation_id"',
+          `"${entries[0]!.recordedAt}","${assetId}","2","-${rawUnits}","0","pct:%3DSUM(1%2C2)"`,
+          `"${entries[1]!.recordedAt}","${assetId}","2","${openingUnits}","0","${entries[1]!.operationId}"`,
+          '',
+        ].join('\r\n'),
+      );
+
+      let extraDownloads = 0;
+      page.on('download', () => extraDownloads++);
+      await statement.getByRole('link', { name: 'First page', exact: true }).click();
+      await expectPage(statement.getByText(firstPage.entries[0]!.operationId, { exact: true })).toBeVisible();
+      value(await ledger.issue({ ...wallet, operationId: 'statement-row-15', amount: '1' }));
+      await downloadButton.click();
+      await expectPage(statement.getByRole('status')).toHaveText(
+        'The statement page changed. Refresh to review it before downloading.',
+      );
+
+      await setAdmission('revoke');
+      await expectPage(downloadButton).toBeVisible();
+      await downloadButton.click();
+      await expectPage(denied).toBeVisible();
+      await expectPage(downloadButton).toHaveCount(0);
+      expect(extraDownloads).toBe(0);
+    } finally {
+      await pool.end();
+    }
+  },
+);

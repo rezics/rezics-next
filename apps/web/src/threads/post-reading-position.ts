@@ -7,6 +7,13 @@ type Bookmark = {
   focus: HTMLElement | null;
 };
 
+type FootnoteOrigin = {
+  summaryId: string;
+  reference: HTMLAnchorElement;
+  referenceId: string;
+  blockId: string | null;
+};
+
 type Pending =
   | { kind: 'jump'; target: 'heading' | 'reference'; position: number; bookmark: Bookmark | null }
   | { kind: 'return' };
@@ -21,6 +28,7 @@ export class PostReadingPosition {
   private previous: Bookmark | null = null;
   private opening: Bookmark | null = null;
   private readingFocus: HTMLElement | null = null;
+  private footnoteOrigin: FootnoteOrigin | null = null;
   private pending: Pending | null = null;
   private connected = false;
   private retired = false;
@@ -55,6 +63,7 @@ export class PostReadingPosition {
     this.previous = null;
     this.opening = null;
     this.readingFocus = null;
+    this.footnoteOrigin = null;
     this.pending = null;
   }
   isCurrent() {
@@ -104,6 +113,49 @@ export class PostReadingPosition {
     }
     return true;
   }
+  followFootnote(reference: HTMLAnchorElement, summary: HTMLElement) {
+    if (!this.live(reference) || !this.live(summary)) return false;
+    this.footnoteOrigin = {
+      summaryId: summary.id,
+      reference,
+      referenceId: reference.id,
+      blockId: reference.closest('[data-block-id]')?.getAttribute('data-block-id') ?? null,
+    };
+    this.scrollAndFocus(summary);
+    return this.isCurrent();
+  }
+  returnFromFootnote(summary: HTMLElement) {
+    const origin = this.footnoteOrigin;
+    if (!this.live(summary) || !origin || origin.summaryId !== summary.id) return;
+    this.footnoteOrigin = null;
+    const documentBody = summary.closest('[data-slot="document-body"]');
+    const reference = origin.reference.isConnected
+      ? origin.reference
+      : origin.referenceId
+        ? summary.ownerDocument.getElementById(origin.referenceId)
+        : null;
+    if (
+      this.live(reference) &&
+      reference.closest('[data-slot="document-body"]') === documentBody &&
+      reference.getAttribute('href') === `#${summary.id}`
+    ) {
+      this.scrollAndFocus(reference);
+      return;
+    }
+    if (origin.blockId && documentBody) {
+      for (const element of documentBody.querySelectorAll<HTMLElement>('[data-block-id]')) {
+        if (
+          element.getAttribute('data-block-id') === origin.blockId &&
+          element.closest('[data-slot="document-body"]') === documentBody &&
+          this.live(element)
+        ) {
+          this.scrollAndFocus(element, true);
+          return;
+        }
+      }
+    }
+    this.focusReader();
+  }
   open() {
     if (!this.isCurrent() || !this.root) return false;
     const window = this.root.ownerDocument.defaultView;
@@ -140,6 +192,27 @@ export class PostReadingPosition {
     if (!this.isCurrent()) return;
     this.root?.focus({ preventScroll: true });
   }
+  private scrollAndFocus(target: HTMLElement, focusBlock = false) {
+    // Reserve the existing shell offset plus the local sticky launcher and a wrapping Return row.
+    const margin = target.style.scrollMarginBlockStart;
+    const height = this.controls?.getBoundingClientRect().height ?? 0;
+    target.style.scrollMarginBlockStart = `calc(6rem + ${Math.ceil(height)}px + 4rem)`;
+    try {
+      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    } finally {
+      target.style.scrollMarginBlockStart = margin;
+    }
+    if (!this.live(target)) return;
+    const temporaryTabIndex = focusBlock && !target.hasAttribute('tabindex');
+    if (temporaryTabIndex) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    if (temporaryTabIndex) {
+      const removeTabIndex = () => target.removeAttribute('tabindex');
+      if (target.ownerDocument.activeElement === target)
+        target.addEventListener('blur', removeTabIndex, { once: true });
+      else removeTabIndex();
+    }
+  }
   complete(): ReadingMove {
     const pending = this.pending;
     this.pending = null;
@@ -155,17 +228,7 @@ export class PostReadingPosition {
         return 'unavailable';
       }
       this.previous = pending.bookmark;
-      // Reserve the existing shell offset plus the local sticky launcher and a wrapping Return row.
-      // Measure only this control, at the explicit jump; there is no resize observer or scroll traversal.
-      const margin = target.style.scrollMarginBlockStart;
-      const height = this.controls?.getBoundingClientRect().height ?? 0;
-      target.style.scrollMarginBlockStart = `calc(6rem + ${Math.ceil(height)}px + 4rem)`;
-      try {
-        target.scrollIntoView({ block: 'start', behavior: 'instant' });
-      } finally {
-        target.style.scrollMarginBlockStart = margin;
-      }
-      if (this.live(target)) target.focus({ preventScroll: true });
+      this.scrollAndFocus(target);
       return this.isCurrent() ? 'jumped' : null;
     }
     const bookmark = this.previous;
