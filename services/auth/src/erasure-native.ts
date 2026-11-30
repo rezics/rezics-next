@@ -18,6 +18,8 @@ import { NATIVE_CREATION_PARTY_PRODUCERS } from './creation-party-context.ts';
 import { nativeCreationCoverageComplete, nativeCreationRolesAbsent } from './erasure-coverage.ts';
 import { requireErasureCursorVersion } from './erasure-cursor-cutover.ts';
 import { recoveryCopyRoles, recoveryCopyPendingCode, type RecoveryCopyPending } from './recovery-copy-source.ts';
+import type { EmailChangeDelivery, EmailChangeDeliveryKey } from './email-change-delivery.ts';
+import { readEmailChangeDeliveryPage, removeEmailChangeDelivery } from './email-change.ts';
 import { nativeRoleStores, nativeRoleCoverageComplete, reconcileNativeRoleCoveragePage } from './erasure-coverage.ts';
 import {
   closeCredentialConsumer,
@@ -301,7 +303,8 @@ async function transaction<T>(pool: Pool, action: (connection: PoolClient) => Pr
     await connection.query('ROLLBACK');
     throw error;
   } finally {
-    connection.release();
+    // Native producer role reset can finish asynchronously before pool release.
+    await connection.release();
   }
 }
 
@@ -512,6 +515,37 @@ async function checkpoint(
   );
 }
 
+async function eraseEmailChangeCopy(
+  key: EmailChangeDeliveryKey,
+  receiver: Pick<EmailChangeDelivery, 'erase'>,
+  deadline: number,
+): Promise<boolean> {
+  const until = Math.min(Date.now() + 5000, deadline);
+  const remaining = until - Date.now();
+  if (remaining <= 0) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const receipt = await Promise.race([
+      Promise.resolve().then(() => receiver.erase({ ...key })),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), remaining);
+      }),
+    ]);
+    return (
+      Date.now() < until &&
+      receipt?.state === 'erased' &&
+      receipt.accountId === key.accountId &&
+      receipt.deliveryId === key.deliveryId &&
+      receipt.kind === key.kind
+    );
+  } catch {
+    // Keep the native locator for a retry of the same receiving operation.
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Exactly one native store/role or one client/store page per transaction. The
  * only input/output crossing workflow history is an opaque progress id/code.
  */
@@ -521,11 +555,14 @@ export async function nativeErasurePage(
   runtime?: NativeConsumerRuntime,
   restoreGeneration?: string,
   beforePage?: (id: string, restoreGeneration?: string) => Promise<void>,
+  emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
+  deadline = Infinity,
 ): Promise<ErasurePage> {
   // Auth's Kind producer closes and verifies its bounded frontier before this
   // native Auth transaction can touch consent/client authority.
   await beforePage?.(id, restoreGeneration);
   let held: NativeConsumerLocator | undefined;
+  let emailChangeCopy: EmailChangeDeliveryKey | undefined;
   const result = await transaction(pool, async (connection) => {
     const identity = (
       await connection.query<{ account_id: string }>('SELECT account_id FROM auth_erasure WHERE id=$1', [id])
@@ -772,6 +809,12 @@ export async function nativeErasurePage(
       return answer('more', 'counter');
     }
     if (!row.user_deleted_at || (restoreGeneration && !row.user_replayed)) {
+      const [copy] = await readEmailChangeDeliveryPage(connection, row.account_id, '', 1);
+      if (copy) {
+        emailChangeCopy = copy;
+        await checkpoint(connection, row, { after: row.after_key, code: 'email-change-delivery' });
+        return answer('pending', 'email-change-delivery');
+      }
       const user = await connection.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [row.account_id]);
       // Upgrade only the proved-empty legacy session range, keeping the native
       // session-erasure trigger and all immutable evidence guards enabled.
@@ -890,6 +933,18 @@ export async function nativeErasurePage(
   });
   // The source-local page transaction has committed and released its only slot.
   // An interrupted reply resumes this same raw key and original source command.
+  if (emailChangeCopy && emailChangeDelivery) {
+    const copy = emailChangeCopy;
+    if (await eraseEmailChangeCopy(copy, emailChangeDelivery, deadline)) {
+      await transaction(pool, async (connection) => {
+        await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+          `auth-erasure:${copy.accountId}`,
+        ]);
+        await removeEmailChangeDelivery(connection, copy);
+      });
+      return { id, state: 'more', code: result.code };
+    }
+  }
   if (held && runtime && (await continueNativeConsumer(pool, id, held, runtime)))
     return { ...result, state: result.state === 'consent' ? 'consent' : 'more' };
   return result;
@@ -902,6 +957,7 @@ export async function redriveNativeErasure(
   pool: Pool,
   runtime?: NativeConsumerRuntime,
   beforePage?: (id: string, restoreGeneration?: string) => Promise<void>,
+  emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
 ): Promise<number> {
   // The same default recovery tick completes deployment classification even
   // before the first account deletion and after loss of its initiating caller.
@@ -914,6 +970,6 @@ export async function redriveNativeErasure(
     )
   ).rows[0];
   if (!next) return 0;
-  await nativeErasurePage(pool, next.id, runtime, undefined, beforePage);
+  await nativeErasurePage(pool, next.id, runtime, undefined, beforePage, emailChangeDelivery);
   return 1;
 }

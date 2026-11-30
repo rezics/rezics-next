@@ -38,6 +38,7 @@ import readRealmSpace from './ban-realm.sql';
 import createOperation from './membership-operation-create.sql';
 import currentBan from './ban-current.sql';
 import { assertRealmBanTarget } from './ban-protection.ts';
+import { resolveRealmMemberRemoval } from './member-page.ts';
 
 export const REALM_JOIN_WORKFLOW = 'community.join';
 export const REALM_LEAVE_WORKFLOW = 'community.leave';
@@ -47,6 +48,13 @@ export class RealmMembershipConflictError extends Error {
   constructor() {
     super('Realm membership workflow ID was reused with different input');
     this.name = 'RealmMembershipConflictError';
+  }
+}
+
+export class RealmMemberEpisodeChangedError extends Error {
+  constructor() {
+    super('The selected Realm membership episode has changed');
+    this.name = 'RealmMemberEpisodeChangedError';
   }
 }
 
@@ -98,7 +106,7 @@ export type MembershipDependencies = Readonly<{
   tokens: KeyRing;
   client: WorkClient;
 }>;
-type Acceptance = Readonly<{ deadline: number }>;
+type Acceptance = Readonly<{ deadline: number; roster?: { episode: string; authority: string } }>;
 
 function referenceFor(tokens: KeyRing, kind: MembershipOperationKind, operationId: string, intent: JoinIntent): string {
   return seal(tokens, REALM_MEMBERSHIP_SEAL_SCOPE, {
@@ -124,14 +132,14 @@ async function acceptOperation(
   commandKey: string,
   intent: JoinIntent,
   context: Acceptance,
-): Promise<{ operationId: string }> {
+): Promise<{ operationId: string; reservationId?: string }> {
   const route = routeOf(intent.realmId);
   if (route === null) throw new GrantDeniedError();
   const { pool } = deps;
   const target = Object.freeze({ route, id: intent.realmId });
   const commandKind = MEMBERSHIP_OPERATION_COMMANDS[kind];
   const identity = principalCommandIdentity(actor);
-  const facts: MembershipOperationFacts = {
+  const request: MembershipOperationFacts = {
     realmId: intent.realmId,
     spaceId: intent.spaceId,
     memberAccountId: intent.memberAccountId,
@@ -139,7 +147,7 @@ async function acceptOperation(
     banId: intent.removal ?? null,
   };
   const requestDigest = createHash('sha256')
-    .update(canonicalize([identity, commandKind, facts])!)
+    .update(canonicalize([identity, commandKind, request, ...(context.roster ? [context.roster] : [])])!)
     .digest();
   // Copy only verified identity fields; never serialize a bearer or caller extras.
   const snapshot = {
@@ -195,7 +203,22 @@ async function acceptOperation(
       const at = authoritativeTimeValue(command.time);
       const realm = await readRealmSpace.run(tx, { route, realm_id: intent.realmId, at });
       if (!realm || realm.spaceId !== intent.spaceId) throw new GrantDeniedError();
-      if (kind === 'removal')
+      let facts = request;
+      if (kind === 'manager_removal') {
+        if (!context.roster || actor.accountId === intent.memberAccountId) throw new GrantDeniedError();
+        const anchor = await resolveRealmMemberRemoval(tx, {
+          ...context.roster,
+          route,
+          tokens: deps.tokens,
+          realmId: intent.realmId,
+          viewerAccountId: actor.accountId,
+          accountId: intent.memberAccountId,
+          at,
+        });
+        if (!anchor) throw new RealmMemberEpisodeChangedError();
+        facts = { ...facts, reservationId: anchor.reservationId };
+      }
+      if (kind === 'removal' || kind === 'manager_removal')
         await assertRealmBanTarget(tx, {
           resource: target,
           accountId: intent.memberAccountId,
@@ -257,7 +280,11 @@ async function acceptOperation(
         creation_target_id: target.id,
       });
       return {
-        value: { operationId, durableInitiator: durableInitiatorCommitment(record) },
+        value: {
+          operationId,
+          durableInitiator: durableInitiatorCommitment(record),
+          ...(kind === 'manager_removal' && facts.reservationId ? { reservationId: facts.reservationId } : {}),
+        },
         events: [
           {
             type: 'com.rezics.community.realm.membership.requested.v1',
@@ -275,7 +302,7 @@ async function acceptOperation(
       };
     },
   );
-  return { operationId: outcome.value.operationId };
+  return outcome.value;
 }
 
 async function enqueue(
@@ -380,6 +407,40 @@ export async function enqueueRealmLeave(
   );
 }
 
+async function enqueueExactRemoval(
+  deps: MembershipDependencies,
+  id: string,
+  kind: 'removal' | 'manager_removal',
+  operationId: string,
+  intent: JoinIntent & { reservationId: string },
+) {
+  const { client } = deps;
+  const stored = await client.getWorkflow(id);
+  if (stored) {
+    const body = Array.isArray(stored.input) ? (stored.input[0] as Record<string, unknown> | undefined) : undefined;
+    const principal = body?.principal as Record<string, unknown> | undefined;
+    if (
+      stored.workflowName !== 'accounts.membership' ||
+      body?.kind !== 'membership' ||
+      principal?.kind !== 'realm' ||
+      principal.id !== intent.realmId ||
+      body.memberAccountId !== intent.memberAccountId ||
+      body.role !== null ||
+      body.reservationId !== intent.reservationId
+    )
+      throw new RealmMembershipConflictError();
+  } else
+    await enqueueMembership(client, id, {
+      kind: 'membership',
+      principal: { kind: 'realm', id: intent.realmId },
+      memberAccountId: intent.memberAccountId,
+      role: null,
+      reservationId: intent.reservationId,
+      authorization: referenceFor(deps.tokens, kind, operationId, intent),
+    });
+  return { workflowId: id };
+}
+
 /** Ban removal uses the same native leave steps, with a distinct durable key for each ban.
  * Its operation commits the moderator's realm:ban, restored at each step on the exact Realm,
  * member and reservation.
@@ -415,32 +476,46 @@ export async function enqueueRealmRemoval(
     removal: input.banId,
   };
   const accepted = await acceptOperation(deps, input.actor, 'removal', id, intent, input);
-  const { client } = deps;
-  const stored = await client.getWorkflow(id);
-  if (stored) {
-    const body = Array.isArray(stored.input) ? (stored.input[0] as Record<string, unknown> | undefined) : undefined;
-    const principal = body?.principal as Record<string, unknown> | undefined;
-    if (
-      stored.workflowName !== 'accounts.membership' ||
-      body?.kind !== 'membership' ||
-      principal?.kind !== 'realm' ||
-      principal.id !== input.realmId ||
-      body.memberAccountId !== input.memberAccountId ||
-      body.role !== null ||
-      body.reservationId !== input.reservationId
-    )
-      throw new RealmMembershipConflictError();
-    return { workflowId: id };
-  }
-  await enqueueMembership(client, id, {
-    kind: 'membership',
-    principal: { kind: 'realm', id: input.realmId },
+  return enqueueExactRemoval(deps, id, 'removal', accepted.operationId, {
+    ...intent,
+    reservationId: input.reservationId,
+  });
+}
+
+/** Accept one reviewed membership for removal without creating a ban or changing the member's follow. */
+export async function enqueueRealmManagerRemoval(
+  deps: MembershipDependencies,
+  input: {
+    actor: AccountActor;
+    realmId: string;
+    spaceId: string;
+    memberAccountId: string;
+    idempotencyKey: string;
+    deadline: number;
+    roster: { episode: string; authority: string };
+  },
+): Promise<{ workflowId: string }> {
+  if (
+    input.actor.accountId === input.memberAccountId ||
+    routeOf(input.realmId) === null ||
+    routeOf(input.spaceId) === null ||
+    routeOf(input.memberAccountId) === null
+  )
+    throw new GrantDeniedError();
+  const intent: JoinIntent = {
+    realmId: input.realmId,
+    spaceId: input.spaceId,
     memberAccountId: input.memberAccountId,
     role: null,
-    reservationId: input.reservationId,
-    authorization: referenceFor(deps.tokens, 'removal', accepted.operationId, intent),
-  });
-  return { workflowId: id };
+  };
+  const kind = 'manager_removal';
+  const accepted = await acceptOperation(deps, input.actor, kind, input.idempotencyKey, intent, input);
+  const reservationId = accepted.reservationId;
+  if (!reservationId || routeOf(reservationId) !== routeOf(input.memberAccountId))
+    throw new RealmMembershipConflictError();
+
+  const id = workflowId('realm:remove-member', [accepted.operationId]);
+  return enqueueExactRemoval(deps, id, kind, accepted.operationId, { ...intent, reservationId });
 }
 
 export async function readOwnRealmMembership(

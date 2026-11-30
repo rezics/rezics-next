@@ -78,12 +78,19 @@ export async function replyNoticeFixture() {
         return Reflect.apply(query, client, args);
       },
     }) as typeof growth.admin.query;
-    async function call(account: string, method: string, path: string, payload?: unknown, key: string = randomUUID()) {
+    async function call(
+      account: string | null,
+      method: string,
+      path: string,
+      payload?: unknown,
+      key: string = randomUUID(),
+      bearer?: string,
+    ) {
       const response = await system.kernel.handle(
         new Request(`https://content.test${path}`, {
           method,
           headers: {
-            authorization: `Bearer ${credentials.get(account)}`,
+            ...(account === null ? {} : { authorization: `Bearer ${bearer ?? credentials.get(account)}` }),
             'idempotency-key': JSON.stringify(key),
             ...(payload === undefined ? {} : { 'content-type': 'application/json' }),
           },
@@ -174,6 +181,10 @@ export async function replyNoticeFixture() {
       },
       boardId: board.id,
       call,
+      async readWithScopes(accountId: string, path: string, scopes: readonly string[]) {
+        const { bearer } = await system.auth.issue({ accountId, clientId: system.auth.ordinaryClient.id, scopes });
+        return call(accountId, 'GET', path, undefined, undefined, bearer);
+      },
       thread,
       post,
       envelope,

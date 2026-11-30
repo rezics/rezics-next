@@ -20,55 +20,63 @@ days are not passed through browser timezone controls.
 
 Years range from 0001 through 9999. Impossible calendar days, partial dates, instants and normalized overflow dates
 are invalid. Stored dates are compared as dates and are never passed through browser timezone formatting. An absent
-due date is undated. A date equal to the response boundary is due; an earlier date is overdue. Return takes precedence
-over both. Each list response discloses one boundary and reuses it for every row.
+due date is undated. A date equal to the response boundary is due; an earlier date is overdue. Closed loans display
+their terminal state. Each list response discloses one boundary and reuses it for every row.
 
 The immutable loan identity carries account, exact copy, direction (`lent` or `borrowed`), counterparty, start day,
 nullable due and return days, and revision. Create operands also capture the selected copy revision. A due date cannot
 precede the start. Extension assigns an undated loan's first due date or strictly advances its existing due date; it
 never clears or shortens one. Return records a day between the start and the server's current day, including early
-return. It is terminal. Both extension and return require the expected revision. Revisions cannot advance past the
-native signed integer maximum.
+return. Return and void are terminal. Void records the server command's UTC day and preserves the original copy,
+direction, counterparty, start day, due day and empty return day. It releases the same copy for lending and retains
+the record in private History. Extension, return and void all require the expected revision. Revisions cannot advance
+past the native signed integer maximum.
 
 Counterparty is explicitly `{kind: "name", name}` or `{kind: "person", personId}`. Private names retain their exact
 text, including surrounding spaces and Unicode composition. Names contain 1–300 Unicode scalar values, must contain
 non-whitespace text and cannot contain control characters or unpaired surrogates. They are never matched to an
 account. A person identity must be explicitly selected; parsing a routable ID does not admit or disclose that person.
 
-Decision: Returned loan history stays private and is retained for the owner's lifetime, survives copy deletion or
+Decision: Closed loan history stays private and is retained for the owner's lifetime, survives copy deletion or
 disposal, and is removed by terminal owner erasure.
 
 ## Installed native journey
 
 `services/kernel/db/library/migrations/20261104105358_copy_loans.sql` installs owner-scoped immutable loan rows, the
 owner membership generation, a unique partial index enforcing one open loan per exact copy, and seek indexes for
-open due-date order, returned history and owner erasure. The generated `services/kernel/db/library/schema.sql` is
-derived from this migration. The copy ID is intentionally not a foreign key so returned history survives copy
+open due-date order, closed history and owner erasure. The generated `services/kernel/db/library/schema.sql` is
+derived from the installed migrations. The copy ID is intentionally not a foreign key so closed history survives copy
 deletion.
 
 The mounted API in `services/kernel/src/library/personal-routes.ts` exposes:
 
-- `GET /v1/copy-loans?filter=open|history&limit=...&cursor=...` (`copy:list`). Open loans default to 20 and are
-  capped at 100 rows; returned history is capped at 50. Each query fetches at most one extra row to create its next
-  cursor. Open rows order by due day ascending with undated last, then loan ID ascending. History orders by return
-  day descending, then loan ID descending.
+- `GET /v1/copy-loans?filter=open|history&direction=borrowed|lent&dueThrough=YYYY-MM-DD&limit=...&cursor=...`
+  (`copy:list`). Direction is optional on both views. The optional inclusive due-through date applies to open
+  loans, excludes undated loans, and is refused on history. Open loans default to 20 and are
+  capped at 100 rows; closed history is capped at 50. Each query fetches at most one extra row to create its next
+  cursor. Open rows order by due day ascending with undated last, then loan ID ascending. History orders by closing
+  day descending, then loan ID descending. Closing day is the return or void date.
 - `POST /v1/copy-loans` (`copy:create`) accepts `copyId`, `copyRevision`, `direction`, an explicit `counterparty`,
   `startedOn`, and optional `dueOn`. It returns `{loan, boundary}`.
 - `PATCH /v1/copy-loans/:loanId` (`copy:update`) accepts `{revision, dueOn}` and extends a due date.
 - `POST /v1/copy-loans/:loanId/return` (`copy:update`) accepts `{revision, returnedOn}` and returns the loan.
+- `POST /v1/copy-loans/:loanId/void` (`copy:update`) accepts `{revision}` for one open loan. It returns the exact
+  retained loan and `voidedOn` in the ordinary `{loan, boundary}` receipt envelope.
 
 All writes require the standard `Idempotency-Key` header and shared native command runner. Current-viewer admission,
 active owner, profile, exact copy identity, eligibility and rights are rechecked at native dispatch. Creation locks
-that copy and relies on the unique open-loan index; extension and return lock the loan and compare its revision.
-Replaying the original command key and input returns its original receipt result. A new repeated return conflicts.
+that copy and relies on the unique open-loan index. Extension, return and void lock the copy before the loan and
+compare the loan revision. Replaying the original command key and input returns its original receipt result. A
+new mutation against a closed loan conflicts.
 Unsupported profiles return a typed unavailable problem. Copy disposal and deletion are refused while any loan
 remains open; neither path invents a return. Contextual actions in reads are hints only; commands reauthorize
 independently.
 
-List cursors are sealed to owner, filter, ordering, a 15-minute lifetime and loan membership generation. Create,
-extend and return advance that generation, making obsolete cursors return `stale_cursor`. The response includes one
-Gregorian UTC day boundary and per-loan state (`overdue`, `due`, `undated` or `returned`), owner viewer,
-response-derived extend/return actions and reasons. Exact private name text is returned as entered. An explicitly
+List cursors are sealed to owner, filter, any exact direction and due-through predicates, ordering, a 15-minute
+lifetime and loan membership generation. Unfiltered cursors retain their original binding. Create, extend, return
+and void advance that generation, making obsolete cursors return `stale_cursor`. The response includes one
+Gregorian UTC day boundary and per-loan state (`overdue`, `due`, `undated`, `returned` or `voided`), owner viewer,
+and current action advice. Exact private name text is returned as entered. An explicitly
 selected person is admitted through existing identity mapping and Semantic person disclosure; if identity or
 presentation becomes unavailable, the response uses `state: concealed` and contains no destination ID.
 
@@ -90,11 +98,15 @@ The request access seam binds prepared History accounts to the live loan command
 covers the manifest owner's original funding, current authorization before receipt replay, and one request deadline
 through retries and response handling.
 
-Returned history is private to the owner for the owner's lifetime and survives copy deletion or disposal. Terminal
+Closed history is private to the owner for the owner's lifetime and survives copy deletion or disposal. Terminal
 owner erasure removes loan rows and the generation row through the existing owned-graph receiver, in batches of at
 most 100 keys per work step. No separate cleanup scheduler or retention timer was added.
 
 ## Installed web journey
+
+The exact active loan's private controls can download an all-day calendar event with its stored due date, a stable
+loan UID, and the owner's chosen title. Returned and voided loans stay in private history. The copy inventory and
+its loan panel show the exact copy ID. The panel's local label download uses that ID and the admitted Subject title.
 
 Decision: the `/library/loans` route imports Library `loans-current.tsx`, `loans-query.ts` and `loans-actions.ts` together with Web session/head composition. Loans pages consume the owning Web exposure, query, platform-closed, session and heading entries and Search page text.
 

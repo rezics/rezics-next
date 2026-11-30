@@ -1,6 +1,7 @@
--- One current-key seek; closed ban history never widens the probe.
+-- One exact temporal key seek; earlier episodes cannot match at T.
+-- Keep the point result optional for callers when no interval contains T.
 SELECT true AS banned
 FROM community.realm_ban
 WHERE route = :route::integer AND realm_id = :realm_id::uuid
-  AND account_id = :account_id::uuid AND upper_inf(valid)
-  AND valid @> :at::timestamptz;
+  AND account_id = :account_id::uuid AND valid @> :at::timestamptz
+LIMIT 1;

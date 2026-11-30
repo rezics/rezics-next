@@ -14,6 +14,7 @@ import {
   parseUpdate,
   parseCopyRestore,
   copySubjectId,
+  copyLocationValue,
   copyVocabularyValue,
   copyRevisionValue,
   routeOf,
@@ -387,6 +388,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
     const filterSubjectId = options.subjectId === undefined ? null : copySubjectId(options.subjectId);
     const filterKind = options.kind === undefined ? null : copyVocabularyValue(options.kind, 'kind');
     const filterStatus = options.status === undefined ? null : copyVocabularyValue(options.status, 'status');
+    const filterLocation = options.location === undefined ? undefined : copyLocationValue(options.location);
     const size = options.limit ?? COPY_DEFAULT_LIMIT;
     if (!Number.isInteger(size) || size < 1 || size > COPY_MAX_LIMIT) throw new CopyInvalidError('limit');
     const accountRoute = ports.requireRoute(owner.accountId);
@@ -401,6 +403,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
         subjectId: filterSubjectId,
         kind: filterKind,
         status: filterStatus,
+        ...(filterLocation === undefined ? {} : { location: filterLocation }),
         order: 'created_at:asc,copy_id:asc',
         basis: 'library.partition.epoch',
       },
@@ -438,9 +441,21 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
             filterSubjectId,
             filterKind,
             filterStatus,
+            filterLocation,
           );
-          const copies = rows.slice(0, size);
-          const last = copies.at(-1);
+          const inspected = rows.slice(0, size);
+          // Location-first pages advance over the indexed window even when another
+          // criterion excludes every row in it.
+          const copies =
+            filterLocation === undefined
+              ? inspected
+              : inspected.filter(
+                  (copy) =>
+                    (filterSubjectId === null || copy.subjectId === filterSubjectId) &&
+                    (filterKind === null || copy.kind === filterKind) &&
+                    (filterStatus === null || copy.status === filterStatus),
+                );
+          const last = inspected.at(-1);
           let more = rows.length > size;
           if (!more && size === COPY_MAX_LIMIT && last) {
             const probe = await ports.page(
@@ -451,6 +466,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
               filterSubjectId,
               filterKind,
               filterStatus,
+              filterLocation,
             );
             more = probe.length > 0;
           }
@@ -474,6 +490,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
         subjectId: filterSubjectId,
         kind: filterKind,
         status: filterStatus,
+        ...(filterLocation === undefined ? {} : { location: filterLocation }),
         cursor: requestedCursor ?? null,
       }),
       () =>
@@ -492,6 +509,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
           return {
             copies: first.copies,
             next,
+            continuation: first.continuation,
             accountEpoch: first.accountEpoch,
             filterOptions,
           };

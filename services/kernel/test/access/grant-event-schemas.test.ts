@@ -67,6 +67,7 @@ test('all eight concrete helper events have registered schemas for every return 
       'com.rezics.access.grant.create.v1',
       'com.rezics.access.grant.change.v1',
       'com.rezics.access.grant.revoke.v1',
+      'com.rezics.access.realm.claim.approve.v1',
       'com.rezics.access.role-grant.create.v1',
       'com.rezics.access.role-grant.change.v1',
       'com.rezics.access.role-grant.revoke.v1',
@@ -120,6 +121,24 @@ test('all eight concrete helper events have registered schemas for every return 
       'com.rezics.access.standing-parent.installed.v1',
     ].sort(),
   );
+});
+
+test('Realm claim approval registers the exact native outcome with claimant association', () => {
+  const type = 'com.rezics.access.realm.claim.approve.v1';
+  const definition = schema(type);
+  const value = {
+    realmId: newId(0xffff),
+    requestId: request,
+    claimantAccountId: account,
+    state: 'owned',
+    orphanedAt: '2026-10-31 00:00:00.123456+00',
+    approvedAt: '2026-11-30 00:00:00.123456+00',
+  };
+  expect(Value.Check(definition, value)).toBe(true);
+  expect(Value.Check(definition, { ...value, state: 'approved' })).toBe(false);
+  expect(Value.Check(definition, { ...value, approvedAt: '2026-11-30T00:00:00.123Z' })).toBe(false);
+  expect(Value.Check(definition, { ...value, approver: account })).toBe(false);
+  expect(classifyEvent(type)).toEqual({ kind: 'account-bearing', roles: ['subject'] });
 });
 
 test('Website floor advances classify the account and exclude the native session', () => {

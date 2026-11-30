@@ -1,6 +1,12 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import type { Account, CommunityDriver, Fixture, Realm, Space } from '../../../../specs/community-driver.ts';
-import { closeCommunityDrivers, createCommunityDriver, restartWorker, worker } from './community-driver.ts';
+import {
+  closeCommunityDrivers,
+  createCommunityDriver,
+  queryCommunityDatabase,
+  restartWorker,
+  worker,
+} from './community-driver.ts';
 
 let driver: CommunityDriver;
 let fixture: Fixture;
@@ -29,7 +35,7 @@ async function call(
 }
 
 async function json<T>(response: Response, status = 200): Promise<T> {
-  expect(response.status).toBe(status);
+  expect(response.status, response.status === status ? undefined : await response.clone().text()).toBe(status);
   return response.json() as Promise<T>;
 }
 
@@ -51,6 +57,22 @@ async function realm(visibility: 'public' | 'protected' = 'public') {
 }
 
 const memberPath = (value: Realm) => `/v1/realms/${value.realmId}/members`;
+
+async function waitForMembershipWorkflow(workflowId: string) {
+  const deadline = Date.now() + 45_000;
+  let status: string | undefined;
+  do {
+    const [workflow] = await queryCommunityDatabase<{ status: string }>(
+      'SELECT status FROM dbos.workflow_status WHERE workflow_uuid = $1',
+      [workflowId],
+    );
+    status = workflow?.status;
+    if (status === 'SUCCESS') return;
+    if (status !== 'PENDING' && status !== 'ENQUEUED') break;
+    await Bun.sleep(100);
+  } while (Date.now() < deadline);
+  throw new Error(`Membership workflow ${workflowId} did not succeed: ${status ?? 'missing'}`);
+}
 
 test.serial(
   'the manager reads actual members, inspects an exact account, and follows existing membership and ban outcomes',
@@ -226,3 +248,73 @@ test.serial('readers cannot enumerate the management roster and suspension or co
   const suspended = await call('GET', memberPath(publicRealm), fixture.owner);
   expect(suspended.status).toBe(401);
 });
+
+test.serial(
+  'a Realm manager removes only the reviewed current membership and retains a replayable receipt',
+  async () => {
+    const currentRealm = await realm();
+    const roster = memberPath(currentRealm);
+    const removal = `${roster}/${fixture.member.id}`;
+    const follow = `/v1/follows/${currentRealm.spaceId}`;
+    const inspect = async () =>
+      json<{
+        viewer: { authority: string };
+        items: { accountId: string }[];
+        selected: {
+          episode: string;
+          membership: 'member' | 'none';
+          banState: string;
+          actions: { removeMember: unknown };
+        };
+      }>(await call('GET', `${roster}?accountId=${fixture.member.id}`));
+    const membership = `/v1/realms/${currentRealm.realmId}/membership`;
+    const first = await json<{ workflowId: string }>(await call('POST', membership, fixture.member), 202);
+    await waitForMembershipWorkflow(first.workflowId);
+    const originalFollow = await json(await call('GET', follow, fixture.member));
+    expect(originalFollow).toMatchObject({ follow: { state: 'following', reason: 'membership' } });
+    const original = await inspect();
+    const reviewed = { episode: original.selected.episode, authority: original.viewer.authority };
+    expect(original.selected.actions.removeMember).toMatchObject({
+      state: 'available',
+      method: 'DELETE',
+      path: removal,
+      body: { episode: reviewed.episode },
+      expectedStatus: 202,
+    });
+    expect((await call('DELETE', removal, fixture.outsider, reviewed)).status).toBe(403);
+    expect(
+      (
+        await call('DELETE', removal, fixture.owner, {
+          ...reviewed,
+          episode: reviewed.authority.replace('mra1', 'mep1'),
+        })
+      ).status,
+    ).toBe(412);
+
+    const key = JSON.stringify(crypto.randomUUID());
+    const receipt = await json<{ realmId: string; accountId: string; episode: string; workflowId: string }>(
+      await call('DELETE', removal, fixture.owner, reviewed, key),
+      202,
+    );
+    expect(receipt).toEqual({
+      realmId: currentRealm.realmId,
+      accountId: fixture.member.id,
+      episode: reviewed.episode,
+      workflowId: expect.any(String),
+    });
+    await waitForMembershipWorkflow(receipt.workflowId);
+    const after = await inspect();
+    expect(after.items).toEqual([]);
+    expect(after.selected).toMatchObject({ membership: 'none', banState: 'clear' });
+    expect(await json(await call('GET', follow, fixture.member))).toEqual(originalFollow);
+
+    const next = await json<{ workflowId: string }>(await call('POST', membership, fixture.member), 202);
+    await waitForMembershipWorkflow(next.workflowId);
+    const rejoined = await inspect();
+    expect(rejoined.selected.membership).toBe('member');
+    expect(rejoined.selected.episode).not.toBe(reviewed.episode);
+    expect((await call('DELETE', removal, fixture.owner, reviewed)).status).toBe(412);
+    expect(await json(await call('DELETE', removal, fixture.owner, reviewed, key), 202)).toEqual(receipt);
+    expect((await inspect()).selected.episode).toBe(rejoined.selected.episode);
+  },
+);

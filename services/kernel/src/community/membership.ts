@@ -86,12 +86,13 @@ const AUTHORIZE_DEADLINE_MS = 30_000;
 /** Shared by the HTTP issuer and the workflow authorizer. */
 export const REALM_MEMBERSHIP_SEAL_SCOPE = 'community.realm.membership';
 
-export type MembershipOperationKind = 'join' | 'leave' | 'removal';
+export type MembershipOperationKind = 'join' | 'leave' | 'removal' | 'manager_removal';
 /** Command kind of each acceptance command. It is also the durable operation's kind. */
 export const MEMBERSHIP_OPERATION_COMMANDS = {
   join: 'community.realm.join',
   leave: 'community.realm.leave',
   removal: 'community.realm.removal',
+  manager_removal: 'community.realm.manager_removal',
 } as const satisfies Record<MembershipOperationKind, string>;
 /** The request's facts, committed with the operation. They carry no authority. */
 export type MembershipOperationFacts = Readonly<{
@@ -117,7 +118,9 @@ export function membershipOperationAction(
   initiatorAccountId: string,
   memberAccountId: string,
 ): 'realm:ban' | 'realm:join' | 'realm:manage' {
-  return kind === 'removal' ? 'realm:ban' : initiatorAccountId === memberAccountId ? 'realm:join' : 'realm:manage';
+  if (kind === 'removal') return 'realm:ban';
+  if (kind === 'manager_removal') return 'realm:manage';
+  return initiatorAccountId === memberAccountId ? 'realm:join' : 'realm:manage';
 }
 
 /** Realm owners are identity grants, not membership rows. */
@@ -608,6 +611,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     if (seal.kind === 'join' && initiator === seal.memberAccountId && visibility !== 'public')
       throw new GrantDeniedError();
     if (seal.kind === 'leave' && initiator !== seal.memberAccountId) throw new GrantDeniedError();
+    if (seal.kind === 'manager_removal' && initiator === seal.memberAccountId) throw new GrantDeniedError();
     const request: LifecycleRequest = {
       // The committed snapshot, frozen for the carrier's type only. Access never authenticated it.
       actor: Object.freeze({ ...loaded.record.actor, scopes: Object.freeze([...loaded.record.actor.scopes]) }),
@@ -802,7 +806,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
         const at = authoritativeTimeValue(command.time);
         const active = await readOne(realmActive.run(tx, { route, id: realmId, at }));
         denyUnless(text(active, 'realmId') === realmId);
-        if (role === null && operation?.kind === 'removal')
+        if (role === null && (operation?.kind === 'removal' || operation?.kind === 'manager_removal'))
           await assertRealmBanTarget(tx, {
             resource: target,
             accountId: input.memberAccountId,
@@ -1202,7 +1206,7 @@ function membershipSeal(value: unknown): MembershipSeal | null {
   if (
     typeof operationId !== 'string' ||
     routeOf(operationId) === null ||
-    (kind !== 'join' && kind !== 'leave' && kind !== 'removal') ||
+    (kind !== 'join' && kind !== 'leave' && kind !== 'removal' && kind !== 'manager_removal') ||
     typeof realmId !== 'string' ||
     routeOf(realmId) === null ||
     typeof spaceId !== 'string' ||

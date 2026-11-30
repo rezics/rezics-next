@@ -54,7 +54,7 @@ test('lost create acknowledgement retries original key, copy revision, text, dat
   expect(machine.snapshot().phase).toBe('uncertain');
 });
 
-test.each(['extend', 'return'] as const)(
+test.each(['extend', 'return', 'void'] as const)(
   '%s replay keeps the original loan revision after a later refusal',
   async (operation) => {
     const calls: LoanIntent[] = [];
@@ -69,7 +69,9 @@ test.each(['extend', 'return'] as const)(
     await machine.start(
       operation === 'extend'
         ? { operation, input: { loanId: 'exact-loan', revision: 4, dueOn: '2026-12-01' } }
-        : { operation, input: { loanId: 'exact-loan', revision: 4, returnedOn: '2026-11-14' } },
+        : operation === 'return'
+          ? { operation, input: { loanId: 'exact-loan', revision: 4, returnedOn: '2026-11-14' } }
+          : { operation, input: { loanId: 'exact-loan', revision: 4 } },
     );
     await machine.retry();
     expect(calls[1]).toEqual(calls[0]);

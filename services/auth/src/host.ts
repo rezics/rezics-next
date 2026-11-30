@@ -60,6 +60,7 @@ import { operatorTransferPageTransport, type OperatorTransferPageAccess } from '
 export function createAuthRestoreHost(options: {
   database: Pool;
   restoredGeneration: AuthRestoredGeneration;
+  emailChangeDelivery?: AuthServiceOptions['emailChangeDelivery'];
   /** Original native Access controls, as on the ordinary host. No physical owner is installed by this port. */
   trustedAccess?: AuthServiceOptions['trustedAccess'];
 }) {
@@ -104,7 +105,7 @@ export function createAuthRestoreHost(options: {
         identity: options.restoredGeneration.generation,
       });
       if (fenced.status !== 'applied') return { pending: 'source-consumer-pending' as const };
-      return reconcileRestoredAuthPage(options.database, restored);
+      return reconcileRestoredAuthPage(options.database, restored, options.emailChangeDelivery);
     })()
       .catch((error: unknown) => {
         if (error instanceof AuthRestoreAdmissionError) return { pending: error.code };

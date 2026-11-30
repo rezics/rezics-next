@@ -9,6 +9,12 @@ test('Security removal response bounds cover the exact native success and refusa
     '{"error":"authentication_denied"}',
     '{"error":"authentication_denied","code":"stale_review"}',
   ];
+  const otherSessions = [
+    '{"revoked_count":63}',
+    '{"error":"authentication_denied"}',
+    '{"error":"authentication_denied","code":"stale_review"}',
+    '{"error":"step_up_required","effect_status":"not_applied"}',
+  ];
   const passkey = [
     '{"success":true}',
     '{"error":"step_up_required","effect_status":"not_applied"}',
@@ -17,6 +23,7 @@ test('Security removal response bounds cover the exact native success and refusa
   ];
   expect(securityActionResponseByteBudgets).toEqual({
     session: Math.max(...session.map(bytes)),
+    otherSessions: Math.max(...otherSessions.map(bytes)),
     passkey: Math.max(...passkey.map(bytes)),
   });
 });

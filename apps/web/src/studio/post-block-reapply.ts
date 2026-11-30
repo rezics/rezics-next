@@ -1,3 +1,4 @@
+import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -6,7 +7,6 @@ import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import type { CurrentPost } from '../threads/studio-document';
 import type { StudioFailure, StudioResult } from './contract';
 import { workspaceFailureMessage } from './workspace-language';
 
@@ -19,7 +19,9 @@ const command = v.strictObject({
   blockId: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
   idempotencyKey: address,
 });
-type ReappliedPost = Extract<CurrentPost, { availability: 'available' }>;
+type PostResource = ReturnType<KernelClient['posts']>;
+type ReapplyResult = Awaited<ReturnType<PostResource['$reapplyBlock']['post']>>;
+type ReappliedPost = Extract<NonNullable<ReapplyResult['data']>['post'], { availability: 'available' }>;
 
 function refusal(kind: StudioFailure['kind']): StudioResult<never> {
   return { ok: false, error: { kind, message: workspaceFailureMessage(kind) } };

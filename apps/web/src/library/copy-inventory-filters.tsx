@@ -2,8 +2,33 @@ import { useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { copyFieldInputIsTooLong } from './copy-field-input';
+import { validCopiesLocation, type CopiesLocationFilter } from './copies-query';
+
+const exactMatch = {
+  en: 'Exact match',
+  de: 'Exakte Übereinstimmung',
+  es: 'Coincidencia exacta',
+  fr: 'Correspondance exacte',
+  ja: '完全一致',
+  ko: '정확히 일치',
+  'zh-Hans': '完全匹配',
+  'zh-Hant': '完全相符',
+};
+
+/** Native form encoding rewrites line endings. Preserve the exact saved text in the private GET. */
+export function submitExactCopyLocation(form: HTMLFormElement, location: string) {
+  const query = new URLSearchParams();
+  for (const [name, value] of new FormData(form)) {
+    if (typeof value === 'string') query.append(name, value);
+  }
+  query.set('location', location);
+  window.location.assign(`${form.action}?${query}`);
+}
+
 /** Presentation state for retained controls and stories; it grants no transport capability. */
 export type CopyInventoryOptions = {
   kinds: InventoryFacet;
@@ -100,16 +125,25 @@ export function CopyInventoryFilters({
   subjectId,
   kind,
   status,
+  shelf,
   filterOptions,
   current,
 }: {
   subjectId: string | null;
   kind: string | null;
   status: string | null;
+  shelf?: CopiesLocationFilter | undefined;
   filterOptions: CopyInventoryOptions | undefined;
   current: () => boolean;
 }) {
-  if (!filterOptions && !kind && !status) return null;
+  const modeId = useId();
+  const locationId = useId();
+  const [mode, setMode] = useState<'all' | 'exact' | 'unassigned'>(
+    shelf?.locationState ?? (shelf?.location === undefined ? 'all' : 'exact'),
+  );
+  const [location, setLocation] = useState(shelf?.location ?? '');
+  const validLocation = validCopiesLocation(location);
+  if (!shelf && !filterOptions && !kind && !status) return null;
   return (
     <form
       method="get"
@@ -117,7 +151,14 @@ export function CopyInventoryFilters({
       aria-label={m.library_copy_filters_active()}
       className="grid min-w-0 gap-4 sm:grid-cols-2"
       onSubmit={(event) => {
-        if (!current()) event.preventDefault();
+        if (!current() || (shelf && mode === 'exact' && !validLocation)) {
+          event.preventDefault();
+          return;
+        }
+        if (shelf && mode === 'exact') {
+          event.preventDefault();
+          submitExactCopyLocation(event.currentTarget, location);
+        }
       }}
     >
       {subjectId ? <input type="hidden" name="subjectId" value={subjectId} /> : null}
@@ -135,6 +176,49 @@ export function CopyInventoryFilters({
         selected={status}
         facet={filterOptions?.statuses}
       />
+      {shelf ? (
+        <div className="min-w-0 space-y-2 sm:col-span-2">
+          <Field>
+            <FieldLabel htmlFor={modeId}>{m.library_copy_location()}</FieldLabel>
+            <select
+              id={modeId}
+              value={mode}
+              className="min-h-9 max-w-full rounded-md border bg-background px-2 text-sm"
+              onChange={(event) => {
+                const next = event.currentTarget.value;
+                if (next === 'all' || next === 'exact' || next === 'unassigned') setMode(next);
+              }}
+            >
+              <option value="all">{m.library_copy_filter_any()}</option>
+              <option value="exact">{exactMatch[getLocale()]}</option>
+              <option value="unassigned">{m.catalogue_terms_absent()}</option>
+            </select>
+          </Field>
+          {mode === 'unassigned' ? <input type="hidden" name="locationState" value="unassigned" /> : null}
+          {mode === 'exact' ? (
+            <Field>
+              <FieldLabel htmlFor={locationId}>{exactMatch[getLocale()]}</FieldLabel>
+              <Textarea
+                id={locationId}
+                name="location"
+                value={location}
+                rows={2}
+                autoComplete="off"
+                aria-invalid={!validLocation || undefined}
+                aria-describedby={`${locationId}-hint`}
+                onChange={(event) => setLocation(event.currentTarget.value)}
+              />
+              <p id={`${locationId}-hint`} className={validLocation ? 'text-muted-foreground' : 'text-destructive'}>
+                {validLocation
+                  ? m.library_copy_field_input_location_limit()
+                  : copyFieldInputIsTooLong('location', location)
+                    ? m.library_copy_field_input_location_too_long()
+                    : m.library_copies_address_filter_invalid()}
+              </p>
+            </Field>
+          ) : null}
+        </div>
+      ) : null}
       <Button
         type="submit"
         variant="outline"

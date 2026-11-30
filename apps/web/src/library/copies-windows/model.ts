@@ -22,7 +22,15 @@ export type CopiesWindowsState = {
 };
 
 function base(address: CopiesAddress) {
-  return JSON.stringify([address.subjectId, address.kind, address.status, address.locale, address.issue ?? null]);
+  return JSON.stringify([
+    address.subjectId,
+    address.kind,
+    address.status,
+    address.location ?? null,
+    address.locationState ?? null,
+    address.locale,
+    address.issue ?? null,
+  ]);
 }
 
 function blank(address: CopiesAddress, reader: string, viewer: number): CopiesWindowsState {

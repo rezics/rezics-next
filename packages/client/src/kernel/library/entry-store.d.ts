@@ -35,5 +35,5 @@ export declare function readCopyFact(client: Client, route: number, copyId: stri
 } | null>;
 export declare function updateCopy(client: Client, route: number, copyId: string, revision: number, changes: CopyChanges, context: WriteContext, accepted?: CopyAcceptance): Promise<Copy | null>;
 export declare function deleteCopy(client: Client, route: number, copyId: string, revision: number, context: WriteContext): Promise<Copy | null>;
-export declare function pageCopies(client: Client, route: number, accountId: string, page: CopyPage, subjectId?: string | null, kind?: string | null, status?: string | null, profileReadWork?: ProfileReadWork): Promise<Copy[]>;
+export declare function pageCopies(client: Client, route: number, accountId: string, page: CopyPage, subjectId?: string | null, kind?: string | null, status?: string | null, profileReadWork?: ProfileReadWork, location?: string | null): Promise<Copy[]>;
 export {};

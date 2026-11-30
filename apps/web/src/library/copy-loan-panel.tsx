@@ -1,12 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import type { CopyItem } from './copies-read';
 import type { OpenCopyLoanRead } from './loans-actions';
 import type { LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
 import { LoanControls } from './loan-controls';
 import { LoanFacts } from './loan-reading';
+import { CopyLabel } from './copy-reading-context/copy-label';
+import { displayLibraryTitle } from './title';
 
 const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const compactWrap = 'h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]';
@@ -40,6 +43,7 @@ function CopyLoanVisit({
   const trigger = useRef<HTMLButtonElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLButtonElement>(null);
+  const availability = useRef<HTMLParagraphElement>(null);
   const focusAfterExpansion = useRef<'heading' | 'trigger' | null>(null);
   const refreshFocus = useRef<{ trigger: HTMLButtonElement; moved: boolean } | null>(null);
   const id = useId();
@@ -106,7 +110,7 @@ function CopyLoanVisit({
     if (!pending || searching) return;
     refreshFocus.current = null;
     if (pending.moved || !source.isCurrent('copy.list')) return;
-    (failed || unavailable ? retry.current : (trigger.current ?? more.current))?.focus();
+    (failed || unavailable ? retry.current : (trigger.current ?? more.current ?? availability.current))?.focus();
   }, [failed, read, searching, source, unavailable]);
   const startSearch = (cursor: string | null, button?: HTMLButtonElement) => {
     if (!source.isCurrent('copy.list')) return;
@@ -139,6 +143,8 @@ function CopyLoanVisit({
   const exhausted = outcome?.kind === 'exhausted' || (outcome === undefined && !!read && !read.item);
   const continuation = outcome?.kind === 'continuation' ? outcome.cursor : null;
   const controlsDisabled = disabled || searching || failed;
+  const copyCanStartLoan = copy.status === 'owned' && copy.disposedOn === null && copy.kind !== null;
+  const title = copy.subject ? displayLibraryTitle(copy.subject.label, getLocale()) : undefined;
   return (
     <section className="min-w-0 space-y-4 rounded-lg border border-border p-4" aria-labelledby={`${id}-title`}>
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -155,6 +161,10 @@ function CopyLoanVisit({
           {m.library_copy_loans()}
         </Button>
       </header>
+      <CopyLabel copyId={copy.id} title={title} canDownload={() => source.isCurrent('copy.list')} disabled={disabled} />
+      <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+        {m.library_copy_status()}: <span lang={copy.statusLabelLanguage}>{copy.statusLabel ?? copy.status}</span>
+      </p>
       {failed || unavailable ? (
         <div className="space-y-3">
           <p role="status">
@@ -187,9 +197,20 @@ function CopyLoanVisit({
       {read && !unavailable ? (
         <>
           {found ? (
-            <LoanFacts loan={found.loan} today={read.page.boundary?.today ?? null} />
+            <>
+              {!searching && !failed ? <p className="text-sm">{m.library_loans_open_copy()}</p> : null}
+              <LoanFacts loan={found.loan} today={read.page.boundary?.today ?? null} />
+            </>
           ) : exhausted ? (
-            <p className="text-sm text-muted-foreground">{m.library_loans_create_copy()}</p>
+            !searching && !failed ? (
+              <p
+                ref={availability}
+                tabIndex={-1}
+                className="rounded-sm text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {copyCanStartLoan ? m.library_loans_no_open_copy() : m.library_loans_copy_unavailable_action()}
+              </p>
+            ) : null
           ) : (
             <Button
               ref={more}
@@ -202,7 +223,7 @@ function CopyLoanVisit({
               {m.library_loans_more()}
             </Button>
           )}
-          {found || exhausted ? (
+          {found || (exhausted && copyCanStartLoan) ? (
             <>
               <Button
                 ref={trigger}

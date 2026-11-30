@@ -60,6 +60,8 @@ import openingRead from './auth-barriers-opening-read.sql';
 import fenceRead from './lifecycle-fence-read.sql';
 import fenceClear from './lifecycle-fence-clear.sql';
 import barrierReceiptRead from './auth-barriers-receipt-read.sql';
+import emailFenceRead from './auth-barriers-email-fence-read.sql';
+import emailCurrent from './auth-barriers-email-current.sql';
 import handleHold from './lifecycle-handle-hold.sql';
 import handlePublish from './lifecycle-handle-publish.sql';
 import operationRead from './lifecycle-handle-operation-read.sql';
@@ -161,8 +163,12 @@ export type AuthenticationBarrierReceipt = {
 export type LifecycleRequest = Omit<PermissionContext, 'pool'> & { actor: AccountActor };
 type LifecycleReadBoundary = Pick<LifecycleRequest, 'deadline' | 'work'>;
 export type LifecycleCommand = { accountId: string; key: string };
+export type EmailChangeManagement = {
+  prepare(attempt: CommandAttempt): Promise<object>;
+  authorize(tx: AccessClient, attempt: CommandAttempt, proof: object): Promise<void>;
+};
 export type AuthenticationBarrierCommand = LifecycleCommand & {
-  purpose: 'consent-reduction' | 'recovery';
+  purpose: 'consent-reduction' | 'recovery' | 'email-change';
   expectedMinimumAuthnEpoch: number;
   proofReference: string;
   proofDigest: string;
@@ -495,7 +501,7 @@ export function createLifecycleInternals(
     const input = { ...value };
     const route = accountRoute(input.accountId);
     requireAllowed(
-      ['consent-reduction', 'recovery'].includes(input.purpose) &&
+      ['consent-reduction', 'recovery', 'email-change'].includes(input.purpose) &&
         typeof input.operationKey === 'string' &&
         input.operationKey.length > 0 &&
         input.operationKey.length <= 128 &&
@@ -1293,11 +1299,12 @@ export function createLifecycleInternals(
       value: AuthenticationBarrierCommand,
       verifyAtAttempt: () => Promise<boolean>,
       management?: OpeningManagement,
+      emailManagement?: EmailChangeManagement,
     ) {
       const input = { ...value };
       const route = accountRoute(input.accountId);
       requireAllowed(
-        ['consent-reduction', 'recovery'].includes(input.purpose) &&
+        ['consent-reduction', 'recovery', 'email-change'].includes(input.purpose) &&
           epoch(input.expectedMinimumAuthnEpoch) &&
           input.expectedMinimumAuthnEpoch < 2147483647 &&
           /^[a-f0-9]{64}$/.test(input.proofReference) &&
@@ -1349,13 +1356,26 @@ export function createLifecycleInternals(
               // advance never needs it, so a refusal here is only held until the lock shows the floor.
               const opening =
                 input.openingReceiptId === undefined ? undefined : await readOpening(attempt).catch(() => undefined);
-              return { verified, opening };
+              let email: { proof: object } | { error: unknown } | undefined;
+              if (input.purpose === 'email-change' && emailManagement) {
+                try {
+                  email = { proof: await emailManagement.prepare(attempt) };
+                } catch (error) {
+                  email = { error };
+                }
+              }
+              return { verified, opening, email };
             },
-            async authorize(tx, attempt, prepared: { verified: boolean; opening?: PreparedOpening }) {
-              requireAllowed(
-                prepared.verified === true &&
-                  Date.parse(input.proofExpiresAt) > Date.parse(authoritativeTimeValue(attempt.time)),
-              );
+            async authorize(
+              tx,
+              attempt,
+              prepared: {
+                verified: boolean;
+                opening?: PreparedOpening;
+                email?: { proof: object } | { error: unknown };
+              },
+            ) {
+              requireAllowed(prepared.verified === true);
               const { opening } = prepared;
               // Route then id order, the operator's account included, as every lock of the pair.
               const accounts = await lockAccounts(tx, [input.accountId, ...(opening ? [opening.row.operatorId] : [])]);
@@ -1366,14 +1386,40 @@ export function createLifecycleInternals(
                 account.state === 'active' &&
                   account.kind === 'actor' &&
                   automated === (input.openingReceiptId !== undefined) &&
-                  (input.purpose !== 'recovery' || (!automated && account.fenced)),
+                  (input.purpose !== 'recovery' || !automated),
               );
               const floor = BigInt(account.minimumAuthnEpoch);
               requireAllowed(
                 floor === BigInt(input.expectedMinimumAuthnEpoch) ||
                   floor === BigInt(input.expectedMinimumAuthnEpoch + 1),
               );
-              if (floor !== BigInt(input.expectedMinimumAuthnEpoch)) return 'receipt-only';
+              // A committed email cutover owns its exact fence until Auth's CAS
+              // completes. Neither a newly consumed recovery nor consent can
+              // take its receipt or advance past it. Point read under account lock.
+              const emailFence =
+                account.receiptId &&
+                (await emailFenceRead.run(tx, {
+                  route,
+                  account_id: input.accountId,
+                  receipt_id: account.receiptId,
+                }));
+              requireAllowed(!account.fenced || !emailFence || input.purpose === 'email-change');
+              if (floor !== BigInt(input.expectedMinimumAuthnEpoch)) {
+                // Only email's already committed exact receipt can outlive its
+                // admission expiry; runCommand still requires its original digest.
+                requireAllowed(
+                  input.purpose === 'email-change' ||
+                    Date.parse(input.proofExpiresAt) > Date.parse(authoritativeTimeValue(attempt.time)),
+                );
+                if (input.purpose === 'email-change') requireAllowed(emailFence);
+                return 'receipt-only';
+              }
+              requireAllowed(Date.parse(input.proofExpiresAt) > Date.parse(authoritativeTimeValue(attempt.time)));
+              if (input.purpose === 'email-change') {
+                requireAllowed(!automated && !account.fenced && emailManagement && prepared.email);
+                if ('error' in prepared.email) throw prepared.email.error;
+                await emailManagement.authorize(tx, attempt, prepared.email.proof);
+              }
               if (automated) {
                 requireAllowed(management && opening);
                 const current = await openingRow(tx);
@@ -1400,6 +1446,88 @@ export function createLifecycleInternals(
           });
           requireAllowed(receipts[0]);
           return receipts[0];
+        },
+      );
+    },
+    async confirmEmailChangeBarrier(value: AuthenticationBarrierReceipt): Promise<boolean> {
+      const input = { ...value };
+      requireAllowed(input.purpose === 'email-change');
+      if (!(await confirmBarrier(input))) return false;
+      return !!(await emailCurrent.run(pool, {
+        route: accountRoute(input.accountId),
+        account_id: input.accountId,
+        receipt_id: input.receiptId,
+        minimum_authn_epoch: String(input.minimumAuthnEpoch),
+      }));
+    },
+    /** Auth's exact applied address CAS is resolved outside the account lock on
+     * every attempt. This never establishes a session: the new address must sign in.
+     */
+    async completeEmailChangeBarrier(
+      value: AuthenticationBarrierReceipt & { proofReference: string; proofDigest: string },
+      verifyAtAttempt: () => Promise<boolean>,
+    ) {
+      const input = { ...value };
+      const route = accountRoute(input.accountId);
+      requireAllowed(
+        input.purpose === 'email-change' &&
+          /^[a-f0-9]{64}$/.test(input.proofReference) &&
+          /^[a-f0-9]{64}$/.test(input.proofDigest) &&
+          typeof verifyAtAttempt === 'function',
+      );
+      return execute(
+        {
+          route,
+          id: input.accountId,
+          kind: 'authentication-established',
+          key: `email-completion:${input.receiptId}`,
+          input,
+          authorization: {
+            action: 'authentication-establish',
+            resource: { route, id: input.accountId },
+            async prepare() {
+              return (await verifyAtAttempt()) && (await confirmBarrier(input));
+            },
+            async authorize(tx, _attempt, verified) {
+              requireAllowed(verified === true);
+              const account = await locked(tx, input.accountId);
+              requireAllowed(
+                account.state === 'active' &&
+                  account.kind === 'actor' &&
+                  account.operatorAccountId === null &&
+                  account.receiptId === input.receiptId &&
+                  account.minimumAuthnEpoch === String(input.minimumAuthnEpoch),
+              );
+              requireAllowed(
+                await emailFenceRead.run(tx, {
+                  route,
+                  account_id: input.accountId,
+                  receipt_id: input.receiptId,
+                }),
+              );
+              return account.fenced ? 'execute' : 'receipt-only';
+            },
+            denied: () => new LifecycleDeniedError(),
+          },
+        },
+        async (tx, transactionId) => {
+          requireAllowed(
+            affected(
+              await fenceClear.run(tx, {
+                route,
+                account_id: input.accountId,
+                receipt_id: input.receiptId,
+                minimum_authn_epoch: String(input.minimumAuthnEpoch),
+                authn_epoch: String(input.minimumAuthnEpoch),
+                transaction_id: transactionId,
+              }),
+            ),
+          );
+          return {
+            accountId: input.accountId,
+            receiptId: input.receiptId,
+            minimumAuthnEpoch: String(input.minimumAuthnEpoch),
+          };
         },
       );
     },

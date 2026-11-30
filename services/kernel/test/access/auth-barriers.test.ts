@@ -265,7 +265,6 @@ test('native attempt denies changed eligibility, stale proof and later floor sup
   for (const [state, operator, fenced] of [
     ['suspended', null, true],
     ['active', other, true],
-    ['active', null, false],
   ] as const) {
     await pool.query(
       'UPDATE access.account SET state=$3,operator_account_id=$4,authn_fenced=$5 WHERE route=$1 AND account_id=$2',

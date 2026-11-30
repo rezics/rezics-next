@@ -86,18 +86,31 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
       </p>
       {result.state === 'ambiguous' && (
         <ul aria-labelledby={statusId} className="divide-y">
-          {result.editions.map((edition) => (
-            <li key={edition.id} className="py-2">
-              <a className="underline underline-offset-4" href={subjectHref(edition, locale).href}>
-                {edition.label || m.subject_value_unlabelled({}, options)}
-              </a>
-              {(edition.format || edition.language) && (
-                <p className="text-sm text-muted-foreground">
-                  {[edition.format, edition.language].filter(Boolean).join(' · ')}
-                </p>
-              )}
-            </li>
-          ))}
+          {result.editions.map((edition) => {
+            const label = edition.label || m.subject_value_unlabelled({}, options);
+            const copiesHref = `/${locale}/library/copies?subjectId=${encodeURIComponent(edition.id)}`;
+            return (
+              <li key={edition.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <a className="underline underline-offset-4" href={subjectHref(edition, locale).href}>
+                    {label}
+                  </a>
+                  {(edition.format || edition.language) && (
+                    <p className="text-sm text-muted-foreground">
+                      {[edition.format, edition.language].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                </div>
+                <a
+                  className="text-sm underline underline-offset-4"
+                  href={copiesHref}
+                  aria-label={`${m.library_copy_add({}, options)} — ${label}`}
+                >
+                  {m.library_copy_add({}, options)}
+                </a>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

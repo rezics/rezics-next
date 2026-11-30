@@ -371,7 +371,7 @@
       "owner": "accounts",
       "paths": ["services/kernel/src/access/application/**"],
       "publicEntries": ["services/kernel/src/access/application/index.ts"],
-      "allowedDependencies": ["kernel-access-contract", "kernel-access-core"],
+      "allowedDependencies": ["kernel-access-contract", "kernel-access-core", "kernel-route-contract"],
       "capabilities": ["access-use-cases"]
     },
     {

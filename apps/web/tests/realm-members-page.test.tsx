@@ -1,3 +1,4 @@
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { dirname } from 'node:path';
@@ -6,7 +7,12 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { QueryClient } from '@tanstack/react-query';
 import { realmMembersLifetimeSource } from '../src/community/members/lifetime';
 import type { MembersCaller } from '../src/community/members/page';
-import type { MemberAdditionIntent, MemberPageRead, RealmMembersSource } from '../src/community/members/source';
+import type {
+  MemberAdditionIntent,
+  MemberPageRead,
+  MemberRemovalIntent,
+  RealmMembersSource,
+} from '../src/community/members/source';
 import type {
   NativeRealmMemberRow,
   NativeRealmMembersRead,
@@ -450,6 +456,75 @@ test('selected addition reviews the entered identity, retries one immutable comm
   expect(document.activeElement?.textContent).toBe(m.realm_members_heading());
 });
 
+test('selected removal reviews one episode, replays it and shows the exact receipt after refresh', async () => {
+  const base = source();
+  const commands: MemberRemovalIntent[] = [];
+  let ended = false;
+  let statusReads = 0;
+  await render({
+    ...base,
+    readPage: async (address) => {
+      const read = await base.readPage(address);
+      return ended && read.kind === 'ready' ? { ...read, page: { ...read.page, rows: [] } } : read;
+    },
+    readSelected: async (address) => {
+      if (address.membershipInterval === undefined && ++statusReads === 1) return { kind: 'failed' };
+      return {
+        kind: 'ready',
+        realmId: address.realmId,
+        authority: address.authority,
+        identity: { accountId: 'a', reference: 'account-a', label: 'Exact selected account' },
+        membership: ended ? 'none' : 'current',
+        membershipInterval: ended ? null : 'producer-interval-a',
+        membershipEpisode: ended ? 'former-member-observation' : 'producer-interval-a',
+        advice: { add: 'unavailable', ban: 'unavailable', unban: 'unavailable', remove: 'available' },
+      };
+    },
+    removeMember: async (intent) => {
+      commands.push(intent);
+      return commands.length === 1
+        ? { kind: 'unknown' }
+        : {
+            kind: 'accepted',
+            receipt: {
+              realmId: intent.realmId,
+              accountId: intent.accountId,
+              episode: intent.episode,
+              workflowId: 'realm-removal-workflow-receipt',
+            },
+          };
+    },
+  });
+
+  await click(m.realm_members_inspect());
+  await click(m.realm_members_remove());
+  const review = host.querySelector('[role="group"]');
+  expect(review?.textContent).toContain('Exact selected account');
+  expect(review?.textContent).toContain('Exact Realm');
+  expect(commands).toHaveLength(0);
+  await click(m.realm_bans_cancel());
+  expect(document.activeElement?.textContent).toBe(m.realm_members_remove());
+  await click(m.realm_members_remove());
+  await click(m.realm_members_remove());
+  expect(host.textContent).toContain(m.realm_members_remove_uncertain());
+  await click(m.realm_members_retry_command());
+  expect(commands).toHaveLength(2);
+  expect(commands[0]).toBe(commands[1]);
+  expect(commands[0]).toMatchObject({ realmId: 'realm', accountId: 'a', episode: 'producer-interval-a' });
+  expect(host.textContent).toContain('realm-removal-workflow-receipt');
+  expect(host.textContent).toContain(m.realm_members_remove_pending());
+  expect(host.textContent).toContain('Similar name');
+
+  await click(m.realm_members_check_status());
+  expect(host.textContent).toContain(m.realm_members_remove_status_unavailable());
+  expect(host.textContent).toContain('realm-removal-workflow-receipt');
+  ended = true;
+  await click(m.realm_members_check_status());
+  expect(host.textContent).toContain(m.realm_members_remove_ended());
+  expect(host.textContent).toContain('realm-removal-workflow-receipt');
+  expect(host.textContent).not.toContain('Similar name');
+});
+
 test('selected ban and unban review the exact identity and use the existing native command/readback owner', async () => {
   const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000201';
   const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000301';
@@ -468,7 +543,15 @@ test('selected ban and unban review the exact identity and use the existing nati
         reads++;
         const response = Response.json({
           items: banned
-            ? [{ accountId, reason: 'Selected moderation reason', actor: null, at: '2026-11-01T00:00:00Z' }]
+            ? [
+                {
+                  accountId,
+                  reason: 'Selected moderation reason',
+                  actor: null,
+                  at: '2026-11-01T00:00:00Z',
+                  expiresAt: null,
+                },
+              ]
             : [],
           next: null,
         });
@@ -488,10 +571,14 @@ test('selected ban and unban review the exact identity and use the existing nati
             reason: 'Selected moderation reason',
             actor: null,
             at: '2026-11-01T00:00:00Z',
+            expiresAt: null,
             workflowId: null,
           },
         });
       }
+      expect(new URL(next.url).searchParams.get('expectedEpisode')).toBe(
+        realmBanEpisodeFixture(realmId, { accountId, at: '2026-11-01T00:00:00Z' }).unban.episode,
+      );
       banned = false;
       writeFinished.resolve();
       return new Response(null, { status: 204 });
@@ -522,6 +609,20 @@ test('selected ban and unban review the exact identity and use the existing nati
         ready: true,
         read,
         write: (input) => writeRealmBan(client, request(), {}, input),
+        inspect: async (input) =>
+          banned
+            ? {
+                state: 'current',
+                input,
+                ban: realmBanEpisodeFixture(realmId, {
+                  accountId,
+                  reason: 'Selected moderation reason',
+                  actor: null,
+                  at: '2026-11-01T00:00:00Z',
+                  expiresAt: null,
+                }),
+              }
+            : { state: 'absent', input },
         selectedMember,
       }),
     );

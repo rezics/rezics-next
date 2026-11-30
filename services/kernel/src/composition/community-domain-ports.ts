@@ -9,6 +9,7 @@ import * as nativeRequestAccess from '../request/access.ts';
 import * as nativeAccessResourceDenials from '../access/resource-denials.ts';
 import * as nativeAccessIndex from '../access/index.ts';
 import * as nativeAccessCommandAdmission from '../access/command-admission.ts';
+import { deriveAccess } from '../access/derived-access.ts';
 import * as nativeAccessPermission from '../access/permission.ts';
 import * as nativeSemanticEligibility from '../semantic/eligibility.ts';
 import * as nativeSemanticMerges from '../semantic/merges.ts';
@@ -44,6 +45,7 @@ import * as nativeLibraryFollows from '../library/follows.ts';
 /** Bind native owners at the process boundary, without a Community-to-provider value edge. */
 export function composeCommunityDomainPorts(): void {
   bindCommunityDomainPorts({
+    deriveAccess,
     createRealmOwnershipCommands: nativeAccessRealmOwnership.createRealmOwnershipCommands,
     assertRealmOwnerMayLeave: nativeAccessRealmOwnership.assertRealmOwnerMayLeave,
     lockRealmOwnership: nativeAccessRealmOwnership.lockRealmOwnership,

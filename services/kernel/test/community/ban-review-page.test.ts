@@ -120,6 +120,116 @@ test.serial(
 );
 
 test.serial(
+  'finite bans disclose their original expiry and page separately from indefinite bans',
+  async () => {
+    const r = await realm();
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+    const expiresAt = at(30);
+    const later = at(60);
+    const target = `${path(r)}/${fixture.member.id}`;
+    const now = at(-1);
+    expect((await call('PUT', target, fixture.owner, { reason: 'Past expiry', expiresAt: now })).status).toBe(400);
+    expect((await call('PUT', target, fixture.member, { reason: 'No authority', expiresAt })).status).toBe(403);
+    await json(await ban(r, fixture.subjectOwner.id));
+    await json(
+      await call('PUT', `${path(r)}/${fixture.outsider.id}`, fixture.owner, { reason: 'Later end', expiresAt: later }),
+    );
+    const command = {
+      method: 'PUT' as const,
+      path: target,
+      actor: fixture.owner,
+      body: { reason: 'Scheduled end', expiresAt },
+      key: JSON.stringify(crypto.randomUUID()),
+    };
+    const first = await json<{ ban: { expiresAt: string } }>(await driver.request(command));
+    expect(first.ban.expiresAt).toBe(expiresAt);
+    expect(await json(await driver.request(command))).toEqual(first);
+    expect(await json(await call('PUT', target, fixture.owner, { reason: 'Do not extend', expiresAt: later }))).toEqual(
+      first,
+    );
+
+    const firstPage = await json<BanReviewPage>(await callRead(r, `?limit=1&selectedAccountId=${fixture.member.id}`));
+    expect(firstPage.items).toMatchObject([{ accountId: fixture.member.id, expiresAt }]);
+    expect(firstPage.selected).toMatchObject({ state: 'current', ban: { expiresAt } });
+    expect(firstPage.next).not.toBeNull();
+    const second = await json<BanReviewPage>(
+      await callRead(r, `?limit=1&cursor=${encodeURIComponent(firstPage.next!)}`),
+    );
+    expect(second.items).toMatchObject([{ accountId: fixture.outsider.id, expiresAt: later }]);
+    expect(second.next).not.toBeNull();
+    const third = await json<BanReviewPage>(await callRead(r, `?limit=1&cursor=${encodeURIComponent(second.next!)}`));
+    expect(third.items).toMatchObject([{ accountId: fixture.subjectOwner.id, expiresAt: null }]);
+    expect(third.next).toBeNull();
+
+    const { system } = communityFixtureRuntime();
+    const intervalsAt = async (probe: string) =>
+      (
+        await system.database.pool.query<{ realm: number; access: number }>(
+          `SELECT
+          (SELECT count(*)::int FROM community.realm_ban
+            WHERE realm_id = $1 AND account_id = $2 AND valid @> $3::timestamptz) AS realm,
+          (SELECT count(*)::int FROM access.resource_denial
+            WHERE resource_id = $1 AND subject_id = $2 AND reason = 'realm_ban'
+              AND valid @> $3::timestamptz) AS access`,
+          [r.realmId, fixture.member.id, probe],
+        )
+      ).rows;
+    expect(await intervalsAt(new Date(Date.parse(expiresAt) - 1).toISOString())).toEqual([{ realm: 1, access: 2 }]);
+    expect(await intervalsAt(expiresAt)).toEqual([{ realm: 0, access: 0 }]);
+    expect((await unban(r, fixture.member.id)).status).toBe(204);
+    expect(
+      (await json<BanReviewPage>(await callRead(r, `?selectedAccountId=${fixture.member.id}`))).selected,
+    ).toMatchObject({ state: 'absent', accountId: fixture.member.id });
+  },
+  120_000,
+);
+
+test.serial(
+  'exact early unban replays its receipt without lifting a later ban for the same account',
+  async () => {
+    const r = await realm();
+    const endpoint = `${path(r)}/${fixture.member.id}`;
+    const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
+    const selectedQuery = `?selectedAccountId=${fixture.member.id}`;
+    async function currentEpisode() {
+      const { selected } = await json<BanReviewPage>(await callRead(r, selectedQuery));
+      if (selected.state !== 'current') throw new Error('Expected the current Realm ban episode');
+      return selected.ban;
+    }
+
+    await json(await call('PUT', endpoint, fixture.owner, { reason: 'Original timed ban', expiresAt }));
+    const original = await currentEpisode();
+    const command = {
+      method: 'DELETE' as const,
+      path: `${endpoint}?expectedEpisode=${original.unban.episode}`,
+      actor: fixture.owner,
+      key: JSON.stringify(crypto.randomUUID()),
+    };
+    const ended = await driver.request(command);
+    expect(ended.status).toBe(204);
+    expect((await json<BanReviewPage>(await callRead(r, selectedQuery))).selected).toMatchObject({ state: 'absent' });
+    await json(await call('PUT', endpoint, fixture.owner, { reason: 'Replacement timed ban', expiresAt }));
+    const replacement = await currentEpisode();
+    expect(replacement.unban.episode).not.toBe(original.unban.episode);
+
+    const stale = await call('DELETE', command.path);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ code: 'conflict' });
+    expect((await driver.request(command)).status).toBe(204);
+    expect(await currentEpisode()).toEqual(replacement);
+    const { system } = communityFixtureRuntime();
+    const denials = await system.database.pool.query(
+      `SELECT action FROM access.resource_denial
+       WHERE resource_id = $1 AND subject_id = $2 AND reason = 'realm_ban' AND valid @> clock_timestamp()
+       ORDER BY action`,
+      [r.realmId, fixture.member.id],
+    );
+    expect(denials.rows).toEqual([{ action: 'realm:join' }, { action: 'realm:participate' }]);
+  },
+  120_000,
+);
+
+test.serial(
   '20/21 and 100/101 raw boundaries, exact selection outside the page and same-input continuation',
   async () => {
     const r = await realm();

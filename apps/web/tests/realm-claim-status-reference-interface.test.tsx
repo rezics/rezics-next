@@ -352,3 +352,41 @@ test('actual caller lifetime retirement withholds an admitted receipt and suppre
     expect(reads).toHaveLength(1);
   });
 });
+
+test('only a current pending claimant can confirm withdrawal from the exact status page', async () => {
+  await mounted(async ({ host, render, click }) => {
+    const withdrawals: unknown[] = [];
+    const readback: unknown[] = [];
+    const withdrawnAt = '2026-10-31T13:00:00.000Z';
+    const adapter: RealmClaimStatusAdapter = {
+      async withdraw(input) {
+        withdrawals.push(input);
+        const { currentEpisode: _episode, approvedAt: _approval, ...identity } = pending;
+        return { kind: 'withdrawn', receipt: { ...identity, state: 'withdrawn', withdrawnAt } };
+      },
+      async read(input) {
+        readback.push(input);
+        return own({ ...pending, state: 'withdrawn', withdrawnAt });
+      },
+    };
+    const button = (title: string) => Array.from(host.querySelectorAll('button')).find((b) => b.textContent === title);
+    await render(own({ ...pending, currentEpisode: false }), { adapter });
+    expect(button(m.realm_claim_withdraw())).toBeUndefined();
+    await render(own(), { adapter });
+    await click(button(m.realm_claim_withdraw())!);
+    expect(host.textContent).toContain(m.realm_claim_withdraw_confirmation());
+    expect(document.activeElement).toBe(button(m.realm_claim_withdraw_cancel()));
+    expect(withdrawals).toEqual([]);
+    await click(button(m.realm_claim_withdraw_cancel())!);
+    expect(document.activeElement).toBe(button(m.realm_claim_withdraw()));
+    await click(button(m.realm_claim_withdraw())!);
+    await click(button(m.realm_claim_withdraw_confirm())!);
+    const exact = { realmId: pending.realmId, requestId: pending.requestId };
+    expect(withdrawals).toEqual([{ ...exact, idempotencyKey: expect.any(String) }]);
+    expect(readback).toEqual([exact]);
+    expect(host.querySelector('h2')?.textContent).toBe(m.realm_claim_status_withdrawn());
+    expect(host.querySelector(`time[datetime="${withdrawnAt}"]`)).not.toBeNull();
+    expect(host.querySelector('details dd')?.textContent).toBe(pending.requestId);
+    expect(button(m.realm_claim_withdraw())).toBeUndefined();
+  });
+});

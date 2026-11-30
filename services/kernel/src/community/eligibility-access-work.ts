@@ -59,9 +59,9 @@ type Plan = Readonly<{ keys: number; rows: number; projection: unknown }>;
  * publication_head tuple; its null pointer is still projected and compared.
  * space-eligibility-read.sql: two unique candidates, plus input, materialized
  * identity, outer input cross product, head join and projection: 2 + 5 = 7.
- * read-ban-current.sql: n <= 2 partial-unique current keys, n filter candidates,
- * one projection and one LIMIT output: 2n + 2. Closed history is excluded by
- * realm_ban_current. No result, including an empty seek, refunds these rows.
+ * read-ban-current.sql: n <= 2 unique temporal keys at T, n filter candidates,
+ * one projection and one LIMIT output: 2n + 2. The temporal primary key excludes
+ * ended episodes. No result, including an empty seek, refunds these rows.
  *
  * Each dispatch also charges its query point; prepare includes the pool wait.
  * These projections follow schema.sql's UUIDs, enums, bigint, title/summary,

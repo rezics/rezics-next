@@ -7,6 +7,7 @@ import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
 import { NATIVE_PHASE_VERSION, NATIVE_PHASE_END } from './erasure-role-upgrade.ts';
 import { readAuthSdkFence } from './sdk-retirement-fence.ts';
 import { nativeErasurePage } from './erasure-native.ts';
+import type { EmailChangeDelivery } from './email-change-delivery.ts';
 
 export type { CurrentAuthReceivingClosure } from '@rezics/auth-contract';
 
@@ -136,6 +137,7 @@ export function createAuthReceivingClosureProducer(
   database: Pool,
   ports: TrustedAccessPorts,
   beforePage: (id: string, restoreGeneration?: string, deadline?: number) => Promise<void>,
+  emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
 ): AuthReceivingClosureProducer {
   return {
     async readClosure({ barrier, nativeObligationId, binding, deadline }) {
@@ -172,6 +174,8 @@ export function createAuthReceivingClosureProducer(
           undefined,
           pending.restore_generation ?? undefined,
           (id, generation) => beforePage(id, generation, deadline),
+          emailChangeDelivery,
+          deadline,
         );
       if (Date.now() >= deadline) return null;
       return copyTransaction(bounded, async (tx) => {
