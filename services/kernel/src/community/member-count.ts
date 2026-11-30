@@ -49,6 +49,22 @@ export function readRealmMemberCount(
     });
 }
 
+/** Seek work from both native progress tables. New work behind this cursor belongs to the next upkeep. */
+export async function nextRealmMemberCountHome(pool: Pick<Pool, 'query'>, start: number): Promise<number> {
+  if (!Number.isInteger(start) || start < 0 || start > PARTITIONS)
+    throw new RangeError('Invalid member count partition');
+  const { rows } = await pool.query<{ home: number }>(
+    `SELECT LEAST(
+       (SELECT partition_no FROM community.realm_member_count_install
+        WHERE partition_no >= $1 AND NOT complete ORDER BY partition_no LIMIT 1),
+       (SELECT route / 16 FROM community.realm_member_count
+        WHERE route >= $1 * 16 AND NOT initialized ORDER BY route,realm_id LIMIT 1),
+       $2::integer) AS home`,
+    [start, PARTITIONS],
+  );
+  return rows[0]!.home;
+}
+
 /** One native segment: fifty raw Realm install keys OR fifty raw open source
  * keys. Progress and deltas share the source control lock and command snapshot. */
 export async function maintainRealmMemberCounts(pool: Pool, partition: number): Promise<boolean> {

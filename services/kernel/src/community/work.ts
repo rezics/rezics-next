@@ -16,7 +16,7 @@ import {
   type SpaceDiscoveryFrontier,
 } from './space-discovery-frontier.ts';
 import { SPACE_DISCOVERY_INVALIDATED } from './space-discovery-events.ts';
-import { maintainRealmMemberCounts } from './member-count.ts';
+import { maintainRealmMemberCounts, nextRealmMemberCountHome } from './member-count.ts';
 import { PARTITIONS, partitionOf } from '../route/route.ts';
 import { registerCommunityAccountErasureWork } from './account-erasure.ts';
 import { communityDeclaredEffects } from './adapters/effects.ts';
@@ -126,7 +126,11 @@ export function createCommunityWorkModule(ambient: CommunityAmbient): WorkModule
       // Use the existing maintenance queue and native command segments. DBOS
       // retains partition locators/continuation only; source progress stays native.
       const countSegment = DBOS.registerStep(
-        (partition: number) => maintainRealmMemberCounts(context.pool, partition),
+        async (start: number): Promise<number | boolean> => {
+          const home = await nextRealmMemberCountHome(context.pool, start);
+          if (home === PARTITIONS) return home;
+          return (await maintainRealmMemberCounts(context.pool, home)) ? home : home + 1;
+        },
         {
           name: 'community.member-count.segment',
           ...COMMAND_STEP_RETRIES,
@@ -151,7 +155,10 @@ export function createCommunityWorkModule(ambient: CommunityAmbient): WorkModule
         // Bound workflow history as well as each native segment. Only the home
         // locator crosses the continuation; the source frontier stays native.
         for (let segment = 0; segment < 50 && partition < PARTITIONS; segment++) {
-          if (!(await countSegment(partition))) partition++;
+          const next = await countSegment(partition);
+          // DBOS can replay a boolean written by a worker before indexed discovery.
+          if (typeof next === 'number') partition = next;
+          else if (!next) partition++;
         }
         if (partition < PARTITIONS) await continueCount(partition);
       };
