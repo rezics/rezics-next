@@ -179,8 +179,8 @@ async function admitHostedReadingOwnerHome(
   return { route, epoch: partition.epoch };
 }
 
-async function withHostedReadingOwnerHome<T>(
-  dependencies: HostedReadingDependencies,
+export async function withHostedReadingOwnerHome<T>(
+  dependencies: Pick<HostedReadingDependencies, 'pool'>,
   owner: AccountActor,
   deadline: number,
   action: (client: { query: Pool['query'] }, home: HostedReadingOwnerHome) => Promise<T>,
