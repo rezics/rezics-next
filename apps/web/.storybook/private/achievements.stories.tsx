@@ -11,8 +11,8 @@ import {
   type AchievementOperatorDefinition,
 } from '../../src/features/achievements';
 
-import { PageStory } from '../../stories/page';
-import { prepareLargeAchievements } from '../../kernel/fake/achievement-pages';
+import { PageStory } from '../../src/stories/page';
+import { prepareLargeAchievements } from '../../src/kernel/fake/achievement-pages';
 
 const earnedAt = '2026-11-29T04:00:00.000Z';
 const sampleAccount = '019b37c0-182e-7000-8000-000000000001';
