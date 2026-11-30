@@ -233,6 +233,7 @@ test.serial(
     const currentRealm = await realm();
     const roster = memberPath(currentRealm);
     const removal = `${roster}/${fixture.member.id}`;
+    const follow = `/v1/follows/${currentRealm.spaceId}`;
     const inspect = async () =>
       json<{
         viewer: { authority: string };
@@ -246,6 +247,8 @@ test.serial(
       }>(await call('GET', `${roster}?accountId=${fixture.member.id}`));
     await json(await call('POST', roster, fixture.owner, { accountId: fixture.member.id }), 202);
     await driver.settle();
+    const originalFollow = await json(await call('GET', follow, fixture.member));
+    expect(originalFollow).toMatchObject({ follow: { state: 'following', reason: 'membership' } });
     const original = await inspect();
     const reviewed = { episode: original.selected.episode, authority: original.viewer.authority };
     expect(original.selected.actions.removeMember).toMatchObject({
@@ -280,8 +283,9 @@ test.serial(
     const after = await inspect();
     expect(after.items).toEqual([]);
     expect(after.selected).toMatchObject({ membership: 'none', banState: 'clear' });
+    expect(await json(await call('GET', follow, fixture.member))).toEqual(originalFollow);
 
-    await json(await call('POST', roster, fixture.owner, { accountId: fixture.member.id }), 202);
+    await json(await call('POST', `/v1/realms/${currentRealm.realmId}/membership`, fixture.member), 202);
     await driver.settle();
     const rejoined = await inspect();
     expect(rejoined.selected.membership).toBe('member');
