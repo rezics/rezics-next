@@ -196,26 +196,21 @@ async function lockCopy(tx: CommandTransaction, route: number, accountId: string
   return readCopy(tx, route, accountId, copyId);
 }
 
-function dateText(value: string | Date | null): string | null {
-  if (value === null) return null;
-  return value instanceof Date ? value.toISOString().slice(0, 10) : value;
-}
-
 function loanFromRow(row: LoanRow): Loan {
   const counterparty =
     row.counterpartyKind === 'name'
       ? { kind: 'name' as const, name: row.counterpartyName! }
       : { kind: 'person' as const, personId: row.counterpartyPersonId! };
-  const voidedOn = dateText(row.voidedOn);
+  const { voidedOn } = row;
   return Object.freeze({
     id: row.loanId,
     accountId: row.accountId,
     copyId: row.copyId,
     direction: row.direction,
     counterparty: Object.freeze(counterparty),
-    startedOn: dateText(row.startedOn)!,
-    dueOn: dateText(row.dueOn),
-    returnedOn: dateText(row.returnedOn),
+    startedOn: row.startedOn,
+    dueOn: row.dueOn,
+    returnedOn: row.returnedOn,
     ...(voidedOn === null ? {} : { voidedOn }),
     revision: Number(row.revision),
   });
@@ -658,8 +653,8 @@ export function createLoanCommands(config: Dependencies) {
             rows.rows.length > size && last
               ? [
                   filter === 'open'
-                    ? (dateText(last.dueOn) ?? UNDATED_SORT_DAY)
-                    : dateText(last.returnedOn ?? last.voidedOn)!,
+                    ? (last.dueOn ?? UNDATED_SORT_DAY)
+                    : (last.returnedOn ?? last.voidedOn)!,
                   last.loanId,
                   ...(filter === 'open' ? [last.dueOn === null ? 'undated' : 'dated'] : []),
                 ]

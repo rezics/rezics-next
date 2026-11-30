@@ -134,10 +134,10 @@ function loanProjection() {
     counterpartyKind: 'name',
     counterpartyName: '\u{1f9ed}'.repeat(MAX_LOAN_PARTY_SCALARS),
     counterpartyPersonId: uuid,
-    startedOn: '9999-12-31T00:00:00.000Z',
-    dueOn: '9999-12-31T00:00:00.000Z',
-    returnedOn: '9999-12-31T00:00:00.000Z',
-    voidedOn: '9999-12-31T00:00:00.000Z',
+    startedOn: '9999-12-31',
+    dueOn: '9999-12-31',
+    returnedOn: '9999-12-31',
+    voidedOn: '9999-12-31',
     revision: MAX_LOAN_REVISION,
     copySubjectId: uuid,
     copyRevision: MAX_LOAN_REVISION,
@@ -148,18 +148,19 @@ function loanProjection() {
   }));
 }
 
+// Keep calendar dates out of the driver's local-time Date parser.
 const loanColumns = `l.loan_id::text AS "loanId", l.account_id::text AS "accountId", l.copy_id::text AS "copyId",
        l.direction, l.counterparty_kind AS "counterpartyKind", l.counterparty_name AS "counterpartyName",
-       l.counterparty_person_id::text AS "counterpartyPersonId", l.started_on AS "startedOn", l.due_on AS "dueOn",
-       l.returned_on AS "returnedOn", l.voided_on AS "voidedOn", l.revision`;
+       l.counterparty_person_id::text AS "counterpartyPersonId", l.started_on::text AS "startedOn", l.due_on::text AS "dueOn",
+       l.returned_on::text AS "returnedOn", l.voided_on::text AS "voidedOn", l.revision`;
 const pageColumns = `p.loan_id::text AS "loanId", p.account_id::text AS "accountId", p.copy_id::text AS "copyId",
        p.direction, p.counterparty_kind AS "counterpartyKind", p.counterparty_name AS "counterpartyName",
-       p.counterparty_person_id::text AS "counterpartyPersonId", p.started_on AS "startedOn", p.due_on AS "dueOn",
-       p.returned_on AS "returnedOn", p.voided_on AS "voidedOn", p.revision`;
+       p.counterparty_person_id::text AS "counterpartyPersonId", p.started_on::text AS "startedOn", p.due_on::text AS "dueOn",
+       p.returned_on::text AS "returnedOn", p.voided_on::text AS "voidedOn", p.revision`;
 const openLoan = 'returned_on IS NULL AND voided_on IS NULL';
 const copyJoin = `LEFT JOIN LATERAL (
   SELECT c.subject_id::text AS "copySubjectId", c.revision AS "copyRevision", c.kind AS "copyKind",
-         c.status AS "copyStatus", c.disposed_on AS "copyDisposedOn", c.deletion_id::text AS "copyDeletionId"
+         c.status AS "copyStatus", c.disposed_on::text AS "copyDisposedOn", c.deletion_id::text AS "copyDeletionId"
     FROM library.copy c
    WHERE c.route=p.route AND c.account_id=p.account_id AND c.copy_id=p.copy_id LIMIT 1
 ) c ON true`;
@@ -177,16 +178,16 @@ export type LoanNativeRow = QueryResultRow & {
   counterpartyKind: 'name' | 'person';
   counterpartyName: string | null;
   counterpartyPersonId: string | null;
-  startedOn: string | Date;
-  dueOn: string | Date | null;
-  returnedOn: string | Date | null;
-  voidedOn: string | Date | null;
+  startedOn: string;
+  dueOn: string | null;
+  returnedOn: string | null;
+  voidedOn: string | null;
   revision: number;
   copySubjectId: string | null;
   copyRevision: number | null;
   copyKind: string | null;
   copyStatus: string | null;
-  copyDisposedOn: string | Date | null;
+  copyDisposedOn: string | null;
   copyDeletionId: string | null;
 };
 export type LoanPageInput = Readonly<{
@@ -217,7 +218,7 @@ export function loanReadPlan(input: Point): LoanNativePlan<LoanNativeRow> {
     'loan-read',
     `SELECT ${loanColumns},
             c.subject_id::text AS "copySubjectId", c.revision AS "copyRevision", c.kind AS "copyKind",
-            c.status AS "copyStatus", c.disposed_on AS "copyDisposedOn", c.deletion_id::text AS "copyDeletionId"
+            c.status AS "copyStatus", c.disposed_on::text AS "copyDisposedOn", c.deletion_id::text AS "copyDeletionId"
        FROM library.copy_loan l
        LEFT JOIN library.copy c ON c.route=l.route AND c.account_id=l.account_id AND c.copy_id=l.copy_id
       WHERE l.route=$1 AND l.account_id=$2 AND l.loan_id=$3`,
@@ -228,14 +229,14 @@ export function loanReadPlan(input: Point): LoanNativePlan<LoanNativeRow> {
   );
 }
 
-export function loanCursorDuePlan(input: Point): LoanNativePlan<{ dueOn: string | Date | null }> {
+export function loanCursorDuePlan(input: Point): LoanNativePlan<{ dueOn: string | null }> {
   return plan(
     'loan-cursor',
-    'SELECT due_on AS "dueOn" FROM library.copy_loan WHERE route=$1 AND account_id=$2 AND loan_id=$3',
+    'SELECT due_on::text AS "dueOn" FROM library.copy_loan WHERE route=$1 AND account_id=$2 AND loan_id=$3',
     pointOperands(input),
     1,
     1,
-    { dueOn: '9999-12-31T00:00:00.000Z' },
+    { dueOn: '9999-12-31' },
   );
 }
 
