@@ -1,6 +1,6 @@
-import { expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { useState } from 'react';
-import { dirname } from 'node:path';
+import { installPostReadingDom } from './post-reading-dom';
 import * as start from '../.storybook/react-start';
 import {
   knowledgeBody,
@@ -20,6 +20,18 @@ import { m } from '../src/paraglide/messages.js';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const dom = installPostReadingDom();
+const originalScrollTo = Object.getOwnPropertyDescriptor(globalThis, 'scrollTo');
+Object.defineProperty(globalThis, 'scrollTo', {
+  configurable: true,
+  value: dom.window.scrollTo.bind(dom.window),
+});
+afterAll(async () => {
+  if (originalScrollTo) Object.defineProperty(globalThis, 'scrollTo', originalScrollTo);
+  else Reflect.deleteProperty(globalThis, 'scrollTo');
+  await dom.restore();
+  mock.restore();
+});
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const notebookSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000044';
@@ -141,7 +153,7 @@ test('existing notebook root creation uses the inventory row subject and observe
     await view.click(view.button('Inspiration'));
     await view.click(view.button('Create document'));
     await view.findText('Saved inspiration');
-    view.expectText('Current private head');
+    view.expectText('Current private version');
     expect(outlines).toEqual([{ notebookId, parentPlacementId: null, cursor: null }]);
     expect(documents).toHaveLength(1);
     expect(documents[0]).toMatchObject({
@@ -320,6 +332,27 @@ test('outline child creation refreshes only the selected parent and requires a n
   }
 });
 
+test('a same-path child destination cannot discard a private draft without confirmation', async () => {
+  const page = await harness();
+  try {
+    const view = await page.mount({ kind: 'create', subjectId: knowledgeSubjectId }, baseOperations({}));
+    const input = await view.findInput('Notebook title');
+    await view.setInput(input, 'Keep this private draft');
+    await view.navigate({
+      notebookId,
+      parentDocumentId: rootOutline().placements[0]!.documentId,
+      parentPlacementId,
+      structureRevisionId,
+    });
+    await view.findText('Changes not saved in this browser will be lost when you leave.');
+    await view.click(view.button('Stay'));
+    expect(input.value).toBe('Keep this private draft');
+    expect(view.search()).toEqual({});
+  } finally {
+    await page.close();
+  }
+});
+
 test('uncertain existing-notebook creation retries the original key, credential and operands', async () => {
   const page = await harness();
   const documents: Array<Parameters<KnowledgePrivateOperations['createDocument']>[0]> = [];
@@ -338,8 +371,8 @@ test('uncertain existing-notebook creation retries the original key, credential 
     await openExistingRoot(view);
     await view.click(view.button('Place the new document here'));
     await view.click(view.button('Create document'));
-    await view.findText('The command outcome is unknown. Retry this exact command to obtain its native receipt.');
-    await view.click(view.button('Retry exact command'));
+    await view.findText('The result is unknown. Retry this same action.');
+    await view.click(view.button('Retry this same action'));
     await view.findText('Saved inspiration');
     expect(documents).toHaveLength(2);
     expect(documents[0]).toEqual(documents[1]);
@@ -379,7 +412,7 @@ test('new-notebook creation remains the default after leaving an existing placem
     await view.click(view.button('New notebook'));
     view.expectMissingText('Owned field notebook');
     await view.click(view.button('Create notebook'));
-    await view.findText('The native notebook command was acknowledged. Its receipt is held for document creation.');
+    await view.findText('The notebook action was accepted. The acceptance is kept for document creation.');
     await view.click(view.button('Create document'));
     await view.findText('New notebook note');
   } finally {
@@ -437,31 +470,7 @@ function baseOperations(overrides: Partial<KnowledgePrivateOperations>): Knowled
 }
 
 async function harness() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/knowledge/new', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    scrollTo: () => undefined,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  window.scrollTo = () => undefined;
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-
+  const { window } = dom;
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -502,7 +511,12 @@ async function harness() {
     );
   }
   const rootRoute = createRootRoute({ component: Outlet });
-  const visitRoute = createRoute({ getParentRoute: () => rootRoute, path: '/knowledge/new', component: Visit });
+  const visitRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/knowledge/new',
+    validateSearch: (search: Record<string, unknown>) => search,
+    component: Visit,
+  });
   const router = createRouter({
     routeTree: rootRoute.addChildren([visitRoute]),
     history: createMemoryHistory({ initialEntries: ['/knowledge/new'] }),
@@ -547,6 +561,11 @@ async function harness() {
       findText,
       button,
       click: (node: HTMLElement) => act(async () => user.click(node)),
+      navigate: (search: Record<string, string>) =>
+        act(async () => {
+          router.history.push(`/knowledge/new?${new URLSearchParams(search)}`);
+        }),
+      search: () => router.state.location.search,
       findInput: async (label: string) => {
         await findText(label);
         const found = [...document.querySelectorAll<HTMLInputElement>('input')].find(
@@ -569,6 +588,7 @@ async function harness() {
     close: async () => {
       await act(async () => root.unmount());
       client.clear();
+      host.remove();
     },
   };
 }

@@ -37,7 +37,11 @@ import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-ex
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
-import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
+import {
+  AuthoringDepartureBoundary,
+  useAuthoringDeparture,
+  type AuthoringLocation,
+} from '../threads/authoring-departure';
 import { readerSessionSource } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { sessionRecoverySignInHref } from '../session/unavailable';
@@ -84,6 +88,8 @@ import {
 } from './private-server';
 import {
   isKnowledgeId,
+  parseKnowledgeChildNoteAddress,
+  parseKnowledgePrivateSubjectSearch,
   type KnowledgeChildNoteAddress,
   type KnowledgeCommand,
   type KnowledgeDocumentReceipt,
@@ -113,9 +119,19 @@ export type KnowledgePrivateNewAddress =
   | Readonly<{ kind: 'create'; subjectId?: never; child: KnowledgeChildNoteAddress }>;
 
 function knowledgeNewNotePath(path: string, address: KnowledgePrivateNewAddress): string {
-  const search = new URLSearchParams(address.child ?? { subjectId: address.subjectId });
+  const search = address.child
+    ? new URLSearchParams(address.child)
+    : new URLSearchParams({ subjectId: address.subjectId });
   return `${path}?${search}`;
 }
+function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLocation): string {
+  if (!pathname.replace(/\/$/, '').endsWith('/knowledge/new')) return pathname;
+  const child = parseKnowledgeChildNoteAddress(search);
+  if (child) return knowledgeNewNotePath(pathname, { kind: 'create', child });
+  const subject = parseKnowledgePrivateSubjectSearch(search);
+  return subject ? knowledgeNewNotePath(pathname, { kind: 'create', ...subject }) : pathname;
+}
+
 export type KnowledgePrivateResumeAddress = Readonly<{ kind: 'resume' } & KnowledgePrivateAddress>;
 export type KnowledgePrivatePageAddress = KnowledgePrivateNewAddress | KnowledgePrivateResumeAddress;
 export type KnowledgePrivateAdmission = 'unknown' | 'available' | 'denied' | 'unavailable';
@@ -913,7 +929,12 @@ function PrivateKnowledgeEditor({
           return;
         }
         const { placement, title } = result.head;
-        if (!placement || placement.placementId !== child.parentPlacementId) {
+        if (
+          result.head.notebookId !== child.notebookId ||
+          result.head.documentId !== child.parentDocumentId ||
+          !placement ||
+          placement.placementId !== child.parentPlacementId
+        ) {
           setPreparationState('not-found');
           return;
         }
@@ -1998,6 +2019,7 @@ function PrivateKnowledgeEditor({
           binding={binding}
           operations={operations}
           admission={access.readOutline}
+          canCreateChild={access.createDocument === 'available'}
           current={() => active.current}
           notebookReturn={notebookReturn}
         />
@@ -2515,7 +2537,7 @@ export function KnowledgePrivatePage({
     void queryClient.invalidateQueries({ queryKey: ['session'], exact: true });
   };
   return (
-    <AuthoringDepartureBoundary sessionBound>
+    <KnowledgePrivateVisitBoundary>
       {access.state === 'ready' ? (
         <PrivateKnowledgeEditorOwner
           owner={owner}
@@ -2546,7 +2568,7 @@ export function KnowledgePrivatePage({
           <AccessNotice state={access.state} locale={locale} returnPath={returnPath} retry={retrySession} />
         </PrivatePageFrame>
       )}
-    </AuthoringDepartureBoundary>
+    </KnowledgePrivateVisitBoundary>
   );
 }
 
@@ -2587,7 +2609,11 @@ export function KnowledgePrivateAccessEntry({
 }
 
 function KnowledgePrivateVisitBoundary({ children }: { children: React.ReactNode }) {
-  return <AuthoringDepartureBoundary sessionBound>{children}</AuthoringDepartureBoundary>;
+  return (
+    <AuthoringDepartureBoundary sessionBound navigationContext={knowledgeAuthoringNavigationContext}>
+      {children}
+    </AuthoringDepartureBoundary>
+  );
 }
 
 function PrivateKnowledgeEditorOwner({

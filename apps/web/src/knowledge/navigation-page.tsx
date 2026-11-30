@@ -29,6 +29,7 @@ export type KnowledgeNavigationAccess = 'available' | 'preparing' | 'denied' | '
 export type KnowledgeNavigationOperations = Readonly<{
   read: KnowledgeNavigationReader;
   organization?: OrganizationOperations;
+  canCreateChild?: boolean;
   current?: () => boolean;
   subscribeRetirement?: (retire: () => void) => () => void;
 }>;
@@ -385,6 +386,7 @@ function KnowledgeOutlineOwner({
           restored={restored}
           embedded={embedded}
           selectedDocumentId={selectedDocumentId}
+          canCreateChild={operations.canCreateChild === true}
         />
       ) : (
         <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>
@@ -425,6 +427,7 @@ function KnowledgeOutlineRows({
   ...props
 }: {
   reading: KnowledgeOutlineReading;
+  canCreateChild: boolean;
   locale: string;
   binding: string;
   returning?: KnowledgeNavigationReturn | undefined;
@@ -456,8 +459,10 @@ function KnowledgeOutlineBranchRows({
   restored,
   embedded,
   selectedDocumentId,
+  canCreateChild,
 }: {
   reading: KnowledgeOutlineReading;
+  canCreateChild: boolean;
   snapshot: KnowledgeOutlineSnapshot;
   parent: string | null;
   regionPrefix: string;
@@ -581,7 +586,8 @@ function KnowledgeOutlineBranchRows({
                         : m.knowledge_navigation_children({}, options)}
                       <span className="sr-only">: {row.title}</span>
                     </Button>
-                    {branch.state === 'ready' &&
+                    {canCreateChild &&
+                    branch.state === 'ready' &&
                     supplied.frontier.structureRevisionId &&
                     supplied.frontier.breadcrumbs.length < 31 ? (
                       <Link
@@ -616,6 +622,7 @@ function KnowledgeOutlineBranchRows({
                       returning={returning}
                       embedded={embedded}
                       selectedDocumentId={selectedDocumentId}
+                      canCreateChild={canCreateChild}
                     />
                   )}
                 </div>
