@@ -67,7 +67,7 @@ The existing public `thread-reading-context.ts` entry supplies `ConversationKind
 The owning components keep their admitted kind labels, current Subject target, exact source revision and citation
 inspection behavior. Route composition does not borrow private presentation leaves or create another global entry.
 The [review-context witness](../../tests/thread-review-context.test.tsx) exercises that entry with unchanged assertions.
-Existing [review-context stories](../stories/thread-review-context.stories.tsx) cover `AvailableCitation`,
+Existing [review-context stories](../stories/community/threads/thread-review-context.stories.tsx) cover `AvailableCitation`,
 `WithheldTarget` and `UnavailableTarget`; entry changes need no additional states.
 
 ## Board pins

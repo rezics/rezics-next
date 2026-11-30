@@ -2274,7 +2274,7 @@ contract, media import credit type and the existing Worker `coverSrc` route.
 Local verification: `bun run --cwd apps/web typecheck` passed with no type errors in 1,146 files. Acceptance,
 native, browser and screenshot checks were not run under the minimal verification contract.
 
-The reusable [Moderation report queue](src/stories/patterns/board-report-queue/board-report-queue.mdx) is the
+The reusable [Moderation report queue](src/moderation/board-report-queue.mdx) is the
 actual report review region. It separates submitted evidence, the exact ordinarily readable revision and the
 current target. Review actions open on demand; one nonempty takedown reason is capped at 1,024 characters, while
 dismissal needs no reason. Failed commands keep the draft and unchanged command intent. Pending and confirmed
@@ -3154,7 +3154,7 @@ their accessible alternative; delivered credit remains visible after a byte fail
 retains independent current media authorization, and media metadata grants no document or paid-content rights.
 Exact revisions, history and editions can reuse these same exports with their own independent document authority.
 
-Review `src/stories/thread-media.stories.tsx`: `pages-community-thread--available`,
+Review `src/stories/community/threads/thread-media.stories.tsx`: `pages-community-thread--available`,
 `pages-community-thread--unavailable`, `pages-community-thread--overflow` and
 `pages-community-thread--image-failure`. These mount the actual thread reading region and post component in
 the existing AppShell, using normal 390/1280 light/dark globals. They are constructed interface DTO examples using
@@ -3300,7 +3300,7 @@ protocols remain unchanged.
 
 Web's ordinary 390/1280 light/dark review inputs use these exact CSF sources and IDs:
 
-- `src/stories/board-community-pages.stories.tsx`: `pages-community-community-board--space-home-signed-out`,
+- `src/stories/community/spaces/space-home-archive.stories.tsx`: `pages-community-community-board--space-home-signed-out`,
   `--space-home-member`, `--space-home-source-unavailable`, `--space-home-membership-unavailable`.
 - `src/stories/realm-home-presentation.stories.tsx`: `patterns-community-realm-home-presentation--available`,
   `--without-images`, `--optional-unavailable`, `--source-unavailable`, `--current-denied`.

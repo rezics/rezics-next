@@ -151,7 +151,7 @@ test('the Board feed keeps its continuation route-owned and performs no per-card
 });
 
 test('Page reading journeys explicitly bind the shared selected and cancelled parent plays', async () => {
-  const pages = await readFile(join(root, 'stories/thread-reading.stories.tsx'), 'utf8');
+  const pages = await readFile(join(root, 'stories/community/threads/thread-reading.stories.tsx'), 'utf8');
   for (const state of ['SelectedParent', 'CancelledParent']) {
     const story = pages.split(`export const ${state}: Story = `)[1]?.split('export const ')[0];
     expect(story).toContain(`...Reading.${state}`);

@@ -111,15 +111,15 @@ Decision: Library states with an existing API but no exact story export are `mis
 
 | Route                                          | State              | Viewer    | Desktop                                                         | Phone                                                           |
 | ---------------------------------------------- | ------------------ | --------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
-| apps/web/src/routes/boards/$id_.moderation.tsx | open reports       | moderator | apps/web/src/stories/moderation-reports.stories.tsx#OpenReports | apps/web/src/stories/moderation-reports.stories.tsx#OpenReports |
-| apps/web/src/routes/boards/$id_.moderation.tsx | pending appeal     | moderator | apps/web/src/stories/moderation-appeals.stories.tsx#Pending     | apps/web/src/stories/moderation-appeals.stories.tsx#Pending     |
-| apps/web/src/routes/boards/$id_.moderation.tsx | empty appeal queue | moderator | apps/web/src/stories/moderation-appeals.stories.tsx#Empty       | apps/web/src/stories/moderation-appeals.stories.tsx#Empty       |
+| apps/web/src/routes/boards/$id_.moderation.tsx | open reports       | moderator | apps/web/src/stories/moderation/queues/board-reports.stories.tsx#OpenReports | apps/web/src/stories/moderation/queues/board-reports.stories.tsx#OpenReports |
+| apps/web/src/routes/boards/$id_.moderation.tsx | pending appeal     | moderator | apps/web/src/stories/moderation/appeals/board-appeals.stories.tsx#Pending     | apps/web/src/stories/moderation/appeals/board-appeals.stories.tsx#Pending     |
+| apps/web/src/routes/boards/$id_.moderation.tsx | empty appeal queue | moderator | apps/web/src/stories/moderation/appeals/board-appeals.stories.tsx#Empty       | apps/web/src/stories/moderation/appeals/board-appeals.stories.tsx#Empty       |
 
 ## apps/web/src/routes/boards/$id_.new.tsx
 
 | Route                                   | State                   | Viewer    | Desktop                                                  | Phone   |
 | --------------------------------------- | ----------------------- | --------- | -------------------------------------------------------- | ------- |
-| apps/web/src/routes/boards/$id_.new.tsx | populated               | anonymous | apps/web/src/stories/composer.stories.tsx#NewThreadEmpty | missing |
+| apps/web/src/routes/boards/$id_.new.tsx | populated               | anonymous | apps/web/src/stories/community/posts/post-editor.stories.tsx#NewThreadEmpty | missing |
 | apps/web/src/routes/boards/$id_.new.tsx | populated               | member    | missing                                                  | missing |
 | apps/web/src/routes/boards/$id_.new.tsx | populated               | suspended | missing                                                  | missing |
 | apps/web/src/routes/boards/$id_.new.tsx | empty                   | anonymous | missing                                                  | missing |
@@ -589,8 +589,8 @@ these exports do not establish those coverage cells or native authorization acce
 
 | Route                                   | State                                        | Viewer                          | Desktop                                                  | Phone                                                    |
 | --------------------------------------- | -------------------------------------------- | ------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/space.stories.tsx#SignedOut         | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | member                          | apps/web/src/stories/space.stories.tsx#SignedIn          | apps/web/src/stories/space.stories.tsx#SignedIn          |
+| apps/web/src/routes/spaces/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#SignedOut         | missing                                                  |
+| apps/web/src/routes/spaces/$address.tsx | populated                                    | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          |
 | apps/web/src/routes/spaces/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/spaces/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/spaces/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
@@ -604,8 +604,8 @@ these exports do not establish those coverage cells or native authorization acce
 | apps/web/src/routes/spaces/$address.tsx | error                                        | anonymous                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/spaces/$address.tsx | error                                        | member                          | missing                                                  | missing                                                  |
 | apps/web/src/routes/spaces/$address.tsx | error                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | unavailable membership and published subject | member                          | apps/web/src/stories/space.stories.tsx#Unavailable       | apps/web/src/stories/space.stories.tsx#Unavailable       |
-| apps/web/src/routes/spaces/$address.tsx | unavailable board-list read                  | anonymous                       | apps/web/src/stories/space.stories.tsx#BoardsUnavailable | apps/web/src/stories/space.stories.tsx#BoardsUnavailable |
+| apps/web/src/routes/spaces/$address.tsx | unavailable membership and published subject | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Unavailable       | apps/web/src/stories/community/spaces/space-home.stories.tsx#Unavailable       |
+| apps/web/src/routes/spaces/$address.tsx | unavailable board-list read                  | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#BoardsUnavailable | apps/web/src/stories/community/spaces/space-home.stories.tsx#BoardsUnavailable |
 | apps/web/src/routes/spaces/$address.tsx | Zone home                                    | member or visitor as applicable | missing                                                  | missing                                                  |
 | apps/web/src/routes/spaces/$address.tsx | subject inside a Zone                        | member or visitor as applicable | missing                                                  | missing                                                  |
 | apps/web/src/routes/spaces/$address.tsx | preparing (202 continuation)                 | member or visitor as applicable | missing                                                  | missing                                                  |
@@ -614,8 +614,8 @@ these exports do not establish those coverage cells or native authorization acce
 | apps/web/src/routes/spaces/$address.tsx | visitor                                      | member or visitor as applicable | missing                                                  | missing                                                  |
 | Route                                   | State                                        | Viewer                          | Desktop                                                  | Phone                                                    |
 | --------------------------------------- | -----------------------                      | ------------------------------- | ------------------------------------------------         | -------                                                  |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/space.stories.tsx#SignedOut         | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | member                          | apps/web/src/stories/space.stories.tsx#SignedIn          | missing                                                  |
+| apps/web/src/routes/spaces/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#SignedOut         | missing                                                  |
+| apps/web/src/routes/spaces/$address.tsx | populated                                    | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          | missing                                                  |
 | apps/web/src/routes/spaces/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/spaces/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/spaces/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
@@ -826,8 +826,8 @@ certify native authorization. The native fixture retains its real response captu
 
 | Route                               | State                   | Viewer    | Desktop                                                   | Phone   |
 | ----------------------------------- | ----------------------- | --------- | --------------------------------------------------------- | ------- |
-| apps/web/src/routes/threads/$id.tsx | populated               | anonymous | apps/web/src/stories/thread-reading.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/threads/$id.tsx | populated               | member    | apps/web/src/stories/thread-reading.stories.tsx#Populated | missing |
+| apps/web/src/routes/threads/$id.tsx | populated               | anonymous | apps/web/src/stories/community/threads/thread-reading.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/threads/$id.tsx | populated               | member    | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Populated | missing |
 | apps/web/src/routes/threads/$id.tsx | populated               | suspended | missing                                                   | missing |
 | apps/web/src/routes/threads/$id.tsx | empty                   | anonymous | missing                                                   | missing |
 | apps/web/src/routes/threads/$id.tsx | empty                   | member    | missing                                                   | missing |
@@ -846,8 +846,8 @@ certify native authorization. The native fixture retains its real response captu
 
 | Route                                      | State                   | Viewer    | Desktop                                                   | Phone   |
 | ------------------------------------------ | ----------------------- | --------- | --------------------------------------------------------- | ------- |
-| apps/web/src/routes/threads/$id_.$slug.tsx | populated               | anonymous | apps/web/src/stories/thread-reading.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | populated               | member    | apps/web/src/stories/thread-reading.stories.tsx#Populated | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | populated               | anonymous | apps/web/src/stories/community/threads/thread-reading.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | populated               | member    | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Populated | missing |
 | apps/web/src/routes/threads/$id_.$slug.tsx | populated               | suspended | missing                                                   | missing |
 | apps/web/src/routes/threads/$id_.$slug.tsx | empty                   | anonymous | missing                                                   | missing |
 | apps/web/src/routes/threads/$id_.$slug.tsx | empty                   | member    | missing                                                   | missing |
