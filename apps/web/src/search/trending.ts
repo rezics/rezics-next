@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { problem, problemResponse } from '../media/kernel';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
-import { searchRetryAt } from './search-recovery-retry';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 
 export type TrendingPage = NonNullable<Awaited<ReturnType<KernelClient['trendingSearches']['get']>>['data']>;
 export type TrendingState =
@@ -116,7 +116,7 @@ export function useTrendingSearches(
         signal: controller.signal,
       })
         .then(async (response) => {
-          const retryAt = searchRetryAt(response.headers.get('retry-after'), Date.now());
+          const retryAt = parseRetryAfterDeadline(response.headers.get('retry-after'), Date.now());
           const body: unknown = await response.json().catch(() => null);
           if (!response.ok) {
             const code = body && typeof body === 'object' && 'code' in body ? body.code : undefined;

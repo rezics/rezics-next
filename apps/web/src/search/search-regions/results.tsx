@@ -1,6 +1,6 @@
 import { SearchCoverage } from '../search-context/coverage';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Empty, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { cn } from '@rezics/ui/utils';
 import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -273,11 +273,13 @@ export function SearchResultsRegion({
           </>
         ) : result?.subjects.length === 0 ? (
           <>
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyTitle className="text-base font-normal">{m.search_no_results({}, options)}</EmptyTitle>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              title={m.search_no_results({}, options)}
+              headingLevel={3}
+              density="compact"
+              role="status"
+              className="border"
+            />
             {data &&
             executedState &&
             executedState.cursor === undefined &&

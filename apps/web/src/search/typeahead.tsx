@@ -3,7 +3,7 @@ import type { SuggestionResult } from './suggestions';
 import { readHeaderSuggestions, type HeaderSuggestionLoader } from './header-search/suggestions';
 import type { SearchScope } from './header-search/types';
 import { searchRecoveryFromResponse, suggestionFailureFromSearchRecovery } from './search-recovery';
-import { searchRetryAt } from './search-recovery-retry';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 
 /** The native prefix bound counts code points, while HTML maxlength counts UTF-16 units. */
 export function validSuggestionText(q: string): boolean {
@@ -51,7 +51,7 @@ export function startTypeahead(
       if (!controller.signal.aborted) {
         const retryAt =
           error instanceof MediaProblem
-            ? searchRetryAt(new Headers(error.headers).get('retry-after'), Date.now())
+            ? parseRetryAfterDeadline(new Headers(error.headers).get('retry-after'), Date.now())
             : undefined;
         failed(suggestionErrorState(error), retryAt);
       }

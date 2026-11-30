@@ -1,4 +1,4 @@
-import { searchRetryAt } from './search-recovery-retry';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import type { RecentRetryAdmission, RecentRetryDeadline } from './recent-contract';
 export type { RecentRetryAdmission, RecentRetryDeadline };
 
@@ -6,7 +6,7 @@ export function admitRecentRetryDeadline(
   hint: string | null | undefined,
   now: number,
 ): RecentRetryDeadline | undefined {
-  return searchRetryAt(hint ?? null, now);
+  return parseRetryAfterDeadline(hint ?? null, now);
 }
 
 export function admitRecentRetryHeaders(

@@ -136,6 +136,21 @@ The shared pattern is `Patterns/Subjects/Purchase entry slot` (empty, populated,
 
 Decision: `CompositionRender` keeps its Puck render config while its registry has equal entries and its definitions, root and document root are unchanged, and each slot callback is invoked for its content, so composed controls stay mounted through sibling and route re-renders while a new document or registry entry still remounts them.
 
+## Configured Type List
+
+Subject and Zone Type Lists use the same native-window presentation with the order and links supplied by each
+route. An empty window with a next cursor explains that more results may follow and keeps the exact continuation
+link. A terminal empty window uses the shared `EmptyState` title as a polite status. Failed reads keep the
+owning route's recovery message and action.
+
+The shared [cover preview](../../../../../packages/ui/src/components/cover-card.tsx) mounts each row once. The
+same named list snaps horizontally below the grid breakpoint and becomes a grid above it. The scroll
+container has a keyboard tab stop at the narrow width. Dedicated full lists use the regular cover grid.
+
+Native response admission retains the absolute minimum delay from the shared [Retry-After parser](../../kernel/retry-after.ts).
+The [wait hook](../../kernel/use-retry-wait.ts) enables manual actions when the delay passes. The selected
+Realm list still binds Retry, its exact cursor and focus to the current reader and visit.
+
 ## Composed member continuation
 
 Decision: each mounted Members node retains first-admitted rows and supplied facts in native order per canonical

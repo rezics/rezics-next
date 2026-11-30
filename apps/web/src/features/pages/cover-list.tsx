@@ -12,7 +12,7 @@ import {
   type ListPresentation,
 } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
-import { CoverCard, CoverGrid, CoverRow } from '@rezics/ui/cover-card';
+import { CoverCard, CoverGrid, CoverPreview } from '@rezics/ui/cover-card';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { listKeyFacts } from '../../media/type-presentation';
@@ -381,18 +381,16 @@ export function CoverList({
       </div>
     );
   }
+  if (preview) {
+    return (
+      <CoverPreview ratio={ratio} label={label}>
+        {cards}
+      </CoverPreview>
+    );
+  }
   return (
-    <>
-      {preview && (
-        <div data-layout="cover-row" role="list" aria-label={label} className="sm:hidden">
-          <CoverRow ratio={ratio} label={label} role="group">
-            {cards}
-          </CoverRow>
-        </div>
-      )}
-      <div data-layout="cover-grid" role="list" aria-label={label} className={preview ? 'hidden sm:block' : undefined}>
-        <CoverGrid ratio={ratio}>{cards}</CoverGrid>
-      </div>
-    </>
+    <div data-layout="cover-grid" role="list" aria-label={label}>
+      <CoverGrid ratio={ratio}>{cards}</CoverGrid>
+    </div>
   );
 }

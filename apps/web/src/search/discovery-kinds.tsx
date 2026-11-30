@@ -12,7 +12,7 @@ import type { DiscoveryKinds as Kinds, DiscoveryKindsState } from './discovery';
 import { KindContinuationLedger } from './kind-continuation';
 import type { SearchRecoveryState } from './search-recovery';
 import { searchRecoveryMessage } from './search-recovery-view';
-import { useSearchRetryWait } from './search-recovery-retry';
+import { useRetryWait } from '../kernel/use-retry-wait';
 import { DefinitionMeaning } from '../features/catalogue/definition-meaning';
 import { filterApplicationCopy } from './filter-application-copy';
 
@@ -147,7 +147,7 @@ export function DiscoveryKinds({
   const [continuations] = useState(() => new KindContinuationLedger(initial.values.map((kind) => kind.id)));
   const [status, setStatus] = useState<DiscoveryKindsState['status']>();
   const [recovery, setRecovery] = useState<SearchRecoveryState>();
-  const waiting = useSearchRetryWait(recovery && 'retryAt' in recovery ? recovery.retryAt : undefined);
+  const waiting = useRetryWait(recovery && 'retryAt' in recovery ? recovery.retryAt : undefined);
   const pending = useRef<AbortController | undefined>(undefined);
   const moreButton = useRef<HTMLButtonElement>(null);
   const restartButton = useRef<HTMLButtonElement>(null);

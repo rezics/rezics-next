@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { searchRetryAt, useSearchRetryWait } from '../../search/search-recovery-retry';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 
 export type CurationReadRetryOwner = { reader: string; generation: number };
 
@@ -12,7 +13,7 @@ export type CurationReadWait = {
 /** Reuse Search's Retry-After parser for the already-decoded native delay in seconds. */
 export function curationReadRetryAt(retryAfter: number | undefined, now = Date.now()): number | undefined {
   if (retryAfter === undefined || !Number.isFinite(retryAfter) || retryAfter < 0) return;
-  return searchRetryAt(String(Math.ceil(retryAfter)), now);
+  return parseRetryAfterDeadline(String(Math.ceil(retryAfter)), now);
 }
 
 export function isCurrentCurationReadWait(
@@ -56,7 +57,7 @@ export function useCurationReadWait(owner: CurationReadRetryOwner | null): {
   const waitRef = useRef(wait);
   waitRef.current = wait;
   const current = owner && isCurrentCurationReadWait(wait, owner) ? wait : null;
-  const waiting = useSearchRetryWait(current?.retryAt);
+  const waiting = useRetryWait(current?.retryAt);
   useEffect(
     () => () => {
       retireCurationReadWait(waitRef.current);

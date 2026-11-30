@@ -21,8 +21,9 @@ Decision: A newer ready server seed replaces only the mounted anonymous default 
 read and rejects its late result; filtered, returned and signed-in windows keep their own reader ownership.
 
 `FeedResults<T>` is the shared ordered list, availability, empty-state and recovery region. It renders one named
-`section` and an `ol` or `ul` of `ContentItem` rows. It does not add a page landmark. The caller keeps its page
-heading and selects `emptyHeadingLevel` (default 2) for the explained recovery frame.
+`section` and an `ol` or `ul` of `ContentItem` rows. The explicit list role preserves semantics when styled
+without markers. The caller keeps its page heading and selects `emptyHeadingLevel` (default 2) for the
+explained recovery frame.
 
 The caller projects its existing owner result to `FeedResultsResult<T>`:
 
