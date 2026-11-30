@@ -1,23 +1,20 @@
 # AI agent instructions
 
-Precedence: the maintainer's current instruction, this file, repository owner documents, then accepted
-[rezics-next-discussion](https://github.com/rezics/rezics-next-discussion) decisions for topics still owned there.
-Keep one authority per topic. When moving a topic here, replace its discussion page with a pointer in the same change.
+Apply the maintainer's current instruction first, then this file, repository owner documents, and accepted
+[discussion decisions](https://github.com/rezics/rezics-next-discussion) on topics still owned there.
+Keep one authority per topic. When adopting a topic here, replace its discussion page with a pointer in the same change.
 
-Use English for code, comments, documents and commits. Rewrite adopted topics in English without machine translation,
-decision attribution or superseded material. Keep task and ticket IDs in commit messages. Put temporary files in
-`.temp/` and durable decisions in their repository owner documents.
-
-The `legacy` branch and tags `legacy-final` and `legacy-main-final` are read-only behaviour references.
-Keep them out of merges. Port only code required by the new contract, add tests, and cite `legacy-final:<path>`
-in the commit message.
-
-REZICS is pre-production. Update contracts, fixtures, and local data directly. Superseded pre-release contracts
-and data require no compatibility shims or migration paths.
-
-Start from the assignment and the relevant owner sections. Infer the underlying requirement and fix its owning
-module and affected uses within the assigned scope. Raise cross-owner findings with the responsible owner.
-Follow [direct ownership](docs/development/ownership.md) for one responsible owner and direct peer feedback.
-Follow [CONTRIBUTING](CONTRIBUTING.md#worktree-lifecycle) from task checkout through automatic closeout.
-Use the [development workflow](docs/development/README.md) when the task calls for a repository procedure.
-For ongoing work, use [visible dispatch and continuity](docs/development/delivery.md#visible-dispatch-and-continuity).
+- Use English for code, comments, docs and commits. Rewrite adopted topics without machine translation, attribution
+  or superseded material. Include task and ticket IDs in commits. Keep temporary files in `.temp/` and durable
+  decisions in owner documents.
+- Keep development credentials, including the local Telegram bot configuration, in the primary checkout's
+  `.temp/.vault/`. Preserve that directory during cleanup and keep its contents out of Git and tool output.
+- Use `legacy`, `legacy-final` and `legacy-main-final` as read-only behaviour references outside merges.
+  Port only code the new contract needs, add tests and cite `legacy-final:<path>` in the commit.
+- REZICS is pre-production. Update contracts, fixtures and local data directly, without shims or migrations for
+  superseded pre-release contracts or data.
+- Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
+  in scope. Coordinate cross-owner findings with the responsible owner. [Direct ownership](docs/development/ownership.md)
+- Follow the [worktree lifecycle](CONTRIBUTING.md#worktree-lifecycle) through automatic closeout and use the
+  [development workflow](docs/development/README.md) for repository procedures. Use
+  [visible dispatch and continuity](docs/development/delivery.md#visible-dispatch-and-continuity) for ongoing work.

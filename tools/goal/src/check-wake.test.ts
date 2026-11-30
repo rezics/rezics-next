@@ -275,12 +275,13 @@ test('same-session wake forwards the newly persisted minimal source-result and c
     expect(h.store.attempt(ref).state).toBe('exited');
     expect(prompt).toContain(h.store.task(task.id).brief.markdown);
     expect(prompt).toContain(`check ${id}: exit status 0; passed;`);
-    expect(prompt).toContain('return success (blocker null, `"checks":[]`)');
-    expect(prompt).toContain('the deferred acceptance, which is neither a blocker nor a reason to wait');
+    expect(prompt).toContain('commit and return success with `blocker: null`');
+    expect(prompt).toContain('Success uses `"checks":[]`.');
+    expect(prompt).toContain('Summarize completed source and deferred acceptance.');
     expect(prompt).toContain('Build the whole outcome in this attempt');
-    expect(prompt).toContain("Kernel/Auth may use compiler DB/host; don't unset KERNEL_CHECK_REMOTE or force local.");
+    expect(prompt).toContain('Keep `KERNEL_CHECK_REMOTE` as configured and allow remote placement.');
     expect(prompt).not.toContain('Wait for a long command, even one queued for a test slot, in its open session');
-    expect(prompt).toContain('through their owning runner');
+    expect(prompt).toContain('in their owning runner');
     expect(prompt).toContain('`{"status":"waiting","checks":["<bare UUID>"]}`');
     expect(prompt).toContain('Commands that finish locally in under a minute');
     expect(prompt).not.toContain('run your acceptance command once');
@@ -312,7 +313,7 @@ test('a waiting session uses the registered local command on wake even when its 
     );
     expect(prompt).toContain('The acceptance placement is local');
     expect(prompt).toContain('Ignore older prompt, saved session, remote invocation or `--wait` recipes');
-    expect(prompt).toContain('Never wait for it yourself: no `--wait`');
+    expect(prompt).toContain('End the turn without `--wait`');
     expect(prompt).not.toContain('bun scripts/worker-check.ts -- <command...>');
     await recovery;
     expect(h.store.attempt(ref).state).toBe('exited');
@@ -346,7 +347,7 @@ test('an adopted waiting attempt without a resumable session gets the current lo
     );
     expect(prompt).toContain('The acceptance placement is local');
     expect(prompt).toContain('Ignore older prompt, saved session, remote invocation or `--wait` recipes');
-    expect(prompt).toContain('Never wait for it yourself: no `--wait`');
+    expect(prompt).toContain('End the turn without `--wait`');
     expect(prompt.indexOf('The acceptance placement is local')).toBeGreaterThan(
       prompt.indexOf('The task contract follows:'),
     );
@@ -680,19 +681,17 @@ test('worker instructions start detached checks once and return waiting without 
     const prompt = workerPrompt(task, undefined, undefined, [], h.root);
     expect(prompt).toContain('bun scripts/worker-check.ts -- <command...>');
     expect(prompt).toContain('run your acceptance command once after your last relevant edit');
-    expect(prompt).toContain('end the turn at once with `{"status":"waiting","checks":["<bare UUID>"]}`');
-    expect(prompt).toContain('using that bare UUID');
-    expect(prompt).toContain('no `--wait` (obsolete, whatever older sessions say), status polls, log or process reads');
-    expect(prompt).toContain('do not return waiting again for those ids');
-    expect(prompt).toContain(
-      'Do not run the root typecheck or other regression suites yourself; the landing runs them.',
-    );
+    expect(prompt).toContain("For this attempt's running check");
+    expect(prompt).toContain('`{"status":"waiting","checks":["<bare UUID>"]}` using its printed UUID');
+    expect(prompt).toContain('End the turn without `--wait`, polling or inspecting logs or processes.');
+    expect(prompt).toContain('On wake use the delivered result');
+    expect(prompt).toContain('Defer root typecheck and regression suites to landing.');
     const pollingInstructions = prompt
       .split(/(?<=[.!?])\s+/)
       .filter(
         (sentence) =>
           /\b(?:poll(?:ing)?|--wait)\b/i.test(sentence) &&
-          !/\b(?:do not|don't|never|obsolete|superseded|previous session may contain)\b/i.test(sentence),
+          !/\b(?:do not|don't|never|without|obsolete|superseded|previous session may contain)\b/i.test(sentence),
       );
     expect(pollingInstructions).toEqual([]);
     expect(prompt).not.toContain('{"status":"waiting","checks":["<id>",...]}');

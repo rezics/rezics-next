@@ -1,36 +1,24 @@
 # Development workflow
 
-Follow [CONTRIBUTING](../../CONTRIBUTING.md) for the worktree lifecycle. The
-[rezics-workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) points to the relevant procedures.
+Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and use the
+[workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) to find the procedure for your assignment.
 
-[Design the feature](feature-design.md) and [integrate independent increments on `dev`](delivery.md).
-[Verify affected outcomes continuously](verification.md) so defects return to their owners while development continues.
-[Qualify and publish a pinned candidate](release.md) independently of ongoing changes on `dev`.
-[Measure development, repair and release](efficiency.md) and [maintain shared tools](maintenance.md) at their owners.
-
-[Instructions and documentation](documentation.md) owns instruction layers, owner documents, research records and
-size budgets.
-
-[Goal definitions](../goals/README.md) describe what must be completed.
-[Direct ownership](ownership.md) covers assignment, design research, modeling, implementation, and handoff.
-[Existing Goal manager identities](supermanager.md) are documented for runtime compatibility, not staffing.
-[Goal tooling](../../tools/goal/README.md) owns dispatch, task state, routing, integration, promotion and recovery.
-
-[Agent conduct](agent-conduct.md) covers collaboration, research and failures.
-
-[Database restore](database-restore.md) owns isolated recovery, proof-key rotation and erasure replay before traffic.
+- Assign scope and acceptance from [Goal definitions](../goals/README.md) and [direct ownership](ownership.md).
+- [Design the feature](feature-design.md), [land independent increments on `dev`](delivery.md) and
+  [verify affected outcomes](verification.md). [Qualify and publish a pinned candidate](release.md) alongside development.
+- [Measure delivery, repair and release](efficiency.md) and [maintain shared tools](maintenance.md) at their owners.
+- Follow [agent conduct](agent-conduct.md) and the [documentation rules](documentation.md) for research and instructions.
+- Use [Goal tooling](../../tools/goal/README.md) for dispatch, routing, task state, integration, promotion and recovery.
+  Use the [manager identity runbook](supermanager.md) for existing runtime registrations.
+- For isolated recovery, proof-key rotation and erasure replay before traffic, follow the [database restore procedure](database-restore.md).
 
 ## Commands
 
-Run `go-task --list` at the repository root to discover developer and operator commands in
-[Taskfile.yml](../../Taskfile.yml). Tasks wrap the existing scripts and package scripts; those scripts continue to own
-setup, placement, cleanup and validation. go-task reads `.temp/goal/goal.env`, the same private EnvironmentFile used by
-the Goal systemd units, when present. Install the services through `go-task goal:service:install` from the main
-checkout as described in [Goal tooling](../../tools/goal/README.md). The pinned workspace Bun
-is first on the task PATH. Workspace `.env` files and Worker configuration keep their existing roles.
-
-Decision: Storybook and screenshot tasks select explicit local `--operator` mode, which refuses worker identities,
-test runtime and check-host execution; ordinary worker entries retain their existing placement and output rules.
+Follow [local stack setup](local-stack.md), then run `task --list` at the repository root with `node_modules/.bin`
+on `PATH`. [Taskfile.yml](../../Taskfile.yml) wraps scripts that own setup, placement, cleanup and validation.
+Tasks use the pinned Bun and read Goal's private systemd environment file when present.
+Keep workspace settings in `.env` and Worker configuration. Install Goal services from the main checkout with
+`task goal:service:install` under the [Goal runbook](../../tools/goal/README.md).
 
 ```sh
 export PATH="$PWD/node_modules/.bin:$PATH"
@@ -39,39 +27,39 @@ task storybook -- --port 6007
 task storybook -- --ui --port 6008
 STORYBOOK_OUTPUT_DIR="$PWD/.temp/storybook-static" task storybook:build
 task screenshots -- --story 'pages-subjects-missing-subject--*' --locale en --theme dark --width 390 --out '/tmp/review shots'
-go-task typecheck
-go-task test -- tests/screenshots-widths.test.ts
-go-task seed:cross-media -- --help
-go-task goal:service:status
-go-task goal:service:restart
-go-task goal:service:logs
-go-task goal:cp-sync -- --dry-run
+task typecheck
+task test -- tests/check-lanes.test.ts
+task seed:cross-media -- --help
+task goal:service:status
+task goal:service:restart
+task goal:service:logs
+task goal:cp-sync -- --dry-run
 ```
 
-Arguments after `--` pass through to the wrapped command, including repeated screenshot selectors, locales, themes
-and widths. Screenshot output defaults to `.temp/screenshots`; relative `--out` paths start at the repository root,
-and operators may choose an absolute directory elsewhere. Static builds include both the Web and UI catalogues and
-default to `apps/web/storybook-static`. Storybook stays on loopback. These local operator commands do not register
-worker checks. Use the existing package scripts from worker checks without `--operator`.
+Arguments after `--` pass through, including repeated screenshot selectors, locales, themes and widths.
+Screenshots default to `.temp/screenshots`. Set `--out` to a path relative to the repository root or an absolute
+path. Static builds include both Web and UI catalogues and default to `apps/web/storybook-static`. Storybook
+binds to loopback.
 
-`dev` starts Web, Auth pages, Kernel and its background worker; Kernel tasks first run the existing persistent
-development database and search setup. Configure Auth and service credentials through the existing workspace
-runbooks. Each component is also listed separately. Ctrl-C stops the foreground commands; persistent database and
-search containers remain available. Focused test tasks require explicit files, relative to their named workspace.
-`goal:cp-sync` and the service tasks retain the permissions and release rules in the Goal runbook.
+Storybook and screenshot tasks use local `--operator` mode, which rejects worker identities, test runtime and
+check-host execution. Operator tasks register no worker checks. Worker checks use package scripts without `--operator`
+to retain placement and output.
+
+`dev` starts Web, Auth pages, Kernel and its worker. Kernel tasks first prepare the persistent development database
+and search. Use workspace runbooks for credentials. Components can run separately. Ctrl-C stops foreground commands
+and leaves persistent containers available. Focused tests require explicit files relative to their workspace.
+For `goal:cp-sync` and service tasks, follow scope and permissions in the [Goal runbook](../../tools/goal/README.md).
 
 ## Skill discovery
 
-Keep one workflow skill in `.agents/skills/rezics-workflow/`. Codex discovers repository skills in `.agents/skills`
-from its working directory to the repository root; the installed CLI 0.164.0 includes that discovery path.
-Claude Code reaches the same files through `.claude/skills -> ../.agents/skills`. Invoke `$rezics-workflow` in
-Codex or `/rezics-workflow` in Claude Code.
+Keep one workflow skill in `.agents/skills/rezics-workflow/`. Codex CLI 0.164.0 discovers `.agents/skills` from
+its working directory to the repository root. Claude Code reaches it through `.claude/skills -> ../.agents/skills`.
+Invoke `$rezics-workflow` in Codex or `/rezics-workflow` in Claude Code.
 
-Keep the entry point an index into owner documents. Follow
-[OpenAI's Codex guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra),
-[Anthropic's authoring guidance](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and
-[Claude Code discovery](https://code.claude.com/docs/en/skills): precise triggers, concise instructions and detail
-loaded only for the current stage. Keep policy in these development documents and link it from procedures.
+Use precise triggers and concise instructions. Keep policy in owner documents and load only the relevant sections.
+[OpenAI Codex guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra),
+[Anthropic skill authoring](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices),
+[Claude Code discovery](https://code.claude.com/docs/en/skills).
 
 Check the single-copy discovery layout from the repository root:
 

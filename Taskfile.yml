@@ -7,7 +7,7 @@ env:
 tasks:
   default:
     desc: List developer and operator commands
-    cmds: ['go-task --list']
+    cmds: ['{{.TASK_EXE | shellQuote}} --list']
 
   dev:
     desc: Start the complete loopback stack (Web, Auth pages and native host, Kernel API and worker)
@@ -116,7 +116,7 @@ tasks:
     cmds: ['bun run --cwd apps/web screenshots --operator {{.CLI_ARGS}}']
 
   typecheck:
-    desc: Type-check affected workspaces through existing compiler placement
+    desc: Type-check workspaces through existing compiler placement
     cmds: ['bun scripts/typecheck.ts {{.CLI_ARGS}}']
 
   test:
@@ -149,7 +149,7 @@ tasks:
     cmds:
       - task: dev:persona
       # Reload the private seed.env written by persona before invoking the existing seed producer.
-      - go-task seed:cross-media -- --dev
+      - '{{.TASK_EXE | shellQuote}} seed:cross-media -- --dev'
 
   goal:service:install:
     desc: Install and start the Goal user systemd services

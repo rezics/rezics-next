@@ -24,9 +24,9 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
 
 nativeAfterAll(lifecycle, 180_000);
 
-function statement(property: string, dataType: string, content: string) {
+function statement(property: string, content: string) {
   return {
-    property: { id: property, data_type: dataType },
+    property: { id: property },
     value: { type: 'value', content },
     qualifiers: [],
     references: [],
@@ -76,7 +76,7 @@ nativeTest(
     const label = `Localized Concept ${marker}`;
     const scheme = await createSourceSubject('skos:ConceptScheme', `Localized Concept Scheme ${marker}`);
     const concept = await createSourceSubject('skos:Concept', label, {
-      'skos:inScheme': [statement('skos:inScheme', 'wikibase-item', scheme)],
+      'skos:inScheme': [statement('skos:inScheme', scheme)],
     });
     const anonymous = await fixture.auth.newContext('anonymous');
     try {
@@ -107,7 +107,7 @@ nativeTest(
       await openConcept('en');
       await hydrate(page);
       await page.getByRole('button', { name: 'Language: English', exact: true }).click();
-      await page.getByRole('radio', { name: '繁體中文', exact: true }).click();
+      await page.getByRole('menuitemradio', { name: '繁體中文', exact: true }).click();
       await expectLocalizedWorks('zh-Hant');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     } finally {
@@ -129,20 +129,21 @@ async function walkHierarchy() {
   const schemeLabel = `Native scheme ${marker}`;
   const parentLabel = `Native broader ${marker}`;
   const sourceLabel = `Native source concept ${marker}`;
+  const sourceCitation = `https://example.org/concepts/${marker}`;
+  const citation = { property: { id: 'schema:url' }, value: { type: 'value', content: sourceCitation } };
   const scheme = await createSourceSubject('skos:ConceptScheme', schemeLabel);
-  const membership = { 'skos:inScheme': [statement('skos:inScheme', 'wikibase-item', scheme)] };
+  const membership = { 'skos:inScheme': [statement('skos:inScheme', scheme)] };
   const parent = await createSourceSubject('skos:Concept', parentLabel, membership);
   const source = await createSourceSubject('skos:Concept', sourceLabel, {
     ...membership,
-    'skos:broader': [statement('skos:broader', 'wikibase-item', parent)],
-    'wdt:P3180': [statement('wdt:P3180', 'external-id', `v${100000 + Math.floor(Math.random() * 800000)}`)],
+    'skos:broader': [{ ...statement('skos:broader', parent), references: [{ parts: [citation] }] }],
   });
   const children: string[] = [];
   for (let index = 0; index < 21; index++) {
     children.push(
       await createSourceSubject('skos:Concept', `Native narrower ${marker} ${index}`, {
         ...membership,
-        'skos:broader': [statement('skos:broader', 'wikibase-item', source)],
+        'skos:broader': [statement('skos:broader', source)],
       }),
     );
   }
@@ -154,8 +155,11 @@ async function walkHierarchy() {
   };
   expect(native.subject.id).toBe(source);
   expect(native.subject.statements['skos:inScheme']?.[0]?.value.content).toBe(scheme);
-  expect(native.subject.statements['skos:broader']?.[0]?.value.content).toBe(parent);
-  expect(native.subject.statements['wdt:P3180']?.[0]?.value.content).toMatch(/^v[1-9][0-9]*$/);
+  expect(native.subject.statements['skos:broader']?.[0]).toMatchObject({
+    property: { id: 'skos:broader' },
+    value: { content: parent },
+    references: [{ parts: [citation] }],
+  });
   const linkRead = await fixture.stack.kernel(
     `/v1/subjects/${source}/links?property=skos:broader&limit=20&language=en`,
   );
@@ -186,6 +190,9 @@ async function walkHierarchy() {
   await ui(page.getByText(source, { exact: false })).toBeVisible();
   await ui(page.getByText('A historical source pin was requested', { exact: false })).toBeVisible();
   await ui(page.getByRole('link', { name: 'Correct this fact', exact: true })).toBeVisible();
+  const broader = page.locator('section[aria-labelledby="concept-broader-heading"]');
+  await broader.getByText('Citations', { exact: true }).click();
+  await ui(broader.getByRole('link', { name: sourceCitation, exact: true })).toHaveAttribute('href', sourceCitation);
   const hierarchy = page.locator('section[aria-labelledby="concept-narrower-heading"]');
   await ui(hierarchy.getByRole('alert')).toBeVisible();
   await hierarchy.getByRole('button', { name: 'Retry this page', exact: true }).click();
@@ -256,13 +263,13 @@ async function walkTaggedWorks() {
   const parentLabel = `Tagged Works Parent ${marker}`;
   const childLabel = `Tagged Works Child ${marker}`;
   const scheme = await createSourceSubject('skos:ConceptScheme', schemeLabel);
-  const membership = { 'skos:inScheme': [statement('skos:inScheme', 'wikibase-item', scheme)] };
+  const membership = { 'skos:inScheme': [statement('skos:inScheme', scheme)] };
   const parent = await createSourceSubject('skos:Concept', parentLabel, membership);
   const child = await createSourceSubject('skos:Concept', childLabel, {
     ...membership,
-    'skos:broader': [statement('skos:broader', 'wikibase-item', parent)],
+    'skos:broader': [statement('skos:broader', parent)],
   });
-  const tag = (id: string) => ({ 'schema:genre': [statement('schema:genre', 'wikibase-item', id)] });
+  const tag = (id: string) => ({ 'schema:genre': [statement('schema:genre', id)] });
   const books = new Map<string, string>();
   for (let index = 0; index < conceptWorksLimit; index++) {
     const label = `Tagged Book ${marker} ${index}`;

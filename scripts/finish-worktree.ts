@@ -5,6 +5,7 @@ import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSy
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { acquireDirectoryLease } from '../tools/goal/src/lease.ts';
 import { loadSettings } from '../tools/goal/src/settings.ts';
+import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 
 const dev = 'refs/heads/dev';
 const trackingDev = 'refs/remotes/origin/dev';
@@ -296,7 +297,10 @@ function finishWorktree(name: string) {
     if (beforeRemoval.dev !== published.dev) throw new Error('Origin dev changed before cleanup; retry');
     if (!pending || pending.remoteTip === undefined)
       recordApproval(pendingPath, { ...approval, remoteTip: remoteTip ?? null });
-    if (source.linked) git(root, 'worktree', 'remove', '--', approval.path);
+    if (source.linked) {
+      prepareCheckGitCacheForWorktreeRemoval(approval.path);
+      git(root, 'worktree', 'remove', '--', approval.path);
+    }
     if (sourceWorktree(root, branch, approval).linked) throw new Error('The task worktree is still registered');
     const beforeDelete = originRefs(root, branch);
     expectRemoteTask(beforeDelete, remoteTip, branch);

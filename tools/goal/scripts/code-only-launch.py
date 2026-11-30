@@ -502,14 +502,12 @@ def launch(args):
 def prompt(rec, path):
     checkpoint = shlex.join([sys.executable, str(SELF), "checkpoint", "--record", str(path)])
     return Path(rec["briefPath"]).read_text() + (
-        "\n\nCode-only runtime: all checks are deferred until " + rec["deferUntil"] +
-        ". Do not run tests, typechecks, lint, builds, installs or verification commands. "
-        "Read only brief-linked source and sections; linked reads can use " + rec["sourceCheckout"] +
-        ". Commit coherent source in this isolated sparse worktree; do not deploy or touch native task/check state. "
-        "Keep edits in the recorded owned paths. Disable commit hooks with git -c core.hooksPath=/dev/null "
-        "during this deferred-check window. After your first edit and after committing, run: " + checkpoint +
-        ". This records source separately from a live PID. Report deferred acceptance, related findings and "
-        "a useful independent next outcome in your final handoff.\n")
+        f"\n\nCode-only until {rec['deferUntil']}. Defer tests, typechecks, lint, builds, installs and other verification. "
+        f"Read only brief-linked source and sections, including in {rec['sourceCheckout']}. "
+        "Edit only recorded owned paths in the sparse worktree. Do not deploy or change native task/check state. "
+        "Commit coherent source with git -c core.hooksPath=/dev/null. "
+        f"Record source after the first edit and again after commit with: {checkpoint}. "
+        "Hand off deferred acceptance, related findings and one independent next outcome.\n")
 
 
 def notify_ready():

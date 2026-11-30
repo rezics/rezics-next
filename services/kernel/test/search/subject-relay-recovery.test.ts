@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import type { SubjectDocument } from '../../src/search/document.ts';
-import { OpenSearchError, type OpenSearch } from '../../src/search/opensearch.ts';
+import {
+  createOpenSearch,
+  OpenSearchError,
+  SearchUnavailableError,
+  type OpenSearch,
+} from '../../src/search/opensearch.ts';
 import {
   decodeRejectedSubjectRelay,
   decodeSubjectRelayRetry,
@@ -270,6 +277,105 @@ function bulkReply(response: unknown) {
   };
   return { search, requests };
 }
+
+test('ordinary Subject transport keeps exact proof after the accepted bulk loses its response', async () => {
+  const initial = { ...action, document: { ...action.document, names: ['Original Book'] } };
+  const revised = { ...initial, version: 3n, document: { ...initial.document, names: ['Revised Book'] } };
+  const requests: { method: string | undefined; url: string | undefined; type: string | undefined; body: string }[] =
+    [];
+  let visible: { _index: string; _id: string; _version: number; _source: SubjectDocument } | undefined;
+  const engine = createServer(async (request, response) => {
+    try {
+      request.setEncoding('utf8');
+      let body = '';
+      for await (const part of request) body += String(part);
+      requests.push({ method: request.method, url: request.url, type: request.headers['content-type'], body });
+      const path = request.url?.split('?', 1)[0];
+      if (path === '/_bulk') {
+        const [metadata, source] = body.split('\n');
+        const { index: item } = JSON.parse(metadata!) as { index: { _id: string; version: number } };
+        visible = { _index: index, _id: item._id, _version: item.version, _source: JSON.parse(source!) };
+        if (item.version === 3) {
+          request.socket.destroy();
+          return;
+        }
+        response.end(JSON.stringify({ errors: false, items: [{ index: { ...confirmed, _id: item._id } }] }));
+        return;
+      }
+      if (path === `/${index}/_search`) {
+        response.end(
+          JSON.stringify({
+            timed_out: false,
+            _shards: { total: 1, successful: 1, skipped: 0, failed: 0 },
+            hits: { hits: visible ? [visible] : [] },
+          }),
+        );
+        return;
+      }
+      response.writeHead(404).end();
+    } catch {
+      response.writeHead(500).end();
+    }
+  });
+  engine.listen(0, '127.0.0.1');
+  try {
+    await once(engine, 'listening');
+    const address = engine.address();
+    if (!address || typeof address === 'string') throw new Error('The Subject loopback did not bind');
+    const search = createOpenSearch(`http://127.0.0.1:${address.port}`, { timeoutMs: 1_000 });
+
+    const received = await submitSubjectRelay(search, index, writeAlias, [initial]);
+    expect(received.kind).toBe('response');
+    expect(JSON.parse(received.items[0]!)).toMatchObject({
+      op: 'index',
+      version: '2',
+      bulk: { items: [responseItem] },
+    });
+    await expect(submitSubjectRelay(search, index, writeAlias, [revised])).rejects.toBeInstanceOf(
+      SearchUnavailableError,
+    );
+    expect(visible).toEqual({ _index: index, _id: revised.id, _version: 3, _source: revised.document });
+    await expect(
+      proveSubjectRelayDispatch(search, index, new Map([[revised.id, subjectRelayIntent(revised)]])),
+    ).resolves.toEqual({ actions: new Map([[revised.id, revised]]), missingIds: [], unconfirmedDeleteIds: [] });
+    await expect(
+      proveSubjectRelayDispatch(
+        search,
+        index,
+        new Map([[revised.id, subjectRelayIntent({ ...initial, version: revised.version })]]),
+      ),
+    ).rejects.toThrow('conflicts');
+    await expect(
+      proveSubjectRelayDispatch(
+        search,
+        index,
+        new Map([[revised.id, subjectRelayIntent({ ...revised, version: initial.version })]]),
+      ),
+    ).rejects.toThrow('conflicts');
+
+    const bulkRequests = [initial, revised].map(({ id, version, document }) => ({
+      method: 'POST',
+      url: '/_bulk?require_alias=true&wait_for_active_shards=all&refresh=wait_for',
+      type: 'application/x-ndjson',
+      body: `${JSON.stringify({ index: { _index: writeAlias, _id: id, version: Number(version), version_type: 'external' } })}\n${JSON.stringify(document)}\n`,
+    }));
+    const proofRequest = {
+      method: 'POST',
+      url: `/${index}/_search?allow_partial_search_results=false`,
+      type: 'application/json',
+      body: JSON.stringify({
+        size: 1,
+        version: true,
+        track_total_hits: false,
+        query: { ids: { values: [revised.id] } },
+      }),
+    };
+    expect(requests).toEqual([...bulkRequests, proofRequest, proofRequest, proofRequest]);
+  } finally {
+    engine.closeAllConnections();
+    await new Promise<void>((resolve, reject) => engine.close((error) => (error ? reject(error) : resolve())));
+  }
+});
 
 test.each([false, true])('a complete mixed bulk retains only the exact success (reverse=%s)', async (reverse) => {
   const actions = reverse ? [missing, action] : [action, missing];

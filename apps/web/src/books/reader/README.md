@@ -1,7 +1,10 @@
 # Hosted Book reader
 
-`HostedBookReader` is the Book reading profile of Content's shared Studio. The production route mounts the retained
-native adapter and `PostReadingBody`, which owns readable measure, outline, spoilers, references and admitted media.
+Web owns `HostedBookReader` and the shared Book and Column Studio. Content owns the hosted structures, Post revisions,
+publication and disclosure the reader consumes. See the [Web scope](../../../../../docs/goals/web.md#scope).
+
+The production route mounts the retained native adapter and `PostReadingBody`, which owns readable measure, outline,
+spoilers, references and admitted media.
 Semantic Work, Series and Edition bibliography stays with the [literary catalogue reader](../../features/catalogue/literary-reader/README.md).
 
 The transport-independent state and source interfaces live in [`@rezics/reader`](../../../../../packages/reader/README.md).

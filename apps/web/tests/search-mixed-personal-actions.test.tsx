@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -7,6 +7,7 @@ import type { DiscoveryPersonalObservation } from '../src/search/discovery-perso
 import type { DiscoveryEntryCapability } from '../src/search/discovery-personal-actions';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DiscoveryBoundPage } from '../src/search/discovery-personal-server';
+import { selectValue } from './support/select';
 
 // Bun supplies the runtime binding; native transport assertions below use explicit ports.
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -25,7 +26,8 @@ const { discoveryExample } = await import('../src/kernel/fake/search-discovery')
 const { discoveryKey } = await import('../src/search/discovery');
 const { DiscoveryResults } = await import('../src/search/discovery-results');
 const { useDiscoveryPersonalResults } = await import('../src/search/discovery-personal-host');
-const { readBoundDiscoveryPage } = await import('../src/search/discovery-personal-server');
+const discoveryServer = await import('../src/search/discovery-personal-server');
+const { readBoundDiscoveryPage } = discoveryServer;
 const { writeQuestionBoundRatingForCurrentReader } = await import('../src/features/pages/rating-actions');
 const { changePersonalLibraryEntry } = await import('../src/library/entries-read');
 test('score zero and clear are independent native commands; another page incarnation sees contention', async () => {
@@ -648,7 +650,8 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
     client.setQueryData(viewerExposureQuery({ subject: reader, id: 1 }).queryKey, { subject: reader, admitted });
     const page = structuredClone(discoveryExample);
     const book = page.hits[3]!;
-    if (book.summary.kind !== 'subject') throw new Error('Expected the native Subject example');
+    if (book.key.owner !== 'semantic' || book.summary.kind !== 'subject')
+      throw new Error('Expected the native Subject example');
     page.hits = [
       book,
       {
@@ -689,31 +692,36 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
     const entry = deferred<{ result: 'saved' }>(),
       vote = deferred<'rejected'>();
     let reads = 0;
-    const writes: unknown[] = [];
     const signals: AbortSignal[] = [];
+    const readPrivatePage: (
+      ...args: Parameters<typeof discoveryServer.readDiscoveryPersonalPage>
+    ) => Promise<DiscoveryBoundPage> = async ({ data, signal }) => {
+      if (!signal) throw new Error('Expected an abortable Discovery read');
+      signals.push(signal);
+      expect(data.expectedCredential).toBe(credential);
+      reads++;
+      return reads === 1 || reads === (outcome === 'throw' || outcome === 'unavailable' ? 4 : 3)
+        ? bound
+        : refresh.promise;
+    };
+    const readSender = spyOn(discoveryServer, 'readDiscoveryPersonalPage').mockImplementation(
+      Object.assign(readPrivatePage, discoveryServer.readDiscoveryPersonalPage),
+    );
+    const entrySender = spyOn(
+      await import('../src/library/subject-slot-actions'),
+      'mutateSubjectLibrarySlot',
+    ).mockReturnValue(entry.promise);
+    const voteSender = spyOn(
+      await import('../src/features/pages/rating-actions'),
+      'changeQuestionBoundRating',
+    ).mockReturnValue(vote.promise);
     function Live({ locale = 'en' }: { locale?: string }) {
       const personal = useDiscoveryPersonalResults({
         enabled: true,
         source,
-        request: { representation: 'discovery-v1', text: 'title', limit: 100 },
+        request: { representation: 'discovery-v1', text: 'title', limit: 100, languages: [locale] },
         locale,
         returnTo: window.location.href,
-        read: async ({ data, signal }) => {
-          signals.push(signal);
-          expect(data.expectedCredential).toBe(credential);
-          reads++;
-          return reads === 1 || reads === (outcome === 'throw' || outcome === 'unavailable' ? 4 : 3)
-            ? bound
-            : refresh.promise;
-        },
-        writeEntry: async (command) => {
-          writes.push(command);
-          return entry.promise as never;
-        },
-        writeVote: async (command) => {
-          writes.push(command);
-          return vote.promise;
-        },
       });
       return (
         <section ref={personal.regionRef} tabIndex={-1}>
@@ -735,18 +743,15 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           </QueryClientProvider>,
         ),
       );
-      expect(host.querySelectorAll('select')).toHaveLength(2);
+      expect(host.querySelectorAll('[role=combobox]')).toHaveLength(2);
       expect(host.querySelector('[data-slot=rating-control-value]')?.textContent).toContain('0');
-      const select = host.querySelector('select')!;
-      await act(async () => {
-        select.value = 'completed';
-        select.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
+      const select = host.querySelector<HTMLButtonElement>('[role=combobox]')!;
+      expect(select.getAttribute('aria-disabled')).toBe('false');
       const submit = host.querySelector<HTMLButtonElement>('button[type=submit]')!;
       submit.focus();
       window.scrollTo(0, 210);
       await act(async () => host.querySelector('form')!.requestSubmit());
-      expect(host.querySelectorAll('select')[1]!.getAttribute('aria-disabled')).toBe('true');
+      expect(host.querySelectorAll('[role=combobox]')[1]!.getAttribute('aria-disabled')).toBe('true');
       const tab = new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
       select.dispatchEvent(tab);
       expect(tab.defaultPrevented).toBe(false);
@@ -754,18 +759,25 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
         button.textContent?.includes('Clear'),
       )!;
       await act(async () => clear.click());
-      expect(writes).toMatchObject([
-        { expectedReader: reader, expectedCredential: credential, state: 'completed', revision: 7 },
+      expect([entrySender.mock.calls[0]?.[0], voteSender.mock.calls[0]?.[0]]).toMatchObject([
         {
-          expectedReader: reader,
-          expectedCredential: credential,
-          units: null,
-          question: { id: QUESTION, revision: 1 },
+          data: { expectedReader: reader, expectedCredential: credential, state: 'planned', revision: 7 },
+          headers: { 'X-CSRF-Token': credential },
+        },
+        {
+          data: {
+            expectedReader: reader,
+            expectedCredential: credential,
+            units: null,
+            question: { id: QUESTION, revision: 1 },
+          },
+          headers: { 'X-CSRF-Token': credential },
         },
       ]);
+      expect(readSender.mock.calls[0]?.[0]?.headers).toEqual({ 'X-CSRF-Token': credential });
       await act(async () => entry.resolve({ result: 'saved' }));
       expect(reads).toBe(1);
-      expect(host.querySelectorAll('select')).toHaveLength(0);
+      expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
       expect(host.querySelector('[data-slot=rating-control-value]')).toBeNull();
       await act(async () => vote.resolve('rejected'));
       expect(reads).toBe(2);
@@ -774,7 +786,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           if (outcome === 'throw') refresh.reject(new TypeError('aggregate response lost'));
           else refresh.resolve({ state: { status: 'unavailable' }, capabilities: null });
         });
-        expect(host.querySelectorAll('select')).toHaveLength(0);
+        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
         expect(host.textContent).not.toContain('Planned');
         expect(host.querySelectorAll('[data-discovery-personal-row]')).toHaveLength(2);
         const retry = host.querySelector<HTMLButtonElement>('[data-discovery-read-retry]')!;
@@ -785,7 +797,8 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           retry.click();
         });
         expect(reads).toBe(3);
-        expect(writes).toHaveLength(2);
+        expect(entrySender).toHaveBeenCalledTimes(1);
+        expect(voteSender).toHaveBeenCalledTimes(1);
       }
       const fresh = structuredClone(page);
       if (fresh.viewerFacts?.state === 'current')
@@ -800,7 +813,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
       await act(async () => refresh.resolve(settlement));
       expect(window.document.activeElement).toBe(
         outcome === 'ready'
-          ? host.querySelector('[data-discovery-personal-row] select')
+          ? host.querySelector('[data-discovery-personal-row] [role=combobox]')
           : outcome === 'empty'
             ? host.querySelector('section')
             : host.querySelector('[data-discovery-restart]'),
@@ -808,8 +821,8 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
       expect(window.scrollY).toBe(210);
       expect(window.location.search).toBe('?q=title&sort=name&kind=book');
       expect(window.location.hash).toBe('#context');
-      expect(host.querySelectorAll('select')).toHaveLength(outcome === 'ready' ? 2 : 0);
-      if (outcome === 'ready') expect(host.querySelector('select')?.value).toBe('completed');
+      expect(host.querySelectorAll('[role=combobox]')).toHaveLength(outcome === 'ready' ? 2 : 0);
+      if (outcome === 'ready') expect(selectValue(host.querySelector('[role=combobox]'))).toBe('completed');
       refresh = deferred<DiscoveryBoundPage>();
       await act(async () =>
         root.render(
@@ -839,11 +852,11 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           ),
         );
         expect(signals[beforeCancel]!.aborted).toBe(true);
-        expect(host.querySelectorAll('select')).toHaveLength(0);
+        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
         await act(async () => retiredRead.resolve(bound));
-        expect(host.querySelectorAll('select')).toHaveLength(0);
+        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
         await act(async () => refresh.resolve(replacement));
-        expect(host.querySelectorAll('select')).toHaveLength(2);
+        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(2);
       } else {
         await act(async () =>
           client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null }),
@@ -853,13 +866,16 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           if (outcome === 'throw') refresh.reject(new TypeError('retired aggregate failure'));
           else refresh.resolve(bound);
         });
-        expect(host.querySelectorAll('select')).toHaveLength(0);
+        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
         expect(window.document.activeElement).not.toBe(cancelling);
         expect(window.scrollY).toBe(210);
         expect(host.textContent).not.toContain('Planned');
         expect(reads).toBe(beforeCancel + 1);
       }
     } finally {
+      readSender.mockRestore();
+      entrySender.mockRestore();
+      voteSender.mockRestore();
       await act(async () => root.unmount());
       client.clear();
       await window.happyDOM.abort();

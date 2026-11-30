@@ -19,13 +19,6 @@ imports, re-exports, literal dynamic imports, import types, import-equals and li
 Titles, comments, strings, regular expressions and JSX text are not imports; executable expressions inside JSX and
 template substitutions are visited. A parse failure names its source file and throws rather than certifying an
 incomplete scan. Existing builtin, relative path, alias and manifest dependency rules remain unchanged.
-`bun scripts/workspace-imports.ts` checks each consuming workspace's own manifest, including tests and declaration
-files. The root-owned `oxc-parser` reads TypeScript and TSX syntax: imports, re-exports, literal dynamic imports,
-CommonJS requires and TypeScript import types/requires count; JSX text, comments, regexes and string examples do not.
-Executable template substitutions still count. A syntax error names the file rather than silently skipping its imports.
-The fixture suite is `scripts/workspace-imports.test.ts`.
-Its repository-wide assertion has a 60-second deadline because it parses every workspace and generated declaration;
-the small syntax and dependency fixtures retain the default test deadline.
 
 The fixture suite is `scripts/workspace-imports.test.ts`. Its repository-wide assertion has a 60-second deadline
 because it parses every workspace and generated declaration; the small syntax and dependency fixtures retain the
@@ -278,7 +271,7 @@ returned file is merged.
 | Kernel       | Kernel checks and ordinary SQL-mapped typechecks use hosts a/b. The dev train's serial prelanding root typecheck runs on the train host and reuses compiler state from the prior dev commit; state is keyed by candidate commit and compiler/schema inputs and is published only after typecheck and database cleanup succeed.                                                                                                                                                                      |
 | Auth service | `bun run --cwd services/auth check [files...]` places schema checks, compiler, quality tools and tests through `stackRun`. Its explicit `--tests-only <test-files...>` form requires selected existing test files and keeps the same placement, database setup, test lanes and cleanup while skipping compiler, lint and format. `bun run --cwd services/auth typecheck` follows the kernel typecheck placement rule above, using a throwaway migrated Auth database when `DATABASE_URL` is absent. |
 | Browser      | The isolated runners in `apps/auth` and `apps/web` use the shared placement layer. The web check returns its browser report. UI browser tests in `packages/ui` also run on hosts as part of the remote gate.                                                                                                                                                                                                                                                                                        |
-| Landing gate | Root `bun run check` splits all workspace checks into two duration-balanced remote groups when `KERNEL_CHECK_REMOTE` names a readable file. The lighter group also runs the control-plane gate.                                                                                                                                                                                                                                                                                                     |
+| Release gate | Root `bun run check` splits all workspace checks into two duration-balanced remote groups when `KERNEL_CHECK_REMOTE` names a readable file. The lighter group also runs the control-plane gate.                                                                                                                                                                                                                                                                                                     |
 
 Remote worker checks preserve any existing local `GROWTH_PROFILE` lines and append the returned profile when that variable names a file inside the worktree. The returned prefix is validated and merged once per physical run.
 
@@ -1388,25 +1381,7 @@ required for measurement, and memory outside a run slice is not counted.
   The implemented reservation bounds draining after marker acquisition; it does not bound competing-marker waits,
   unreachable hosts, nonterminating holders or insufficient memory headroom.
 
-## Check cost
-
-The [check cost report](../docs/research/check-cost.md) observed 141 check-hours in one 24-hour window, led by
-kernel checks and root typechecks. These totals show exposure, not savings; overlapping ceilings must never be added.
-
-Run experiments in this order: first reuse compilation and typecheck work within each landing dependency closure;
-second publish an assembled dependency tree per host; then reduce outbound sync and plan documentation-only
-typechecks before placement. Two-lane browser scheduling is a separate latency experiment: it can shorten the
-critical path, not host-hours. Defer one long-lived Postgres per host until phase timings establish its return.
-
-Count a change as a saving only after matched cold and warm comparisons at controlled concurrency, with equal
-diagnostics and test results. Report check-hours and memory GiB-hours from the run ledger. Cache keys must include
-compiler and runtime revisions, configuration, generated inputs, dependency state and schema identity; a base commit
-alone is not a cache key. Keep shared entries immutable and give each run a private copy.
-
-Fix proven infrastructure failures as reliability work; do not claim saved hours for those fixes. The run ledger is
-required for measurement, and memory outside a run slice is not counted.
-
-### Controller-bound held-child lifecycle
+## Controller-bound held-child lifecycle
 
 `check-lifecycle.ts` adds one fixed operation to the existing producer. It consumes the existing
 `ControllerProofBindingV1` reservation, registration, check fence, owner attempt and physical history. It allocates

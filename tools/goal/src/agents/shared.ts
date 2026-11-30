@@ -46,11 +46,11 @@ export const TRANSPORT_FAILURE_EVENT = 'transport-failure';
 export const TRANSPORT_RETRY_BACKOFF_MS = [60_000, 120_000, 240_000] as const;
 export const TRANSPORT_RETRY_LIMIT = 6;
 export const TRANSPORT_RESUME_PROMPT =
-  'The previous run ended on a dropped provider connection. Resume this same session and continue the work. Do not wait or poll. Finish with the required exit object.';
+  'The provider connection dropped. Continue this session without waiting or polling. Return the required exit object.';
 export const CURSOR_FRESH_SESSION_EVENT = 'cursor-fresh-session-restart';
 export const CURSOR_FRESH_SESSION_RETRY_LIMIT = 1;
 export const CURSOR_FRESH_SESSION_PROMPT =
-  'The previous Cursor run stopped after repeated resume attempts made no progress. Continue in a fresh Cursor session from the existing branch and worktree, preserving committed and uncommitted changes. Do not repeat completed work. Finish with the required exit object.';
+  'Cursor resume stalled. Continue in this fresh session on the existing branch and worktree. Preserve changes and completed work. Return the required exit object.';
 
 const CURSOR_TLS_DISCONNECT = /Client network socket disconnected before secure TLS connection was established/i;
 const CURSOR_CONNECTION_LOST = /Connection lost, reconnecting to /i;

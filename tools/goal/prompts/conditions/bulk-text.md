@@ -1,1 +1,1 @@
-Write the text yourself. Do not use translation services, translation scripts, or character mapping tables.
+Write the text yourself without translation services, scripts or character mappings.

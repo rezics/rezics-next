@@ -484,7 +484,7 @@ keyboard/phone/theme/eight-locale review. This source-only continuation claims n
 Sources read before design: this owner's Stable draft outline anchors and Native author outline window sections;
 `hosted-draft-points.ts`, `hosted-draft-point-lifecycle.ts`, `hosted-draft-point-view.tsx`, `hosted-native.ts`,
 `hosted-contract.ts` and `hosted-actions.ts`; Content's
-[point-command contract](../../../../services/kernel/src/content/hosted-chapters.md#versioned-outline-adoption);
+[point-command contract](../../../../services/kernel/src/content/hosted-chapters.md#authoring-and-release);
 the installed `hosted-chapters-routes.d.ts` move declaration; entry/workspace/window/picker callers and existing point
 and update acceptance; [Web acceptance](../../../../docs/goals/web.md#acceptance); and the read-only main checkout
 `.reference/INDEX.md`. The base supplies the native move and bounded readers but lacks the move request/caller/UI.
@@ -1111,7 +1111,7 @@ Sources read before design: [Web Book acceptance](../../../../docs/goals/web.md#
 `hosted-publication-activation-currentness.test.ts`, preparation contract/controller/entry/actions/native/view,
 `hosted-release-reader-link.ts`, its anonymous admission/action, and the existing preparation tests and stories.
 
-Content owns the [activation semantics](../../../../services/kernel/src/content/hosted-chapters.md#release-candidate-disposition-and-implementation-handoff)
+Content owns the [activation semantics](../../../../services/kernel/src/content/hosted-chapters.md#release-candidate-disposition-and-acceptance)
 and the producer mounted by `hosted-chapters-routes.ts`. The generated stage at
 `client.hostedCatalogues({ id }).publicationPreparations({ stageId })` supplies `$startActivation`,
 `$advanceActivation` and `$activate`. Each posts the strict empty body `{}` with the retained idempotency key and

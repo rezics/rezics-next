@@ -1,142 +1,95 @@
 # Agent conduct
 
-These rules apply to Goal authors, responsible owners, execution units and their native subagents. Follow
-[direct ownership](ownership.md); Goal runtime manager identities do not create a dedicated project role.
+These rules apply to Goal authors, owners, execution units and native subagents. [Direct ownership](ownership.md)
 
 ## Measure yourself by landed work
 
-Landed, working changes and the decisions that unblock them are the output. Reading, checking and reporting are
-costs. Every model turn re-reads the whole context, so an extra turn costs the whole context again. Quality comes
-first: line counts are a measure, never a goal ([efficiency](efficiency.md)).
+Measure landed behaviour and decisions that unblock it. Treat reading, checks and reports as costs. Use line counts
+as a diagnostic and preserve quality. [Delivery efficiency](efficiency.md)
 
 ## Read once, in batches
 
-- A worker's brief is self-sufficient. Do not read the workflow skill, `docs/development`, architecture, scope or Goal
-  definitions unless the brief links a section; then read only that section.
-- Batch independent reads into one tool call. Read line ranges (`rg -n`, then `sed -n 'a,bp'`), not whole large
-  files.
-- Read a file again only after you or someone else changed it.
-- Do not reconstruct history from logs, inbox records or old briefs. Use the evidence the prompt supplies.
+- Workers use the brief's current evidence and read only the owner sections it links.
+- Batch independent reads. Use `rg -n` and targeted line ranges for large files. Reread only changed files.
 
 ## Verify once, then stop
 
-- Follow [phase ownership](delivery.md#implementation-and-acceptance). Keep source moving and run affected
-  verification after integration. Follow [check selection](verification.md#check-selection-and-failures) for
-  reuse, fault reproduction and reruns.
-- For a foreground command, use its open session and a long yield, without polling loops. For an asynchronous
-  wrapper check, return its check ID and let the controller wake the session; do not wait or poll it yourself.
-- A failure also observed on the base goes to its existing owner. Record the evidence and finish independent work.
-- When the assigned phase is delivered, stop. Do not add audits, proofs or checks the brief does not ask for.
-- Tests and stories prove the outcome; they are not the outcome. Write the fewest tests that pin the user-visible
-  behaviour and its edge cases, as a rule fewer test lines than product lines, and only the stories for the states the
-  brief names.
+- Limit verification to the assigned outcome. Run affected checks after source integration and end when the assigned
+  phase is delivered. Reuse applicable evidence and route baseline failures to their owners while independent work
+  continues. [Phase ownership](delivery.md#implementation-and-acceptance) · [Check selection](verification.md#check-selection-and-failures)
+- Use the open session and a long yield for foreground commands. For asynchronous wrapper checks, return the check
+  ID and let the controller wake the session.
+- Test changed behaviour and its edge cases with the smallest evidence set. Usually keep test changes smaller than
+  product changes. Write stories for the states the brief names.
 
 ## Act instead of asking or refusing
 
-- Decide ambiguities from the brief, owner documents, code and tests. For a product choice the brief does not make,
-  take the reversible option most consistent with the owner documents, record it in one line and continue.
-- When the brief changes a behaviour that an existing test asserts, update that test and list it. Only frozen files
-  are immutable.
-- Code another Goal has not delivered is not a blocker. Build against its documented contract or a minimal local
-  seam, and name it.
-- A blocker is conflicting requirements (quote both), a tool or access failure after two retries (quote its error),
-  or required original authorization missing for a dependent operation (state exactly what is missing through Goal).
-  Continue safe independent work. A missing receipt or unfinished work is not a blocker. Keep original execution
-  cancellation, physical cleanup and authorization separate. Never invent authorization, receipts or compiler evidence.
-- On dev, finished and committed work whose checks cannot run because the shared check infrastructure fails is a
-  success: name each check that did not run and its error line. Dev is verified after the merge.
-- If the work does not fit in one attempt, land a coherent working part and write the remainder as a continuation
-  brief.
-- Route internal evidence questions through the existing native inbox to the evidence owner, never to the maintainer to
-  locate files. Do not ask a human from an unattended session.
-- A tool or environment failure you did not cause goes in the blocker with its exact first error line. The controller
-  groups the same line across tasks into one incident through its configured receiver; do not bypass it or message other
-  owners about it.
-- Fix a repeated failure as a class in its owner module. Each attempt cleans up the processes, containers, volumes
-  and ports it started.
+- Resolve ambiguity from the brief, owner documents, code and tests. Record a reversible product assumption in one
+  line and continue. Update and report affected assertions in the assigned acceptance phase, respecting frozen files.
+- Build against an adopted contract or a named local seam while another Goal delivers a dependency. If one attempt is
+  insufficient, land a coherent part and carry the rest in a continuation brief.
+- Report an unresolved requirements conflict with both lines, a persistent tool or access failure with its first error
+  line after the configured retries, or missing original authorization with the required operation through Goal.
+  Continue independent work. Treat unfinished work and absent receipts as pending. Distinguish execution cancellation,
+  physical cleanup and authorization. Cite observed authorization, receipts and compiler results.
+- Finished, committed dev source can land during shared check infrastructure failure. Name each unreached check and
+  its error. Verification follows integration.
+- Ask the evidence owner through the native inbox. Route tool or environment incidents you did not cause only through
+  the controller's configured receiver using the first error line. Unattended sessions route operational questions
+  through Goal.
+- Fix recurring failures in the owning module. Clean up the processes, containers, volumes and ports your attempt started.
 
 ## Write little
 
-- Final summary: at most 120 words, covering what changed, decisions, files outside the declared paths and what was
-  not run.
-- Blocker detail: at most 80 words, starting with the exact conflicting lines or error.
-- Never write receipts, receiving notes, status snapshots, census files or statements of actions not taken. Do not
-  commit evidence files to explain a blocker.
-- Use plain words. Avoid private shorthand such as "paid", "sole", "custody", "receiving", "UNRUN", "genuine" or
-  "authentic".
+- Summarize changes, decisions, edits outside declared paths and verification still due. Start a blocker report with
+  the exact conflict or error. [Limits](#limits)
+- Use plain words and existing reporting channels. Keep receipts, receiving notes, status snapshots and census files out
+  of agent deliverables. Keep blocker evidence out of source commits.
 
 ## Briefs
 
-- State the user outcome, owner links, edit boundary and observable completion. Include only the current evidence,
-  decisions and dependencies needed to act. For acceptance, name the smallest check and the decision it supports.
-  Link standing rules and omit history. Size work by [outcome](delivery.md) and keep briefs under 12,000 characters.
-- On a retry, rewrite the brief with the new fact; never append. After two attempts end on the same failure, change
-  the approach or split the work; do not resend an equivalent brief.
-- Do not freeze a test that the brief's own behaviour change contradicts. Freeze files only for cross-Goal contract
-  cases.
-- Price every guard. A requirement that refuses, rejects, stops or fails work names the defect it prevents, where
-  untrusted input enters, and why no agent could repair it in place. Without that, brief the repair.
+- State the user outcome, owner sections, edit boundary and observable completion. Include only current evidence,
+  decisions and dependencies needed to act. Name the smallest decisive acceptance check and link standing rules.
+  [Delivery](delivery.md) · [Limits](#limits)
+- Rewrite a retry brief around the new fact. Change the approach or split the work after two attempts with the same failure.
+- Freeze files only for cross-Goal contracts. Leave tests writable when the brief changes their asserted behaviour.
+- Brief a guard only with its prevented defect, untrusted input boundary and the reason repair in place is impossible.
+  Otherwise brief the repair.
 
 ## External source
 
-- Access to source is not permission to copy it. Before copying or adapting external code, check the license for
-  the exact file and version, confirm it permits the intended use and distribution, and retain the required notices
-  and attribution. Record the upstream URL, revision, and license with the change.
-- If permission is absent, unclear, or incompatible, use the material to understand public behavior, design
-  patterns, and interfaces. Write an independent implementation without copying or translating the source, comments,
-  or other protected material. A public repository, visible browser source, or an accessible example is not an
-  exception. Apply the same rule to free and paid components, templates, assets, and snippets.
+- Before copying or adapting external material, confirm the licence for the exact file and revision permits the intended
+  use and distribution. Retain required notices and attribution. Record the upstream URL, revision and licence.
+- When permission is absent, unclear or incompatible, use public behaviour, design patterns and interfaces to write an
+  independent implementation. Apply this to visible source and examples, including paid components, templates and assets.
 
 ## Research
 
-- Research complex abstraction designs before choosing an implementation. That covers:
-  - a model, module or package used by two or more Goals;
-  - security, identity, money or data integrity;
-  - a public contract or data format;
-  - a performance-critical structure;
-  - anything hard to reverse.
-    Simple, local designs need no research.
-- The responsible owner inspects their own design references. They may commission bounded research for a named
-  decision, or use a separate Astra session for genuinely complex mathematical modeling. Use the authorized Codex
-  pool and one researcher by default. Additional independent research must justify its cost. Native subagents and
-  authorized Grok CLI use the same unit worktree. Valuable reports use `docs/research/<topic>-<researcher>.md`.
-- A research brief states the decision the research must enable, the context and evidence to read, competing
-  hypotheses, the requirements every candidate is tested against, and the deliverables. Researchers measure where
-  they can. They cite only sources they retrieved, track their confidence, and end with what would change the
-  recommendation.
-- Models change in months. Evidence about model behaviour, such as context limits, instruction following or prompt
-  style, counts only from the last four months: current vendor guidance for the models REZICS runs, and measurements
-  on those models. Older papers and guides are background. They never set a number or decide a design.
-- One assignment can test a cause, implement a supported fix, and compare it with the baseline. Split the work
-  when independent review or separate ownership helps. Record lasting decisions in the owner document. The
-  product owner retains contract authority. Coordinate directly across owners and raise unresolved trade-offs to the coordinator.
-- Reports follow the [research lifecycle](documentation.md#research): kept unchanged when valuable, never loaded by
-  default, deleted when they have no lasting value.
+- Research before designing abstractions shared by two or more Goals, security, identity, money, data integrity,
+  public contracts and formats, performance-critical structures and hard-to-reverse changes.
+- Owners inspect their references. Use one researcher from the authorized Codex pool for a named decision by default.
+  Justify additional research. Native subagents and authorized Grok CLI share the unit worktree.
+  [Ownership and modeling](ownership.md#from-brief-to-delivery)
+- Brief the decision, evidence, competing hypotheses, evaluation requirements and deliverable. Measure where possible,
+  cite retrieved sources, state confidence and identify what would change the recommendation.
+- Use current vendor guidance and measurements from the last four months on the models REZICS runs for decisions about
+  model behaviour. Treat older evidence as background.
+- One owner can diagnose, fix and compare against baseline. Split when independent review or ownership helps.
+  Record the decision in the owner document and valuable reports under `docs/research/<topic>-<researcher>.md`.
+  [Research lifecycle](documentation.md#research)
 
 ## Owners and execution units
 
-Follow [direct ownership](ownership.md) and
-[phase ownership](delivery.md#implementation-and-acceptance). Raise the concrete cross-owner conflict with
-options and a recommendation. Return the source revision, reached acceptance and remaining owner action.
+Raise cross-owner conflicts with options and a recommendation. Hand off the source revision, reached acceptance and
+next owner action. [Direct ownership](ownership.md) · [Phase ownership](delivery.md#implementation-and-acceptance)
 
 ## Owners and subagents
 
-- Report to peers without waiting for routine approval. Raise concrete issues directly with the affected owner.
-  Only the dependent step waits when an explicit decision or existing gate is required.
-- Decide and report once. Delegate with a short brief that names the files and the question. A subagent returns
-  findings, not file dumps, and does not re-verify facts the brief states.
-- Reactivate a finished helper with `followup_task`; `send_message` alone does not restart it. Confirm that the
-  helper is running before waiting for a new deliverable.
-- Add a periodic duty that wakes other agents only when each wake produces a decision or landed work. Every wake costs
-  each recipient a full context read.
-- Never send a question that blocks work; see [direct ownership](ownership.md).
+- Give helpers the files, question and deliverable. They return findings and reuse established evidence.
+- Reactivate finished helpers with `followup_task` and verify they are running before waiting for a new deliverable.
+- Schedule periodic wakes only when each can produce a decision or landed work.
 
 ## Limits
 
-| Item                           | Limit             |
-| ------------------------------ | ----------------- |
-| Brief text                     | 12,000 characters |
-| Worker prompt in total         | 20,000 characters |
-| Final summary / blocker detail | 120 / 80 words    |
-| Decision or handoff message    | 60 words          |
-| Local continuation             | 8,000 characters  |
+Use the configured `policy.prompt`, `policy.brief`, `policy.guidance` and `policy.manager` limits for rendered prompts,
+briefs, summaries, blocker reports, retries, handoffs and continuations. [Goal defaults](../../tools/goal/defaults.json)

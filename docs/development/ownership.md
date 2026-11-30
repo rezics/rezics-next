@@ -1,122 +1,92 @@
 # Direct ownership workflow
 
-The maintainer may work with owners directly or use a supermanager as the single point of contact.
-Supermanager is a coordination role, not a particular assistant or an additional approval layer. The coordinator
-routes work, shares evidence and decisions, reconciles cross-owner dependencies, and reports verified outcomes.
-Each owner runs their own Goal, chooses how to get to acceptance, and works directly with peers. The maintainer
-makes outcome-changing product decisions. Reuse the existing owner and visible session.
+The maintainer decides outcome-changing product choices and can work with owners directly or through a Supermanager.
+The Supermanager coordinates dispatch, evidence and cross-owner dependencies. Each owner runs their Goal, chooses
+the path to acceptance and collaborates directly. Reuse the existing owner and visible session.
 
-Route requests for new project worker sessions through the maintainer's designated Supermanager session.
-This is a dispatch path, not an approval gate or a change of ownership for existing Goals. Bounded research
-may still use temporary subagents directly without opening a new project worker session.
+Route new project worker sessions through the maintainer's designated Supermanager session. Existing Goals keep
+their owners and authority. Bounded research may use temporary native subagents directly.
+
+## Owner communication
+
+Send useful decisions, evidence and blockers directly to the affected owner. Keep routine progress and completion
+evidence in the owner record. The Supermanager reports project status on request.
 
 ## Feedback is not a gate
 
-Send useful decisions, evidence, and blockers directly to the relevant peer. No coordinator acknowledgement or
-sign-off is required to continue ordinary work. Design first, share the plan, then keep moving within scope.
-When the coordinator sees a concrete problem, share the evidence without blocking independent work. Stop only
-the step that needs an explicit maintainer decision, named approval, dependency, or existing safety, tool,
-release, or authority gate.
+Design, share the plan and keep moving within scope. The coordinator shares concrete problems and supporting evidence.
+Pause only the dependent operation awaiting a maintainer decision, named approval, dependency or an existing safety,
+tool, release or authority gate.
 
 ## From brief to delivery
 
-1. **Assign one owner.** State the user outcome, write boundary, dependencies, acceptance and known evidence.
-   Brief the owner as a colleague: lead with what needs to be true, give the constraints that actually matter,
-   and link prior work instead of retelling it. Let the owner choose the approach, delegate, and decide the next
-   in-scope step. Do not open another session or worktree for a duplicate assignment. Keep one integration writer
-   per unit.
-2. **Have that owner design.** If reference sites matter, the owner opens them, inspects the relevant flows and
-   records what worked, what to reject and why, and what access prevented inspection. A coordinator's summary
-   does not replace this. For a user-facing redesign, write and share the desktop and mobile proposal, section
-   purpose, data sources and empty states before implementing it. Sharing does not request approval.
-   Do not use mock output as native proof.
-3. **Model before committing to a complex design.** Use a separate Astra session for genuinely complex
-   mathematical modeling or reasoning, not routine coordination. State workloads, correctness constraints,
-   assumptions, resource bounds and a falsifiable performance budget. If the bound cannot meet the target,
-   revise the model, scope or target. If the bound can meet it and measured behavior does not, find the
-   engineering gap rather than relaxing correctness. Routine changes do not need a separate modeling session.
-4. **Implement within the unit.** The owner may write directly or delegate bounded slices to native subagents.
-   Use Sol for routine implementation and engineering verification. Give concurrent writers disjoint paths and
-   use the unit's shared worktree. The owner integrates and remains accountable for the result.
-5. **Verify and report.** Use the actual entry point and the relevant
-   [acceptance phase](delivery.md#implementation-and-acceptance). Report the revision, what passed, what was not
-   run and the next owner action. The coordinator verifies what they report without gating continuation. A checked
-   candidate is not a merge, and a merge is not a release.
+1. Assign one owner the outcome, constraints, acceptance and relevant contracts. Reuse the owner's session and
+   worktree for follow-ups. The owner chooses the approach and keeps one integration writer.
+2. The owner inspects relevant references and records useful patterns, rejected options and access limits. Before
+   implementing a user-facing redesign, share desktop and mobile proposals covering section purpose, data sources
+   and empty states. Use real output for native proof. [Reference browser hygiene](#reference-browser-hygiene)
+3. Use a separate Astra session for complex mathematical modeling. Specify workloads, correctness, assumptions,
+   resource bounds and a falsifiable performance budget. If the bound misses the target, revise the model, scope or
+   target. If implementation misses a feasible bound, find the engineering cause and preserve correctness.
+4. Use Sol for routine implementation and engineering verification. The owner may delegate bounded slices to native
+   subagents with disjoint write paths in the unit worktree and remains responsible for integration.
+5. Verify through the actual entry point. Record the tested revision, observed results, remaining checks and next
+   owner action. Record the observed integration and publication revisions. [Acceptance phases](delivery.md#implementation-and-acceptance)
 
 ## Carry research forward
 
-The owner doing the work also owns the handoff. Before closing a research-backed milestone, put reusable findings
-in the repository's [research records](documentation.md#research). Record the question, the evidence with sources,
-what it rules in or out, and what is still unknown. Keep raw runs out of the report; a chat transcript or temporary
-file is not the reference for the next owner. Put decisions actually adopted in the owning document, with a link
-to the evidence. The next owner starts from that link and checks only what changed or is still missing.
+Before closing a research-backed milestone, record the question, sourced evidence, ruled-out options and unknowns.
+Put adopted decisions and their evidence links in the owner document. The next owner starts there and checks what has
+changed or remains open. Keep raw runs in local state. [Research records](documentation.md#research)
 
 ## Frontend previews
 
-Build frontend demonstrations as actual project Storybook stories. Capture the named local story with the existing
-`go-task screenshots` workflow, or share a verified Storybook preview link. Keep fixture data marked; a wireframe
-or unrelated snapshot is not the implemented story. Check desktop and mobile states before delivery. Upgrade the
-Storybook toolchain independently when compatible, without blocking or altering the current demo.
+Demonstrate the implemented project Storybook story with `go-task screenshots` or a verified preview link. Mark fixture
+data and check desktop and mobile states. Handle compatible Storybook upgrades independently of the demo.
 
 ## Reference browser hygiene
 
-The owner directly inspects the relevant reference pages at the target desktop and phone sizes. Record what
-was actually observed and separate that from assumptions. If a needed reference is blocked by a browser
-verification challenge, tell the coordinator promptly with the site and the precise tab so the maintainer can take over if
-needed. Keep one necessary challenge tab, continue with accessible references, and close task-owned tabs after
-use. Leave the maintainer's and other owners' tabs alone.
+Inspect relevant pages at target desktop and phone sizes. Distinguish observations from assumptions. For a blocked
+reference, tell the coordinator the site and exact browser tab so the maintainer can take over. Keep one necessary
+challenge tab and continue with accessible references. Close only task-owned tabs after use.
 
 ## Continuation after a checkpoint
 
-A finished chat turn is not necessarily a finished outcome. Before ending a turn on an open outcome, continue
-any ready, in-scope step or leave the exact continuation with its responsible owner, trigger, and evidence.
-If a test rules out an approach, send the counterexample to the existing decision owner with the next question;
-do not restart the rejected test. If an operation is blocked, record the specific gate and what event will
-resume it, and finish independent work. Use an existing completion notification or a bounded check when nobody
-else is watching that event. Do not duplicate pending requests or keep sessions busy just to look active.
+Before ending a turn with an open outcome, continue ready work or record its owner, trigger, evidence and exact next
+step. Send counterexamples to the existing decision owner and change the next experiment. Record the
+specific gate and resumption event for a blocked operation. Continue independent work. Use the existing result event
+or a bounded check, and reuse pending requests.
 
 ## Goal queue and completion
 
-Maintain one project-wide index of outstanding outcomes, linked to adopted briefs rather than duplicating their
-requirements. Each owner keeps their own current item, status, evidence, blocker, and next ready item fresh. Refresh this
-record on state changes and before ending a Goal. Each active owner keeps one bounded native Goal in their
-existing visible session, where supported, and advances it without waiting for another message.
-Coordinator follow-ups add evidence, constraints or product decisions; they do not prescribe or authorize each step.
-Preserve incomplete Goals and original execution authority. If the native Goal cannot continue, state the
-specific blocker rather than reporting a chat turn as an active Goal.
+Keep one project-wide index linked to adopted briefs. Each owner records the current item, status, evidence, blocker
+and next ready item at state changes and before Goal completion. Maintain one bounded native Goal per active owner in
+the existing visible session where supported. Advance it without waiting for another message. Coordinator follow-ups
+supply evidence, constraints or decisions. Preserve the original execution authority and identify the specific blocker
+if the native Goal cannot run.
 
-Each completed Goal creates one continuation event keyed by its native identity. The owner records acceptance and the
-next ready item and notifies the coordinator directly. Reconcile repeated events without redispatching. Use a bounded scheduled
-check if the native completion notification is unavailable. A completion starts a new allocation decision, not
-necessarily a new chat: consume the ready backlog first, keep the current owner where it fits, and open a visible
-owner chat only for an independent unowned task. Send the maintainer its link. A genuine block affects only the
-dependent item; no idle manager or approval relay is required.
+At completion, record acceptance and the next ready item in one continuation event keyed by native identity.
+Deduplicate repeated events. Allocate ready backlog first and retain the owner where appropriate. Open a visible owner
+chat only for an independent unowned task and link it from the index.
 
 ## Worktree lifecycle
 
-See [CONTRIBUTING](../../CONTRIBUTING.md#worktree-lifecycle).
+Follow [CONTRIBUTING](../../CONTRIBUTING.md#worktree-lifecycle).
 
 ## Local Codex launch permissions
 
-On the maintainer's local workstation, use the requested Full Access profile for ordinary owner sessions.
-A local default is not proof of a session's effective profile. Use the owner's desktop permission selector or
-an authorized connection to the same Codex app server:
+Use the requested Full Access profile for ordinary owner sessions on the maintainer's workstation. Keep explicit
+read-only work and enforced security boundaries. Use the desktop permission selector or an authorized connection to
+the same app server.
 
-- New local sessions: set the approved profile explicitly with `thread/start`. Existing sessions:
-  use `thread/settings/update` for subsequent turns, or specify the profile in an authorized `thread/resume`.
-  A follow-up message or an active-turn steer is not a permission change.
-- Preserve the same session and Goal. Re-read Goal state with `thread/goal/get`; resume an ordinary paused Goal
-  through the native Goal control only after its actual blocker is clear. Never revive a safety-stopped task.
-- Verify the effective permission on the next admissible turn before reporting the change or counting the
-  owner as ready. If the controls are unavailable, say so; do not silently launch with another profile or
-  claim that an API acknowledgement applied to an already running turn.
-
-Explicitly read-only work and enforced security boundaries retain their own rules.
+- Set the approved profile explicitly in `thread/start`. For an existing session, use `thread/settings/update` for
+  subsequent turns or specify it in an authorized `thread/resume`.
+- Keep the session and Goal. Read `thread/goal/get` and use native Goal controls to resume only an ordinary paused
+  Goal after its blocker clears.
+- Verify effective permissions on the next admissible turn before reporting readiness. Report unavailable controls.
 
 ## Existing Goal installations
 
-Goal still uses terms such as `manager`, urgent grants and registered sessions for runtime identity and
-authorization. These are not staffing instructions. Do not start a dedicated manager, watcher or new role
-session to follow this workflow. Keep existing authority and recovery boundaries; use the
-[compatibility runbook](supermanager.md) for already-registered operations, and report any required missing
-authority instead of bypassing it.
+Existing manager identities, urgent grants and registered sessions retain their authorization and recovery rules.
+Use these identities for registered operations and use direct ownership for staffing. Report missing authority.
+[Compatibility runbook](supermanager.md)

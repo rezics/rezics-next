@@ -175,10 +175,7 @@ export class ResidentWakeBridge {
     this.outstanding ??= { first: first.id, through: last.id, threadId: resident.threadId, submitted: false };
     this.outstanding.through = last.id;
     this.checkpoint();
-    this.send(
-      resident,
-      `[resident inbox ${this.outstanding.first}] Unread mail is waiting. Read your native manager inbox with the supported Goal commands.`,
-    );
+    this.send(resident, `[resident inbox ${this.outstanding.first}] Read your native Goal manager inbox.`);
     this.outstanding.submitted = true;
     this.checkpoint();
     return actionable.length;

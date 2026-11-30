@@ -1,1 +1,1 @@
-The retry manifest records a failure from an earlier attempt. Hosts and tools may have been fixed since then. Rerun the failing command once before reporting any blocker about that failure; report a `tool` blocker only if it fails again.
+The retry manifest describes a past failure. Rerun the failing command once before reporting it as a blocker. A `tool` blocker requires a reproduced failure.

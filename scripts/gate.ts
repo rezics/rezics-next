@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// The repository's landing gate qualifies every workspace check and runs the control plane's own gate. When a readable
+// The root release gate qualifies every workspace check and runs the control plane's own gate. When a readable
 // KERNEL_CHECK_REMOTE hosts file is configured, the root gate splits the work between two check-host runs.
 import {
   accessSync,

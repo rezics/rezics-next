@@ -104,10 +104,10 @@ function stateLabel(state: ProgressIndex['sessions'][number]['state']): string {
   return m.library_progress_state_active();
 }
 
-const buttonClass = buttonVariants({
-  variant: 'outline',
-  className: 'h-auto min-h-7 max-w-full whitespace-normal text-center wrap-anywhere',
-});
+const buttonClass = cn(
+  buttonVariants({ variant: 'outline' }),
+  'h-auto min-h-7 max-w-full whitespace-normal text-center wrap-anywhere',
+);
 
 const paginationClass = cn(
   buttonVariants({ variant: 'outline' }),
@@ -1891,7 +1891,7 @@ function SessionRow({
                       trigger={
                         <Button
                           variant="ghost"
-                          size="icon-sm"
+                          size="icon-xs"
                           aria-label={m.library_collection_actions()}
                           className="max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]"
                         >

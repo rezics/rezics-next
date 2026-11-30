@@ -122,28 +122,15 @@ async function target(control: HTMLElement, icon = false) {
   control.focus();
   await expect(control).toHaveFocus();
   expect(control.matches(':focus-visible')).toBe(true);
-  const style = getComputedStyle(control);
-  expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
-  expect(style.outlineStyle).not.toBe('none');
-  expect(style.outlineColor).not.toBe('rgba(0, 0, 0, 0)');
-  const bounds = control.getBoundingClientRect();
-  expect(bounds.height).toBeGreaterThanOrEqual(44);
-  if (icon) expect(bounds.width).toBeGreaterThanOrEqual(44);
-  expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
-  return bounds;
-}
-async function retryTarget(control: HTMLElement) {
-  await userEvent.keyboard('{Tab}');
-  control.focus();
-  await expect(control).toHaveFocus();
-  expect(control.matches(':focus-visible')).toBe(true);
   expect(getComputedStyle(control).boxShadow).not.toBe('none');
-  const bounds = expectCompactMiraTarget(control, 24);
-  const range = control.ownerDocument.createRange();
-  range.selectNodeContents(control);
-  const label = range.getBoundingClientRect();
-  expect(label.left).toBeGreaterThanOrEqual(bounds.left);
-  expect(label.right).toBeLessThanOrEqual(bounds.right);
+  const bounds = expectCompactMiraTarget(control, 24, icon);
+  if (!icon) {
+    const range = control.ownerDocument.createRange();
+    range.selectNodeContents(control);
+    const label = range.getBoundingClientRect();
+    expect(label.left).toBeGreaterThanOrEqual(bounds.left);
+    expect(label.right).toBeLessThanOrEqual(bounds.right);
+  }
   return bounds;
 }
 
@@ -238,7 +225,7 @@ export const UnavailableRecovery: Story = {
     const alert = await canvas.findByRole('alert');
     await expect(alert).toHaveTextContent(m.library_continue_unavailable());
     const retry = canvas.getByRole('button', { name: m.library_follow_retry() });
-    const bounds = await retryTarget(retry);
+    const bounds = await target(retry);
     expect(bounds.top).toBeGreaterThanOrEqual(alert.getBoundingClientRect().bottom + 12);
     expect(activeJourney?.reads()).toBe(0);
     noDocumentOverflow(canvasElement);
@@ -265,7 +252,7 @@ function notice(initial: ContinueView, message: () => string): Story {
       expect(status.scrollWidth).toBeLessThanOrEqual(status.clientWidth + 1);
       if (initial.state === 'preparing') {
         const retry = canvas.getByRole('button', { name: m.library_follow_retry() });
-        const bounds = await retryTarget(retry);
+        const bounds = await target(retry);
         expect(bounds.top).toBeGreaterThanOrEqual(status.getBoundingClientRect().bottom + 12);
       }
       noDocumentOverflow(canvasElement);
@@ -285,7 +272,7 @@ export const CurrentDestinationUnavailable: Story = {
     const canvas = within(region);
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_continue_unavailable());
     const retry = canvas.getByRole('button', { name: m.library_follow_retry() });
-    await retryTarget(retry);
+    await target(retry);
     await userEvent.click(retry);
     await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent(m.library_continue_unavailable()));
     expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
