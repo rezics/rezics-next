@@ -43,6 +43,7 @@ import {
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
 const readingControl = 'min-h-11 sm:min-h-8';
+const offlinePublicRevision = () => 0;
 const focusable = 'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
 export type HostedBookReaderProps = {
   address: BookAddress;
@@ -51,7 +52,7 @@ export type HostedBookReaderProps = {
   /** Host publication/target/viewer admission identity; replacement retires equal body bytes. */
   readingIdentity: unknown;
   /** An admitted anonymous read survives the browser's first session lookup. */
-  credentialMode?: ReadCredentialMode;
+  credentialMode?: ReadCredentialMode | 'offline-public';
   /** Optional installed canonical route mapper. The reader invents no Content URLs. */
   hrefForAddress?: (address: BookAddress, contentsReturn?: BookContentsAddress | null) => string | null;
   /** One bounded originating contents position supplied by the route. */
@@ -88,14 +89,19 @@ export function HostedBookReader({
 }: HostedBookReaderProps) {
   const client = useContext(QueryClientContext);
   const session = useMemo(() => readerSessionSource(client), [client]);
-  const sessionRevision = credentialMode === 'anonymous' ? session.publicReadSnapshot : session.snapshot;
+  const offline = credentialMode === 'offline-public';
+  const sessionRevision = offline
+    ? offlinePublicRevision
+    : credentialMode === 'anonymous'
+      ? session.publicReadSnapshot
+      : session.snapshot;
   const addressKey = JSON.stringify(address);
   const boundary = useRef<{
     source: HostedBookSource;
     addressKey: string;
     locale: string;
     readingIdentity: unknown;
-    credentialMode: ReadCredentialMode;
+    credentialMode: NonNullable<HostedBookReaderProps['credentialMode']>;
     publication: BookAddress['publication'];
     languagePreference: BookAddress['languagePreference'];
     contentsNavigation: BookContentsNavigation | undefined;
@@ -159,12 +165,12 @@ export function HostedBookReader({
         return contentsNavigation?.generation();
       }
     });
-    const stopSession = session.subscribe(reader.current);
+    const stopSession = offline ? undefined : session.subscribe(reader.current);
     return () => {
-      stopSession();
+      stopSession?.();
       disconnect();
     };
-  }, [reader, session]);
+  }, [reader, session, credentialMode, offline]);
   useLayoutEffect(() => {
     if (!route.current()) reader.retire();
   });
@@ -172,6 +178,7 @@ export function HostedBookReader({
     <BookReaderView
       {...props}
       reader={reader}
+      offline={offline}
       {...(source.languages ? { languageSource: source.languages } : {})}
       locale={locale}
       {...(focusOnRead !== undefined ? { focusOwner: focusOnRead.owner } : {})}
@@ -191,6 +198,7 @@ type ViewProps = Pick<
   'hrefForAddress' | 'renderProgress' | 'renderCheckpoint' | 'renderDiscussion'
 > & {
   reader: BookReader;
+  offline: boolean;
   locale: string;
   restart: () => void;
   focusOwner?: Element | null;
@@ -207,6 +215,7 @@ function BookReaderView({
   renderDiscussion,
   focusOwner,
   languageSource,
+  offline,
 }: ViewProps) {
   const state = useSyncExternalStore(reader.subscribe, reader.getSnapshot, reader.getSnapshot);
   const options = { locale: locale as never };
@@ -362,7 +371,7 @@ function BookReaderView({
   };
 
   useEffect(() => {
-    if (page?.kind !== 'chapter') return;
+    if (offline || page?.kind !== 'chapter') return;
     const key = (event: KeyboardEvent) => {
       if (
         !reader.current() ||
@@ -398,7 +407,7 @@ function BookReaderView({
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
-  }, [reader, page]);
+  }, [reader, page, offline]);
 
   const step = (value: BookNavigation, forward: boolean) => {
     const label = forward ? m.book_reader_next({}, options) : m.book_reader_previous({}, options);
@@ -458,7 +467,7 @@ function BookReaderView({
   );
   return (
     <>
-      {page?.kind === 'chapter' ? (
+      {page?.kind === 'chapter' && !offline ? (
         <ShellContextNavigation label={labels.contents}>{outline}</ShellContextNavigation>
       ) : null}
       <ReaderWorkspace
@@ -481,7 +490,7 @@ function BookReaderView({
           ) : null
         }
         contents={
-          page && rootContents && !rootPage ? (
+          page && rootContents && !rootPage && !offline ? (
             <nav aria-label={m.book_reader_context({}, options)} className="-mx-1.5">
               <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-sm">
                 <li className="min-w-0 max-w-full">
@@ -501,7 +510,7 @@ function BookReaderView({
           ) : null
         }
         controls={
-          page?.kind === 'chapter' ? (
+          page?.kind === 'chapter' && !offline ? (
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-1">
               <Button
                 className={cn(control, readingControl, 'gap-2 px-2')}
@@ -609,20 +618,24 @@ function BookReaderView({
                 </div>
               </details>
             ) : null}
-            <nav
-              aria-label={m.book_reader_navigation({}, options)}
-              className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] pt-2 [overflow-wrap:anywhere]`}
-            >
-              {step(page.previous, false)}
-              <Button
-                variant="ghost"
-                className={cn(control, readingControl, 'self-center px-2')}
-                onClick={(event) => act((focus) => reader.openContents(undefined, 'exact', focus), event.detail === 0)}
+            {!offline ? (
+              <nav
+                aria-label={m.book_reader_navigation({}, options)}
+                className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] pt-2 [overflow-wrap:anywhere]`}
               >
-                {labels.contents}
-              </Button>
-              {step(page.next, true)}
-            </nav>
+                {step(page.previous, false)}
+                <Button
+                  variant="ghost"
+                  className={cn(control, readingControl, 'self-center px-2')}
+                  onClick={(event) =>
+                    act((focus) => reader.openContents(undefined, 'exact', focus), event.detail === 0)
+                  }
+                >
+                  {labels.contents}
+                </Button>
+                {step(page.next, true)}
+              </nav>
+            ) : null}
           </>
         ) : page?.kind === 'contents' ? (
           <>

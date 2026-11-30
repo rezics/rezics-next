@@ -128,6 +128,12 @@ export type NativeWebServices = Pick<NativeWebStack, 'authPersona' | 'databaseUr
   kernel(path: string, init?: RequestInit): Promise<Response>;
 };
 
+type NativeWebRestart = {
+  publicOrigin: string;
+  authIssuer?: string;
+  nativeOfflineBookOffer?: { href: string; authorId: string };
+};
+
 export type NativeWebStackOptions = {
   /** Serve the bundled TanStack client to the private browser across document navigations. */
   bundledClient?: boolean;
@@ -170,6 +176,8 @@ export type NativeWebStackOptions = {
   issuerOrigin?: string;
   /** Test-only certificate for the reserved HTTPS website origin. */
   webTls?: { certificate: string; key: string };
+  /** Enable native Website sign-in only for this fixture's exact HTTPS Web origin. */
+  nativeBookSignIn?: boolean;
   /** Initial offset for the isolated native Auth trusted clock. */
   authClockOffsetSeconds?: number;
 };
@@ -274,7 +282,7 @@ export type NativeWebStack = {
   workerLogs(): Promise<string>;
   peakMemoryBytes(): number;
   memoryObservation?(): NativeMemoryObservation | null;
-  restartWeb(options: { publicOrigin: string; authIssuer?: string }): Promise<void>;
+  restartWeb(options: NativeWebRestart): Promise<void>;
   stop(): Promise<void>;
 };
 
@@ -870,6 +878,9 @@ async function startStack(): Promise<
   const testWebsiteCertificate = process.env.NATIVE_WEB_TEST_TLS_CERT || undefined;
   const testWebsiteKey = process.env.NATIVE_WEB_TEST_TLS_KEY || undefined;
   const testWebsiteTls = Boolean(testWebsiteHost || testWebsiteCertificate || testWebsiteKey);
+  const testNativeBookSignIn = process.env.NATIVE_WEB_TEST_NATIVE_BOOK_SIGN_IN === '1';
+  if (testNativeBookSignIn && !testWebsiteTls)
+    throw new Error('Native Book sign-in requires the HTTPS website fixture');
   if (
     testWebsiteTls &&
     (!testIssuer || testWebsiteHost !== nativeWebsiteHost || !testWebsiteCertificate || !testWebsiteKey)
@@ -1717,6 +1728,7 @@ async function startStack(): Promise<
     };
     let publicOrigin = 'https://rezics.example.test';
     let authPageOrigin: string | undefined;
+    let nativeOfflineBookOffer: NativeWebRestart['nativeOfflineBookOffer'];
     const launch = async () => {
       const worker = startWeb(
         webOrigin,
@@ -1725,6 +1737,8 @@ async function startStack(): Promise<
         {
           ...authEnvironment,
           SITE_ORIGINS: [...new Set([webOrigin, publicOrigin])].join(','),
+          NATIVE_SIGN_IN_ORIGIN: testNativeBookSignIn ? webOrigin : undefined,
+          ...(nativeOfflineBookOffer ? { NATIVE_OFFLINE_BOOK_OFFER: JSON.stringify(nativeOfflineBookOffer) } : {}),
           ...(authPageOrigin ? { AUTH_ISSUER: authPageOrigin } : {}),
         },
         webStateDirectory,
@@ -1923,6 +1937,7 @@ async function startStack(): Promise<
         webCookies.clear();
         publicOrigin = options.publicOrigin;
         authPageOrigin = options.authIssuer;
+        nativeOfflineBookOffer = options.nativeOfflineBookOffer ?? nativeOfflineBookOffer;
         try {
           await launch();
         } catch (error) {
@@ -1987,7 +2002,7 @@ type HostCall = {
     | 'workerLogs'
     | 'stop';
   argument?: string;
-  options?: { publicOrigin: string; authIssuer?: string };
+  options?: NativeWebRestart;
 };
 
 function reportStackProgress(message: string): void {
@@ -2130,6 +2145,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
   hostEnvironment.NATIVE_WEB_TEST_HOST = options.webTls ? nativeWebsiteHost : undefined;
   hostEnvironment.NATIVE_WEB_TEST_TLS_CERT = options.webTls?.certificate;
   hostEnvironment.NATIVE_WEB_TEST_TLS_KEY = options.webTls?.key;
+  hostEnvironment.NATIVE_WEB_TEST_NATIVE_BOOK_SIGN_IN = options.nativeBookSignIn ? '1' : undefined;
   hostEnvironment.NATIVE_AUTH_TEST_CLOCK_OFFSET_SECONDS =
     options.authClockOffsetSeconds === undefined ? undefined : String(options.authClockOffsetSeconds);
   const host = fork(import.meta.filename, [], {

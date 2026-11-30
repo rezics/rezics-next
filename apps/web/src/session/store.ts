@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import * as oidc from 'openid-client';
 import { authClient, type SessionEnv } from './client.ts';
 import { csrfTokenMatches } from './csrf.ts';
+import { matchesNativeHandoff, type NativeLoginBinding } from './native-handoff';
 
 export type Login = {
   kind: 'login';
@@ -9,6 +10,7 @@ export type Login = {
   nonce: string;
   verifier: string;
   returnTo: string;
+  native?: NativeLoginBinding;
   expiresAt: number;
 };
 export type Session = {
@@ -21,6 +23,15 @@ export type Session = {
   csrfToken: string;
   expiresAt: number;
 };
+type NativeHandoff = {
+  kind: 'native-handoff';
+  binding: NativeLoginBinding;
+  returnTo: string;
+  session: Session;
+  expiresAt: number;
+};
+type StoredRecord = Login | NativeHandoff | Session;
+
 type Credential =
   | { status: 'active'; subject: string; accessToken: string; csrfToken: string }
   | { status: 'absent' }
@@ -31,7 +42,7 @@ export class SessionStore extends DurableObject<SessionEnv> {
   private refreshing: Promise<Credential> | undefined;
   private ending = false;
 
-  async create(record: Login | Session): Promise<void> {
+  async create(record: StoredRecord): Promise<void> {
     await this.ctx.storage.transaction(async (storage) => {
       await storage.put('record', record);
       await storage.setAlarm(record.expiresAt);
@@ -40,16 +51,31 @@ export class SessionStore extends DurableObject<SessionEnv> {
 
   async takeLogin(): Promise<Login | undefined> {
     return this.ctx.storage.transaction(async (storage) => {
-      const record = await storage.get<Login | Session>('record');
+      const record = await storage.get<StoredRecord>('record');
       await storage.delete('record');
       await storage.deleteAlarm();
       return record?.kind === 'login' && record.expiresAt > Date.now() ? record : undefined;
     });
   }
 
+  async takeNativeHandoff(binding: NativeLoginBinding): Promise<NativeHandoff | undefined> {
+    return this.ctx.storage.transaction(async (storage) => {
+      const record = await storage.get<StoredRecord>('record');
+      if (
+        record?.kind !== 'native-handoff' ||
+        record.expiresAt <= Date.now() ||
+        !matchesNativeHandoff(record.binding, binding)
+      )
+        return undefined;
+      await storage.delete('record');
+      await storage.deleteAlarm();
+      return record;
+    });
+  }
+
   // Pages need only the session's lifetime, never an access token or a refresh.
   async signedIn(): Promise<{ signedIn: boolean; subject?: string; csrfToken: string | null }> {
-    const record = await this.ctx.storage.get<Login | Session>('record');
+    const record = await this.ctx.storage.get<StoredRecord>('record');
     const signedIn =
       !this.ending &&
       record?.kind === 'session' &&
@@ -80,7 +106,7 @@ export class SessionStore extends DurableObject<SessionEnv> {
   }
 
   private async readCredential(refresh = true): Promise<Credential> {
-    const record = await this.ctx.storage.get<Login | Session>('record');
+    const record = await this.ctx.storage.get<StoredRecord>('record');
     if (record?.kind !== 'session') return { status: 'absent' };
     if (record.expiresAt <= Date.now()) {
       await this.ctx.storage.deleteAll();
@@ -124,7 +150,7 @@ export class SessionStore extends DurableObject<SessionEnv> {
     if (this.ending) return csrfProtected ? { allowed: false } : undefined;
     this.ending = true;
     await this.refreshing;
-    const record = await this.ctx.storage.get<Login | Session>('record');
+    const record = await this.ctx.storage.get<StoredRecord>('record');
     const session = record?.kind === 'session' && record.expiresAt > Date.now() ? record : undefined;
     if (csrfProtected && (!session || !csrfTokenMatches(session.csrfToken, token ?? null))) {
       this.ending = false;

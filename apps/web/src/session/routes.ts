@@ -17,6 +17,15 @@ import {
 } from './cookies.ts';
 import { LOGIN_RETURN_COOKIE, recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
 import { returnTarget } from './return-target';
+import {
+  nativeHandoffCompletePath,
+  nativeHandoffReturnPath,
+  nativeHandoffSeconds,
+  nativeHostedBookReturn,
+  nativeLoginBinding,
+  readNativeHandoffCompletion,
+} from './native-handoff';
+import type { Session } from './store';
 
 const invalid = () => problem(400, 'invalid_request', 'Invalid Request');
 const redirect = (location: string, status = 303) => new Response(null, { status, headers: { location } });
@@ -38,7 +47,9 @@ function oidcFailureNames(error: unknown): string {
 
 async function signIn(request: Request, env: SessionEnv): Promise<Response> {
   const url = new URL(request.url);
-  const returnTo = returnTarget(url.searchParams.get('return_to'), url.origin);
+  const native = nativeLoginBinding(url, env.NATIVE_SIGN_IN_ORIGIN);
+  const target = url.searchParams.get('return_to');
+  const returnTo = native ? nativeHostedBookReturn(target ?? '', url.origin) : returnTarget(target, url.origin);
   const config = await authClient(env);
   const verifier = oidc.randomPKCECodeVerifier();
   const state = oidc.randomState();
@@ -60,6 +71,7 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     nonce,
     verifier,
     returnTo,
+    ...(native ? { native } : {}),
     expiresAt: Date.now() + LOGIN_SECONDS * 1000,
   });
   const response = redirect(location.href, 302);
@@ -79,7 +91,9 @@ async function callback(request: Request, env: SessionEnv): Promise<Response> {
   if (
     !transaction ||
     url.searchParams.getAll('state').length !== 1 ||
-    url.searchParams.get('state') !== transaction.state
+    url.searchParams.get('state') !== transaction.state ||
+    (transaction.native &&
+      (transaction.native.origin !== url.origin || transaction.native.origin !== env.NATIVE_SIGN_IN_ORIGIN))
   )
     throw invalid();
   if (url.searchParams.has('error')) {
@@ -107,8 +121,7 @@ async function callback(request: Request, env: SessionEnv): Promise<Response> {
   }
   const claims = tokens.claims();
   if (!claims?.sub || !tokens.refresh_token || !tokens.id_token || !tokens.expires_in) throw invalid();
-  const sessionId = randomId();
-  await env.SESSIONS.get(env.SESSIONS.idFromName(sessionId)).create({
+  const session: Session = {
     kind: 'session',
     subject: claims.sub,
     accessToken: tokens.access_token,
@@ -117,10 +130,70 @@ async function callback(request: Request, env: SessionEnv): Promise<Response> {
     idToken: tokens.id_token,
     csrfToken: newCsrfToken(),
     expiresAt: Date.now() + SESSION_SECONDS * 1000,
-  });
-  const response = redirect(transaction.returnTo);
+  };
+
+  if (transaction.native) {
+    const expiresAt = Math.min(transaction.expiresAt, Date.now() + nativeHandoffSeconds * 1000);
+    if (expiresAt <= Date.now()) throw invalid();
+    const grant = randomId();
+    await env.SESSIONS.get(env.SESSIONS.idFromName(`native-handoff:${grant}`)).create({
+      kind: 'native-handoff',
+      binding: transaction.native,
+      returnTo: transaction.returnTo,
+      session,
+      expiresAt,
+    });
+    const appLink = new URL(nativeHandoffReturnPath, transaction.native.origin);
+    appLink.searchParams.set('attempt', transaction.native.attempt);
+    appLink.searchParams.set('grant', grant);
+    return redirect(appLink.href);
+  }
+  return startWebsiteSession(env, session, transaction.returnTo);
+}
+
+async function startWebsiteSession(env: SessionEnv, session: Session, returnTo: string): Promise<Response> {
+  const sessionId = randomId();
+  await env.SESSIONS.get(env.SESSIONS.idFromName(sessionId)).create(session);
+  const response = redirect(returnTo);
   response.headers.append('set-cookie', setCookie(SESSION_COOKIE, sessionId, SESSION_SECONDS));
   return response;
+}
+
+async function completeNativeHandoff(request: Request, env: SessionEnv): Promise<Response> {
+  const { grant, ...binding } = await readNativeHandoffCompletion(request, env.NATIVE_SIGN_IN_ORIGIN);
+  const record = await env.SESSIONS.get(env.SESSIONS.idFromName(`native-handoff:${grant}`)).takeNativeHandoff(binding);
+  if (!record) throw invalid();
+
+  // The confidential refresh repeats Auth's current session, Access, client and consent checks.
+  // Consume first so racing completions cannot replay the single-use refresh token.
+  let tokens;
+  try {
+    tokens = await oidc.refreshTokenGrant(await authClient(env), record.session.refreshToken, {
+      resource: env.API_RESOURCE,
+    });
+  } catch (error) {
+    throw unreachable(error) ? dependencyUnavailable() : invalid();
+  }
+  const subject = tokens.claims()?.sub;
+  if (
+    record.expiresAt <= Date.now() ||
+    (subject !== undefined && subject !== record.session.subject) ||
+    !tokens.refresh_token ||
+    !tokens.expires_in
+  )
+    throw invalid();
+  return startWebsiteSession(
+    env,
+    {
+      ...record.session,
+      accessToken: tokens.access_token,
+      accessExpiresAt: Date.now() + tokens.expires_in * 1000,
+      refreshToken: tokens.refresh_token,
+      idToken: tokens.id_token ?? record.session.idToken,
+      expiresAt: Date.now() + SESSION_SECONDS * 1000,
+    },
+    record.returnTo,
+  );
 }
 
 async function signOut(
@@ -165,11 +238,13 @@ export async function authRequest(
   let response: Response;
   try {
     if (!configured(env)) throw dependencyUnavailable(503);
-    const method = path === '/auth/sign-out' ? 'POST' : 'GET';
+    const method = path === '/auth/sign-out' || path === nativeHandoffCompletePath ? 'POST' : 'GET';
     if (request.method !== method) {
       response = problemResponse(problem(405, 'invalid_request', 'Invalid Request'), { allow: method });
     } else if (path === '/auth/sign-in') response = await signIn(request, env);
     else if (path === '/auth/callback') response = await callback(request, env);
+    else if (path === nativeHandoffCompletePath) response = await completeNativeHandoff(request, env);
+    else if (path === nativeHandoffReturnPath) response = new Response(null, { status: 404 });
     else if (path === '/auth/sign-out') response = await signOut(request, env, endedSession);
     else response = problemResponse(invalid());
   } catch (error) {
@@ -180,5 +255,7 @@ export async function authRequest(
     response.headers.append('set-cookie', clearCookie(LOGIN_RETURN_COOKIE));
   }
   response.headers.set('cache-control', 'private, no-store');
+  if (path === '/auth/callback' || path === nativeHandoffReturnPath || path === nativeHandoffCompletePath)
+    response.headers.set('referrer-policy', 'no-referrer');
   return response;
 }
