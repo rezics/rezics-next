@@ -8,6 +8,7 @@ import {
 } from '../../src/composition/economy-prediction.ts';
 import type { PredictionReadPort } from '../../src/economy/prediction/contract.ts';
 import { createKernel } from '../../src/http/kernel.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { assetId, marketId, ok, predictionFixture, sourceId } from './fixtures/prediction-native.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated Kernel test database');
@@ -45,6 +46,8 @@ test('the mounted prediction read requires a current direct grant and shows only
       pool,
       routeKey: new Uint8Array(32),
       tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(31)]]) },
+      receiptKeys: testReceiptKeys(),
+      requestDeadlineMs: 30_000,
       ...(economyPrediction === undefined ? {} : { economyPrediction }),
       access: (config) =>
         createAccess({
@@ -106,4 +109,4 @@ test('the mounted prediction read requires a current direct grant and shows only
   const revoked = await request(active, ownerToken);
   expect(revoked.status).toBe(403);
   expect(await revoked.json()).toMatchObject({ code: 'platform_closed' });
-});
+}, 45_000);
