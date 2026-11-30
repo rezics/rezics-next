@@ -1705,6 +1705,7 @@ nativeTest(
             () => pageObservation(page),
           );
 
+          await page.close();
           await journal.run(
             'anonymous reader chooses a published French body, Automatic and exact browser history without changing interface locale',
             async () => {
@@ -1910,7 +1911,7 @@ nativeTest(
           'No acknowledged initial activation receipt is available',
         );
       }
-      await page.close();
+      if (!page.isClosed()) await page.close();
     } else {
       for (const label of [
         'private saved chapter preview and revision comparison',
@@ -1997,7 +1998,7 @@ nativeTest(
 
     const ownerJourney = await hostedSignIn('alice', studioDraftPath(control.chapter));
     const ownerViewport = { width: 1440, height: 1000 };
-    let ownerPage = pageFrom(ownerJourney);
+    const ownerPage = pageFrom(ownerJourney);
     await ownerPage.setViewportSize(ownerViewport);
     let pointRevision: Awaited<ReturnType<typeof readNativePost>> | undefined;
     const revisedText = 'A later saved version adds a westward tide mark to the harbor map.';
@@ -2347,15 +2348,15 @@ nativeTest(
         };
       });
 
-      ownerPage = await ownerJourney.context.newPage();
-      ownerPage.setDefaultTimeout(30_000);
-      await ownerPage.setViewportSize(ownerViewport);
+      const movePage = await ownerJourney.context.newPage();
+      movePage.setDefaultTimeout(30_000);
+      await movePage.setViewportSize(ownerViewport);
       await journal.run(
         'move the control placement after publication through Book Studio',
         async () => {
-          await openBookStudio(ownerPage, control!.catalogueId);
-          await addPartInStudio(ownerPage, partTitle);
-          await movePlacementUnderPart(ownerPage, 'Control chapter · Beside the harbor steps', partTitle);
+          await openBookStudio(movePage, control!.catalogueId);
+          await addPartInStudio(movePage, partTitle);
+          await movePlacementUnderPart(movePage, 'Control chapter · Beside the harbor steps', partTitle);
           const { part, moved } = await readMovedPlacement(
             control!.author,
             control!.catalogueId,
@@ -2368,8 +2369,9 @@ nativeTest(
             observation: `occurrence=${moved.occurrenceId} parent=${moved.parentId} part=${part.occurrenceId}`,
           };
         },
-        () => pageObservation(ownerPage),
+        () => pageObservation(movePage),
       );
+      await movePage.close();
 
       await journal.run('the emitted old reader URL still serves its exact release after a later move', async () => {
         await readAnonymousChapter(exactReaderHref!, control!.chapter);
@@ -2386,15 +2388,18 @@ nativeTest(
         };
       });
 
+      const withdrawalPage = await ownerJourney.context.newPage();
+      withdrawalPage.setDefaultTimeout(30_000);
+      await withdrawalPage.setViewportSize(ownerViewport);
       await journal.run(
         'withdraw the control through Studio and preserve its old exact release',
         async () => {
-          await openBookStudio(ownerPage, control!.catalogueId);
+          await openBookStudio(withdrawalPage, control!.catalogueId);
           const before = await readOwnedBook(control!.author, control!.authorAccountId, control!.catalogueId);
           expect(before.item.publicationId).toBe(currentReleaseRevisionId);
-          const disclosure = ownerPage.getByRole('button', { name: 'Prepare and publish', exact: true });
+          const disclosure = withdrawalPage.getByRole('button', { name: 'Prepare and publish', exact: true });
           if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
-          const publication = ownerPage.getByRole('region', { name: 'Publication', exact: true });
+          const publication = withdrawalPage.getByRole('region', { name: 'Publication', exact: true });
           await publication.getByRole('button', { name: 'Review Book withdrawal…', exact: true }).click();
           await publication
             .getByRole('heading', { name: 'Review Book withdrawal', exact: true })
@@ -2414,7 +2419,7 @@ nativeTest(
             })
             .click();
           await withdraw.click();
-          await ownerPage.getByText('The Book was withdrawn from current discovery.', { exact: true }).waitFor({
+          await withdrawalPage.getByText('The Book was withdrawn from current discovery.', { exact: true }).waitFor({
             state: 'visible',
             timeout: 90_000,
           });
@@ -2443,15 +2448,19 @@ nativeTest(
             control!.occurrenceId,
             control!.chapter,
           );
+          await withdrawalPage.close();
           await readAnonymousChapter(exactReaderHref!, control!.chapter);
           return {
             value: true,
             observation: `current-discovery=${discoveryPage.items.length} historical-occurrence=${control!.occurrenceId} sha256=${historical.document?.sha256} old-url=${exactReaderHref}`,
           };
         },
-        () => pageObservation(ownerPage),
+        () =>
+          withdrawalPage.isClosed()
+            ? Promise.resolve('Studio withdrawal and native readback completed')
+            : pageObservation(withdrawalPage),
       );
-      await ownerPage.close();
+      if (!withdrawalPage.isClosed()) await withdrawalPage.close();
     } else {
       for (const label of [
         'anonymous direct exact-reader address after a later move',
