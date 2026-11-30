@@ -1995,7 +1995,10 @@ test('an acknowledged mixed Subject bulk retains the successful original and rep
     ...f.search,
     async request<T>(...args: Parameters<typeof f.search.request>) {
       if (args[0] === 'POST' && args[1] === searchPath) proofs.push(args[2]);
-      if (args[0] === 'GET' && args[1].startsWith('/' + t.index + '/_doc/')) lookups.push(args[1]);
+      if (args[0] === 'GET' && args[1].startsWith('/' + t.index + '/_doc/')) {
+        expect(args[3]?.query).toEqual({ realtime: true, refresh: false, _source: false });
+        lookups.push(args[1]);
+      }
       return f.search.request<T>(...args);
     },
     async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]): Promise<T> {

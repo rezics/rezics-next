@@ -160,10 +160,11 @@ export async function findSubjectRelayReplayCandidates(
 ): Promise<string[]> {
   const entries = [...versions];
   if (!entries.length) return [];
+  const metadataOnly = { query: { realtime: true, refresh: false, _source: false } };
   if (entries.length === 1) {
     const [id, version] = entries[0]!;
     const { status, body } = await search
-      .request<{ found?: boolean }>('GET', `/${index}/_doc/${id}`)
+      .request<{ found?: boolean }>('GET', `/${index}/_doc/${id}`, undefined, metadataOnly)
       .catch((error: unknown) => {
         if (!(error instanceof OpenSearchError) || error.status !== 404) throw error;
         return { status: 404, body: error.body as { found?: boolean } };
@@ -178,7 +179,7 @@ export async function findSubjectRelayReplayCandidates(
     'POST',
     `/${index}/_mget`,
     { ids: entries.map(([id]) => id) },
-    { query: { realtime: true, refresh: false, _source: false } },
+    metadataOnly,
   );
   if (status !== 200 || !Array.isArray(body?.docs) || body.docs.length !== entries.length) return [];
   const candidates: string[] = [];

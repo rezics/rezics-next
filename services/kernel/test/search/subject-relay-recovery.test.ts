@@ -206,8 +206,9 @@ test('a single original uses GET and requires an exact missing or older document
     await expect(findSubjectRelayReplayCandidates(search, index, versions)).resolves.toEqual(
       candidate ? [candidate] : [],
     );
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.slice(0, 2)).toEqual(['GET', `/${index}/_doc/${id}`]);
+    expect(requests).toEqual([
+      ['GET', `/${index}/_doc/${id}`, undefined, { query: { realtime: true, refresh: false, _source: false } }],
+    ]);
   }
 });
 
