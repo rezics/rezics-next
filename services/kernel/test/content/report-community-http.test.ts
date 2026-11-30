@@ -105,6 +105,12 @@ test('Space and Realm reports retain receipts and dismissed outcomes through the
     const queue = await call(moderator, 'GET', `/v1/${kind}s/${id}/reports?limit=1`);
     expect(queue.status).toBe(200);
     expect(queue.body.reports.map((row: { id: string }) => row.id)).toEqual([reportId]);
+    if (kind === 'space') {
+      expect((await call(moderator, 'GET', '/v1/catalogue/reports?targetKind=space')).status).toBe(404);
+      await seedGovernanceAuthority(system.database.pool, 0, GLOBAL_CONTEXT, moderator.actor.accountId, [
+        'moderation:read_reports',
+      ]);
+    }
     const catalogue = await call(moderator, 'GET', `/v1/catalogue/reports?targetKind=${kind}`);
     expect(catalogue.status).toBe(200);
     expect(catalogue.body.reports.map((row: { id: string }) => row.id)).toContain(reportId);
