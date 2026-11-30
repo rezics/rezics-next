@@ -7236,6 +7236,217 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
 } & {
     v1: {
         zones: {
+            ":id": {
+                $duplicate: {
+                    post: {
+                        body: {
+                            labels: {
+                                de?: string;
+                                en?: string;
+                                es?: string;
+                                fr?: string;
+                                ja?: string;
+                                ko?: string;
+                                "zh-Hans"?: string;
+                                "zh-Hant"?: string;
+                            };
+                            primaryLanguage: "de" | "en" | "es" | "fr" | "ja" | "ko" | "zh-Hans" | "zh-Hant";
+                        };
+                        params: {
+                            id: string;
+                        };
+                        query: unknown;
+                        headers: {
+                            "idempotency-key": string;
+                            'if-match'?: string;
+                        };
+                        response: {
+                            200: {
+                                zone: {
+                                    id: string;
+                                    revision: string;
+                                    labels: {
+                                        de?: string;
+                                        en?: string;
+                                        es?: string;
+                                        fr?: string;
+                                        ja?: string;
+                                        ko?: string;
+                                        "zh-Hans"?: string;
+                                        "zh-Hant"?: string;
+                                    };
+                                    primaryLanguage?: "de" | "en" | "es" | "fr" | "ja" | "ko" | "zh-Hans" | "zh-Hant" | null;
+                                    visibility: "private" | "public" | "unlisted";
+                                    appearance: {
+                                        density?: "comfortable" | "compact";
+                                        radius?: "lg" | "md" | "sm";
+                                        surface?: "cards" | "flat";
+                                        cover?: "landscape" | "portrait" | "square";
+                                        headingScale?: "lg" | "md";
+                                    };
+                                    headerMode?: "auto-hide" | "replace";
+                                    avatar?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    headerArtwork?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    navigation: {
+                                        route: string;
+                                    }[];
+                                    ownerId: string;
+                                    deletedAt: string | null;
+                                    restoreUntil: string | null;
+                                };
+                            };
+                            201: {
+                                zone: {
+                                    id: string;
+                                    revision: string;
+                                    labels: {
+                                        de?: string;
+                                        en?: string;
+                                        es?: string;
+                                        fr?: string;
+                                        ja?: string;
+                                        ko?: string;
+                                        "zh-Hans"?: string;
+                                        "zh-Hant"?: string;
+                                    };
+                                    primaryLanguage?: "de" | "en" | "es" | "fr" | "ja" | "ko" | "zh-Hans" | "zh-Hant" | null;
+                                    visibility: "private" | "public" | "unlisted";
+                                    appearance: {
+                                        density?: "comfortable" | "compact";
+                                        radius?: "lg" | "md" | "sm";
+                                        surface?: "cards" | "flat";
+                                        cover?: "landscape" | "portrait" | "square";
+                                        headingScale?: "lg" | "md";
+                                    };
+                                    headerMode?: "auto-hide" | "replace";
+                                    avatar?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    headerArtwork?: {
+                                        id: string;
+                                        format: "avif" | "webp";
+                                        width: number;
+                                        height: number;
+                                    };
+                                    navigation: {
+                                        route: string;
+                                    }[];
+                                    ownerId: string;
+                                    deletedAt: string | null;
+                                    restoreUntil: string | null;
+                                };
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            409: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            412: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        zones: {
             get: {
                 body: unknown;
                 params: {};
