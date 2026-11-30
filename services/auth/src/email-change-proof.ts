@@ -27,7 +27,7 @@ export function createEmailChangeProofVerifier(database: Pool, secret: string): 
       if (
         !source ||
         !source.principal ||
-        !attempt ||
+        !attempt?.admissionExpiresAt ||
         source.principal.accountId !== input.accountId ||
         source.principal.authnEpoch !== input.previousEpoch ||
         attempt.fromEpoch !== input.previousEpoch ||
@@ -40,7 +40,7 @@ export function createEmailChangeProofVerifier(database: Pool, secret: string): 
         purpose: 'email-change',
         principal: source.principal,
         digest: source.claimDigest,
-        expiresAt: attempt.expiresAt.toISOString(),
+        expiresAt: attempt.admissionExpiresAt.toISOString(),
       };
     },
     async verifyCompletion(input) {

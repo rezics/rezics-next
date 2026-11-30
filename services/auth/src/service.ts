@@ -179,6 +179,8 @@ const emailChangeFields = {
   '/email-change/apply': ['operation_id'],
 } as const;
 
+const securityFreshAuthenticationSeconds = 600;
+
 function isEmailChangePath(value: string): value is keyof typeof emailChangeFields {
   return Object.hasOwn(emailChangeFields, value);
 }
@@ -868,7 +870,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return opening.receipt_id;
   }
   function freshAuthentication(human: SessionProof) {
-    if (trustedNowSeconds() - human.auth_time > 600) throw new StepUpRequired();
+    if (trustedNowSeconds() - human.auth_time > securityFreshAuthenticationSeconds) throw new StepUpRequired();
   }
   function interactiveSecuritySession(human: SessionProof) {
     return (
@@ -1025,6 +1027,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 operationId,
                 fromEpoch: human.authn_epoch,
                 sourceSessionId: sessionId,
+                admissionExpiresAt: new Date(
+                  Math.min(
+                    proofSources.get(human)!.expiresAt,
+                    (human.auth_time + securityFreshAuthenticationSeconds) * 1000,
+                  ),
+                ),
                 principal: {
                   accountId: human.account_id,
                   clientId: human.client_id,
@@ -1252,11 +1260,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const address = email.toLowerCase();
         const identified = (await connection.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [address]))
           .rows[0];
-        const owner = identified ? await lockEmailChangeOwner(connection, identified.id) : null;
-        const account =
-          owner?.email === address && !owner.emailChangeApplying
-            ? await trustedAccess.readAccount(owner.accountId, 'signin')
-            : null;
+        const known = identified ? await trustedAccess.readAccount(identified.id, 'signin') : null;
+        const owner =
+          known && known.accountId === identified?.id ? await lockEmailChangeOwner(connection, known.accountId) : null;
+        const account = owner?.email === address && !owner.emailChangeApplying ? known : null;
         const signed = await sessionBinding(
           {
             ...selected,
@@ -1276,6 +1283,13 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         return json(proof, 200, cookies);
       } catch (error) {
         await connection.query('ROLLBACK');
+        if (
+          error instanceof Error &&
+          'code' in error &&
+          error.code === '55000' &&
+          error.message === 'Auth erasure fence'
+        )
+          throw new Denied();
         throw error;
       } finally {
         connection.release();

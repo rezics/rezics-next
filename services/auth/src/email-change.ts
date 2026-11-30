@@ -21,6 +21,7 @@ type AttemptIdentity = {
   currentConfirmed: boolean;
   newConfirmed: boolean;
   expiresAt: Date;
+  admissionExpiresAt: Date | null;
   sourceSessionId: string | null;
   appliedEpoch: number | null;
   receiptId: string | null;
@@ -63,7 +64,7 @@ type OwnerKey = { accountId: string; operationId?: string };
 type ActiveKey = Key & { fromEpoch: number };
 type ApplyKey = ActiveKey & { sourceSessionId: string };
 type PrincipalInput = Omit<EmailChangePrincipal, 'scopes'> & { scopes: readonly string[] };
-type PrepareApplyKey = ApplyKey & { principal: PrincipalInput };
+type PrepareApplyKey = ApplyKey & { principal: PrincipalInput; admissionExpiresAt: Date };
 type ResultKey = Key & { appliedEpoch: number; receiptId: string };
 type ClaimRow = {
   addressClaimDigest: string;
@@ -84,7 +85,8 @@ type Owner = {
 const projection = `account_id AS "accountId",operation_id AS "operationId",from_epoch AS "fromEpoch",
   current_email AS "currentEmail",new_email AS "newEmail",from_verified AS "fromVerified",
   current_confirmed AS "currentConfirmed",new_confirmed AS "newConfirmed",expires_at AS "expiresAt",state,
-  source_session_id AS "sourceSessionId",applied_epoch AS "appliedEpoch",receipt_id AS "receiptId",
+  admission_expires_at AS "admissionExpiresAt",source_session_id AS "sourceSessionId",
+  applied_epoch AS "appliedEpoch",receipt_id AS "receiptId",
   notice_status AS "noticeStatus",current_token_hash AS "currentTokenHash",new_token_hash AS "newTokenHash",
   claim_digest AS "addressClaimDigest",source_client_id AS "sourceClientId",source_scopes AS "sourceScopes",
   bound_claim_digest AS "boundClaimDigest",expires_at>statement_timestamp() AS live`;
@@ -414,12 +416,15 @@ export function createEmailChangeStore(database: Pool, issuerSecret: string) {
 
     async prepareApply(input: PrepareApplyKey, connection?: PoolClient): Promise<EmailChangeAttempt | null> {
       const principal = capturePrincipal(input);
-      if (!principal) return null;
+      const reviewedDeadline = new Date(input.admissionExpiresAt.getTime());
+      if (!principal || !Number.isFinite(reviewedDeadline.getTime())) return null;
       const { accountId, operationId, fromEpoch, sourceSessionId } = input;
       return transaction(database, connection, async (active) => {
         const owner = await lockEmailChangeOwner(active, accountId);
         const row = owner && (await readRow(active, { accountId, operationId }, true));
         if (!owner || !row || row.fromEpoch !== fromEpoch || !sameOwnerAddress(owner, row)) return null;
+        const admissionExpiresAt =
+          row.admissionExpiresAt ?? new Date(Math.min(row.expiresAt.getTime(), reviewedDeadline.getTime()));
         const boundDigest = createHmac('sha256', issuerSecret)
           .update(
             JSON.stringify([
@@ -431,6 +436,7 @@ export function createEmailChangeStore(database: Pool, issuerSecret: string) {
               principal.scopes,
               principal.requestedBy,
               principal.authnEpoch,
+              admissionExpiresAt.toISOString(),
             ]),
           )
           .digest('hex');
@@ -443,9 +449,18 @@ export function createEmailChangeStore(database: Pool, issuerSecret: string) {
         const updated = (
           await active.query<AttemptRow>(
             `UPDATE auth_email_change SET state='applying',source_session_id=$3,
-             source_client_id=$4,source_scopes=$5,bound_claim_digest=$6
-             WHERE account_id=$1 AND operation_id=$2 AND expires_at>statement_timestamp() RETURNING ${projection}`,
-            [accountId, operationId, sourceSessionId, principal.clientId, principal.scopes, boundDigest],
+             source_client_id=$4,source_scopes=$5,bound_claim_digest=$6,admission_expires_at=LEAST(expires_at,$7::timestamptz)
+             WHERE account_id=$1 AND operation_id=$2 AND LEAST(expires_at,$7::timestamptz)>clock_timestamp()
+             RETURNING ${projection}`,
+            [
+              accountId,
+              operationId,
+              sourceSessionId,
+              principal.clientId,
+              principal.scopes,
+              boundDigest,
+              reviewedDeadline,
+            ],
           )
         ).rows[0];
         return updated ? snapshot(updated) : null;

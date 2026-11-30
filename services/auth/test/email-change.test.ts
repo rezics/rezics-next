@@ -169,7 +169,9 @@ function post(path: string, body: Record<string, unknown>, headers: Record<strin
   });
 }
 
-function signIn(email: string, profile = security) {
+type SignInProfile = { client_id: string; scope: string[] };
+
+function signIn(email: string, profile: SignInProfile = security) {
   return post('/signin', { ...profile, email, password });
 }
 
@@ -187,7 +189,7 @@ async function provision(email: string) {
   return account;
 }
 
-async function signInSession(email: string, profile: { client_id: string; scope: string[] } = security) {
+async function signInSession(email: string, profile: SignInProfile = security) {
   const signed = await signIn(email, profile);
   expect(signed.status).toBe(200);
   const cookie = signed.headers
@@ -235,7 +237,8 @@ async function verifyMailErasure(accountId: string, operationId: string, barrier
   const obligationId = await startNativeErasure(pool, accountId, barrier);
   const kinds = ['changed', 'verify-current', 'verify-new'] as const;
   const keys = kinds.map((kind) => ({ accountId, kind, deliveryId: `${operationId}:${kind}` }));
-  const copy = deliveries.get(keys[0]!.deliveryId);
+  const firstKey = keys[0]!;
+  const copy = deliveries.get(firstKey.deliveryId);
   if (!copy) throw new Error('Previous-address notice unavailable');
 
   const attempted: EmailChangeDeliveryKey[] = [];
@@ -257,9 +260,11 @@ async function verifyMailErasure(accountId: string, operationId: string, barrier
   let page = await step();
   for (let pages = 1; page.state === 'more' && pages < 160; pages++) page = await step();
   expect(page).toMatchObject({ id: obligationId, state: 'pending', code: 'email-change-delivery' });
-  expect(attempted).toEqual([keys[0]]);
+  expect(attempted).toEqual([firstKey]);
   expect(await countLocators()).toBe(keys.length);
-  expect(await nativeAddress(accountId)).toBeDefined();
+  const heldOwner = await nativeAddress(accountId);
+  expect(heldOwner).toBeDefined();
+  expect((await signIn(heldOwner!.email)).status).toBe(401);
   expect(await cutoff()).toBeNull();
   expect(deliveryReceipts.get(copy.deliveryId)?.state).toBe('accepted');
 
@@ -271,12 +276,12 @@ async function verifyMailErasure(accountId: string, operationId: string, barrier
     expect(await countLocators()).toBe(keys.length - index - 1);
     expect(await cutoff()).toBeNull();
   }
-  expect(attempted).toEqual([keys[0], ...keys]);
+  expect(attempted).toEqual([firstKey, ...keys]);
   expect(await step()).toEqual({ id: obligationId, state: 'consent', code: 'consent' });
   expect(await cutoff()).toBeInstanceOf(Date);
   expect(await nativeAddress(accountId)).toBeUndefined();
   expect((await pool.query('SELECT 1 FROM auth_email_change WHERE account_id=$1', [accountId])).rowCount).toBe(0);
-  expect(await delivery.deliver(copy)).toEqual({ ...keys[0], state: 'erased' });
+  expect(await delivery.deliver(copy)).toEqual({ ...firstKey, state: 'erased' });
   expect(deliveries.has(copy.deliveryId)).toBe(false);
 }
 
@@ -292,6 +297,8 @@ test('verified email cutover binds the reviewed cookie and both mailboxes, then 
   const unscoped = await signInSession(currentEmail, ordinary);
   const reviewed = await signInSession(currentEmail);
   const foreign = await signInSession(occupiedEmail);
+  const reviewExpiresAt = new Date(Date.now() + 90_000);
+  await pool.query('UPDATE session SET "expiresAt"=$2 WHERE id=$1', [reviewed.id, reviewExpiresAt]);
   await pool.query('UPDATE session SET "authTime"=$2 WHERE id=$1', [stale.id, Math.floor(Date.now() / 1000) - 601]);
 
   // Both freshness and the current Security scope are required on a real native cookie.
@@ -392,6 +399,7 @@ test('verified email cutover binds the reviewed cookie and both mailboxes, then 
   const interrupted = await change('apply', accountId, reviewed, operation);
   expect([interrupted.status, interrupted.headers.getSetCookie()]).toEqual([503, []]);
   expect(admissions.size).toBe(1);
+  expect(admissions.get(operationId)?.proof.expiresAt).toBe(reviewExpiresAt.toISOString());
   expect(subject.authnEpoch).toBe(previousEpoch + 1);
   expect(await nativeAddress(accountId)).toEqual({ email: currentEmail, emailVerified: false });
   expect((await change('apply', accountId, unscoped, operation)).status).toBe(401);

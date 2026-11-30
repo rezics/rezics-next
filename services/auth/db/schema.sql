@@ -472,8 +472,8 @@ CREATE FUNCTION public.auth_email_change_claim_immutable() RETURNS trigger
 BEGIN
   IF ROW(NEW.account_id,NEW.operation_id,NEW.from_epoch,NEW.claim_digest,NEW.from_verified,NEW.expires_at)
      IS DISTINCT FROM ROW(OLD.account_id,OLD.operation_id,OLD.from_epoch,OLD.claim_digest,OLD.from_verified,OLD.expires_at)
-     OR (ROW(NEW.source_session_id,NEW.source_client_id,NEW.source_scopes,NEW.bound_claim_digest)
-         IS DISTINCT FROM ROW(OLD.source_session_id,OLD.source_client_id,OLD.source_scopes,OLD.bound_claim_digest)
+     OR (ROW(NEW.source_session_id,NEW.source_client_id,NEW.source_scopes,NEW.bound_claim_digest,NEW.admission_expires_at)
+         IS DISTINCT FROM ROW(OLD.source_session_id,OLD.source_client_id,OLD.source_scopes,OLD.bound_claim_digest,OLD.admission_expires_at)
          AND (OLD.state<>'pending' OR NEW.state<>'applying'))
      OR (OLD.receipt_id IS NOT NULL AND
          ROW(NEW.receipt_id,NEW.applied_epoch) IS DISTINCT FROM ROW(OLD.receipt_id,OLD.applied_epoch))
@@ -3983,11 +3983,13 @@ CREATE TABLE public.auth_email_change (
     source_client_id text,
     source_scopes text[],
     bound_claim_digest text,
+    admission_expires_at timestamp with time zone,
     applied_epoch integer,
     receipt_id text,
     notice_status text,
     CONSTRAINT auth_email_change_application CHECK (((((state = 'pending'::text) AND (source_session_id IS NULL)) OR (state = 'released'::text) OR ((state = ANY (ARRAY['applying'::text, 'applied'::text, 'complete'::text])) AND (source_session_id IS NOT NULL) AND current_confirmed AND new_confirmed)) IS TRUE)),
     CONSTRAINT auth_email_change_bound_claim_digest_check CHECK ((bound_claim_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT auth_email_change_check CHECK ((admission_expires_at <= expires_at)),
     CONSTRAINT auth_email_change_claim_digest_check CHECK ((claim_digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT auth_email_change_current_email_check CHECK (((length(current_email) >= 1) AND (length(current_email) <= 254))),
     CONSTRAINT auth_email_change_current_token_hash_check CHECK ((octet_length(current_token_hash) = 32)),
@@ -4000,7 +4002,7 @@ CASE
     WHEN ((state = 'released'::text) OR ((state = 'complete'::text) AND (notice_status = 'delivered'::text))) THEN ((current_email IS NULL) AND (new_email IS NULL) AND (current_token_hash IS NULL) AND (new_token_hash IS NULL))
     ELSE ((lower(current_email) <> new_email) AND (new_token_hash IS NOT NULL) AND (from_verified = (current_token_hash IS NULL)) AND ((NOT from_verified) OR current_confirmed))
 END IS TRUE)),
-    CONSTRAINT auth_email_change_principal CHECK (((ROW(source_session_id, source_client_id, source_scopes, bound_claim_digest) IS NULL) OR (ROW(source_session_id, source_client_id, source_scopes, bound_claim_digest) IS NOT NULL))),
+    CONSTRAINT auth_email_change_principal CHECK (((ROW(source_session_id, source_client_id, source_scopes, bound_claim_digest, admission_expires_at) IS NULL) OR (ROW(source_session_id, source_client_id, source_scopes, bound_claim_digest, admission_expires_at) IS NOT NULL))),
     CONSTRAINT auth_email_change_receipt CHECK (((((state = ANY (ARRAY['applied'::text, 'complete'::text])) AND ((applied_epoch)::bigint = ((from_epoch)::bigint + 1)) AND (receipt_id IS NOT NULL) AND (notice_status IS NOT NULL)) OR ((state = ANY (ARRAY['pending'::text, 'applying'::text, 'released'::text])) AND (applied_epoch IS NULL) AND (receipt_id IS NULL) AND (notice_status IS NULL))) IS TRUE)),
     CONSTRAINT auth_email_change_receipt_id_check CHECK (((octet_length(receipt_id) >= 1) AND (octet_length(receipt_id) <= 1024))),
     CONSTRAINT auth_email_change_source_client_id_check CHECK (((length(source_client_id) >= 1) AND (length(source_client_id) <= 1024))),

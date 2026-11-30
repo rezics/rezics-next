@@ -18,6 +18,7 @@ CREATE TABLE public.auth_email_change (
   source_scopes text[] CHECK (cardinality(source_scopes) BETWEEN 1 AND 1000
     AND array_position(source_scopes,NULL) IS NULL AND 'account:manage'=ANY(source_scopes)),
   bound_claim_digest text CHECK (bound_claim_digest ~ '^[0-9a-f]{64}$'),
+  admission_expires_at timestamp with time zone CHECK (admission_expires_at<=expires_at),
   applied_epoch integer,
   receipt_id text CHECK (octet_length(receipt_id) BETWEEN 1 AND 1024),
   notice_status text CHECK (notice_status IN ('pending','delivered')),
@@ -28,10 +29,10 @@ CREATE TABLE public.auth_email_change (
         AND from_verified=(current_token_hash IS NULL) AND (NOT from_verified OR current_confirmed)
     END
   ) IS TRUE),
-  -- The Auth principal belongs to the exact session claimed at prepare.
+  -- The Auth principal and its original deadline belong to the session claimed at prepare.
   CONSTRAINT auth_email_change_principal CHECK (
-    ROW(source_session_id,source_client_id,source_scopes,bound_claim_digest) IS NULL OR
-    ROW(source_session_id,source_client_id,source_scopes,bound_claim_digest) IS NOT NULL
+    ROW(source_session_id,source_client_id,source_scopes,bound_claim_digest,admission_expires_at) IS NULL OR
+    ROW(source_session_id,source_client_id,source_scopes,bound_claim_digest,admission_expires_at) IS NOT NULL
   ),
   CONSTRAINT auth_email_change_application CHECK ((
     (state='pending' AND source_session_id IS NULL) OR state='released'
@@ -77,8 +78,8 @@ LANGUAGE plpgsql AS $$
 BEGIN
   IF ROW(NEW.account_id,NEW.operation_id,NEW.from_epoch,NEW.claim_digest,NEW.from_verified,NEW.expires_at)
      IS DISTINCT FROM ROW(OLD.account_id,OLD.operation_id,OLD.from_epoch,OLD.claim_digest,OLD.from_verified,OLD.expires_at)
-     OR (ROW(NEW.source_session_id,NEW.source_client_id,NEW.source_scopes,NEW.bound_claim_digest)
-         IS DISTINCT FROM ROW(OLD.source_session_id,OLD.source_client_id,OLD.source_scopes,OLD.bound_claim_digest)
+     OR (ROW(NEW.source_session_id,NEW.source_client_id,NEW.source_scopes,NEW.bound_claim_digest,NEW.admission_expires_at)
+         IS DISTINCT FROM ROW(OLD.source_session_id,OLD.source_client_id,OLD.source_scopes,OLD.bound_claim_digest,OLD.admission_expires_at)
          AND (OLD.state<>'pending' OR NEW.state<>'applying'))
      OR (OLD.receipt_id IS NOT NULL AND
          ROW(NEW.receipt_id,NEW.applied_epoch) IS DISTINCT FROM ROW(OLD.receipt_id,OLD.applied_epoch))
