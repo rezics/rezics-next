@@ -58,14 +58,14 @@ function idempotencyKey() {
   return `"${crypto.randomUUID()}"`;
 }
 
-nativeTest('W30 saves, reloads and clears the signed-in reader’s Work rating', 300_000, rateSubject, lifecycle);
-
 nativeTest(
   'the script-free Work form saves the signed-in reader’s exact rating',
   300_000,
   rateSubjectWithoutScript,
   lifecycle,
 );
+
+nativeTest('W30 saves, reloads and clears the signed-in reader’s Work rating', 300_000, rateSubject, lifecycle);
 
 nativeTest(
   'the anonymous Work page shows the Global figure at five votes and hides the mean below threshold',
@@ -100,6 +100,21 @@ async function openWorkRating(page: Page) {
   await summary.waitFor({ state: 'visible' });
   if ((await rating.getAttribute('open')) === null) await summary.click();
   return rating;
+}
+
+async function expectMountedRatingCommand(
+  path: string,
+  method: 'PUT' | 'DELETE',
+  offset: number,
+  rating: Awaited<ReturnType<typeof openWorkRating>>,
+) {
+  const submitted = (await stack.sampleKernelRequests())
+    .slice(offset)
+    .filter((request) => !request.fixtureRequest && request.method === method && request.url === path)
+    .map(({ authorization, responseStatus }) => ({ authenticated: Boolean(authorization), status: responseStatus }));
+  expect(submitted, (await rating.innerText()).slice(0, 500)).toEqual([
+    { authenticated: true, status: method === 'PUT' ? 200 : 204 },
+  ]);
 }
 
 async function rateSubjectWithoutScript() {
@@ -168,10 +183,12 @@ async function rateSubject() {
   await control.press('Home');
   for (let step = 0; step < 15; step++) await page.keyboard.press('ArrowRight');
   await browserExpect(value).toHaveText('7.5 / 10');
+  const saveOffset = (await stack.sampleKernelRequests()).length;
   await save.click();
   await browserExpect(save).toHaveAttribute('aria-disabled', 'true');
   await browserExpect(status).toHaveAttribute('aria-busy', 'false');
   await browserExpect(value).toHaveText('7.5 / 10');
+  await expectMountedRatingCommand(votePath, 'PUT', saveOffset, rating);
 
   const ownVote = await stack.kernel(votePath, undefined, 'alice');
   expect(ownVote.status, await ownVote.clone().text()).toBe(200);
@@ -182,9 +199,11 @@ async function rateSubject() {
   await openWorkRating(page);
   await browserExpect(value).toHaveText('7.5 / 10');
 
+  const clearOffset = (await stack.sampleKernelRequests()).length;
   await control.press('Delete');
   await browserExpect(value).toHaveText('Not rated');
   await browserExpect(status).toHaveAttribute('aria-busy', 'false');
+  await expectMountedRatingCommand(votePath, 'DELETE', clearOffset, rating);
   const cleared = await stack.kernel(votePath, undefined, 'alice');
   expect(cleared.status).toBe(404);
 
