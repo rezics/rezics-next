@@ -5,6 +5,7 @@ import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SubjectPage } from '../../features/pages/subject';
+import { subjectBody } from '../../features/pages/subject-read';
 import { pageRelationProperties, subjectPageTitle, subjectPageType } from '../../features/pages/subject-page-summary';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
 import { SubjectHeaderActions } from '../../features/pages/subject-reactions-view';
@@ -32,6 +33,7 @@ import { ClassificationAssessmentProviders } from '../../features/pages/subject-
 import { useClassificationAssessmentVisit } from '../../features/pages/subject-classification-assessment-live';
 import { BookShareDialog } from '../../media/book-share-dialog';
 import { shareCardPath } from '../../media/share-card';
+import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import { pageHeadContext } from '../../shell/head-context';
 import { useSession } from '../../session/query';
 import { m } from '../../paraglide/messages.js';
@@ -56,6 +58,8 @@ export function SubjectOverview({
   const locale = getLocale();
   const currentReader = useSubjectReaderRefresh(initialReader, readerKey);
   const id = page.subject!;
+  const coverRead = subjectBody(page);
+  const coverReport = coverRead && catalogueCoverReport(coverRead.subject, coverRead.summary?.cover);
   // The region checks this exact loader source. Observe it without starting a second read.
   useQuery({
     ...subjectPageQuery(id, locale, 'overview', data.realm, initialReader, page.requestedBoard),
@@ -232,6 +236,7 @@ export function SubjectOverview({
                     }}
                     returnTo={returnTo}
                     verification={verification}
+                    {...(coverReport ? { coverReport } : {})}
                   >
                     {session === 'signed-in' && (
                       <Link

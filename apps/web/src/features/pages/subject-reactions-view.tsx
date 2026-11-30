@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { PublicReactionRecovery } from './public-reaction-recovery';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
-import { PostActions } from '../../report/content-actions';
+import { PostActions, type ReportEntry } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { ThreadReactions } from '../../threads/thread-reactions';
 import type { SubjectReactionKind, SubjectReactions } from './subject-reactions';
@@ -23,6 +23,7 @@ export function SubjectHeaderActions({
   signedIn,
   returnTo,
   verification,
+  coverReport,
   personalReady = true,
   onPersonalChange,
   reactionOrigin,
@@ -36,6 +37,7 @@ export function SubjectHeaderActions({
   signedIn: boolean;
   returnTo: string;
   verification: VerificationConfig;
+  coverReport?: ReportEntry;
   personalReady?: boolean;
   onPersonalChange?: (kind: SubjectReactionKind | null) => Promise<void>;
   reactionOrigin?: { key: string; reader: string | null; isCurrent(): boolean };
@@ -97,7 +99,11 @@ export function SubjectHeaderActions({
         ) : null}
         <FollowTargetControl targetId={id} />
         <div className="min-w-0 max-w-full">
-          <PostActions target={{ kind: 'subject', id }} verification={verification} />
+          <PostActions
+            target={{ kind: 'subject', id }}
+            verification={verification}
+            {...(coverReport && verification.sitekey ? { reportEntry: coverReport } : {})}
+          />
         </div>
       </div>
     </>
