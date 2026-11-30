@@ -541,12 +541,33 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       incarnation,
       index,
     };
-    const cohortRoster = [
-      { id: normal.id, home: normal.home, epoch: normalBirth.epoch },
-      { id: book.id, home: book.home, epoch: published.epoch },
-      { id: independent.id, home: independent.home, epoch: independentBirth.epoch },
-    ];
-    const firstCohortCut = await captureSubjectCohortCut(native, search, cohortScope, cohortRoster);
+    const cohortOrigins = (
+      [
+        [normal, normalBirth],
+        [book, published],
+        [independent, independentBirth],
+      ] as const
+    ).map(([{ id, home }, birth]) => ({ id, home, epoch: birth.epoch, birth }));
+    const readCohortCut = async (deadline: number, detail: string) => {
+      const cut = await eventually(
+        deadline,
+        detail,
+        () => captureSubjectCohortCut(native, search, cohortScope, cohortOrigins),
+        (observed) => observed !== undefined,
+      );
+      if (!cut) throw new Error(detail);
+      expect(cut.books.map(({ id, home, epoch, birth }) => ({ id, home, epoch, birth }))).toEqual(cohortOrigins);
+      return cut;
+    };
+    const cohortFrontiers = ({ books }: Awaited<ReturnType<typeof readCohortCut>>) =>
+      books.map(({ checkpoint, settlement }) => ({ covered: checkpoint !== null, settled: settlement !== null }));
+    const coveredAndSettled = { covered: true, settled: true };
+    const firstCohortCut = await readCohortCut(independentDeadline, 'The held Subject cohort cut was unavailable');
+    expect(cohortFrontiers(firstCohortCut)).toEqual([
+      coveredAndSettled,
+      { covered: false, settled: false },
+      coveredAndSettled,
+    ]);
 
     if (beforeEngine) {
       interruptedWire.discard();
@@ -703,12 +724,17 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       () => capturedSchedule(managed),
       ({ events }) => observedReadGrant(events, consumer, book.home, independentSchedule.sampledAtMs),
     );
+    const lastCohortCut = await readCohortCut(deadline, 'The recovered Subject cohort cut was unavailable');
+    expect(cohortFrontiers(lastCohortCut)).toEqual([coveredAndSettled, coveredAndSettled, coveredAndSettled]);
+    expect(lastCohortCut.books[1]?.settlement).toMatchObject({
+      physicalVersion: String(current[0]!._version),
+      visibleTransactionId: settled!.visible_transaction_id,
+    });
+    expect(lastCohortCut.readBracketMs[0]).toBeGreaterThan(firstCohortCut.readBracketMs[1]);
+    expect(lastCohortCut.resetRevision).toBe(firstCohortCut.resetRevision);
     expect((await driver.request('anonymous', 'GET', '/v1/definitions/active')).body).toEqual(release.body);
     expect((await subjectGenerations(search, prefix)).active).toBe(generation);
     expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);
-    const lastCohortCut = firstCohortCut
-      ? await captureSubjectCohortCut(native, search, cohortScope, cohortRoster)
-      : undefined;
 
     const scope = { consumer, incarnation };
     const bookEvidence = (
@@ -759,10 +785,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       }),
       'installed-book-observations': {
         clock: 'fixture-monotonic',
-        ...(firstCohortCut &&
-          lastCohortCut && {
-            ordinarySubjectCohort: { mode: 'fault-injection', cuts: [firstCohortCut, lastCohortCut] },
-          }),
+        ordinarySubjectCohort: { mode: 'fault-injection', cuts: [firstCohortCut, lastCohortCut] },
         ordinarySubjectQueue: {
           ...scope,
           intervalMs: [fixtureStartedAtMs, performance.now()],
