@@ -120,6 +120,7 @@ export function StudioWorkbench({
   const [historyVisited, setHistoryVisited] = useState(Boolean(state.historical));
   const [returnToAuthoring, setReturnToAuthoring] = useState(false);
   const [focusHistory, setFocusHistory] = useState(false);
+  const [draftFilter, setDraftFilter] = useState('');
   const writingCanvas = useRef<HTMLElement>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
   const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>('document');
@@ -167,6 +168,15 @@ export function StudioWorkbench({
     ),
   );
   const draftDocuments = state.documents.items.filter((document) => !placedPosts.has(document.postId));
+  const draftQuery = input.nativeDrafts ? draftFilter.trim().normalize('NFC').toLocaleLowerCase(locale) : '';
+  const visibleDrafts = draftQuery
+    ? draftDocuments.filter(
+        (document) =>
+          document.state === 'draft' &&
+          document.openable !== false &&
+          document.title.normalize('NFC').toLocaleLowerCase(locale).includes(draftQuery),
+      )
+    : draftDocuments;
   const editorGeneration = selected?.editorGeneration ?? 0;
   const conflictKey = selected?.conflicted && canvas === 'document' ? `${postId}:${editorGeneration}` : null;
   const conflictOpen = conflictKey !== null && reviewingConflict === conflictKey;
@@ -653,6 +663,18 @@ export function StudioWorkbench({
                   ? m.studio_workspace_book_drafts_help({}, options)
                   : m.studio_workspace_article_drafts_help({}, options)}
               </p>
+              {input.nativeDrafts ? (
+                <div className="grid min-w-0 gap-2">
+                  <label htmlFor={`${id}-draft-filter`}>{copy.draftFilter}</label>
+                  <Input
+                    id={`${id}-draft-filter`}
+                    type="search"
+                    maxLength={512}
+                    value={draftFilter}
+                    onChange={(event) => setDraftFilter(event.currentTarget.value)}
+                  />
+                </div>
+              ) : null}
               {draftPicker ? (
                 <HostedDraftPickerView
                   picker={draftPicker}
@@ -661,12 +683,17 @@ export function StudioWorkbench({
                 />
               ) : null}
               <StudioDraftNavigation
-                documents={draftDocuments}
+                documents={visibleDrafts}
                 activePostId={canvas === 'document' ? postId : null}
                 disabled={blocked}
                 onOpen={open}
               />
-              {!draftDocuments.length ? <p>{m.studio_workspace_empty_page({}, options)}</p> : null}
+              {!visibleDrafts.length &&
+                (draftQuery ? (
+                  <p role="status">{copy.noMatchingDrafts}</p>
+                ) : (
+                  <p>{m.studio_workspace_empty_page({}, options)}</p>
+                ))}
               {state.documents.nextCursor ? (
                 <Button
                   type="button"
