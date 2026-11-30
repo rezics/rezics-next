@@ -1849,7 +1849,7 @@ test.each([
   expect(observed.final).toEqual(f.final);
   expect(observed.snapshotCustody).toBe('owned');
   const discard = discardRegisteredCheckRunFailedSnapshot(f.record.invocationId, f.record.nonce, true, f.options);
-  if (identity !== 'gone-or-replaced' || source !== 'verified') {
+  if (identity !== 'gone-or-replaced') {
     await expect(discard).rejects.toThrow('cleanup is unverified');
     expect(existsSync(f.snapshot.workspace)).toBe(true);
   } else {
@@ -1890,7 +1890,7 @@ test('failed snapshot removal failure retains exact ownership and can retry ordi
 });
 
 test('failed snapshot discard refuses modified source and a replacement directory at the registered worktree path', async () => {
-  const changed = await failedSnapshotFixture();
+  const changed = await failedSnapshotFixture(70, { source: 'changed' });
   writeFileSync(join(changed.snapshot.workspace, 'source.txt'), 'new local source must survive\n');
   await expect(
     discardRegisteredCheckRunFailedSnapshot(

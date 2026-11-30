@@ -379,8 +379,9 @@ uses controller-owned scratch and an empty return declaration, so it neither nee
 closure nor probes or restores artifacts. Native results and immutable finals remain untouched. Incomplete or mismatched
 cleanup stays unknown; already verified physical cleanup is replayed without another remote operation. A missing
 original transport identity stays unknown. The caller can explicitly discard a failed snapshot after abandoning
-return recovery when the original final verifies source and a bound observation proves both remote cleanup and
-original transport terminality. Discard revalidates the frozen worktree and preserves the failed final and its returns.
+return recovery when the original failure and both remote cleanup and original transport terminality are proven.
+Discard revalidates the frozen worktree against its original binding, including when the original final recorded an
+advance of the mutable candidate. It preserves the failed final and its returns.
 `reconcileRegisteredCheckRun` exposes the same explicit mode through `{ cleanupOnly: true }`; ordinary reconciliation
 retains its existing result/restoration fences. A final record is replayed by `status`; `run-prepared` rejects its descriptor
 after the one claim and never starts a replacement.

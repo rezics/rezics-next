@@ -2987,12 +2987,14 @@ export async function releaseCheckRunSnapshot(
   });
 }
 
-/** Explicitly abandon failed-return recovery without accepting or rewriting the failed original result. */
+/** Explicitly abandon failed-return recovery without rewriting the original result.
+ * The removal callback verifies the retained snapshot against the original binding.
+ */
 export async function discardCheckRunFailedSnapshot(
   invocationId: string,
   nonce: string,
   decision: CheckRunFailedSnapshotDiscardDecision,
-  remove: (record: CheckRunInvocationRecord) => void | Promise<void>,
+  verifyAndRemove: (record: CheckRunInvocationRecord) => void | Promise<void>,
   options: CheckRunStateOptions = {},
 ): Promise<CheckRunInvocationRecord> {
   return mutateRecord(invocationId, options, async (directory, record) => {
@@ -3042,12 +3044,12 @@ export async function discardCheckRunFailedSnapshot(
     if (
       final.cleanup.disposition !== 'unknown' ||
       (!originalCleanupVerified && !record.physicalCleanup?.transportChildReaped) ||
-      final.cleanup.source !== 'verified' ||
+      (final.cleanup.source !== 'verified' && final.cleanup.source !== 'changed') ||
       final.cleanup.localWorktree !== 'retained' ||
       !['delivered', 'received', 'reconciled', 'not-required'].includes(custody.delivery)
     )
       throw new Error('check-run-settlement: failed snapshot remote, transport or source cleanup is unverified');
-    await remove(record);
+    await verifyAndRemove(record);
     const updated = await updateRecord(directory, record, { snapshotCustody: 'removed' });
     const cleaned = await cleanupPrivateReferencesUnderLock(directory, updated, options);
     if (cleaned.failure) throw cleaned.failure;
