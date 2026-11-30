@@ -94,6 +94,36 @@ test('bootstrap and admission replay preserve PREPARE-pinned native births besid
   }
 });
 
+test('a retained redirect enrolls its settled native singleton successor exactly once', async () => {
+  const db = await isolatedDeployment();
+  let fixture: Awaited<ReturnType<typeof epochFixture>> | undefined;
+  try {
+    fixture = await epochFixture(db.url, { pool: db.pool });
+    const original = await seedLegacyRoot(db, 0x7a10);
+    const terminal = (await fixture.create('Native terminal', 0x7a20)).id;
+    await historicalEdge(db, original, terminal);
+    await db.install();
+
+    const before = await sourceHead(db, terminal);
+    expect(before.revision).toBe(before.captured_revision);
+    expect((await settle(db, [original, terminal], original, 12)).observed).toMatchObject({
+      state: 'mapped',
+      original,
+      terminal,
+    });
+    const revision = (BigInt(before.revision) + 1n).toString();
+    expect(await sourceHead(db, terminal)).toEqual({ revision, captured_revision: revision });
+    await stepIdentityEpochBootstrap(db.pool, home(original));
+    expect(await sourceHead(db, terminal)).toEqual({ revision, captured_revision: revision });
+  } finally {
+    try {
+      await fixture?.close();
+    } finally {
+      await db.close();
+    }
+  }
+});
+
 test('terminal directory preserves caller order, duplicate originals and positive epochs', async () => {
   const db = await isolatedDeployment();
   try {
