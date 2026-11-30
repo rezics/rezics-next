@@ -1,5 +1,6 @@
+import { canonicalLanguageKey } from '@rezics/definitions/language';
 import * as v from 'valibot';
-import type { StudioFailure } from './contract';
+import type { StudioFailure, StudioResult } from './contract';
 import {
   hostedId,
   hostedKey,
@@ -37,6 +38,64 @@ export const activationRequest = v.strictObject({
 });
 export type ActivationRequest = Readonly<v.InferOutput<typeof activationRequest>>;
 export type ActivationKind = ActivationRequest['kind'];
+
+const comparisonCursor = v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(2048)));
+const comparisonAnchors = {
+  catalogueId: hostedId,
+  stageId: hostedId,
+  candidateGenerationId: hostedId,
+  expectedPublicationId: v.nullable(hostedId),
+};
+export const comparisonRequest = v.strictObject({
+  ...comparisonAnchors,
+  expectedViewer: hostedOwnerViewer,
+  cursor: comparisonCursor,
+});
+export type ComparisonRequest = Readonly<v.InferOutput<typeof comparisonRequest>>;
+const comparisonLanguage = v.nullable(
+  v.pipe(
+    v.string(),
+    v.check((value) => canonicalLanguageKey(value) === value),
+  ),
+);
+const comparisonBody = v.strictObject({
+  title: v.string(),
+  target: v.strictObject({
+    threadId: hostedId,
+    postId: hostedId,
+    revisionId: hostedId,
+    sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  }),
+  isDefault: v.boolean(),
+});
+const comparisonAddress = { occurrenceId: hostedId, language: comparisonLanguage };
+const comparisonItem = v.variant('change', [
+  v.strictObject({ ...comparisonAddress, change: v.literal('added'), before: v.null(), after: comparisonBody }),
+  v.strictObject({
+    ...comparisonAddress,
+    change: v.literal('replaced'),
+    before: comparisonBody,
+    after: comparisonBody,
+  }),
+  v.strictObject({ ...comparisonAddress, change: v.literal('removed'), before: comparisonBody, after: v.null() }),
+  v.strictObject({
+    occurrenceId: hostedId,
+    language: v.null(),
+    change: v.literal('unavailable'),
+    before: v.null(),
+    after: v.null(),
+  }),
+]);
+export const comparisonPage = v.strictObject({
+  ...comparisonAnchors,
+  sourceRevisionId: hostedId,
+  items: v.pipe(v.array(comparisonItem), v.maxLength(20)),
+  nextCursor: comparisonCursor,
+});
+export type ComparisonPage = v.InferOutput<typeof comparisonPage>;
+export type ComparisonBody = v.InferOutput<typeof comparisonBody>;
+export type ReadComparison = (input: ComparisonRequest, signal: AbortSignal) => Promise<StudioResult<ComparisonPage>>;
+
 export type ActivationFailure = StudioFailure & {
   reason?: 'catalogue_not_public' | 'chapter_not_eligible';
 };
@@ -54,7 +113,10 @@ export type ActivationOperation = (
   csrfToken: string,
 ) => Promise<ActivationResult<unknown>>;
 export type ActivationReads = Pick<HostedBookNative, 'readOwn'> &
-  Pick<HostedPublicationPointNative, 'readMetadata'> & { admitPublic: HostedReleaseReaderAdmission };
+  Pick<HostedPublicationPointNative, 'readMetadata'> & {
+    admitPublic: HostedReleaseReaderAdmission;
+    readComparison?: ReadComparison;
+  };
 export type HostedReleaseActivationOperations = ActivationReads & {
   startHostedPublicationActivation: ActivationOperation;
   advanceHostedPublicationActivationAuthority: ActivationOperation;

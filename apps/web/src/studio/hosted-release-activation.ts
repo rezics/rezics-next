@@ -7,6 +7,8 @@ import type {
   ActivationKind,
   ActivationProgress,
   ActivationRequest,
+  ComparisonPage,
+  ComparisonRequest,
   HostedReleaseActivationTransport,
 } from './hosted-release-activation-contract';
 import { HostedReleaseReaderLinkProjection } from './hosted-release-reader-link';
@@ -63,6 +65,11 @@ export type ActivationReadback =
   | 'not-public'
   | 'empty'
   | 'verified';
+export type ActivationComparison =
+  | { kind: 'idle' }
+  | { kind: 'loading'; cursor: string | null }
+  | { kind: 'ready'; cursor: string | null; page: ComparisonPage }
+  | { kind: 'failed'; cursor: string | null; reason: 'stale' | 'unavailable' };
 export type ActivationState =
   | { kind: 'ended'; reason: 'session' | 'denied' }
   | {
@@ -78,6 +85,7 @@ export type ActivationState =
       readback: ActivationReadback;
       observedPublicationId: string | null | undefined;
       error: ActivationFailure | null;
+      comparison: ActivationComparison | null;
     };
 export type ActivationOptions = {
   owner: HostedOwnedBook;
@@ -88,13 +96,14 @@ export type ActivationOptions = {
   native: HostedReleaseActivationTransport;
 };
 
-/** One private visit, one explicit in-flight action, one retained uncertain intent. No background authority loop. */
+/** One private visit, one retained uncertain activation intent and an independently paged comparison. */
 export class HostedReleaseActivationVisit {
   private state: ActivationState;
   private readonly origin;
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribe: () => void;
   private request: AbortController | null = null;
+  private comparisonRequest: AbortController | null = null;
   private retired = false;
   readonly readerLink: HostedReleaseReaderLinkProjection;
 
@@ -115,6 +124,7 @@ export class HostedReleaseActivationVisit {
           ? options.owner.item.publicationId
           : undefined,
       error: null,
+      comparison: options.native.readComparison ? { kind: 'idle' } : null,
     };
     this.readerLink = new HostedReleaseReaderLinkProjection(
       options.review.catalogueId,
@@ -158,6 +168,7 @@ export class HostedReleaseActivationVisit {
     this.retired = true;
     this.request?.abort();
     this.request = null;
+    this.stopComparison();
     this.readerLink.clear();
     this.unsubscribe?.();
     this.update({ kind: 'ended', reason });
@@ -171,6 +182,66 @@ export class HostedReleaseActivationVisit {
   private idle() {
     return this.current() && !this.request && this.state.kind === 'active' && !this.state.busy;
   }
+
+  private stopComparison() {
+    this.comparisonRequest?.abort();
+    this.comparisonRequest = null;
+  }
+
+  readComparison = async (direction: 'first' | 'next' | 'retry' = 'first') => {
+    const read = this.options.native.readComparison;
+    if (!read || !this.current() || this.comparisonRequest || this.state.kind !== 'active') return;
+    const { comparison, review } = this.state;
+    if (!comparison) return;
+    let cursor: string | null = null;
+    if (direction === 'next') {
+      if (comparison.kind !== 'ready' || comparison.page.nextCursor === null) return;
+      cursor = comparison.page.nextCursor;
+    } else if (direction === 'retry') {
+      if (comparison.kind !== 'failed') return;
+      cursor = comparison.cursor;
+    }
+    const input: ComparisonRequest = {
+      catalogueId: review.catalogueId,
+      stageId: review.stageId,
+      candidateGenerationId: review.candidateGenerationId,
+      expectedPublicationId: review.expectedPublicationId,
+      expectedViewer: { ...this.options.owner.viewer },
+      cursor,
+    };
+    const request = new AbortController();
+    this.comparisonRequest = request;
+    this.update({ ...this.state, comparison: { kind: 'loading', cursor } });
+    const current = () => this.current() && this.comparisonRequest === request && !request.signal.aborted;
+    try {
+      const result = await read(input, request.signal);
+      if (!current() || this.state.kind !== 'active') return;
+      if (!result.ok) {
+        const reason = result.error.kind === 'stale' ? 'stale' : 'unavailable';
+        this.update({ ...this.state, comparison: { kind: 'failed', cursor, reason } });
+        return;
+      }
+      const page = result.value;
+      if (
+        page.catalogueId !== input.catalogueId ||
+        page.stageId !== input.stageId ||
+        page.candidateGenerationId !== input.candidateGenerationId ||
+        page.expectedPublicationId !== input.expectedPublicationId ||
+        page.sourceRevisionId !== review.sourceRevisionId ||
+        (cursor !== null && page.nextCursor === cursor)
+      ) {
+        this.update({ ...this.state, comparison: { kind: 'failed', cursor, reason: 'stale' } });
+        return;
+      }
+      this.update({ ...this.state, comparison: { kind: 'ready', cursor, page } });
+    } catch (error) {
+      if (!(error instanceof TypeError || (error instanceof DOMException && error.name === 'AbortError'))) throw error;
+      if (current() && this.state.kind === 'active')
+        this.update({ ...this.state, comparison: { kind: 'failed', cursor, reason: 'unavailable' } });
+    } finally {
+      if (this.comparisonRequest === request) this.comparisonRequest = null;
+    }
+  };
 
   start = async () => {
     if (this.state.kind === 'active' && this.state.phase === 'review') await this.perform('start');
@@ -216,7 +287,14 @@ export class HostedReleaseActivationVisit {
           };
     this.request = request;
     this.readerLink.clear();
-    this.update({ ...state, busy: true, pending: command, error: null });
+    if (command.kind === 'activate') this.stopComparison();
+    this.update({
+      ...state,
+      busy: true,
+      pending: command,
+      error: null,
+      comparison: command.kind === 'activate' ? null : state.comparison,
+    });
     let acknowledged = false;
     try {
       const result = await this.options.native.command(command, request.signal, this.options.csrfToken);
@@ -225,17 +303,25 @@ export class HostedReleaseActivationVisit {
       if (!result.ok) {
         if (result.error.kind === 'denied') return this.retire('denied');
         const uncertain = result.error.kind === 'uncertain';
+        const stale = result.error.kind === 'stale';
+        if (stale) this.stopComparison();
         this.update({
           ...active,
           phase: uncertain ? 'unknown' : 'blocked',
           busy: false,
           pending: uncertain ? command : null,
           error: result.error,
+          comparison: stale ? null : active.comparison,
         });
         return;
       }
       const progress = result.value;
       acknowledged = progress.state === 'activated';
+      if (acknowledged) this.stopComparison();
+      const comparison =
+        command.kind === 'activate' && this.options.native.readComparison
+          ? { kind: 'idle' as const }
+          : active.comparison;
       this.update({
         ...active,
         progress,
@@ -246,6 +332,7 @@ export class HostedReleaseActivationVisit {
         receipt: acknowledged ? progress : null,
         readback: 'idle',
         error: null,
+        comparison: acknowledged ? null : comparison,
       });
     } finally {
       if (this.request === request) this.request = null;
@@ -276,7 +363,12 @@ export class HostedReleaseActivationVisit {
       }
       const owner = result.value.item;
       const observedPublicationId = owner.publicationId;
-      this.update({ ...this.state, observedPublicationId });
+      const changed =
+        owner.catalogueId !== state.review.catalogueId ||
+        owner.headRevisionId !== state.review.expectedHeadRevisionId ||
+        observedPublicationId !== state.review.expectedPublicationId;
+      if (changed) this.stopComparison();
+      this.update({ ...this.state, observedPublicationId, comparison: changed ? null : this.state.comparison });
       const receipt = state.receipt;
       if (!receipt) {
         this.update({ ...this.state, busy: false, readback: 'observed' });

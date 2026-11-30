@@ -8,18 +8,22 @@ import type { ReleaseProgress } from '../src/studio/hosted-release-preparation-c
 import type {
   ActivationProgress,
   ActivationRequest,
+  ComparisonBody,
+  ComparisonPage,
+  ComparisonRequest,
   HostedReleaseActivationOperations,
 } from '../src/studio/hosted-release-activation-contract';
 import { createHostedReleaseActivationTransport } from '../src/studio/hosted-release-activation-native';
 import { HostedReleaseActivationVisit, preparedActivationReview } from '../src/studio/hosted-release-activation';
 import { HostedReleasePreparationVisit } from '../src/studio/hosted-release-preparation';
 import { activationCopy } from '../src/studio/hosted-release-activation-copy';
+import { comparisonCopy } from '../src/studio/hosted-release-comparison-copy';
 import { releaseCopy } from '../src/studio/hosted-release-preparation-copy';
 import { installPostReadingDom } from './post-reading-dom';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
-const { getByRole, queryByRole } = await import('@testing-library/dom');
+const { getByRole, queryByRole, within } = await import('@testing-library/dom');
 const { HostedReleaseActivationView } = await import('../src/studio/hosted-release-activation-view');
 const { HostedReleaseActivationEntry } = await import('../src/studio/hosted-release-activation-entry');
 const { HostedReleasePreparationView } = await import('../src/studio/hosted-release-preparation-view');
@@ -639,4 +643,156 @@ test('only sealed candidates enter activation, private or empty releases have no
   expect(late.snapshot()).toEqual({ kind: 'ended', reason: 'session' });
   expect(late.readerLink.snapshot()).toBeNull();
   f.visit.dispose();
+});
+
+const comparisonRequestAnchors = {
+  catalogueId: id(1),
+  stageId: id(20),
+  candidateGenerationId: id(31),
+  expectedPublicationId: id(5),
+};
+const comparisonAnchors = { ...comparisonRequestAnchors, sourceRevisionId: id(4) };
+
+function bodyPin(title: string, revision: number, isDefault = false): ComparisonBody {
+  return {
+    title,
+    isDefault,
+    target: { threadId: id(70), postId: id(71), revisionId: id(revision), sha256: 'a'.repeat(64) },
+  };
+}
+
+test('the writer opens the sealed comparison, retries the exact sparse page, and sees the native language changes', async () => {
+  const f = fixture();
+  let failed = false;
+  const readComparison = mock(async (input: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    if (input.cursor === null)
+      return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'sparse-next' } };
+    if (!failed) {
+      failed = true;
+      return { ok: false, error: { kind: 'unavailable', message: 'Page unavailable' } };
+    }
+    return {
+      ok: true,
+      value: {
+        ...comparisonAnchors,
+        items: [
+          { occurrenceId: id(81), language: 'ja', change: 'added', before: null, after: bodyPin('岩場', 72) },
+          {
+            occurrenceId: id(81),
+            language: 'en',
+            change: 'replaced',
+            before: bodyPin('Old shore', 73, true),
+            after: bodyPin('New shore', 74, true),
+          },
+          { occurrenceId: id(81), language: 'fr', change: 'removed', before: bodyPin('La côte', 75), after: null },
+          { occurrenceId: id(82), language: null, change: 'unavailable', before: null, after: null },
+          {
+            occurrenceId: id(83),
+            language: 'de',
+            change: 'replaced',
+            before: bodyPin('Küste', 76),
+            after: bodyPin('Die Küste', 76),
+          },
+        ],
+        nextCursor: null,
+      },
+    };
+  });
+  const visit = new HostedReleaseActivationVisit({ ...f.options, native: { ...f.native, readComparison } });
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const copy = comparisonCopy.en;
+  try {
+    await act(async () => root.render(<HostedReleaseActivationView visit={visit} locale="en" />));
+    const report = within(getByRole(container, 'region', { name: copy.heading }));
+    expect(readComparison).not.toHaveBeenCalled();
+    await act(async () => report.getByRole('button', { name: copy.first }).click());
+    expect(report.getByText(copy.empty)).toBeDefined();
+    expect(readComparison).toHaveBeenCalledWith(
+      { ...comparisonRequestAnchors, expectedViewer: owner.viewer, cursor: null },
+      expect.any(AbortSignal),
+    );
+    await act(async () => report.getByRole('button', { name: copy.next }).click());
+    expect(report.getByRole('alert').textContent).toBe(copy.failed);
+    expect(getByRole(container, 'button', { name: activationCopy.en.start }).hasAttribute('disabled')).toBe(false);
+    await act(async () => report.getByRole('button', { name: copy.retry }).click());
+    expect(readComparison.mock.calls.map(([input]) => input.cursor)).toEqual([null, 'sparse-next', 'sparse-next']);
+    expect(readComparison.mock.calls[1]![0]).toEqual(readComparison.mock.calls[2]![0]);
+    const [added, replaced, removed, unavailable, details] = report.getAllByRole('listitem').map((row) => within(row));
+    expect(added!.getByText(copy.added)).toBeDefined();
+    expect(added!.getByText('ja')).toBeDefined();
+    expect(added!.getByText('岩場')).toBeDefined();
+    expect(added!.queryByText(copy.before)).toBeNull();
+    expect(replaced!.getByText(copy.replaced)).toBeDefined();
+    expect(replaced!.getByText('en')).toBeDefined();
+    expect(replaced!.getByText(id(73))).toBeDefined();
+    expect(replaced!.getByText(id(74))).toBeDefined();
+    expect(removed!.getByText(copy.removed)).toBeDefined();
+    expect(removed!.getByText('fr')).toBeDefined();
+    expect(removed!.getByText(id(75))).toBeDefined();
+    expect(removed!.queryByText(copy.after)).toBeNull();
+    expect(unavailable!.getByText(copy.unavailable)).toBeDefined();
+    expect(unavailable!.queryByText(id(82))).toBeNull();
+    expect(details!.getByText(copy.details)).toBeDefined();
+    expect(f.calls).toHaveLength(0);
+  } finally {
+    await act(async () => {
+      root.unmount();
+      visit.dispose();
+      f.visit.dispose();
+    });
+    container.remove();
+  }
+});
+
+test('comparison fences foreign responses and discards in-flight pages on activation or session replacement', async () => {
+  const changed = fixture();
+  const wrong = new HostedReleaseActivationVisit({
+    ...changed.options,
+    native: {
+      ...changed.native,
+      readComparison: async () => ({
+        ok: true,
+        value: { ...comparisonAnchors, sourceRevisionId: id(91), items: [], nextCursor: null },
+      }),
+    },
+  });
+  await wrong.readComparison();
+  expect(wrong.snapshot()).toMatchObject({ phase: 'review', comparison: { kind: 'failed', reason: 'stale' } });
+  wrong.dispose();
+  changed.visit.dispose();
+
+  for (const exit of ['activate', 'replace'] as const) {
+    const f = fixture();
+    const late = Promise.withResolvers<StudioResult<ComparisonPage>>();
+    let signal!: AbortSignal;
+    const visit = new HostedReleaseActivationVisit({
+      ...f.options,
+      native: {
+        ...f.native,
+        readComparison: async (_input, requestSignal) => {
+          signal = requestSignal;
+          return late.promise;
+        },
+      },
+    });
+    try {
+      const reading = visit.readComparison();
+      expect(signal.aborted).toBe(false);
+      if (exit === 'activate') {
+        await ready(visit);
+        expect(visit.snapshot()).toMatchObject({ phase: 'ready', comparison: { kind: 'loading' } });
+        await visit.activate();
+      } else f.identity.replace({ generation: 2 });
+      expect(signal.aborted).toBe(true);
+      late.resolve({ ok: true, value: { ...comparisonAnchors, items: [], nextCursor: null } });
+      await reading;
+      if (exit === 'activate') expect(visit.snapshot()).toMatchObject({ phase: 'activated', comparison: null });
+      else expect(visit.snapshot()).toEqual({ kind: 'ended', reason: 'session' });
+    } finally {
+      visit.dispose();
+      f.visit.dispose();
+    }
+  }
 });

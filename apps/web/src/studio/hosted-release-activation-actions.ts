@@ -7,7 +7,13 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import type { SessionEnv } from '../session/client';
 import { hostedPublicationPointNative, hostedRootAppendNative } from './hosted-actions';
 import { hostedFailure } from './hosted-native';
-import { activationRequest, type ActivationKind, type ActivationOperation } from './hosted-release-activation-contract';
+import {
+  activationRequest,
+  comparisonPage,
+  comparisonRequest,
+  type ActivationKind,
+  type ActivationOperation,
+} from './hosted-release-activation-contract';
 import { activationUnknown, createHostedReleaseActivationTransport } from './hosted-release-activation-native';
 import { admitPublicHostedRelease } from './hosted-release-reader-link-public';
 
@@ -61,6 +67,54 @@ export const commandHostedReleaseActivation = createServerFn({ method: 'POST' })
     }
   });
 
+export const readHostedReleaseComparison = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => v.parse(comparisonRequest, input))
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    await prepareSession(request, env as Partial<SessionEnv>);
+    const accountId = sessionSubject(request);
+    const credential = viewerCredential(request);
+    if (!accountId || !credential || accountId !== data.expectedViewer.accountId)
+      return hostedFailure('denied', 'Sign in again to review this Book release.');
+    const unavailable = () => hostedFailure('unavailable', 'This private release comparison is unavailable.');
+    if (!hasKernelOrigin()) return unavailable();
+
+    const { catalogueId, stageId, candidateGenerationId, expectedPublicationId, cursor } = data;
+    try {
+      const response = await kernelClient(undefined, credential)
+        .hostedCatalogues({ id: catalogueId })
+        .publicationPreparations({ stageId })
+        .comparison.get({
+          query: {
+            candidateGenerationId,
+            ...(expectedPublicationId === null ? {} : { expectedPublicationId }),
+            ...(cursor === null ? {} : { cursor }),
+          },
+          fetch: { signal: request.signal, cache: 'no-store', redirect: 'manual' },
+        });
+      if (response.status === 401 || response.status === 403)
+        return hostedFailure('denied', 'This author session cannot review the Book release.');
+      if (response.status === 412)
+        return hostedFailure('stale', 'The sealed candidate or expected publication has changed.');
+      if (response.status !== 200 || response.error) return unavailable();
+      const parsed = v.safeParse(comparisonPage, response.data);
+      if (!parsed.success) return unavailable();
+      const value = parsed.output;
+      if (
+        value.catalogueId !== catalogueId ||
+        value.stageId !== stageId ||
+        value.candidateGenerationId !== candidateGenerationId ||
+        value.expectedPublicationId !== expectedPublicationId ||
+        (cursor !== null && value.nextCursor === cursor)
+      )
+        return unavailable();
+      return { ok: true as const, value };
+    } catch {
+      return unavailable();
+    }
+  });
+
 function activationOperation(kind: ActivationKind): ActivationOperation {
   return async (input, signal, csrfToken) => {
     try {
@@ -79,6 +133,13 @@ export const hostedReleaseActivationTransport = createHostedReleaseActivationTra
   startHostedPublicationActivation: activationOperation('start'),
   advanceHostedPublicationActivationAuthority: activationOperation('advance'),
   activateHostedPublicationCandidate: activationOperation('activate'),
+  readComparison: async (data, signal) => {
+    try {
+      return await readHostedReleaseComparison({ data, signal });
+    } catch {
+      return hostedFailure('unavailable', 'This private release comparison is unavailable.');
+    }
+  },
   readOwn: (...args) => hostedRootAppendNative.readOwn(...args),
   readMetadata: (...args) => hostedPublicationPointNative.readMetadata(...args),
   admitPublic: admitPublicHostedRelease,

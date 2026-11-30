@@ -1085,6 +1085,12 @@ Each explicit check advances one native page of at most 20 targets; pause retain
 uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
 The final Activate action is separate. Progress, pass identity and decimal counts come from native replies.
 
+Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit
+page reads Content's authorized comparison for the same catalogue, stage and candidate generation. Studio matches
+the returned source revision and publication before showing added, changed or removed chapter-language targets.
+Unavailable entries carry no language or body metadata. A page can contain no changes and still have a continuation.
+Comparison reads never advance the authority pass or send an activation command.
+
 An ambiguous command retains its original body, idempotency key, viewer comparison and CSRF credential in memory for
 exact replay. Reading a current publication cannot settle that command. Once activation is acknowledged, current
 owner publication and exact native publication metadata are reread before the existing anonymous exact-reader

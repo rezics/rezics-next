@@ -52,6 +52,7 @@ export function createHostedReleaseActivationTransport(
   };
   return {
     command,
+    ...(operations.readComparison ? { readComparison: operations.readComparison } : {}),
     readOwn: (...args) => operations.readOwn(...args),
     readMetadata: (...args) => operations.readMetadata(...args),
     admitPublic: (...args) => operations.admitPublic(...args),
