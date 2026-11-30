@@ -7048,6 +7048,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                             limit?: string | number;
                             cursor?: string;
                             selection?: "all" | "unread";
+                            kind?: "mention";
                         };
                         headers: unknown;
                         response: {
@@ -7138,6 +7139,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     accountId: string;
                                 };
                                 selection: "all" | "unread";
+                                kind?: "mention";
                                 actions: {
                                     markSeen: {
                                         method: "POST";

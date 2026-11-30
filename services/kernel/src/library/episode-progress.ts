@@ -150,6 +150,7 @@ export function createEpisodeProgressCommands(config: Dependencies) {
     input: unknown,
     requestKey: string,
     expected?: ExpectedProgressBinding,
+    archive?: { lastChangedAt: string },
   ) {
     const owner = ownerOf(actor, 'progress_session:update');
     const route = sameAccountRoute(owner.accountId, sessionId),
@@ -161,7 +162,7 @@ export function createEpisodeProgressCommands(config: Dependencies) {
         action: 'progress_session:update',
         kind: 'progress_session.record_episodes',
         requestKey,
-        input: { sessionId, ...intent },
+        input: { sessionId, ...intent, ...(archive ? { archive } : {}) },
         async prepare(attempt) {
           try {
             // Correction/clear requires no current catalogue/profile permission to add a value.
@@ -242,7 +243,15 @@ export function createEpisodeProgressCommands(config: Dependencies) {
           clear: intent.clear,
           time: context.time,
         });
-        const session = await store.updateSession(tx, route, sessionId, intent.revision, current, context);
+        const session = await store.updateSession(
+          tx,
+          route,
+          sessionId,
+          intent.revision,
+          current,
+          context,
+          archive?.lastChangedAt,
+        );
         if (!session) throw new ProgressConflictError();
         await activity.touch(write, { subjectId: session.subjectId, time: context.time, completed: false });
         return {

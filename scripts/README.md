@@ -757,6 +757,9 @@ hosts are logged and the check waits for capacity. The slot-wait line reports ea
 Because check-host `/tmp` is tmpfs, the byte floor protects the
 same RAM needed by checks, while the inode floor catches exhaustion before the byte limit is reached.
 
+Each pre-command transport retry probes the approved pool and prefers viable hosts with no transport failure in
+the current invocation. Previously failed hosts remain candidates when every untried host is ineligible.
+
 Under the host reservation lock, each held slot contributes its recorded per-slot reservation. A new request for
 `n` slots at `m` GiB per slot is admitted only when held memory plus `n * m` fits the same host memory maximum used
 by physical take (`memory.max`, or configured `memoryMaxGiB` when that counter is unavailable). A priority head is

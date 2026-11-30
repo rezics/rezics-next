@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { routeOf } from '../../src/route/route.ts';
+import { runOperationalTransaction } from '../../src/command/operational.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { canonicalSourceCallAllowance } from '../../src/library/canonical-source-bounds.ts';
 import { advanceCanonicalSourceCapture } from '../../src/library/canonical-source-store.ts';
 import { createCollectionPublications } from '../../src/library/collection-publication.ts';
@@ -13,6 +15,8 @@ import {
   nativeSourceCustodyOperationBound,
   nativeSourceCustodyWorkDimensions,
 } from '../../src/library/native-source-custody-bounds.ts';
+import { stepOwnerIndex } from '../../src/library/owner-index.ts';
+import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { createCollectionRulesFixture, type CollectionRulesFixture } from './support/collection-rules-fixture.ts';
 
 let f: CollectionRulesFixture;
@@ -112,6 +116,96 @@ test('canonical capture restarts an unpublished scan after an independent native
   expect(restarted.frontier?.captureId).toEqual(expect.any(String));
   expect(restarted.frontier?.captureId).not.toBe(captureId);
 });
+
+test('logical Everything replays the first committed native page after its canonical checkpoint rolls back', async () => {
+  const accountId = f.runtime.identity.ordinary.accountId;
+  const id = builtinCollectionId(accountId, { kind: 'everything' });
+  const route = routeOf(id)!;
+  // Drive the real owner steps without starting the maintenance consumer that would also race this fixture.
+  for (let turn = 0; turn < 8; turn++) {
+    const frontier = await runOperationalTransaction(
+      f.database.pool,
+      {
+        mode: 'work-step',
+        kind: OWNER_INDEX_WORKFLOW,
+        partition: partitionOf(route),
+        accounts: [accountId],
+        workClient: f.sourceWorkClient,
+      },
+      (tx) => stepOwnerIndex(tx, accountId),
+    );
+    if (frontier.phase === 'ready') break;
+  }
+  const { admin } = f.database;
+  expect(
+    (
+      await admin.query(
+        'SELECT incarnation FROM library.logical_everything_source WHERE route=$1 AND collection_id=$2',
+        [route, id],
+      )
+    ).rows,
+  ).toEqual([{ incarnation: `${id}:everything` }]);
+  const call = () =>
+    advanceCanonicalSourceCapture(f.database.pool, {
+      route,
+      collectionId: id,
+      deadline: Date.now() + 30_000,
+      allowance: { reservationId: randomUUID(), ...canonicalSourceCallAllowance() },
+    });
+  const captures = async () =>
+    (
+      await admin.query<{ id: string; version: number; xmin: string }>(
+        `SELECT capture_id AS id,version,xmin::text FROM library.native_source_capture
+       WHERE (route,collection_id,account_id,incarnation)=($1,$2,$3,$4)`,
+        [route, id, accountId, `${id}:everything`],
+      )
+    ).rows;
+  const checkpoints = async () =>
+    (
+      await admin.query<{ frontier: NativeSourceFrontier | null }>(
+        'SELECT frontier FROM library.canonical_source_scope WHERE (route,collection_id,logical_owner_id)=($1,$2,$3)',
+        [route, id, accountId],
+      )
+    ).rows;
+
+  await admin.query(`
+    CREATE FUNCTION library.reject_logical_capture_checkpoint_fixture() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'fixture logical capture checkpoint rollback'; END $$;
+    CREATE TRIGGER reject_logical_capture_checkpoint_fixture
+    BEFORE UPDATE OF frontier ON library.canonical_source_scope FOR EACH ROW
+    WHEN (OLD.logical_owner_id IS NOT NULL AND OLD.frontier IS NULL AND NEW.frontier IS NOT NULL)
+    EXECUTE FUNCTION library.reject_logical_capture_checkpoint_fixture()
+  `);
+  try {
+    await expect(call()).rejects.toThrow('fixture logical capture checkpoint rollback');
+  } finally {
+    await admin.query(`
+      DROP TRIGGER reject_logical_capture_checkpoint_fixture ON library.canonical_source_scope;
+      DROP FUNCTION library.reject_logical_capture_checkpoint_fixture()
+    `);
+  }
+  expect(await checkpoints()).toEqual([{ frontier: null }]);
+  const committed = await captures();
+  expect(committed).toEqual([{ id: expect.any(String), version: 1, xmin: expect.any(String) }]);
+
+  expect(await call()).toMatchObject({ reason: 'incomplete' });
+  expect(await captures()).toEqual(committed);
+  expect(await checkpoints()).toEqual([
+    {
+      frontier: {
+        captureId: committed[0]!.id,
+        driver: 'entry',
+        after: '',
+        tie: '',
+        sessionId: null,
+        scanned: '0',
+        version: 1,
+      },
+    },
+  ]);
+  expect(await call()).toMatchObject({ reason: 'incomplete' });
+  expect(await captures()).toEqual([{ id: committed[0]!.id, version: 2, xmin: expect.any(String) }]);
+}, 60_000);
 
 test('completed native capture admits an explicit empty publication through the native command', async () => {
   const collectionId = await saved();

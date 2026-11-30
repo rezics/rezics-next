@@ -7147,8 +7147,8 @@ async function selectPlacement(
   signal: AbortSignal,
   pollMs: number,
   giveUpIfUnanswered: boolean,
+  transportFailedHosts: ReadonlySet<string>,
   onAnswered?: () => void,
-  excluded = new Set<string>(),
 ): Promise<Host | null> {
   let answered = false;
   const waitStarted = performance.now();
@@ -7166,9 +7166,8 @@ async function selectPlacement(
     while (true) {
       if (signal.aborted) throw new Aborted();
       const current = hosts();
-      const available = current.filter(({ name }) => !excluded.has(name));
       const ranked = await rankedHosts(
-        available,
+        current,
         signal,
         requestedSlots,
         estimateMs,
@@ -7206,12 +7205,14 @@ async function selectPlacement(
               : ordinaryCapacity >= requestedSlots,
         );
         if (viable.length > 0) {
-          const immediatelyStartable = viable.filter(({ freeSlots }) => freeSlots >= requestedSlots);
+          const untried = viable.filter(({ host }) => !transportFailedHosts.has(host.name));
+          const preferred = untried.length > 0 ? untried : viable;
+          const immediatelyStartable = preferred.filter(({ freeSlots }) => freeSlots >= requestedSlots);
           const startableOrdinary = immediatelyStartable.filter(({ host }) => !host.fallback);
           if (immediatelyStartable.length > 0)
             return (startableOrdinary.length ? startableOrdinary : immediatelyStartable)[0]!.host;
-          const ordinary = viable.filter(({ host }) => !host.fallback);
-          return (ordinary.length ? ordinary : viable)[0]!.host;
+          const ordinary = preferred.filter(({ host }) => !host.fallback);
+          return (ordinary.length ? ordinary : preferred)[0]!.host;
         }
       } else if (!answered && giveUpIfUnanswered) {
         return null;
@@ -9855,13 +9856,8 @@ async function runWithTransportRetries(
       console.error(`remote-check: retrying transport failure on ${lastFailure!.host} with code ${lastFailure!.code}`);
       await sleep(delay, signal);
     }
-    const hostProvider: HostProvider = () => {
-      const current = hostsForRound();
-      const preferred = current.filter(({ name }) => !failedHosts.has(name));
-      return preferred.length > 0 ? preferred : current;
-    };
     const host = await selectPlacement(
-      hostProvider,
+      hostsForRound,
       slots,
       options.estimateMs,
       options.gate ?? false,
@@ -9870,6 +9866,7 @@ async function runWithTransportRetries(
       signal,
       options.pollMs ?? 5000,
       giveUpIfUnanswered && !answered,
+      failedHosts,
       () => {
         answered = true;
         onAnswered?.();

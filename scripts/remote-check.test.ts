@@ -3981,6 +3981,40 @@ test('rsync connection errors retry on another host before the command runs', as
   }
 });
 
+test('transport retries reconsider recovered hosts when the last untried host is pressure-paused', async () => {
+  const { env, events } = scenario({
+    a: { available: 9e9, rsyncFailures: 1, rsyncFailureCode: 30 },
+    b: { available: 8e9, rsyncFailures: 1, rsyncFailureCode: 255 },
+    c: { pressurePaused: true },
+  });
+  env.REMOTE_CHECK_POLL_MS = '100';
+  env.REMOTE_CHECK_RETRY_BACKOFF_MS = '1';
+  const run = startRemote(env, workspace(), ['true']);
+  try {
+    await waitFor(() => run.child.exitCode !== null, 7_000);
+    const stderr = await run.stderr;
+    expect(await run.child.exited, stderr).toBe(0);
+    expect(stderr).toContain('retrying transport failure on a with code 30');
+    expect(stderr).toContain('retrying transport failure on b with code 255');
+    expect(
+      events()
+        .filter((event) => event.kind === 'rsync' && event.step === 'workspace upload')
+        .map((event) => String(event.destination).split(':')[0]),
+    ).toEqual(['ops@a.test', 'ops@b.test', 'ops@a.test']);
+    expect(
+      events()
+        .filter((event) => event.kind === 'run')
+        .map((event) => event.address),
+    ).toEqual(['ops@a.test']);
+    expect(slotMarkers(env, 'a')).toEqual([]);
+    expect(slotMarkers(env, 'b')).toEqual([]);
+    expect(slotMarkers(env, 'c')).toEqual([]);
+  } finally {
+    if (run.child.exitCode === null) run.child.kill('SIGTERM');
+    await Promise.all([run.child.exited, run.stdout, run.stderr]);
+  }
+});
+
 test('an upload with vanished source files runs and reports the vanished count', async () => {
   const { env, events } = scenario({
     a: { available: 8e9, rsyncExit: 24, vanishedFiles: ['src/one.ts', 'src/two.ts'] },

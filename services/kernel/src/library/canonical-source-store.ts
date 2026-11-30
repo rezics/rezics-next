@@ -205,6 +205,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { CollectionSourceLedger } from './collection-native-work.ts';
 import {
+  captureCanonicalEverythingFirstPage,
   createNativeLibrarySourceCustody,
   type NativeSourceIdentity,
   type NativeSourceFrontier,
@@ -1141,16 +1142,17 @@ export async function advanceCanonicalSourceCapture(
     const custody = createNativeLibrarySourceCustody({ pool });
     if (!row.frontier || row.frontier.driver !== 'done') {
       if (l.allowance().remaining.candidateKeys < 1) return notReady(l, 'allowance');
-      const page = await l.run((allowance) =>
-        custody.capturePage({
-          identity: row.identity,
+      const page = await l.run((allowance) => {
+        const capture = { identity: row.identity, deadline: input.deadline, allowance };
+        if (metadata.createdAt === null && row.frontier === null)
+          return captureCanonicalEverythingFirstPage(pool, capture);
+        return custody.capturePage({
+          ...capture,
           frontier: row.frontier,
           limit: Math.min(100, allowance.remaining.candidateKeys),
           replayCommittedPage: true,
-          deadline: input.deadline,
-          allowance,
-        }),
-      );
+        });
+      });
       if (page.status !== 'pending') {
         if (page.reason === 'writer' && (await restartUnpublishedCapture(pool, input, l, metadata, row, fence)))
           return notReady(l, 'incomplete');
