@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -300,6 +301,35 @@ test('the reports route is signed-in, noindex, private, and conceals refused rea
   // unavailable/denied page states. Native refusal still conceals all private evidence;
   // the connected campaign exercises those outcomes through the actual loader.
   expect(read).toContain('if (!authorization || !readerOrigin) throw notFound()');
+});
+
+test('community queue navigation admits only matching current resource advice', async () => {
+  const { readReportQueueTargets } = await import('../src/moderation/community/admission');
+  const space = { kind: 'space', id: id(1) } as const;
+  const realm = { kind: 'realm', id: id(2) } as const;
+  const spaceAdvice = { type: 'community.space', id: space.id };
+  const realmAdvice = {
+    type: 'community.realm',
+    id: realm.id,
+    viewerActions: [{ action: 'moderation:read_reports', operations: ['realm.reports'] }],
+  };
+  const responses = [
+    [
+      realmAdvice,
+      { ...spaceAdvice, viewerActions: [{ action: 'moderation:read_reports', operations: 'space.reports' }] },
+    ],
+    [realmAdvice, realmAdvice],
+  ];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      expect(request.headers.get('authorization')).toBe('Bearer current-viewer');
+      expect(await request.json()).toEqual({ resources: [spaceAdvice, { type: 'community.realm', id: realm.id }] });
+      return Response.json({ resources: responses.shift() });
+    }) as typeof fetch,
+  });
+  expect(await readReportQueueTargets(client, 'Bearer current-viewer', [space, realm])).toEqual([realm]);
+  expect(await readReportQueueTargets(client, 'Bearer current-viewer', [space, realm])).toEqual([]);
 });
 
 test('a Board action opens the localized workbench only when the exact scope is admitted', async () => {

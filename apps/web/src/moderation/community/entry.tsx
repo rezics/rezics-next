@@ -1,6 +1,6 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { preparePrivateReaderRead, privateReaderSessionSource } from '../private-reader-lifetime';
@@ -25,8 +25,11 @@ export function useCommunityQueueTargets({ spaceId, realmId, active, visit }: Pr
   const session = source?.read();
   const eligible =
     active && source?.query()?.state.status === 'success' && session?.state === 'signed-in' && !!session.subject;
-  const identity = JSON.stringify([visit, spaceId, realmId, revision]);
-  const [admitted, setAdmitted] = useState<{ identity: string; targets: CommunityReportTarget[] }>();
+  const visitIdentity = useMemo(
+    () => ({ key: JSON.stringify([visit, spaceId, realmId, revision]) }),
+    [client, eligible, visit, spaceId, realmId, revision],
+  );
+  const [admitted, setAdmitted] = useState<{ visit: typeof visitIdentity; targets: CommunityReportTarget[] }>();
   useEffect(() => {
     if (!eligible || !client || (!spaceId && !realmId)) return;
     const controller = new AbortController();
@@ -34,15 +37,20 @@ export function useCommunityQueueTargets({ spaceId, realmId, active, visit }: Pr
     const targets: CommunityReportTarget[] = [];
     if (spaceId) targets.push({ kind: 'space', id: spaceId });
     if (realmId) targets.push({ kind: 'realm', id: realmId });
-    void preparePrivateReaderRead(client, identity, () => loadCommunityQueueTargets({ data: targets, signal }), signal)
+    void preparePrivateReaderRead(
+      client,
+      visitIdentity.key,
+      () => loadCommunityQueueTargets({ data: targets, signal }),
+      signal,
+    )
       .then((page) => {
         if (!signal.aborted && !page.readerBinding.retired && page.readerOrigin)
-          setAdmitted({ identity, targets: page.targets });
+          setAdmitted({ visit: visitIdentity, targets: page.targets });
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [client, identity, eligible, spaceId, realmId]);
-  return eligible && admitted?.identity === identity ? admitted.targets : noTargets;
+  }, [client, visitIdentity, eligible, spaceId, realmId]);
+  return eligible && admitted?.visit === visitIdentity ? admitted.targets : noTargets;
 }
 
 export function CommunityQueueLinks({ targets }: { targets: readonly CommunityReportTarget[] }) {

@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
+import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
 import { preparedPrivateReaderOrigin } from '../private-reader-origin';
@@ -10,6 +11,7 @@ import { communityReportTarget, type CommunityReportTarget } from '../reports-re
 
 export type ReportQueueTarget = CommunityReportTarget | { kind: 'board'; id: string };
 
+const queueAdviceTimeout = 10_000;
 const queueResourceType = { board: 'content.board', space: 'community.space', realm: 'community.realm' } as const;
 
 export async function readReportQueueTargets<Target extends ReportQueueTarget>(
@@ -22,24 +24,39 @@ export async function readReportQueueTargets<Target extends ReportQueueTarget>(
     type: queueResourceType[target.kind],
     id: target.id,
   }));
-  const result = await client.viewerActions.post(
-    { resources },
-    { headers: { authorization }, fetch: { cache: 'no-store', ...(signal ? { signal } : {}) } },
-  );
-  if (result.status !== 200 || result.error || result.data?.resources.length !== targets.length) return [];
-  return targets.filter((target) => {
-    const matches = result.data.resources.filter(
-      (resource) => resource.type === queueResourceType[target.kind] && resource.id === target.id,
+  try {
+    const result = await readWithin(
+      (requestSignal) =>
+        client.viewerActions.post(
+          { resources },
+          { headers: { authorization }, fetch: { cache: 'no-store', signal: requestSignal } },
+        ),
+      signal,
+      queueAdviceTimeout,
     );
-    if (matches.length !== 1) return false;
-    const resource = matches[0]!;
-    return (
-      'viewerActions' in resource &&
-      resource.viewerActions.some(
-        (entry) => entry.action === 'moderation:read_reports' && entry.operations.includes(`${target.kind}.reports`),
-      )
-    );
-  });
+    const advice = result.data?.resources;
+    if (result.status !== 200 || result.error || !Array.isArray(advice) || advice.length !== targets.length) return [];
+    return targets.filter((target) => {
+      const matches = advice.filter(
+        (resource) => resource?.type === queueResourceType[target.kind] && resource.id === target.id,
+      );
+      if (matches.length !== 1) return false;
+      const resource = matches[0]!;
+      return (
+        'viewerActions' in resource &&
+        Array.isArray(resource.viewerActions) &&
+        resource.viewerActions.some(
+          (entry) =>
+            entry?.action === 'moderation:read_reports' &&
+            Array.isArray(entry.operations) &&
+            entry.operations.includes(`${target.kind}.reports`),
+        )
+      );
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return [];
+  }
 }
 
 export const loadCommunityQueueTargets = createServerFn({ method: 'GET' })

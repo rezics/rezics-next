@@ -4,8 +4,10 @@ import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const unavailableSession = async () => ({ state: 'unavailable', csrfToken: null, subject: null });
 mock.module('../src/session/state', () => ({
-  readSessionState: async () => ({ state: 'unavailable', csrfToken: null, subject: null }),
+  readSessionState: unavailableSession,
+  readSessionIdentity: unavailableSession,
 }));
 
 const { QueryClient } = await import('@tanstack/react-query');

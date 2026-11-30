@@ -53,8 +53,9 @@ return frontiers, focus recovery, original uncertain retries and feature gates k
 
 An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected Board, Space,
 Realm or catalogue queue at a time. Each deep link repeats its exact native authorization. The Space and Realm
-management entries use current native advice and open reports about the selected container. A Realm directory
-filter still lists its admitted Board scopes. A Board may have no Realm parent. A Board grant confers no Global
+management entries use current native advice and open reports about the selected container. Exact advice is
+bounded by a read deadline. Returning to a scope or reader prepares a fresh observation before its link reappears.
+A Realm directory filter still lists its admitted Board scopes. A Board may have no Realm parent. A Board grant confers no Global
 catalogue access. Appeals remain within their existing owner scope.
 
 Decision: discovery always retains manual Board-ID queue entry and an independent catalogue entry; native queue reads check access. Opening decision history retains the exact appeal ID, queue filters and cursor for return.
