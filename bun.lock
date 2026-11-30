@@ -51,6 +51,15 @@
         "vite": "8.3.5",
       },
     },
+    "apps/desktop": {
+      "name": "@rezics/desktop",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/node": "26.6.6",
+        "electron": "45.4.1",
+        "electron-builder": "26.18.0",
+      },
+    },
     "apps/launcher": {
       "name": "@rezics/launcher",
       "version": "0.1.0",
@@ -1333,6 +1342,8 @@
     "@rezics/conversion": ["@rezics/conversion@workspace:packages/conversion"],
 
     "@rezics/definitions": ["@rezics/definitions@workspace:packages/definitions"],
+
+    "@rezics/desktop": ["@rezics/desktop@workspace:apps/desktop"],
 
     "@rezics/document": ["@rezics/document@workspace:packages/document"],
 
