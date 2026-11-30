@@ -144,6 +144,15 @@ export async function readFirstPostReceipt(
   };
 }
 
+/** Read the original claim identity without disclosing action or owner receipts. */
+export async function readFirstPostClaimEventId(client: AccessClient, accountId: string): Promise<string | null> {
+  const { rows } = await client.query<{ source_event_id: string }>(
+    `SELECT source_event_id::text FROM incentive.first_post WHERE account_id = $1`,
+    [accountId],
+  );
+  return rows[0]?.source_event_id ?? null;
+}
+
 /** Select a takedown only for the configured recipient's existing source claim. */
 export async function firstPostClaimMatches(client: AccessClient, accountId: string, postId: string): Promise<boolean> {
   const selected = await client.query(`SELECT 1 FROM incentive.first_post WHERE account_id = $1 AND post_id = $2`, [
@@ -164,18 +173,16 @@ export async function lockFirstPostIssuance(client: AccessClient, accountId: str
 
 /** A producer-attested withdrawal stops new issuance and survives lost acknowledgement. */
 export async function retainFirstPostWithdrawal(
-  pool: Pool,
+  client: AccessClient,
   accountId: string,
   original: OpeningPublicationLocator,
   withdrawalEventId: string,
 ): Promise<boolean> {
-  const updated = await withBoundedCommandConnection(pool, Date.now() + 2_000, (client) =>
-    client.query(
-      `UPDATE incentive.first_post SET withdrawal_event_id = $6
+  const updated = await client.query(
+    `UPDATE incentive.first_post SET withdrawal_event_id = $6
      WHERE account_id = $1 AND source_event_id = $2 AND source_partition = $3 AND source_epoch = $4
        AND source_position = $5 AND (withdrawal_event_id IS NULL OR withdrawal_event_id = $6)`,
-      [accountId, original.eventId, original.partition, original.epoch, original.position, withdrawalEventId],
-    ),
+    [accountId, original.eventId, original.partition, original.epoch, original.position, withdrawalEventId],
   );
   return updated.rowCount === 1;
 }

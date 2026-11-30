@@ -145,6 +145,8 @@ export type NativeWebStackOptions = {
   externalConsentClient?: { clientId: string; displayName: string; scopes: string[] };
   /** Observe actual Access results for the frozen personal boundary contract. */
   observePersonalAccess?: boolean;
+  /** Bind one real private contribution recipient in the isolated Kernel database. */
+  contributionProgressTrial?: boolean;
   /** Give the isolated showcase governor the native Global Board-creation grant. */
   localShowcaseBoardCreation?: boolean;
   /** Bind the native mixed Discovery reader to this stack's Search worker. */
@@ -1321,6 +1323,9 @@ async function startStack(): Promise<
       return Object.assign(base, overrides);
     };
     let kernel: ReturnType<typeof createKernel> | undefined;
+    const enableContributionTrial = process.env.NATIVE_WEB_CONTRIBUTION_TRIAL === '1';
+    let contributionTrialView: Parameters<typeof createKernel>[0]['contributionTrialView'];
+    let contributionTrialEnvironment: Record<string, string> | undefined;
     reportStackProgress('Native web stack startup: disconnecting template sessions');
     await disconnectTemplateSessions(process.env.DATABASE_URL!);
     reportStackProgress('Native web stack startup: creating native kernel and Auth fixtures');
@@ -1363,6 +1368,12 @@ async function startStack(): Promise<
         kernel = createKernel({
           ...observedDependencies,
           requestDeadlineMs: 30_000,
+          ...(enableContributionTrial && {
+            contributionTrialView(deadline: number) {
+              if (!contributionTrialView) throw new Error('Native contribution trial has no recipient');
+              return contributionTrialView(deadline);
+            },
+          }),
           onAccessReady(access, viewerActions) {
             observedDependencies.onAccessReady?.(access, viewerActions);
             composeLibraryDomain({ ...library, access });
@@ -1426,6 +1437,50 @@ async function startStack(): Promise<
     reportStackProgress('Native web stack startup: native kernel and Auth fixtures ready');
     sampleMemory('kernel-auth-ready');
 
+    if (enableContributionTrial) {
+      const [
+        { contributionProgressTrialFixture },
+        { GLOBAL_CONTEXT },
+        { readPartition },
+        { partitionOf, routeOf },
+        { readFirstPostTrialConfig },
+        { createFirstPostTrialComposition },
+      ] = await Promise.all([
+        import('./progression-settings-fixture.ts'),
+        import('../../../../services/kernel/src/access/gates/catalogue.ts'),
+        import('../../../../services/kernel/src/partition/partition.ts'),
+        import('../../../../services/kernel/src/route/route.ts'),
+        import('../../../../services/kernel/src/incentive/trial-config.ts'),
+        import('../../../../services/kernel/src/composition/incentive-first-post.ts'),
+      ]);
+      const { recipient, credit } = contributionProgressTrialFixture;
+      const { accountId } = await getAccount(recipient);
+      const route = routeOf(accountId);
+      if (route === null) throw new Error('Native contribution trial requires a routed account');
+      const { pool } = driver.fixtures;
+      const [global, account] = await Promise.all([
+        readPartition(pool, partitionOf(GLOBAL_CONTEXT.route)),
+        readPartition(pool, partitionOf(route)),
+      ]);
+      if (!global || global.node !== account?.node)
+        throw new Error('Native contribution trial requires collocated homes');
+      contributionTrialEnvironment = {
+        KERNEL_ECONOMY_BOOK_ID: credit.bookId,
+        KERNEL_ECONOMY_NODE: global.node,
+        KERNEL_FIRST_POST_TRIAL: JSON.stringify({
+          accountId,
+          startsAt: new Date().toISOString(),
+          programId: credit.programId,
+          assetId: credit.assetId,
+          issuanceSource: credit.issuanceSource,
+          amount: credit.amount,
+        }),
+      };
+      const trial = readFirstPostTrialConfig(contributionTrialEnvironment);
+      if (!trial) throw new Error('Native contribution trial configuration is unavailable');
+      contributionTrialView = createFirstPostTrialComposition(trial).view(pool);
+    }
+
     if (process.env.NATIVE_WEB_SEMANTIC_FIRST_PUBLIC_EDITOR === '1') {
       const editor = await getAccount('editor');
       await driver.fixtures.grantAccount(editor, [
@@ -1485,6 +1540,7 @@ async function startStack(): Promise<
         KERNEL_SEARCH_PREFIX: searchPrefix,
       }),
       DATABASE_URL: driver.fixtures.runtime.databaseUrl,
+      ...contributionTrialEnvironment,
       KERNEL_EXECUTOR_ID: executorId,
       ...(process.env.REYLO_CONFIG ? { REYLO_CONFIG: process.env.REYLO_CONFIG } : {}),
     };
@@ -2148,6 +2204,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_SEMANTIC_FIRST_PUBLIC_EDITOR: options.semanticFirstPublicEditor ? '1' : '0',
     NATIVE_WEB_LOCAL_SHOWCASE_BOARD_CREATION: options.localShowcaseBoardCreation ? '1' : '0',
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',
+    NATIVE_WEB_CONTRIBUTION_TRIAL: options.contributionProgressTrial ? '1' : '0',
     NATIVE_WEB_MIXED_DISCOVERY: options.mixedDiscovery ? '1' : '0',
     ...(options.commerce
       ? {
