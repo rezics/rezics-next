@@ -1,6 +1,7 @@
 import { m } from '../paraglide/messages.js';
 import { formatEconomyAmount } from './amount';
 import { EconomyFacts, EconomySection, EconomyTime } from './frame';
+import { PredictionPositionReview, type PredictionPositionActivity } from './prediction-review/position';
 import type { PredictionViewData } from './native';
 
 const outcomes = {
@@ -30,8 +31,20 @@ function safeSource(value: string) {
   }
 }
 
-export function PredictionView({ market, locale }: { market: PredictionViewData; locale: string }) {
+export function PredictionView({
+  market,
+  locale,
+  activity,
+}: {
+  market: PredictionViewData;
+  locale: string;
+  activity?: PredictionPositionActivity;
+}) {
   const { position, resolution } = market;
+  const linkedActivity =
+    activity && activity.marketId === market.marketId && (!position || activity.side === position.side)
+      ? activity
+      : undefined;
   const source = safeSource(market.sourceUrl);
   const marketUnits = (value: string) =>
     m.economy_amount_and_asset({ amount: formatEconomyAmount(locale, value), asset: market.assetId });
@@ -105,34 +118,7 @@ export function PredictionView({ market, locale }: { market: PredictionViewData;
           <p className="text-muted-foreground">{m.economy_prediction_no_evidence()}</p>
         )}
       </EconomySection>
-      <EconomySection title={m.economy_prediction_your_position()}>
-        {position ? (
-          <>
-            <EconomyFacts
-              entries={[
-                [m.economy_side(), outcomes[position.side]()],
-                [m.economy_prediction_stake(), marketUnits(position.stake)],
-              ]}
-            />
-            {position.result ? (
-              <EconomyFacts
-                entries={[
-                  [m.economy_status(), m.economy_settled()],
-                  [m.economy_prediction_returned(), marketUnits(position.result.returnedUnits)],
-                  [m.economy_prediction_paid(), marketUnits(position.result.paidUnits)],
-                  [m.economy_trade_receipt(), <code>{position.result.receiptId}</code>],
-                ]}
-              />
-            ) : (
-              <p role="status" className="text-muted-foreground">
-                {resolution ? m.economy_settlement_pending() : m.economy_prediction_stake_held()}
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="text-muted-foreground">{m.economy_prediction_no_position()}</p>
-        )}
-      </EconomySection>
+      <PredictionPositionReview market={market} activity={linkedActivity} locale={locale} />
     </div>
   );
 }
