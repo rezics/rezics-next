@@ -234,10 +234,23 @@ if (crashProcess) {
             new_password: nextPassword,
           })
         ).status,
-      ).toBe(401);
-      const refused = await snapshot(other.accountId);
-      expect(refused.fence).toEqual(unfenced.fence);
-      expect(refused.credential).toEqual(unfenced.credential);
+      ).toBe(200);
+      // A consumed mailbox proof can establish recovery's own native fence;
+      // an unrelated protective fence is not a prerequisite for human recovery.
+      const recoveredOther = await snapshot(other.accountId);
+      expect(recoveredOther.fence).toMatchObject({
+        fenced: false,
+        minimumAuthnEpoch: String(Number(unfenced.fence!.minimumAuthnEpoch) + 1),
+      });
+      expect(recoveredOther.credential).not.toEqual(unfenced.credential);
+      expect(recoveredOther.witness).toHaveLength(1);
+      expect(recoveredOther.effects).toHaveLength(1);
+      expect(recoveredOther.clears).toHaveLength(1);
+      expect(recoveredOther.witness[0]!.receipt_id).toBe(recoveredOther.fence!.receiptId);
+      await expect(access.authenticate(other.bearer, { pool, deadline: Date.now() + 10000 })).rejects.toThrow();
+      expect((await request('/token', {}, other.cookie)).status).toBe(401);
+      expect((await signin('unrelated_recovery', password)).status).toBe(401);
+      expect((await signin('unrelated_recovery', nextPassword)).status).toBe(200);
       await fixturePhase('initialFence', () =>
         bindings.internalLifecycle.raiseFence({ accountId: human.accountId, key: `${human.accountId}:initial` }),
       );
