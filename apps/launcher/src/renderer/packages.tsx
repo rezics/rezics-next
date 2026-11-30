@@ -1,6 +1,7 @@
 import type {
   CatalogPackage,
   CatalogRelease,
+  Instance,
   InstalledOverlayExtension,
   InstalledPackage,
   MinecraftLoader,
@@ -22,6 +23,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, useAction, usePaging, useRemote } from './actions';
 import { MinecraftModFolderPanel } from './minecraft-mod-folder';
+import { OpenSourceReleaseReview, openSourceTarget } from './open-source-release-review';
 import { CatalogInstallReview, ModrinthInstallReview } from './package-install-review';
 
 export type PackagesApi = Pick<
@@ -392,13 +394,16 @@ function InstalledRow({
       )}
       {editable && versionsOpen && item.source === 'rezics' && (
         <ReleaseVersions
-          api={api}
           packageId={item.id}
-          instanceId={instanceId}
-          gameVersion={gameVersion}
-          installedReleaseId={item.releaseId}
-          locked={locked || pending}
-          onInstall={onChange}
+          browser={{
+            kind: instanceId ? 'minecraft-mod' : 'overlay-panel',
+            api,
+            instanceId,
+            gameVersion,
+            installed: [item],
+            locked: locked || pending,
+            onInstall: onChange,
+          }}
         />
       )}
       {editable && versionsOpen && instanceId && item.source === 'modrinth' && (
@@ -500,23 +505,53 @@ function ModStateReview({
 const sourceLabel = { rezics: 'REZICS', modrinth: 'Modrinth', local: 'Local file' } as const;
 const fileIssueLabel = { missing: 'Missing file', damaged: 'Damaged file', unavailable: 'File unavailable' } as const;
 
-function CatalogBrowser({
+type OpenSourceCatalogueApi = Pick<
+  DesktopApi,
+  'listPackages' | 'listReleases' | 'reviewOpenSourceRelease' | 'installOpenSourceRelease' | 'openOpenSourceCommit'
+>;
+
+type CatalogBrowserProps =
+  | {
+      kind: 'native-game';
+      api: OpenSourceCatalogueApi;
+      instances: Instance[];
+      onInstall: (instance: Instance) => void;
+    }
+  | {
+      kind: Exclude<PackageKind, 'native-game'>;
+      api: PackagesApi;
+      instanceId: string | undefined;
+      gameVersion: string | undefined;
+      installed: InstalledPackage[];
+      locked: boolean;
+      onInstall: () => void;
+    };
+
+export function OpenSourceGames({
   api,
-  kind,
-  instanceId,
-  gameVersion,
-  installed,
-  locked,
+  instances,
   onInstall,
 }: {
-  api: PackagesApi;
-  kind: PackageKind;
-  instanceId: string | undefined;
-  gameVersion: string | undefined;
-  installed: InstalledPackage[];
-  locked: boolean;
-  onInstall: () => void;
+  api: OpenSourceCatalogueApi;
+  instances: Instance[];
+  onInstall: (instance: Instance) => void;
 }) {
+  return (
+    <section className="section stack" aria-labelledby="open-source-games-heading">
+      <h2 id="open-source-games-heading">Open-source games</h2>
+      <CatalogBrowser kind="native-game" api={api} instances={instances} onInstall={onInstall} />
+    </section>
+  );
+}
+
+const catalogSearchLabel: Record<PackageKind, string> = {
+  'native-game': 'Search open-source games',
+  'overlay-panel': 'Search extensions',
+  'minecraft-mod': 'Search REZICS mods',
+};
+
+function CatalogBrowser(props: CatalogBrowserProps) {
+  const { api, kind } = props;
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<CatalogPackage>();
   const paging = usePaging();
@@ -533,11 +568,7 @@ function CatalogBrowser({
 
   return (
     <>
-      <SearchField
-        key={kind}
-        search={search}
-        placeholder={kind === 'overlay-panel' ? 'Search extensions' : 'Search REZICS mods'}
-      />
+      <SearchField key={kind} search={search} placeholder={catalogSearchLabel[kind]} />
       {packages.pending && <Pending>Loading REZICS catalog…</Pending>}
       <Failure error={packages.error} retry={packages.reload} />
       {!packages.pending && packages.data?.items.length === 0 && (
@@ -563,17 +594,7 @@ function CatalogBrowser({
                   Versions
                 </Button>
               </div>
-              {selected?.id === item.id && (
-                <ReleaseVersions
-                  api={api}
-                  packageId={item.id}
-                  instanceId={instanceId}
-                  gameVersion={gameVersion}
-                  installedReleaseId={installed.find((pkg) => pkg.id === item.id)?.releaseId}
-                  locked={locked}
-                  onInstall={onInstall}
-                />
-              )}
+              {selected?.id === item.id && <ReleaseVersions browser={props} packageId={item.id} />}
             </li>
           ))}
         </ul>
@@ -599,23 +620,16 @@ function CatalogBrowser({
   );
 }
 
-function ReleaseVersions({
-  api,
-  packageId,
-  instanceId,
-  gameVersion,
-  installedReleaseId,
-  locked,
-  onInstall,
-}: {
-  api: PackagesApi;
-  packageId: string;
-  instanceId: string | undefined;
-  gameVersion: string | undefined;
-  installedReleaseId: string | undefined;
-  locked: boolean;
-  onInstall: () => void;
-}) {
+function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps; packageId: string }) {
+  const { api } = browser;
+  const locked = browser.kind === 'native-game' ? false : browser.locked;
+  const installedReleaseIds = new Set(
+    browser.kind === 'native-game'
+      ? browser.instances.flatMap(({ openSource }) =>
+          openSource?.packageId === packageId ? [openSource.releaseId] : [],
+        )
+      : browser.installed.filter(({ id }) => id === packageId).map(({ releaseId }) => releaseId),
+  );
   const paging = usePaging();
   const { cursor } = paging;
   const load = useCallback(() => api.listReleases(packageId, cursor), [api, packageId, cursor]);
@@ -639,8 +653,10 @@ function ReleaseVersions({
         <ul className="rows">
           {items.map((release) => {
             const incompatible =
-              release.compatibility.kind === 'minecraft-mod' && release.compatibility.gameVersion !== gameVersion;
-            const installed = installedReleaseId === release.id;
+              browser.kind === 'minecraft-mod' &&
+              release.compatibility.kind === 'minecraft-mod' &&
+              release.compatibility.gameVersion !== browser.gameVersion;
+            const installed = installedReleaseIds.has(release.id);
             return (
               <li key={release.id} className="row-item">
                 <div className="row-content">
@@ -662,20 +678,29 @@ function ReleaseVersions({
                     {installed ? 'Installed' : incompatible ? 'Incompatible' : 'Review install'}
                   </Button>
                 </div>
-                {selected === release.id && (
-                  <CatalogInstallReview
-                    api={api}
-                    instanceId={instanceId}
-                    packageId={packageId}
-                    releaseId={release.id}
-                    locked={locked}
-                    cancel={closeReview}
-                    done={() => {
-                      closeReview();
-                      onInstall();
-                    }}
-                  />
-                )}
+                {selected === release.id &&
+                  (browser.kind === 'native-game' ? (
+                    <OpenSourceReleaseReview
+                      api={browser.api}
+                      packageId={packageId}
+                      releaseId={release.id}
+                      cancel={closeReview}
+                      done={browser.onInstall}
+                    />
+                  ) : (
+                    <CatalogInstallReview
+                      api={browser.api}
+                      instanceId={browser.instanceId}
+                      packageId={packageId}
+                      releaseId={release.id}
+                      locked={locked}
+                      cancel={closeReview}
+                      done={() => {
+                        closeReview();
+                        browser.onInstall();
+                      }}
+                    />
+                  ))}
               </li>
             );
           })}
@@ -701,6 +726,7 @@ function ReleaseVersions({
 }
 
 function requirements(release: CatalogRelease): string {
+  if ('artifacts' in release) return release.artifacts.map(openSourceTarget).join(', ');
   const target = release.compatibility;
   return target.kind === 'overlay-panel'
     ? `Launcher ${target.launcherRange}`
