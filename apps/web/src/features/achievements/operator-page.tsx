@@ -4,20 +4,25 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import type {
-  AchievementCorrectionInput,
-  AchievementDefinitionPin,
-  AchievementDraftInput,
-  AchievementOperatorDefinition,
-  AchievementPreviewInput,
-  AchievementRequirement,
+import {
+  achievementDefinitionStateLabel,
+  type AchievementCorrectionInput,
+  type AchievementDefinitionPin,
+  type AchievementDraftInput,
+  type AchievementOperatorDefinition,
+  type AchievementPreviewInput,
+  type AchievementRequirement,
+  type AchievementVersionComparison,
+  type AchievementVersionComparisonInput,
 } from './contracts';
 import { AchievementDefinitionDraft } from './definition-draft';
 import { AchievementRequirements } from './requirements';
+import { AchievementDefinitionComparison } from './definition-comparison';
 
 export type AchievementOperatorPageProps = Readonly<{
   definitions: readonly AchievementOperatorDefinition[];
   onPreview: (input: AchievementPreviewInput) => Promise<readonly AchievementRequirement[]>;
+  onCompare?: (input: AchievementVersionComparisonInput, signal: AbortSignal) => Promise<AchievementVersionComparison>;
   onPublish: (input: AchievementDefinitionPin) => Promise<void>;
   onRetire: (input: AchievementDefinitionPin) => Promise<void>;
   onCorrect: (input: AchievementCorrectionInput) => Promise<void>;
@@ -27,15 +32,10 @@ export type AchievementOperatorPageProps = Readonly<{
 
 type Preview = AchievementDefinitionPin & Readonly<{ requirements: readonly AchievementRequirement[] }>;
 
-const definitionStatus: Record<AchievementOperatorDefinition['state'], string> = {
-  draft: 'Draft',
-  published: 'Published',
-  retired: 'Retired',
-};
-
 export function AchievementOperatorPage({
   definitions,
   onPreview,
+  onCompare,
   onPublish,
   onRetire,
   onCorrect,
@@ -120,6 +120,8 @@ export function AchievementOperatorPage({
         Achievement administration
       </h1>
 
+      {onCompare && <AchievementDefinitionComparison compare={onCompare} />}
+
       <div className="mt-5 grid max-w-md gap-1.5">
         <label className="text-sm font-medium" htmlFor={`${id}-account`}>
           Account ID for preview or correction
@@ -164,7 +166,7 @@ export function AchievementOperatorPage({
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium [overflow-wrap:anywhere]">{title}</h3>
-                      <Badge variant="secondary">{definitionStatus[state]}</Badge>
+                      <Badge variant="secondary">{achievementDefinitionStateLabel[state]}</Badge>
                       {hidden && <Badge variant="outline">Hidden</Badge>}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">

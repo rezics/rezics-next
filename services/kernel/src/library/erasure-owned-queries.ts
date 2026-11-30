@@ -43,6 +43,7 @@ import purgeCopyLoanGeneration from './erasure-owned-copy-loan-generation.sql';
 import purgeHostedReading from './erasure-owned-hosted-reading.sql';
 import purgePassageBookmarks from './erasure-owned-passage-bookmarks.sql';
 import purgeCollectionListingHistory from './erasure-owned-listing-history.sql';
+import purgePassageNotebookImport from './erasure-owned-passage-notebook-import.sql';
 
 /** Fixed producer inventory, in child-before-parent order; heads are last. */
 export function ownedQueries(): {
@@ -90,6 +91,7 @@ export function ownedQueries(): {
   readonly hosted_reading: typeof purgeHostedReading;
   readonly passage_bookmark_set: typeof purgePassageBookmarks;
   readonly collection_listing_history: typeof purgeCollectionListingHistory;
+  readonly passage_notebook_import: typeof purgePassageNotebookImport;
 } {
   return memoizedValue(
     ownedQueries,
@@ -140,6 +142,7 @@ export function ownedQueries(): {
         hosted_reading: purgeHostedReading,
         passage_bookmark_set: purgePassageBookmarks,
         collection_listing_history: purgeCollectionListingHistory,
+        passage_notebook_import: purgePassageNotebookImport,
       }) as const,
   );
 }

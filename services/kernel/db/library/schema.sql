@@ -6132,6 +6132,44 @@ CREATE TABLE library.owner_write_counter (
 
 
 --
+-- Name: passage_bookmark_set; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.passage_bookmark_set (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid NOT NULL,
+    bookmarks jsonb NOT NULL,
+    CONSTRAINT passage_bookmark_set_bookmarks_check CHECK (
+CASE
+    WHEN (jsonb_typeof(bookmarks) = 'array'::text) THEN ((jsonb_array_length(bookmarks) >= 1) AND (jsonb_array_length(bookmarks) <= 32))
+    ELSE false
+END),
+    CONSTRAINT passage_bookmark_set_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT passage_bookmark_set_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: passage_notebook_import; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.passage_notebook_import (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    source_account_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid NOT NULL,
+    source_bookmark_id uuid NOT NULL,
+    recipient_bookmark_id uuid NOT NULL,
+    CONSTRAINT passage_notebook_import_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT passage_notebook_import_check1 CHECK ((route = ((get_byte(uuid_send(recipient_bookmark_id), 10) * 256) + get_byte(uuid_send(recipient_bookmark_id), 11)))),
+    CONSTRAINT passage_notebook_import_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
 -- Name: personal_label; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -8603,6 +8641,22 @@ ALTER TABLE ONLY library.owner_member_support
 
 ALTER TABLE ONLY library.owner_write_counter
     ADD CONSTRAINT owner_write_counter_pkey PRIMARY KEY (route, account_id);
+
+
+--
+-- Name: passage_bookmark_set passage_bookmark_set_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.passage_bookmark_set
+    ADD CONSTRAINT passage_bookmark_set_pkey PRIMARY KEY (route, account_id, catalogue_id, publication_revision_id);
+
+
+--
+-- Name: passage_notebook_import passage_notebook_import_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.passage_notebook_import
+    ADD CONSTRAINT passage_notebook_import_pkey PRIMARY KEY (route, account_id, source_account_id, catalogue_id, publication_revision_id, source_bookmark_id);
 
 
 --
