@@ -7,7 +7,7 @@ import { readFreshness } from '../../src/search/freshness.ts';
 import { subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { subjectConsumer } from '../../src/search/runner.ts';
-import { searchSubjects } from '../../src/search/query.ts';
+import { assertCompleteSearch } from '../../src/search/complete-search.ts';
 import { createDriverClient, type DriverClient } from './support/driver-client.ts';
 import { subjectSourceRevision } from './support/native-generation.ts';
 
@@ -19,10 +19,11 @@ const compiled = compileFilter(admitFilter(parseFilter({ type: { in: ['schema:Bo
 
 async function eventually<T>(read: () => Promise<T>, accepts: (value: T) => boolean) {
   const deadline = Date.now() + 120_000;
+  const expired = new Error('Actual default-worker observation did not converge');
   for (;;) {
     const value = await read();
     if (accepts(value)) return value;
-    if (Date.now() >= deadline) throw new Error('Actual default-worker observation did not converge');
+    if (Date.now() >= deadline) throw expired;
     await Bun.sleep(50); // Scheduling only; the observation proves completion.
   }
 }
@@ -57,20 +58,25 @@ async function physical(search: OpenSearch, prefix: string): Promise<IndexIncarn
 async function certified(pool: pg.Pool, search: OpenSearch, incarnation: IndexIncarnation, settled = true) {
   const { index, uuid } = incarnation;
   expect(await physical(search, incarnation.prefix)).toEqual(incarnation);
-  const native = (
-    await pool.query<{
-      job: string;
-      pass: string;
-      phase: string;
-      fenced_pass: boolean;
-      consumer: { incarnation: string };
-      native_incarnation: string;
-    }>(
-      `SELECT job,pass::text,phase,fenced_pass,consumer,native_incarnation
+  const publication = async () =>
+    (
+      await pool.query<{
+        job: string;
+        pass: string;
+        phase: string;
+        fenced_pass: boolean;
+        consumer: { incarnation: string };
+        native_incarnation: string;
+      }>(
+        `SELECT job,pass::text,phase,fenced_pass,consumer,native_incarnation
       FROM search.generation_publication WHERE partition_no=0 AND physical_target=$1`,
-      [index],
-    )
-  ).rows;
+        [index],
+      )
+    ).rows;
+  // The external alias can become visible before the native owner commits its terminal receipt.
+  const native = settled
+    ? await eventually(publication, (rows) => rows.length === 1 && rows[0]!.phase === 'active')
+    : await publication();
   expect(native).toHaveLength(1);
   expect(settled ? ['active'] : ['intent', 'active']).toContain(native[0]!.phase);
   expect(native[0]!.fenced_pass).toBe(true);
@@ -181,10 +187,25 @@ test('real default worker reconciles a native replacement across interruption an
       ids.push((response.body.subject as { id: string }).id);
     }
     ids.sort();
-    const raw = async () =>
-      (await searchSubjects(search, target.name, { filter: compiled.query, sort: 'id', size: 100 })).hits.filter(
-        (hit) => ids.includes(hit.id),
+    // This probe observes the engine before any request has installed HTTP Search templates.
+    const physicalHits = async (filter: Record<string, unknown>) => {
+      const { body } = await search.request<{
+        hits: { hits: { _id: string; _index: string; matched_queries?: string[]; sort: string[] }[] };
+      }>(
+        'POST',
+        `/${subjectAlias(target.name)}/_search`,
+        { query: { bool: { filter } }, sort: [{ id: 'asc' }], size: 100, _source: false },
+        { query: { allow_partial_search_results: false } },
       );
+      assertCompleteSearch(body);
+      return body.hits.hits.map((hit) => ({
+        id: hit._id,
+        index: hit._index,
+        matched: hit.matched_queries ?? [],
+        sort: hit.sort,
+      }));
+    };
+    const raw = async () => (await physicalHits(compiled.query)).filter((hit) => ids.includes(hit.id));
     await eventually(raw, (hits) => hits.length === 3);
     await eventually(
       () => readFreshness(pool!, ready.incarnation.consumer),
@@ -249,14 +270,12 @@ test('real default worker reconciles a native replacement across interruption an
         }),
         bundledRelease,
       ),
-      { prefix: 'f', relationOverflow: true },
+      { prefix: 'f' },
     );
-    // Observe the native update in the engine without opening an advanced HTTP scope.
+    // Observe the exact stored relation. Overflow markers also admit Books whose physical
+    // sample omits this property, pending the ordinary API's current disclosure check.
     await eventually(
-      async () =>
-        (await searchSubjects(search, target.name, { filter: updated.query, sort: 'id', size: 100 })).hits.map(
-          (hit) => hit.id,
-        ),
+      async () => (await physicalHits(updated.query)).map((hit) => hit.id),
       (value) => value.length === 1 && value[0] === ids[0],
     );
     await eventually(
@@ -281,10 +300,14 @@ test('real default worker reconciles a native replacement across interruption an
     expect(await raw()).toEqual(before);
     expect(await checkpoints(pool, ready.incarnation.consumer)).toEqual(pausedCheckpoints);
     expect((await readFreshness(pool, ready.incarnation.consumer)).behind).toBeGreaterThan(0);
-    const withheld = await api();
-    expect(withheld.body).not.toHaveProperty('total');
-    expect(disclosed(withheld)).toEqual([ids[0]!, ids[2]!]);
-    expect(disclosed(await api({ limit: 1, cursor: token }))).not.toContain(ids[1]!);
+    // Both the new window and the signed window cover this Subject-wide reduction.
+    // The paused writer cannot acknowledge its original visibility and order dependencies.
+    for (const response of [await api(), await api({ limit: 1, cursor: token })]) {
+      expect(response.status).toBe(503);
+      expect(response.body.code).toBe('index_not_ready');
+      expect(response.headers.get('retry-after')).toBeTruthy();
+      for (const field of ['subjects', 'next', 'total', 'as_of']) expect(response.body).not.toHaveProperty(field);
+    }
     expect(await raw()).toEqual(before);
     expect(await physical(search, target.name)).toEqual(initial);
     await driver.indexing('running');
@@ -295,7 +318,13 @@ test('real default worker reconciles a native replacement across interruption an
       () => readFreshness(pool!, ready.incarnation.consumer),
       (value) => value.behind === 0,
     );
-    const converged = await api();
+    // The relay checkpoint and the query's privacy acknowledgement complete independently.
+    const converged = await eventually(api, (reply) => {
+      if (reply.status === 200) return true;
+      expect(reply.status).toBe(503);
+      expect(reply.body.code).toBe('index_not_ready');
+      return false;
+    });
     expect(converged.body).not.toHaveProperty('total');
     expect(disclosed(converged)).toEqual([ids[0]!, ids[2]!]);
     expect(await physical(search, target.name)).toEqual(initial);
@@ -307,7 +336,7 @@ test('real default worker reconciles a native replacement across interruption an
       ).rows,
       events: (
         await pool!.query(
-          'SELECT * FROM core.outbox WHERE subject=ANY($1::uuid[]) ORDER BY partition_no, position, event_seq',
+          'SELECT * FROM core.outbox WHERE subject=ANY($1::text[]) ORDER BY partition_no, position, event_seq',
           [ids],
         )
       ).rows,
@@ -319,10 +348,10 @@ test('real default worker reconciles a native replacement across interruption an
       ).rows,
     });
     const sourceBefore = await facts();
-    const sourceRevisionBefore = subjectSourceRevision(sourceBefore.heads);
     const oldCheckpoint = await checkpoints(pool, ready.incarnation.consumer);
     // Observe actual alias publication while the production call owns replay/reconciliation.
     // Every sampled alias must carry the completed native job and complete final pass.
+    await client.loseActivationResponse();
     const requested = await client.requestRebuild();
     const replacementIndex = subjectIndexName(target.name, requested.generation);
     const retainedJob = async () =>
@@ -332,7 +361,6 @@ test('real default worker reconciles a native replacement across interruption an
           [replacementIndex],
         )
       ).rows[0];
-    await client.loseActivationResponse();
     await driver.indexing('running');
     const originalJob = await eventually(retainedJob, (value) => value !== undefined);
     expect((await subjectGenerations(search, target.name)).active).toBe(ready.incarnation.generation);
@@ -378,15 +406,55 @@ test('real default worker reconciles a native replacement across interruption an
     expect(replacement.incarnation.consumer).not.toBe(ready.incarnation.consumer);
     const alias = await search.request<Record<string, unknown>>('GET', `/_alias/${subjectAlias(target.name)}`);
     expect(Object.keys(alias.body)).toEqual([replacement.incarnation.index]);
-    await driver.indexing('paused'); // Drain the new runner before inspecting durable terminal evidence.
     await certified(pool, search, replacement.incarnation);
+    // The visible alias, publication receipt and relay checkpoint are separate durable transitions.
+    await eventually(
+      () => readFreshness(pool!, replacement.incarnation.consumer),
+      (freshness) => freshness.behind === 0,
+    );
+    await driver.indexing('paused');
     await reconciled(pool, search, replacement.incarnation);
     const nativeCoverage = await client.nativeCoverage();
     expect(nativeCoverage.homes).toBe(4096);
     expect(nativeCoverage.engineKeys).toBe(nativeCoverage.nativeKeys);
     expect(nativeCoverage.nativeKeys).toBeGreaterThanOrEqual(2);
-    expect(nativeCoverage.sourceRevision).toBe(sourceRevisionBefore);
-    expect(await facts()).toEqual(sourceBefore);
+    const sourceAfter = await facts();
+    expect(nativeCoverage.sourceRevision).toBe(subjectSourceRevision(sourceAfter.heads));
+    expect(sourceAfter.subjects).toEqual(sourceBefore.subjects);
+    expect(sourceAfter.counts).toEqual(sourceBefore.counts);
+    expect(sourceAfter.heads.map(({ partition, epoch }) => [partition, epoch])).toEqual(
+      sourceBefore.heads.map(({ partition, epoch }) => [partition, epoch]),
+    );
+    for (const [home, head] of sourceAfter.heads.entries())
+      expect(BigInt(head.position)).toBeGreaterThanOrEqual(BigInt(sourceBefore.heads[home]!.position));
+    const originalEvents = new Set(sourceBefore.events.map((event) => event.id));
+    expect(sourceAfter.events.filter((event) => originalEvents.has(event.id))).toEqual(sourceBefore.events);
+    const advances = sourceAfter.events.filter((event) => !originalEvents.has(event.id)).map((event) => event.id);
+    // Repair may advance a key's native source position. Every additional fixture event
+    // must refer to the committed original and the verified step that selected that key.
+    const verified = await pool.query<{ id: string }>(
+      `SELECT e.id FROM core.outbox e JOIN semantic.public_filter_repair_advance a
+           ON (a.partition_no,a.position,a.owner_epoch)=(e.partition_no,e.position,e.epoch)
+             AND a.subject_id::text=e.subject AND a.bootstrap::text=e.data->>'bootstrap'
+             AND a.execution=e.data->>'execution'
+         JOIN semantic.subject original ON (original.route,original.subject_id)=(a.route,a.subject_id)
+         JOIN semantic.public_filter_repair_step s ON s.partition_no=0
+           AND s.bootstrap=a.bootstrap AND s.execution=a.execution AND s.verified_root IS NOT NULL
+         CROSS JOIN LATERAL (SELECT semantic.public_filter_native_json(s.state::jsonb) AS state) decision
+         WHERE e.id=ANY($1::uuid[]) AND e.type='com.rezics.semantic.public-source.advanced.v1'
+           AND a.transaction_id IS NOT NULL AND a.native_xid IS NOT NULL
+           AND (decision.state->'scanAdvance'='true'::jsonb
+             OR (decision.state->'input'->>'phase'='advance'
+               AND decision.state->'input'->>'subject'=a.subject_id::text
+               AND decision.state->'input'->>'advance'=a.step::text))
+           AND decision.state->'next'->>'phase'='project'
+           AND (decision.state->'next'->>'partition')::int=a.partition_no
+           AND (decision.state->'next'->>'subject')::uuid=a.subject_id
+           AND (decision.state->'next'->>'advance')::uuid=a.step
+           AND (decision.state->'next'->>'version')::bigint=a.position`,
+      [advances],
+    );
+    expect(verified.rows.map(({ id }) => id).sort()).toEqual(advances.sort());
     const drained = await checkpoints(pool, ready.incarnation.consumer);
     for (const previous of oldCheckpoint) {
       const current = drained.find((row) => row.partition_no === previous.partition_no)!;

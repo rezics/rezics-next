@@ -196,6 +196,42 @@ function populationFixture(capture: Record<string, unknown> = { after: null, boo
   return { routeKey, startId, executionId, start, queried, request, startRequest, row };
 }
 
+test('a cached population definition still rejects changed native evidence and transient page controls', async () => {
+  const { row, routeKey, request } = populationFixture();
+  const observe = (changes: Record<string, unknown>) =>
+    readPublicFilterPopulation(
+      pool(async () =>
+        client(
+          async () => ({ rows: [{ ...row, ...changes }] }),
+          () => {},
+        ),
+      ),
+      routeKey,
+      request(Date.now() + 2000),
+      search,
+      access,
+    );
+  assert.equal((await observe({})).status, 'observed');
+  for (const changes of [
+    { capture: encode({ after: ['different'], bookTypeList: true }) },
+    { definition: encode({ ...JSON.parse(row.definition), digest: 'changed' }) },
+    { source_id: 'other' },
+    { configuration: 'other' },
+    { owner_epoch: 2 },
+    { read_definition: 'other' },
+    { release_digest: 'other' },
+    { dependency_keys: [{ kind: 'type' }] },
+    { coverage_keys: [] },
+    { pending: true },
+    { fenced: true },
+    { page_tail: randomUUID() },
+    { bootstrap_consumer: encode({}) },
+    { queried: encode({}) },
+  ])
+    assert.equal((await observe(changes)).status, 'unready', JSON.stringify(changes));
+  assert.equal((await observe({})).status, 'observed');
+});
+
 test('each physical target keeps its native family predicate in the prepared population statement', async () => {
   const { routeKey, startRequest } = populationFixture();
   for (const [physicalTarget, proof, operator] of [

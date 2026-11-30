@@ -6,7 +6,8 @@ It is the H(id) term [retained facet composition](../search/cost-retained-facets
 already charges. Do not raise that composition's caps or treat this file as a
 successful Search page acceptance.
 
-Decision: use a dedicated partial index keyed by `(route, subject_id, property, slot_id, candidate_id)` with predicate `active AND relation IS FALSE`; keep the general active index for other readers.
+The nonrelation page uses a partial index on active nonrelation heads. Its first key is
+`CASE WHEN relation IS FALSE THEN subject_id END`, followed by route, property, slot and candidate.
 
 Decision: unreadied `search_selection_state` is `CommandUnavailableError('contention')`
 after one `search_rebuild_one` outside the read-only snapshot. Ready-empty remains an
@@ -23,9 +24,10 @@ where the expanded-selection code enforces it; compact slots retain their existi
 32-record bound. Obsolete fact revisions and active relation degree are not terms of
 this projection.
 
-The ordered seek is `(route, subject_id, property COLLATE "C", slot_id, candidate_id)`:
-route and subject are equalities from the requested batch, followed by the exact SQL
-order. `search_selected_nonrelation_page` contains only rows where `active` and
+The reader equates the nonrelation subject key and route to each requested pair. It then
+follows the index order on `property COLLATE "C", slot_id, candidate_id`. Using the
+nonrelation subject key distinguishes this point lookup from the general active index,
+which can contain thousands of relation heads for the same subject. `search_selected_nonrelation_page` contains only rows where `active` and
 `relation IS FALSE`. Inactive rows and relation heads are absent from this access path before
 the query's finite lookahead. The general `search_selected_page` remains available to
 other readers. A `LIMIT` after filtering an active-only index or scanning `fact` history
@@ -41,7 +43,7 @@ work per call:
 | Partition position              | `core.partition` by partition                                                                                                                                                          | 1                                                                            |
 | Requested Subjects              | `subject_pkey` plus `search_selection_state` readiness                                                                                                                                 | `≤ B`                                                                        |
 | Current terms                   | `current_term_fact` via term heads, not statement history                                                                                                                              | current term slots                                                           |
-| Current nonrelation statements  | `search_selected_nonrelation_page` equality `(route, subject_id)`, predicate `active AND relation IS FALSE`, ordered by `(property, slot_id, candidate_id)`, `LIMIT S·C+1` per Subject | at most `B·(S·C+1)` selected index rows, including one lookahead per Subject |
+| Current nonrelation statements  | `search_selected_nonrelation_page` equality on the nonrelation subject key and route, predicate `active AND relation IS FALSE`, ordered by `(property, slot_id, candidate_id)`, `LIMIT S·C+1` per Subject | at most `B·(S·C+1)` selected index rows, including one lookahead per Subject |
 | Disclosure / lifecycle / fences | existing point joins on those returned heads only                                                                                                                                      | `O(returned heads)`                                                          |
 | Definition releases             | exact digest points for the returned pins                                                                                                                                              | distinct digests on the page                                                 |
 

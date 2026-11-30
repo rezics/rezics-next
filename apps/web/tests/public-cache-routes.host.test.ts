@@ -41,14 +41,13 @@ async function publicCacheRouteList(): Promise<string[]> {
 test('only public page routes opt into publicCache', async () => {
   const expected = new Set([
     '/',
+    '/books',
+    '/collections/',
     '/search',
     '/realms/$id',
     '/spaces/$address',
     '/boards/$id',
     '/threads/$id_/$slug',
-    '/subjects/$id_/$slug',
-    '/subjects/$id_/$slug_/$view',
-    '/subjects/$id_/$slug_/relations',
     '/@{$handle}',
     '/@{$handle}_/$view',
     '/collections/$id',
@@ -58,6 +57,9 @@ test('only public page routes opt into publicCache', async () => {
   expect(publicRoutes).toEqual(expected);
   expect(new Set(Object.keys(publicCacheSamples))).toEqual(expected);
   for (const path of [
+    '/subjects/$id_/$slug',
+    '/subjects/$id_/$slug_/$view',
+    '/subjects/$id_/$slug_/relations',
     '/library/',
     '/settings',
     '/checkout',

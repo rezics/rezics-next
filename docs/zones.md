@@ -7,9 +7,12 @@ Decision: Zone membership work and mounted Collection pages consume a Zone-owned
 Decision: Ordinary `createKernel` binds the native Content cover/tuple lifecycle so Zone page reads work without identity participants; composed Semantic domain adapters from origin/dev are received in this outcome. GET `/v1/zones/:id/subjects` is mounted with the default list-cursor profile. A stale or expired GET continuation is `409 stale_cursor` and never a silent restart; the Zone reader restarts that token once under current authority. TypeList on a Zone route stays on that route and opens Zone subject destinations; related composition links may leave the Zone. A TypeList full page is selected by the `list` query identity on that same localized route; its continuation cursor never promotes a sibling list. Collection members 200/202 keep the Collection `strict()` JSON producer, return preparing separately, and copy readonly members into a mutable page so Elysia keeps JSON typing. TypeList membership, observed keys and the subject list live in the Zone page runtime; the Zone reader TypeList lives in the shared page TypeList module so Search does not import Zones and routed Zone files add no new public-entry edges. Generated OpenAPI/client publication remains a promotion output. Focused tests pin destinations, TypeList staying on the Zone, concurrent editor reapply, stale-cursor restart and the installed GET subjects client; native six-surface, growth, persona and served browser acceptance stay deferred.
 
 A Zone is an owner-controlled routed site over saved catalogue scopes and mounted Collections. It uses the
-one catalogue, the one Collection model and the common composition renderer. It is neither a Realm nor a
-Space, grants no rights in its sources, and creates no vertical-specific backend. This document owns the
-first public Zone resource, lifecycle and page-read contract under [scope](scope.md) and [deletion](deletion.md).
+one catalogue, the one Collection model and the common composition renderer. It shares site capabilities with
+Realm but uses its own routed identity. It grants no rights in its
+sources and creates no vertical-specific backend. This document owns the first public Zone resource, lifecycle
+and page-read contract under [scope](scope.md) and [deletion](deletion.md).
+Apply the shared [identity, publication and routed presentation boundary](architecture.md#content-identity-publication-and-routed-presentation):
+a Zone route selects presentation over admitted sources, not a new content identity or publication.
 The eight `packages/definitions/presentation/*/zone.json` starters are inert input data. They instantiate
 nothing until a person submits a create command; subsequent definition releases never rewrite a Zone.
 
@@ -19,10 +22,11 @@ same Zone ID; do not reserve a route name or introduce another resource or creat
 navigation and layout use the existing reader. Live metrics follow [entity analysis](entity-analysis.md)
 and the relevant source owners; neither a Zone link nor selecting a default document mounts a source.
 
-The [Explore example](research/zone-explore.md) is an authored Zone directory that links into the
-existing work catalogues and Realm discovery. It uses ordinary configured documents, deliberately
-starts with no mounted reads, and does not add a platform route or starter option. The [composed sections
-contract](zone-sections.md) describes localized titles, continuations, the public palette and private extensions.
+The Explore example uses the released `book/all` saved scope. Its home
+and works documents show title-ordered books through the ordinary Zone TypeList. A work opens its
+Zone Subject. The communities document links to the public Realm directory on Search. The existing
+`zone_sources` grant and current source visibility govern native book reads.
+[Explore configuration and data](research/zone-explore.md) · [Composed sections](zone-sections.md)
 
 The product value is scoped catalogue navigation: open a Zone, browse its admitted catalogue or collection
 context, open an eligible Subject, and return to the same context. An empty or unavailable scope must not
@@ -586,19 +590,24 @@ cached authority, per-leaf verdicts or a client result vector. GET keeps its def
 or codec change is selected here.
 
 A configured route containing one admitted list can carry its current route and cursor into a scoped Subject
-link. The Subject shell offers that return only while the route is disclosed in the same Zone and locale. This
-locator is not proof that the same list window can be read again. The current POST path can accept a consumed
-predecessor against the successor's retained read state; terminal completion can remove that state altogether.
-A valid-shaped unusable cursor can therefore restart, and the UI must not count an address match as list
-restoration. GET Subject-list predecessor replay is a [separate contract](zone-membership.md#adopted-subject-get-continuation-and-preparation).
+link. The Subject shell offers that return while the route is disclosed in the same Zone and locale. Configured
+POST pages retain the immediately delivered transition in the existing preparation slot. The window's opening
+cursor continues to identify that window when Web follows preparation internally. A repeated preparation cursor
+can recover the retained 202 successor. A repeated complete-page cursor rereads the selected native locators
+through current Zone, profile, source, membership and Subject authority, and returns the same successor or
+terminal null. Replay leaves the successor frontier intact. The slot holds bounded locators, current-work
+coordinates and an opaque successor, with the same 32 slots per viewer and Zone and 1 MiB per slot.
+
+Current concealment and admission still apply. If a retained page no longer has matching native source or
+membership evidence, replay returns readiness without a document or continuation. Older, expired, evicted or
+otherwise unusable valid-shaped POST cursors use the existing authorized fresh start. GET Subject-list
+predecessor replay has its [own contract](zone-membership.md#adopted-subject-get-continuation-and-preparation).
 
 To verify exact return, use one admitted `Members` slot with page size one and three distinct native Subjects.
 Read the second page, reopen its delivered locator after visiting a member, compare the exact member ID, and
 then use the successor to reach the third page. Repeat with a terminal second page and check current denial
-after source or Zone disclosure changes. A future retained replay may keep one previous transition's bounded
-locators inside the current preparation budget, but must recheck current authority and must not retain old
-response bodies or permission decisions. This is not independent pagination for sibling lists: the current
-configured page issues a single continuation for all unfinished slots.
+after source or Zone disclosure changes. The configured page issues one shared continuation for all unfinished
+slots.
 
 Current original AND terminal Access/eligibility, source consent, foreign targets and tuple fences remain required
 for everything disclosed, including exclusion/order/source metadata/cursors. Query-level privacy invalidation and

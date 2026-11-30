@@ -1,3 +1,4 @@
+import { cn, compactNumber, decimalNumber } from '../utils.ts';
 import {
   ArrowBigDownIcon,
   ArrowBigUpIcon,
@@ -12,12 +13,8 @@ import {
 import React from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Menu } from './menu.tsx';
-import { cn } from '../utils.ts';
-
-/** One reaction slot per person and target. Order is the display order. */
-export const reactionKinds = ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'] as const;
-
-export type ReactionKind = (typeof reactionKinds)[number];
+import { reactionKinds, type ReactionKind } from './reaction-kinds';
+export { reactionKinds, type ReactionKind } from './reaction-kinds';
 
 export interface ReactionLabels {
   upvote: string;
@@ -64,6 +61,10 @@ const reactionIcons: Record<ReactionKind, LucideIcon> = {
 export interface ReactionsProps {
   /** Counts for the target. A kind appears only when its count is above zero. */
   counts: Partial<Record<ReactionKind, number>>;
+  /** A writable personal slot can precede the first public aggregate. */
+  countsAvailable?: boolean;
+  /** Omit selection semantics when the current viewer slot is unknown. */
+  viewerAvailable?: boolean;
   /** The viewer's own reaction, or null when they have none. */
   value: ReactionKind | null;
   /**
@@ -95,7 +96,7 @@ export interface ReactionsProps {
   /** Render each admitted kind as an inline control, including known zero counts, without a picker. */
   inlineKinds?: boolean;
   /** The same one-slot queue, presented as up / score / down. Other admitted kinds keep their chips and picker. */
-  presentation?: 'chips' | 'vote' | 'vote-plain';
+  presentation?: 'chips' | 'vote' | 'vote-plain' | 'feed';
 }
 
 interface ReactionView {
@@ -122,7 +123,6 @@ interface CurrentReactionProps {
   counts: Partial<Record<ReactionKind, number>>;
   value: ReactionKind | null;
   disabled: boolean | undefined;
-  signInHref: string | undefined;
   kinds: readonly ReactionKind[] | undefined;
   allowedKinds: readonly ReactionKind[] | undefined;
   optimistic: boolean | undefined;
@@ -136,7 +136,6 @@ interface ReactionVisit {
 
 interface AdmissionSignal {
   disabled: boolean;
-  signInHref: string | undefined;
   kinds: string;
   allowedKinds: string;
   optimistic: boolean;
@@ -149,7 +148,6 @@ function admittedKinds(kinds?: readonly ReactionKind[]): ReactionKind[] {
 function admissionSignal(props: ReactionsProps): AdmissionSignal {
   return {
     disabled: props.disabled === true,
-    signInHref: props.signInHref,
     kinds: admittedKinds(props.kinds).join('\u001f'),
     allowedKinds: admittedKinds(props.allowedKinds).join('\u001f'),
     optimistic: props.optimistic !== false,
@@ -159,7 +157,6 @@ function admissionSignal(props: ReactionsProps): AdmissionSignal {
 function sameAdmission(left: AdmissionSignal, right: AdmissionSignal): boolean {
   return (
     left.disabled === right.disabled &&
-    left.signInHref === right.signInHref &&
     left.kinds === right.kinds &&
     left.allowedKinds === right.allowedKinds &&
     left.optimistic === right.optimistic
@@ -196,11 +193,11 @@ function resolveLabels(override?: Partial<ReactionLabels>): ReactionLabels {
 }
 
 function formatCount(locale: string, count: number): string {
-  return new Intl.NumberFormat(locale, { notation: 'compact' }).format(count);
+  return compactNumber(locale).format(count);
 }
 
 function formatExactCount(locale: string, count: number): string {
-  return new Intl.NumberFormat(locale).format(count);
+  return decimalNumber(locale).format(count);
 }
 
 function formatAccessibleCount(locale: string, count: number): string {
@@ -220,23 +217,23 @@ const touchTargetClass = 'max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-1
  * and choosing the current one clears it. Counts and the selection move at once, then roll
  * back if saving fails. Further choices wait until the one in flight settles.
  */
-export const Reactions = (props: ReactionsProps) => {
-  const labels = resolveLabels(props.labels);
-  const signInHref = props.signInHref;
-  const signedOut = signInHref !== undefined;
-  const kinds = admittedKinds(props.kinds);
-  const disabled = props.disabled === true;
+export function Reactions(props: ReactionsProps) {
+  if (props.signInHref !== undefined) return renderReactions(props, props, { href: props.signInHref });
+  return <EditableReactions {...props} />;
+}
+
+function EditableReactions(props: ReactionsProps) {
+  const failedLabel = props.labels?.failed ?? reactionLabels.failed;
   const currentPropsRef = React.useRef<CurrentReactionProps>({
     counts: props.counts,
     value: props.value,
     disabled: props.disabled,
-    signInHref: props.signInHref,
     kinds: props.kinds,
     allowedKinds: props.allowedKinds,
     optimistic: props.optimistic,
     queueChanges: props.queueChanges,
   });
-  const failedLabelRef = React.useRef(labels.failed);
+  const failedLabelRef = React.useRef(failedLabel);
 
   const queueRef = React.useRef<ReactionQueue | null>(null);
   const [view, setView] = React.useState<QueueView | null>(null);
@@ -257,34 +254,26 @@ export const Reactions = (props: ReactionsProps) => {
       counts: props.counts,
       value: props.value,
       disabled: props.disabled,
-      signInHref: props.signInHref,
       kinds: props.kinds,
       allowedKinds: props.allowedKinds,
       optimistic: props.optimistic,
       queueChanges: props.queueChanges,
     };
-    failedLabelRef.current = labels.failed;
+    failedLabelRef.current = failedLabel;
   }, [
     props.counts,
     props.value,
     props.disabled,
-    props.signInHref,
     props.kinds,
     props.allowedKinds,
     props.optimistic,
     props.queueChanges,
-    labels.failed,
+    failedLabel,
   ]);
 
   const isCurrent = (candidate: ReactionQueue, kind?: ReactionKind) => {
     const current = currentPropsRef.current;
-    if (
-      !candidate.active ||
-      queueRef.current !== candidate ||
-      current.disabled === true ||
-      current.signInHref !== undefined
-    )
-      return false;
+    if (!candidate.active || queueRef.current !== candidate || current.disabled === true) return false;
     return (
       kind === undefined ||
       (admittedKinds(current.kinds).includes(kind) && admittedKinds(current.allowedKinds).includes(kind))
@@ -319,7 +308,6 @@ export const Reactions = (props: ReactionsProps) => {
       ? view
       : { queue, overlay: queue.overlay, failure: queue.failure, busy: queue.pendingJobs > 0 };
   const { overlay, failure, busy } = currentView;
-  const selectionDisabled = disabled || (props.queueChanges === false && busy);
 
   // Drop the optimistic view once the controlled props echo it and nothing is queued.
   React.useEffect(() => {
@@ -332,19 +320,6 @@ export const Reactions = (props: ReactionsProps) => {
   }, [busy, overlay, props.value, props.counts, queue]);
 
   const shown = overlay ?? { counts: props.counts, value: props.value };
-  // The kinds that stay in the row on a phone: the most used (ties keep the display order) and the viewer's own.
-  const phoneRow =
-    props.collapse === undefined
-      ? null
-      : new Set<ReactionKind>([
-          ...kinds
-            .filter((kind) => (shown.counts[kind] ?? 0) > 0)
-            .toSorted((a, b) => (shown.counts[b] ?? 0) - (shown.counts[a] ?? 0))
-            .slice(0, props.collapse),
-          ...(shown.value ? [shown.value] : []),
-        ]);
-  const phoneHidden = (kind: ReactionKind) => phoneRow !== null && !phoneRow.has(kind);
-
   const select = (kind: ReactionKind) => {
     if (!isCurrent(queue, kind) || (currentPropsRef.current.queueChanges === false && queue.pendingJobs > 0)) return;
     const onChange = props.onChange;
@@ -386,48 +361,81 @@ export const Reactions = (props: ReactionsProps) => {
     );
   };
 
+  return renderReactions(props, shown, { select, busy, failure });
+}
+
+function renderReactions(
+  props: ReactionsProps,
+  shown: ReactionView,
+  controls: { href: string } | { select: (kind: ReactionKind) => void; busy: boolean; failure: string | null },
+) {
+  const signedOut = 'href' in controls;
+  const busy = !signedOut && controls.busy;
+  const failure = signedOut ? null : controls.failure;
+  const selectionDisabled = props.disabled === true || (props.queueChanges === false && busy);
+  const labels = resolveLabels(props.labels);
+  const kinds = admittedKinds(props.kinds);
+  // The kinds that stay in the row on a phone: the most used (ties keep the display order) and the viewer's own.
+  const phoneRow =
+    props.collapse === undefined
+      ? null
+      : new Set<ReactionKind>([
+          ...kinds
+            .filter((kind) => (shown.counts[kind] ?? 0) > 0)
+            .toSorted((a, b) => (shown.counts[b] ?? 0) - (shown.counts[a] ?? 0))
+            .slice(0, props.collapse),
+          ...(shown.value ? [shown.value] : []),
+        ]);
+  const phoneHidden = (kind: ReactionKind) => phoneRow !== null && !phoneRow.has(kind);
+
   const votes =
     props.presentation !== undefined &&
     props.presentation !== 'chips' &&
     kinds.includes('upvote') &&
     kinds.includes('downvote');
-  const pickerSize = votes ? 'icon-sm' : 'sm';
+  const feed = props.presentation === 'feed';
+  const countsKnown = props.countsAvailable !== false;
+  const countKnown = (kind: ReactionKind) => countsKnown || shown.counts[kind] !== undefined;
+  const pickerSize = feed ? 'icon-lg' : votes ? 'icon-sm' : 'sm';
+  const PickerIcon =
+    feed && shown.value && shown.value !== 'upvote' && shown.value !== 'downvote'
+      ? reactionIcons[shown.value]
+      : SmilePlusIcon;
   const pickerLabel = votes ? (
     <>
-      <SmilePlusIcon aria-hidden />
+      <PickerIcon aria-hidden />
       <span className="sr-only">{labels.react}</span>
     </>
   ) : (
     labels.react
   );
   // Native count maps omit zero kinds. An admitted map is a complete projection, not a generic click count.
+  const scoreKnown = countKnown('upvote') && countKnown('downvote');
   const score = (shown.counts.upvote ?? 0) - (shown.counts.downvote ?? 0);
   const voteArrow = (kind: 'upvote' | 'downvote') => {
     const Icon = reactionIcons[kind];
     const pressed = shown.value === kind;
     const count = shown.counts[kind] ?? 0;
-    const className = cn(
-      buttonVariants({ variant: pressed ? 'secondary' : 'ghost', size: 'icon-sm' }),
-      touchTargetClass,
-      pressed && pressedClass,
-    );
+    const size = feed ? 'icon-lg' : 'icon-sm';
+    const style = cn(touchTargetClass, feed && 'rounded-full', pressed && pressedClass);
+    const label = `${labels[kind]} ${countKnown(kind) ? formatExactCount(props.locale, count) : '—'}`;
     return signedOut ? (
       <a
-        href={signInHref}
-        aria-label={`${labels[kind]} ${formatExactCount(props.locale, count)}`}
-        className={className}
+        href={controls.href}
+        aria-label={label}
+        className={cn(buttonVariants({ variant: pressed ? 'secondary' : 'ghost', size }), style)}
       >
         <Icon aria-hidden className={cn(pressed && 'fill-current')} />
       </a>
     ) : (
       <Button
         type="button"
-        aria-label={`${labels[kind]} ${formatExactCount(props.locale, count)}`}
-        aria-pressed={pressed}
-        className={cn(touchTargetClass, pressed && pressedClass)}
-        disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}
-        onClick={() => select(kind)}
-        size="icon-sm"
+        aria-label={label}
+        aria-pressed={props.viewerAvailable === false ? undefined : pressed}
+        className={style}
+        disabled={selectionDisabled || props.allowedKinds?.includes(kind) === false}
+        onClick={() => controls.select(kind)}
+        size={size}
         variant={pressed ? 'secondary' : 'ghost'}
       >
         <Icon aria-hidden className={cn(pressed && 'fill-current')} />
@@ -439,103 +447,116 @@ export const Reactions = (props: ReactionsProps) => {
     <div
       aria-busy={busy}
       aria-label={labels.reactions}
-      className="flex min-w-0 flex-wrap items-center gap-2"
+      className={cn('flex min-w-0 flex-wrap items-center gap-2', feed && 'gap-1.5')}
       data-slot="reactions"
       role="group"
     >
       {votes ? (
         <div
           data-slot="vote-control"
-          className={cn('inline-flex items-center', props.presentation !== 'vote-plain' && 'rounded-md bg-muted')}
+          className={cn(
+            'inline-flex items-center',
+            props.presentation !== 'vote-plain' && 'rounded-md bg-muted',
+            feed && 'rounded-full',
+          )}
         >
           {voteArrow('upvote')}
           <output
-            aria-label={formatAccessibleCount(props.locale, score)}
+            aria-label={scoreKnown ? formatAccessibleCount(props.locale, score) : '—'}
             aria-live="polite"
-            className="min-w-8 px-1 text-center text-sm font-semibold tabular-nums"
+            className="min-w-5 px-1 text-center text-sm font-semibold tabular-nums"
           >
-            {formatCount(props.locale, score)}
+            {scoreKnown ? formatCount(props.locale, score) : '—'}
           </output>
           {voteArrow('downvote')}
         </div>
       ) : null}
-      {kinds.map((kind) => {
-        if (votes && (kind === 'upvote' || kind === 'downvote')) return null;
-        const count = shown.counts[kind] ?? 0;
-        if (count <= 0 && !props.inlineKinds && shown.value !== kind) return null;
-        const pressed = shown.value === kind;
-        const formatted = formatCount(props.locale, count);
-        const Icon = reactionIcons[kind];
-        const name = `${labels[kind]} ${formatAccessibleCount(props.locale, count)}`;
-        if (signedOut) {
-          if (props.inlineKinds) {
+      {!feed &&
+        kinds.map((kind) => {
+          if (votes && (kind === 'upvote' || kind === 'downvote')) return null;
+          const count = shown.counts[kind] ?? 0;
+          if (count <= 0 && !props.inlineKinds && shown.value !== kind) return null;
+          const pressed = shown.value === kind;
+          const formatted = formatCount(props.locale, count);
+          const Icon = reactionIcons[kind];
+          const name = `${labels[kind]} ${formatAccessibleCount(props.locale, count)}`;
+          if (signedOut) {
+            if (props.inlineKinds) {
+              return (
+                <a
+                  aria-label={name}
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    touchTargetClass,
+                    pressed && pressedClass,
+                    phoneHidden(kind) && 'max-sm:hidden',
+                  )}
+                  data-pressed={pressed ? 'true' : 'false'}
+                  data-slot="reaction-chip"
+                  href={controls.href}
+                  key={kind}
+                >
+                  <Icon aria-hidden className={cn(pressed && 'fill-current')} />
+                  <span className="tabular-nums">{formatted}</span>
+                </a>
+              );
+            }
             return (
-              <a
+              <span
                 aria-label={name}
                 className={cn(
                   buttonVariants({ variant: 'outline', size: 'sm' }),
-                  touchTargetClass,
                   pressed && pressedClass,
                   phoneHidden(kind) && 'max-sm:hidden',
                 )}
                 data-pressed={pressed ? 'true' : 'false'}
                 data-slot="reaction-chip"
-                href={signInHref}
                 key={kind}
+                role="img"
               >
                 <Icon aria-hidden className={cn(pressed && 'fill-current')} />
-                <span className="tabular-nums">{formatted}</span>
-              </a>
+                <span aria-hidden className="tabular-nums">
+                  {formatted}
+                </span>
+              </span>
             );
           }
           return (
-            <span
+            <Button
               aria-label={name}
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                pressed && pressedClass,
-                phoneHidden(kind) && 'max-sm:hidden',
-              )}
+              aria-pressed={pressed}
+              className={cn(touchTargetClass, pressed && pressedClass, phoneHidden(kind) && 'max-sm:hidden')}
               data-pressed={pressed ? 'true' : 'false'}
               data-slot="reaction-chip"
+              disabled={selectionDisabled || props.allowedKinds?.includes(kind) === false}
               key={kind}
-              role="img"
+              onClick={() => controls.select(kind)}
+              size="sm"
+              variant="outline"
             >
               <Icon aria-hidden className={cn(pressed && 'fill-current')} />
-              <span aria-hidden className="tabular-nums">
-                {formatted}
-              </span>
-            </span>
+              <span className="sr-only">{labels[kind]}</span>
+              <span className="tabular-nums">{formatted}</span>
+            </Button>
           );
-        }
-        return (
-          <Button
-            aria-label={name}
-            aria-pressed={pressed}
-            className={cn(touchTargetClass, pressed && pressedClass, phoneHidden(kind) && 'max-sm:hidden')}
-            data-pressed={pressed ? 'true' : 'false'}
-            data-slot="reaction-chip"
-            disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}
-            key={kind}
-            onClick={() => select(kind)}
-            size="sm"
-            variant="outline"
-          >
-            <Icon aria-hidden className={cn(pressed && 'fill-current')} />
-            <span className="sr-only">{labels[kind]}</span>
-            <span className="tabular-nums">{formatted}</span>
-          </Button>
-        );
-      })}
-      {props.inlineKinds ? null : signedOut ? (
-        <a className={cn(buttonVariants({ variant: 'outline', size: pickerSize }), touchTargetClass)} href={signInHref}>
+        })}
+      {props.inlineKinds ? null : signedOut && !feed ? (
+        <a
+          className={cn(buttonVariants({ variant: 'outline', size: pickerSize }), touchTargetClass)}
+          href={controls.href}
+        >
           {pickerLabel}
         </a>
       ) : (
         <Menu
           title={labels.choose}
           trigger={
-            <Button className={touchTargetClass} disabled={selectionDisabled} size={pickerSize} variant="outline">
+            <Button
+              className={cn(touchTargetClass, feed && 'rounded-full')}
+              disabled={!feed && selectionDisabled}
+              size={pickerSize}
+              variant={feed ? 'ghost' : 'outline'}
+            >
               {pickerLabel}
             </Button>
           }
@@ -545,28 +566,47 @@ export const Reactions = (props: ReactionsProps) => {
                 const Icon = reactionIcons[kind];
                 const pressed = shown.value === kind;
                 const count = shown.counts[kind] ?? 0;
+                if (feed && (kind === 'upvote' || kind === 'downvote')) return null;
+                const name = `${labels[kind]} ${countKnown(kind) ? formatAccessibleCount(props.locale, count) : '—'}`;
+                const content = (
+                  <>
+                    <Icon aria-hidden className={cn(pressed && 'fill-current')} />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{labels[kind]}</span>
+                    {(feed || (phoneRow !== null && count > 0)) && (
+                      <span className={cn('ms-auto shrink-0 whitespace-nowrap tabular-nums', !feed && 'sm:hidden')}>
+                        {countKnown(kind) ? formatCount(props.locale, count) : '—'}
+                      </span>
+                    )}
+                  </>
+                );
+                const itemClass = cn(
+                  'h-auto min-h-6 w-full justify-start py-1 text-start whitespace-normal',
+                  touchTargetClass,
+                  pressed && pressedClass,
+                );
+                if (signedOut)
+                  return (
+                    <a
+                      key={kind}
+                      href={controls.href}
+                      aria-label={name}
+                      className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), itemClass)}
+                    >
+                      {content}
+                    </a>
+                  );
                 return (
                   <Button
-                    aria-label={`${labels[kind]} ${formatAccessibleCount(props.locale, count)}`}
-                    aria-pressed={pressed}
-                    className={cn(
-                      'h-auto min-h-6 w-full justify-start py-1 text-start whitespace-normal',
-                      touchTargetClass,
-                      pressed && pressedClass,
-                    )}
-                    disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}
+                    aria-label={name}
+                    aria-pressed={props.viewerAvailable === false ? undefined : pressed}
+                    className={itemClass}
+                    disabled={selectionDisabled || props.allowedKinds?.includes(kind) === false}
                     key={kind}
-                    onClick={() => select(kind)}
+                    onClick={() => controls.select(kind)}
                     size="sm"
                     variant="ghost"
                   >
-                    <Icon aria-hidden className={cn(pressed && 'fill-current')} />
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{labels[kind]}</span>
-                    {phoneRow !== null && count > 0 && (
-                      <span className="ms-auto shrink-0 whitespace-nowrap tabular-nums sm:hidden">
-                        {formatCount(props.locale, count)}
-                      </span>
-                    )}
+                    {content}
                   </Button>
                 );
               })}
@@ -581,4 +621,4 @@ export const Reactions = (props: ReactionsProps) => {
       )}
     </div>
   );
-};
+}

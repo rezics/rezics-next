@@ -1,7 +1,8 @@
+import { retainPublicClose, resolveMixedRepairWork } from './public-preparation-store.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
+import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
 import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
-import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
-import { retainPublicClose } from './public-preparation-store.ts';
 import { bookRelevanceBound } from './book-relevance-bound.ts';
 import { bookPageRelease } from './book-page-publication.ts';
 import { isDeepStrictEqual } from 'node:util';
@@ -11,7 +12,7 @@ import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
 import { collectRetainedUsefulPage, type RetainedUsefulPage } from './useful-page.ts';
 import type { Pool } from 'pg';
-import type { DiscoveryRegistry, DiscoveryConsumerCaptureInput, DiscoveryEngineHit } from './discovery.ts';
+import type { DiscoveryConsumerCaptureInput, DiscoveryEngineHit, DiscoveryRegistry } from './discovery.ts';
 import type { DiscoveryProducerEntry } from './discovery-api.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
 import { readDiscoveryScope, resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
@@ -42,7 +43,7 @@ import type {
   PublicFilterQueriedObservation,
   PublicSuggestionCaptureInput,
 } from './public-filter-consumer-contract.ts';
-import { subjectGenerations, subjectIndexName, readSubjectIndexUuid } from './indices.ts';
+import { subjectAlias, subjectGenerations, subjectIndexName, readSubjectIndexUuid } from './indices.ts';
 import { OpenSearchError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 import type { CreditSearchSource } from './credit-search.ts';
 import type { FacetDiscoveryProvider } from './facet-discovery-native.ts';
@@ -51,8 +52,7 @@ import type { FacetAccessObservationPort } from './facet-access-port.ts';
 import { createScopedFacetApplication } from './scoped-facet-application.ts';
 import { createQueryPrivacyConsumer, type QueryPrivacyConsumer } from './query-privacy-consumer.ts';
 import { searchSourcePublicationApplication } from './source-publication-application.ts';
-import { FEED_PAGE_LIMIT } from '../content/contract/index.ts';
-import { homeDiscoverySelection } from '../content/feed-discovery.ts';
+import { intrinsicDiscoveryPopulation } from './discovery-population-capture.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -92,13 +92,31 @@ export type DefaultPublicFilterRuntime = Readonly<{
     context: PublicFilterConsumerContext,
     active: () => boolean,
   ): Promise<
-    | { status: 'progress' | 'reconciled'; sourceAdvanced?: boolean }
+    | { status: 'progress' | 'reconciled'; sourceAdvanced?: boolean; publicationFrontierAdvanced?: boolean }
     | Pick<PublicFilterConsumerUnavailable, 'status' | 'reason'>
   >;
   preparePublication(
     generation: number,
     context: PublicFilterConsumerContext,
   ): ReturnType<SearchGenerationPublication['prepare']>;
+  readTerminalDiscovery?(
+    plan: DiscoveryConsumerCaptureInput,
+    registry: DiscoveryRegistry,
+    scope: DiscoveryTarget,
+    meaning: import('../semantic/public-filter-source-contract.ts').PublicFilterProjectionMeaning,
+    context: PublicFilterConsumerContext,
+    pinnedBootstrap?: string,
+  ): Promise<
+    | {
+        hits: readonly DiscoveryEngineHit[];
+        directory: string;
+        physicalTarget: string;
+        incarnation: string;
+        generation: number;
+        finish(): Promise<boolean>;
+      }
+    | undefined
+  >;
   readScopedSuggestion?(
     plan: PublicSuggestionCaptureInput,
     context: PublicFilterConsumerContext,
@@ -133,24 +151,6 @@ export type DefaultPublicFilterRuntime = Readonly<{
     job: PublicFilterConsumerJob,
     context: PublicFilterConsumerContext,
   ): Promise<Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>> | { status: 'retired' }>;
-  readTerminalDiscovery?(
-    plan: DiscoveryConsumerCaptureInput,
-    registry: DiscoveryRegistry,
-    scope: DiscoveryTarget,
-    meaning: import('../semantic/public-filter-source-contract.ts').PublicFilterProjectionMeaning,
-    context: PublicFilterConsumerContext,
-    pinnedBootstrap?: string,
-  ): Promise<
-    | {
-        hits: readonly DiscoveryEngineHit[];
-        directory: string;
-        physicalTarget: string;
-        incarnation: string;
-        generation: number;
-        finish(): Promise<boolean>;
-      }
-    | undefined
-  >;
   releaseExhausted(
     operations: PublicFilterConsumerOperations,
     queried: PublicFilterQueriedObservation,
@@ -164,12 +164,21 @@ export type DefaultPublicFilterRuntime = Readonly<{
   /** Typed currentness and aggregate proofs over retained capture/query/repair. */
   privacy(operations: PublicFilterConsumerOperations): QueryPrivacyConsumer;
   /** Trusted native facet composition; omitted generation or meaning stays closed. */
-  facetProvider(context?: PublicFilterConsumerContext): Promise<FacetDiscoveryProvider | undefined>;
+  facetProvider(
+    context?: PublicFilterConsumerContext,
+    prepare?: (job: PublicFilterConsumerJob) => Promise<void>,
+  ): Promise<FacetDiscoveryProvider | undefined>;
   close(context?: PublicFilterConsumerContext): Promise<void>;
 }>;
 
 function notReady(): never {
   throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+}
+/** The caller pinned one real Subject generation and a later read observed a different current alias. */
+export class SubjectAliasChanged extends ProblemError {
+  constructor() {
+    super('search_restart_required');
+  }
 }
 function checkDeadline(context: PublicFilterConsumerContext): number {
   const remaining = context.deadline - Date.now();
@@ -182,6 +191,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   const scopedFacets = createScopedFacetApplication({
     ...(config.facetAccess === undefined ? {} : { access: config.facetAccess }),
   }).source;
+  // A negative scheduling probe grants no authority. Limit its frequency while a donor is still processing homes.
+  const mixedRepairChecks = new Map<string, { after: number; donor?: PublicFilterConsumerJob }>();
   const sourcePublication = searchSourcePublicationApplication();
   type ActiveRelease = NonNullable<Awaited<ReturnType<typeof sourcePublication.activeRelease>>>;
   async function requestMeaning(context: PublicFilterConsumerContext, acceptedRelease?: string) {
@@ -189,7 +200,10 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     // Native release reads own their short snapshot on the original pool and inherit
     // this absolute deadline, including physical checkout and transaction settlement.
     const meaning = await withRequestDeadline(context.deadline, async () => {
-      if (acceptedRelease === undefined) return sourcePublication.activeRelease(config.pool);
+      if (acceptedRelease === undefined)
+        return sourcePublication.boundedActiveRelease(config.pool, context.deadline, () =>
+          new ProblemError('deadline_exceeded'),
+        );
       const release = await sourcePublication.readRelease(config.pool, acceptedRelease);
       return release ? { digest: acceptedRelease, release } : null;
     });
@@ -243,6 +257,97 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     }
     return opening;
   }
+  async function readTerminalWindow<
+    Input extends PublicFilterConsumerCaptureInput | PublicSuggestionCaptureInput,
+    Hit extends SubjectHit,
+  >(
+    input: Input,
+    context: PublicFilterConsumerContext,
+    prepare: (
+      search: OpenSearch,
+      prefix: string,
+      target: string,
+      plan: Input,
+      deadline: number,
+    ) => Promise<
+      | { incarnation: string; execute(start: object): Promise<{ hits: readonly Hit[]; receipt: object } | undefined> }
+      | undefined
+    >,
+    scopedSuggestion?: true,
+  ) {
+    if (!binding.beginTerminalSubject) return;
+    const plan = structuredClone(input);
+    const { release, active, target } = await freshSubjectPublication(context);
+        if (plan.generation !== active) throw new SubjectAliasChanged();
+    const search = requestSearch(context);
+    const window = await prepare(search, config.prefix, target, plan, context.deadline).catch((error: unknown) => {
+      if (error instanceof OpenSearchError && [400, 403, 404].includes(error.status)) return undefined;
+      throw error;
+    });
+    if (!window) return;
+    const start = await binding.beginTerminalSubject(
+      {
+        source,
+        meaning: { digest: release.digest, release: release.release },
+        target,
+        incarnation: window.incarnation,
+        capture: plan,
+        ...(scopedSuggestion ? { scopedSuggestion } : {}),
+      },
+      context,
+    );
+    if (!start) return;
+    const measured = await window.execute(start.start);
+    if (!measured) return;
+    const { hits, receipt } = measured;
+    const finish = await start.observe(receipt);
+    if (!finish) notReady();
+    return {
+      hits,
+      async finish() {
+        return (await readSubjectIndexUuid(search, config.prefix, active)) === window.incarnation && finish();
+      },
+    };
+  }
+  let lastSettledSubjectTarget: string | undefined;
+  async function freshSubjectPublication(
+    context: PublicFilterConsumerContext,
+    acceptedRelease?: string,
+    bookPage?: object,
+  ) {
+    const opening = await subjectPublication(context, acceptedRelease, bookPage);
+    if (opening.target === lastSettledSubjectTarget) return opening;
+    const uuid = await readSubjectIndexUuid(requestSearch(context), config.prefix, opening.active);
+    // A real alias read can cross the external switch before the writer's terminal commit.
+    // Wait on that publisher only after observing its exact drained fence and physical UUID.
+    const status = await withBoundedReadConnection(
+      config.pool,
+      context.deadline,
+      async (client) => {
+        const { rows } = await client.query<{ settled: boolean; waiting: boolean }>(
+          `WITH publication AS MATERIALIZED (
+           SELECT j.phase='active' AND j.fence IS NULL AS settled,
+             j.phase IN ('intent','active') AND j.fenced_pass AND j.fence IS NOT NULL
+               AND EXISTS (SELECT FROM search.identity_writer_gate g JOIN core.partition p
+                 ON p.partition_no=0 AND p.write_state='active' AND p.epoch=g.owner_epoch
+                 WHERE (g.partition_no,g.physical_target,g.incarnation,g.publication_job,g.publication_fence,
+                          g.publication_consumer,g.publication_home) =
+                       (0,j.physical_target,j.native_incarnation,j.job,j.fence::uuid,j.consumer,4096)
+                   AND g.publication_after IS NULL) AS waiting
+           FROM search.generation_publication j WHERE j.partition_no=0 AND j.family='subjects'
+             AND j.physical_target=$1 AND j.consumer->>'incarnation'=$2
+         ) SELECT settled,waiting,CASE WHEN waiting THEN pg_advisory_xact_lock_shared(hashtextextended($3,2)) END
+           FROM publication`,
+          [opening.target, uuid, subjectAlias(config.prefix)],
+        );
+        return rows.length === 1 ? rows[0] : undefined;
+      },
+      { deadlineError: () => new ProblemError('deadline_exceeded'), isUncertainSettledQueryError: () => true },
+    );
+    if (status?.settled) lastSettledSubjectTarget = opening.target;
+    // The lock grants no serving authority. Read the alias and meaning again before native admission.
+    return status?.waiting ? openSubjectPublication(context, acceptedRelease) : opening;
+  }
   if (!(config.routeKey instanceof Uint8Array) || config.routeKey.byteLength !== 32)
     throw new TypeError('Public Search requires the canonical route key');
   const source = sourcePublication.publicFilterSource(config);
@@ -276,7 +381,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     // Factory cleanup can drain other requests. Keep it runtime-owned without
     // extending the request that observed a replacement or a failed capture.
     const drain = factory.then(
-      (operations) => operations.close(context),
+      (operations) => withRequestDeadline(context.deadline, () => operations.close(context)),
       () => {},
     );
     pending.add(drain);
@@ -374,6 +479,49 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       await custody.close();
     },
   };
+  // Reserve the slot before the first await so concurrent arrivals cannot exceed the cleanup pool.
+  let closingReservations = 0;
+  async function prepareClose(
+    queried: PublicFilterQueriedObservation,
+    context: PublicFilterConsumerContext,
+    use: import('./public-filter-custody-contract.ts').CustodyUse | undefined,
+    close: (context: PublicFilterConsumerContext) => Promise<void>,
+    submit?: import('./public-filter-consumer-contract.ts').PublicCloseSubmit,
+  ) {
+    if (closingReservations >= (config.pool.options.max ?? 10)) return;
+    closingReservations++;
+    let held = false;
+    try {
+      const receipt = await retainPublicClose(config.pool, config.prefix, queried, context.deadline, use, true, submit);
+      if (receipt.status === 'changed') return;
+      held = true;
+      return (committed: boolean) => {
+        if (!committed || receipt.status === 'retained') {
+          closingReservations--;
+          return;
+        }
+        // A failed deletion or process loss leaves the committed close job for recovery.
+        const cleanup = withRequestDeadline(receipt.deadline, async () => {
+          await receipt.complete(close);
+        }).catch(() => {});
+        closingObservations.add(cleanup);
+        void cleanup.finally(() => {
+          closingReservations--;
+          closingObservations.delete(cleanup);
+        });
+      };
+    } finally {
+      if (!held) closingReservations--;
+    }
+  }
+  const handoffExhausted: NonNullable<
+    Parameters<typeof createPublicFilterConsumerOperations>[0]['handoffExhausted']
+  > = async (queried, context, use, close) => {
+    const settled = await prepareClose(queried, context, use, close);
+    if (!settled) return false;
+    settled(true);
+    return true;
+  };
   async function create(
     physicalTarget: string,
     meaning: Pick<ActiveRelease, 'digest' | 'release'>,
@@ -392,6 +540,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       clock: config.clock,
       context,
       physicalTarget,
+      ...(!preparation && { handoffExhausted, prepareExhausted: prepareClose }),
       meaning: retainNativePublicFilterMeaning(
         { digest: meaning.digest, release: meaning.release },
         sourcePublication.hasVerifiedReleaseDigest,
@@ -409,6 +558,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       query: operations.query.bind(operations),
       repairStep: operations.repairStep.bind(operations),
       readStatus: operations.readStatus.bind(operations),
+      ...(operations.retireObservation && { retireObservation: operations.retireObservation.bind(operations) }),
       closeObservation: operations.closeObservation.bind(operations),
       close: (context) => (draining ??= operations.close(context).finally(() => owned.delete(wrapper))),
     };
@@ -424,6 +574,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       query: operations.query.bind(operations),
       repairStep: operations.repairStep.bind(operations),
       readStatus: operations.readStatus.bind(operations),
+      ...(operations.retireObservation && { retireObservation: operations.retireObservation.bind(operations) }),
       closeObservation: operations.closeObservation.bind(operations),
       close: async () => {},
     };
@@ -461,58 +612,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     const current = await operations;
     checkDeadline(context);
     return current;
-  }
-  async function readTerminalWindow<
-    Input extends PublicFilterConsumerCaptureInput | PublicSuggestionCaptureInput,
-    Hit extends SubjectHit,
-  >(
-    input: Input,
-    context: PublicFilterConsumerContext,
-    prepare: (
-      search: OpenSearch,
-      prefix: string,
-      target: string,
-      plan: Input,
-      deadline: number,
-    ) => Promise<
-      | { incarnation: string; execute(start: object): Promise<{ hits: readonly Hit[]; receipt: object } | undefined> }
-      | undefined
-    >,
-    scopedSuggestion?: true,
-  ) {
-    if (!binding.beginTerminalSubject) return;
-    const plan = structuredClone(input);
-    const { release, active, target } = await subjectPublication(context);
-    if (plan.generation !== active) throw new ProblemError('search_restart_required');
-    const search = requestSearch(context);
-    const window = await prepare(search, config.prefix, target, plan, context.deadline).catch((error: unknown) => {
-      if (error instanceof OpenSearchError && [400, 403, 404].includes(error.status)) return undefined;
-      throw error;
-    });
-    if (!window) return;
-    const start = await binding.beginTerminalSubject(
-      {
-        source,
-        meaning: { digest: release.digest, release: release.release },
-        target,
-        incarnation: window.incarnation,
-        capture: plan,
-        ...(scopedSuggestion ? { scopedSuggestion } : {}),
-      },
-      context,
-    );
-    if (!start) return;
-    const measured = await window.execute(start.start);
-    if (!measured) return;
-    const { hits, receipt } = measured;
-    const finish = await start.observe(receipt);
-    if (!finish) notReady();
-    return {
-      hits,
-      async finish() {
-        return (await readSubjectIndexUuid(search, config.prefix, active)) === window.incarnation && finish();
-      },
-    };
   }
   return {
     openDiscovery(registry, scope, digest, context, queried, enrollmentOnly = false) {
@@ -560,9 +659,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return track(async () => {
         const producers = config.discoveryProducers;
         if (!producers || target.prefix !== config.prefix) return;
-        const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, 'preparation');
+        const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, target.generation);
         if (
           !scope ||
+          scope.state === 'retired' ||
+          scope.state === 'retiring' ||
           scope.generation !== target.generation ||
           scope.uuid !== target.uuid ||
           scope.incarnation !== target.incarnation
@@ -590,8 +691,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           accounts: producers.accounts,
           omittedKinds: owners.omittedKinds,
         });
-        const { kinds, filter } = homeDiscoverySelection(undefined);
-        if (!kinds.every((kind) => registry.entries.some((entry) => entry.kind === kind))) return;
         const operations = await create(
           discoveryIndexName(config.prefix, scope.generation),
           release,
@@ -601,19 +700,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           'enrollment',
         );
         try {
-          // Admit the native root for the default catalogue Home page. Only its
-          // durable repair locator leaves this enrollment attempt.
+          // Enroll the physical generation's common writer dependencies while retaining
+          // the ordinary Home predicate and order. Only the repair locator leaves this attempt.
           const capture = await operations.captureDiscovery(
             {
-              plan: {
-                representation: 'discovery-v1',
-                comparator: 'mixed-public-v1',
-                filterDocument: filter,
-                text: undefined,
-                sort: 'name',
-                size: Math.min(200, 2 * FEED_PAGE_LIMIT + 1),
-                pageSize: FEED_PAGE_LIMIT,
-              },
+              plan: intrinsicDiscoveryPopulation(registry),
               snapshot: 'pit',
             },
             context,
@@ -633,7 +724,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         const progress = (result: Awaited<ReturnType<typeof native.step>>) =>
           'reason' in result
             ? { status: result.status, reason: result.reason }
-            : { status: result.status, sourceAdvanced: result.sourceAdvanced === true };
+            : {
+                status: result.status,
+                sourceAdvanced: result.sourceAdvanced === true,
+                publicationFrontierAdvanced: result.publicationFrontierAdvanced === true,
+              };
         try {
           const options = { enrollSource: true, batchSource: true };
           const started = Date.now();
@@ -741,63 +836,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         }
       });
     },
-    readTerminalSubject(input, context) {
-      return track(() => readTerminalWindow(input, context, prepareTerminalSubjectWindow));
-    },
-    readScopedSuggestion(input, context, receive) {
-      return track(() =>
-        readTerminalWindow(
-          input,
-          context,
-          (search, prefix, target, plan, deadline) =>
-            prepareScopedSuggestionWindow(search, prefix, target, plan, deadline, receive),
-          true,
-        ),
-      );
-    },
-    readTerminalSuggestion(input, context) {
-      return track(() => readTerminalWindow(input, context, prepareTerminalSuggestionWindow));
-    },
-    bindRequest(request, context, acceptedRelease, bookPage) {
-      return track(async () => {
-        checkDeadline(context);
-        const { release, active, target } = await subjectPublication(context, acceptedRelease, bookPage);
-        if (request.plan.generation !== undefined && request.plan.generation !== active)
-          throw new ProblemError('search_restart_required');
-        const operations = requestHandle(await subjectOperations(target, release, context));
-        const bounded = request.snapshot === 'bounded-relevance';
-        const readBound = () => bookRelevanceBound(requestSearch(context), target, request.plan.pageSize);
-        const opening = bounded ? await readBound() : null;
-        const snapshot = request.snapshot === 'bounded-relevance' ? (opening ? 'pit' : 'prepared') : request.snapshot;
-        const capture = await operations.capture({ plan: structuredClone(request.plan), snapshot }, context);
-        if (bounded && capture.status === 'captured' && capture.queried.snapshot.kind === 'pit') {
-          let verified = false;
-          try {
-            verified =
-              opening !== null &&
-              capture.queried.consumer.incarnation === opening.uuid &&
-              isDeepStrictEqual(opening, await readBound());
-          } finally {
-            if (!verified) await operations.closeObservation(capture.queried, context);
-          }
-          if (!verified) notReady();
-        }
-        if (capture.status === 'captured' && Date.now() >= context.deadline)
-          finishPublicFilterPit(capture.queried, false);
-        checkDeadline(context);
-        return { operations, capture };
-      });
-    },
-    resumeRequest(queried, context, acceptedRelease, bookPage) {
-      return track(async () => {
-        checkDeadline(context);
-        const { release, target } = await subjectPublication(context, acceptedRelease, bookPage);
-        if (queried.consumer.physicalTarget !== target || queried.consumer.meaningDigest !== release.digest)
-          throw new ProblemError('search_restart_required');
-        // Native query resolves incarnation, Source registration and the exact retained execution.
-        return requestHandle(await subjectOperations(queried.consumer.physicalTarget, release, context));
-      });
-    },
     readTerminalDiscovery(input, registry, scope, meaning, context, pinnedBootstrap) {
       return track(async () => {
         if (!binding.beginTerminalDiscovery || scope.prefix !== config.prefix || !input.text) return;
@@ -841,9 +879,65 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         };
       });
     },
+    readTerminalSubject(input, context) {
+      return track(() => readTerminalWindow(input, context, prepareTerminalSubjectWindow));
+    },
+    readScopedSuggestion(input, context, receive) {
+      return track(() =>
+        readTerminalWindow(
+          input,
+          context,
+          (search, prefix, target, plan, deadline) =>
+            prepareScopedSuggestionWindow(search, prefix, target, plan, deadline, receive),
+          true,
+        ),
+      );
+    },
+    readTerminalSuggestion(input, context) {
+      return track(() => readTerminalWindow(input, context, prepareTerminalSuggestionWindow));
+    },
+    bindRequest(request, context, acceptedRelease, bookPage) {
+      return track(async () => {
+        checkDeadline(context);
+        const { release, active, target } = await freshSubjectPublication(context, acceptedRelease, bookPage);
+        if (request.plan.generation !== undefined && request.plan.generation !== active) throw new SubjectAliasChanged();
+        const operations = requestHandle(await subjectOperations(target, release, context));
+        const bounded = request.snapshot === 'bounded-relevance';
+        const readBound = () => bookRelevanceBound(requestSearch(context), target, request.plan.pageSize);
+        const opening = bounded ? await readBound() : null;
+        const snapshot = request.snapshot === 'bounded-relevance' ? (opening ? 'pit' : 'prepared') : request.snapshot;
+        const capture = await operations.capture({ plan: structuredClone(request.plan), snapshot }, context);
+        if (bounded && capture.status === 'captured' && capture.queried.snapshot.kind === 'pit') {
+          let verified = false;
+          try {
+            verified =
+              opening !== null &&
+              capture.queried.consumer.incarnation === opening.uuid &&
+              isDeepStrictEqual(opening, await readBound());
+          } finally {
+            if (!verified) await operations.closeObservation(capture.queried, context);
+          }
+          if (!verified) notReady();
+        }
+        if (capture.status === 'captured' && Date.now() >= context.deadline)
+          finishPublicFilterPit(capture.queried, false);
+        checkDeadline(context);
+        return { operations, capture };
+      });
+    },
+    resumeRequest(queried, context, acceptedRelease, bookPage) {
+      return track(async () => {
+        checkDeadline(context);
+        const { release, target } = await subjectPublication(context, acceptedRelease, bookPage);
+        if (queried.consumer.physicalTarget !== target || queried.consumer.meaningDigest !== release.digest)
+          throw new ProblemError('search_restart_required');
+        // Native query resolves incarnation, Source registration and the exact retained execution.
+        return requestHandle(await subjectOperations(queried.consumer.physicalTarget, release, context));
+      });
+    },
     releaseExhausted(operations, queried, context, dispose) {
       return track(async () => {
-        const receipt = await retainPublicClose(config.pool, config.prefix, queried, context.deadline);
+        const receipt = await retainPublicClose(config.pool, config.prefix, queried, context.deadline, undefined, true);
         await dispose();
         // A changed tuple gets the native stale-observation result with its original deadline.
         if (receipt.status === 'changed') return operations.closeObservation(queried, context);
@@ -852,12 +946,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         // funds cleanup only. Final disclosure and lease disposal retain the request deadline.
         const backpressure = closingObservations.size >= (config.pool.options.max ?? 10);
         const deadline = backpressure ? Math.min(receipt.deadline, context.deadline) : receipt.deadline;
-        const close = operations
-          .closeObservation(queried, { deadline })
-          .then(() => receipt.complete())
-          .catch(() => {
-            /* The preparation worker reclaims this exact observation after lease expiry. */
-          });
+        const close = withRequestDeadline(deadline, async () => {
+          await receipt.complete((cleanup) => operations.closeObservation(queried, cleanup), deadline);
+        }).catch(() => {
+          /* The preparation worker reclaims this exact observation after lease expiry. */
+        });
         closingObservations.add(close);
         void close.finally(() => closingObservations.delete(close));
         if (backpressure) await close;
@@ -866,9 +959,14 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     closeRetainedObservation(queried, context) {
       return track(async () => {
         const target = queried.consumer.physicalTarget;
-        const generation = Number(/subjects-g([1-9][0-9]*)$/.exec(target)?.[1]);
+        const generation = Number(/(?:subjects|discovery)-g([1-9][0-9]*)$/.exec(target)?.[1]);
         const digest = queried.consumer.meaningDigest;
-        if (!digest || !Number.isSafeInteger(generation) || target !== subjectIndexName(config.prefix, generation))
+        if (
+          !digest ||
+          !Number.isSafeInteger(generation) ||
+          (target !== subjectIndexName(config.prefix, generation) &&
+            target !== discoveryIndexName(config.prefix, generation))
+        )
           notReady();
         const meaning = await requestMeaning(context, digest);
         if (!meaning) notReady();
@@ -890,16 +988,20 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         if (state.active === null) notReady();
         if (request.generation !== undefined && request.generation !== state.active)
           throw new ProblemError('search_restart_required');
-        const native = await createPublicSuggestionOperations({
-          pool: config.pool,
-          source,
-          binding,
-          search: config.search,
-          clock: config.clock,
-          context,
-          physicalTarget: subjectIndexName(config.prefix, state.active),
-          meaning: { digest: release.digest, release: release.release },
-        });
+        const target = subjectIndexName(config.prefix, state.active);
+        const native = await createPublicSuggestionOperations(
+          {
+            pool: config.pool,
+            source,
+            binding,
+            search: config.search,
+            clock: config.clock,
+            context,
+            physicalTarget: target,
+            meaning: { digest: release.digest, release: release.release },
+          },
+          requestHandle(await subjectOperations(target, release, context)),
+        );
         let draining: Promise<void> | undefined;
         const operations: PublicSuggestionOperations = {
           ...native,
@@ -912,7 +1014,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           checkDeadline(context);
           return { operations, capture };
         } catch (error) {
-          retire(Promise.resolve(operations), context);
+          const cleanup = { deadline: Date.now() + 2_000 };
+          retire(Promise.resolve(operations), cleanup);
           throw error;
         }
       });
@@ -937,6 +1040,15 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, generation);
           if (!scope || job.consumer.incarnation !== scope.uuid) notReady();
           if (scope.state === 'retired') return { status: 'retired' as const };
+          let donor = mixedRepairChecks.get(job.job)?.donor;
+          if (scope.state === 'active' && (mixedRepairChecks.get(job.job)?.after ?? 0) <= Date.now()) {
+            mixedRepairChecks.delete(job.job);
+            if (mixedRepairChecks.size >= 256) mixedRepairChecks.delete(mixedRepairChecks.keys().next().value!);
+            const choice = await resolveMixedRepairWork(config.pool, job, context.deadline);
+            if (choice === 'retired') return { status: 'retired' as const };
+            donor = choice === 'original' ? undefined : choice;
+            mixedRepairChecks.set(job.job, { after: Date.now() + 10_000, ...(donor && { donor }) });
+          }
           const release = (await requestMeaning(context, digest))?.release;
           if (!release) notReady();
           const producers = config.discoveryProducers;
@@ -960,6 +1072,14 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             'repair',
           );
           try {
+            if (donor) {
+              const result = await operations.repairStep(donor, context);
+              if (!('reason' in result))
+                return { status: 'unavailable' as const, reason: 'source_pending' as const, cost: result.cost };
+              // Give the original its own funded turn if the donor lost custody.
+              mixedRepairChecks.set(job.job, { after: Date.now() + 10_000 });
+              return result;
+            }
             return await operations.repairStep(job, context);
           } finally {
             await operations.close();
@@ -973,7 +1093,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         );
       });
     },
-    facetProvider(context = { deadline: deadlineFor(30_000) }) {
+    facetProvider(context = { deadline: deadlineFor(30_000) }, prepare) {
       return track(async () => {
         // Bound acquisition only; retained operations below receive each later caller's context.
         const acquisition = {
@@ -992,6 +1112,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           meaning,
           generation,
           operations: createFacetNativeOperations({
+            prepare,
             pool: config.pool,
             routeKey: config.routeKey,
             access: config.access,
@@ -1135,13 +1256,22 @@ export async function readPublicSearchPage<T>(options: {
       // No current root or dispatch exists yet. A spent prior continuation can
       // select only an actual prepared replacement, with its own native enrollment;
       // it cannot reset a live root or rewrite the previous observation's cut.
-      const replacement = await operations.capture({ plan, snapshot: 'prepared' }, context);
+      if (!isDeepStrictEqual(plan.after, previous.frontier.after) || plan.ratingPhase !== previous.frontier.ratingPhase)
+        throw new ProblemError('search_restart_required');
+      const replacement = await operations.capture(
+        { plan, snapshot: 'prepared', predecessor: queried.consumer },
+        context,
+      );
       if (replacement.status !== 'captured') {
         if (replacement.status === 'preparing') await recover(replacement.repair);
         else return unavailable(replacement, true);
         throw readiness();
       }
-      if (!isDeepStrictEqual(queried.consumer, replacement.queried.consumer))
+      if (
+        replacement.queried.snapshot.kind !== 'prepared' ||
+        (!isDeepStrictEqual(queried.consumer, replacement.queried.consumer) &&
+          !isDeepStrictEqual(queried.consumer, replacement.predecessor))
+      )
         throw new ProblemError('search_restart_required');
       if (queried.snapshot.observation === replacement.queried.snapshot.observation) {
         await recover(replacement.repair);
@@ -1192,7 +1322,7 @@ export async function readPublicSearchPage<T>(options: {
           }
         : {}),
       read: async (_size, refill) => {
-        const result = await coverage.query(queried, refill);
+        const result = await coverage.query(queried, refill, 'before-disclosure');
         if (result.status === 'queried') {
           if (!sameObservation(queried, result.queried)) throw readiness();
           queried = result.queried;
@@ -1206,7 +1336,7 @@ export async function readPublicSearchPage<T>(options: {
       },
       check: options.check,
       canonicalId: options.canonicalId,
-      consume: ({ execution, consumed }) => coverage.consume(execution, consumed),
+      consume: ({ execution, consumed }, finalWindow) => coverage.consume(execution, consumed, finalWindow),
     });
     if (page.status === 'preparing') {
       // This unserved root owns every attempted child. Preparation cannot replace
@@ -1238,7 +1368,7 @@ export async function readPublicSearchPage<T>(options: {
         // One current role verifies the entire native child/own-row chain after
         // owner hydration, metadata, response/cursor and as_of construction.
         try {
-          await coverage.finish();
+          await coverage.finish(page.status === 'filled', page.status === 'exhausted');
         } catch (error) {
           return unavailable(coverage.failure(error), options.continuation !== undefined);
         }

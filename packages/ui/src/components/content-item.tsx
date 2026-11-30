@@ -80,12 +80,14 @@ export interface ContentItemProps extends Omit<HTMLAttributes<HTMLLIElement>, 't
   headingLevel?: ContentItemHeadingLevel;
   visual?: ReactNode;
   context?: ReactNode;
+  /** Independent menu aligned with the top-right edge of the card. */
+  menu?: ReactNode;
   metadata?: ReactNode;
   preview?: ReactNode;
   state?: ReactNode;
   actions?: ReactNode;
-  /** Keep expansive controls below the reading column at every container width. */
-  railPlacement?: 'responsive' | 'below';
+  /** Both footer and its earlier spelling below place controls across the full row beneath all content. */
+  railPlacement?: 'responsive' | 'below' | 'footer';
   trailing?: ReactNode;
   forceOverlay?: boolean;
 }
@@ -104,6 +106,7 @@ export function ContentItem({
   headingLevel = 2,
   visual,
   context,
+  menu,
   metadata,
   preview,
   state,
@@ -115,6 +118,7 @@ export function ContentItem({
   ...liProps
 }: ContentItemProps) {
   const titleId = useId();
+  const footer = railPlacement !== 'responsive';
   const hasRail = hasSlot(state) || hasSlot(actions) || hasSlot(trailing);
   const hasPrimaryLinkLabel = primaryLinkLabel !== undefined && primaryLinkLabel.trim() !== '';
 
@@ -122,7 +126,12 @@ export function ContentItem({
     <ListRow
       {...liProps}
       forceOverlay={forceOverlay}
-      className={cn('@container/content-item flex min-w-0 items-start gap-3 py-3 sm:gap-4 sm:py-4', className)}
+      className={cn(
+        '@container/content-item flex min-w-0 items-start gap-3 py-3 sm:gap-4 sm:py-4',
+        footer && 'grid grid-cols-[minmax(0,1fr)] gap-y-3 sm:gap-y-3',
+        footer && hasSlot(visual) && 'grid-cols-[auto_minmax(0,1fr)]',
+        className,
+      )}
     >
       {href !== undefined && (
         <ListRowLink
@@ -142,12 +151,18 @@ export function ContentItem({
       <div
         className={cn(
           'min-w-0 flex-1 wrap-anywhere',
+          footer && 'contents',
           hasRail &&
-            railPlacement === 'responsive' &&
+            !footer &&
             '@min-[40rem]/content-item:grid @min-[40rem]/content-item:grid-cols-[minmax(0,1fr)_fit-content(40%)] @min-[40rem]/content-item:items-start @min-[40rem]/content-item:gap-x-4',
         )}
       >
-        <div className="min-w-0">
+        <div data-content-item-slot="reading" className="min-w-0">
+          {hasSlot(menu) && (
+            <ListRowControl data-content-item-slot="menu" className="float-end ms-2">
+              {menu}
+            </ListRowControl>
+          )}
           {hasSlot(context) && (
             <div
               data-content-item-slot="context"
@@ -190,9 +205,11 @@ export function ContentItem({
         </div>
         {hasRail && (
           <div
+            data-content-item-slot={footer ? 'footer' : 'rail'}
             className={cn(
               'mt-3 flex min-w-0 flex-wrap items-center gap-2 [&>*]:max-w-full',
-              railPlacement === 'responsive' &&
+              footer && 'col-span-full mt-0 empty:hidden',
+              !footer &&
                 '@min-[40rem]/content-item:col-start-2 @min-[40rem]/content-item:row-start-1 @min-[40rem]/content-item:mt-0 @min-[40rem]/content-item:justify-end',
             )}
           >
@@ -207,7 +224,7 @@ export function ContentItem({
             {hasSlot(actions) && (
               <ListRowControl
                 data-content-item-slot="actions"
-                className={cn('flex min-w-0 flex-wrap items-center gap-2', independentControlsClassName)}
+                className={cn('flex min-w-0 flex-wrap items-center gap-2 empty:hidden', independentControlsClassName)}
               >
                 {actions}
               </ListRowControl>
@@ -215,7 +232,7 @@ export function ContentItem({
             {hasSlot(trailing) && (
               <ListRowControl
                 data-content-item-slot="trailing"
-                className={cn('flex min-w-0 flex-wrap items-center gap-2', independentControlsClassName)}
+                className={cn('flex min-w-0 flex-wrap items-center gap-2 empty:hidden', independentControlsClassName)}
               >
                 {trailing}
               </ListRowControl>

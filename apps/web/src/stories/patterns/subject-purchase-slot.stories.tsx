@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { FeatureSlotsProvider } from '../../shell/feature-slots';
 import { SubjectPage, type SubjectPageData } from '../../features/pages/subject';
 import { useSubjectPurchaseContext, type SubjectPurchaseContext } from '../../features/pages/subject-slots';
@@ -63,9 +63,11 @@ export const Populated: Story = {
   render: () => <PurchasePattern populated />,
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-slot="subject-purchase"]')).toHaveLength(1);
-    await expect(
-      canvasElement.querySelector('[data-slot="subject-header"] [data-owner-purchase-region]'),
-    ).toBeVisible();
+    const details = canvasElement.querySelector<HTMLDetailsElement>('[data-slot="reading-overview-tools"]')!;
+    const region = details.querySelector('[data-owner-purchase-region]');
+    await expect(details).not.toHaveAttribute('open');
+    await userEvent.click(details.querySelector('summary')!);
+    await expect(region).toBeVisible();
   },
 };
 export const PrivatePending: Story = {

@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
+import { ContentItem } from '@rezics/ui/content-item';
 import * as start from '../.storybook/react-start';
 import type { ChangeReactionInput, ReactionFailure, ReactionSnapshot } from '../src/threads/reaction-request';
 
@@ -132,6 +133,120 @@ afterAll(async () => {
   }
 });
 
+test('a focused card destination survives action admission without transferring focus to a different destination', async () => {
+  const render = (href: string, pending: boolean) => (
+    <ol>
+      <FeedActionBar
+        {...props()}
+        href={href}
+        reactionStatus={pending ? 'unavailable' : undefined}
+        renderCard={(menu, actions) => <ContentItem title="Discussion" href={href} menu={menu} actions={actions} />}
+      />
+    </ol>
+  );
+  const link = () => host.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')!;
+  await paint(render('/en/threads/discussion', true));
+  const original = link();
+  original.focus();
+  await paint(render('/en/threads/discussion', false));
+  expect(link()).toBe(original);
+  expect(document.activeElement).toBe(link());
+  await paint(render('/en/threads/another-discussion', false));
+  expect(document.activeElement).not.toBe(link());
+});
+
+test('confirming a signed-out session preserves the public card menu trigger and its focus', async () => {
+  client.removeQueries({ queryKey: ['session'] });
+  const renderCard: Props['renderCard'] = (menu) => <div>{menu}</div>;
+  const href = '/en/subjects/book';
+  await paint(
+    <FeedActionBar
+      locale="en"
+      href={href}
+      publicShareHref={href}
+      title="Book"
+      signedIn={false}
+      renderCard={renderCard}
+    />,
+  );
+  const trigger = button(m.report_more())!;
+  trigger.focus();
+  await act(async () => {
+    client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
+  });
+  expect(button(m.report_more())).toBe(trigger);
+  expect(document.activeElement).toBe(trigger);
+  await paint(
+    <FeedActionBar locale="en" href={href} publicShareHref={href} title="Book" signedIn renderCard={renderCard} />,
+  );
+  expect(button(m.report_more())).not.toBe(trigger);
+});
+
+test('public Share keeps focus while a session replacement retires its pending clipboard receipt', async () => {
+  client.removeQueries({ queryKey: ['session'] });
+  const copy = deferred<void>();
+  Object.defineProperty(browser.navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: () => copy.promise },
+  });
+  const href = '/en/subjects/book';
+  await paint(
+    <FeedActionBar
+      locale="en"
+      href={href}
+      publicShareHref={href}
+      title="Book"
+      signedIn={false}
+      renderCard={(menu, actions) => (
+        <div>
+          {menu}
+          {actions}
+        </div>
+      )}
+    />,
+  );
+  const share = button(m.thread_reading_share()) as HTMLButtonElement;
+  await click(share);
+  expect(share.getAttribute('aria-busy')).toBe('true');
+  const trigger = button(m.report_more())!;
+  trigger.focus();
+  await act(async () => {
+    client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
+  });
+  expect(button(m.thread_reading_share())).toBe(share);
+  expect(share.disabled).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  share.focus();
+  await act(async () => copy.resolve());
+  expect(document.activeElement).toBe(share);
+  expect(host.textContent).not.toContain(m.report_copy_success());
+});
+
+test('a public reaction link retains focus until the card admits a signed-in caller', async () => {
+  client.removeQueries({ queryKey: ['session'] });
+  const card = props();
+  const upvote = () => host.querySelector<HTMLAnchorElement>('[data-slot="vote-control"] a');
+  await paint(<FeedActionBar {...card} signedIn={false} publicShareHref={card.href} />);
+  const link = upvote()!;
+  expect(link.getAttribute('href')).toBe('/auth/sign-in?return_to=%2Fen%2Fthreads%2Fthread%2Freading');
+  link.focus();
+  await act(async () => {
+    client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
+  });
+  expect(upvote()).toBe(link);
+  expect(document.activeElement).toBe(link);
+  await act(async () => {
+    client.setQueryData(['session'], viewer());
+  });
+  expect(upvote()).toBe(link);
+  expect(writes).toHaveLength(0);
+  await paint(<FeedActionBar {...card} signedIn publicShareHref={card.href} />);
+  expect(upvote()).toBeNull();
+  await click(button(m.reaction_upvote()));
+  expect(writes).toHaveLength(1);
+  await settle();
+});
+
 test('one-slot votes update immediately, settle from actual counts, and revert a refused replacement', async () => {
   await paint(<FeedActionBar {...props()} />);
   expect(score()).toBe('6');
@@ -252,6 +367,31 @@ test('compact actions retain their names and copy feedback keeps the share contr
   expect(reads).toHaveLength(0);
 });
 
+test('a replacement action visit keeps its own in-flight copy when an older copy completes', async () => {
+  const previous = deferred<void>();
+  const current = deferred<void>();
+  let calls = 0;
+  Object.defineProperty(browser.navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: () => (calls++ === 0 ? previous : current).promise },
+  });
+  const share = () => button(m.thread_reading_share()) as HTMLButtonElement;
+  await paint(<FeedActionBar {...props()} />);
+  await click(share());
+  await act(async () => {
+    client.setQueryData(['session'], viewer('replacement'));
+  });
+  expect(share().disabled).toBe(false);
+  await click(share());
+  await act(async () => previous.resolve());
+  expect(share().disabled).toBe(true);
+  expect(host.textContent).not.toContain(m.report_copy_success());
+  await act(async () => current.resolve());
+  expect(share().disabled).toBe(false);
+  expect(host.textContent).toContain(m.report_copy_success());
+  expect(calls).toBe(2);
+});
+
 test('unknown writes retain the exact current-visit key and reconcile once on explicit retry', async () => {
   await paint(<FeedActionBar {...props()} />);
   await click(button(m.reaction_downvote()));
@@ -319,7 +459,7 @@ test('away/back and source retirement suppress late receipts and discard old opt
 
 test('signed-out votes, reply, Library and overflow participation lead to localized sign-in', async () => {
   await paint(<FeedActionBar {...props()} signedIn={false} locale="de" />);
-  const signIn = '/de/auth/sign-in?return_to=%2Fen%2Fthreads%2Fthread%2Freading';
+  const signIn = '/auth/sign-in?return_to=%2Fen%2Fthreads%2Fthread%2Freading';
   expect(host.querySelector('a[aria-label]')?.getAttribute('href')).toBe(signIn);
   expect(
     [...host.querySelectorAll('a')].filter((a) => a.getAttribute('href') === signIn).length,
@@ -413,8 +553,12 @@ test('Home uses actual FeedResults action slots, retains Continue and never inve
   );
   expect(host.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(2);
   expect(host.querySelectorAll('[data-slot="vote-unavailable"]')).toHaveLength(1);
-  expect(host.querySelectorAll('[data-slot="subject-reaction-unavailable"]')).toHaveLength(1);
-  expect(host.querySelector('[data-slot="vote-control"]')).toBeNull();
+  expect(host.querySelectorAll('[data-slot="vote-control"] button:disabled')).toHaveLength(2);
+  expect(host.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('—');
+  for (const row of host.querySelectorAll('[data-feed-id]')) {
+    expect(row.querySelectorAll('[data-content-item-slot="menu"] button')).toHaveLength(1);
+    expect(row.querySelector('[data-slot="feed-action-bar"] button[aria-label="More actions"]')).toBeNull();
+  }
   expect(host.querySelector('a[href="/en/library/progress?subjectId=work"]')).not.toBeNull();
   expect(
     [...host.querySelectorAll('a')].some(

@@ -31,7 +31,7 @@ import { providerStatisticLabel, type Statistic } from './subject-ratings';
 import { sourceObservationHref } from '../catalogue/source-observation/contract';
 
 const actionClass =
-  'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'max-w-full whitespace-normal wrap-anywhere text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const sectionClass = 'min-w-0 space-y-4 in-data-[density=compact]:space-y-3';
 const headingClass =
   'text-2xl leading-snug font-semibold tracking-tight text-balance in-data-[heading-scale=lg]:text-3xl';

@@ -1,10 +1,11 @@
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
 import { pageText } from '../features/pages/shared';
+import { subjectHref } from '../subject/subject-href';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { pageHead, type HeadContext } from '../shell/head';
+import { pageHead, pageLinks, type HeadContext } from '../shell/head';
 import { browserPublicOrigin, validatePublicOrigin } from '../shell/origin';
 import { collectionRenderPolicy, type CollectionPageResult, type CollectionPolicyPage } from './collection-load';
 import { collectionPublicItemList } from './collection-public-document';
@@ -92,4 +93,41 @@ export function collectionPageHead(
     },
     context,
   );
+}
+
+/** Build the route's public ItemList only when this collection is visited. */
+export function collectionRouteHead(loaderData: CollectionPageResult, context: HeadContext) {
+  const base = collectionPageHead(loaderData, context, loaderData.cursor !== undefined);
+  const title = pageText(libraryTitleValue(loaderData.title), context.locale).text;
+  const canonical = pageLinks(context.origin, context.locale, context.path)[0]!.href;
+  const itemList =
+    !('preparing' in loaderData) && collectionRenderPolicy(loaderData).completeItemList
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: title,
+          ...(loaderData.description ? { description: loaderData.description } : {}),
+          url: canonical,
+          itemListOrder: 'https://schema.org/ItemListOrderAscending',
+          numberOfItems: loaderData.members.filter((member) => member.subject != null).length,
+          itemListElement: loaderData.members
+            .filter((member) => member.subject != null)
+            .map((member, index) => {
+              const subject = member.subject!;
+              const label = pageText(libraryTitleValue(subject.label), context.locale).text;
+              const itemPath = subjectHref({ id: subject.id, label }, context.locale).href;
+              return {
+                '@type': 'ListItem',
+                position: index + 1,
+                item: {
+                  '@id': new URL(itemPath, context.origin).href,
+                  name: label,
+                },
+                ...(member.note ? { description: member.note } : {}),
+              };
+            }),
+        }
+      : undefined;
+  const scripts = itemList === undefined ? [] : pageHead({ title, jsonLd: itemList }, context).scripts;
+  return { ...base, scripts: [...(scripts ?? []), ...(base.scripts ?? [])] };
 }

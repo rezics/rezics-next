@@ -31,7 +31,7 @@ type Entry = {
   presetSubjectTitle?: string;
 };
 
-let Composition: typeof import('../src/routes/boards/$id_.new').NewThreadComposition | undefined;
+let Composition: typeof import('../src/threads/new-thread-composition').NewThreadComposition | undefined;
 
 function CompositionHost({ entries }: { entries: Entry[] }) {
   if (!Composition) return null;
@@ -187,7 +187,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
       import('../src/threads/actions'),
       import('../src/threads/review-vote-read'),
       import('../src/session/query'),
-      import('../src/routes/boards/$id_.new'),
+      import('../src/threads/new-thread-composition'),
     ]);
   Composition = route.NewThreadComposition;
   setLocale('en', { reload: false });

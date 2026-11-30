@@ -5081,6 +5081,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;
@@ -13798,6 +13799,11 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                         units: number;
                         revision: number;
                     };
+                    voteCitations?: {
+                        questionId: string;
+                        units: number;
+                        revision: number;
+                    }[];
                 };
                 params: {};
                 query: unknown;
@@ -14841,9 +14847,42 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                                 metadata: {
                                                     state: "unavailable";
                                                 };
+                                                currentQuestion?: {
+                                                    id: string;
+                                                    realmId?: string;
+                                                    label: string;
+                                                    revision: number;
+                                                    scale: {
+                                                        min: number;
+                                                        max: number;
+                                                        displayStep: number;
+                                                    };
+                                                };
                                             } | {
                                                 state: "absent" | "withheld";
                                             };
+                                            citations?: ({
+                                                state: "available";
+                                                questionId: string;
+                                                units: number;
+                                                voteRevision: number;
+                                                metadata: {
+                                                    state: "unavailable";
+                                                };
+                                                currentQuestion?: {
+                                                    id: string;
+                                                    realmId?: string;
+                                                    label: string;
+                                                    revision: number;
+                                                    scale: {
+                                                        min: number;
+                                                        max: number;
+                                                        displayStep: number;
+                                                    };
+                                                };
+                                            } | {
+                                                state: "absent" | "withheld";
+                                            })[];
                                         }[];
                                     };
                                 };
@@ -15217,6 +15256,11 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                 units: number;
                                 revision: number;
                             };
+                            voteCitations?: {
+                                questionId: string;
+                                units: number;
+                                revision: number;
+                            }[];
                         };
                         params: {
                             id: string;
@@ -15568,6 +15612,32 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                                     revision: number;
                                                 };
                                             };
+                                            citations?: {
+                                                citation: {
+                                                    questionId: string;
+                                                    units: number;
+                                                    revision: number;
+                                                };
+                                                question: {
+                                                    id: string;
+                                                    revision: number;
+                                                    label: string;
+                                                    grain: "character" | "episode" | "release" | "work";
+                                                    scale: {
+                                                        min: number;
+                                                        max: number;
+                                                        displayStep: number;
+                                                    };
+                                                    realmId?: string;
+                                                    meaning?: string;
+                                                    canonicalLabel?: string;
+                                                    labelRevision?: number;
+                                                    lifecycle?: {
+                                                        state: "active" | "retired";
+                                                        revision: number;
+                                                    };
+                                                };
+                                            }[];
                                         } | {
                                             revisionId: string;
                                             state: "unavailable";
@@ -16704,6 +16774,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     threadId: string;
                                     pinned: boolean;
                                     actions: ("pin" | "unpin")[];
+                                    reportsReadable?: true;
                                 }[];
                             };
                             400: Response | {
@@ -17153,6 +17224,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                             accountId: string;
                         };
                         query: {
+                            realmId?: string;
                             cursor?: string;
                             kind?: "discussion" | "review";
                             limit?: string;
@@ -17267,6 +17339,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                             accountId: string;
                         };
                         query: {
+                            realmId?: string;
                             cursor?: string;
                             limit?: string;
                         };
@@ -19388,7 +19461,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 reaction: {
                     put: {
                         body: {
-                            kind: "insightful" | "laugh" | "like" | "love" | "sad";
+                            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote";
                         };
                         params: {
                             id: string;
@@ -19399,7 +19472,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                         };
                         response: {
                             200: {
-                                kind: "insightful" | "laugh" | "like" | "love" | "sad";
+                                kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote";
                             };
                             400: Response | {
                                 type: unknown;
@@ -19735,15 +19808,15 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 vendor: string;
                 types: {
                     input: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                     output: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                 } | undefined;
                 validate(value: unknown): {
                     value: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                     issues?: never;
                 } | {
@@ -19754,10 +19827,10 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 };
                 jsonSchema: {
                     input: () => import("typebox").TObject<{
-                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                     }>;
                     output: () => import("typebox").TObject<{
-                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                     }>;
                 };
             };
@@ -19853,7 +19926,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
             errors: unknown;
         };
         200: {
-            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
         };
         308: {
             redirect: {
@@ -19919,7 +19992,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
             errors: unknown;
         };
         200: {
-            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
         };
         308: {
             redirect: {
@@ -20009,15 +20082,15 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                     vendor: string;
                     types: {
                         input: {
-                            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                         };
                         output: {
-                            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                         };
                     } | undefined;
                     validate(value: unknown): {
                         value: {
-                            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                         };
                         issues?: never;
                     } | {
@@ -20028,10 +20101,10 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                     };
                     jsonSchema: {
                         input: () => import("typebox").TObject<{
-                            kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                            kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                         }>;
                         output: () => import("typebox").TObject<{
-                            kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                            kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                         }>;
                     };
                 };
@@ -20195,15 +20268,15 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 vendor: string;
                 types: {
                     input: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                     output: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                 } | undefined;
                 validate(value: unknown): {
                     value: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                     issues?: never;
                 } | {
@@ -20214,10 +20287,10 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 };
                 jsonSchema: {
                     input: () => import("typebox").TObject<{
-                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                     }>;
                     output: () => import("typebox").TObject<{
-                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                     }>;
                 };
             };

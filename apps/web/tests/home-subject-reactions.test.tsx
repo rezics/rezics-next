@@ -35,7 +35,7 @@ type Snapshot = {
   ok: true;
   counts: Record<string, number>;
   value: string | null;
-  reactionsAsOf: { epoch: number; position: string };
+  reactionsAsOf: { epoch: number; position: string } | null;
 };
 let write: (request: Request) => Promise<{ ok: true } | { ok: false; reason: 'unavailable' }>;
 let read: (request: Request) => Promise<Snapshot>;
@@ -127,13 +127,15 @@ async function click(element: HTMLElement) {
 }
 function reactionButton(kind: string) {
   const labels: Record<string, string> = {
+    upvote: m.reaction_upvote(),
+    downvote: m.reaction_downvote(),
     like: m.reaction_like(),
     love: m.reaction_love(),
     laugh: m.reaction_laugh(),
     insightful: m.reaction_insightful(),
     sad: m.reaction_sad(),
   };
-  return [...host.querySelectorAll<HTMLButtonElement>('[data-slot="reactions"] button')].find((button) =>
+  return [...window.document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((button) =>
     button.getAttribute('aria-label')?.startsWith(labels[kind]!),
   );
 }
@@ -169,40 +171,53 @@ afterAll(async () => {
   }
 });
 
-test('Home renders five admitted Subject kinds, clears deliberately, and waits for point reconciliation', async () => {
-  const firstRead = deferred<Snapshot>();
-  read = () => firstRead.promise;
-  const row = item(mountedProjection('love'));
-  await paint(row);
-
-  expect(host.querySelectorAll('[data-slot="reaction-chip"]')).toHaveLength(5);
-  expect(reactionButton('love')?.getAttribute('aria-pressed')).toBe('true');
-  expect(reactionButton('laugh')?.textContent).toContain('0');
-  await click(reactionButton('love')!);
-  expect(writes[0]?.data).toMatchObject({ target: 'subject', id: subjectId, kind: null, expectedReader: 'reader-one' });
-  expect(reactionButton('love')?.textContent).toContain('2');
-  firstRead.resolve({
-    ok: true,
-    counts: { like: 3, love: 1 },
-    value: null,
-    reactionsAsOf: { epoch: 1, position: '3' },
-  });
-  await act(tick);
-  expect(reactionButton('love')?.getAttribute('aria-pressed')).toBe('false');
-  expect(reactionButton('love')?.textContent).toContain('1');
-
+test('Home Subject arrows switch and clear one slot, preserving expressions in its picker', async () => {
+  let selected: string | null = 'love';
+  write = async ({ data }) => {
+    selected = typeof data.kind === 'string' ? data.kind : null;
+    return { ok: true };
+  };
   read = async () => ({
     ok: true,
-    counts: { like: 4, love: 1 },
-    value: 'like',
-    reactionsAsOf: { epoch: 1, position: '4' },
+    counts: { ...(selected ? { [selected]: 1 } : {}) },
+    value: selected,
+    reactionsAsOf: { epoch: 1, position: String(2 + writes.length) },
   });
-  await click(reactionButton('like')!);
-  expect(writes[1]?.data).toMatchObject({ target: 'subject', id: subjectId, kind: 'like' });
-  expect(reactionButton('like')?.textContent).toContain('4');
-  expect(reactionButton('like')?.getAttribute('aria-pressed')).toBe('true');
-  expect(reads).toHaveLength(2);
+  await paint(item(mountedProjection(selected, { love: 1 })));
+  expect(host.querySelectorAll('[data-slot="reaction-chip"]')).toHaveLength(0);
+  const picker =
+    host.querySelector<HTMLButtonElement>('[data-slot="reactions"] button[aria-haspopup]') ??
+    [...host.querySelectorAll<HTMLButtonElement>('[data-slot="reactions"] button')].find(
+      (b) => b.textContent === m.reaction_react(),
+    );
+  await click(picker!);
+  expect(reactionButton('love')?.getAttribute('aria-pressed')).toBe('true');
+  await click(reactionButton('love')!);
+  expect(writes[0]?.data).toMatchObject({ target: 'subject', id: subjectId, kind: null, expectedReader: 'reader-one' });
+  const score = () => host.querySelector('[data-slot="vote-control"] output')?.textContent;
+  for (const [kind, expected, total] of [
+    ['upvote', 'upvote', '1'],
+    ['downvote', 'downvote', '-1'],
+    ['downvote', null, '0'],
+  ] as const) {
+    await click(reactionButton(kind)!);
+    expect(writes.at(-1)?.data).toMatchObject({ target: 'subject', id: subjectId, kind: expected });
+    expect(score()).toBe(total);
+  }
+  expect(reads).toHaveLength(4);
   expect(nativeFetch).not.toHaveBeenCalled();
+});
+
+test('an admitted first Subject vote can change with uncovered totals', async () => {
+  await paint(item({ ...mountedProjection(null), counts: { state: 'unavailable' } }));
+  const score = () => host.querySelector('[data-slot="vote-control"] output')?.textContent;
+  expect(score()).toBe('—');
+  expect(reactionButton('upvote')?.disabled).toBe(false);
+  read = async () => ({ ok: true, counts: {}, value: 'upvote', reactionsAsOf: null });
+  await click(reactionButton('upvote')!);
+  expect(writes[0]?.data.kind).toBe('upvote');
+  expect(score()).toBe('—');
+  expect(reactionButton('upvote')?.getAttribute('aria-pressed')).toBe('true');
 });
 
 test('anonymous Home Subject reactions return to the card', async () => {
@@ -215,13 +230,30 @@ test('anonymous Home Subject reactions return to the card', async () => {
     }),
     false,
   );
-  const expected = `/${'en'}/auth/sign-in?return_to=${encodeURIComponent(homeFeedDestination(original, 'en'))}`;
-  expect(host.querySelectorAll('[data-slot="reaction-chip"][href]')).toHaveLength(5);
+  const expected = `/auth/sign-in?return_to=${encodeURIComponent(homeFeedDestination(original, 'en'))}`;
+  expect(host.querySelectorAll('[data-slot="vote-control"] a')).toHaveLength(2);
   expect(
-    [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="reaction-chip"][href]')].every(
+    [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="vote-control"] a')].every(
       (link) => link.getAttribute('href') === expected,
     ),
   ).toBe(true);
+  const share = mock(async (_payload: ShareData) => {});
+  const originalShare = Object.getOwnPropertyDescriptor(window.navigator, 'share');
+  Object.defineProperty(window.navigator, 'share', { configurable: true, value: share });
+  try {
+    const shareButton = [
+      ...host.querySelectorAll<HTMLButtonElement>('[data-slot="feed-secondary-actions"] button'),
+    ].find((button) => button.textContent === m.thread_reading_share());
+    expect(shareButton).toBeDefined();
+    await click(shareButton!);
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(share.mock.calls[0]?.[0].url).toBe(
+      new URL(homeFeedDestination(original, 'en')!, window.location.origin).href,
+    );
+  } finally {
+    if (originalShare) Object.defineProperty(window.navigator, 'share', originalShare);
+    else Reflect.deleteProperty(window.navigator, 'share');
+  }
 });
 
 test('unknown Home Subject coverage disables reactions and retries through the page', async () => {
@@ -233,18 +265,19 @@ test('unknown Home Subject coverage disables reactions and retries through the p
     action: 'unavailable',
   });
   await paint(unavailable, true, () => retries++);
-  expect(host.querySelectorAll('[data-slot="subject-reaction-unavailable"] button[aria-label*="—"]')).toHaveLength(5);
-  expect(
-    [
-      ...host.querySelectorAll<HTMLButtonElement>('[data-slot="subject-reaction-unavailable"] button[aria-label*="—"]'),
-    ].every((button) => button.disabled),
-  ).toBe(true);
-  expect(host.querySelectorAll('[data-slot="subject-reaction-unavailable"] button[aria-label*="—"]')).toHaveLength(5);
-  const retry = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-    (button) => button.textContent === m.subject_section_retry(),
+  const arrows = host.querySelectorAll<HTMLButtonElement>('[data-slot="vote-control"] button');
+  expect(arrows).toHaveLength(2);
+  expect([...arrows].every((button) => button.disabled && !button.hasAttribute('aria-pressed'))).toBe(true);
+  expect(host.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('—');
+  expect(host.textContent).not.toContain(m.reaction_unavailable());
+  await click(host.querySelector<HTMLButtonElement>('[data-content-item-slot="menu"] button')!);
+  const retry = [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"], button')].find(
+    (button) =>
+      button.textContent ===
+      `${m.reaction_reactions()} · ${m.feed_action_unavailable()} · ${m.subject_section_retry()}`,
   );
   expect(retry).toBeDefined();
-  expect(retry?.disabled).toBe(false);
+  expect(retry?.getAttribute('aria-disabled')).not.toBe('true');
   await click(retry!);
   expect(retries).toBe(1);
   expect(writes).toHaveLength(0);
@@ -254,7 +287,7 @@ test('unknown Home Subject coverage disables reactions and retries through the p
 test('an uncertain Home write retries the immutable original intent and retires late feedback after account replacement', async () => {
   write = async () => ({ ok: false, reason: 'unavailable' });
   await paint(item(mountedProjection(null)));
-  await click(reactionButton('love')!);
+  await click(reactionButton('upvote')!);
   const retry = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
     (button) => button.textContent === m.editorial_retry(),
   );
@@ -268,7 +301,7 @@ test('an uncertain Home write retries the immutable original intent and retires 
   expect(writes).toHaveLength(2);
   expect(writes[1]?.data).toEqual(originalWrite.data);
   expect(writes[1]?.headers['Idempotency-Key']).toBe(originalWrite.headers['Idempotency-Key']);
-  expect(reactionButton('love')?.textContent).toContain('2');
+  expect(host.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('0');
 
   await act(async () => {
     client.setQueryData(['session'], { state: 'signed-in', subject: 'reader-two', csrfToken: 'csrf-two' });
@@ -281,7 +314,7 @@ test('an uncertain Home write retries the immutable original intent and retires 
     reactionsAsOf: { epoch: 1, position: '3' },
   });
   await act(tick);
-  expect(reactionButton('love')?.getAttribute('aria-pressed')).not.toBe('true');
+  expect(reactionButton('upvote')?.getAttribute('aria-pressed')).not.toBe('true');
   expect(host.querySelector('[role="status"]')).toBeNull();
   expect(host.querySelector('button')?.textContent).not.toBe(m.editorial_retry());
   expect(nativeFetch).not.toHaveBeenCalled();
@@ -294,8 +327,8 @@ test('Subject fallback does not borrow counts, selection or sign-in advice from 
     target: { targetKind: 'subject', targetId: 'another-subject' },
   };
   await paint(item(projection), false);
-  const fallback = host.querySelector('[data-slot="subject-reaction-unavailable"]')!;
+  const fallback = host.querySelector('[data-slot="vote-control"]')!;
   expect(fallback.querySelector('a')).toBeNull();
-  expect(fallback.querySelectorAll('button[aria-label*="—"]')).toHaveLength(5);
+  expect(fallback.querySelectorAll('button[disabled][aria-label*="—"]')).toHaveLength(2);
   expect(writes).toHaveLength(0);
 });

@@ -81,6 +81,7 @@ function ConversationActivityCards({ state }: { state: State }) {
             </h2>
             <CommunityNativePresentation
               card={subjectCard(state)}
+              href={destination}
               summary="The conversation about friendship changes the meaning of the journey."
               locale="en"
               now="2026-11-04T00:05:00.000Z"

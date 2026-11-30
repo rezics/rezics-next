@@ -53,7 +53,10 @@ admission. Pin/unpin and generation-change refresh continue through their instal
 
 Decision: Advice uses each displayed available opening post's native `revisionId` as `sourceRevisionId` and the admitted Board page's observed `pinRevision`. Selected advice recognizes the public `session_unavailable` problem code locally and does not import Web's private session module. Abort and visit retirement discard late advice without changing command recovery. Native denial leaves readable discussions intact; a stale generation requires current-state refresh.
 
-Decision: Pin/unpin confirmation is an expandable in-row group tied to its toggle; cancel restores toggle focus, while completion focuses the current status or the Board's announced recovery target.
+A discussion card has separate controls for reader actions and moderation. The shield at the end of the action row
+opens tools for that discussion. Pinning requires an admitted pin or unpin command. The thread's reports link requires
+its own `reportsReadable` grant on the selected advice row. Closing the panel clears an unsubmitted confirmation.
+After a command, focus follows its status, the moved discussion's shield, or the Board's recovery target when the row leaves the page.
 
 Decision: Bind pin commands directly to the installed KernelClient callable. A forbidden session request returns
 `denied` before transport; only a failure during command transport can be uncertain. The installed client returns

@@ -32,11 +32,19 @@ const communities = {
   ko: '커뮤니티 찾기',
 };
 const reading = copy('Books & web fiction', '書籍與網路小說', '书籍与网络小说');
+const books = {
+  ...copy('Books by title', '按書名瀏覽', '按书名浏览'),
+  de: 'Bücher nach Titel',
+  es: 'Libros por título',
+  fr: 'Livres par titre',
+  ja: '書名順の本',
+  ko: '제목순 도서',
+};
 const comics = copy('Manga & comics', '漫畫', '漫画');
 const games = copy('Games', '遊戲', '游戏');
 const screen = copy('Animation & screen', '動畫與影視', '动画与影视');
 const people = copy('Creators & contributors', '創作者與貢獻者', '创作者与贡献者');
-const realms = copy('Browse Realms', '瀏覽 Realm 社群', '浏览 Realm 社群');
+const realms = copy('Browse public Realms', '瀏覽公開 Realm 社群', '浏览公开 Realm 社群');
 
 type Copy = ReturnType<typeof copy>;
 type Link = { href: string; label: Copy };
@@ -46,6 +54,10 @@ const heading = (id: string, text: Copy, level: 1 | 2): CompositionNode => ({
 });
 const text = (id: string, text: Copy): CompositionNode => ({ type: 'Text', props: { id, text } });
 const links = (id: string, links: Link[]): CompositionNode => ({ type: 'LinkGrid', props: { id, links } });
+const bookList = (limit: number): CompositionNode => ({
+  type: 'TypeList',
+  props: { id: 'books', title: books, types: ['schema:Book'], sort: 'name', limit },
+});
 const stack = (id: string, children: CompositionNode[]): CompositionNode => ({
   type: 'Stack',
   props: { id, gap: 'sm', children },
@@ -63,14 +75,14 @@ const readingLink = { label: reading, href: '/books' };
 const comicsLink = { label: comics, href: '/catalogue/manga' };
 const gamesLink = { label: games, href: '/catalogue/game' };
 const screenLink = { label: screen, href: '/catalogue/screen' };
-const communityLink = { label: realms, href: '/realms' };
+const communityLink = { label: realms, href: '/search' };
 
 /** One authored Zone configuration. This is not a global route, starter option, or installation. */
 export function exploreZoneConfiguration(): ZoneConfiguration {
   return structuredClone<ZoneConfiguration>({
     labels: names,
     primaryLanguage: 'en',
-    scope: [],
+    scope: ['book/all'],
     pages: [
       {
         route: '',
@@ -79,10 +91,14 @@ export function exploreZoneConfiguration(): ZoneConfiguration {
             heading('title', names, 1),
             text(
               'opening',
-              copy('Browse works and communities by interest.', '按興趣逛作品、找同好。', '按兴趣逛作品、找同好。'),
+              copy(
+                'Choose a book from the shelf to read its synopsis.',
+                '從書架選一本書，打開作品頁閱讀簡介。',
+                '从书架选一本书，打开作品页阅读简介。',
+              ),
             ),
           ]),
-          section('works', works, 'works', [links('work-paths', [readingLink, comicsLink, gamesLink, screenLink])]),
+          section('works', works, 'works', [bookList(4)]),
           section('communities', communities, 'communities', [
             text(
               'community-intro',
@@ -104,9 +120,9 @@ export function exploreZoneConfiguration(): ZoneConfiguration {
             text(
               'description',
               copy(
-                'Browse the Realm directory to find discussions and communities around the things you enjoy.',
-                '到 Realm 目錄找討論，看看有哪些社群和你有共同興趣。',
-                '到 Realm 目录找讨论，看看有哪些社群和你有共同兴趣。',
+                'Open a public Realm in Search to read its boards and published works.',
+                '在搜尋頁選擇公開 Realm，即可瀏覽它的看板與已發表作品。',
+                '在搜索页选择公开 Realm，即可浏览它的看板与已发表作品。',
               ),
             ),
             links('directory', [communityLink]),
@@ -118,6 +134,7 @@ export function exploreZoneConfiguration(): ZoneConfiguration {
         document: document([
           stack('section', [
             heading('title', works, 1),
+            bookList(12),
             text(
               'description',
               copy(

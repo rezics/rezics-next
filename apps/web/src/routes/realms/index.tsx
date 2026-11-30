@@ -1,5 +1,5 @@
 import type { MyRealmsPage } from '../../community/space';
-import type { MyRealmsVisit } from '../../community/my-realms-caller';
+import { MyRealmsCallerHost } from '../../community/my-realms-caller';
 import { requirePrivatePageAccess } from '../../session/guard';
 import { loadPrivatePage } from '../../session/private-page';
 import { pageHead } from '../../shell/head';
@@ -8,10 +8,10 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { myRealmsQuery } from '../../community/realm-membership-queries';
 import {
   captureMyRealmsCaller,
-  MyRealmsCallerHost,
-  retireMyRealmsNavigation,
+  type MyRealmsVisit,
   useMyRealmsInventoryVisit,
-} from '../../community/my-realms-caller';
+} from '../../community/my-realms-lifetime';
+import { retireMyRealmsNavigation } from '../../community/my-realms-navigation';
 import { ClosedErrorPage } from '../../shell/closed';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { isPlatformClosedError } from '../../kernel/platform-closed';

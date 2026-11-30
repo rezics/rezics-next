@@ -29,6 +29,12 @@ export class RetiredReadClientError extends Error {
 export type BoundedReadLifetimeOptions = Readonly<{
   transaction?: 'repeatable-read-read-only';
   mode?: 'command';
+  /** Set the transaction-local statement timeout before any source query. */
+  transactionTimeout?: 'together' | 'separate';
+  /** The transaction owner issues fixed, parameterized point probes of variable page sizes. */
+  genericPlans?: true;
+  /** The owner only issues indexed point or range reads inside this transaction. */
+  indexedReads?: true;
   /** The checkout owns session state which must be restored before reuse. */
   discardOnExpiry?: boolean;
   /** A sequence may have a shorter original deadline for acquiring its first backend. */
@@ -127,35 +133,46 @@ function before(deadline: number, deadlineError: () => Error): number {
   return Math.max(1, Math.floor(deadline - Date.now()));
 }
 
-function until<T>(value: Promise<T>, deadline: number, deadlineError: () => Error): Promise<T> {
+/** Checkout, callback work and native queries share the same absolute deadline.
+ * Unsubscribe each completed query immediately, even on a long-lived lease. */
+function deadlineWaiter(deadline: number, deadlineError: () => Error) {
+  const waiting = new Set<(reason: Error) => void>();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let finished = false;
-  return new Promise<T>((resolve, reject) => {
-    const expire = () => {
-      if (finished) return;
-      const remaining = deadline - Date.now();
-      if (remaining > 0) {
-        timer = setTimeout(expire, Math.max(1, Math.ceil(remaining)));
-        return;
-      }
-      finished = true;
-      reject(deadlineError());
-    };
-    timer = setTimeout(expire, Math.max(1, Math.ceil(deadline - Date.now())));
-    Promise.resolve(value).then(
-      (result) => {
-        if (finished) return;
-        finished = true;
-        if (Date.now() >= deadline) reject(deadlineError());
-        else resolve(result);
-      },
-      (error: unknown) => {
-        if (finished) return;
-        finished = true;
-        reject(error);
-      },
-    );
-  }).finally(() => clearTimeout(timer));
+  const expire = () => {
+    const remaining = deadline - Date.now();
+    if (remaining > 0) {
+      timer = setTimeout(expire, Math.ceil(remaining));
+      return;
+    }
+    timer = undefined;
+    for (const reject of waiting) reject(deadlineError());
+    waiting.clear();
+  };
+
+  return function wait<T>(value: Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      waiting.add(reject);
+      timer ??= setTimeout(expire, Math.max(1, Math.ceil(deadline - Date.now())));
+      const unsubscribe = () => {
+        if (!waiting.delete(reject)) return false;
+        if (waiting.size === 0) {
+          clearTimeout(timer);
+          timer = undefined;
+        }
+        return true;
+      };
+      value.then(
+        (result) => {
+          if (!unsubscribe()) return;
+          if (Date.now() >= deadline) reject(deadlineError());
+          else resolve(result);
+        },
+        (error: unknown) => {
+          if (unsubscribe()) reject(error);
+        },
+      );
+    });
+  };
 }
 
 /** Apply one deadline to checkout, native queries, callback work and transaction cleanup. */
@@ -172,6 +189,7 @@ export function withBoundedReadLifetime<T>(
   } catch (error) {
     return Promise.reject(error);
   }
+  const untilDeadline = deadlineWaiter(deadline, deadlineError);
   let connection: PoolClient | undefined;
   let retired = false;
   let uncertain = false;
@@ -308,7 +326,7 @@ export function withBoundedReadLifetime<T>(
         },
       );
 
-      const completion = until(observed, deadline, deadlineError).catch((error: unknown) => {
+      const completion = untilDeadline(observed).catch((error: unknown) => {
         const settledServerError = nativeFailed && isPostgresServerError(error);
         const mapped = mapError(error, options);
         if (settledServerError) {
@@ -316,9 +334,10 @@ export function withBoundedReadLifetime<T>(
           settledServerErrors.add(mapped);
         }
         if (dispatched && !settled) {
-          // Catching an uncertain native failure cannot erase the lifetime's first cause.
+          // A native transport failure identifies its own reason to discard. Expiry of an
+          // unsettled cleanup query retains the failure that required cleanup in the first place.
           remember(mapped);
-          discard(mapped);
+          discard(nativeFailed ? mapped : firstFailure);
         }
         throw mapped;
       });
@@ -330,7 +349,24 @@ export function withBoundedReadLifetime<T>(
     const run = async (): Promise<T> => {
       try {
         if (options.transaction === 'repeatable-read-read-only') {
-          await client.query(begin);
+          const setup = options.transactionTimeout;
+          const settings: string[] = [];
+          if (options.genericPlans) settings.push('SET LOCAL plan_cache_mode = force_generic_plan');
+          if (options.indexedReads) settings.push('SET LOCAL enable_seqscan = off');
+          if (setup === 'together') {
+            const timeout = before(deadline, deadlineError);
+            // SET can fail after BEGIN succeeds in the same protocol message.
+            // Keep rollback custody even if the server rejects the second statement.
+            transaction = 'open';
+            const setupSql = `${begin}; SET LOCAL statement_timeout = '${timeout}ms'`;
+            await client.query([setupSql, ...settings].join('; '));
+          } else {
+            await client.query(begin);
+            if (setup === 'separate') {
+              await client.query(`SET LOCAL statement_timeout = '${before(deadline, deadlineError)}ms'`);
+            }
+            for (const setting of settings) await client.query(setting);
+          }
         }
 
         const result = await read(client);
@@ -374,7 +410,7 @@ export function withBoundedReadLifetime<T>(
     };
 
     try {
-      return await until(run(), deadline, deadlineError);
+      return await untilDeadline(run());
     } catch (error) {
       const mapped = mapError(error, options);
       remember(mapped);
@@ -386,9 +422,11 @@ export function withBoundedReadLifetime<T>(
     }
   });
 
-  const finished = until(operation, deadline, deadlineError);
+  const finished = untilDeadline(operation);
   const bounded = acquired
-    ? until(Promise.race([acquired.promise, finished.then(() => {})]), checkoutBy, deadlineError).then(() => finished)
+    ? deadlineWaiter(checkoutBy, deadlineError)(Promise.race([acquired.promise, finished.then(() => {})])).then(
+        () => finished,
+      )
     : finished;
   return bounded.catch((error: unknown) => {
     if (!retired) {

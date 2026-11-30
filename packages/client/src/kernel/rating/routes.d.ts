@@ -11777,6 +11777,7 @@ export declare function ratingRoutes(app: ReturnType<typeof definitionRoutes>, d
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

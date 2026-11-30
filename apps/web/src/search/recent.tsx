@@ -22,6 +22,7 @@ import {
 import { recentItemAction } from './recent-response';
 import { admitRecentCursor, admitRecentEntry, admitRecentWrite } from './recent-request';
 import {
+  RECENT_FRESH_CREDENTIAL_HEADER,
   RECENT_LIFETIME_MS,
   type RecentChange,
   type RecentNativeEntry,
@@ -145,7 +146,13 @@ async function authenticatedRecent() {
   const { prepareSession, sessionSubject, viewerCredential } = await import('../session/request');
   const request = getRequest();
   setResponseHeader('Cache-Control', 'private, no-store');
-  await prepareSession(request, env);
+  const freshOnly = request.headers.get(RECENT_FRESH_CREDENTIAL_HEADER) === '1';
+  try {
+    await prepareSession(request, env, { refresh: !freshOnly });
+  } catch (error) {
+    if (freshOnly && error instanceof Error && error.name === 'SessionUnavailableError') return 'unavailable';
+    throw error;
+  }
   const accountId = sessionSubject(request),
     authorization = viewerCredential(request);
   if (!accountId || !authorization) return null;
@@ -172,6 +179,7 @@ export const readRecent = createServerFn({ method: 'GET' })
   .validator(admitRecentCursor)
   .handler(async ({ data: cursor }) => {
     const auth = await authenticatedRecent();
+    if (auth === 'unavailable') return { accountId: null, page: null, code: 'unavailable' };
     if (!auth) return { accountId: null, page: null };
     const result = await auth.api.recentSearches.get({
       query: { limit: 20, ...(cursor ? { cursor } : {}) },
@@ -187,6 +195,7 @@ export const writeRecent = createServerFn({ method: 'POST' })
   .validator(admitRecentWrite)
   .handler(async ({ data }) => {
     const auth = await authenticatedRecent();
+    if (auth === 'unavailable') return { ok: false as const, code: 'unavailable' };
     if (!auth || auth.accountId !== data.accountId) return { ok: false as const, code: 'forbidden' };
     const headers = { authorization: auth.authorization, 'idempotency-key': JSON.stringify(data.pending.key) },
       fetch = { signal: getRequest().signal },

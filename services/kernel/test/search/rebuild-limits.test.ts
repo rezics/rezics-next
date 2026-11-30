@@ -1,9 +1,10 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createPool } from '../../src/database/pool.ts';
-import { MAX_SUBJECT_GENERATIONS, RebuildError, rebuildSubjects } from '../../src/search/generations.ts';
+import { MAX_SUBJECT_GENERATIONS, RebuildError } from '../../src/search/generations.ts';
 import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { createFakeSource } from './support/fake-source.ts';
+import { requestSubjectRebuild } from './support/request-rebuild.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 const searchUrl = process.env.OPENSEARCH_URL;
@@ -32,10 +33,10 @@ async function deployment(generations: number[], active: number): Promise<string
   return prefix;
 }
 
-/** One rebuild that gives up at once unless the new generation is already caught up; how it ended. */
+/** Observe allocation and lock admission without waiting for the new generation to catch up. */
 async function attempt(prefix: string): Promise<{ generation: number; reason: string | null }> {
   try {
-    const { generation } = await rebuildSubjects({
+    const { generation } = await requestSubjectRebuild({
       pool,
       search,
       source: createFakeSource(),
@@ -43,7 +44,6 @@ async function attempt(prefix: string): Promise<{ generation: number; reason: st
       runner: { async refresh() {} },
       pollMs: 0,
       rounds: 1,
-      timeoutMs: 0,
     });
     return { generation, reason: null };
   } catch (error) {

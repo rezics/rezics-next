@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
+import { runCommand } from '../../src/command/command.ts';
+import { guardHistoryAccounts } from '../../src/history/adapters/gates.ts';
+import { HistorySealedError, MAX_SCOPE_ACCOUNTS } from '../../src/history/contract/index.ts';
 import { newId } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
@@ -29,10 +32,6 @@ const values = (account: string, key = Buffer.from([1])) => [
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
-  await db.admin.query(
-    "INSERT INTO core.partition(partition_no,node) VALUES($1,'history-test') ON CONFLICT DO NOTHING",
-    [partition],
-  );
 }, 60_000);
 afterAll(async () => {
   await db?.close();
@@ -128,6 +127,32 @@ test('locator seal progress and work have the exact unique keys and pending part
     db.admin.query("UPDATE core.history_work SET state='retired' WHERE work_id=$1", [work]),
   ).rejects.toMatchObject({ code: '23514' });
   await db.admin.query("UPDATE core.history_work SET state='retired',retired_at=now() WHERE work_id=$1", [work]);
+});
+
+test('batched native guards lock every selected account and roll back when one is sealed', async () => {
+  const last = await erasure();
+  const ids = Array.from({ length: MAX_SCOPE_ACCOUNTS - 1 }, () => newId(route));
+  const accounts = [...ids, last].reverse().map((accountId) => ({ accountId, accountRoute: route, roles: 1 }));
+  const guards = 'SELECT phase FROM core.history_seal WHERE partition_no=$1 AND account_id=ANY($2::uuid[])';
+  const rollback = new Error('rollback complete guard batch');
+  await expect(
+    runCommand(db.pool, { partition }, async (tx) => {
+      await guardHistoryAccounts(tx, partition, accounts);
+      const result = await tx.query(guards, [partition, accounts.map((account) => account.accountId)]);
+      expect(result.rows).toHaveLength(MAX_SCOPE_ACCOUNTS);
+      expect(result.rows.every((row) => row.phase === 'open')).toBe(true);
+      throw rollback;
+    }),
+  ).rejects.toThrow(rollback.message);
+  expect((await db.admin.query(guards, [partition, [...ids, last]])).rows).toHaveLength(0);
+  await db.admin.query(seal, [partition, route, last]);
+  await expect(
+    runCommand(db.pool, { partition }, async (tx) => {
+      await guardHistoryAccounts(tx, partition, accounts);
+      throw new Error('A sealed account passed the guard');
+    }),
+  ).rejects.toBeInstanceOf(HistorySealedError);
+  expect((await db.admin.query(guards, [partition, [...ids, last]])).rows).toEqual([{ phase: 'sealed' }]);
 });
 
 test('a producer holding the shared guard orders before the exclusive seal and later producers are refused', async () => {

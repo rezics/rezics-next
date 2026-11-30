@@ -436,6 +436,22 @@ async function applyChanged(
   );
 }
 
+function ballotEventHandler(type: string) {
+  if (ACTOR_LIFECYCLE.has(type)) return applyLifecycle;
+  if (type === CLASSIFICATION_BALLOT_CHANGED) return applyChanged;
+  if (type === CLASSIFICATION_BALLOT_CLEANUP) return applyCleanup;
+}
+
+function noBallotEffects(envelopes: readonly Envelope[]): boolean {
+  return envelopes.every((envelope) => {
+    validateEnvelope(envelope);
+    return envelope.events.every((event) => {
+      validateEventAddress(event, envelope);
+      return !ballotEventHandler(event.type);
+    });
+  });
+}
+
 async function applyEnvelope(
   pool: Pool,
   envelope: Envelope,
@@ -447,11 +463,8 @@ async function applyEnvelope(
   await withRequestDeadline(deadline, async () => {
     for (const event of envelope.events) {
       validateEventAddress(event, envelope);
-      if (ACTOR_LIFECYCLE.has(event.type)) await applyLifecycle(pool, event, envelope, deadline, clock, capabilities);
-      else if (event.type === CLASSIFICATION_BALLOT_CHANGED)
-        await applyChanged(pool, event, envelope, deadline, clock, capabilities);
-      else if (event.type === CLASSIFICATION_BALLOT_CLEANUP)
-        await applyCleanup(pool, event, envelope, deadline, clock, capabilities);
+      const apply = ballotEventHandler(event.type);
+      if (apply) await apply(pool, event, envelope, deadline, clock, capabilities);
     }
   });
 }
@@ -467,6 +480,8 @@ export function createClassificationBallotRelay(
       return (capabilities?.projectBatch ?? projectBatch)(pool, {
         consumer: CONSUMER,
         partition,
+        classifyBeforeLock: true,
+        noEffects: noBallotEffects,
         apply: async (envelopes) => {
           for (const envelope of envelopes) await applyEnvelope(pool, envelope, clock, capabilities);
         },

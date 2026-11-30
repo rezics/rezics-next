@@ -5,7 +5,8 @@ import { realmBanEpisodeAdvice } from './realm-ban-current';
 import type { InstalledRealmBanPage, RealmBanRow } from './realm-bans';
 import { ManagementField, ManagementReference } from './members/management-ui';
 
-export const realmBanActionClass = 'h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere';
+export const realmBanActionClass =
+  'h-auto min-h-9 max-w-full py-2 whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
 
 type Identity = InstalledRealmBanPage['items'][number]['account'];
 

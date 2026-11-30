@@ -2,7 +2,7 @@ import { workerTestEnv } from '../../support/worker-env.ts';
 
 /** A fresh process owns the real default WorkContext and DBOS singleton. */
 export async function accountErasureWorker(databaseUrl: string) {
-  const child = Bun.spawn([process.execPath, 'src/worker.ts'], {
+  const child = Bun.spawn([process.execPath, '--no-env-file', 'src/worker.ts'], {
     cwd: `${import.meta.dir}/../../..`,
     env: {
       ...process.env,

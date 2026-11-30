@@ -1,4 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
+import type { FeedPostPhoto } from './contract/feed.ts';
+import { DocumentImagePresentationSchema } from './schemas.ts';
+import { READING_PAGE_DOCUMENT_MEDIA_LIMIT } from './contract/reading-page.ts';
 import { FeedViewerPersonalActionsSchema } from './feed-viewer-schema.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
@@ -139,27 +142,14 @@ function reactionAdvice() {
   );
 }
 /** Feed-local only: Semantic summaries and public Search caches carry no viewer slot. */
-const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
-export type FeedSubjectReactionKind = (typeof subjectReactionKinds)[number];
-export const FeedSubjectReactionKindSchema = t.Unsafe<FeedSubjectReactionKind>(
-  t.Union(subjectReactionKinds.map((kind) => t.Literal(kind))),
-);
-const subjectReactionCounts = t.Object(
-  {
-    like: t.Optional(t.Integer({ minimum: 1 })),
-    love: t.Optional(t.Integer({ minimum: 1 })),
-    laugh: t.Optional(t.Integer({ minimum: 1 })),
-    insightful: t.Optional(t.Integer({ minimum: 1 })),
-    sad: t.Optional(t.Integer({ minimum: 1 })),
-  },
-  closed,
-);
+export type FeedSubjectReactionKind = ViewerReactionKind;
+export const FeedSubjectReactionKindSchema = t.Unsafe<FeedSubjectReactionKind>(reactionKind());
 export const FeedSubjectReactionsSchema = t.Object(
   {
     target: t.Object({ targetKind: t.Literal('subject'), targetId: uuid }, closed),
     counts: t.Union([
       t.Object(
-        { state: t.Literal('available'), values: subjectReactionCounts, asOf: t.Union([reactionFreshness, t.Null()]) },
+        { state: t.Literal('available'), values: reactionCounts, asOf: t.Union([reactionFreshness, t.Null()]) },
         closed,
       ),
       t.Object({ state: t.Literal('unavailable') }, closed),
@@ -182,6 +172,7 @@ function feedSubjectSummary() {
 }
 
 export type FeedContentSummary = {
+  photos?: readonly FeedPostPhoto[];
   author?: FeedAuthor;
   excerpt?: string;
   reviewContext?: FeedReviewContext;
@@ -221,8 +212,17 @@ const conversationActivity = t.Unsafe<FeedConversationActivity>(
   ]),
 );
 type FeedPostContentSummary = FeedContentSummaryFields & { parentContext?: FeedParentContext };
+function feedPhotos() {
+  return t.Optional(
+    t.Array(t.Object({ image: DocumentImagePresentationSchema(), alt: t.String({ maxLength: 4096 }) }, closed), {
+      minItems: 1,
+      maxItems: READING_PAGE_DOCUMENT_MEDIA_LIMIT,
+    }),
+  );
+}
 function contentSummaryFields() {
   return memoizedValue(contentSummaryFields, () => ({
+    photos: feedPhotos(),
     author: t.Optional(FeedAuthorSchema),
     excerpt: t.Optional(t.String({ maxLength: 160 })),
     reviewContext: t.Optional(FeedReviewContextSchema),
@@ -280,6 +280,7 @@ function discoveryReviewSummary() {
       PublicReviewDiscoverySummary &
         Pick<
           FeedContentSummaryFields,
+          | 'photos'
           | 'reactionTarget'
           | 'reactions'
           | 'viewerReaction'
@@ -295,6 +296,7 @@ function discoveryReviewSummary() {
           title: nullable,
           author: t.Optional(t.Object({ displayName: nullable, handle: nullable }, closed)),
           excerpt: t.Optional(t.String({ maxLength: 640 })),
+          photos: feedPhotos(),
           subject: t.Optional(t.Union([t.Object({ id: uuid, title: nullable }, closed), t.Null()])),
           reviewContext: t.Optional(FeedReviewContextSchema),
           conversationActivity: t.Optional(conversationActivity),

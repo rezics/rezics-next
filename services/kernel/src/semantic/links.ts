@@ -1,7 +1,3 @@
-import { preparedStatementClient } from '../database/native-source-query.ts';
-import globalInboundLinksByProperty from './global-inbound-links-by-property.sql';
-import globalOutboundLinksByProperty from './global-outbound-links-by-property.sql';
-import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
@@ -35,7 +31,9 @@ import { withReadTransaction } from './read.ts';
 import type { Pool, PoolClient } from 'pg';
 import { runCommand } from '../command/command.ts';
 import { partitionReadClients, withConnection } from '../database/pool.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import { projectBatch, type Envelope } from '../events/log.ts';
+import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Relay } from '../events/relays.ts';
 import { readAuthorizedSubjectIdentity } from './eligibility.ts';
 import { deadlineFor } from '../request/deadline.ts';
@@ -57,9 +55,12 @@ import {
   LINKS_CHANGED,
   LINKS_PROJECTED,
 } from './events.ts';
+import globalInboundLinksByProperty from './global-inbound-links-by-property.sql';
+import globalOutboundLinksByProperty from './global-outbound-links-by-property.sql';
 import listInboundLinksByProperty from './list-inbound-links-by-property.sql';
 import listInboundLinks from './list-inbound-links.sql';
 import { PageCursorError } from './page.ts';
+import type { AdmissionYield } from '../http/admission.ts';
 import { pendingMergeSources, waitForSubjectLinks } from './link-freshness.ts';
 export { waitForSubjectLinks } from './link-freshness.ts';
 import readVisibility from './read-visibility.sql';
@@ -877,6 +878,7 @@ export function linkProjection(pool: Pool): Relay {
       projectBatch(pool, {
         consumer: LINKS_CONSUMER,
         partition,
+        classifyBeforeLock: true,
         noEffects: linksUnaffected,
         apply: (envelopes) => applyLinkBatch(pool, envelopes),
       }),
@@ -1129,6 +1131,7 @@ export async function listSubjectLinks(
     prepareAuthorization?: () => Promise<AccessCheck>;
     deadline?: number;
     seen: readonly SessionComponent[];
+    yieldAdmission?: AdmissionYield;
     caughtUp?: boolean;
   },
 ): Promise<SubjectLinksPage> {
@@ -1169,7 +1172,9 @@ export async function listSubjectLinks(
     if (!validAfter(decoded.after, options.property)) throw new PageCursorError('invalid');
     cursor = decoded;
   }
-  let caughtUp = options.caughtUp ?? (await waitForSubjectLinks(pool, options.seen, options.subject, deadline));
+  let caughtUp =
+    options.caughtUp ??
+    (await waitForSubjectLinks(pool, options.seen, options.subject, deadline, [], options.yieldAdmission));
   const readPage = async (refreshAuthorization = true) => {
     if (refreshAuthorization) await refreshStatementReaderAuthorization();
     const authorize =
@@ -1384,7 +1389,14 @@ export async function listSubjectLinks(
       snapshot.page.freshness.caught_up = false;
       break;
     }
-    caughtUp = await waitForSubjectLinks(pool, options.seen, options.subject, deadline, pendingMembers);
+    caughtUp = await waitForSubjectLinks(
+      pool,
+      options.seen,
+      options.subject,
+      deadline,
+      pendingMembers,
+      options.yieldAdmission,
+    );
     // Even an unready wait can outlive evidence or a grant. Recheck current
     // source authority before returning either a fresh or an eventual page.
     snapshot = await readPage();

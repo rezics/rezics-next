@@ -1,14 +1,17 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import type { Pool } from 'pg';
+import { PARTITIONS } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { runOperationalTransaction, enqueueIntent } from '../command/operational.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import {
   recoverCreatorSale,
+  emptyCreatorSalesBootstrapHome,
   bootstrapCreatorSalesHome,
   bootstrapCreatorSalesIntentsHome,
 } from '../commerce/creator-sales-work.ts';
-import { recoverSubjectListing, bootstrapSubjectListingHome } from '../library/listing.ts';
+import { recoverSubjectListing, bootstrapSubjectListingHome, emptyListingBootstrapHome } from '../library/listing.ts';
 import { LiveCopyPendingError } from './live-copy.ts';
 import { readLiveCopyLineage } from './live-copy-lineage.ts';
 import { CommandUnavailableError } from './unavailable.ts';
@@ -36,6 +39,32 @@ export async function recoverLiveCopyPartition(
     throw error;
   }
 }
+async function completeEmptyBootstrapHome(context: Pick<WorkContext, 'pool' | 'client'>, partition: number) {
+  return runOperationalTransaction(
+    context.pool,
+    { mode: 'work-step', partition, kind: WORKFLOW, accounts: [], workClient: context.client },
+    async (tx) => {
+      await readLiveCopyLineage(tx, partition);
+      const frontier = await tx.query<{ complete: boolean }>(
+        `SELECT covered AND sales_covered AND work_covered AND receipts_covered AS complete
+         FROM access.live_copy_bootstrap WHERE partition_no=$1 FOR UPDATE`,
+        [partition],
+      );
+      if (!frontier.rows.length) throw new LiveCopyPendingError('Live copy migration frontier unavailable');
+      if (frontier.rows[0]!.complete) return true;
+      if (!(await emptyListingBootstrapHome(tx, partition)) || !(await emptyCreatorSalesBootstrapHome(tx, partition)))
+        return false;
+      // This serializable home transaction observed all five raw inventories empty under the original frontier lock.
+      await tx.query(
+        `UPDATE access.live_copy_bootstrap SET covered=true, sales_covered=true, work_covered=true, receipts_covered=true
+         WHERE partition_no=$1`,
+        [partition],
+      );
+      return true;
+    },
+  );
+}
+
 async function recoverHome(context: Pick<WorkContext, 'pool' | 'client'>, partition: number): Promise<boolean> {
   const pending = await withReadTransaction(
     context.pool,
@@ -54,6 +83,7 @@ async function recoverHome(context: Pick<WorkContext, 'pool' | 'client'>, partit
       ).rows[0],
   );
   if (!pending) {
+    if (await completeEmptyBootstrapHome(context, partition)) return false;
     try {
       if (await bootstrapSubjectListingHome(context, partition)) return true;
     } catch (error) {
@@ -84,11 +114,33 @@ async function recoverHome(context: Pick<WorkContext, 'pool' | 'client'>, partit
   else throw new Error('Unknown native live copy module');
   return true;
 }
+/** Seek scheduler candidates only. Each of the four migration frontiers still needs its native owner. */
+export async function nextLiveCopyRecoveryHome(pool: Pool, from: number): Promise<number> {
+  if (!Number.isInteger(from) || from < 0 || from > PARTITIONS) throw new RangeError('Invalid live copy frontier');
+  if (from === PARTITIONS) return PARTITIONS;
+  const result = await pool.query<{ partition_no: number }>(
+    `SELECT partition_no FROM (
+       (SELECT partition_no FROM access.live_copy_bootstrap WHERE partition_no >= $1
+        AND NOT (covered AND sales_covered AND work_covered AND receipts_covered)
+        ORDER BY partition_no LIMIT 1)
+       UNION ALL
+       (SELECT route / 16 AS partition_no FROM access.live_copy_transition
+        WHERE route >= $1 * 16 AND state='pending' ORDER BY route, next_run, transition_id LIMIT 1)
+     ) candidates ORDER BY partition_no LIMIT 1`,
+    [from],
+  );
+  return result.rows[0]?.partition_no ?? PARTITIONS;
+}
+
 export async function registerLiveCopyRecovery(context: WorkContext) {
-  const advance = DBOS.registerStep((partition: number) => recoverLiveCopyPartition(context, partition), {
-    name: 'access.liveCopy.page',
-    ...COMMAND_STEP_RETRIES,
-  });
+  const advance = DBOS.registerStep(
+    async (from: number): Promise<number | boolean> => {
+      const home = await nextLiveCopyRecoveryHome(context.pool, from);
+      if (home === PARTITIONS || (await recoverLiveCopyPartition(context, home))) return home;
+      return nextLiveCopyRecoveryHome(context.pool, home + 1);
+    },
+    { name: 'access.liveCopy.page', ...COMMAND_STEP_RETRIES },
+  );
   const continuation = DBOS.registerStep(
     async (input: Sweep) => {
       if (
@@ -118,8 +170,9 @@ export async function registerLiveCopyRecovery(context: WorkContext) {
   );
   DBOS.registerWorkflow(
     async (input: Sweep) => {
-      const processed = await advance(input.partition);
-      const partition = processed ? input.partition : input.partition + 1;
+      const next = await advance(input.partition);
+      // Existing durable pages recorded whether their exact input home had more work.
+      const partition = typeof next === 'number' ? next : input.partition + (next ? 0 : 1);
       if (partition < 4096) await continuation({ ...input, partition, segment: input.segment + 1 });
     },
     { name: WORKFLOW },

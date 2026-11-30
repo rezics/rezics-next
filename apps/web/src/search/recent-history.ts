@@ -35,6 +35,7 @@ export type RecentHistory = {
   persistence: 'local' | 'memory' | 'unavailable';
   sync: 'local-only' | 'pending' | 'synced';
   failure?: 'unavailable' | 'conflict';
+  setOpen?(open: boolean): void;
   clear?(): void;
   retry?(): void;
   remember(query: string, scope?: SearchScope, languages?: readonly string[], syntax?: 'advanced'): void;

@@ -40,7 +40,7 @@ export type NativeImage = Readonly<{
   }>[];
 }>;
 
-export async function mediaRealmDownloadFixture() {
+export async function mediaRealmDownloadFixture(publicRealmBoardVisibility: 'published' | 'protected' = 'protected') {
   const db = await openGrowthDatabase();
   db.pool.options.max = 1;
   const auth = await nativeFixture(db.pool);
@@ -455,7 +455,7 @@ export async function mediaRealmDownloadFixture() {
   await grant(bob.accountId, protectedRealm.boardId, ['board:read']);
   await grant(bob.accountId, privateImage.id, ['media:read']);
 
-  const publicRealm = await realmBoard('public', 'protected');
+  const publicRealm = await realmBoard('public', publicRealmBoardVisibility);
   await allowGrantor(publicRealm.realmId);
   await allowGrantor(publicRealm.boardId);
   await grant(alice.accountId, publicRealm.boardId, ['board:read', 'thread:create']);

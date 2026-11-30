@@ -46,6 +46,31 @@ function installedElysiaTypeFile(name: string): string {
   return realpathSync(join(dirname(require.resolve('elysia/package.json')), 'dist', 'type', name));
 }
 
+test('route CSS is discoverable in development and stays with the rendering component in production', () => {
+  const styles = ['#dev-route-styles/threads/post-reading.css', '#dev-route-styles/books/reader/display-settings.css'];
+  function resolveStyles(condition: string): string[] {
+    const result = Bun.spawnSync(
+      [
+        'node',
+        '--conditions=' + condition,
+        '--input-type=module',
+        '-e',
+        'console.log(JSON.stringify(process.argv.slice(1).map(path => import.meta.resolve(path))))',
+        ...styles,
+      ],
+      { cwd: appRoot },
+    );
+    expect(result.exitCode).toBe(0);
+    return JSON.parse(result.stdout.toString());
+  }
+  const [post, reader] = resolveStyles('development');
+  expect(post).toMatch(/\/threads\/post-reading\.css$/);
+  expect(reader).toMatch(/\/books\/reader\/display-settings\.css$/);
+  const built = resolveStyles('production');
+  expect(new Set(built).size).toBe(1);
+  expect(built[0]).toMatch(/\/route-styles-built\.mjs$/);
+});
+
 test('Worker Vite loads Elysia and Eden ESM and replaces TypeBox loaders with live re-exports', () => {
   const clientPackage = join(workspaceRoot, 'packages/client/package.json');
   const typeFile = installedElysiaTypeFile('typebox-type.mjs');

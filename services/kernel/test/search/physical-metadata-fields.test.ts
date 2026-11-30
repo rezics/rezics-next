@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import {
   createDiscoveryIndex,
+  discoveryAlias,
   discoveryIndexName,
   discoveryIndexUuid,
   readDiscoveryPhysicalIdentity,
@@ -9,6 +10,10 @@ import {
   subjectIndexDefinition,
   subjectIndexName,
 } from '../../src/search/indices.ts';
+import {
+  DISCOVERY_FORMAT_IDENTITY_QUERY,
+  matchesDiscoveryFormatIdentity,
+} from '../../src/search/discovery-format-identity.ts';
 import { listPhysicalSubjectGenerations } from '../../src/search/generation-inventory.ts';
 import {
   readIdentityIndexIncarnation,
@@ -126,6 +131,53 @@ test('exact physical reads retain the UUID and all aliases at fixed wire cost as
     await expect(readSearchWriterPhysicalTarget(search, created[0]!)).rejects.toThrow();
   } finally {
     for (const index of created) await search.request('DELETE', '/' + index);
+  }
+});
+
+test('a Discovery alias proves its sole physical allocation and UUID in one native observation', async () => {
+  const prefix = `aliased-${randomUUID().slice(0, 8)}-`;
+  const first = discoveryIndexName(prefix, 1);
+  const second = discoveryIndexName(prefix, 2);
+  const alias = discoveryAlias(prefix);
+  const allocated: string[] = [];
+  const { client, calls } = measured();
+  const firstAllocation = randomUUID();
+  try {
+    await createDiscoveryIndex(search, prefix, 1, firstAllocation);
+    allocated.push(first);
+    await createDiscoveryIndex(search, prefix, 2, randomUUID());
+    allocated.push(second);
+    expect(await readDiscoveryPhysicalIdentity(client, first, alias)).toBeNull();
+    await search.request('POST', '/_aliases', { actions: [{ add: { index: first, alias } }] });
+    const expected = await readDiscoveryPhysicalIdentity(search, first);
+    const format = await search.request<Record<string, { mappings: { properties: Record<string, unknown> } }>>(
+      'GET',
+      `/${first}`,
+      undefined,
+      { query: DISCOVERY_FORMAT_IDENTITY_QUERY },
+    );
+    const binding = { uuid: expected!.uuid, incarnation: firstAllocation };
+    expect(matchesDiscoveryFormatIdentity(format.body, first, binding)).toBe(true);
+    expect(matchesDiscoveryFormatIdentity(format.body, second, binding)).toBe(false);
+    expect(matchesDiscoveryFormatIdentity(format.body, first, { ...binding, uuid: randomUUID() })).toBe(false);
+    expect(matchesDiscoveryFormatIdentity(format.body, first, { ...binding, incarnation: randomUUID() })).toBe(false);
+    delete format.body[first]!.mappings.properties.credit_search_complete;
+    expect(matchesDiscoveryFormatIdentity(format.body, first, binding)).toBe(false);
+    expect(await readDiscoveryPhysicalIdentity(client, first, alias)).toEqual(expected);
+    expect(calls.at(-1)?.body).toEqual({
+      [first]: {
+        aliases: { [alias]: {} },
+        mappings: { _meta: { incarnation: firstAllocation } },
+        settings: { index: { uuid: expected!.uuid } },
+      },
+    });
+    await search.request('POST', '/_aliases', { actions: [{ add: { index: second, alias } }] });
+    expect(await readDiscoveryPhysicalIdentity(client, first, alias)).toBeNull();
+    await search.request('POST', '/_aliases', { actions: [{ remove: { index: first, alias } }] });
+    expect(await readDiscoveryPhysicalIdentity(client, first, alias)).toBeNull();
+    expect(calls.map(({ path }) => path)).toEqual(Array(4).fill(`/${alias}`));
+  } finally {
+    for (const index of allocated) await search.request('DELETE', `/${index}`);
   }
 });
 

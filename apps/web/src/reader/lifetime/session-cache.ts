@@ -178,3 +178,8 @@ export function ownedSessionCsrfToken(): string | null {
 export function sessionCsrfToken(): string | null {
   return typeof window === 'undefined' ? null : ownedSessionCsrfToken();
 }
+
+export function csrfHeaders(): HeadersInit {
+  const token = sessionCsrfToken() ?? '';
+  return { 'X-CSRF-Token': token };
+}

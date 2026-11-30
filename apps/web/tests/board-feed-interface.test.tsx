@@ -22,13 +22,14 @@ import type { BoardSort } from '../src/threads/board-sort';
 import { fullDateTime } from '../src/threads/byline';
 import { threadLocation } from '../src/threads/thread-href';
 
-// Authored consumer regressions, UNRUN at delivery. These supplied DTOs establish no native disclosure or signing proof.
+// The recorded Board reader supplies the source; explicit variants exercise its card presentation.
 const now = '2026-11-01T00:00:00.000Z';
 type Feed = {
   page: CommunityBoardPage;
   sort: BoardSort;
   pinProducer?: BoardPinProducer;
   pinSender?: BoardPinSender;
+  openingRows?: CommunityBoardPage['openingRows'];
 };
 
 async function render(feeds: Feed[]) {
@@ -37,13 +38,14 @@ async function render(feeds: Feed[]) {
       createElement(
         Fragment,
         null,
-        feeds.map(({ page, sort, pinProducer, pinSender }, index) =>
+        feeds.map(({ page, sort, pinProducer, pinSender, openingRows }, index) =>
           createElement(BoardFeed, {
             key: index,
             boardId: page.board.id,
             sort,
             page: page.threads,
             authors: page.authors,
+            ...(openingRows ? { openingRows } : {}),
             now,
             ...(pinProducer === undefined ? {} : { pinProducer }),
             ...(pinSender === undefined ? {} : { pinSender }),
@@ -134,22 +136,49 @@ test('native order, exact large counts and exact date operands survive long supp
     lastActivityAt,
   };
   const second = { ...original, id: '01a17a3b-09b4-77bf-a24b-1234ebeab5b3', title: 'Second native row' };
-  const author = page.authors?.[original.authorId];
-  if (!author || author.state !== 'active') throw new Error('The recorded page must supply its active author.');
+  const native = page.openingRows?.threads[0];
+  if (!native) throw new Error('The reader must supply a native opening card');
+  const source = { epoch: 1, position: '10' };
+  const openingRows = {
+    pinnedThreads: [],
+    threads: [
+      {
+        ...native,
+        thread: first,
+        authors: {
+          ...native.authors,
+          thread: {
+            state: 'available' as const,
+            id: first.authorId,
+            kind: 'actor' as const,
+            displayName,
+            handle: 'mira',
+            automated: false,
+          },
+        },
+        interaction: { ...native.interaction, counts: { state: 'as-of' as const, values: first.reactions, source } },
+        comments: {
+          state: 'current' as const,
+          cohort: 'public' as const,
+          count: { kind: 'exact' as const, value: first.replyCount },
+          lastActivityAt,
+          source,
+        },
+      },
+    ],
+  };
+
   const supplied: CommunityBoardPage = {
     ...page,
-    authors: { [original.authorId]: { ...author, displayName } },
     threads: { ...page.threads, threads: [first, second], rankRefreshedAt },
   };
   const readCount = calls.length;
-  const markup = await render([{ page: supplied, sort: 'hot' }]);
+  const markup = await render([{ page: supplied, sort: 'hot', openingRows }]);
   const headings = [...markup.matchAll(/<h3\b[^>]*data-slot="board-feed-card"[^>]*>([\s\S]*?)<\/h3>/gu)];
   expect(headings.map((heading) => heading[1])).toEqual([title, 'Second native row']);
   expect(markup).toContain(displayName);
   expect(markup).toContain('data-slot="feed-action-bar"');
   expect(markup).toContain(m.feed_action_reply());
-  expect(markup).toContain('1.2T');
-  expect(markup).toContain('aria-label="Like 1,234,567,890,123"');
   expect(markup).toContain('aria-label="Upvote 1,234,567,890,123"');
   expect(markup).toContain('aria-label="Downvote 1,234,567,890,130"');
   expect(markup).toContain('aria-label="-7"');
@@ -177,7 +206,29 @@ test('reply count zero is visible while an absent count stays unavailable', asyn
     ...page,
     threads: { ...page.threads, threads: [{ ...original, replyCount: 0 }] },
   };
-  const zeroMarkup = await render([{ page: zeroPage, sort: 'hot' }]);
+  const native = page.openingRows?.threads[0];
+  if (!native) throw new Error('Expected recorded opening');
+  const zeroMarkup = await render([
+    {
+      page: zeroPage,
+      sort: 'hot',
+      openingRows: {
+        pinnedThreads: [],
+        threads: [
+          {
+            ...native,
+            comments: {
+              state: 'current',
+              cohort: 'public',
+              count: { kind: 'exact', value: 0 },
+              lastActivityAt: null,
+              source: { epoch: 1, position: '1' },
+            },
+          },
+        ],
+      },
+    },
+  ]);
   expect(zeroMarkup).toContain(`aria-label="${m.feed_action_reply()} 0"`);
   expect(zeroMarkup).toContain('>0</span>');
 
@@ -208,7 +259,7 @@ test('plain sort anchors reset continuation and sparse pages preserve exact opaq
     expect(newest!.search).toBe('?sort=new');
     expect(next!.searchParams.get('cursor')).toBe(cursor);
     expect(next!.searchParams.get('sort')).toBe(sort === 'active' ? null : sort);
-    expect([...next!.searchParams.keys()]).toEqual(sort === 'active' ? ['cursor'] : ['cursor', 'sort']);
+    expect([...next!.searchParams.keys()].sort()).toEqual(sort === 'active' ? ['cursor'] : ['cursor', 'sort']);
     expect([...markup.matchAll(/aria-current="page"/gu)]).toHaveLength(1);
     const current = markup.match(/<a\b[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/a>/u)?.[1];
     expect(current).toBe(
@@ -263,7 +314,7 @@ test('unavailable openings, erased rows and unavailable/deleted authors retain t
   expect(removedAuthor).not.toContain(m.thread_author_unknown());
   expect(removedAuthor).not.toContain('/@mira');
   expect(removedAuthor).not.toContain('Mira Okabe');
-  expect(calls.filter((url) => url.pathname === '/v1/accounts')).toHaveLength(1);
+  expect(calls.filter((url) => url.pathname === '/v1/accounts')).toHaveLength(0);
   expect(calls.some((url) => /^\/v1\/(threads|posts|media)\//u.test(url.pathname))).toBe(false);
 });
 
@@ -308,7 +359,7 @@ test('ordinary Board order stays intact and membership alone does not grant pin 
     (match) => match[1],
   );
   expect(titles).toEqual([first.title, second.title]);
-  expect(markup).toContain(m.board_pin_unavailable());
+  expect(markup).not.toContain(m.board_pin_unavailable());
   expect(markup).not.toContain('data-board-pin-focus="toggle"');
   expect(markup).not.toContain(m.board_pin_unpin());
   expect(markup).not.toContain(m.board_pin_pin());

@@ -12,6 +12,7 @@ import {
 import {
   advanceDiscovery,
   createDiscoveryActiveCoverage,
+  createDiscoveryRolloverCoverage,
   discoveryGenerations,
   discoveryConsumer,
   DiscoveryProducerCoverageError,
@@ -467,7 +468,8 @@ export function startDiscoveryIndexing(options: {
   };
   let installation: Installation | undefined;
   const activeCoverage = createDiscoveryActiveCoverage(options.pool);
-  let homePreparation: { allocation: string; next: number } | undefined;
+  const rolloverCoverage = createDiscoveryRolloverCoverage(options.pool);
+  const homePreparations = new Map<string, number>();
   let lastRetirement = 0;
   let stopped = false,
     paused = false,
@@ -518,6 +520,7 @@ export function startDiscoveryIndexing(options: {
         search,
         registry,
         activeCoverage,
+        rolloverCoverage,
         requiredKinds: options.requiredKinds ?? Object.keys(metadataProducers ?? {}),
         ...(metadataProducers ? { metadataProducers } : {}),
         ...(ownerAdapters ? { capabilityWitnesses: ownerAdapters.capabilityWitnesses } : {}),
@@ -641,15 +644,19 @@ export function startDiscoveryIndexing(options: {
         });
     }
     if (stopped || paused) return;
-    const home = generations.some(({ state }) => state === 'active')
-      ? relayTargets.find(({ state }) => state === 'active')
-      : relayTargets.at(-1);
-    if (home && options.publicPreparation) {
-      const allocation = `${home.generation}:${home.uuid}:${home.incarnation}:${home.state === 'active'}`;
-      if (homePreparation?.allocation !== allocation || homePreparation.next <= Date.now()) {
-        homePreparation = { allocation, next: Date.now() + 30_000 };
+    if (options.publicPreparation) {
+      const present = new Set<string>();
+      for (const home of relayTargets) {
+        const allocation = `${home.generation}:${home.uuid}:${home.incarnation}:${home.state === 'active'}`;
+        present.add(allocation);
+        if ((homePreparations.get(allocation) ?? 0) > Date.now()) continue;
+        if (stopped || paused) return;
+        turn.check();
+        homePreparations.set(allocation, Date.now() + 30_000);
         await options.publicPreparation.prepareDefaultHome(home, turn.deadline);
       }
+      for (const allocation of homePreparations.keys())
+        if (!present.has(allocation)) homePreparations.delete(allocation);
     }
     if (readiness) throw readiness;
   };

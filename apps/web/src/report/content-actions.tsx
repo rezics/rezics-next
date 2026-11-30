@@ -222,6 +222,9 @@ export function PostActions({
   verification,
   extraEntries,
   canonicalHref,
+  triggerClassName,
+  closeOnNavigation = false,
+  inlineActions = false,
   commandLease,
   canStartReport = true,
 }: {
@@ -231,6 +234,9 @@ export function PostActions({
   extraEntries?: MenuEntry[];
   /** An admitted feed-row destination; detail callers keep their existing local target anchor. */
   canonicalHref?: string;
+  triggerClassName?: string | undefined;
+  closeOnNavigation?: boolean;
+  inlineActions?: boolean;
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
   /** Current native advice gates new reports while an admitted uncertain report keeps its owner. */
@@ -265,6 +271,9 @@ export function PostActions({
       target={target}
       {...(revisionId !== undefined ? { revisionId } : {})}
       verification={verification}
+      triggerClassName={triggerClassName}
+      closeOnNavigation={closeOnNavigation}
+      inlineActions={inlineActions}
       canStartReport={canStartReport}
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
@@ -285,6 +294,9 @@ function ReportActionsVisit({
   canStartReport,
   extraEntries,
   canonicalHref,
+  triggerClassName,
+  closeOnNavigation = false,
+  inlineActions = false,
   commandLease,
 }: {
   activeOwner: MutableRefObject<OwnerToken | null>;
@@ -298,6 +310,9 @@ function ReportActionsVisit({
   canStartReport: boolean;
   extraEntries?: MenuEntry[];
   canonicalHref?: string;
+  triggerClassName?: string | undefined;
+  closeOnNavigation?: boolean;
+  inlineActions?: boolean;
   commandLease?: OperationLease<'report'>;
 }) {
   const [reportOpen, setReportOpen] = useState(false);
@@ -373,7 +388,7 @@ function ReportActionsVisit({
     if (event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const menuItem = target.closest('[role="menuitem"]');
+    const menuItem = target.closest('[role="menuitem"], [data-copy-content-link]');
     if ((menuItem?.getAttribute('aria-label') ?? menuItem?.textContent?.trim()) === m.report_copy())
       armKeyboardCopyIntent();
   };
@@ -382,8 +397,9 @@ function ReportActionsVisit({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      // StrictMode also cleans up the initial closed mount before its menu can open.
+      if (reportOpenRef.current) openIncarnation.current += 1;
       reportOpenRef.current = false;
-      openIncarnation.current += 1;
       tokenRevision.current += 1;
       tokenRef.current = '';
       idempotencyKey.current = '';
@@ -540,7 +556,7 @@ function ReportActionsVisit({
         idempotencyKey.current = crypto.randomUUID();
         reset.current = null;
         setToken({ value: '', revision: tokenRevision.current });
-        setCeremony(openIncarnation.current);
+        setCeremony(ceremonyRef.current);
         setReportId(null);
         setReportError(null);
         setRetryError(null);
@@ -687,9 +703,12 @@ function ReportActionsVisit({
         <ContentActions
           key={ceremony}
           ownsContent={false}
+          inlineActions={inlineActions}
           {...(extraEntries ? { extraEntries } : {})}
           onCopyLink={copyLink}
           triggerRef={copyTrigger}
+          triggerClassName={triggerClassName}
+          closeOnNavigation={closeOnNavigation}
           onReport={report}
           onReportOpenChange={changeReportOpen}
           reportOpen={reportOpen}

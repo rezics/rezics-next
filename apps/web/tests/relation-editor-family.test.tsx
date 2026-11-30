@@ -59,7 +59,7 @@ async function mounted() {
     await click(scope, action);
     const group = within(scope).getByRole('group', { name: m.candidate_confirm_title({ action }) }) as HTMLElement;
     expect(within(group).getByRole('heading', { level: 2, name: m.candidate_confirm_title({ action }) })).toBeTruthy();
-    expect(group.className).toContain('motion-reduce:before:transition-none');
+    expect(group.className).toContain('list-row-overlay');
     // A deliberate keyboard stop reaches confirmation and then its separate Cancel control.
     const submit = within(group).getByRole('button', { name: action }) as HTMLElement;
     submit.focus();
@@ -194,9 +194,7 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
       const property = within(scope).getByRole('combobox', { name: m.relation_property() });
       expect(property.tagName).toBe('SELECT');
       expect(scope.querySelector('fieldset > legend [data-content-item-slot="title"]')?.tagName).toBe('H2');
-      expect(scope.querySelector('fieldset')?.parentElement?.className).toContain(
-        'has-[:focus-visible]:before:opacity-100',
-      );
+      expect(scope.querySelector('fieldset')?.parentElement?.className).toContain('list-row-overlay');
       expect(scope.querySelectorAll('input[id*="-qualifier-"]')).toHaveLength(2);
       expect(scope.querySelector('input[id$="qualifier-0"]')).toBeNull(); // Entity-valued P453 remains a picker.
       expect(scope.querySelector('input[id$="qualifier-1"]')).not.toBeNull();

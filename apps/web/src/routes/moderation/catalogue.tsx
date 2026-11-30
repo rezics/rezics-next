@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback } from 'react';
-import { CatalogueReportsVisit, catalogueReportsSearch } from '../../moderation/catalogue-reports-page';
+import { catalogueReportsSearch } from '../../moderation/catalogue-reports-address';
+import { CatalogueReportsVisit } from '../../moderation/catalogue-reports-page';
 
 export const Route = createFileRoute('/moderation/catalogue')({
   validateSearch: catalogueReportsSearch,

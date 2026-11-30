@@ -44,7 +44,7 @@ export function SubjectPassage({
       {...(open === undefined ? {} : { open })}
       {...(onOpenChange ? { onToggle: (event) => onOpenChange(event.currentTarget.open) } : {})}
     >
-      <summary className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4">
+      <summary className="list-none cursor-pointer [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4">
         {excerpt.text && (
           <span
             lang={language}

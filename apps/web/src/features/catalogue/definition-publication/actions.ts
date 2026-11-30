@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { publicationAddress } from './address';
 import { definitionPublicationNative } from './native';
 import {
   isPublicationDigest,
@@ -7,19 +8,13 @@ import {
   type PublicationFailure,
   type PublicationPreview,
   type PublicationRead,
-  type PublicationScope,
 } from './model';
+
+export { publicationAddress };
 
 function requestObject(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid publication request');
   return value as Record<string, unknown>;
-}
-
-export function publicationAddress(value: unknown): { scope: PublicationScope; context?: string } {
-  const input = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-  const context =
-    typeof input.context === 'string' && /^[0-9a-f-]{36}$/i.test(input.context) ? input.context : undefined;
-  return { scope: context ? 'context' : 'platform', ...(context ? { context } : {}) };
 }
 
 async function withPublisher<T>(

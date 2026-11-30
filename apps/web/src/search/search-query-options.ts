@@ -13,6 +13,8 @@ import { createSearchApplication, requestParams } from './search-application';
 import type { SearchPageData, SearchRequestParams } from './search-query-contract';
 import { validateSearchInput } from './search-query-input';
 import { isBookCatalogueSearch } from './search-request';
+import { readWithin } from '../kernel/read-deadline';
+import { searchReadTimeout } from './search-read-timeout';
 
 /** Search composition captures the existing locale-scoped client provider once for every request path. */
 export const searchApplication = createSearchApplication({
@@ -79,26 +81,31 @@ export function searchQueryOptions(
       });
       const signal = AbortSignal.any([querySignal, retired.signal]);
       try {
-        const page = await readSearch({
-          locale,
+        const page = await readWithin(
+          (requestSignal) =>
+            readSearch({
+              locale,
+              signal: requestSignal,
+              data: {
+                query: params.query,
+                ...(params.syntax ? { syntax: params.syntax } : {}),
+                kinds: params.kinds,
+                languages: params.languages,
+                filter: params.filter,
+                ...(params.resourceScope ? { resourceScope: params.resourceScope } : {}),
+                ...(params.ratingPopulation ? { ratingPopulation: params.ratingPopulation } : {}),
+                ...(scoped && reader ? { reader } : {}),
+                ...(params.ranges ? { ranges: params.ranges } : {}),
+                ...(params.condition ? { condition: params.condition } : {}),
+                ...(params.type ? { type: params.type } : {}),
+                facetValues: params.facets,
+                ...(params.cursor ? { cursor: params.cursor } : {}),
+                ...(params.sort ? { sort: params.sort } : {}),
+              },
+            }),
           signal,
-          data: {
-            query: params.query,
-            ...(params.syntax ? { syntax: params.syntax } : {}),
-            kinds: params.kinds,
-            languages: params.languages,
-            filter: params.filter,
-            ...(params.resourceScope ? { resourceScope: params.resourceScope } : {}),
-            ...(params.ratingPopulation ? { ratingPopulation: params.ratingPopulation } : {}),
-            ...(scoped && reader ? { reader } : {}),
-            ...(params.ranges ? { ranges: params.ranges } : {}),
-            ...(params.condition ? { condition: params.condition } : {}),
-            ...(params.type ? { type: params.type } : {}),
-            facetValues: params.facets,
-            ...(params.cursor ? { cursor: params.cursor } : {}),
-            ...(params.sort ? { sort: params.sort } : {}),
-          },
-        });
+          searchReadTimeout,
+        );
         signal.throwIfAborted();
         return page;
       } catch (error) {

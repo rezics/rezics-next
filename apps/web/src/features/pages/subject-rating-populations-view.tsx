@@ -34,7 +34,7 @@ export type PopulationTransport = (input: PopulationInput, signal?: AbortSignal)
 const transport: PopulationTransport = (data, signal) =>
   readSubjectRatingPopulations(signal ? { data, signal } : { data });
 const actionClass =
-  'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'max-w-full whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
 let serial = 0;
 
 /** Subscribes before a mounted owner starts work. Cache observations retire monotonically before React commits. */

@@ -6,7 +6,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, AccessClient, Actor, Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { readRealm } from './realm-read.ts';
-import { systemCommunityClock, type CommunityAmbient } from './ambient.ts';
+import type { CommunityAmbient } from './ambient.ts';
 import { spaceEligibilityAccessWork, viewerActionEligibilityWork } from './eligibility-access-work.ts';
 import type { Space, SpaceDependencies } from './space.ts';
 import read from './space-read.sql';
@@ -95,10 +95,8 @@ export async function readSpaceForViewer(
   );
 }
 
-export function spaceReadEligibility(
-  identity: Resource,
-  clock: () => Date = systemCommunityClock,
-): ResourceEligibility {
+/** Access supplies the verification instant. The optional clock is accepted for existing callers. */
+export function spaceReadEligibility(identity: Resource, _clock?: () => Date): ResourceEligibility {
   const resource = Object.freeze({ route: identity.route, id: identity.id });
   const native = spaceEligibilityAccessWork<Awaited<ReturnType<typeof eligibilityRead.run>>>(resource);
   return createResourcePublicEligibility<NonNullable<Awaited<ReturnType<typeof eligibilityRead.run>>>>({
@@ -108,7 +106,8 @@ export function spaceReadEligibility(
     prepare(context) {
       return native.prepare(context, async (dispatch) => {
         const { pool, resource: identity } = context;
-        const parameters = { route: identity.route, id: identity.id, at: clock().toISOString() };
+        // Capture the current binding. Verification applies the authoritative read or command time.
+        const parameters = { route: identity.route, id: identity.id, at: 'infinity' };
         return (
           (await dispatch(native.spacePlan, parameters, () => eligibilityRead.run(pool, parameters), true)) ?? null
         );

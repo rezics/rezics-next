@@ -1,5 +1,10 @@
 # Current Realm claim review
 
+The review page presents one list of applications for the named Realm. Each row shows the claimant, pending state
+and original request date. Opening a request places the confirmation in that row and moves keyboard focus to it.
+Community context and approval guidance have separate disclosures below the list. Original dates and account
+identifiers remain available when comparing the application and confirming ownership.
+
 ## Installed operations
 
 The approver uses generated `KernelClient.realms({ realmId }).claimRequests.get` with `limit: 20` and an

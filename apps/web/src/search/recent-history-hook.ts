@@ -10,7 +10,7 @@ import {
   type RecentHistoryOwner,
   type RecentSyncAdapter,
 } from './recent-history';
-import type { RecentSearchSyncAdapter } from './recent-sync';
+import { hasPendingRecentChanges, type RecentSearchSyncAdapter } from './recent-sync';
 import { useRecentSearchSyncAdapter } from './recent-sync-hook';
 import { createRecentBrowserStorage, observeRecentHistoryStorageEvent } from './recent-storage';
 import { useRecentSearchOperation } from './recent-host';
@@ -22,7 +22,11 @@ type Snapshot = {
   version: number;
 };
 /** The delivered local helper owns both Recent and History. Events notify sibling hooks; they hold no store. */
-export function useRecentHistory(bucket: string | null, supplied?: RecentSyncAdapter): RecentHistory {
+export function useRecentHistory(
+  bucket: string | null,
+  supplied?: RecentSyncAdapter,
+  readRemote: 'on-mount' | 'on-open' = 'on-mount',
+): RecentHistory {
   const { host } = useRecentSearchOperation();
   const session = useSyncExternalStore(host.observeSession, host.readSession, host.readSession);
   const currentBucket = useRef(bucket);
@@ -47,6 +51,13 @@ export function useRecentHistory(bucket: string | null, supplied?: RecentSyncAda
     return isCurrent;
   }, [bucket, host, installedSession]);
   installedOwner.current = owner;
+  const [opened, setOpened] = useState<RecentHistoryOwner>();
+  const setOpen = useCallback(
+    (open: boolean) => {
+      if (owner()) setOpened(() => (open ? owner : undefined));
+    },
+    [owner],
+  );
   useLayoutEffect(() => {
     mounted.current = true;
     return () => {
@@ -92,7 +103,8 @@ export function useRecentHistory(bucket: string | null, supplied?: RecentSyncAda
     },
     [bucket, owner],
   );
-  const native = useRecentSearchSyncAdapter(bucket, publish, storage, owner);
+  const closed = readRemote === 'on-open' && opened !== owner;
+  const native = useRecentSearchSyncAdapter(bucket, publish, storage, owner, closed);
   const adapter = native ? (supplied ?? native) : undefined;
   useEffect(() => {
     const read = () => {
@@ -146,6 +158,7 @@ export function useRecentHistory(bucket: string | null, supplied?: RecentSyncAda
       setOutcome({ owner, sync: 'local-only' });
       return;
     }
+    if (closed && !hasPendingRecentChanges(readRecentDocument(storage, bucket))) return;
     const abort = new AbortController();
     setOutcome((last) => ({
       owner,
@@ -176,7 +189,7 @@ export function useRecentHistory(bucket: string | null, supplied?: RecentSyncAda
       },
     );
     return () => abort.abort();
-  }, [bucket, owner, snapshot.bucket, snapshot.version, adapter, attempt]);
+  }, [bucket, owner, snapshot.bucket, snapshot.version, adapter, attempt, closed, storage]);
   const update = (change: 'clear' | string | ((entries: readonly RecentEntry[]) => RecentEntry[])) => {
     if (!bucket || !owner()) return;
     const document = readRecentDocument(storage, bucket);
@@ -204,6 +217,7 @@ export function useRecentHistory(bucket: string | null, supplied?: RecentSyncAda
   };
   return {
     owner,
+    ...(readRemote === 'on-open' ? { setOpen } : {}),
     entries: snapshot.owner === owner ? snapshot.entries : [],
     persistence: !bucket ? 'unavailable' : persistent ? 'local' : 'memory',
     sync: adapter && outcome.owner === owner ? outcome.sync : 'local-only',

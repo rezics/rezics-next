@@ -16,6 +16,7 @@ export const physicalPitStatsQuery = {
   filter_path:
     '_shards,indices.*.uuid,indices.*.shards.*.routing,indices.*.shards.*.commit.user_data.history_uuid,indices.*.shards.*.seq_no',
 };
+export const pitSharingWindowMs = 30_000;
 
 export function completePhysicalShards(stats: Shards | undefined): boolean {
   return (

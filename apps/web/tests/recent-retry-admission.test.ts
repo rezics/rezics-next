@@ -25,7 +25,8 @@ function memory(): RecentStorage {
 test('Native Recent Retry-After prevents early reads and writes through sync, refresh and retry while exact pending commands remain recoverable', async () => {
   const now = 1_700_000_000_000;
   const originalNow = Date.now;
-  Date.now = () => now;
+  let clock = now;
+  Date.now = () => clock;
   try {
     expect(admitRecentRetryHeaders({ 'retry-after': '5' }, now)).toBe(now + 5_000);
     expect(admitRecentRetryHeaders({ 'Retry-After': 'Thu, 01 Jan 1970 00:00:03 GMT' }, 1000)).toBe(3_000);
@@ -88,7 +89,7 @@ test('Native Recent Retry-After prevents early reads and writes through sync, re
       expectedRevision: 4,
       change: attempted.pending.change,
     });
-    Date.now = () => now + 5_000;
+    clock += 5_000;
     expect(reads).toBe(blocked.reads);
     failWrite = false;
     await adapter.retry(entries, signal());

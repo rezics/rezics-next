@@ -15,6 +15,7 @@ import {
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { Value } from 'typebox/value';
 import { EVENT_TYPES } from '../../src/events/catalogue.ts';
+import { withScheduledRelay } from '../../src/events/scheduled-checkpoints.ts';
 import {
   CLASSIFICATION_AGGREGATE_CHANGED,
   CLASSIFICATION_BALLOT_CHANGED,
@@ -169,7 +170,7 @@ async function driveWorker(partitions: readonly number[]): Promise<void> {
   for (let pass = 0; pass < 20; pass++) {
     let delivered = 0;
     for (const partition of homes) {
-      const result = await relay.run(partition);
+      const result = await withScheduledRelay(database.pool, () => relay.run(partition));
       if (result.status === 'stopped') throw new Error(`Classification ballot relay stopped: ${result.reason}`);
       if (result.status === 'busy') throw new Error('Classification ballot relay is already running');
       delivered += result.envelopes;
@@ -295,6 +296,31 @@ test('classification ballot and aggregate events have registered schemas separat
     }),
   ).toBe(true);
   expect(EVENT_TYPES()[CLASSIFICATION_AGGREGATE_CHANGED]).toBeDefined();
+});
+
+test('an unrelated Subject advances the scheduled ballot checkpoint at its recorded epoch and position', async () => {
+  const subject = await createSubject({ type: 'skos:Concept', labels: { en: 'Unrelated ballot checkpoint' } });
+  const partition = partitionOf(routeOf(subject.id)!);
+  const { rows: [birth] } = await database.admin.query<{ epoch: number; position: string }>(
+    `SELECT epoch, position::text FROM core.outbox
+     WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.subject.created.v1'`,
+    [partition, subject.id],
+  );
+  expect(birth).toBeDefined();
+  const previous = BigInt(birth!.position) - 1n;
+  await database.admin.query(
+    `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position) VALUES ($1,$2,$3,$4)
+     ON CONFLICT (partition_no,consumer) DO UPDATE SET epoch=EXCLUDED.epoch,position=EXCLUDED.position`,
+    [partition, consumer, previous === 0n ? null : birth!.epoch, previous.toString()],
+  );
+  const relay = createClassificationBallotRelay(database.pool);
+  const result = await withScheduledRelay(database.pool, () => relay.run(partition));
+  expect(result).toEqual({ status: 'read', envelopes: 1, position: BigInt(birth!.position) });
+  const progress = await database.admin.query(
+    'SELECT epoch, position::text FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2',
+    [partition, consumer],
+  );
+  expect(progress.rows).toEqual([birth]);
 });
 
 test('mounted classification ballots stay private and converge through the durable worker under current disclosure', async () => {

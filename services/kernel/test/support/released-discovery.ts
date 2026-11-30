@@ -32,6 +32,7 @@ import { fromPlainText } from '@rezics/document';
 import type { FilterDocument as Filter } from '@rezics/filter';
 import { randomUUID } from 'node:crypto';
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
+import type { Access } from '../../src/request/access.ts';
 import type { HttpResponse, Persona, StatementInput, Subject } from '../../../../specs/semantic-driver.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -173,6 +174,7 @@ export interface ReleasedDiscoveryFixture {
   readonly platform: Prerequisite;
   readonly setup: {
     openFeatures(groups: readonly ReleasedDiscoveryFeature[]): Promise<void>;
+    discoverableAccount(): Promise<string>;
     spaceCreation(persona: DiscoveryAccountName): Promise<void>;
     realmCreation(persona: DiscoveryAccountName): Promise<void>;
   };
@@ -259,7 +261,9 @@ export async function createReleasedDiscoveryFixture(
   options: {
     version: 1;
     kernelPool?: (url: string) => Pool | Promise<Pool>;
+    observeNativeAccess?(access: Access, pool: Pool): void;
     search?: 'native';
+    mixedDiscovery?: true;
     searchWorker?: 'owned-child';
     writeRateOverrides?: string;
   } = {
@@ -306,7 +310,10 @@ export async function createReleasedDiscoveryFixture(
   };
   const native =
     options.search === 'native'
-      ? releasedDiscoveryRuntime(options.searchWorker === 'owned-child' ? undefined : options.kernelPool)
+      ? releasedDiscoveryRuntime(
+          options.searchWorker === 'owned-child' ? undefined : options.kernelPool,
+          options.mixedDiscovery === true,
+        )
       : undefined;
   const onClockChange = (instant: Date) => {
     native?.onClockChange(instant);
@@ -332,8 +339,10 @@ export async function createReleasedDiscoveryFixture(
         receiptKeys: testReceiptKeys(),
         ...config,
         subjectReading: nativeSubjectReadingApplication(),
+        ...(native && options.mixedDiscovery ? { discovery: native.searchMixed, discoveryKinds: native.discoveryKinds } : {}),
         onAccessReady(access, viewerActions) {
           config.onAccessReady?.(access, viewerActions);
+          options.observeNativeAccess?.(access, config.pool);
           native?.onAccessReady(access);
           if (libraryDomain) throw new Error('Released discovery Library composition already installed');
           installedKernelPool = config.pool;
@@ -998,6 +1007,17 @@ export async function createReleasedDiscoveryFixture(
       },
       setup: {
         openFeatures: (groups) => driver.fixtures.openFeatures(groups),
+        async discoverableAccount() {
+          requireOpen();
+          const account = await driver.fixtures.person('discoverable');
+          const publicRead = await driver.fixtures.send(null, 'GET', '/v1/accounts?ids=' + account.accountId);
+          if (
+            publicRead.status !== 200 ||
+            !(publicRead.body.accounts as { id: string }[]).some((row) => row.id === account.accountId)
+          )
+            throw new Error('New discoverable Account did not reach its owner');
+          return account.accountId;
+        },
         async spaceCreation(persona) {
           requireOpen();
           if (!Object.hasOwn(personas, persona)) throw new Error('Space setup requires a named discovery account');

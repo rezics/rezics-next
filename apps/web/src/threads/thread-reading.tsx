@@ -17,7 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation } from '@tanstack/react-router';
-import type { ThreadReadingPost } from '../routes/threads/$id_.$slug';
+import type { ThreadReadingPost } from './thread-reading-parts';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthors } from '../identity/read';
@@ -560,6 +560,7 @@ export function ThreadReading({
                       onReply={() => selectReplyParent(post.id)}
                       subjects={provenanceSubjects}
                       currentVote={currentPersonal?.reviewVotes[post.id]}
+                      currentVotes={currentPersonal?.reviewVotes}
                       review={firstPost && thread.kind === 'review'}
                     />
                   );

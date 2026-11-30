@@ -8,7 +8,14 @@ import { readAccount } from '../../src/access/account-data.ts';
 import { createResourcePublicEligibility } from '../../src/access/eligibility.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { authoritativeTimeValue, runCommand } from '../../src/command/command.ts';
-import { accessCheck, type AccessClient, type Resource } from '../../src/request/access.ts';
+import {
+  accessCheck,
+  accessCommandAuthorization,
+  actorOf,
+  type AccountActor,
+  type AccessClient,
+  type Resource,
+} from '../../src/request/access.ts';
 import { withRequestDeadline } from '../../src/request/deadline.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -22,7 +29,33 @@ import { createRealAccess } from './real-access.ts';
 
 const pool = createPool(process.env.DATABASE_URL!);
 const admin = createPool(process.env.DATABASE_URL!);
-beforeAll(() => bootstrapRelease(pool, bundledRelease));
+const writerActions = ['subject:create', 'subject:merge'] as const;
+const writers = await createRealAccess(admin, { writer: newId(0x1234) }, writerActions);
+const commands = writers.access({ actions: new Map(writerActions.map((action) => [action, { anonymous: false }])) });
+const global = { route: 0, id: GLOBAL_CONTEXT };
+
+beforeAll(async () => {
+  await bootstrapRelease(pool, bundledRelease);
+  for (const action of writerActions) await writers.grant(global, 'writer', action);
+});
+
+async function writeAsFixtureOwner(action: (typeof writerActions)[number]) {
+  const deadline = Date.now() + 5_000;
+  const actor = (await actorOf(
+    commands,
+    new Request('https://kernel.test', { headers: { authorization: `Bearer ${writers.bearer('writer')}` } }),
+    { pool, deadline },
+  )) as AccountActor;
+  const authorization = await accessCommandAuthorization(
+    commands,
+    actor,
+    action,
+    global,
+    { pool, deadline },
+    () => new Error('Fixture command denied'),
+  );
+  return { actor, authorization, deadline };
+}
 afterAll(async () => {
   await pool.end();
   await admin.end();
@@ -30,13 +63,12 @@ afterAll(async () => {
 
 async function subject(f: ActorFixture, target = f.resource) {
   return createSubject(pool, {
-    actor: f.actor,
+    ...(await writeAsFixtureOwner('subject:create')),
     target,
     idempotencyKey: randomUUID(),
     digest: new Uint8Array(32),
     item: { type: 'schema:Book', labels: { en: 'Native reference' } },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
   });
 }
 
@@ -188,19 +220,10 @@ test('reference survivors in different partitions need fresh independent authori
   await mergeSubjects(pool, {
     subjects: [source!.id, survivor!.id],
     survivor: survivor!.id,
-    actor: f.actor,
+    ...(await writeAsFixtureOwner('subject:merge')),
     idempotencyKey: randomUUID(),
     digest: new Uint8Array(32),
-    deadline: Date.now() + 5_000,
     release: { digest: bundledDigest, release: bundledRelease },
-    authorization: {
-      action: 'subject:merge',
-      resource: { route: 0, id: GLOBAL_CONTEXT },
-      denied: () => new Error('Fixture denied'),
-      async authorize() {
-        return 'execute';
-      },
-    },
   });
   // Only the source is granted; its component cannot authorize the survivor.
   await admin.query('DELETE FROM access.resource_grant WHERE resource_id=$1', [f.resource.id]);

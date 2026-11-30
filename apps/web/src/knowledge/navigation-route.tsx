@@ -7,7 +7,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { readerSessionSource } from '../reader/lifetime';
 import { useSession } from '../session/query';
-import { isKnowledgeId } from './private-knowledge';
+import { isKnowledgeId } from './knowledge-id';
 import {
   readKnowledgeNavigationVisit,
   readKnowledgeOrganizationVisit,

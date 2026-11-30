@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Pool } from 'pg';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import type { IndexAction } from '../../src/search/document.ts';
@@ -10,11 +11,18 @@ import {
 import {
   compareScopeOrderedTuple,
   scopeOrderedNameKey,
+  type ScopeNameSortTuple,
   type ScopeCollectionsSortTuple,
 } from '../../src/search/scope-ordered.ts';
-import { readTypeCollectionRank, type TypeCollectionRankCut } from '../../src/search/type-collection-rank.ts';
+import {
+  isTypeCollectionRankCurrent,
+  readTypeCollectionRank,
+  type TypeCollectionRankCut,
+} from '../../src/search/type-collection-rank.ts';
 import afterSql from '../../src/search/type-collection-rank-after.sql';
 import cutSql from '../../src/search/type-collection-rank-cut.sql';
+import nameFirstSql from '../../src/search/type-name-rank-first.sql';
+import nameAfterSql from '../../src/search/type-name-rank-after.sql';
 import firstSql from '../../src/search/type-collection-rank-first.sql';
 import { observeSql, type SqlExecution } from '../content/support/sql-observer.ts';
 import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts';
@@ -37,11 +45,17 @@ async function fixture() {
   const target = `growth-${crypto.randomUUID().slice(0, 8)}-subjects-g1`;
   const incarnation = crypto.randomUUID();
   const binding = [target, incarnation];
-  const read = (types: string[], cut?: TypeCollectionRankCut, after?: ScopeCollectionsSortTuple) =>
+  const read = (
+    types: string[],
+    cut?: TypeCollectionRankCut,
+    after?: ScopeCollectionsSortTuple | ScopeNameSortTuple,
+    order: 'name' | 'collections' = 'collections',
+  ) =>
     readTypeCollectionRank(pool, {
       physicalTarget: target,
       incarnation,
       types,
+      order,
       limit,
       deadline: Date.now() + 15_000,
       ...(cut && after ? { continuation: { cut, after } } : {}),
@@ -104,7 +118,12 @@ async function plan(pool: Pool, execution: SqlExecution, nativeIndex: string, af
   const condition = String(index!['Index Cond']);
   for (const column of ['partition_no', 'physical_target', 'incarnation', 'subject_type'])
     expect(condition).toContain(column);
-  if (after) expect(condition).toMatch(/ROW\(count_key, name_key, subject\) >/);
+  if (after)
+    expect(condition).toContain(
+      nativeIndex === 'type_collection_rank_name_page'
+        ? 'ROW(name_key, subject) >'
+        : 'ROW(count_key, name_key, subject) >',
+    );
   const rows = Number(index!['Actual Rows']) * Number(index!['Actual Loops']);
   const blocks = Number(root['Shared Hit Blocks']) + Number(root['Shared Read Blocks']);
   expect(blocks).toBeLessThanOrEqual(24);
@@ -140,33 +159,44 @@ test('an exact type seek and the Movie/TV merge bound first and deep raw work ac
         const ordered = types.flatMap((type) =>
           Array.from({ length: matching }, (_, i) => tuple(i, kinds.indexOf(type))),
         );
-        ordered.sort((a, b) => compareScopeOrderedTuple('collections', a, b));
-        let cut: TypeCollectionRankCut | undefined;
-        for (const start of [0, Math.floor(ordered.length * 0.9)]) {
-          const before = trace.records.length;
-          const result = await f.read(types, cut, ordered[start - 1]);
-          if (result.state !== 'ready') throw new Error(`Missing rank publication at ${start}: ${result.state}`);
-          cut = result.cut;
-          expect(result.hits.map((hit) => hit.sort)).toEqual(ordered.slice(start, start + limit));
-          expect(result.hits.every((hit) => hit.securityRevision === 17 && hit.index === f.target)).toBe(true);
-          const available = ordered.length - start;
-          expect(result.exhausted).toBe(available <= limit);
-          const reads = trace.records
-            .slice(before)
-            .filter((row) => [cutSql, firstSql, afterSql].some((query) => isStatement(row, query)));
-          expect(reads).toHaveLength(types.length + 1);
-          expect(isStatement(reads[0]!, cutSql)).toBe(true);
-          expect(reads.slice(1).every((row) => isStatement(row, start === 0 ? firstSql : afterSql))).toBe(true);
-          const header = await plan(f.pool, reads[0]!, 'type_collection_rank_publication_pkey', false);
-          expect(header.rows).toBe(types.length);
-          const scans = [];
-          for (const read of reads.slice(1)) {
-            const scan = await plan(f.pool, read, 'type_collection_rank_page', start > 0);
-            expect(scan.rows).toBeLessThanOrEqual(limit + 1);
-            scans.push(scan);
+        for (const order of ['name', 'collections'] as const) {
+          const orderedKeys =
+            order === 'name' ? ordered.map(([, name, id]): [string | null, string] => [name, id]) : ordered;
+          orderedKeys.sort((a, b) => compareScopeOrderedTuple(order, a, b));
+          const first = order === 'name' ? nameFirstSql : firstSql;
+          const after = order === 'name' ? nameAfterSql : afterSql;
+          let cut: TypeCollectionRankCut | undefined;
+          for (const start of [0, Math.floor(ordered.length * 0.9)]) {
+            const before = trace.records.length;
+            const result = await f.read(types, cut, orderedKeys[start - 1], order);
+            if (result.state !== 'ready') throw new Error(`Missing rank publication at ${start}: ${result.state}`);
+            cut = result.cut;
+            expect(result.hits.map((hit) => hit.sort)).toEqual(orderedKeys.slice(start, start + limit));
+            expect(result.hits.every((hit) => hit.securityRevision === 17 && hit.index === f.target)).toBe(true);
+            const available = ordered.length - start;
+            expect(result.exhausted).toBe(available <= limit);
+            const reads = trace.records
+              .slice(before)
+              .filter((row) => [cutSql, first, after].some((query) => isStatement(row, query)));
+            expect(reads).toHaveLength(types.length + 1);
+            expect(isStatement(reads[0]!, cutSql)).toBe(true);
+            expect(reads.slice(1).every((row) => isStatement(row, start === 0 ? first : after))).toBe(true);
+            const header = await plan(f.pool, reads[0]!, 'type_collection_rank_publication_pkey', false);
+            expect(header.rows).toBe(types.length);
+            const scans = [];
+            for (const read of reads.slice(1)) {
+              const scan = await plan(
+                f.pool,
+                read,
+                order === 'name' ? 'type_collection_rank_name_page' : 'type_collection_rank_page',
+                start > 0,
+              );
+              expect(scan.rows).toBeLessThanOrEqual(limit + 1);
+              scans.push(scan);
+            }
+            expect(scans.reduce((total, scan) => total + scan.rows, 0)).toBe(result.examined);
+            samples.push({ order, matching, unrelated, streams: types.length, start, header, scans });
           }
-          expect(scans.reduce((total, scan) => total + scan.rows, 0)).toBe(result.examined);
-          samples.push({ matching, unrelated, streams: types.length, start, header, scans });
         }
       }
     }
@@ -265,7 +295,7 @@ test('rank pagination observes one publication cut and rejects stale, absent, wi
 test('rank owner atomically moves both type revisions and retains withdrawal against old epochs and positions', async () => {
   const f = await fixture();
   const id = tuple(1, 0)[2];
-  const index = (version: bigint, type: string, count?: number): IndexAction => ({
+  const index = (version: bigint, type: string, count?: number, name = ''): IndexAction => ({
     op: 'index',
     id,
     version,
@@ -278,7 +308,7 @@ test('rank owner atomically moves both type revisions and retains withdrawal aga
       descriptions: [],
       facts: [],
       statements: [],
-      name_sort: '',
+      name_sort: name,
       credit_search_complete: true,
       credited_names: [],
       ...(count === undefined ? {} : { public_collection_count: count }),
@@ -330,6 +360,43 @@ test('rank owner atomically moves both type revisions and retains withdrawal aga
     expect((await published()).hits).toEqual([]);
     expect(await settle(3, index(1n, tv, 9))).toBe(1);
     expect((await published()).hits.map((h) => h.sort)).toEqual([[9, '', id]]);
+    const beforeRename = await f.read([tv], undefined, undefined, 'name');
+    if (beforeRename.state !== 'ready') throw new Error('Missing name-order cut');
+    expect(beforeRename.hits[0]?.sort).toEqual(['', id]);
+    // A submitted engine write and its durable intake each precede the published rename.
+    const writer = [f.target, f.incarnation, id, partitionOf(routeOf(id)!)] as const;
+    await f.pool.query(
+      `INSERT INTO search.identity_writer(physical_target,incarnation,original_id,partition_no,owner_epoch,writer_token,writer_transaction_id,writer_position)
+       VALUES($1,$2,$3,$4,3,gen_random_uuid(),gen_random_uuid(),2)`,
+      [...writer],
+    );
+    try {
+      expect(await isTypeCollectionRankCurrent(f.pool, beforeRename.cut, Date.now() + 10_000)).toBe(false);
+      expect(await f.read([tv], undefined, undefined, 'name')).toEqual({ state: 'unavailable' });
+      await f.pool.query(
+        `INSERT INTO search.type_collection_rank_dirty(physical_target,incarnation,subject,partition_no,owner_epoch,source_position)
+         VALUES($1,$2,$3,$4,3,2)`,
+        [...writer],
+      );
+      await f.pool.query(
+        'DELETE FROM search.identity_writer WHERE (physical_target,incarnation,original_id,partition_no)=($1,$2,$3,$4)',
+        [...writer],
+      );
+      expect(await isTypeCollectionRankCurrent(f.pool, beforeRename.cut, Date.now() + 10_000)).toBe(false);
+    } finally {
+      await f.pool.query(
+        'DELETE FROM search.identity_writer WHERE (physical_target,incarnation,original_id,partition_no)=($1,$2,$3,$4)',
+        [...writer],
+      );
+      await f.pool.query(
+        'DELETE FROM search.type_collection_rank_dirty WHERE (physical_target,incarnation,subject,partition_no)=($1,$2,$3,$4)',
+        [...writer],
+      );
+    }
+    expect(await settle(3, index(2n, tv, 9, 'new name'))).toBe(1);
+    expect(await isTypeCollectionRankCurrent(f.pool, beforeRename.cut, Date.now() + 10_000)).toBe(false);
+    expect(await f.read([tv], beforeRename.cut, beforeRename.hits[0]!.sort, 'name')).toEqual({ state: 'changed' });
+    expect(await f.read([tv], undefined, undefined, 'name')).toMatchObject({ hits: [{ sort: ['new name', id] }] });
   } finally {
     await f.pool.query(
       'DELETE FROM search.type_collection_rank_settlement WHERE physical_target=$1 AND incarnation=$2',

@@ -1,12 +1,16 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { observeSql } from '../content/support/sql-observer.ts';
+import { setNativePartitionEpochForFixture } from '../semantic/support/public-filter-source.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
-import { initializeSpaceDiscoveryDependencies } from '../../src/community/space-discovery-dependencies.ts';
+import {
+  initializeSpaceDiscoveryDependencies,
+  spaceDiscoveryDependencyReadiness,
+} from '../../src/community/space-discovery-dependencies.ts';
 import {
   publishSpaceDiscoveryTupleWitness,
   readSpaceDiscoveryTupleWitnesses,
@@ -67,7 +71,8 @@ async function call(method: string, path: string, body?: unknown, head?: string,
   return value;
 }
 
-async function events(partition: number, consumer = crypto.randomUUID()) {
+async function events(partition: number) {
+  const consumer = 'space_events_' + crypto.randomUUID().replaceAll('-', '');
   const found: CloudEvent[] = [];
   for (;;) {
     const result = await projectBatch(system.database.pool, {
@@ -94,7 +99,8 @@ function crashBeforeAcknowledgement(pool: Pool): Pool {
             get(connection, name) {
               if (name === 'query')
                 return (...args: any[]) => {
-                  if (typeof args[0] === 'string' && args[0].includes('SET cursor=$4,examined='))
+                  const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
+                  if (text?.includes('SET cursor=$4,examined='))
                     throw new Error('simulated frontier acknowledgement crash');
                   return Reflect.apply(connection.query, connection, args);
                 };
@@ -237,7 +243,7 @@ test('a complete empty tuple witness is explicit; imported tuple fences retire i
     const pending = source.tupleWitnesses(home, [space.spaceId]);
     try {
       await barrier.entered;
-      await mutation.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1', [home]);
+      await setNativePartitionEpochForFixture({ admin: mutation }, home, nativeEpoch + 1);
     } finally {
       barrier.release();
     }
@@ -245,8 +251,7 @@ test('a complete empty tuple witness is explicit; imported tuple fences retire i
     expect(changed).toMatchObject({ state: 'unavailable', tuples: [] });
     expect(changed).not.toHaveProperty('complete');
   } finally {
-    if (nativeEpoch !== undefined)
-      await mutation.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [home, nativeEpoch]);
+    if (nativeEpoch !== undefined) await setNativePartitionEpochForFixture({ admin: mutation }, home, nativeEpoch);
     await mutation.end();
     await observer.close();
   }
@@ -445,10 +450,12 @@ test('shared native Context changes drain sparse retained identities, survive re
 test('native exposure wakes include standalone Spaces; tuple fences wait for complete source witnesses', async () => {
   const governance = await contentGovernanceCredential(system);
   const { space } = await call('POST', '/v1/spaces', { title: 'Standalone exposure dependency' });
+  await call('POST', '/v1/platform/exposure/search:open', {}, undefined, governance.bearer);
   await call('POST', '/v1/platform/exposure/search:close', {}, undefined, governance.bearer);
-  const exposure = (await events(0)).find(
-    (e) => e.type === 'com.rezics.access.exposure.closed.v1' && (e.data as { group: string }).group === 'search',
-  )!;
+  const exposure = (await events(0)).findLast(({ type, data }) => {
+    const change = data as { group: string; changed: boolean };
+    return type === 'com.rezics.access.exposure.closed.v1' && change.group === 'search' && change.changed;
+  })!;
   expect(exposure).toBeDefined();
   const relay = createSpaceDiscoveryEffect(system.database.pool);
   await relay.run(exposure);
@@ -483,3 +490,40 @@ test('native exposure wakes include standalone Spaces; tuple fences wait for com
   expect(await drainSpaceDiscoveryFrontier(system.database.pool, key)).toBe('preparing');
   expect(await drainSpaceDiscoveryFrontier(system.database.pool, key)).toBe('preparing');
 }, 120_000);
+
+test('Space coverage reuses visible changes and observes a writer that commits after its snapshot', async () => {
+  const reader = new Pool({ ...system.database.pool.options, max: 1 });
+  const writers = new Pool({ ...system.database.pool.options, max: 1 });
+  const writer = await writers.connect();
+  const observer = observeSql(reader);
+  const admin = system.database.pool;
+  const original = (
+    await admin.query<{ cursor_id: string }>(
+      'SELECT cursor_id FROM community.space_discovery_dependency_install WHERE partition_no=0',
+    )
+  ).rows[0]!.cursor_id;
+  const change = 'UPDATE community.space_discovery_dependency_install SET cursor_id=$1 WHERE partition_no=0';
+  try {
+    await writer.query('BEGIN');
+    await writer.query('SELECT pg_current_xact_id()');
+    await admin.query(change, [crypto.randomUUID()]);
+    const first = await spaceDiscoveryDependencyReadiness(reader);
+    const second = await spaceDiscoveryDependencyReadiness(reader);
+    expect(second).toEqual(first);
+    const last = observer.records.at(-1)!;
+    const inspect = () => admin.query<{ coverage: unknown }>(last.statement, [...last.parameters]);
+    expect((await inspect()).rows[0]!.coverage).toBeNull();
+
+    await writer.query(change, [crypto.randomUUID()]);
+    expect((await inspect()).rows[0]!.coverage).toBeNull();
+    await writer.query('COMMIT');
+    expect((await inspect()).rows[0]!.coverage).not.toBeNull();
+    expect((await spaceDiscoveryDependencyReadiness(reader)).cut).not.toBe(first.cut);
+  } finally {
+    await writer.query('ROLLBACK');
+    writer.release();
+    await admin.query(change, [original]);
+    await observer.close();
+    await Promise.all([reader.end(), writers.end()]);
+  }
+}, 30_000);

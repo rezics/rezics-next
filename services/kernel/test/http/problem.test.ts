@@ -1,15 +1,42 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { t } from 'elysia';
 import { Value } from 'typebox/value';
 import { CommandCommitUncertainError } from '../../src/command/command.ts';
 import { RealmLastOwnerError } from '../../src/access/realm-ownership.ts';
 import { ResourceAccessWriteDeniedError } from '../../src/access/resource-denials.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
-import { ProblemError, problemResponse, problemSchema } from '../../src/http/problem.ts';
+import { BoundedReadDeadlineError } from '../../src/database/bounded-read-lifetime.ts';
+import { createOverloadReporter, ProblemError, problemResponse, problemSchema } from '../../src/http/problem.ts';
 import { AuthenticationError } from '../../src/access/contract/authentication.ts';
 import { AuthenticationError as AccessAuthenticationError } from '../../src/access/check.ts';
 import { AuthenticationError as RequestAuthenticationError } from '../../src/request/authentication-error.ts';
 import { AuthenticationError as CompatibilityAuthenticationError } from '../../src/request/access.ts';
+
+test('bounded database reads report the expired HTTP budget', async () => {
+  const response = problemResponse(new BoundedReadDeadlineError(), { method: 'GET', id: 'timed-read' });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ code: 'deadline_exceeded', request_id: 'timed-read' });
+});
+
+test('overload diagnostics count every refusal once without formatting a stack per request', async () => {
+  const report = createOverloadReporter();
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    for (let i = 0; i < 10000; i++) report(String(i), 'GET', '/v1/subjects/:id');
+    await Bun.sleep(1050);
+    expect(logged.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
+      {
+        event: 'overloaded',
+        count: 10000,
+        sample_request_id: '0',
+        sample_method: 'GET',
+        sample_route: '/v1/subjects/:id',
+      },
+    ]);
+  } finally {
+    logged.mockRestore();
+  }
+});
 
 test('authentication compatibility entries share one constructor and preserve HTTP challenge mapping', async () => {
   for (const Constructor of [

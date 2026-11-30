@@ -2,8 +2,9 @@ import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, type RefObject } from 'react';
 import type { VerificationConfig } from '../src/report/turnstile';
+import { holdVerificationScript } from './helpers/hold-verification-script';
 
-// UNRUN: the real lazy Verification component with only the configured script and vendor API supplied by the test.
+// The real lazy Verification component with only the configured script and vendor API supplied by the test.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -77,7 +78,7 @@ let roots: ReturnType<typeof createRoot>[] = [];
 let mountedNodes: HTMLElement[] = [];
 let scriptsLoaded: string[] = [];
 const unmounted = new WeakSet<object>();
-const originalAppendChild = window.document.head.appendChild;
+holdVerificationScript(window.document.head);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function props(
@@ -140,18 +141,12 @@ function scriptList() {
 
 beforeEach(() => {
   scriptsLoaded = [];
-  const append = window.document.head.appendChild.bind(window.document.head);
-  window.document.head.appendChild = ((node: Node) => {
-    const result = append(node);
-    return result;
-  }) as typeof window.document.head.appendChild;
 });
 
 afterEach(async () => {
   for (const root of roots.splice(0)) await unmountRoot(root);
   for (const node of mountedNodes.splice(0)) node.remove();
   for (const script of scriptList()) script.remove();
-  window.document.head.appendChild = originalAppendChild;
   delete (window as Window & { turnstile?: unknown }).turnstile;
 });
 

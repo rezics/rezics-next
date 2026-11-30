@@ -405,7 +405,10 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
         dueRow,
         MAX_DUE,
       ),
-      partition: statement(retentionPartition, { partition_no: 4095 }, 1, 1, 1, 1, { write_state: 'initializing' }),
+      partition: statement(retentionPartition, { partition_no: 4095 }, 2, 2, 2, 2, {
+        partitionNo: 4095,
+        writeState: 'initializing',
+      }, 1),
       lock: statement(
         collectionLock,
         { route: ROUTE, collection_id: UUID, purge_after: PG_TIMESTAMP, time: PG_TIMESTAMP },

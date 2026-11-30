@@ -181,13 +181,13 @@ export const SectionHierarchy: Story = {
     const leave = within(region).getByRole('button', { name: m.realm_leave() });
     leave.scrollIntoView({ block: 'center' });
     const bounds = leave.getBoundingClientRect();
-    await expect(getComputedStyle(leave).minHeight).toBe('28px');
-    await expect(bounds.height).toBeGreaterThanOrEqual(28);
+
+    await expect(bounds.height).toBeGreaterThanOrEqual(window.matchMedia('(pointer: coarse)').matches ? 44 : 36);
     const centerX = (bounds.left + bounds.right) / 2;
     for (const y of [bounds.top + 1, bounds.bottom - 1]) {
       await expect(leave.contains(leave.ownerDocument.elementFromPoint(centerX, y))).toBe(true);
     }
-    await expect(leave).toHaveClass('h-auto', 'whitespace-normal');
+    await expect(getComputedStyle(leave).whiteSpace).toBe('normal');
     leave.focus();
     await expect(leave).toHaveFocus();
     await expect(region.querySelector('details')).toBeNull();

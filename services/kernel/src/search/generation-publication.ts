@@ -118,6 +118,7 @@ export type SearchGenerationPublication = Readonly<{
         job: GenerationPublicationJob;
         cost: SearchPublicFilterCost;
         sourceAdvanced?: boolean;
+        publicationFrontierAdvanced?: boolean;
         additionalEnrollmentCosts?: readonly SearchPublicFilterCost[];
       }
     | (PublicFilterConsumerUnavailable & { additionalEnrollmentCosts?: readonly SearchPublicFilterCost[] })
@@ -127,7 +128,12 @@ export type SearchGenerationPublication = Readonly<{
     context: PublicFilterConsumerContext,
     options?: Readonly<{ batchSource: boolean }>,
   ): Promise<
-    | { status: 'activated'; consumer: PublicFilterConsumer; cost: SearchPublicFilterCost }
+    | {
+        status: 'activated';
+        consumer: PublicFilterConsumer;
+        cost: SearchPublicFilterCost;
+        additionalSourceCosts?: readonly SearchPublicFilterCost[];
+      }
     | { status: 'superseded'; consumer: PublicFilterConsumer; cost: SearchPublicFilterCost }
     | {
         status: 'preparing';
@@ -136,9 +142,10 @@ export type SearchGenerationPublication = Readonly<{
         next?: 'step' | 'activate';
         advanced?: boolean;
         sourceAdvanced?: boolean;
+        publicationFrontierAdvanced?: boolean;
         additionalSourceCosts?: readonly SearchPublicFilterCost[];
       }
-    | PublicFilterConsumerUnavailable
+    | (PublicFilterConsumerUnavailable & { additionalSourceCosts?: readonly SearchPublicFilterCost[] })
   >;
   close(): Promise<void>;
 }>;
@@ -160,9 +167,11 @@ export type SearchGenerationPublicationConfig = Readonly<{
 
 const validationBytes = Symbol('validationBytes');
 const enrollmentOffers = Symbol('enrollmentOffers');
+const activationOffers = Symbol('activationOffers');
 type Meter = { -readonly [K in keyof SearchPublicFilterCost]: number } & {
   [validationBytes]: number;
   [enrollmentOffers]?: Meter[];
+  [activationOffers]?: Meter[];
 };
 const cost = (): Meter => ({
   inputKeys: 0,
@@ -184,6 +193,7 @@ const SUBJECT_ENROLLMENT_CHECKPOINT_INPUTS = SUBJECT_ENROLLMENT_FRONTIER_INPUTS 
 const SUBJECT_ENROLLMENT_SCAN_INPUTS =
   5 * PAGE + SUBJECT_ENROLLMENT_FRONTIER_INPUTS + SUBJECT_ENROLLMENT_CHECKPOINT_INPUTS;
 const SUBJECT_ENROLLMENT_SCAN_TURNS = 4;
+const SUBJECT_RECONCILIATION_PAGES_PER_TURN = 16;
 const SUBJECT_SETTLEMENT_TURNS = 8;
 const SUBJECT_VALIDATION_HOMES = 256;
 const SUBJECT_VALIDATION_SLICES = 4;
@@ -195,7 +205,7 @@ const SUBJECT_VALIDATION_ROW_BYTES = 512;
 const SUBJECT_VALIDATION_SQL_BYTES = 4096;
 const SUBJECT_VALIDATION_CHECKPOINT_BYTES = 4096;
 // One bounded writer inventory, one Source page, and keyed proof with one engine lookahead.
-const SUBJECT_VALIDATION_RECHECK_INPUTS = 6 * PAGE + 1;
+const SUBJECT_VALIDATION_RECHECK_INPUTS = 6 * PAGE + 2;
 const SUBJECT_VALIDATION_RECHECK_SQL_BYTES = 4096;
 const SUBJECT_VALIDATION_REPLAY = 'subject-validation-replay';
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -408,6 +418,7 @@ export function createSearchGenerationPublication(
           reason,
           cost: meter,
           ...(meter[enrollmentOffers]?.length ? { additionalEnrollmentCosts: meter[enrollmentOffers] } : {}),
+          ...(meter[activationOffers]?.length ? { additionalSourceCosts: meter[activationOffers] } : {}),
         };
       }
     });
@@ -1840,11 +1851,12 @@ export function createSearchGenerationPublication(
     context: PublicFilterConsumerContext,
     meter: Meter,
   ): Promise<Home | undefined> {
-    const originalPass = job.subscription_protocol === 1 && job.pass === '1' && !job.fenced_pass;
-    // An ID-ordered PIT page can split an occupied home. The held original
-    // can rebase that home by independently comparing its entire current population.
-    const inputLimit = originalPass ? PAGE : ids.length + 1;
-    const reserve = originalPass ? SUBJECT_VALIDATION_RECHECK_INPUTS : inputLimit;
+    const firstPass = job.pass === '1' && !job.fenced_pass;
+    const heldOriginal = firstPass && job.subscription_protocol === 1;
+    // An ID-ordered PIT page can split an occupied home. A complete keyed Source page and
+    // an exact physical home comparison can certify all current members, including the PIT subset.
+    const inputLimit = firstPass ? PAGE : ids.length + 1;
+    const reserve = firstPass ? SUBJECT_VALIDATION_RECHECK_INPUTS : inputLimit;
     if (inputLimit > PAGE || meter.inputKeys + reserve + 4 * PAGE > PUBLIC_FILTER_PREPARATION_INPUT_LIMIT) return;
     const page = await sourceKeys.read({ partition: before.partition, after: null, inputLimit }, context);
     add(meter, page.cost);
@@ -1853,16 +1865,14 @@ export function createSearchGenerationPublication(
       !page.complete ||
       page.partition !== before.partition ||
       page.epoch !== before.epoch ||
-      (originalPass ? page.position < BigInt(before.position) : page.position !== BigInt(before.position))
+      (heldOriginal ? page.position < BigInt(before.position) : page.position !== BigInt(before.position))
     ) {
       return;
     }
-    const sameKeys = originalPass
-      ? ids.every((id) => page.ids.includes(id))
-      : same([...page.ids].sort(), [...ids].sort());
+    const sameKeys = firstPass ? ids.every((id) => page.ids.includes(id)) : same([...page.ids].sort(), [...ids].sort());
     if (!sameKeys) return;
     check(context);
-    const verified = originalPass
+    const verified = firstPass
       ? await verifySubjectKeys(job, before.partition, page.ids, page.position, meter, context, 'home')
       : await verifySubjectKeys(job, before.partition, ids, page.position, meter);
     if (verified !== 'matched') return;
@@ -1870,7 +1880,7 @@ export function createSearchGenerationPublication(
     const after = await head(before.partition, context);
     // Validation reopens every original home. Preserve exactly the verified Source
     // position so any concurrent command still owes that later comparison.
-    if (originalPass && after.epoch === witness.epoch && BigInt(after.position) >= page.position) return witness;
+    if (heldOriginal && after.epoch === witness.epoch && BigInt(after.position) >= page.position) return witness;
     return same(witness, after) ? witness : undefined;
   }
   async function reconcile(
@@ -1882,6 +1892,7 @@ export function createSearchGenerationPublication(
     context: PublicFilterConsumerContext,
     meter: Meter,
     checkingEnrollment = false,
+    boundedReads = checkingEnrollment,
   ) {
     if (!ids.length) return;
     check(context);
@@ -1892,7 +1903,7 @@ export function createSearchGenerationPublication(
         ids,
         position,
         meter,
-        checkingEnrollment ? context : undefined,
+        boundedReads ? context : undefined,
         checkingEnrollment ? 'original' : 'keys',
       );
       if (verified === 'matched') return;
@@ -2148,6 +2159,15 @@ export function createSearchGenerationPublication(
         check(context);
         meter[validationBytes] += SUBJECT_VALIDATION_RECHECK_SQL_BYTES;
         if (await refreshChangedSubjectHome(job, row, current_position, client, context, meter)) continue;
+        // A later command can overtake the owner read or the exact-position CAS.
+        // Keep the old witness and retry this home before abandoning the completed engine traversal.
+        meter.inputKeys++;
+        meter.dependencyPoints++;
+        const current = await head(row.partition, context);
+        if (current.epoch === row.epoch && BigInt(current.position) > BigInt(current_position)) {
+          job.home = row.partition;
+          return true;
+        }
       }
       const sameOwnerAdvance =
         current_position !== null &&
@@ -2292,6 +2312,7 @@ export function createSearchGenerationPublication(
     meter: Meter,
     batchValidation = false,
     enrollment?: SubjectEnrollmentFrontier,
+    boundedReads = enrollment !== undefined,
   ) {
     if (job.phase === 'active') return;
     if (job.fenced_pass) await held(job, context, meter);
@@ -2400,7 +2421,17 @@ export function createSearchGenerationPublication(
 
           keys = ids.map((id) => ({ owner: 'accounts', kind: 'account', id, route: routeOf(id)! }));
         }
-        await reconcile(job, job.home, ids, keys, BigInt(before.position), context, meter, enrollment !== undefined);
+        await reconcile(
+          job,
+          job.home,
+          ids,
+          keys,
+          BigInt(before.position),
+          context,
+          meter,
+          enrollment !== undefined,
+          boundedReads,
+        );
         const observed = await head(job.home, context);
         if (!same(before, observed)) {
           if (advancedUnderSubjectFence(job, before, observed.epoch, BigInt(observed.position)))
@@ -2566,8 +2597,8 @@ export function createSearchGenerationPublication(
           const witness = await verifyChangedEngineHome(job, before, group.ids, context, meter);
           if (
             !witness &&
-            job.subscription_protocol === 1 &&
             job.pass === '1' &&
+            !job.fenced_pass &&
             group.first > 0 &&
             meter.inputKeys + group.first <= PUBLIC_FILTER_PREPARATION_INPUT_LIMIT
           ) {
@@ -2635,8 +2666,48 @@ export function createSearchGenerationPublication(
       if (!(await compareHomes(job, client, context, meter, validationHomes))) return;
     }
     if (enrollment) return checkpointEnrolledSubjects(job, client, context, meter, enrollment);
-    await native(job.consumer, context);
+    await native(job.consumer, context, boundedReads ? validationSearch(context, meter) : search);
     await save(client, job, meter);
+  }
+
+  async function advancePublication(
+    job: Job,
+    client: PoolClient,
+    context: PublicFilterConsumerContext,
+    meter: Meter,
+    batchValidation: boolean,
+    batchSource: boolean,
+  ) {
+    // A replacement can have thousands of occupied homes after its relay has already caught up.
+    // Every call to advance re-adopts a held writer fence before its Source, writer and physical checks.
+    const batch =
+      batchSource &&
+      job.family === 'subjects' &&
+      job.subscription_protocol === 0 &&
+      job.phase === 'subject' &&
+      ((job.pass === '1' && !job.fence) || (job.fenced_pass && job.fence !== null)) &&
+      !job.pit &&
+      !job.previous_uuid;
+    let longestMs = 0;
+    for (let page = 0; page < (batch ? SUBJECT_RECONCILIATION_PAGES_PER_TURN : 1); page++) {
+      const started = Date.now();
+      const home = job.home;
+      // The first page keeps its ordinary standalone allowance. Larger documents encountered
+      // as lookahead can still start a later delivery from their last committed frontier.
+      await advance(job, client, context, meter, batchValidation, undefined, page > 0);
+      longestMs = Math.max(longestMs, Date.now() - started);
+      if (
+        !batch ||
+        job.phase !== 'subject' ||
+        job.home <= home ||
+        job.after_id !== null ||
+        Date.now() + 2 * longestMs >= context.deadline ||
+        meter.inputKeys + SUBJECT_VALIDATION_RECHECK_INPUTS + PUBLIC_FILTER_PREPARATION_INPUT_RESERVE >=
+          PUBLIC_FILTER_PREPARATION_INPUT_LIMIT ||
+        meter[validationBytes] >= VALIDATION_BYTE_LIMIT - SUBJECT_VALIDATION_CHECKPOINT_BYTES
+      )
+        return;
+    }
   }
   function alias(job: Job) {
     return (job.family === 'subjects' ? subjectAlias : discoveryAlias)(job.prefix);
@@ -2647,6 +2718,15 @@ export function createSearchGenerationPublication(
       request: (method, path, body) => engine(context, meter, method, path, body),
     };
     return setSubjectPublicationRefresh(transport, job.physical_target, job.native_incarnation, preparing);
+  }
+  async function publishSubjectMetadata(job: Job, context: PublicFilterConsumerContext, meter: Meter) {
+    await publicationRefresh(job, context, meter, false);
+    const transport: OpenSearch = {
+      ...search,
+      request: (method, path, body) => engine(context, meter, method, path, body),
+    };
+    await markSubjectCalendarReady(transport, job.prefix, Number(job.generation), job.native_incarnation);
+    await publishSubjectActivationMetadata(transport, job.physical_target, job.activated_at);
   }
   async function aliasTarget(job: Job, context: PublicFilterConsumerContext, meter: Meter): Promise<string | null> {
     let response: { status: number; body: unknown };
@@ -2871,6 +2951,20 @@ export function createSearchGenerationPublication(
           async (client) => {
             if (shared) await client.query('BEGIN');
             try {
+              // Core installs retention offline. Pin a pristine legacy installation
+              // until this job retains its protocol. A missing or stale owner goes
+              // through the original membership checks and cannot downgrade.
+              let subscription = shared;
+              if (shared) {
+                const legacy = await client.query(
+                  `SELECT FROM core.subject_retention_domain d WHERE singleton AND NOT fenced AND revision=0
+                   AND registration_generation IS NULL AND restore_generation IS NULL AND store_identity IS NULL
+                   AND NOT EXISTS (SELECT FROM core.subject_subscription_v1)
+                   AND NOT EXISTS (SELECT FROM core.subject_cleanup_v1) FOR SHARE OF d`,
+                );
+                meter.inputKeys += 3;
+                subscription = legacy.rowCount !== 1;
+              }
               const result = await client.query<Job>(
                 `INSERT INTO search.generation_publication
           (job,physical_target,consumer,prefix,generation,family,native_incarnation,kinds,source_home,binding,activated_at,ack_protocol,subscription_protocol)
@@ -2890,12 +2984,12 @@ export function createSearchGenerationPublication(
                   resolved.definition.source.partition,
                   bindingKey(resolved.definition),
                   config.clock().toISOString(),
-                  ackProtocol,
-                  shared ? 1 : 0,
+                  subscription || config.subjectAckProtocol === 1 ? ackProtocol : 0,
+                  subscription ? 1 : 0,
                 ],
               );
               if (shared) {
-                if (result.rowCount) {
+                if (subscription && result.rowCount) {
                   const birth = await reserveHeldSubjectPreparation(client, { job: id, bootstrap: randomUUID() });
                   const membership = await client.query<{ key_count: number }>(
                     'SELECT key_count FROM core.subject_subscription_v1 WHERE birth=$1',
@@ -2956,11 +3050,12 @@ export function createSearchGenerationPublication(
               };
             const mayEnroll = phase === 'step-enroll' && canEnrollSubject(job);
             const batchValidation = enrolled === 'sealed' && job.phase === 'validate' && job.pass === '1';
+            const before = { phase: job.phase, pass: job.pass, home: job.home, revision: job.revision };
             let waiting: Pending | undefined;
             let sourceAdvanced = false;
             try {
               try {
-                await advance(job, client, context, meter, batchValidation);
+                await advancePublication(job, client, context, meter, batchValidation, options?.batchSource === true);
               } catch (error) {
                 if (!mayEnroll || !(error instanceof Pending) || error.reason !== 'source_pending') throw error;
                 waiting = error;
@@ -2992,6 +3087,14 @@ export function createSearchGenerationPublication(
               throw error;
             }
             // Fencing and intent do no step work; the existing scheduler must resume activate.
+            const frontierAdvanced =
+              !waiting &&
+              job.fenced_pass &&
+              job.fence !== null &&
+              job.phase === before.phase &&
+              job.pass === before.pass &&
+              job.home > before.home &&
+              job.revision !== before.revision;
             return {
               status:
                 !waiting &&
@@ -3004,6 +3107,7 @@ export function createSearchGenerationPublication(
               job: reference(job),
               cost: meter,
               ...(sourceAdvanced ? { sourceAdvanced } : {}),
+              ...(frontierAdvanced ? { publicationFrontierAdvanced: true } : {}),
             };
           },
           options?.batchSource && offers >= 3,
@@ -3052,7 +3156,6 @@ export function createSearchGenerationPublication(
                 nativeMeaning &&
                 job.family === 'subjects' &&
                 job.phase === 'reconciled' &&
-                current === null &&
                 jobPin(job) &&
                 sourceCompletion.sourceAdvanced
               ) {
@@ -3097,7 +3200,11 @@ export function createSearchGenerationPublication(
               add(meter, result.cost);
               if ('reason' in result) throw new Pending(result.reason);
               if (!same(result.fence, fence(job))) throw new Pending('incarnation_changed');
-              if (result.status === 'draining') return preparing('activate', result.advanced);
+              if (result.status === 'draining')
+                return {
+                  ...preparing('activate', result.advanced),
+                  ...(result.advanced && result.cost.frontierWrites > 0 ? { publicationFrontierAdvanced: true } : {}),
+                };
               const source = nativeSourceForHeldPublication(result);
               if (source) {
                 const retained = jobPin(job);
@@ -3164,6 +3271,9 @@ export function createSearchGenerationPublication(
             if (newerSubjectAlias(job, before)) throw new Pending('source_pending');
             if (before !== job.physical_target && before !== job.previous_target) throw new Pending('source_pending');
             const proofCosts: Meter[] = [];
+            meter[activationOffers] = proofCosts;
+            let terminalMeter = meter;
+            const proofStart = Date.now();
             if (before !== job.physical_target || job.family === 'subjects') {
               const ready = await confirmHeldIntent(
                 job,
@@ -3179,20 +3289,7 @@ export function createSearchGenerationPublication(
                   ...(proofCosts.length ? { additionalSourceCosts: proofCosts } : {}),
                 };
             }
-            if (job.family === 'subjects') {
-              await publicationRefresh(job, context, meter, false);
-              const activationSearch: OpenSearch = {
-                ...search,
-                request: (method, path, body) => engine(context, meter, method, path, body),
-              };
-              await markSubjectCalendarReady(
-                activationSearch,
-                job.prefix,
-                Number(job.generation),
-                job.native_incarnation,
-              );
-              await publishSubjectActivationMetadata(activationSearch, job.physical_target, job.activated_at);
-            }
+            if (job.family === 'subjects') await publishSubjectMetadata(job, context, meter);
             if (before !== job.physical_target) {
               await observedWrite(
                 () =>
@@ -3205,16 +3302,29 @@ export function createSearchGenerationPublication(
                 async () => (await aliasTarget(job, context, meter)) === job.physical_target,
                 'Generation publication alias could not be established',
               );
-              // The retained intent and fence own confirmation on the next metered turn.
               bookPreparationTiming?.mark('aliasWrite');
-              if (job.family === 'subjects')
-                return {
-                  ...preparing('activate', true),
-                  ...(proofCosts.length ? { additionalSourceCosts: proofCosts } : {}),
-                };
+              if (job.family === 'subjects') {
+                // Keep the alias owner lock through a separately funded post-write confirmation.
+                // A lost process or exhausted deadline resumes this same persisted intent.
+                const now = Date.now();
+                if (!options?.batchSource || now + (now - proofStart) >= context.deadline)
+                  return {
+                    ...preparing('activate', true),
+                    publicationFrontierAdvanced: true,
+                    ...(proofCosts.length ? { additionalSourceCosts: proofCosts } : {}),
+                  };
+                terminalMeter = cost();
+                proofCosts.push(terminalMeter);
+                if ((await aliasTarget(job, context, terminalMeter)) !== job.physical_target)
+                  throw new Pending('source_pending');
+                if (!(await confirmHeldIntent(job, client, context, terminalMeter, job.physical_target)))
+                  throw new Pending('source_pending');
+                await publishSubjectMetadata(job, context, terminalMeter);
+              }
             }
             if (job.family === 'discovery') await adoptHeld(job, client, context, meter);
-            if ((await aliasTarget(job, context, meter)) !== job.physical_target) throw new Pending('source_pending');
+            if ((await aliasTarget(job, context, terminalMeter)) !== job.physical_target)
+              throw new Pending('source_pending');
             bookPreparationTiming?.mark('aliasConfirmed');
             // Native readback precedes metadata. Lost replies replay the retained intent under the same fence.
             if (job.family === 'discovery') {
@@ -3242,11 +3352,17 @@ export function createSearchGenerationPublication(
               }
             } else {
               job.phase = 'active';
-              await save(client, job, meter);
+              await save(client, job, terminalMeter);
             }
-            await release(job, context, meter);
-            await save(client, job, meter);
-            return { status: 'activated' as const, consumer: job.consumer, cost: meter };
+            await release(job, context, terminalMeter);
+            await save(client, job, terminalMeter);
+            add(terminalMeter, cost());
+            return {
+              status: 'activated' as const,
+              consumer: job.consumer,
+              cost: meter,
+              ...(proofCosts.length ? { additionalSourceCosts: proofCosts } : {}),
+            };
           } catch (error) {
             if (
               error instanceof Pending &&

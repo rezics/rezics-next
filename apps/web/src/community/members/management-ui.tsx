@@ -39,7 +39,9 @@ export function ManagementReferences({
 }) {
   return (
     <details className="min-w-0 text-sm">
-      <summary className="cursor-pointer content-center text-muted-foreground">{label}</summary>
+      <summary className="w-fit max-w-full cursor-pointer content-center rounded-sm py-1.5 font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        {label}
+      </summary>
       <dl className="grid min-w-0 gap-3 py-3 sm:grid-cols-2">{children}</dl>
     </details>
   );

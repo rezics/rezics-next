@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type MouseEvent,
 } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { pickText } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
@@ -18,7 +19,7 @@ import { useSubjectCommunityReading } from '../../pages/subject-community-lifeti
 import { spoilerLevel } from '../../pages/shared';
 import { SpoilerGate } from '../../pages/values';
 import { profileSourceRecords } from '../music-reader';
-import type { GameReaderAddress, GameReaderRead, GameReaderTransport, GameStatement } from './model';
+import type { GameReaderAddress, GameReaderRead, GameReaderReady, GameReaderTransport, GameStatement } from './model';
 import { WorkReadingProvider, useWorkReading, type WorkReadingPort } from '../work-reading-port';
 
 import { action, linkClass } from './reading/controls';
@@ -45,6 +46,23 @@ type Props = GameReaderAddress & {
   refresh?: () => Promise<void>;
   reading?: WorkReadingPort;
 };
+
+const primaryProperties = new Set(['schema:gamePlatform', 'schema:inLanguage', 'schema:datePublished', 'wdt:P408']);
+
+function workFactGroups(groups: GameReaderReady['groups'], compact: boolean) {
+  if (!compact)
+    return groups.map((group) => ({ ...group, secondary: group.id === 'credits' || group.id === 'relations' }));
+  const primaryFields = groups.flatMap(({ fields }) =>
+    fields.filter(({ property, statements }) => primaryProperties.has(property) && statements.length),
+  );
+  const secondary = groups.flatMap((group) => {
+    const fields = group.fields.filter((field) => !primaryFields.includes(field));
+    return fields.length ? [{ ...group, fields, secondary: true }] : [];
+  });
+  return primaryFields.length
+    ? [{ id: 'facts' as const, fields: primaryFields, secondary: false }, ...secondary]
+    : secondary;
+}
 
 /** Source and authority replacement retire the entire window, its cursors, reveal consent and focus intent. */
 export function GameReader({ compact = false, ...props }: Props) {
@@ -130,8 +148,8 @@ export function GameReader({ compact = false, ...props }: Props) {
           focused.current = keyboard.current ? event.target : null;
         }}
       >
-        <h2 id={id} ref={heading} tabIndex={-1} className="text-xl font-semibold ">
-          {m.game_reader_overview_title({}, o)}
+        <h2 id={id} ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          {compact ? m.game_reader_platforms_releases({}, o) : m.game_reader_overview_title({}, o)}
         </h2>
         {reading.available ? (
           <GameWindow
@@ -202,6 +220,10 @@ function GameWindow({
     },
   });
   const { page, failure, busy } = window;
+  const [expandedEditionRevision, setExpandedEditionRevision] = useState<number>();
+  const visibleEditions =
+    compact && expandedEditionRevision !== window.revision ? page?.editions.slice(0, 3) : page?.editions;
+  const InspectionTools = compact ? 'details' : 'div';
   const request = (operation: () => Promise<boolean>) => (event: MouseEvent<HTMLButtonElement>) => {
     void focus.request(event, operation);
   };
@@ -209,7 +231,7 @@ function GameWindow({
     <a
       {...props}
       href={contextHref(props.href ?? '', realm)}
-      className={linkClass}
+      className={props.className ?? linkClass}
       target="_blank"
       rel="noopener"
       onClick={focus.navigate}
@@ -267,6 +289,82 @@ function GameWindow({
     settledReturn.current = returnKey;
     completeReturnFocus();
   }, [page, failure, returnKey, returnState?.kind, returnState?.kind === 'current' ? returnState.statement.id : '']);
+  const factSections =
+    page &&
+    workFactGroups(page.groups, compact).map((group) => {
+      const content = (
+        <section
+          key={`${group.id}:${group.secondary}:${window.revision}`}
+          className="min-w-0 space-y-3"
+          data-game-fact-group={group.id}
+        >
+          <h3 className={compact ? 'sr-only' : 'font-semibold'}>{groups[group.id]}</h3>
+          <dl className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2">
+            {group.fields.map((field) => (
+              <div key={field.property} className="min-w-0 border-t border-border/70 pt-3">
+                <dt className="text-sm text-muted-foreground" lang={field.label.lang ?? undefined}>
+                  {field.label.text || m.subject_value_unlabelled({}, o)}
+                </dt>
+                <dd className="mt-1 min-w-0 space-y-3">
+                  {!field.statements.length ? <p>{m.release_fidelity_date_absent({}, o)}</p> : null}
+                  {field.statements.map((statement) => (
+                    <div key={statement.id} className="min-w-0">
+                      {gate(
+                        statement,
+                        <div
+                          tabIndex={-1}
+                          data-game-current-assertion={statement.id}
+                          data-current-return-selection={
+                            returnState?.kind === 'current' && returnState.statement.id === statement.id
+                              ? ''
+                              : undefined
+                          }
+                          className={
+                            returnState?.kind === 'current' && returnState.statement.id === statement.id
+                              ? 'rounded-sm '
+                              : undefined
+                          }
+                        >
+                          <GameFact
+                            statement={statement}
+                            page={page}
+                            related={page.public.related}
+                            locale={locale}
+                            date={field.date}
+                            compact={compact}
+                            link={Link}
+                          />
+                        </div>,
+                      )}
+                    </div>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      );
+      const section = group.secondary ? (
+        <details
+          key={group.id}
+          data-game-extra-group={group.id}
+          open={
+            (returnState?.kind === 'current' &&
+              group.fields.some((field) =>
+                field.statements.some((statement) => statement.id === returnState.statement.id),
+              )) ||
+            undefined
+          }
+          className="min-w-0 border-t border-border pt-3"
+        >
+          <summary className={`${action} cursor-pointer font-medium`}>{groups[group.id]}</summary>
+          <div className="pt-3">{content}</div>
+        </details>
+      ) : (
+        content
+      );
+      return { section, secondary: group.secondary };
+    });
   const failureNotice =
     failure && !failure.ok ? (
       <div role="alert" className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
@@ -327,100 +425,25 @@ function GameWindow({
               <section
                 aria-label={m.game_profile_facts({}, o)}
                 data-slot="game-work-facts"
-                className="min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-5"
+                className="min-w-0 space-y-4"
               >
-                {page.unsupported.length ? (
-                  <p role="status">
-                    {m.game_reader_missing({ fields: page.unsupported.map((kind) => unsupported[kind]).join(', ') }, o)}
-                  </p>
-                ) : null}
                 {!page.groups.length ? <p>{m.game_reader_empty({}, o)}</p> : null}
-                {page.groups.map((group) => {
-                  const content = (
-                    <section
-                      key={`${group.id}:${window.revision}`}
-                      className="min-w-0 space-y-3"
-                      data-game-fact-group={group.id}
-                    >
-                      <h3 className="font-semibold">{groups[group.id]}</h3>
-                      <dl className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2">
-                        {group.fields.map((field) => (
-                          <div key={field.property} className="min-w-0 rounded-md bg-muted/40 p-3">
-                            <dt className="font-medium" lang={field.label.lang ?? undefined}>
-                              {field.label.text || m.subject_value_unlabelled({}, o)}
-                            </dt>
-                            <dd className="mt-1 min-w-0 space-y-3">
-                              {!field.statements.length ? <p>{m.release_fidelity_date_absent({}, o)}</p> : null}
-                              {field.statements.map((statement) => (
-                                <div key={statement.id} className="min-w-0">
-                                  {gate(
-                                    statement,
-                                    <div
-                                      tabIndex={-1}
-                                      data-game-current-assertion={statement.id}
-                                      data-current-return-selection={
-                                        returnState?.kind === 'current' && returnState.statement.id === statement.id
-                                          ? ''
-                                          : undefined
-                                      }
-                                      className={
-                                        returnState?.kind === 'current' && returnState.statement.id === statement.id
-                                          ? 'rounded-sm '
-                                          : undefined
-                                      }
-                                    >
-                                      <GameFact
-                                        statement={statement}
-                                        page={page}
-                                        related={page.public.related}
-                                        locale={locale}
-                                        date={field.date}
-                                        link={Link}
-                                      />
-                                    </div>,
-                                  )}
-                                </div>
-                              ))}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </section>
-                  );
-                  return group.id === 'credits' || group.id === 'relations' ? (
-                    <details
-                      key={group.id}
-                      data-game-extra-group={group.id}
-                      open={
-                        (returnState?.kind === 'current' &&
-                          group.fields.some((field) =>
-                            field.statements.some((statement) => statement.id === returnState.statement.id),
-                          )) ||
-                        undefined
-                      }
-                      className="min-w-0 border-t border-border pt-3"
-                    >
-                      <summary className={`${action} cursor-pointer font-medium`}>{groups[group.id]}</summary>
-                      <div className="pt-3">{content}</div>
-                    </details>
-                  ) : (
-                    content
-                  );
-                })}
+                {factSections?.filter(({ secondary }) => !compact || !secondary).map(({ section }) => section)}
               </section>
               <details
                 data-slot="game-release-destination"
-                className="min-w-0 overflow-hidden rounded-xl border border-border bg-card"
+                open={compact || undefined}
+                className="min-w-0 border-y border-border"
               >
-                <summary className={`${action} cursor-pointer font-semibold`}>{m.subject_editions({}, o)}</summary>
+                <summary className="cursor-pointer py-3 text-lg font-semibold tracking-tight">
+                  {compact ? m.game_reader_releases({}, o) : m.subject_editions({}, o)}
+                </summary>
                 <section
                   key={window.revision}
                   aria-label={m.subject_editions({}, o)}
-                  className="min-w-0 space-y-4 border-t border-border bg-muted/10 p-4 sm:p-5"
+                  className="min-w-0 space-y-3 pb-4"
                   data-slot="game-editions"
                 >
-                  <h3 className="font-semibold">{m.subject_editions({}, o)}</h3>
-                  <p>{m.game_reader_editions_scope({}, o)}</p>
                   {busy ? (
                     <p role="status">{m.candidate_loading({}, o)}</p>
                   ) : failure ? (
@@ -429,22 +452,9 @@ function GameWindow({
                     <p role="status">{m.game_reader_editions_unsupported({}, o)}</p>
                   ) : (
                     <>
-                      {page.workReleaseCards?.state !== 'available' ? (
-                        <div role="status" className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
-                          <p>{m.game_reader_compare_unavailable({}, o)}</p>
-                          <button
-                            type="button"
-                            className={cn(buttonVariants({ variant: 'outline' }), action)}
-                            disabled={busy}
-                            onClick={request(window.retry)}
-                          >
-                            {m.album_tracks_retry({}, o)}
-                          </button>
-                        </div>
-                      ) : null}
                       {!page.editions.length ? <p>{m.game_reader_editions_empty({}, o)}</p> : null}
-                      <ul className="min-w-0 space-y-5">
-                        {page.editions.map((row) => {
+                      <ul className="min-w-0 divide-y divide-border/70">
+                        {visibleEditions?.map((row) => {
                           const summary = row.summary;
                           const title = summary?.label;
                           const statement = row.assertion;
@@ -467,87 +477,108 @@ function GameWindow({
                           const body = (
                             <>
                               {summary && title?.value && statement && page.editionTypes.includes(summary.type) ? (
-                                <>
-                                  <p
-                                    lang={title.language}
-                                    className="break-words rounded-md bg-muted/40 p-3 font-semibold"
-                                  >
-                                    {title.value}
-                                  </p>
-                                  <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2">
-                                    <Link
-                                      className={linkClass}
-                                      href={subjectHref({ id: summary.id, label: title.value }, locale).href}
-                                    >
-                                      {m.game_reader_open({}, o)}
-                                    </Link>
-                                    <Link
-                                      className={linkClass}
-                                      href={subjectUrlForView(
-                                        subjectHref({ id: summary.id, label: title.value }, locale),
-                                        'release',
-                                      )}
-                                    >
-                                      {m.game_reader_release_detail({}, o)}
-                                    </Link>
-                                  </div>
-                                </>
+                                <Link
+                                  href={subjectHref({ id: summary.id, label: title.value }, locale).href}
+                                  lang={title.language}
+                                  className="inline-flex min-h-11 max-w-full items-center gap-2 py-1 text-base font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:text-lg"
+                                >
+                                  <span className="min-w-0 break-words">{title.value}</span>
+                                  <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                                </Link>
                               ) : (
                                 <p className="rounded-md bg-muted/30 p-3">{m.work_parts_unresolved({}, o)}</p>
                               )}
-                              <button
-                                type="button"
-                                className={cn(buttonVariants({ variant: 'outline' }), action)}
-                                onClick={(event) => {
-                                  if (current())
-                                    setSelected({
-                                      page,
-                                      row,
-                                      opener: event.currentTarget,
-                                      keyboard: event.detail === 0,
-                                    });
-                                }}
-                              >
-                                {m.game_reader_inspect({}, o)}
-                              </button>
-                              {statement ? (
-                                <GameEvidence
-                                  statement={statement}
-                                  page={page}
-                                  related={related}
-                                  locale={locale}
-                                  link={Link}
-                                />
-                              ) : (
-                                <p>{m.game_reader_assertion_unavailable({}, o)}</p>
-                              )}
-                              {selected && selected.page === page && selected.row === row ? (
-                                <EditionInspection
-                                  selection={selected}
-                                  page={page}
-                                  locale={locale}
-                                  current={current}
-                                  link={Link}
-                                  close={() => setSelected(undefined)}
-                                />
-                              ) : null}
-                              {card ? (
-                                <WorkReleaseComparison card={card} page={page} locale={locale} link={Link} />
-                              ) : null}
+                              <InspectionTools className="min-w-0 space-y-2 text-sm">
+                                {compact && (
+                                  <summary className="w-fit cursor-pointer py-1 text-muted-foreground">
+                                    {m.subject_details({}, o)}
+                                  </summary>
+                                )}
+                                {summary && title?.value && statement && page.editionTypes.includes(summary.type) && (
+                                  <Link
+                                    href={subjectUrlForView(
+                                      subjectHref({ id: summary.id, label: title.value }, locale),
+                                      'release',
+                                    )}
+                                  >
+                                    {m.game_reader_release_detail({}, o)}
+                                  </Link>
+                                )}
+                                <button
+                                  type="button"
+                                  className={cn(buttonVariants({ variant: 'outline' }), action)}
+                                  onClick={(event) => {
+                                    if (current())
+                                      setSelected({
+                                        page,
+                                        row,
+                                        opener: event.currentTarget,
+                                        keyboard: event.detail === 0,
+                                      });
+                                  }}
+                                >
+                                  {m.game_reader_inspect({}, o)}
+                                </button>
+                                {statement ? (
+                                  <GameEvidence
+                                    statement={statement}
+                                    page={page}
+                                    related={related}
+                                    locale={locale}
+                                    link={Link}
+                                  />
+                                ) : (
+                                  <p>{m.game_reader_assertion_unavailable({}, o)}</p>
+                                )}
+                                {selected && selected.page === page && selected.row === row ? (
+                                  <EditionInspection
+                                    selection={selected}
+                                    page={page}
+                                    locale={locale}
+                                    current={current}
+                                    link={Link}
+                                    close={() => setSelected(undefined)}
+                                  />
+                                ) : null}
+                                {card ? (
+                                  <WorkReleaseComparison card={card} page={page} locale={locale} link={Link} />
+                                ) : null}
+                              </InspectionTools>
                             </>
                           );
                           return (
                             <li
                               key={`${row.subject}:${row.statement}`}
                               data-slot="game-release-membership"
-                              className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-4"
+                              className="min-w-0 py-2"
                             >
                               {statement ? gate(statement, body) : body}
                             </li>
                           );
                         })}
                       </ul>
-                      <p className="text-sm text-muted-foreground">{m.game_reader_total_unknown({}, o)}</p>
+                      {page.workReleaseCards?.state !== 'available' ? (
+                        <div role="status" className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
+                          <p>{m.game_reader_compare_unavailable({}, o)}</p>
+                          <button
+                            type="button"
+                            className={cn(buttonVariants({ variant: 'outline' }), action)}
+                            disabled={busy}
+                            onClick={request(window.retry)}
+                          >
+                            {m.album_tracks_retry({}, o)}
+                          </button>
+                        </div>
+                      ) : null}
+                      {visibleEditions && visibleEditions.length < page.editions.length && (
+                        <button
+                          className={linkClass}
+                          type="button"
+                          onClick={() => setExpandedEditionRevision(window.revision)}
+                        >
+                          {m.game_reader_show_releases({}, o)}
+                        </button>
+                      )}
                       <p className="text-sm text-muted-foreground">
                         {page.next
                           ? m.game_reader_more_available({}, o)
@@ -572,46 +603,66 @@ function GameWindow({
               </details>
             </>
           )}
-          <details className="min-w-0 border-t border-border pt-3">
-            <summary className={`${action} cursor-pointer`}>{m.subject_sources({}, o)}</summary>
-            <section className="space-y-2">
-              <h3 className="font-semibold">{m.music_reader_source_evidence({}, o)}</h3>
-              <p>{m.music_reader_source_editorial({}, o)}</p>
-              <ul>
-                {profileSourceRecords(page.public.subject).map((source, index) => (
-                  <li key={index}>
-                    {/^https?:\/\//.test(source.url) ? (
-                      <Link className={linkClass} href={source.url}>
-                        {source.name}
-                      </Link>
-                    ) : (
-                      source.name
-                    )}
-                    {source.attribution ? <p>{source.attribution}</p> : null}
-                    {source.licence ? <p>{source.licence.id}</p> : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </details>
-          <nav className="flex flex-wrap gap-x-4" aria-label={m.game_reader_fallback({}, o)}>
-            <Link className={linkClass} href={subjectUrlForView(base, 'details')}>
-              {m.game_reader_fallback({}, o)}
-            </Link>
-            <Link className={linkClass} href={subjectUrlForView(base, 'edit')}>
-              {m.facts_title({}, o)}
-            </Link>
-            {page.admitted ? (
-              <Link className={linkClass} href={subjectUrlForView(base, 'game')}>
-                {m.game_reader_correct({}, o)}
-              </Link>
-            ) : null}
-            <Link className={linkClass} href={subjectUrlForView(base, 'relations')}>
-              {m.subject_relations({}, o)}
-            </Link>
-          </nav>
-          <details data-slot="game-reading-details" className="min-w-0 border-t border-border pt-3">
+          <details
+            data-slot="game-reading-details"
+            className="min-w-0 space-y-4 border-t border-border pt-3"
+            open={
+              (compact &&
+                returnState?.kind === 'current' &&
+                !primaryProperties.has(returnState.statement.property.id)) ||
+              undefined
+            }
+          >
             <summary className={`${action} cursor-pointer`}>{m.literary_reader_about_reading({}, o)}</summary>
+            {compact && factSections?.filter(({ secondary }) => secondary).map(({ section }) => section)}
+            {page.unsupported.length > 0 && (
+              <p role="status">
+                {m.game_reader_missing({ fields: page.unsupported.map((kind) => unsupported[kind]).join(', ') }, o)}
+              </p>
+            )}
+            {page.editionsAdmitted && (
+              <p className="text-sm text-muted-foreground">
+                {m.game_reader_editions_scope({}, o)} {m.game_reader_total_unknown({}, o)}
+              </p>
+            )}
+            <details className="min-w-0 border-t border-border pt-3">
+              <summary className={`${action} cursor-pointer`}>{m.subject_sources({}, o)}</summary>
+              <section className="space-y-2">
+                <h3 className="font-semibold">{m.music_reader_source_evidence({}, o)}</h3>
+                <p>{m.music_reader_source_editorial({}, o)}</p>
+                <ul>
+                  {profileSourceRecords(page.public.subject).map((source, index) => (
+                    <li key={index}>
+                      {/^https?:\/\//.test(source.url) ? (
+                        <Link className={linkClass} href={source.url}>
+                          {source.name}
+                        </Link>
+                      ) : (
+                        source.name
+                      )}
+                      {source.attribution ? <p>{source.attribution}</p> : null}
+                      {source.licence ? <p>{source.licence.id}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </details>
+            <nav className="flex flex-wrap gap-x-4" aria-label={m.game_reader_fallback({}, o)}>
+              <Link className={linkClass} href={subjectUrlForView(base, 'details')}>
+                {m.game_reader_fallback({}, o)}
+              </Link>
+              <Link className={linkClass} href={subjectUrlForView(base, 'edit')}>
+                {m.facts_title({}, o)}
+              </Link>
+              {page.admitted ? (
+                <Link className={linkClass} href={subjectUrlForView(base, 'game')}>
+                  {m.game_reader_correct({}, o)}
+                </Link>
+              ) : null}
+              <Link className={linkClass} href={subjectUrlForView(base, 'relations')}>
+                {m.subject_relations({}, o)}
+              </Link>
+            </nav>
             <p className="text-sm text-muted-foreground">{m.game_reader_scope({}, o)}</p>
             <p className="text-sm text-muted-foreground">{m.game_reader_return({}, o)}</p>
             <div className="rounded-lg border border-border p-3 space-y-2" data-slot="game-window-address">
@@ -644,15 +695,15 @@ function GameWindow({
                 </button>
               </nav>
             </div>
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: 'outline' }), action)}
+              disabled={busy}
+              onClick={request(window.start)}
+            >
+              {m.game_reader_refresh({}, o)}
+            </button>
           </details>
-          <button
-            type="button"
-            className={cn(buttonVariants({ variant: 'outline' }), action)}
-            disabled={busy}
-            onClick={request(window.start)}
-          >
-            {m.game_reader_refresh({}, o)}
-          </button>
         </div>
       ) : null}
     </div>

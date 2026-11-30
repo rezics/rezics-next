@@ -182,7 +182,7 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
       expect(time).not.toBeNull();
       expect(time.closest('details')).toBeNull();
       expect(time.textContent).toContain('UTC');
-      expect(time.textContent).toContain(value);
+      expect(time.getAttribute('title')).toBe(value);
       expect(time.parentElement?.previousElementSibling?.textContent).toBe(label);
     }
 
@@ -238,7 +238,7 @@ test('current and earlier pending/approved episodes retain visible outcomes, war
               ...(row.approvedAt ? [row.approvedAt] : []),
             ]);
             for (const time of host.querySelectorAll('time')) {
-              expect(time.textContent).toContain(time.dateTime);
+              expect(time.getAttribute('title')).toBe(time.dateTime);
               expect(time.textContent).toContain('UTC');
               expect(time.closest('details, [hidden]')).toBeNull();
             }

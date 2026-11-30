@@ -30,7 +30,7 @@ import { slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readCandidateDisclosure } from './disclosure.ts';
 import { candidateSources, fencedIds } from './fences.ts';
-import { loadRelated } from './related-subject-read.ts';
+import { loadRelated, readRelatedVisibility } from './related-subject-read.ts';
 import { withReadTransaction } from './read.ts';
 import locateCandidate from './moderation-read-live-candidate.sql';
 import {
@@ -39,6 +39,7 @@ import {
   SUBJECT_PAGE_REPAIR_QUEUED,
 } from './events.ts';
 import readPointStatement from './subject-page-publication-read.sql';
+import insertInitialPoint from './subject-page-publication-initial.sql';
 import initializePoint from './subject-page-publication-initialize.sql';
 import lockPointStatement from './subject-page-publication-lock.sql';
 import publishPointStatement from './subject-page-publication-publish.sql';
@@ -266,6 +267,33 @@ export async function recordSubjectPageTransition(
 ): Promise<void> {
   home(tx, input.subject.route);
   bounded(input.components.length, 512);
+  if (
+    input.initialize &&
+    !input.invalidateGate &&
+    new Set(input.components.map(({ component }) => encoded(component))).size === input.components.length &&
+    input.components.every(
+      ({ before, after, dependencies }) =>
+        !before.shown && before.digest === null && (after.shown || after.digest === null) && !dependencies.length,
+    )
+  ) {
+    const shown = input.components.filter(({ after }) => after.shown);
+    const inserted = await insertInitialPoint.run(tx, {
+      route: input.subject.route,
+      subject_id: input.subject.id,
+      change_id: input.changeId,
+      at: authoritativeTimeValue(commandTime(tx)!),
+      components: shown.map(({ component, after }, index) => ({
+        ...component,
+        digest: after.digest,
+        position: index + 1,
+      })),
+      witnesses: shown
+        .map(({ component }) => component)
+        .filter(({ kind }) => kind !== 'label')
+        .slice(-8),
+    });
+    if (listed(inserted).length) return;
+  }
   const point = input.initialize ? await initializeSubjectPagePublication(tx, input.subject) : undefined;
   const changes: ComponentTransition[] = [];
   for (const component of input.components) {
@@ -926,7 +954,7 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
             const id = body?.value?.type === 'value' ? body.value.content : undefined;
             if (typeof id === 'string' && routeOf(id) !== null) ids.add(id);
           }
-          const owners = await loadRelated({ query: client.query.bind(client) }, [...ids]);
+          const owners = await readRelatedVisibility({ query: client.query.bind(client) }, [...ids]);
           for (const owner of owners.values()) if (owner.redirect) ids.add(owner.redirect);
           return [...ids];
         }),
@@ -993,11 +1021,11 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
               if (body.value.type === 'value') {
                 const id = body.value.content;
                 if (typeof id !== 'string' || routeOf(id) === null) continue;
-                const owner = (await loadRelated(relatedClient, [id])).get(id);
+                const owner = (await readRelatedVisibility(relatedClient, [id])).get(id);
                 if (!owner || owner.visibility !== 'visible') continue;
                 const ownerIds = [id];
                 if (owner.redirect) {
-                  const redirected = (await loadRelated(relatedClient, [owner.redirect])).get(owner.redirect);
+                  const redirected = (await readRelatedVisibility(relatedClient, [owner.redirect])).get(owner.redirect);
                   if (redirected?.visibility !== 'visible') continue;
                   ownerIds.push(owner.redirect);
                 }

@@ -516,13 +516,17 @@ async function withOwnerPage<T>(
 
 async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
   if (!ctx.seed.boardId || !ctx.seed.threadId) throw new Error('seed published no board or thread');
-  const board = await gotoPage(ctx.page, `${ctx.stack.web}/en/boards/${ctx.seed.boardId}`);
-  if (board.status >= 400) throw new Error(`board HTTP ${board.status}`);
+  const boardPath = `/en/boards/${ctx.seed.boardId}`;
+  const directory = await gotoPage(ctx.page, `${ctx.stack.web}/en/boards`);
+  if (directory.status !== 200) throw new Error(`Board directory HTTP ${directory.status}`);
+  await ctx.page.getByRole('heading', { level: 2 }).locator(`a[href="${boardPath}"]`).click();
+  await ctx.page.waitForURL((url) => url.pathname === boardPath);
+  await hydrated(ctx.page);
+  const board = ctx.page.url();
   const thread = ctx.page.locator(`a[href*="/threads/${ctx.seed.threadId}"]`).first();
   await thread.click();
+  await ctx.page.waitForURL((url) => url.pathname.split('/').includes(ctx.seed.threadId));
   await hydrated(ctx.page);
-  if (!new URL(ctx.page.url()).pathname.split('/').includes(ctx.seed.threadId))
-    throw new Error(`the exact thread did not open: ${ctx.page.url()}`);
   const native = await kernel(ctx.stack, 'GET', `/v1/threads/${ctx.seed.threadId}`);
   const current = native.value.thread as Json | undefined;
   const opening = current?.firstPost as Json | undefined;
@@ -547,14 +551,75 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
     revision.authorId !== ctx.seed.owner.accountId
   )
     throw new Error(`The exact native opening history was absent (HTTP ${history.status})`);
-  const observed = { board: board.url, thread: ctx.page.url(), native: native.status, history: history.status };
-  const { boardId, threadId, openingPostId, owner } = ctx.seed;
-  return withOwnerPage(ctx, observed.thread, observed, async (page, enter) => {
+  const observed = {
+    directory: directory.url,
+    board,
+    thread: ctx.page.url(),
+    native: native.status,
+    history: history.status,
+  };
+  const { boardId, owner } = ctx.seed;
+  return withOwnerPage(ctx, board, observed, async (page, enter) => {
+    enter('Open the new-thread composer from the signed-in Board');
+    await page.getByRole('link', { name: 'Start a new thread', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === `${boardPath}/new`);
+    await hydrated(page);
+    const marker = crypto.randomUUID();
+    const title = `First-public conversation ${marker}`;
+    const body = `Opening post ${marker}`;
+    await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
+    await page.getByRole('textbox', { name: 'Thread body', exact: true }).fill(body);
+    enter('Publish the thread and open its mounted conversation');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    const threadRoute = /^\/en\/threads\/([0-9a-f-]{36})(?:\/|$)/i;
+    await page.waitForURL((url) => threadRoute.test(url.pathname));
+    const threadId = threadRoute.exec(new URL(page.url()).pathname)![1]!;
+    await page.getByRole('heading', { name: title, exact: true }).waitFor({ state: 'visible' });
+
+    enter('Verify the published opening and its immutable native revision');
+    const published = await kernel(ctx.stack, 'GET', `/v1/threads/${threadId}`);
+    const publishedThread = published.value.thread as Json | undefined;
+    const publishedOpening = publishedThread?.firstPost as Json | undefined;
+    if (
+      published.status !== 200 ||
+      publishedThread?.id !== threadId ||
+      publishedThread.boardId !== boardId ||
+      publishedThread.title !== title ||
+      typeof publishedOpening?.id !== 'string' ||
+      typeof publishedOpening.revisionId !== 'string' ||
+      typeof publishedOpening.sha256 !== 'string' ||
+      publishedOpening.authorId !== owner.accountId ||
+      !JSON.stringify(publishedOpening.body)?.includes(JSON.stringify(body))
+    )
+      throw new Error(`The published native opening did not match (HTTP ${published.status})`);
+    const openingPostId = publishedOpening.id;
+    const publishedHistory = await kernel(
+      ctx.stack,
+      'GET',
+      `/v1/posts/${openingPostId}/revisions/${publishedOpening.revisionId}`,
+    );
+    const storedOpening = publishedHistory.value.post as Json | undefined;
+    if (
+      publishedHistory.status !== 200 ||
+      storedOpening?.id !== openingPostId ||
+      storedOpening.revisionId !== publishedOpening.revisionId ||
+      storedOpening.sha256 !== publishedOpening.sha256 ||
+      storedOpening.authorId !== owner.accountId ||
+      !JSON.stringify(storedOpening.body)?.includes(JSON.stringify(body))
+    )
+      throw new Error(`The published opening revision did not match (HTTP ${publishedHistory.status})`);
+    const createdThread = {
+      threadId,
+      openingPostId,
+      revisionId: publishedOpening.revisionId,
+      authorId: owner.accountId,
+    };
+    Object.assign(observed, { createdThread });
+
     enter('Open the reply composer for the exact opening post');
-    await page
-      .locator(`[id="post-${openingPostId}"]`)
-      .getByRole('button', { name: 'Reply to this post', exact: true })
-      .click();
+    const openingPost = page.locator(`[id="post-${openingPostId}"]`);
+    await openingPost.getByText(body, { exact: true }).waitFor({ state: 'visible' });
+    await openingPost.getByRole('button', { name: 'Reply to this post', exact: true }).click();
     const composer = page.getByRole('region', { name: 'Reply', exact: true });
     const text = `First-public conversation reply ${crypto.randomUUID()}`;
     await composer.getByRole('textbox', { name: 'Reply', exact: true }).fill(text);

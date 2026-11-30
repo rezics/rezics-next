@@ -110,7 +110,8 @@ class CreatorSaleSourceUnavailableError extends Error {
 function eventOrder(row: EventRow): { orderId: string; revision: number } | null {
   if (!TYPES.includes(row.type) || row.payload_state !== 'present' || !row.data || typeof row.data !== 'object')
     return null;
-  const data = row.data as { orderId?: unknown; revision?: unknown };
+  const data = row.data as { orderId?: unknown; revision?: unknown; testOnly?: unknown };
+  if (data.testOnly === true) return null;
   const revision = row.type === TYPES[0] ? 1 : data.revision;
   if (
     typeof data.orderId !== 'string' ||
@@ -340,6 +341,7 @@ async function admitCreatorSaleWithRoles(
 
 /** Actual effects admission; only an exact committed event key survives missing evidence. */
 export async function admitCreatorSale(client: Client, event: CloudEvent, retry = false): Promise<void> {
+  if ((event.data as { testOnly?: unknown } | undefined)?.testOnly === true) return;
   const anchor = /^urn:rezics:log:(\d+)\.(\d+)$/.exec(event.source);
   if (!anchor || !/^\d{19}$/.test(event.sequence)) throw new Error('Creator sale event source unavailable');
   const partition = Number(anchor[1]),
@@ -782,6 +784,17 @@ async function deliverCreatorSale(context: WorkContext, locator: Locator, creato
   if (copy) await recoverCreatorSale(context, liveCopyLocator(copy));
 }
 
+/** Each native sale, pending work item and retained event receipt carries its own role obligation. */
+export async function emptyCreatorSalesBootstrapHome(tx: OperationalTransaction, partition: number): Promise<boolean> {
+  const result = await tx.query<{ empty: boolean }>(
+    `SELECT NOT EXISTS (SELECT FROM commerce.creator_sale WHERE route BETWEEN $1 AND $2)
+        AND NOT EXISTS (SELECT FROM commerce.creator_sale_work WHERE route BETWEEN $1 AND $2)
+        AND NOT EXISTS (SELECT FROM commerce.creator_sale_receipt WHERE partition_no=$3) AS empty`,
+    [partition * 16, partition * 16 + 15, partition],
+  );
+  return result.rows[0]!.empty;
+}
+
 /** One maintained legacy creator-home row per step. Current native delivery enrolls
  * its original roles before this frontier can certify historical inverse coverage. */
 export async function bootstrapCreatorSalesHome(
@@ -1212,7 +1225,8 @@ export async function backfillCreatorSales(context: WorkContext, partitionNo: nu
       if (frontier.phase === 'covered' || !frontier.due) return true;
       const page = await tx.query<{ route: number; order_id: string }>(
         `SELECT route,order_id FROM commerce.purchase_order
-       WHERE route BETWEEN $1 AND $2 AND (route,order_id)>($3,$4::uuid) ORDER BY route,order_id LIMIT 100`,
+       WHERE route BETWEEN $1 AND $2 AND work_buyout IS NULL
+         AND (route,order_id)>($3,$4::uuid) ORDER BY route,order_id LIMIT 100`,
         [partitionNo * 16, partitionNo * 16 + 15, frontier.after_route, frontier.after_order],
       );
       let last: { route: number; order_id: string } | undefined;
@@ -1329,6 +1343,27 @@ export async function runCreatorSaleWorkPage(context: WorkContext, input: Sweep)
   return pending.rows.length > 0;
 }
 
+/** Discover work only. An indexed seek never certifies a partition or settles a recovery ticket. */
+export async function nextCreatorSaleSweepPartition(pool: Pool, start: number): Promise<number | null> {
+  const result = await pool.query<{ partition: number | null }>(
+    `SELECT min(home) AS partition FROM (
+       (SELECT route >> 4 AS home FROM commerce.purchase_order
+        WHERE route >= $1::int * 16 ORDER BY route,order_id LIMIT 1)
+       UNION ALL
+       (SELECT route >> 4 FROM commerce.creator_sale_work
+        WHERE route >= $1::int * 16 AND state='pending' ORDER BY route,next_run,order_id LIMIT 1)
+       UNION ALL
+       (SELECT partition_no FROM commerce.creator_sale_admission_recovery
+        WHERE partition_no >= $1 ORDER BY partition_no,retry_at,position,event_seq LIMIT 1)
+       UNION ALL
+       (SELECT partition_no FROM commerce.creator_sales_frontier
+        WHERE partition_no >= $1 AND phase='scanning' ORDER BY partition_no LIMIT 1)
+     ) sources`,
+    [start],
+  );
+  return result.rows[0]!.partition;
+}
+
 export async function registerCreatorSales(context: WorkContext): Promise<void> {
   enableCreatorSaleReceiving(context);
   if (!context.addNativeEffects) throw new Error('Creator sales requires native effects admission');
@@ -1379,11 +1414,13 @@ export async function registerCreatorSales(context: WorkContext): Promise<void> 
   });
   const continueSweep = DBOS.registerStep(
     async (input: Sweep) => {
+      const partition = await nextCreatorSaleSweepPartition(context.pool, input.partition);
+      if (partition === null) return;
       await runOperationalTransaction(
         context.pool,
         {
           mode: 'work-step',
-          partition: input.partition,
+          partition,
           kind: CREATOR_SALES_WORKFLOW,
           accounts: [],
           workClient: context.client,
@@ -1393,7 +1430,7 @@ export async function registerCreatorSales(context: WorkContext): Promise<void> 
             queue: 'maintenance',
             workflowName: CREATOR_SALES_WORKFLOW,
             workflowId: `${input.root}:${input.segment}`,
-            input,
+            input: { ...input, partition },
           }),
       );
     },

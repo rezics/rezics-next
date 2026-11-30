@@ -24,6 +24,7 @@ import {
 import { DiscoveryPublicRow } from './discovery-public-rows';
 import { creditRoles } from './character-person';
 import { WorkContextView } from './work-context/view';
+import { isBookCatalogueType } from './search-request';
 
 function messageOptions(locale?: string) {
   return locale === undefined ? {} : { locale: locales.find((value) => value === locale) ?? 'en' };
@@ -251,6 +252,8 @@ export function DiscoveryResults({
   subjectHrefFor,
   renderPersonal,
   creditRoleLabels,
+  bookCards = false,
+  signedIn = false,
 }: {
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
@@ -261,6 +264,8 @@ export function DiscoveryResults({
   subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
   /** Role labels keyed by lowercase id; an unlabelled role shows its id. */
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
+  bookCards?: boolean | undefined;
+  signedIn?: boolean | undefined;
 }) {
   if (state.status !== 'ready' || state.page.hits.length === 0) {
     const options = messageOptions(locale);
@@ -304,7 +309,7 @@ export function DiscoveryResults({
           {m.discovery_viewer_unavailable({}, messageOptions(locale))}
         </p>
       ) : null}
-      <ul role="list" className="space-y-2" data-slot="discovery-results">
+      <ul role="list" className={bookCards ? 'divide-y divide-border/60' : 'space-y-2'} data-slot="discovery-results">
         {state.page.hits.map((hit) => {
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
           if (isAccountHit(hit))
@@ -355,6 +360,60 @@ export function DiscoveryResults({
                 },
               ].filter(({ value }) => value.items.length > 0)
             : [];
+          const useBookCard = bookCards || isBookCatalogueType(hit.key.kind);
+          const facts = viewerRows.get(discoveryKey(hit));
+          const personal = useBookCard && !signedIn ? undefined : renderPersonal?.(hit, label?.value ?? hit.key.id);
+          const hasContext = summary.creativeWork;
+          const related =
+            hasContext || hit.creditMatch || facts || contextLists.length > 0 ? (
+              <>
+                {hasContext ? (
+                  <WorkContextView context={hit.workContext} locale={locale} subjectHrefFor={subjectHrefFor} />
+                ) : null}
+                {hit.creditMatch ? (
+                  <CreditMatchRow
+                    match={hit.creditMatch}
+                    roleLabels={creditRoleLabels}
+                    locale={locale}
+                    subjectHrefFor={subjectHrefFor}
+                  />
+                ) : null}
+                {facts ? (
+                  <ViewerFactsRow
+                    title={label?.value ?? summary.label?.value ?? hit.key.id}
+                    row={facts}
+                    question={viewerQuestion}
+                    locale={locale}
+                  />
+                ) : null}
+                {contextLists.map(({ key, label: heading, value }) => (
+                  <li
+                    key={`${discoveryKey(hit)}:${key}`}
+                    className="ml-6 list-none rounded-md border px-3 py-2 text-sm"
+                  >
+                    <p className="font-medium">{heading}</p>
+                    <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                      {value.items.map((context) => {
+                        const contextLabel = localizedLabel(context.labels, locale).text || context.id;
+                        return (
+                          <li key={context.id}>
+                            <a
+                              className="text-primary underline underline-offset-4"
+                              href={
+                                subjectHrefFor?.({ id: context.id, label: contextLabel }) ??
+                                subjectHref({ id: context.id, label: contextLabel }, locale).href
+                              }
+                            >
+                              {contextLabel}
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </li>
+                ))}
+              </>
+            ) : null;
           return (
             <Fragment key={discoveryKey(hit)}>
               <ResultRow
@@ -370,57 +429,31 @@ export function DiscoveryResults({
                 yearProperties={yearProperties}
                 factDefinitions={factDefinitions}
                 subjectHrefFor={subjectHrefFor}
+                bookCard={useBookCard}
+                bookContext={
+                  related && useBookCard ? (
+                    <details className="mt-2 min-w-0">
+                      <summary className="w-fit cursor-pointer select-none rounded-sm text-sm focus-visible:outline-2 focus-visible:outline-ring">
+                        {m.search_context_about({}, messageOptions(locale))}
+                      </summary>
+                      <ul className="mt-2 space-y-2 [&>li]:ml-0">{related}</ul>
+                    </details>
+                  ) : undefined
+                }
+                personalActions={
+                  personal ? <div data-discovery-personal-row={discoveryKey(hit)}>{personal}</div> : undefined
+                }
+                signedIn={signedIn}
               />
-              {summary.creativeWork ? (
-                <WorkContextView context={hit.workContext} locale={locale} subjectHrefFor={subjectHrefFor} />
-              ) : null}
-              {hit.creditMatch ? (
-                <CreditMatchRow
-                  match={hit.creditMatch}
-                  roleLabels={creditRoleLabels}
-                  locale={locale}
-                  subjectHrefFor={subjectHrefFor}
-                />
-              ) : null}
-              {viewerRows.get(discoveryKey(hit)) ? (
-                <ViewerFactsRow
-                  title={label?.value ?? summary.label?.value ?? hit.key.id}
-                  row={viewerRows.get(discoveryKey(hit))!}
-                  question={viewerQuestion}
-                  locale={locale}
-                />
-              ) : null}
-              {renderPersonal ? (
+              {useBookCard ? null : related}
+              {!useBookCard && personal ? (
                 <li
                   data-discovery-personal-row={discoveryKey(hit)}
                   className="ml-6 list-none rounded-md border px-3 py-2"
                 >
-                  {renderPersonal(hit, label?.value ?? hit.key.id)}
+                  {personal}
                 </li>
               ) : null}
-              {contextLists.map(({ key, label: heading, value }) => (
-                <li key={`${discoveryKey(hit)}:${key}`} className="ml-6 list-none rounded-md border px-3 py-2 text-sm">
-                  <p className="font-medium">{heading}</p>
-                  <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                    {value.items.map((context) => {
-                      const contextLabel = localizedLabel(context.labels, locale).text || context.id;
-                      return (
-                        <li key={context.id}>
-                          <a
-                            className="text-primary underline underline-offset-4"
-                            href={
-                              subjectHrefFor?.({ id: context.id, label: contextLabel }) ??
-                              subjectHref({ id: context.id, label: contextLabel }, locale).href
-                            }
-                          >
-                            {contextLabel}
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </li>
-              ))}
             </Fragment>
           );
         })}

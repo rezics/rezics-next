@@ -1,3 +1,4 @@
+import { freshSearchIdentityBasisSql } from './search-basis-sql.ts';
 import {
   IDENTITY_RATING_REVIEW_MAX_CONTROL_LOCATORS,
   IDENTITY_RATING_REVIEW_MAX_KEYS,
@@ -831,14 +832,7 @@ async function readIdentityShards(client: PoolClient): Promise<ObservedIdentityB
 }
 
 async function readFreshSearchShards(client: PoolClient): Promise<ObservedIdentityBasis | null> {
-  const { rows } = await client.query<ObservedIdentityBasis>(
-    `SELECT encode(sha256(convert_to('rezics.identity-basis.v2','UTF8') ||
-                          string_agg(basis,''::bytea ORDER BY shard)),'hex') AS basis,
-            encode(sha256(string_agg(uuid_send(read_lineage)||int8send(structural_revision),
-                                    ''::bytea ORDER BY shard)),'hex') AS structural
-       FROM semantic.identity_basis_shard
-       HAVING count(*)=64 AND bool_and(active_homes=64 AND pending=0)`,
-  );
+  const { rows } = await client.query<ObservedIdentityBasis>(freshSearchIdentityBasisSql);
   return rows[0] ?? null;
 }
 

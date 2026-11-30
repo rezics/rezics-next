@@ -93,6 +93,7 @@ export function startOutcomeWorkerProcess(
   };
   const child = fork(`${import.meta.dir}/outcome-worker.ts`, [], {
     execPath: process.execPath,
+    execArgv: ['--no-env-file'],
     // Database and SQL imports execute before init. They must use this world and the check's private SQL analysis.
     env: outcomeWorkerProcessEnvironment(env),
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],

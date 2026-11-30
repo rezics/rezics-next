@@ -185,25 +185,59 @@ type PublicationPopulation = Readonly<{
   terminal: Readonly<{ step: string; root: string }>;
 }>;
 
-function validBindings(
-  row: PopulationBinding,
-  request: Extract<PrivacyReductionObservationRequest, { kind: 'population' }>,
+type DefinitionFields = Pick<
+  PopulationBinding,
+  | 'definition'
+  | 'capture'
+  | 'read_definition'
+  | 'source_id'
+  | 'owner_epoch'
+  | 'configuration'
+  | 'release_digest'
+  | 'dependency_keys'
+  | 'coverage_keys'
+>;
+type CheckedDefinition = Readonly<{ mixed: boolean; book: boolean; initialBoundary: string }>;
+type DefinitionReceipt = { capture: string; binding: string; value: CheckedDefinition; bytes: number };
+const definitionCacheBytes = 2 * 1024 * 1024;
+const checkedDefinitions = new WeakMap<
+  PublicFilterSearchBindingPort,
+  { entries: Map<string, DefinitionReceipt>; bytes: number }
+>();
+
+/** Reuse verification of the exact immutable definition bytes only. Each current SQL row still supplies the
+ * full definition, capture, Source and compiler dependencies. Page leases, settlements, heads and windows
+ * are verified independently for every START and FINAL. */
+function readPopulationDefinition(
+  row: DefinitionFields,
   search: PublicFilterSearchBindingPort,
-  completed?: Row,
-  publication?: PublicationPopulation,
-) {
-  const q = request.queried;
+): CheckedDefinition | undefined {
+  const binding = JSON.stringify([
+    row.read_definition,
+    row.source_id,
+    row.owner_epoch,
+    row.configuration,
+    row.release_digest,
+    row.dependency_keys,
+    row.coverage_keys,
+  ]);
+  let cache = checkedDefinitions.get(search);
+  const earlier = cache?.entries.get(row.definition);
+  if (cache && earlier && earlier.capture === row.capture && earlier.binding === binding) {
+    cache.entries.delete(row.definition);
+    cache.entries.set(row.definition, earlier);
+    return earlier.value;
+  }
   const retained = search.decodeState<{ digest: string; data: CustodyRetainedDefinition }>(row.definition);
   const definition = retained.data;
   const capture = search.decodeState<PublicCanonicalCaptureInput>(row.capture);
-  search.catalogue(q.consumer, 'representation' in capture);
-  const covered = search.decodeState<{ observation: string }>(row.covered);
+  const mixed = 'representation' in capture;
   const expectedKeys = [
     ...publicFilterCoverageKeys(
       row.dependency_keys,
       'catalogueCoverage' in capture && capture.catalogueCoverage === true,
     ),
-    ...('representation' in capture ? [PUBLIC_FILTER_ACCOUNT_DOMAIN] : []),
+    ...(mixed ? [PUBLIC_FILTER_ACCOUNT_DOMAIN] : []),
   ].sort();
   if (
     !hasPublicFilterMeaningShape(definition.meaning) ||
@@ -219,14 +253,61 @@ function validBindings(
     definition.meaning.digest !== row.release_digest ||
     !isDeepStrictEqual(definition.capture, capture) ||
     !isDeepStrictEqual(definition.dependencyKeys, row.dependency_keys) ||
-    !isDeepStrictEqual(expectedKeys, row.coverage_keys) ||
-    !isDeepStrictEqual(search.decodeState(row.bootstrap_consumer), q.consumer) ||
+    !isDeepStrictEqual(expectedKeys, row.coverage_keys)
+  )
+    return undefined;
+  const value = Object.freeze({
+    mixed,
+    book: 'bookTypeList' in capture && capture.bookTypeList === true,
+    initialBoundary: search.encodeState(capture.after),
+  });
+  const bytes =
+    Buffer.byteLength(row.definition) +
+    Buffer.byteLength(row.capture) +
+    Buffer.byteLength(binding) +
+    Buffer.byteLength(value.initialBoundary ?? '');
+  if (bytes <= definitionCacheBytes) {
+    if (!cache) {
+      cache = { entries: new Map(), bytes: 0 };
+      checkedDefinitions.set(search, cache);
+    }
+    if (earlier) {
+      cache.entries.delete(row.definition);
+      cache.bytes -= earlier.bytes;
+    }
+    cache.entries.set(row.definition, { binding, capture: row.capture, value, bytes });
+    cache.bytes += bytes;
+    while (cache.entries.size > 64 || cache.bytes > definitionCacheBytes) {
+      const oldest = cache.entries.entries().next().value!;
+      cache.entries.delete(oldest[0]);
+      cache.bytes -= oldest[1].bytes;
+    }
+  }
+  return value;
+}
+
+type EncodedPopulationMember = { queried: string; consumer: string };
+function validBindings(
+  row: PopulationBinding,
+  request: PopulationRequest,
+  search: PublicFilterSearchBindingPort,
+  encoded: EncodedPopulationMember,
+  completed?: Row,
+  publication?: PublicationPopulation,
+) {
+  const q = request.queried;
+  const definition = readPopulationDefinition(row, search);
+  if (!definition) return false;
+  search.catalogue(q.consumer, definition.mixed);
+  const covered = search.decodeState<{ observation: string }>(row.covered);
+  if (
+    (row.bootstrap_consumer !== encoded.consumer &&
+      !isDeepStrictEqual(search.decodeState(row.bootstrap_consumer), q.consumer)) ||
     covered.observation !== `0:${row.bootstrap}` ||
-    (row.book_withdrawals !== null &&
-      (q.snapshot.kind !== 'pit' || !('bookTypeList' in capture) || capture.bookTypeList !== true)) ||
+    (row.book_withdrawals !== null && (q.snapshot.kind !== 'pit' || !definition.book)) ||
     row.snapshot_kind !== q.snapshot.kind ||
-    row.queried !== search.encodeState(q) ||
-    row.consumer !== search.encodeConsumer(q.consumer) ||
+    row.queried !== encoded.queried ||
+    row.consumer !== encoded.consumer ||
     q.consumer.meaningDigest !== row.release_digest ||
     q.consumer.readDefinition !== row.read_definition
   )
@@ -275,7 +356,7 @@ function validBindings(
         const window = search.decodeState<NativeWindow>(child.consumer_window);
         const consumed = child.page_consumed;
         if (
-          !validWindow(execution, window, request.start, 'representation' in capture) ||
+          !validWindow(execution, window, request.start, definition.mixed) ||
           execution.id !== child.id ||
           window.parent !== parent ||
           consumed < 0 ||
@@ -285,14 +366,9 @@ function validBindings(
           window.raw.length !== child.page_raw ||
           window.consumed !== (previous?.consumed ?? 0) + consumed ||
           (index === 0 && consumed !== row.boundary_consumed) ||
-          !isDeepStrictEqual(
-            window.before,
-            previous === null
-              ? definition.capture.after
-              : consumed === 0
-                ? previous.before
-                : previous.raw[consumed - 1]!.sort,
-          )
+          (previous === null
+            ? search.encodeState(window.before) !== definition.initialBoundary
+            : !isDeepStrictEqual(window.before, consumed === 0 ? previous.before : previous.raw[consumed - 1]!.sort))
         )
           return false;
         charged += window.raw.length;
@@ -314,7 +390,7 @@ function validBindings(
     const window = search.decodeState<NativeWindow>(completed.consumer_window);
     if (
       execution.id !== request.execution ||
-      !validWindow(execution, window, request.start, 'representation' in capture) ||
+      !validWindow(execution, window, request.start, definition.mixed) ||
       !Number.isInteger(window.rounds) ||
       window.rounds < 1 ||
       window.rounds > 3
@@ -385,6 +461,7 @@ function populationResult(
   start: string | null,
   pageId: string | null,
   search: PublicFilterSearchBindingPort,
+  encoded: EncodedPopulationMember,
   publication?: PublicationPopulation,
 ): PrivacyReductionObservation {
   // The single population CTE checks the common withdrawals and reads the head
@@ -404,7 +481,7 @@ function populationResult(
   if (
     cost.inputKeys > 1000 ||
     cost.bytes > 4 * 1024 * 1024 ||
-    !validBindings(row, request, search, row, publication) ||
+    !validBindings(row, request, search, encoded, row, publication) ||
     row.pending ||
     row.fenced ||
     row.heads.some(
@@ -540,7 +617,7 @@ async function readPopulations(
               createHash('sha256').update(routeKey).digest('hex'),
               deadline,
               search,
-              (row, request) => validBindings(row, request, search),
+              (row, request) => validBindings(row, request, search, members[row.slot]!),
             ),
           { isUncertainSettledQueryError: () => true },
         ),
@@ -552,6 +629,14 @@ async function readPopulations(
     // The publication seal binds one prepared execution with no page or window.
     // validBindings still decodes it and demands the exact start and empty own rows.
     const discovery = /discovery-g[1-9][0-9]*$/.test(members[0]!.physical_target);
+    if (discovery) {
+      // Original-cut validation reads four Account addition lanes. A serving START or
+      // FINAL reader also crosses the database receipt trigger guarding older consumers.
+      const keys = publication ? 4 : final && !members[0]!.page_id ? 4 : final ? 11 : 10;
+      costs[0]!.inputKeys += keys;
+      costs[0]!.dependencyPoints += keys;
+      costs[0]!.rows += keys;
+    }
     const role = final ? 'final' : 'start';
     const sql = (
       publication
@@ -582,12 +667,13 @@ async function readPopulations(
       values,
       query_timeout: Math.max(1, deadline - Date.now()),
     };
-    const joined = publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool);
-    // READ COMMITTED gives this role its own snapshot after the page control writes.
+    // The bound page and its current role may commit together. READ COMMITTED
+    // gives this authority a fresh snapshot after the preceding guarded transition.
+    const client = publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool);
     const result = await withRequestDeadline(deadline, () =>
-      joined
-        ? joined.query<Row>(query)
-        : withBoundedReadConnection(pool, deadline, (client) => client.query<Row>(query), {
+      client
+        ? client.query<Row>(query)
+        : withBoundedReadConnection(pool, deadline, (db) => db.query<Row>(query), {
             isUncertainSettledQueryError: () => true,
           }),
     );
@@ -601,7 +687,16 @@ async function readPopulations(
       throw new TypeError('Incomplete native population binding');
     const observations = result.rows.map((row, slot) => {
       const member = members[slot]!;
-      return populationResult(row, admitted[slot]!, costs[slot]!, member.start_id, member.page_id, search, publication);
+      return populationResult(
+        row,
+        admitted[slot]!,
+        costs[slot]!,
+        member.start_id,
+        member.page_id,
+        search,
+        member,
+        publication,
+      );
     });
     accounted = true;
     requireDeadline();

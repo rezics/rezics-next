@@ -53,7 +53,7 @@ test('ContentItem composes its slots as one named heading, one stretched link an
   expect(html.match(/data-slot="list-row-link"/g)?.length).toBe(1);
   expect(html).toContain('href="/people/author"');
   expect(html).toContain('relative z-10');
-  expect(html).toContain('motion-reduce:before:transition-none');
+  expect(html).toContain('list-row-overlay');
 
   const headingId = html.match(/<h3 id="([^"]+)" lang="ja"/)?.[1];
   expect(headingId).toBeDefined();
@@ -233,16 +233,9 @@ test('ContentItem layers native independent controls per slot and keeps plain an
   expect(independentPrimaryLink).toBeDefined();
   assertPrimaryAnchorHasNoInteractiveDescendants(independentPrimaryLink!);
 
-  const raisedSelectors = [
-    ':not(.absolute,.fixed)]:relative',
-    '[&amp;_:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true])]:z-20',
-    '[&amp;_.absolute:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true])]:absolute',
-    '[&amp;_.fixed:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true])]:fixed',
-    ':focus-visible]:outline-ring',
-  ];
   for (const slot of ['visual', 'context', 'metadata', 'preview', 'state', 'actions', 'trailing']) {
     const opening = slotOpening(controlledRow, slot);
-    for (const selector of raisedSelectors) expect(opening).toContain(selector);
+    expect(opening).toContain('content-item-controls');
   }
   for (const slot of ['state', 'actions', 'trailing']) {
     expect(slotOpening(controlledRow, slot)).toContain('relative z-10');

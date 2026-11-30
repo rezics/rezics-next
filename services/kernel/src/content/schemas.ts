@@ -15,6 +15,7 @@ import type { ContributedPostEntry } from './contribution-present.ts';
 import { CommunityPresentationSchema } from './community-presentation-model.ts';
 export { CommunityPresentationSchema } from './community-presentation-model.ts';
 import { REACTION_KINDS } from './events.ts';
+import { MAX_REVIEW_CITATIONS } from './review-citations.ts';
 import { MAX_RATING_STORED_UNITS } from '../rating/question-scale.ts';
 import type { AuthorPostEntry, AuthorThreadEntry } from './author-item-reads.ts';
 import { AuthorConversationActivitySchema } from './author-item-context-schema.ts';
@@ -294,10 +295,6 @@ function reactionKind() {
     t.Unsafe<ViewerReactionKind>(t.Union(REACTION_KINDS.map((kind) => t.Literal(kind)))),
   );
 }
-const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
-const subjectReactionKind = t.Unsafe<(typeof subjectReactionKinds)[number]>(
-  t.Union(subjectReactionKinds.map((kind) => t.Literal(kind))),
-);
 function viewerReaction() {
   return memoizedValue(viewerReaction, () => ({ viewerReaction: t.Optional(t.Union([reactionKind(), t.Null()])) }));
 }
@@ -342,6 +339,7 @@ function item() {
     sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
     mediaIds: media,
     voteCitation: t.Union([voteCitation(), t.Null()]),
+    voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
     revisedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
     attribution: t.Optional(ContributionAttributionSchema()),
     parent: t.Optional(t.Object({ postId: ContentIdSchema, attribution: ContributionAttributionSchema() }, closed)),
@@ -484,6 +482,7 @@ export function ThreadInputSchema() {
         visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
         mediaIds: t.Optional(media),
         voteCitation: t.Optional(voteCitation()),
+        voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
       },
       closed,
     ),
@@ -517,6 +516,7 @@ export function RevisionInputSchema() {
         boardId: t.Optional(ContentIdSchema),
         mediaIds: t.Optional(media),
         voteCitation: t.Optional(voteCitation()),
+        voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
       },
       closed,
     ),
@@ -535,9 +535,9 @@ export function ReactionInputSchema() {
 export function ReactionResponseSchema() {
   return memoizedValue(ReactionResponseSchema, () => t.Object({ kind: reactionKind() }, closed));
 }
-export const SubjectReactionInputSchema = t.Object({ kind: subjectReactionKind }, closed);
-export const SubjectReactionResponseSchema = t.Object({ kind: subjectReactionKind }, closed);
-export const SubjectOwnReactionResponseSchema = t.Object({ kind: t.Union([subjectReactionKind, t.Null()]) }, closed);
+export const SubjectReactionInputSchema = t.Object({ kind: reactionKind() }, closed);
+export const SubjectReactionResponseSchema = t.Object({ kind: reactionKind() }, closed);
+export const SubjectOwnReactionResponseSchema = t.Object({ kind: t.Union([reactionKind(), t.Null()]) }, closed);
 export const SubjectReactionRedirectResponseSchema = t.Object(
   {
     redirect: t.Object({ from: ContentIdSchema, to: ContentIdSchema }, closed),
@@ -788,6 +788,11 @@ function historyReviewItem() {
           state: t.Literal('available'),
           citation: voteCitation(),
           question: historyQuestion,
+          citations: t.Optional(
+            t.Array(t.Object({ citation: voteCitation(), question: historyQuestion }, closed), {
+              maxItems: MAX_REVIEW_CITATIONS,
+            }),
+          ),
         },
         closed,
       ),
@@ -1260,6 +1265,7 @@ export const BoardPinAdviceResponseSchema = t.Union([
             threadId: ContentIdSchema,
             pinned: t.Boolean(),
             actions: t.Array(t.Union([t.Literal('pin'), t.Literal('unpin')]), { maxItems: 1 }),
+            reportsReadable: t.Optional(t.Literal(true)),
           },
           closed,
         ),
@@ -1686,6 +1692,7 @@ export function SubjectThreadsResponseSchema() {
 
 export const AuthorPostsQuerySchema = t.Object(
   {
+    realmId: t.Optional(ContentIdSchema),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
   },

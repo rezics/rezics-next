@@ -384,16 +384,20 @@ export function createSearchWorkModule(
           },
         },
       ]);
-      const preparationGate = createSearchServiceGate<PublicPreparation>(
-        () => new SearchUnavailableError('Search preparation service is not running'),
-      );
-      const scopeGate = createSearchServiceGate<ReturnType<typeof createScopePreparation>>(
-        () => new SearchUnavailableError('Search scope preparation service is not running'),
-      );
+      const createGates = () => ({
+        preparationGate: createSearchServiceGate<PublicPreparation>(
+          () => new SearchUnavailableError('Search preparation service is not running'),
+        ),
+        scopeGate: createSearchServiceGate<ReturnType<typeof createScopePreparation>>(
+          () => new SearchUnavailableError('Search scope preparation service is not running'),
+        ),
+      });
+      let currentGates = createGates();
+      let nextGates: typeof currentGates | undefined = currentGates;
       const scopeStore = createScopePreparationStore(context.pool, searchConfig.prefix, context.client);
       const scopeStep = DBOS.registerStep(
         async (scopeId: string, revision: string) => {
-          return (await scopeGate.ready()).run(scopeId, revision);
+          return (await currentGates.scopeGate.ready()).run(scopeId, revision);
         },
         { name: 'search.scopePreparationStep', ...COMMAND_STEP_RETRIES },
       );
@@ -404,8 +408,12 @@ export function createSearchWorkModule(
         },
         { name: SCOPE_PREPARATION_WORKFLOW },
       );
-      registerPublicPreparationWork(preparationGate.ready, context.client);
-      const startPreparation = async () => {
+      registerPublicPreparationWork(() => currentGates.preparationGate.ready(), context.client);
+      const startPreparation = async (
+        { preparationGate, scopeGate }: typeof currentGates,
+        closeGates: () => void,
+        released: () => void,
+      ) => {
         const defaults = composeRuntimeDefaults({
           env: { ...context.env },
           clock: context.clock,
@@ -458,13 +466,11 @@ export function createSearchWorkModule(
             ...(creditSearch === undefined ? {} : { creditSearch }),
           });
         } catch (error) {
-          preparationGate.stop();
-          scopeGate.stop();
+          closeGates();
           throw error;
         }
         if (!runtime || !discoveryProducers) {
-          preparationGate.stop();
-          scopeGate.stop();
+          closeGates();
           throw new Error('Search worker Access composition is incomplete');
         }
         const publicRuntime = runtime;
@@ -487,10 +493,6 @@ export function createSearchWorkModule(
           scopeStopped = true;
           if (scopeTimer) clearInterval(scopeTimer);
           await scopeTick;
-        };
-        const closeGates = () => {
-          preparationGate.stop();
-          scopeGate.stop();
         };
         const preparation = createPublicPreparation({
           pool: context.pool,
@@ -548,10 +550,36 @@ export function createSearchWorkModule(
                 await publicRuntime.close();
               }
             }
+            released();
           },
         };
       };
-      context.addService(startPreparation, { servesOriginals: true });
+      context.addService(
+        async () => {
+          if (!nextGates) throw new Error('Search preparation service is already running');
+          const gates = nextGates;
+          nextGates = undefined;
+          currentGates = gates;
+          const { preparationGate, scopeGate } = gates;
+          const closeGates = () => {
+            preparationGate.stop();
+            scopeGate.stop();
+          };
+          const released = () => {
+            // Recovered workflows still see the stopped service until a real starter
+            // takes its successor. A late stop cannot close the replacement's gates.
+            if (currentGates === gates) nextGates ??= createGates();
+          };
+          try {
+            return await startPreparation(gates, closeGates, released);
+          } catch (error) {
+            closeGates();
+            released();
+            throw error;
+          }
+        },
+        { servesOriginals: true },
+      );
     },
   };
 }

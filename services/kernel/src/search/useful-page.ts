@@ -129,7 +129,7 @@ export async function collectRetainedUsefulPage<T>(options: {
   check: (hits: readonly SearchHit[]) => Promise<ReadonlyMap<SearchHit, T>>;
   canonicalId: (value: T) => string;
   /** Persist the actual prefix, including rejects and duplicates, before any refill. */
-  consume?: (continuation: SearchConsumedWindow) => Promise<void>;
+  consume?: (continuation: SearchConsumedWindow, finalWindow: boolean) => Promise<void>;
 }): Promise<RetainedUsefulPage<T>> {
   const { limit } = options;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Invalid Search page size');
@@ -193,8 +193,9 @@ export async function collectRetainedUsefulPage<T>(options: {
         ? window.examined
         : window.positions[selected.consumed - 1]! + 1;
     continuation = { execution: page.execution, consumed };
-    await options.consume?.(continuation);
-    if (consumed === window.examined && window.exhausted) return finish('exhausted');
+    const exhausted = consumed === window.examined && window.exhausted;
+    await options.consume?.(continuation, exhausted || values.length === limit);
+    if (exhausted) return finish('exhausted');
     if (values.length === limit) return finish('filled');
     // Zero work without end evidence must prepare, rather than spin or claim EOF.
     if (window.examined === 0) break;

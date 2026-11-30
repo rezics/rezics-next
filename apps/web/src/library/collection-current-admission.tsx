@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientContext, useQuery, type QueryKey } from '@tanstack/react-query';
+import { QueryClient, QueryClientContext, type QueryKey } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useContext, useMemo, useSyncExternalStore } from 'react';
 import { operationIsAdmitted, type GatedOperation } from '../kernel/exposure';
 import {
   viewerExposureLifetime,
+  useViewerExposure,
   viewerExposureQuery,
   type ViewerExposure,
   type ViewerObservation,
@@ -168,10 +169,7 @@ export function useCollectionCurrentAdmission(address: string, evidence = '', qu
   }, [client, router]);
   store.bind(address, evidence, queryKey);
   const value = useSyncExternalStore(store.subscribe, store.read, store.server);
-  useQuery(
-    { ...viewerExposureQuery(value.observation), enabled: hydrated && !!client && !!value.observation },
-    client ?? preview,
-  );
+  useViewerExposure(value.observation, hydrated && !!client && !!value.observation, client ?? preview);
   const retained = () => {
     const actual = store.read();
     return actual.active && actual.owner === value.owner;

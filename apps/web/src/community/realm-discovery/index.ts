@@ -19,6 +19,7 @@ export type RealmDiscoverySectionProps = Readonly<{
   sort: RealmDiscoverySort;
   state: RealmDiscoveryState;
   locale: string;
+  compact?: boolean;
   pending?: boolean;
   retry?: boolean;
   restart?: boolean;

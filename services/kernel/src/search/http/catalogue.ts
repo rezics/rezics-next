@@ -5,6 +5,7 @@ import { SearchFreshnessSchema } from '../search-context.ts';
 import { chooseLabel } from '../../semantic/language.ts';
 import { compileKinds } from '../query.ts';
 import {
+  canBatchSummaryDecisions,
   prepareSummaryDecisions,
   readSubjectSummaries,
   summaryAuthorization,
@@ -166,7 +167,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
     authority?: { access: Access; actor: Actor },
   ): Promise<ReadonlyMap<string, boolean>> {
     const keys = [...new Set(ids)];
-    if (authority?.access.prepareReadDecisions) {
+    if (authority && canBatchSummaryDecisions(authority)) {
       const read = await prepareSummaryDecisions({ ...authority, pool, deadline });
       return withBoundedReadOnlyTransaction(pool, deadline, (client) => read(client, keys));
     }
@@ -199,7 +200,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
         if (!release) return new Map<string, SubjectSummary | null>();
         const authority = options.authority;
         // Prepare request authority once per summary attempt and verify the selected IDs on its snapshot.
-        const prepareBatch = authority?.access.prepareReadDecisions
+        const prepareBatch = authority && canBatchSummaryDecisions(authority)
           ? () => prepareSummaryDecisions({ ...authority, pool, deadline })
           : undefined;
         return readSubjectSummaries(

@@ -57,7 +57,7 @@ import { CharacterIdentityVisit } from '../catalogue/character-identity-visit/vi
 import { identityProperty } from '../catalogue/character-relationships/reading';
 
 const actionClass =
-  'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'max-w-full whitespace-normal [overflow-wrap:anywhere] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const productionRead: ConnectionRead = (data, signal) => loadSubjectConnections({ data, signal });
 type Viewer = { state: string; subject?: string | null; csrfToken: string | null };
 

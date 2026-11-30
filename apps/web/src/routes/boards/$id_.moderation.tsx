@@ -1,3 +1,4 @@
+import { reportSelection, type ReportSelection } from '../../moderation/report-selection';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   createFileRoute,
@@ -16,8 +17,6 @@ import {
   loadModerationReports,
   moderationReportInput,
   prepareModerationReportRead,
-  reportSelection,
-  type ReportSelection,
 } from '../../moderation/reports-read';
 import { ModerationReportsPage, ModerationReportsView } from '../../moderation/reports-page';
 import { loadModerationAppeals } from '../../moderation/appeals-read';

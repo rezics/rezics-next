@@ -142,7 +142,9 @@ resource history mapping remains its dependency; an unsupported adapter cannot c
 `record-purge-custody.ts` implements source-owned durable holds and receiving roots. Preparation commits a
 hold while locking native source eligibility, releases the checkout, rereads committed source provenance, then
 accepts immutable custody at the target home. Source hold, restore, takedown, generation and native payload
-writers serialize on that source gate until actual receiver completion. There is no lease or timeout release.
+writers serialize on that source gate until actual receiver completion. The gate locates a hold by its typed
+owner and record keys. An update under a hold may retain the JSON-equivalent source row. Child rows that take
+parent locks recognize unchanged updates before acquiring those locks. There is no lease or timeout release.
 Receiver lock revalidates its committed accepted binding and current epoch in the effect transaction; completion
 uses the native command callback and a deferred same-command basis/position proof. Release verifies that exact
 committed target completion before changing the source hold. Restart retains native locators and reissues handles.

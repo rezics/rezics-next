@@ -1,7 +1,6 @@
 import type { SuggestionResult } from '../suggestions';
 import type { SearchScope } from './types';
 import { problem } from '../../media/kernel';
-import { parseSuggestionPage } from './suggestion-page';
 import { parseSearchResourceScope } from '../advanced-scope';
 
 export const HEADER_SUGGESTION_LIMIT = 8;
@@ -24,7 +23,10 @@ export async function readHeaderSuggestions(
   fields?: readonly [string, string][],
 ): Promise<SuggestionResult> {
   signal.throwIfAborted();
-  const result = await load(query, locale, signal, scope, fields);
+  const [result, { parseSuggestionPage }] = await Promise.all([
+    load(query, locale, signal, scope, fields),
+    import('./suggestion-page'),
+  ]);
   signal.throwIfAborted();
   const page = parseSuggestionPage(result);
   return { ...page, subjects: page.subjects.slice(0, HEADER_SUGGESTION_LIMIT) };
@@ -61,7 +63,9 @@ async function requestSuggestions(signal: AbortSignal, params: URLSearchParams):
     if (retryAfter !== null) throw Object.assign(failure, { headers: { 'retry-after': retryAfter } });
     throw failure;
   }
-  return parseSuggestionPage(await response.json());
+  const [body, { parseSuggestionPage }] = await Promise.all([response.json(), import('./suggestion-page')]);
+  signal.throwIfAborted();
+  return parseSuggestionPage(body);
 }
 
 export const loadGlobalHeaderSuggestions: HeaderSuggestionLoader = async (query, locale, signal, scope, fields) => {

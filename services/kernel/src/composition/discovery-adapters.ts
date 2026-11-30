@@ -264,6 +264,7 @@ function createReviewPopulationProducer(
   }
   const readEmptyPositions = source?.readEmptyPositions?.bind(source);
   const readEmptyFirstPages = source?.readEmptyFirstPages?.bind(source);
+  let previouslyEmpty = false;
   return {
     kind: 'review',
     owner: 'content',
@@ -280,7 +281,11 @@ function createReviewPopulationProducer(
     async readiness(purpose) {
       if (!source?.pageWithCut) return 'unavailable';
       try {
+        // A prior empty page only selects the probe. Content must prove physical
+        // absence and the same live cut again for this readiness observation.
+        if (native && previouslyEmpty && readEmptyFirstPages && (await readEmptyFirstPages([0])).has(0)) return 'ready';
         const page = await source.pageWithCut(0, null, 1);
+        previouslyEmpty = page.state === 'ready' && page.next === null && !page.reviews.length;
         if (page.state === 'ready') return 'ready';
         if (page.state === 'unavailable') return 'unavailable';
         if (purpose === 'population' && (page.state === 'changed' || page.missing === 'lifecycle-invalidation'))

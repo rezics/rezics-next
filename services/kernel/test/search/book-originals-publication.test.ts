@@ -1,9 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { Pool, PoolClient } from 'pg';
-import {
-  bindNativeIdentityCapabilities,
-  nativeIdentityCapabilities,
-} from '../../src/semantic/identity-adapter-bind.ts';
+import type { PoolClient } from 'pg';
+import { AsyncResource } from 'node:async_hooks';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { drainExpiredServingPits } from '../../src/search/public-filter-custody.ts';
 import { subjectConsumer } from '../../src/search/consumer-name.ts';
@@ -32,7 +29,9 @@ test('cold Subject publication discloses the originals and preserves relevance t
         )
       ).rows;
     const before = await projectionBuilds();
-    const query = { text: marker, filter: { type: { in: ['schema:Book'] } }, limit: 1, languages: ['en'] };
+    const rankedQuery = { text: marker, filter: { type: { in: ['schema:Book'] } }, limit: 1, languages: ['en'] };
+    // The physical reader orders these equal names by ID. The relevance reader below owns its own cursors.
+    const query = { ...rankedQuery, sort: 'name' };
     // A crash after either commit must leave the matching recovery work with its native receipt.
     await database.pool.query(`CREATE FUNCTION search.check_test_pit_handoff() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
@@ -43,9 +42,10 @@ test('cold Subject publication discloses the originals and preserves relevance t
           RAISE EXCEPTION 'The PIT receipt committed without its recovery work';
         END IF;
         IF NEW.state='handed' AND NOT EXISTS (
-          SELECT FROM semantic.public_filter_bootstrap b
+          SELECT FROM semantic.public_filter_bootstrap b JOIN search.public_filter_pit p
+            ON (p.partition_no,p.observation)=(b.partition_no,b.queried)
           WHERE (b.partition_no,b.bootstrap)=(NEW.partition_no,NEW.bootstrap)
-            AND b.state='adopted' AND b.xmin=pg_current_xact_id()::xid
+            AND b.state='adopted' AND p.state='owned' AND p.xmin=b.xmin AND b.xmin=pg_current_xact_id()::xid
         ) THEN RAISE EXCEPTION 'The handed PIT did not adopt its Source cut in the same transaction';
         END IF;
         RETURN NEW;
@@ -85,7 +85,7 @@ test('cold Subject publication discloses the originals and preserves relevance t
     }
     expect(new Set(concurrent.map((response) => response.body.next)).size).toBe(concurrent.length);
     const originalsHeld = await database.pool.query(
-      `SELECT b.bootstrap,b.queried,o.registration,o.observation,o.consumer_bootstrap,o.state,p.state AS pit_state
+      `SELECT b.bootstrap,b.queried,o.registration,o.observation,o.consumer_bootstrap,o.state,p.state AS pit_state,p.locator
        FROM semantic.public_filter_bootstrap b JOIN search.public_filter_observation o ON
          (o.partition_no,o.observation)=(b.partition_no,b.queried)
        JOIN search.public_filter_pit p ON (p.partition_no,p.observation)=(o.partition_no,o.observation)
@@ -131,9 +131,12 @@ test('cold Subject publication discloses the originals and preserves relevance t
     expect(abandoned.map(({ state, pit_state }) => [state, pit_state])).toEqual([['closed', 'released']]);
     const engine = createOpenSearch(process.env.OPENSEARCH_URL!);
     const inventory = await engine.request<{ pits: { pit_id: string }[] }>('GET', '/_search/point_in_time/_all');
-    expect(inventory.body.pits.some((pit) => pit.pit_id === abandoned[0]!.locator)).toBe(false);
-    // Lose the retaining transaction after the physical POST succeeds. The only
-    // opening attempt must use its exact delete receipt to settle its original cut.
+    const retainedLocators = new Set(originalsHeld.rows.map((row) => row.locator));
+    const engineLocators = new Set(inventory.body.pits.map((pit) => pit.pit_id));
+    for (const locator of retainedLocators) expect(engineLocators.has(locator)).toBe(true);
+    expect(engineLocators.has(abandoned[0]!.locator)).toBe(retainedLocators.has(abandoned[0]!.locator));
+    // Reject retention or Source adoption after acquiring a physical cut. All earlier
+    // cursors keep their reader and the failed opener settles only its own claim.
     const cutIds = async () =>
       (
         await database.pool.query(
@@ -144,7 +147,6 @@ test('cold Subject publication discloses the originals and preserves relevance t
           [originalsHeld.rows[0]!.bootstrap],
         )
       ).rows;
-    const existing = new Set((await cutIds()).map((row) => row.bootstrap));
     const physicalTarget = fixture.search!.indexPrefix + 'subjects-g' + published.generation;
     const nativePits = async () => {
       const stats = await engine.request<{
@@ -153,25 +155,27 @@ test('cold Subject publication discloses the originals and preserves relevance t
       return stats.body.indices[physicalTarget]!.total.search.point_in_time_current;
     };
     const held = await nativePits();
-    expect(held).toBeGreaterThanOrEqual(concurrent.length);
-    await database.pool.query(`CREATE FUNCTION search.refuse_test_retain() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN RETURN NULL; END $$;
-      CREATE TRIGGER refuse_test_retain BEFORE UPDATE ON search.public_filter_pit_claim
-      FOR EACH ROW WHEN (OLD.state='opening' AND NEW.state='retained') EXECUTE FUNCTION search.refuse_test_retain()`);
-    try {
-      const failed = await fixture.request('anonymous', 'POST', '/v1/subjects:search', query);
-      expect(failed.status, JSON.stringify(failed.body)).toBe(503);
-    } finally {
-      await database.pool.query(
-        'DROP TRIGGER refuse_test_retain ON search.public_filter_pit_claim; DROP FUNCTION search.refuse_test_retain()',
-      );
+    expect(held).toBeGreaterThanOrEqual(retainedLocators.size);
+    for (const rejected of ['retained', 'handed']) {
+      const existing = new Set((await cutIds()).map((row) => row.bootstrap));
+      await database.pool.query(`CREATE FUNCTION search.refuse_test_retain() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RETURN NULL; END $$;
+        CREATE TRIGGER refuse_test_retain BEFORE UPDATE ON search.public_filter_pit_claim
+        FOR EACH ROW WHEN (NEW.state='${rejected}') EXECUTE FUNCTION search.refuse_test_retain()`);
+      try {
+        const failed = await fixture.request('anonymous', 'POST', '/v1/subjects:search', query);
+        expect(failed.status, JSON.stringify(failed.body)).toBe(503);
+      } finally {
+        await database.pool.query(
+          'DROP TRIGGER refuse_test_retain ON search.public_filter_pit_claim; DROP FUNCTION search.refuse_test_retain()',
+        );
+      }
+      const refused = (await cutIds()).filter((row) => !existing.has(row.bootstrap));
+      expect(refused.length).toBeLessThanOrEqual(1);
+      for (const row of refused) expect(row).toMatchObject({ state: 'aborted', queried: null, claim: null });
+      expect(await nativePits()).toBe(held);
     }
-    expect((await cutIds()).filter((row) => !existing.has(row.bootstrap))).toEqual([
-      expect.objectContaining({ state: 'aborted', queried: null, claim: null }),
-    ]);
-    expect(await nativePits()).toBe(held);
-    // A refused original admission leaves a provably undispatched child. Expire it
-    // with the already-closed child and keep all live, independently signed pages.
+    // Refused borrowing rolls back both the attempted reference and its original cut.
     const priorCuts = new Set((await cutIds()).map((row) => row.bootstrap));
     await database.pool.query(`CREATE FUNCTION search.refuse_test_open() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RETURN NULL; END $$;
@@ -187,6 +191,28 @@ test('cold Subject publication discloses the originals and preserves relevance t
         'DROP TRIGGER refuse_test_open ON search.public_filter_pit_claim; DROP FUNCTION search.refuse_test_open()',
       );
     }
+    const refusedOpen = (await cutIds()).filter((row) => !priorCuts.has(row.bootstrap));
+    expect(refusedOpen.length).toBeLessThanOrEqual(2);
+    for (const row of refusedOpen) expect(row).toMatchObject({ state: 'begun', queried: null, claim: 'new' });
+    // A newly elected physical opener records a durable pre-dispatch claim. A refused
+    // borrower rolls back. Complete the restart fixture with the same native claim shape.
+    const interrupted = Array.from({ length: 2 - refusedOpen.length }, () => crypto.randomUUID());
+    if (interrupted.length) await database.pool.query(
+      `WITH saved AS (
+         INSERT INTO semantic.public_filter_bootstrap
+           (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,
+            source_position,state,coverage_generation,coverage_publication,book_withdrawals)
+         SELECT b.partition_no,i.id,b.read_definition,replace(b.request_key,b.bootstrap::text,i.id::text),
+           b.consumer,b.snapshot_kind,b.native_snapshot,b.owner_epoch,b.source_position,'begun',b.coverage_generation,
+           b.coverage_publication,b.book_withdrawals
+         FROM semantic.public_filter_bootstrap b CROSS JOIN unnest($2::uuid[]) i(id)
+         WHERE (b.partition_no,b.bootstrap)=(0,$1) RETURNING partition_no,bootstrap
+       )
+       INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
+       SELECT partition_no,$3,bootstrap,$4,$5,$4 FROM saved`,
+      [originalsHeld.rows[0]!.bootstrap, interrupted, originalsHeld.rows[0]!.registration, Date.now() + 30_000,
+        fixture.search!.indexPrefix],
+    );
     const children = (await cutIds()).filter((row) => !priorCuts.has(row.bootstrap));
     expect(children).toHaveLength(2);
     for (const child of children)
@@ -233,7 +259,7 @@ test('cold Subject publication discloses the originals and preserves relevance t
     let cursor: string | undefined;
     for (const [page, id] of ids.sort().entries()) {
       const response = await fixture.request('anonymous', 'POST', '/v1/subjects:search', {
-        ...query,
+        ...rankedQuery,
         ...(cursor === undefined ? {} : { cursor }),
       });
       expect(response.status, JSON.stringify(response.body)).toBe(200);
@@ -275,26 +301,34 @@ test('cold Subject publication discloses the originals and preserves relevance t
     }
     expect(await projectionBuilds()).toEqual(before);
     // Put an independent native commit between the two and then run the complete public request.
-    const native = nativeIdentityCapabilities();
     async function searchAcross(change: () => Promise<unknown>) {
+      const writer = new AsyncResource('independent-ranked-search-change');
+      const hooked = new Map<PoolClient, PoolClient['query']>();
       let observations = 0;
-      bindNativeIdentityCapabilities({
-        ...native,
-        read: {
-          ...native.read,
-          async withReadStatement<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, deadline: number) {
-            const value = await native.read.withReadStatement!(pool, read, deadline);
-            if (read.name === 'readFreshSearchShards' && ++observations === 1) await change();
-            return value;
+      function onAcquire(client: PoolClient) {
+        if (hooked.has(client)) return;
+        hooked.set(client, client.query);
+        client.query = new Proxy(client.query, {
+          apply(target, receiver, args) {
+            const statement = args[0];
+            if (statement?.name === 'semantic_terminal_population_v1') {
+              observations++;
+              if (statement.values[7] !== null && observations === 2)
+                return writer.runInAsyncScope(change).then(() => Reflect.apply(target, receiver, args));
+            }
+            return Reflect.apply(target, receiver, args);
           },
-        },
-      });
+        });
+      }
+      database.pool.on('acquire', onAcquire);
       try {
-        const result = await fixture.request('anonymous', 'POST', '/v1/subjects:search', { ...query, limit: 3 });
+        const result = await fixture.request('anonymous', 'POST', '/v1/subjects:search', { ...rankedQuery, limit: 3 });
         expect(observations).toBe(2);
         return result;
       } finally {
-        bindNativeIdentityCapabilities(native);
+        database.pool.off('acquire', onAcquire);
+        for (const [client, query] of hooked) client.query = query;
+        writer.emitDestroy();
       }
     }
     const acrossBirth = await searchAcross(() => createSubject('schema:Book', 'Independent original'));

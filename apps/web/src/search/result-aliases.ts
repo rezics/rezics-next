@@ -1,4 +1,4 @@
-import { pickLanguage } from '@rezics/composition';
+import { pickLanguage } from '@rezics/composition/display';
 
 const ALIAS_DISPLAY_CAP = 3;
 

@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import type { KindCataloguePin } from '@rezics/definitions';
 import type { PublicCanonicalCaptureInput, PublicFilterConsumerCaptureInput, PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import type { PrivacyReductionStart, PublicFilterConsumer, PublicFilterCost, PublicFilterDependencyKey, PublicFilterProjectionMeaning } from '../semantic/index.ts';
@@ -157,16 +158,16 @@ export interface PublicFilterCustody {
         consumer: PublicFilterConsumer;
         cost: CustodyCost;
     }> | CustodyFailure>;
+    /**
+     * @param admitPhysicalOpen An original grant returns the budget check immediately before physical dispatch.
+     * @param claimWork Moves the opener's recovery work with its retained physical receipt.
+     */
     openPit(request: Readonly<{
         registration: CustodyRegistration;
         covered: PrivacyReductionStart;
         keepAliveMs: number;
         claim?: string;
-    }>, search: OpenSearch, context: PublicFilterConsumerContext, 
-    /** An original grant returns the budget check to perform immediately before its sole physical dispatch. */
-    admitPhysicalOpen?: () => Promise<(() => void) | undefined>, 
-    /** Move this exact opener's recovery work with its retained physical receipt. */
-    claimWork?: Readonly<{
+    }>, search: OpenSearch, context: PublicFilterConsumerContext, admitPhysicalOpen?: (client?: PoolClient) => Promise<(() => void) | undefined>, claimWork?: Readonly<{
         previous: string;
         retained(queried: PublicFilterQueriedObservation): string;
     }>): Promise<CustodyRetained | CustodyFailure>;
@@ -242,7 +243,7 @@ export interface PublicFilterCustody {
         afterOutputOrdinal: number;
         size: number;
     }>, context: PublicFilterConsumerContext): Promise<CustodyPreparationWindow | CustodyPreparationUnavailable | CustodyFailure>;
-    acquire(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, readConsumerWork?: boolean): Promise<Readonly<{
+    acquire(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, readConsumerWork?: boolean, roleClient?: PoolClient): Promise<Readonly<{
         status: 'acquired';
         use: CustodyUse;
         consumerWork?: string | null;
@@ -255,7 +256,10 @@ export interface PublicFilterCustody {
         status: 'appended';
         cost: CustodyCost;
     }> | CustodyFailure>;
-    release(use: CustodyUse, context: PublicFilterConsumerContext): Promise<Readonly<{
+    release(use: CustodyUse, context: PublicFilterConsumerContext, role?: Readonly<{
+        client: PoolClient;
+        afterCommit(notify: () => void): void;
+    }>): Promise<Readonly<{
         status: 'released';
         cost: CustodyCost;
     }> | CustodyFailure>;

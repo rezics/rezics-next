@@ -904,7 +904,7 @@ async function answerPage(
       descriptor.kind === 'subject' &&
       descriptor.id === input.subject &&
       isRecord(result.body) &&
-      Object.keys(page.documents).length > 0
+      documents !== null
     )
       result = { ...result, body: { ...result.body, documents: page.documents } };
     if (!result) throw new Error('Page read did not return a result');

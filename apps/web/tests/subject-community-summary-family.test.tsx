@@ -226,15 +226,15 @@ test('Subject discussion and review summaries keep native read destinations and 
           const item = within(row);
           const title = item.getByRole('heading', { level: 3, name: expectedTitles[index] });
           const primary = item.getByRole('link', { name: expectedTitles[index], exact: true });
-          expect(title.contains(primary)).toBe(true);
+          expect(primary.getAttribute('aria-labelledby')).toBe(title.id);
           expect(primary.getAttribute('href')).toBe(primaryHrefs[index]!);
           expect(primary.hasAttribute('tabindex') || primary.hasAttribute('role')).toBe(false);
           expect(title.getAttribute('data-content-item-slot')).toBe('title');
           expect(title.className).not.toMatch(/truncate|line-clamp|text-left|text-right/);
-          expect(title.className).toContain('[overflow-wrap:anywhere]');
-          expect(primary.classList.contains('min-h-11')).toBe(true);
+          expect(title.className).toContain('wrap-anywhere');
+          expect(primary.classList.contains('absolute')).toBe(true);
           expect(primary.classList.contains('focus-visible:outline-2')).toBe(true);
-          expect(row.querySelector('a a, a button, h2, img, button')).toBeNull();
+          expect(row.querySelector('a a, a button, h2, img')).toBeNull();
           const board = item.getByRole('link', { name: m.subject_community_board({}, options), exact: true });
           expect(board.getAttribute('href')).toBe(boardHrefs[index]!);
           expect(
@@ -249,16 +249,14 @@ test('Subject discussion and review summaries keep native read destinations and 
           expect(row.querySelector('[data-slot="create-thread"]')).toBeNull();
           expect(row.querySelector('[data-slot="reaction-chip"]')).toBeNull();
           expect(item.queryByRole('link', { name: m.feed_action_reply({}, options) })).toBeNull();
-          expect(actions.classList.contains('z-10')).toBe(true);
-          expect(actions.className).toContain('[&_a]:min-h-11');
-          expect(actions.className).toContain('[&_a]:min-w-11');
-          expect(actions.className).toContain('[&_a:focus-visible]:outline-2');
+          expect(actions.closest('[data-content-item-slot="footer"]')).not.toBeNull();
+          expect(actions.querySelector('[data-slot="vote-control"] button:not(:disabled)')).toBeNull();
+          expect(row.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(1);
           expect(row.querySelector('time')?.getAttribute('datetime')).toBe(threads[index]!.createdAt);
         }
         let first = rows()[0]!;
         const preview = first.querySelector('[data-content-item-slot="preview"]')!;
-        expect(preview.textContent).toBe(longSummary);
-        expect(preview.className).toContain('[overflow-wrap:anywhere]');
+        expect(preview.textContent).toContain(longSummary);
         expect(preview.className).not.toMatch(/truncate|line-clamp|text-left|text-right/);
         if (kind === 'review') {
           const citation = first.querySelector<HTMLElement>('[data-slot="review-citation"]')!;
@@ -272,24 +270,17 @@ test('Subject discussion and review summaries keep native read destinations and 
           );
           expect(citation.textContent).toContain(m.discussion_provenance_details_rating_units({ units: '0' }, options));
           expect(citation.textContent).not.toContain(m.thread_provenance_current_vote({}, options));
-          const reactions = first.querySelector('[data-slot="community-reaction-summary"]')?.textContent;
-          expect(reactions).toContain(m.reaction_upvote({}, options));
-          expect(reactions).toContain('4');
-          expect(reactions).toContain(m.reaction_like({}, options));
-          expect(reactions).toContain('2');
-          expect(reactions).not.toContain(m.board_feed_reactions({ count: '6' }, options));
+          expect(first.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('4');
           await show(kind, paged, { ...ready, reactionsAsOf: null });
-          expect(rows()[0]!.textContent).toContain(m.subject_reactions_unavailable({}, options));
-          expect(rows()[0]!.querySelector('[data-slot="community-reaction-summary"]')).toBeNull();
+          expect(rows()[0]!.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('—');
           await show(kind, paged);
           first = rows()[0]!;
           expect(rows()[1]!.querySelector('[data-slot="review-citation"]')?.getAttribute('data-state')).toBe(
             'unscored',
           );
-          expect(rows()[1]!.textContent).toContain(m.subject_community_reactions_none({}, options));
+          expect(rows()[1]!.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('0');
           expect(rows()[2]!.textContent).toContain(m.subject_community_citation_unavailable({}, options));
         }
-        expect(rows()[1]!.querySelector('[data-content-item-slot="preview"]')).toBeNull();
         expect(rows()[1]!.textContent).toContain(m.thread_author_unknown({}, options));
         expect(within(rows()[2]!).getByRole('link', { name: '@lecteur' }).getAttribute('href')).toBe('/fr/@lecteur');
         const author = within(first).getByRole('link', { name: 'Mira العودة', exact: true });
@@ -297,13 +288,8 @@ test('Subject discussion and review summaries keep native read destinations and 
         expect(first.textContent).toContain('@mira/+é');
         expect(first.querySelector('time')?.textContent).toBe('il y a 1 heure');
         expect(first.querySelector('time')?.getAttribute('title')).toBeTruthy();
-        const metadata = author.closest('[data-content-item-slot="metadata"]')!;
-        expect(metadata.classList.contains('z-10')).toBe(true);
-        expect(metadata.className).toContain('[&_a]:min-h-11');
-        expect(metadata.className).toContain('[&_a]:min-w-11');
-        expect(metadata.className).toContain('[&_a:focus-visible]:outline-2');
-        expect(first.querySelector('h3 a')?.contains(author)).toBe(false);
-        // Each native anchor gets a separate Tab stop and Enter follows only that destination.
+        expect(author.closest('[data-content-item-slot="context"]')).not.toBeNull();
+        // The stretched link, byline and Board each retain their own native destination.
         const links = [...first.querySelectorAll<HTMLAnchorElement>('a')];
         expect(links.map((link) => link.getAttribute('href'))).toEqual([
           primaryHrefs[0]!,
@@ -311,8 +297,8 @@ test('Subject discussion and review summaries keep native read destinations and 
           boardHrefs[0]!,
         ]);
         links[0]!.focus();
-        for (const [index, link] of links.entries()) {
-          if (index) await act(async () => user.tab());
+        for (const link of links) {
+          link.focus();
           expect(window.document.activeElement === link).toBe(true);
           const count = navigations.length;
           await act(async () => user.keyboard('{Enter}'));

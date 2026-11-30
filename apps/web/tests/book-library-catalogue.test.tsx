@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
+import { readTypeSummaries } from '../src/features/catalogue/type-directory-client';
 import * as start from '../.storybook/react-start';
 import type { PersonalLibraryEntry, LibraryMutationResult } from '../src/library/entries-read';
 import type { PersonalLibraryCurrentRead } from '../src/library/personal-library-server';
@@ -114,6 +115,7 @@ function Results({ data }: { data: SearchPageData }) {
   return (
     <SearchResultsRegion
       query={state.query}
+      result={data.result}
       locale="ja"
       selectedFacets={state.facets}
       data={data}
@@ -147,23 +149,59 @@ afterAll(async () => {
   }
 });
 
+test('display metadata accepts only the exact current row and preserves cancellation and failure states', async () => {
+  const controller = new AbortController();
+  const summary = {
+    typeId: 'schema:Book',
+    label: 'Books',
+    language: 'en',
+    description: null,
+    descriptionLanguage: null,
+  };
+  let response: Response;
+  const fetch = mock(async () => response);
+  const client = createKernelClient('https://kernel.test', {
+    fetch: Object.assign(fetch, { preconnect: globalThis.fetch.preconnect }),
+  });
+  const read = async () => (await readTypeSummaries(client, [summary.typeId], 'zh-Hant', controller.signal))[0];
+  response = Response.json({ types: [summary], next: null });
+  expect(await read()).toEqual({ ok: true, summary });
+  response = Response.json({ types: [], next: null });
+  expect(await read()).toEqual({ ok: false, reason: 'missing' });
+  for (const body of [
+    { types: [{ ...summary, typeId: 'bf:Instance' }], next: null },
+    { types: [summary, summary], next: null },
+    { types: [summary], next: 'cursor' },
+    { types: [{ ...summary, description: 42 }], next: null },
+  ]) {
+    response = Response.json(body);
+    expect(await read()).toEqual({ ok: false, reason: 'unavailable' });
+  }
+  response = Response.json({}, { status: 503 });
+  expect(await read()).toEqual({ ok: false, reason: 'unavailable' });
+  fetch.mockImplementationOnce(async () => {
+    controller.abort(new Error('visit ended'));
+    return Response.json({ types: [summary], next: null });
+  });
+  await expect(read()).rejects.toThrow('visit ended');
+});
+
 test('entry resolves exactly three released Types, preserves partial metadata and offers no missing destinations', async () => {
   const reads: string[] = [];
-  const data = await readBookCatalogue('ja', async (type, locale) => {
-    reads.push(`${locale}:${type}`);
-    return type === 'schema:Book'
-      ? { ok: true, descriptor: { label: '港', language: 'ja', description: null, descriptionLanguage: null } }
-      : { ok: false, reason: type === 'schema:BookSeries' ? 'missing' : 'unavailable' };
+  const data = await readBookCatalogue('ja', async (types, locale) => {
+    reads.push(...types.map((type) => `${locale}:${type}`));
+    return types.map((type) =>
+      type === 'schema:Book'
+        ? { ok: true, summary: { label: '港', language: 'ja', description: null, descriptionLanguage: null } }
+        : { ok: false, reason: type === 'schema:BookSeries' ? 'missing' : 'unavailable' },
+    );
   });
   expect(reads).toEqual(bookCatalogueTypes.map((type) => `ja:${type}`));
   await render(<BookCataloguePage {...data} />);
-  expect(host.querySelector('[data-book-type="schema:Book"] h2')?.getAttribute('lang')).toBe('ja');
-  expect(host.querySelector('[data-book-type="schema:Book"] h2')?.textContent).toBe('港');
   for (const type of ['schema:BookSeries', 'bf:Instance'])
     expect(host.querySelector(`[data-book-type="${type}"] a`)).toBeNull();
   expect(host.querySelector('a[href="/ja/books"]')?.textContent).toBe(m.books_catalogue_retry({}, { locale: 'ja' }));
-  expect(host.querySelector('form')?.getAttribute('action')).toBe('/ja/search');
-  expect(host.querySelector('input[name="type"]')?.getAttribute('value')).toBe('schema:Book');
+  expect(host.querySelector('form')).toBeNull();
   expect(host.querySelector('[data-book-type="schema:Book"] a')?.getAttribute('href')).toBe(
     bookDiscoveryHref('ja', 'schema:Book'),
   );
@@ -176,58 +214,42 @@ test('entry resolves exactly three released Types, preserves partial metadata an
   expect(host.querySelector('[data-slot="book-catalogue-personal"] a[href*="type="]')).toBeNull();
 });
 
-test('search precedes the type list, rows keep one browse action, and personal destinations follow', async () => {
-  const long = `${'港'.repeat(24)} 超長標題`;
+test('the public entry shows native books with exact links and uses the shell search', async () => {
+  const title = `${'港'.repeat(24)} 超長標題`;
+  const bookId = id(20);
   await render(
     <BookCataloguePage
       locale="ja"
-      choices={[
+      choices={readyChoices}
+      shelves={[
         {
           type: 'schema:Book',
           state: 'ready',
-          label: long,
-          language: 'ja',
-          description: `${long} 解説`,
-          descriptionLanguage: 'ja',
+          subjects: [{ id: bookId, type: 'schema:Book', labels: { ja: title }, summary: null }],
         },
-        { type: 'schema:BookSeries', state: 'missing' },
-        { type: 'bf:Instance', state: 'unavailable' },
+        { type: 'schema:BookSeries', state: 'unavailable' },
       ]}
     />,
   );
-  const root = host.querySelector('[data-slot="book-catalogue"]')!;
-  const search = root.querySelector('[data-slot="book-catalogue-search"]')!;
-  const types = root.querySelector('[data-slot="book-catalogue-types"]')!;
-  const personal = root.querySelector('[data-slot="book-catalogue-personal"]')!;
-  expect(search.compareDocumentPosition(types) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
-  expect(types.compareDocumentPosition(personal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
-  expect(search.className).toContain('flex-wrap');
-  expect(types.className).toContain('divide-y');
-  expect(search.querySelector('input[name="type"]')?.getAttribute('value')).toBe('schema:Book');
-  const book = types.querySelector('[data-book-type="schema:Book"]')!;
-  expect(book.querySelector('h2')?.textContent).toBe(long);
-  expect(book.querySelector('p')?.textContent).toBe(`${long} 解説`);
-  expect([...book.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
-    bookDiscoveryHref('ja', 'schema:Book'),
-  ]);
-  expect(types.querySelector('[data-book-type="schema:BookSeries"]')?.textContent).toContain(
-    m.books_catalogue_missing({}, { locale: 'ja' }),
+  const entry = host.querySelector('[data-slot="book-catalogue"]')!;
+  expect(entry.querySelector('input, form')).toBeNull();
+  expect(
+    [...entry.querySelectorAll<HTMLAnchorElement>('a')].find(
+      (link) => link.textContent?.trim() === m.nav_search({}, { locale: 'ja' }),
+    )?.getAttribute('href'),
+  ).toBe(`${bookDiscoveryHref('ja', 'schema:Book')}#header-search-entry`);
+  const shelf = entry.querySelector('[data-book-preview-shelf="schema:Book"]')!;
+  expect(shelf.querySelector('h3')?.getAttribute('lang')).toBe('ja');
+  const book = shelf.querySelector<HTMLAnchorElement>('a[href]')!;
+  expect(book.textContent).toBe(title);
+  expect(book.getAttribute('href')).toContain(bookId);
+  expect(book.target).toBe('');
+  expect(entry.querySelector('[data-book-type="bf:Instance"] a')?.getAttribute('href')).toBe(
+    bookDiscoveryHref('ja', 'bf:Instance'),
   );
-  expect(types.querySelector('[data-book-type="bf:Instance"]')?.textContent).toContain(
-    m.books_catalogue_unavailable({}, { locale: 'ja' }),
-  );
-  expect(types.querySelector('[data-book-type="schema:BookSeries"] a')).toBeNull();
-  expect(types.querySelector('[data-book-type="bf:Instance"] a')).toBeNull();
-  expect([...personal.querySelectorAll<HTMLAnchorElement>('a')].map((link) => link.getAttribute('href'))).toEqual([
-    shelfHref('ja', { type: 'schema:Book' }),
-    '/ja/library/continue',
-  ]);
-  const focusable = [...root.querySelectorAll<HTMLElement>('a, button, input')].filter(
-    (node) => node.getAttribute('aria-hidden') !== 'true',
-  );
-  expect(focusable[0]).toBe(search.querySelector('input[name="q"]'));
-  expect(focusable.at(-2)?.getAttribute('href')).toBe(shelfHref('ja', { type: 'schema:Book' }));
-  expect(focusable.at(-1)?.getAttribute('href')).toBe('/ja/library/continue');
+  expect(entry.querySelector('a[href="/ja/library/continue"]')).not.toBeNull();
+  expect(entry.querySelector('a[href="/ja/library"]')).not.toBeNull();
+  expect(entry.querySelector('a[href="/ja/books"]')?.textContent).toBe(m.books_catalogue_retry({}, { locale: 'ja' }));
 });
 
 test.each(locales)(
@@ -238,19 +260,18 @@ test.each(locales)(
     expect(nav.find((entry) => entry.id === 'books.catalogue')).toMatchObject({
       href: `/${locale}/books`,
       current: true,
-      label: m.books_catalogue_title({}, { locale }),
+      label: m.nav_books({}, { locale }),
     });
     await render(<BookCataloguePage locale={locale} choices={readyChoices} />);
     const personal = [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="book-catalogue-personal"] a')];
     expect(personal.map((link) => link.getAttribute('href'))).toEqual([
       ...bookCatalogueTypes.map((type) => shelfHref(locale, { type })),
-      `/${locale}/library/continue`,
     ]);
     for (const type of bookCatalogueTypes) {
       const row = host.querySelector(`[data-book-type="${type}"]`)!;
       const browse = [...row.querySelectorAll<HTMLAnchorElement>('a')];
       expect(browse.map((link) => link.getAttribute('href'))).toEqual([bookDiscoveryHref(locale, type)]);
-      expect(browse[0]!.target === '_blank' && browse[0]!.rel.includes('noopener')).toBe(true);
+      expect(browse[0]!.target).toBe('');
       const shelf = personal.find((link) => link.getAttribute('href') === shelfHref(locale, { type }))!;
       expect(shelf.target === '_blank' && shelf.rel.includes('noopener')).toBe(true);
       const destination = new URL(shelf.href);
@@ -260,11 +281,39 @@ test.each(locales)(
         resolveShelfPresentation(search, { layouts: { [type]: 'table' }, gridSize: 'small' }).display,
       ).toMatchObject({ layout: 'table', size: 's', layoutExplicit: false });
     }
-    expect(host.querySelector('form')?.target).toBe('_blank');
+    expect(host.querySelector('form')).toBeNull();
     expect(new URL(host.querySelector<HTMLAnchorElement>('a[href$="/library/continue"]')!.href).search).toBe('');
     expect(libraryContinueQuery(locale).queryKey).toEqual(['library-continue', locale, '']);
   },
 );
+
+test('typed native results render a shared book card with reading actions under the cover', async () => {
+  const bookId = id(21);
+  const state = searchLoaderDeps({ type: 'schema:Book' });
+  await render(
+    <Results
+      data={{
+        ...searchUnavailablePage(state),
+        recovery: { status: 'ready' },
+        result: {
+          subjects: [{ id: bookId, type: 'schema:Book', labels: { ja: '港' }, summary: null }],
+          next: null,
+          as_of: '2026-11-01T00:00:00Z',
+        },
+      }}
+    />,
+  );
+  const card = host.querySelector(`[data-book-result="${bookId}"]`)!;
+  expect(card.querySelector('[data-content-item-slot="title"]')?.textContent).toBe('港');
+  expect(card.querySelector('a[data-slot="list-row-link"]')?.getAttribute('href')).toContain(bookId);
+  expect(card.querySelector('[data-content-item-slot="visual"]')).not.toBeNull();
+  const footer = card.querySelector('[data-content-item-slot="footer"]')!;
+  expect(footer.textContent).toContain(m.thread_reading_share({}, { locale: 'ja' }));
+  expect(footer.textContent).toContain(m.feed_action_library({}, { locale: 'ja' }));
+  const library = footer.querySelector('a');
+  expect(decodeURIComponent(library!.getAttribute('href')!)).toContain('slot=collections');
+  expect(card.querySelector('[data-content-item-slot="menu"]')).not.toBeNull();
+});
 
 test('bounded Search renders sparse/empty continuation, repeats the exact failed page and restores its full address', async () => {
   const state = searchLoaderDeps({
@@ -296,7 +345,7 @@ test('bounded Search renders sparse/empty continuation, repeats the exact failed
   expect(retry?.getAttribute('href')).toBe(href);
   await read([]);
   expect(requests).toHaveLength(4);
-  expect(requests.every((request) => request.cursor === state.cursor && request.limit === 100)).toBe(true);
+  expect(requests.every((request) => request.cursor === state.cursor && request.limit === 10)).toBe(true);
   expect(requests[0]?.filter).toEqual({
     and: [{ type: { in: ['schema:Book'] } }, { statement: { property: 'schema:inLanguage', in: ['ja'] } }],
   });

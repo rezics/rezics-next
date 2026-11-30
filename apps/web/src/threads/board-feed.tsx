@@ -1,9 +1,11 @@
 import { subjectCommunityVisitReturn } from '../features/pages/subject-visit-navigation';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
+import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { FeedActionBar } from '../features/feed/action-bar';
+import { FeedActionBar, feedFeedbackEntries } from '../features/feed/action-bar';
 import { m } from '../paraglide/messages.js';
+import { websiteSignInHref } from '../session/return-target';
 import { getLocale } from '../paraglide/runtime.js';
 import { BoardSortNav, type BoardSort } from './board-sort';
 import { Byline, fullDateTime, timeText } from './byline';
@@ -51,7 +53,8 @@ import {
   type BoardRowOccurrence,
 } from './board-navigation';
 import { ConversationKind } from './conversation-presentation';
-import { NativeDocumentImage } from './document-media-image';
+import { PostImageGallery } from './post-image-gallery';
+import { boardPostPhotos } from './board-feed-data';
 
 const consumedContinuationStates = new WeakSet<object>();
 let lastObservedHistoryIndex: number | null = null;
@@ -105,20 +108,18 @@ function ThreadCard({
     boardReturn,
   );
   const [revealed, setRevealed] = useState(false);
+  const photos = useMemo(() => boardPostPhotos(thread, openingCard), [thread, openingCard]);
   const safePreview = boardThreadPreview(thread);
   const revealedPreview = boardThreadPreview(thread, true);
-  const hasSpoilers = safePreview !== revealedPreview;
+  const textSpoiler = safePreview !== revealedPreview;
+  const hasSpoilers = textSpoiler || photos.all.length !== photos.visible.length;
   const preview = revealed ? revealedPreview : safePreview;
   const title = available ? (thread.title ?? preview ?? m.threads_untitled()) : m.thread_post_deleted();
   const openingUnavailable = available && thread.firstPost.availability !== 'available';
   const previewContent: ReactNode =
     preview || openingUnavailable ? (
       <>
-        {preview ? (
-          <p className="line-clamp-3 max-w-[65ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
-            {preview}
-          </p>
-        ) : null}
+        {preview ? <p className="line-clamp-3 max-w-prose text-sm leading-relaxed">{preview}</p> : null}
         {openingUnavailable ? (
           <p className="text-sm text-muted-foreground">{m.board_feed_opening_unavailable()}</p>
         ) : null}
@@ -127,9 +128,6 @@ function ThreadCard({
   const comments = openingCard?.comments.state === 'current' ? openingCard.comments : undefined;
   const replyCount = comments?.count;
   const lastActivityAt = comments?.lastActivityAt ?? null;
-  const counts = openingCard?.interaction.counts;
-  const votesCurrent =
-    counts?.state === 'as-of' && counts.values.upvote !== undefined && counts.values.downvote !== undefined;
   const reply =
     openingCard?.actions.reply === 'allowed' || openingCard?.actions.reply === 'sign-in'
       ? { href: `${href}${href.includes('#') ? '' : '#reply'}` }
@@ -140,127 +138,115 @@ function ThreadCard({
       : undefined
     : authors?.[thread.authorId];
   const openingAuthor = openingCard?.authors.openingPost;
-  const image =
-    available && thread.firstPost.availability === 'available' && openingCard?.media.state === 'available'
-      ? openingCard.media.images.find(
-          (image) => thread.firstPost.availability === 'available' && thread.firstPost.mediaIds.includes(image.id),
-        )
-      : undefined;
 
   return (
-    <li
+    <ContentItem
       id={boardRowAnchor(thread.id, occurrence)}
       data-thread-id={thread.id}
       data-board-occurrence={`${occurrence.section}-${occurrence.index}`}
       tabIndex={-1}
-      className="min-w-0 rounded-2xl bg-card px-4 py-5 [overflow-wrap:anywhere] sm:px-5"
-    >
-      <header data-slot="board-thread-meta" className="min-w-0 space-y-2">
-        {available ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      href={href}
+      title={title}
+      headingLevel={3}
+      titleDataSlot="board-feed-card"
+      railPlacement="footer"
+      className="px-2 py-4 sm:px-4 [&_[data-content-item-slot=title]]:text-lg [&_[data-content-item-slot=context]]:mb-1.5 [&_[data-content-item-slot=preview]:has(>:empty)]:hidden [&_[data-content-item-slot=actions]]:w-full"
+      menu={
+        <div data-slot="feed-card-menu">
+          <CopyDiscussionLink
+            href={canonicalHref}
+            extraEntries={
+              !signedIn && available
+                ? [
+                    { type: 'link', label: m.report_action(), href: websiteSignInHref(canonicalHref) },
+                    ...feedFeedbackEntries(locale, false, canonicalHref),
+                  ]
+                : []
+            }
+          />
+        </div>
+      }
+      context={
+        available ? (
+          <div data-slot="board-thread-meta" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <ConversationKind kind={thread.kind} />
+            <Byline author={author} createdAt={thread.createdAt} now={now} size="sm" className="min-w-0 max-w-full" />
             {pin?.pinned ? <BoardPinBadge pinned /> : null}
           </div>
-        ) : null}
-        <h3 className="min-w-0 max-w-full break-words text-lg leading-snug font-semibold [overflow-wrap:anywhere]">
-          <a
-            href={href}
-            data-slot="board-feed-card"
-            className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {title}
-          </a>
-        </h3>
-        {available ? (
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-            <Byline author={author} createdAt={thread.createdAt} now={now} size="sm" className="min-w-0 max-w-full" />
-          </div>
-        ) : null}
-      </header>
-      {available ? (
-        <div data-slot="board-thread-content" className="mt-3 min-w-0 max-w-full space-y-3">
-          {previewContent}
-          {hasSpoilers ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="max-w-full whitespace-normal"
-              aria-expanded={revealed}
-              onClick={() => setRevealed((value) => !value)}
-            >
-              {revealed ? m.subject_spoiler_hide() : m.thread_reveal_spoiler()}
-            </Button>
-          ) : null}
-          {thread.firstPost.availability === 'available' &&
-          openingAuthor?.state === 'available' &&
-          openingAuthor.id !== thread.authorId ? (
-            <Byline author={openingAuthor} createdAt={thread.firstPost.createdAt} now={now} size="sm" />
-          ) : null}
-          {image && (!hasSpoilers || revealed) ? (
-            <NativeDocumentImage image={image} alt="" locale={locale} inspectable={false} />
-          ) : null}
-          {openingCard?.media.state === 'unavailable' ? (
-            <p className="text-sm text-muted-foreground">{m.content_edition_image_unavailable()}</p>
-          ) : null}
-        </div>
-      ) : null}
-      <div data-slot="board-thread-actions" className="mt-4 min-w-0 max-w-full border-t border-border pt-3">
-        {available ? (
-          <FeedActionBar
-            locale={locale}
-            title={title}
-            href={href}
-            signedIn={signedIn}
-            origin={origin}
-            reactionPresentation={openingCard && !votesCurrent ? 'chips' : 'vote'}
-            {...(replyCount === undefined ? {} : { replyCount })}
-            {...(openingCard ? { reaction: boardOpeningReaction(openingCard, signedIn, origin) } : {})}
-            {...(reply ? { reply } : {})}
-            overflow={<CopyDiscussionLink href={canonicalHref} />}
-          >
-            {counts?.state === 'unavailable' ? (
-              <span className="text-xs text-muted-foreground">{m.feed_action_votes_unavailable()}</span>
-            ) : null}
-            {counts?.state === 'as-of' && !votesCurrent
-              ? Object.entries(counts.values)
-                  .filter(([, value]) => value === 0)
-                  .map(([kind]) => {
-                    const labels = {
-                      upvote: m.reaction_upvote(),
-                      downvote: m.reaction_downvote(),
-                      like: m.reaction_like(),
-                      love: m.reaction_love(),
-                      laugh: m.reaction_laugh(),
-                      insightful: m.reaction_insightful(),
-                      sad: m.reaction_sad(),
-                    };
-                    return (
-                      <span key={kind} className="text-xs text-muted-foreground">
-                        {labels[kind as keyof typeof labels]} {new Intl.NumberFormat(locale).format(0)}
-                      </span>
-                    );
-                  })
-              : null}
-            {signedIn ? null : <CopyDiscussionLink href={canonicalHref} />}
-            {pinControl}
-            {lastActivityAt ? (
-              <time
-                dateTime={lastActivityAt}
-                title={fullDateTime(lastActivityAt, locale)}
-                className="min-w-0 max-w-full text-xs"
+        ) : undefined
+      }
+      preview={
+        available ? (
+          <div data-slot="board-thread-content" className="mt-1.5 min-w-0 max-w-full space-y-2 empty:hidden">
+            {previewContent}
+            {hasSpoilers ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="max-w-full whitespace-normal"
+                aria-expanded={revealed}
+                onClick={() => setRevealed((value) => !value)}
               >
-                {m.board_thread_last_activity({ time: timeText(lastActivityAt, now, locale) })}
-              </time>
+                {revealed ? m.subject_spoiler_hide() : m.thread_reveal_spoiler()}
+              </Button>
             ) : null}
-          </FeedActionBar>
-        ) : (
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-            <CopyDiscussionLink href={canonicalHref} />
-            {pinControl}
+            {thread.firstPost.availability === 'available' &&
+            openingAuthor?.state === 'available' &&
+            openingAuthor.id !== thread.authorId ? (
+              <Byline author={openingAuthor} createdAt={thread.firstPost.createdAt} now={now} size="sm" />
+            ) : null}
+            <PostImageGallery
+              images={revealed ? photos.all : textSpoiler ? [] : photos.visible}
+              locale={locale}
+              href={href}
+            />
+            {openingCard?.media.state === 'unavailable' ? (
+              <p className="text-sm text-muted-foreground">{m.content_edition_image_unavailable()}</p>
+            ) : null}
           </div>
-        )}
-      </div>
-    </li>
+        ) : undefined
+      }
+      actions={
+        available || pinControl ? (
+          <div
+            data-slot="board-thread-actions"
+            className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-1.5 empty:hidden"
+          >
+            {available ? (
+              <FeedActionBar
+                locale={locale}
+                title={title}
+                href={href}
+                signedIn={signedIn}
+                origin={origin}
+                reactionPresentation="feed"
+                {...(replyCount === undefined ? {} : { replyCount })}
+                {...(openingCard ? { reaction: boardOpeningReaction(openingCard, signedIn, origin) } : {})}
+                {...(reply ? { reply } : {})}
+                publicShareHref={canonicalHref}
+                replyUnavailable={!reply && !!openingCard}
+                overflowPending
+              >
+                {lastActivityAt ? (
+                  <time
+                    dateTime={lastActivityAt}
+                    title={fullDateTime(lastActivityAt, locale)}
+                    className="min-w-0 max-w-full text-xs"
+                  >
+                    {m.board_thread_last_activity({ time: timeText(lastActivityAt, now, locale) })}
+                  </time>
+                ) : null}
+              </FeedActionBar>
+            ) : null}
+            {pinControl && (
+              <div className="ms-auto max-w-full" data-slot="feed-card-moderation">
+                {pinControl}
+              </div>
+            )}
+          </div>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -452,9 +438,12 @@ function BoardFeedVisit({
         : status?.state === 'denied' || status?.state === 'conflict'
           ? 'refresh'
           : intent.control;
+    const manage = row?.querySelector<HTMLButtonElement>('[data-board-pin-focus="manage"]');
+    const panelId = manage?.getAttribute('aria-controls');
+    const panel = panelId ? document.getElementById(panelId) : null;
     const target =
-      row?.querySelector<HTMLElement>(`[data-board-pin-focus="${control}"]`) ??
-      row?.querySelector<HTMLElement>('[data-board-pin-focus="toggle"]') ??
+      panel?.querySelector<HTMLElement>(`[data-board-pin-focus="${control}"]`) ??
+      manage ??
       row?.querySelector<HTMLElement>('a[href]');
     pinFocusIntent.current = null;
     if (target) {
@@ -501,9 +490,8 @@ function BoardFeedVisit({
     : undefined;
   const card = (thread: BoardFeedThread, occurrence: BoardRowOccurrence, pinnedRow?: BoardPinThread) => {
     // Pair the supplied occurrence, rather than borrowing the first row with this ID.
-    const selected = openingCohorts?.[occurrence.section][occurrence.index];
-    const openingCard =
-      selected && boardOpeningMatches(selected, thread) ? selected : rows ? undefined : cards?.[thread.id];
+    const selected = rows ? openingCohorts?.[occurrence.section][occurrence.index] : cards?.[thread.id];
+    const openingCard = selected && boardOpeningMatches(selected, thread) ? selected : undefined;
     const row =
       pinnedRow ??
       (thread.availability === 'available' && pins.state.state === 'ready'
@@ -516,6 +504,11 @@ function BoardFeedVisit({
           discussionTitle={thread.title ?? m.threads_untitled()}
           {...(row === undefined ? {} : { row })}
           management={pins.state.state === 'ready' ? pins.state.management : null}
+          {...(pins.sender && row?.reportsReadable === true
+            ? {
+                reportsHref: `/${locale}/boards/${encodeURIComponent(boardId)}/moderation?thread=${encodeURIComponent(thread.id)}`,
+              }
+            : {})}
           sender={pins.sender}
           {...(rowStatus === undefined ? {} : { status: rowStatus })}
           onChange={(action) => beginPinChange(thread.id, action)}
@@ -525,7 +518,15 @@ function BoardFeedVisit({
       ) : null;
     return (
       <ThreadCard
-        key={`${boardId}:${thread.id}:${occurrence.section}:${occurrence.index}:${thread.availability}`}
+        key={JSON.stringify([
+          boardId,
+          thread.id,
+          occurrence.section,
+          occurrence.index,
+          thread.securityRevision,
+          thread.firstPost.id,
+          thread.firstPost.availability === 'available' ? thread.firstPost.revisionId : thread.firstPost.availability,
+        ])}
         occurrence={occurrence}
         boardReturn={returnAddress ? boardRowReturn(returnAddress, thread.id, occurrence, navigation) : undefined}
         thread={thread}
@@ -586,7 +587,7 @@ function BoardFeedVisit({
           </Button>
         </div>
       ) : (
-        <BoardPinPageStatus state={pins.state} onRetry={pins.refresh} />
+        signedIn && <BoardPinPageStatus state={pins.state} onRetry={pins.refresh} />
       )}
       {pins.needsRestart ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2" data-slot="board-reading-restart" role="status">
@@ -609,7 +610,7 @@ function BoardFeedVisit({
           <p id={pinHeadingId} className="min-w-0 max-w-full text-base font-semibold">
             {m.board_pin_section_heading()}
           </p>
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border/60">
             {section.threads.map((thread, index) => {
               const fromProducer = pins.state.state === 'ready' ? pins.state.byThreadId.get(thread.id) : undefined;
               return card(
@@ -624,7 +625,7 @@ function BoardFeedVisit({
         <BoardPinPageStatus state={{ state: 'unavailable' }} onRetry={pins.refresh} />
       ) : null}
       {ordinary.threads.length ? (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border/60">
           {ordinary.threads.map((thread, index) => card(thread, { section: 'ordinary', index }))}
         </ul>
       ) : section.state === 'ready' ? null : (

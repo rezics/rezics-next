@@ -5580,6 +5580,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -5896,6 +5925,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -6269,6 +6327,35 @@
                                 "object",
                                 "null"
                               ]
+                            },
+                            "voteCitations": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "questionId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 2147483647,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "units": {
+                                    "maximum": 4096,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "questionId",
+                                  "units",
+                                  "revision"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 5,
+                              "type": "array"
                             }
                           },
                           "required": [
@@ -27361,6 +27448,15 @@
           },
           {
             "in": "query",
+            "name": "realmId",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "cursor",
             "required": false,
             "schema": {
@@ -28016,6 +28112,35 @@
                               "object",
                               "null"
                             ]
+                          },
+                          "voteCitations": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "questionId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 2147483647,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "units": {
+                                  "maximum": 4096,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "questionId",
+                                "units",
+                                "revision"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 5,
+                            "type": "array"
                           }
                         },
                         "required": [
@@ -36742,6 +36867,15 @@
           },
           {
             "in": "query",
+            "name": "realmId",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "cursor",
             "required": false,
             "schema": {
@@ -37270,6 +37404,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -37586,6 +37749,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -37959,6 +38151,35 @@
                                       "object",
                                       "null"
                                     ]
+                                  },
+                                  "voteCitations": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "questionId": {
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                          "type": "string"
+                                        },
+                                        "revision": {
+                                          "maximum": 2147483647,
+                                          "minimum": 1,
+                                          "type": "integer"
+                                        },
+                                        "units": {
+                                          "maximum": 4096,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        }
+                                      },
+                                      "required": [
+                                        "questionId",
+                                        "units",
+                                        "revision"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 5,
+                                    "type": "array"
                                   }
                                 },
                                 "required": [
@@ -56423,6 +56644,35 @@
                                               "object",
                                               "null"
                                             ]
+                                          },
+                                          "voteCitations": {
+                                            "items": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "questionId": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "revision": {
+                                                  "maximum": 2147483647,
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "units": {
+                                                  "maximum": 4096,
+                                                  "minimum": 0,
+                                                  "type": "integer"
+                                                }
+                                              },
+                                              "required": [
+                                                "questionId",
+                                                "units",
+                                                "revision"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "maxItems": 5,
+                                            "type": "array"
                                           }
                                         },
                                         "required": [
@@ -56739,6 +56989,35 @@
                                               "object",
                                               "null"
                                             ]
+                                          },
+                                          "voteCitations": {
+                                            "items": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "questionId": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "revision": {
+                                                  "maximum": 2147483647,
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "units": {
+                                                  "maximum": 4096,
+                                                  "minimum": 0,
+                                                  "type": "integer"
+                                                }
+                                              },
+                                              "required": [
+                                                "questionId",
+                                                "units",
+                                                "revision"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "maxItems": 5,
+                                            "type": "array"
                                           }
                                         },
                                         "required": [
@@ -57112,6 +57391,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -58806,6 +59114,35 @@
                                               "object",
                                               "null"
                                             ]
+                                          },
+                                          "voteCitations": {
+                                            "items": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "questionId": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "revision": {
+                                                  "maximum": 2147483647,
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "units": {
+                                                  "maximum": 4096,
+                                                  "minimum": 0,
+                                                  "type": "integer"
+                                                }
+                                              },
+                                              "required": [
+                                                "questionId",
+                                                "units",
+                                                "revision"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "maxItems": 5,
+                                            "type": "array"
                                           }
                                         },
                                         "required": [
@@ -59122,6 +59459,35 @@
                                               "object",
                                               "null"
                                             ]
+                                          },
+                                          "voteCitations": {
+                                            "items": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "questionId": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "revision": {
+                                                  "maximum": 2147483647,
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "units": {
+                                                  "maximum": 4096,
+                                                  "minimum": 0,
+                                                  "type": "integer"
+                                                }
+                                              },
+                                              "required": [
+                                                "questionId",
+                                                "units",
+                                                "revision"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "maxItems": 5,
+                                            "type": "array"
                                           }
                                         },
                                         "required": [
@@ -59495,6 +59861,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -60492,6 +60887,10 @@
                                 "type": "array"
                               },
                               "pinned": {
+                                "type": "boolean"
+                              },
+                              "reportsReadable": {
+                                "const": true,
                                 "type": "boolean"
                               },
                               "threadId": {
@@ -63793,6 +64192,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -64109,6 +64537,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -64482,6 +64939,35 @@
                                       "object",
                                       "null"
                                     ]
+                                  },
+                                  "voteCitations": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "questionId": {
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                          "type": "string"
+                                        },
+                                        "revision": {
+                                          "maximum": 2147483647,
+                                          "minimum": 1,
+                                          "type": "integer"
+                                        },
+                                        "units": {
+                                          "maximum": 4096,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        }
+                                      },
+                                      "required": [
+                                        "questionId",
+                                        "units",
+                                        "revision"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 5,
+                                    "type": "array"
                                   }
                                 },
                                 "required": [
@@ -65139,6 +65625,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -65455,6 +65970,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -65828,6 +66372,35 @@
                                       "object",
                                       "null"
                                     ]
+                                  },
+                                  "voteCitations": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "questionId": {
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                          "type": "string"
+                                        },
+                                        "revision": {
+                                          "maximum": 2147483647,
+                                          "minimum": 1,
+                                          "type": "integer"
+                                        },
+                                        "units": {
+                                          "maximum": 4096,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        }
+                                      },
+                                      "required": [
+                                        "questionId",
+                                        "units",
+                                        "revision"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 5,
+                                    "type": "array"
                                   }
                                 },
                                 "required": [
@@ -125214,6 +125787,22 @@
           },
           {
             "in": "query",
+            "name": "typeIds",
+            "required": false,
+            "schema": {
+              "items": {
+                "maxLength": 4194304,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "in": "query",
             "name": "locale",
             "required": false,
             "schema": {
@@ -156786,6 +157375,10 @@
                                               "values": {
                                                 "additionalProperties": false,
                                                 "properties": {
+                                                  "downvote": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
                                                   "insightful": {
                                                     "minimum": 1,
                                                     "type": "integer"
@@ -156803,6 +157396,10 @@
                                                     "type": "integer"
                                                   },
                                                   "sad": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
+                                                  "upvote": {
                                                     "minimum": 1,
                                                     "type": "integer"
                                                   }
@@ -156858,6 +157455,8 @@
                                             "properties": {
                                               "kind": {
                                                 "enum": [
+                                                  "upvote",
+                                                  "downvote",
                                                   "like",
                                                   "love",
                                                   "laugh",
@@ -158313,6 +158912,198 @@
                                     "const": "review",
                                     "type": "string"
                                   },
+                                  "photos": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "alt": {
+                                          "maxLength": 4096,
+                                          "type": "string"
+                                        },
+                                        "image": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "containerId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "credit": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "license": {
+                                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,79}$",
+                                                  "type": "string"
+                                                },
+                                                "obligations": {
+                                                  "items": {
+                                                    "enum": [
+                                                      "cc:Attribution",
+                                                      "cc:ShareAlike",
+                                                      "cc:Notice",
+                                                      "cc:SourceCode"
+                                                    ],
+                                                    "type": "string"
+                                                  },
+                                                  "maxItems": 4,
+                                                  "type": "array",
+                                                  "uniqueItems": true
+                                                },
+                                                "rightsHolder": {
+                                                  "maxLength": 1024,
+                                                  "minLength": 1,
+                                                  "type": "string"
+                                                },
+                                                "via": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "name": {
+                                                      "maxLength": 1024,
+                                                      "minLength": 1,
+                                                      "type": "string"
+                                                    },
+                                                    "url": {
+                                                      "maxLength": 1024,
+                                                      "minLength": 1,
+                                                      "pattern": "^https://[^\\s]+(?![\\s\\S])",
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "name",
+                                                    "url"
+                                                  ],
+                                                  "type": "object"
+                                                }
+                                              },
+                                              "required": [
+                                                "rightsHolder",
+                                                "via",
+                                                "license",
+                                                "obligations"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "digest": {
+                                              "pattern": "^[0-9a-f]{64}$",
+                                              "type": "string"
+                                            },
+                                            "focalPoint": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "x": {
+                                                  "maximum": 1,
+                                                  "minimum": 0,
+                                                  "type": "number"
+                                                },
+                                                "y": {
+                                                  "maximum": 1,
+                                                  "minimum": 0,
+                                                  "type": "number"
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "height": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "id": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "placeholder": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "color": {
+                                                  "pattern": "^#[0-9a-f]{6}$",
+                                                  "type": "string"
+                                                },
+                                                "thumbhash": {
+                                                  "maxLength": 44,
+                                                  "minLength": 1,
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "thumbhash",
+                                                "color"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "variants": {
+                                              "items": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "format": {
+                                                    "enum": [
+                                                      "avif",
+                                                      "webp"
+                                                    ],
+                                                    "type": "string"
+                                                  },
+                                                  "height": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
+                                                  "width": {
+                                                    "maximum": 2560,
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "format",
+                                                  "width",
+                                                  "height"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              "maxItems": 12,
+                                              "minItems": 1,
+                                              "type": "array"
+                                            },
+                                            "width": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "containerId",
+                                            "digest",
+                                            "width",
+                                            "height",
+                                            "variants",
+                                            "placeholder",
+                                            "focalPoint",
+                                            "credit"
+                                          ],
+                                          "type": "object"
+                                        }
+                                      },
+                                      "required": [
+                                        "image",
+                                        "alt"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 32,
+                                    "minItems": 1,
+                                    "type": "array"
+                                  },
                                   "reactionAdvice": {
                                     "anyOf": [
                                       {
@@ -159590,6 +160381,10 @@
                                               "values": {
                                                 "additionalProperties": false,
                                                 "properties": {
+                                                  "downvote": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
                                                   "insightful": {
                                                     "minimum": 1,
                                                     "type": "integer"
@@ -159607,6 +160402,10 @@
                                                     "type": "integer"
                                                   },
                                                   "sad": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
+                                                  "upvote": {
                                                     "minimum": 1,
                                                     "type": "integer"
                                                   }
@@ -159662,6 +160461,8 @@
                                             "properties": {
                                               "kind": {
                                                 "enum": [
+                                                  "upvote",
+                                                  "downvote",
                                                   "like",
                                                   "love",
                                                   "laugh",
@@ -160014,6 +160815,10 @@
                                               "values": {
                                                 "additionalProperties": false,
                                                 "properties": {
+                                                  "downvote": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
                                                   "insightful": {
                                                     "minimum": 1,
                                                     "type": "integer"
@@ -160031,6 +160836,10 @@
                                                     "type": "integer"
                                                   },
                                                   "sad": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
+                                                  "upvote": {
                                                     "minimum": 1,
                                                     "type": "integer"
                                                   }
@@ -160086,6 +160895,8 @@
                                             "properties": {
                                               "kind": {
                                                 "enum": [
+                                                  "upvote",
+                                                  "downvote",
                                                   "like",
                                                   "love",
                                                   "laugh",
@@ -160433,6 +161244,198 @@
                                       "review"
                                     ],
                                     "type": "string"
+                                  },
+                                  "photos": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "alt": {
+                                          "maxLength": 4096,
+                                          "type": "string"
+                                        },
+                                        "image": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "containerId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "credit": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "license": {
+                                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,79}$",
+                                                  "type": "string"
+                                                },
+                                                "obligations": {
+                                                  "items": {
+                                                    "enum": [
+                                                      "cc:Attribution",
+                                                      "cc:ShareAlike",
+                                                      "cc:Notice",
+                                                      "cc:SourceCode"
+                                                    ],
+                                                    "type": "string"
+                                                  },
+                                                  "maxItems": 4,
+                                                  "type": "array",
+                                                  "uniqueItems": true
+                                                },
+                                                "rightsHolder": {
+                                                  "maxLength": 1024,
+                                                  "minLength": 1,
+                                                  "type": "string"
+                                                },
+                                                "via": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "name": {
+                                                      "maxLength": 1024,
+                                                      "minLength": 1,
+                                                      "type": "string"
+                                                    },
+                                                    "url": {
+                                                      "maxLength": 1024,
+                                                      "minLength": 1,
+                                                      "pattern": "^https://[^\\s]+(?![\\s\\S])",
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "name",
+                                                    "url"
+                                                  ],
+                                                  "type": "object"
+                                                }
+                                              },
+                                              "required": [
+                                                "rightsHolder",
+                                                "via",
+                                                "license",
+                                                "obligations"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "digest": {
+                                              "pattern": "^[0-9a-f]{64}$",
+                                              "type": "string"
+                                            },
+                                            "focalPoint": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "x": {
+                                                  "maximum": 1,
+                                                  "minimum": 0,
+                                                  "type": "number"
+                                                },
+                                                "y": {
+                                                  "maximum": 1,
+                                                  "minimum": 0,
+                                                  "type": "number"
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "height": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "id": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "placeholder": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "color": {
+                                                  "pattern": "^#[0-9a-f]{6}$",
+                                                  "type": "string"
+                                                },
+                                                "thumbhash": {
+                                                  "maxLength": 44,
+                                                  "minLength": 1,
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "thumbhash",
+                                                "color"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "variants": {
+                                              "items": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "format": {
+                                                    "enum": [
+                                                      "avif",
+                                                      "webp"
+                                                    ],
+                                                    "type": "string"
+                                                  },
+                                                  "height": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
+                                                  "width": {
+                                                    "maximum": 2560,
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "format",
+                                                  "width",
+                                                  "height"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              "maxItems": 12,
+                                              "minItems": 1,
+                                              "type": "array"
+                                            },
+                                            "width": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "containerId",
+                                            "digest",
+                                            "width",
+                                            "height",
+                                            "variants",
+                                            "placeholder",
+                                            "focalPoint",
+                                            "credit"
+                                          ],
+                                          "type": "object"
+                                        }
+                                      },
+                                      "required": [
+                                        "image",
+                                        "alt"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 32,
+                                    "minItems": 1,
+                                    "type": "array"
                                   },
                                   "reactionAdvice": {
                                     "anyOf": [
@@ -161229,6 +162232,198 @@
                                         "type": "object"
                                       }
                                     ]
+                                  },
+                                  "photos": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "alt": {
+                                          "maxLength": 4096,
+                                          "type": "string"
+                                        },
+                                        "image": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "containerId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "credit": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "license": {
+                                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,79}$",
+                                                  "type": "string"
+                                                },
+                                                "obligations": {
+                                                  "items": {
+                                                    "enum": [
+                                                      "cc:Attribution",
+                                                      "cc:ShareAlike",
+                                                      "cc:Notice",
+                                                      "cc:SourceCode"
+                                                    ],
+                                                    "type": "string"
+                                                  },
+                                                  "maxItems": 4,
+                                                  "type": "array",
+                                                  "uniqueItems": true
+                                                },
+                                                "rightsHolder": {
+                                                  "maxLength": 1024,
+                                                  "minLength": 1,
+                                                  "type": "string"
+                                                },
+                                                "via": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "name": {
+                                                      "maxLength": 1024,
+                                                      "minLength": 1,
+                                                      "type": "string"
+                                                    },
+                                                    "url": {
+                                                      "maxLength": 1024,
+                                                      "minLength": 1,
+                                                      "pattern": "^https://[^\\s]+(?![\\s\\S])",
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "name",
+                                                    "url"
+                                                  ],
+                                                  "type": "object"
+                                                }
+                                              },
+                                              "required": [
+                                                "rightsHolder",
+                                                "via",
+                                                "license",
+                                                "obligations"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "digest": {
+                                              "pattern": "^[0-9a-f]{64}$",
+                                              "type": "string"
+                                            },
+                                            "focalPoint": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "x": {
+                                                  "maximum": 1,
+                                                  "minimum": 0,
+                                                  "type": "number"
+                                                },
+                                                "y": {
+                                                  "maximum": 1,
+                                                  "minimum": 0,
+                                                  "type": "number"
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "height": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "id": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "placeholder": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "color": {
+                                                  "pattern": "^#[0-9a-f]{6}$",
+                                                  "type": "string"
+                                                },
+                                                "thumbhash": {
+                                                  "maxLength": 44,
+                                                  "minLength": 1,
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "thumbhash",
+                                                "color"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "variants": {
+                                              "items": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "format": {
+                                                    "enum": [
+                                                      "avif",
+                                                      "webp"
+                                                    ],
+                                                    "type": "string"
+                                                  },
+                                                  "height": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
+                                                  "width": {
+                                                    "maximum": 2560,
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "format",
+                                                  "width",
+                                                  "height"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              "maxItems": 12,
+                                              "minItems": 1,
+                                              "type": "array"
+                                            },
+                                            "width": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "containerId",
+                                            "digest",
+                                            "width",
+                                            "height",
+                                            "variants",
+                                            "placeholder",
+                                            "focalPoint",
+                                            "credit"
+                                          ],
+                                          "type": "object"
+                                        }
+                                      },
+                                      "required": [
+                                        "image",
+                                        "alt"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 32,
+                                    "minItems": 1,
+                                    "type": "array"
                                   },
                                   "reactionAdvice": {
                                     "anyOf": [
@@ -403968,6 +405163,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -404285,6 +405509,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -404659,6 +405912,35 @@
                                 "object",
                                 "null"
                               ]
+                            },
+                            "voteCitations": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "questionId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 2147483647,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "units": {
+                                    "maximum": 4096,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "questionId",
+                                  "units",
+                                  "revision"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 5,
+                              "type": "array"
                             }
                           },
                           "required": [
@@ -410229,6 +411511,137 @@
                                         ],
                                         "type": "object"
                                       },
+                                      "citations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "citation": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "questionId": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "revision": {
+                                                  "maximum": 2147483647,
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "units": {
+                                                  "maximum": 4096,
+                                                  "minimum": 0,
+                                                  "type": "integer"
+                                                }
+                                              },
+                                              "required": [
+                                                "questionId",
+                                                "units",
+                                                "revision"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "question": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "canonicalLabel": {
+                                                  "maxLength": 4096,
+                                                  "type": "string"
+                                                },
+                                                "grain": {
+                                                  "enum": [
+                                                    "work",
+                                                    "release",
+                                                    "episode",
+                                                    "character"
+                                                  ],
+                                                  "type": "string"
+                                                },
+                                                "id": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "label": {
+                                                  "maxLength": 4096,
+                                                  "type": "string"
+                                                },
+                                                "labelRevision": {
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "lifecycle": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "revision": {
+                                                      "minimum": 1,
+                                                      "type": "integer"
+                                                    },
+                                                    "state": {
+                                                      "enum": [
+                                                        "active",
+                                                        "retired"
+                                                      ],
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "state",
+                                                    "revision"
+                                                  ],
+                                                  "type": "object"
+                                                },
+                                                "meaning": {
+                                                  "maxLength": 4096,
+                                                  "type": "string"
+                                                },
+                                                "realmId": {
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                  "type": "string"
+                                                },
+                                                "revision": {
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "scale": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "displayStep": {
+                                                      "minimum": 1,
+                                                      "type": "integer"
+                                                    },
+                                                    "max": {
+                                                      "type": "integer"
+                                                    },
+                                                    "min": {
+                                                      "type": "integer"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "min",
+                                                    "max",
+                                                    "displayStep"
+                                                  ],
+                                                  "type": "object"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "revision",
+                                                "label",
+                                                "grain",
+                                                "scale"
+                                              ],
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [
+                                            "citation",
+                                            "question"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
+                                      },
                                       "question": {
                                         "additionalProperties": false,
                                         "properties": {
@@ -411023,6 +412436,35 @@
                                   "object",
                                   "null"
                                 ]
+                              },
+                              "voteCitations": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "questionId": {
+                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    },
+                                    "revision": {
+                                      "maximum": 2147483647,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "units": {
+                                      "maximum": 4096,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "questionId",
+                                    "units",
+                                    "revision"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 5,
+                                "type": "array"
                               }
                             },
                             "required": [
@@ -411339,6 +412781,35 @@
                                   "object",
                                   "null"
                                 ]
+                              },
+                              "voteCitations": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "questionId": {
+                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    },
+                                    "revision": {
+                                      "maximum": 2147483647,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "units": {
+                                      "maximum": 4096,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "questionId",
+                                    "units",
+                                    "revision"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 5,
+                                "type": "array"
                               }
                             },
                             "required": [
@@ -411980,6 +413451,35 @@
                       "revision"
                     ],
                     "type": "object"
+                  },
+                  "voteCitations": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "questionId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "revision": {
+                          "maximum": 2147483647,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "units": {
+                          "maximum": 4096,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "questionId",
+                        "units",
+                        "revision"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 5,
+                    "type": "array"
                   }
                 },
                 "required": [
@@ -412295,6 +413795,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -412611,6 +414140,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -412984,6 +414542,35 @@
                                 "object",
                                 "null"
                               ]
+                            },
+                            "voteCitations": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "questionId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 2147483647,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "units": {
+                                    "maximum": 4096,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "questionId",
+                                  "units",
+                                  "revision"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 5,
+                              "type": "array"
                             }
                           },
                           "required": [
@@ -414477,6 +416064,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -414793,6 +416409,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -415166,6 +416811,35 @@
                                 "object",
                                 "null"
                               ]
+                            },
+                            "voteCitations": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "questionId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 2147483647,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "units": {
+                                    "maximum": 4096,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "questionId",
+                                  "units",
+                                  "revision"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 5,
+                              "type": "array"
                             }
                           },
                           "required": [
@@ -456764,6 +458438,35 @@
                                                             "object",
                                                             "null"
                                                           ]
+                                                        },
+                                                        "voteCitations": {
+                                                          "items": {
+                                                            "additionalProperties": false,
+                                                            "properties": {
+                                                              "questionId": {
+                                                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                                "type": "string"
+                                                              },
+                                                              "revision": {
+                                                                "maximum": 2147483647,
+                                                                "minimum": 1,
+                                                                "type": "integer"
+                                                              },
+                                                              "units": {
+                                                                "maximum": 4096,
+                                                                "minimum": 0,
+                                                                "type": "integer"
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "questionId",
+                                                              "units",
+                                                              "revision"
+                                                            ],
+                                                            "type": "object"
+                                                          },
+                                                          "maxItems": 5,
+                                                          "type": "array"
                                                         }
                                                       },
                                                       "required": [
@@ -457080,6 +458783,35 @@
                                                             "object",
                                                             "null"
                                                           ]
+                                                        },
+                                                        "voteCitations": {
+                                                          "items": {
+                                                            "additionalProperties": false,
+                                                            "properties": {
+                                                              "questionId": {
+                                                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                                "type": "string"
+                                                              },
+                                                              "revision": {
+                                                                "maximum": 2147483647,
+                                                                "minimum": 1,
+                                                                "type": "integer"
+                                                              },
+                                                              "units": {
+                                                                "maximum": 4096,
+                                                                "minimum": 0,
+                                                                "type": "integer"
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "questionId",
+                                                              "units",
+                                                              "revision"
+                                                            ],
+                                                            "type": "object"
+                                                          },
+                                                          "maxItems": 5,
+                                                          "type": "array"
                                                         }
                                                       },
                                                       "required": [
@@ -457453,6 +459185,35 @@
                                                         "object",
                                                         "null"
                                                       ]
+                                                    },
+                                                    "voteCitations": {
+                                                      "items": {
+                                                        "additionalProperties": false,
+                                                        "properties": {
+                                                          "questionId": {
+                                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                            "type": "string"
+                                                          },
+                                                          "revision": {
+                                                            "maximum": 2147483647,
+                                                            "minimum": 1,
+                                                            "type": "integer"
+                                                          },
+                                                          "units": {
+                                                            "maximum": 4096,
+                                                            "minimum": 0,
+                                                            "type": "integer"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "questionId",
+                                                          "units",
+                                                          "revision"
+                                                        ],
+                                                        "type": "object"
+                                                      },
+                                                      "maxItems": 5,
+                                                      "type": "array"
                                                     }
                                                   },
                                                   "required": [
@@ -466200,6 +467961,35 @@
                                                                 "object",
                                                                 "null"
                                                               ]
+                                                            },
+                                                            "voteCitations": {
+                                                              "items": {
+                                                                "additionalProperties": false,
+                                                                "properties": {
+                                                                  "questionId": {
+                                                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                                    "type": "string"
+                                                                  },
+                                                                  "revision": {
+                                                                    "maximum": 2147483647,
+                                                                    "minimum": 1,
+                                                                    "type": "integer"
+                                                                  },
+                                                                  "units": {
+                                                                    "maximum": 4096,
+                                                                    "minimum": 0,
+                                                                    "type": "integer"
+                                                                  }
+                                                                },
+                                                                "required": [
+                                                                  "questionId",
+                                                                  "units",
+                                                                  "revision"
+                                                                ],
+                                                                "type": "object"
+                                                              },
+                                                              "maxItems": 5,
+                                                              "type": "array"
                                                             }
                                                           },
                                                           "required": [
@@ -466516,6 +468306,35 @@
                                                                 "object",
                                                                 "null"
                                                               ]
+                                                            },
+                                                            "voteCitations": {
+                                                              "items": {
+                                                                "additionalProperties": false,
+                                                                "properties": {
+                                                                  "questionId": {
+                                                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                                    "type": "string"
+                                                                  },
+                                                                  "revision": {
+                                                                    "maximum": 2147483647,
+                                                                    "minimum": 1,
+                                                                    "type": "integer"
+                                                                  },
+                                                                  "units": {
+                                                                    "maximum": 4096,
+                                                                    "minimum": 0,
+                                                                    "type": "integer"
+                                                                  }
+                                                                },
+                                                                "required": [
+                                                                  "questionId",
+                                                                  "units",
+                                                                  "revision"
+                                                                ],
+                                                                "type": "object"
+                                                              },
+                                                              "maxItems": 5,
+                                                              "type": "array"
                                                             }
                                                           },
                                                           "required": [
@@ -466889,6 +468708,35 @@
                                                             "object",
                                                             "null"
                                                           ]
+                                                        },
+                                                        "voteCitations": {
+                                                          "items": {
+                                                            "additionalProperties": false,
+                                                            "properties": {
+                                                              "questionId": {
+                                                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                                                "type": "string"
+                                                              },
+                                                              "revision": {
+                                                                "maximum": 2147483647,
+                                                                "minimum": 1,
+                                                                "type": "integer"
+                                                              },
+                                                              "units": {
+                                                                "maximum": 4096,
+                                                                "minimum": 0,
+                                                                "type": "integer"
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "questionId",
+                                                              "units",
+                                                              "revision"
+                                                            ],
+                                                            "type": "object"
+                                                          },
+                                                          "maxItems": 5,
+                                                          "type": "array"
                                                         }
                                                       },
                                                       "required": [
@@ -555078,6 +556926,8 @@
                   "properties": {
                     "kind": {
                       "enum": [
+                        "upvote",
+                        "downvote",
                         "like",
                         "love",
                         "laugh",
@@ -555653,6 +557503,8 @@
                 "properties": {
                   "kind": {
                     "enum": [
+                      "upvote",
+                      "downvote",
                       "like",
                       "love",
                       "laugh",
@@ -555680,6 +557532,8 @@
                   "properties": {
                     "kind": {
                       "enum": [
+                        "upvote",
+                        "downvote",
                         "like",
                         "love",
                         "laugh",
@@ -571280,6 +573134,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -571596,6 +573479,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -571969,6 +573881,35 @@
                                       "object",
                                       "null"
                                     ]
+                                  },
+                                  "voteCitations": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "questionId": {
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                          "type": "string"
+                                        },
+                                        "revision": {
+                                          "maximum": 2147483647,
+                                          "minimum": 1,
+                                          "type": "integer"
+                                        },
+                                        "units": {
+                                          "maximum": 4096,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        }
+                                      },
+                                      "required": [
+                                        "questionId",
+                                        "units",
+                                        "revision"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 5,
+                                    "type": "array"
                                   }
                                 },
                                 "required": [
@@ -579036,6 +580977,10 @@
                         "maximum": 8,
                         "minimum": 1,
                         "type": "integer"
+                      },
+                      "metadataOnly": {
+                        "const": true,
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -586537,6 +588482,100 @@
                           "format": "date-time",
                           "type": "string"
                         },
+                        "kinds": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "next": {
+                              "maxLength": 4864,
+                              "minLength": 1,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "omitted": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "labels": {
+                                    "patternProperties": {
+                                      "^.*$": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "enum": [
+                                      "preparing",
+                                      "unavailable"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "labels",
+                                  "state"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 3,
+                              "type": "array"
+                            },
+                            "values": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "icon": {
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "labels": {
+                                    "patternProperties": {
+                                      "^.*$": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "labels",
+                                  "icon"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 8,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "values",
+                            "next"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kinds",
+                        "as_of"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "as_of": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
                         "groups": {
                           "items": {
                             "anyOf": [
@@ -591542,6 +593581,35 @@
                       "revision"
                     ],
                     "type": "object"
+                  },
+                  "voteCitations": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "questionId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "revision": {
+                          "maximum": 2147483647,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "units": {
+                          "maximum": 4096,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "questionId",
+                        "units",
+                        "revision"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 5,
+                    "type": "array"
                   }
                 },
                 "required": [
@@ -591922,6 +593990,35 @@
                                         "object",
                                         "null"
                                       ]
+                                    },
+                                    "voteCitations": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "questionId": {
+                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                            "type": "string"
+                                          },
+                                          "revision": {
+                                            "maximum": 2147483647,
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "units": {
+                                            "maximum": 4096,
+                                            "minimum": 0,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "questionId",
+                                          "units",
+                                          "revision"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 5,
+                                      "type": "array"
                                     }
                                   },
                                   "required": [
@@ -592238,6 +594335,35 @@
                                         "object",
                                         "null"
                                       ]
+                                    },
+                                    "voteCitations": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "questionId": {
+                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                            "type": "string"
+                                          },
+                                          "revision": {
+                                            "maximum": 2147483647,
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "units": {
+                                            "maximum": 4096,
+                                            "minimum": 0,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "questionId",
+                                          "units",
+                                          "revision"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 5,
+                                      "type": "array"
                                     }
                                   },
                                   "required": [
@@ -592611,6 +594737,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -594309,6 +596464,35 @@
                                         "object",
                                         "null"
                                       ]
+                                    },
+                                    "voteCitations": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "questionId": {
+                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                            "type": "string"
+                                          },
+                                          "revision": {
+                                            "maximum": 2147483647,
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "units": {
+                                            "maximum": 4096,
+                                            "minimum": 0,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "questionId",
+                                          "units",
+                                          "revision"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 5,
+                                      "type": "array"
                                     }
                                   },
                                   "required": [
@@ -594625,6 +596809,35 @@
                                         "object",
                                         "null"
                                       ]
+                                    },
+                                    "voteCitations": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "questionId": {
+                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                            "type": "string"
+                                          },
+                                          "revision": {
+                                            "maximum": 2147483647,
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "units": {
+                                            "maximum": 4096,
+                                            "minimum": 0,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "questionId",
+                                          "units",
+                                          "revision"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 5,
+                                      "type": "array"
                                     }
                                   },
                                   "required": [
@@ -594998,6 +597211,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -597879,6 +600121,35 @@
                                       "object",
                                       "null"
                                     ]
+                                  },
+                                  "voteCitations": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "questionId": {
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                          "type": "string"
+                                        },
+                                        "revision": {
+                                          "maximum": 2147483647,
+                                          "minimum": 1,
+                                          "type": "integer"
+                                        },
+                                        "units": {
+                                          "maximum": 4096,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        }
+                                      },
+                                      "required": [
+                                        "questionId",
+                                        "units",
+                                        "revision"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 5,
+                                    "type": "array"
                                   }
                                 },
                                 "required": [
@@ -598195,6 +600466,35 @@
                                       "object",
                                       "null"
                                     ]
+                                  },
+                                  "voteCitations": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "questionId": {
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                          "type": "string"
+                                        },
+                                        "revision": {
+                                          "maximum": 2147483647,
+                                          "minimum": 1,
+                                          "type": "integer"
+                                        },
+                                        "units": {
+                                          "maximum": 4096,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        }
+                                      },
+                                      "required": [
+                                        "questionId",
+                                        "units",
+                                        "revision"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 5,
+                                    "type": "array"
                                   }
                                 },
                                 "required": [
@@ -598568,6 +600868,35 @@
                                   "object",
                                   "null"
                                 ]
+                              },
+                              "voteCitations": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "questionId": {
+                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    },
+                                    "revision": {
+                                      "maximum": 2147483647,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "units": {
+                                      "maximum": 4096,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "questionId",
+                                    "units",
+                                    "revision"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 5,
+                                "type": "array"
                               }
                             },
                             "required": [
@@ -599511,6 +601840,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -599827,6 +602185,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [
@@ -600200,6 +602587,35 @@
                                 "object",
                                 "null"
                               ]
+                            },
+                            "voteCitations": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "questionId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 2147483647,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "units": {
+                                    "maximum": 4096,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "questionId",
+                                  "units",
+                                  "revision"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 5,
+                              "type": "array"
                             }
                           },
                           "required": [
@@ -604784,6 +607200,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -605100,6 +607545,35 @@
                                           "object",
                                           "null"
                                         ]
+                                      },
+                                      "voteCitations": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "questionId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "units": {
+                                              "maximum": 4096,
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "questionId",
+                                            "units",
+                                            "revision"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 5,
+                                        "type": "array"
                                       }
                                     },
                                     "required": [
@@ -605263,6 +607737,53 @@
                                       {
                                         "additionalProperties": false,
                                         "properties": {
+                                          "currentQuestion": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "label": {
+                                                "type": "string"
+                                              },
+                                              "realmId": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "revision": {
+                                                "minimum": 1,
+                                                "type": "integer"
+                                              },
+                                              "scale": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "displayStep": {
+                                                    "type": "integer"
+                                                  },
+                                                  "max": {
+                                                    "type": "integer"
+                                                  },
+                                                  "min": {
+                                                    "type": "integer"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "min",
+                                                  "max",
+                                                  "displayStep"
+                                                ],
+                                                "type": "object"
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "label",
+                                              "revision",
+                                              "scale"
+                                            ],
+                                            "type": "object"
+                                          },
                                           "metadata": {
                                             "additionalProperties": false,
                                             "properties": {
@@ -605318,6 +607839,118 @@
                                         "type": "object"
                                       }
                                     ]
+                                  },
+                                  "citations": {
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "currentQuestion": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "id": {
+                                                  "format": "uuid",
+                                                  "type": "string"
+                                                },
+                                                "label": {
+                                                  "type": "string"
+                                                },
+                                                "realmId": {
+                                                  "format": "uuid",
+                                                  "type": "string"
+                                                },
+                                                "revision": {
+                                                  "minimum": 1,
+                                                  "type": "integer"
+                                                },
+                                                "scale": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "displayStep": {
+                                                      "type": "integer"
+                                                    },
+                                                    "max": {
+                                                      "type": "integer"
+                                                    },
+                                                    "min": {
+                                                      "type": "integer"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "min",
+                                                    "max",
+                                                    "displayStep"
+                                                  ],
+                                                  "type": "object"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "label",
+                                                "revision",
+                                                "scale"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "metadata": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "state": {
+                                                  "const": "unavailable",
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "state"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "questionId": {
+                                              "format": "uuid",
+                                              "type": "string"
+                                            },
+                                            "state": {
+                                              "const": "available",
+                                              "type": "string"
+                                            },
+                                            "units": {
+                                              "type": "integer"
+                                            },
+                                            "voteRevision": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "state",
+                                            "questionId",
+                                            "units",
+                                            "voteRevision",
+                                            "metadata"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "state": {
+                                              "enum": [
+                                                "absent",
+                                                "withheld"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "state"
+                                          ],
+                                          "type": "object"
+                                        }
+                                      ]
+                                    },
+                                    "maxItems": 5,
+                                    "type": "array"
                                   },
                                   "postId": {
                                     "format": "uuid",
@@ -605901,6 +608534,35 @@
                                         "object",
                                         "null"
                                       ]
+                                    },
+                                    "voteCitations": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "questionId": {
+                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                            "type": "string"
+                                          },
+                                          "revision": {
+                                            "maximum": 2147483647,
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "units": {
+                                            "maximum": 4096,
+                                            "minimum": 0,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "questionId",
+                                          "units",
+                                          "revision"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 5,
+                                      "type": "array"
                                     }
                                   },
                                   "required": [
@@ -606217,6 +608879,35 @@
                                         "object",
                                         "null"
                                       ]
+                                    },
+                                    "voteCitations": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "questionId": {
+                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                            "type": "string"
+                                          },
+                                          "revision": {
+                                            "maximum": 2147483647,
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "units": {
+                                            "maximum": 4096,
+                                            "minimum": 0,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "questionId",
+                                          "units",
+                                          "revision"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 5,
+                                      "type": "array"
                                     }
                                   },
                                   "required": [
@@ -606590,6 +609281,35 @@
                                     "object",
                                     "null"
                                   ]
+                                },
+                                "voteCitations": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "questionId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "units": {
+                                        "maximum": 4096,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "questionId",
+                                      "units",
+                                      "revision"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "maxItems": 5,
+                                  "type": "array"
                                 }
                               },
                               "required": [

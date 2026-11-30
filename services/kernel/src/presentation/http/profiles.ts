@@ -1,4 +1,5 @@
 import { memoizedValue } from '../../memoized.ts';
+import { bindKernelDispatch } from '../../telemetry.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import type { PresentationProfile } from '@rezics/composition';
@@ -22,6 +23,7 @@ import {
 import { presentationApplication } from '../page-application.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { readCurationOpening } from '../curation-advice.ts';
+import { bindDispatchDeadline } from '../../request/deadline.ts';
 
 function resource() {
   return memoizedValue(resource, () => ({ route: 0, id: GLOBAL_CONTEXT }));
@@ -97,6 +99,7 @@ export function profileRoutes(
 ) {
   // A direct Access override without prepare owns its full decision and cannot evaluate domain floors.
   const includeEligibility = !access || typeof access === 'function' || typeof access.prepare === 'function';
+  const dispatch = (request: Request) => app.handle(bindKernelDispatch(request));
   const profiles = app
     .post(
       '/v1/presentation/profiles',
@@ -249,13 +252,12 @@ export function profileRoutes(
             readViewerActions: async () => {
               const actionHeaders = new Headers({ 'content-type': 'application/json' });
               if (headers.authorization) actionHeaders.set('authorization', headers.authorization);
-              const response = await app.handle(
-                new Request('http://kernel.local/v1/viewerActions', {
-                  method: 'POST',
-                  headers: actionHeaders,
-                  body: JSON.stringify({ resources: [{ type: 'semantic.context', id: GLOBAL_CONTEXT }] }),
-                }),
-              );
+              const request = new Request('http://kernel.local/v1/viewerActions', {
+                method: 'POST',
+                headers: actionHeaders,
+                body: JSON.stringify({ resources: [{ type: 'semantic.context', id: GLOBAL_CONTEXT }] }),
+              });
+              const response = await dispatch(bindDispatchDeadline(request, job.deadline));
               if (!response.ok) throw new Error(`Viewer action read returned ${response.status}`);
               return response.json();
             },
@@ -327,7 +329,7 @@ export function profileRoutes(
     tokens,
     clock,
     deadlineNow,
-    dispatch: (request) => app.handle(request),
+    dispatch,
     ...(bookSearch ? { bookSearch } : {}),
     ...(access === undefined ? {} : { access }),
   });

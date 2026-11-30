@@ -55,6 +55,7 @@ function postWitness(value: PostEntry | null): string {
     sha256: 'sha256' in value ? value.sha256 : null,
     mediaIds: 'mediaIds' in value ? value.mediaIds : [],
     voteCitation: 'voteCitation' in value ? value.voteCitation : null,
+    ...('voteCitations' in value ? { voteCitations: value.voteCitations } : {}),
   });
 }
 

@@ -1,7 +1,7 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
-import { miraSmPointerTarget } from './catalogue-control-target';
+import { catalogueToolbarPointerTarget } from './catalogue-control-target';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
 import { identifierVisitHref } from './identifier-current-visit';
@@ -152,7 +152,7 @@ export function EditorialEntry({
           title={m.contribute_title({}, o)}
           backLabel={m.contribute_back({}, o)}
           trigger={
-            <Button variant="outline" size="sm" className={miraSmPointerTarget}>
+            <Button variant="outline" size="sm" className={catalogueToolbarPointerTarget}>
               {m.contribute_title({}, o)}
             </Button>
           }

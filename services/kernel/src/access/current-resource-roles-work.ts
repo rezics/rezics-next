@@ -3,7 +3,11 @@ import type { WorkContext } from '../work/registry.ts';
 
 /** One atomic bounded installation/catch-up step. Never called by a permission/roster request. */
 export async function advanceCurrentResourceRoles(client: AccessClient): Promise<number> {
-  const result = await client.query<{ touched: number }>('SELECT access.advance_current_resource_roles() AS touched');
+  const result = await client.query<{ touched: number }>(
+    `SELECT CASE WHEN (SELECT complete FROM access.current_resource_role_install WHERE singleton)
+                      AND NOT EXISTS (SELECT FROM access.current_resource_role_due WHERE due_at <= statement_timestamp())
+                 THEN 0 ELSE access.advance_current_resource_roles() END AS touched`,
+  );
   return result.rows[0]!.touched;
 }
 

@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { ScreenProfileSession } from '../../features/catalogue/screen-profile-session';
 import { ScreenReadingBoundary } from '../../features/pages/data';
-import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
+import { classificationHandoffSearch } from '../../features/catalogue/contract/address';
 import { screenSeriesId } from '../../features/catalogue/screen-episode-membership';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';

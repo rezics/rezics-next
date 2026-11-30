@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { runCommand, noEffect as commandNoEffect, authoritativeTimeValue } from '../../src/command/command.ts';
+import { activeCollectionOwnerCommand } from './support/collection-owner-command.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { addCollectionMemberIfAbsentNative, createCollectionCommands } from '../../src/library/collections.ts';
 import * as store from '../../src/library/collection-store.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 
 let f: NativeProfileFixture;
@@ -83,7 +84,7 @@ test('private history journals actual occurrence edits once and preserves truthf
 
   const skipped = await runCommand(
     f.pool,
-    { partition: partitionOf(routeOf(collection.id)!), deadline: Date.now() + 30000 },
+    activeCollectionOwnerCommand(f, owner.actor, collection.id),
     async (tx, context) => {
       const effect = await addCollectionMemberIfAbsentNative(tx, owner.actor, collection.id, subjectId, {
         transactionId: context.transactionId,
@@ -248,17 +249,38 @@ test('same-home transfer and bounded batch removal journal both Collection sides
   expect(removed.status, await removed.clone().text()).toBe(200);
   const changes = await history(destination.id);
   expect(changes.changes.map((change) => change.operation)).toEqual(['deleted', 'transferred_in']);
+
+  // Physical retention must erase a transferred occurrence in both Collections.
+  const survivor = await add(source.id, await f.createSubject('game'), 'still retained');
+  const untouched = await make();
+  await add(untouched.id, await f.createSubject('game'), 'unrelated history');
+  const homes = [source.id, destination.id, untouched.id];
+  const gaps = async () => (await f.pool.query<{ collection_id: string }>(
+    `SELECT collection_id FROM library.collection_structure_history_head
+     WHERE route=$1 AND collection_id=ANY($2::uuid[]) AND has_pruned_gaps ORDER BY collection_id`,
+    [routeOf(source.id), homes],
+  )).rows.map((row) => row.collection_id);
+  expect(await gaps()).toEqual([]);
+  expect((await f.pool.query(
+    'DELETE FROM library.collection_member WHERE route=$1 AND collection_id=$2 AND member_id=$3',
+    [routeOf(source.id), destination.id, member.id],
+  )).rowCount).toBe(1);
+  expect(await gaps()).toEqual([source.id, destination.id].sort());
+  expect((await f.pool.query(
+    'SELECT member_id FROM library.collection_structure_history WHERE route=$1 AND member_id=ANY($2::uuid[])',
+    [routeOf(source.id), [member.id, survivor.id]],
+  )).rows).toEqual([{ member_id: survivor.id }]);
 });
 
 test('pre-installation coverage is unknown, pruning retires addresses, and public readers get no private history', async () => {
   const collection = await make();
   const subjectId = await f.createSubject('game');
-  const member = await add(collection.id, subjectId, 'private note');
+  await add(collection.id, subjectId, 'private note');
   await f.pool.query('DELETE FROM library.collection_structure_history_head WHERE route=$1 AND collection_id=$2', [
     routeOf(collection.id),
     collection.id,
   ]);
-  await add(collection.id, await f.createSubject('game'), 'after tracking gap');
+  const member = await add(collection.id, await f.createSubject('game'), 'after tracking gap');
   const page = await history(collection.id);
   expect(page.coverage.historyBeforeTracking).toBe('unknown_before_installation');
   const selected = page.changes.find((change) => change.occurrenceId === member.id)!;

@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CandidateReaderBoundary, useCatalogueLifetime } from '../../../subject/candidate-lifetime';
 import { browserObservation, cachedBrowserSession, type BrowserSession } from '../../../session';
-import { csrfHeaders } from '../../../threads/composer';
+import { csrfHeaders } from '../../../reader/lifetime/session-cache';
 import { editorRequest } from '../editor-request';
 import { relationTargetSearch } from '../relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from '../relation-editor-actions';

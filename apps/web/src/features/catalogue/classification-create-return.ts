@@ -1,3 +1,4 @@
+import { catalogueUuid as uuid } from './contract/address';
 import type { Release } from '@rezics/definitions';
 import { candidateContext } from '../../subject/candidates';
 import { typeExtends } from '../pages/graph-browser';
@@ -38,16 +39,11 @@ export type ClassificationCreateHandoff = {
 
 const prefix = 'rezics:classification-create-handoff:';
 const acknowledgementPrefix = 'rezics:concept-create-ack:';
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const typeId = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]{1,256}$/;
 const handoffLifetime = 30 * 60 * 1000;
 const acknowledgementLifetime = 24 * 60 * 60 * 1000;
 
-export function classificationHandoffSearch(input: Record<string, unknown>): string | undefined {
-  return typeof input.classificationHandoff === 'string' && uuid.test(input.classificationHandoff)
-    ? input.classificationHandoff
-    : undefined;
-}
+export { classificationHandoffSearch } from './contract/address';
 
 /** Exact Type or a listed structural base from the current creation descriptor. */
 export function classificationTargetAdmitted(

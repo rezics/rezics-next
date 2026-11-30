@@ -11,6 +11,7 @@ import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import {
   readIdentityEpochCutover,
+  identityEpochRepairRelay,
   runIdentityEpochBootstrapBatch,
   stepIdentityEpochBootstrap,
   stepIdentityEpochBootstrapWork,
@@ -344,11 +345,22 @@ test('absence repair visits a new dirty home before wrapping to an unfinished ea
     const lowTarget = (await f.create('Earlier survivor', 0x6ea0)).subject.id;
     const high = (await f.create('Later original', 0x6eb0)).subject.id;
     const highTarget = (await f.create('Later survivor', 0x6eb0)).subject.id;
+    const relay = identityEpochRepairRelay(f.pool);
+    const pending = async () => {
+      const client = await f.pool.connect();
+      try {
+        return await relay.scanInventory!(client);
+      } finally {
+        client.release();
+      }
+    };
+    expect(await pending()).toEqual([]);
     let progress;
     do {
       progress = await stepIdentityEpochBootstrap(f.pool, home(low));
     } while (progress.state !== 'caught-up');
     await f.merge(low, lowTarget);
+    expect(await pending()).toHaveLength(1);
     expect((await stepIdentityEpochBootstrapWork(f.pool, false))?.partition).toBe(home(low));
     await f.merge(high, highTarget);
     // The earlier home still has a real dirty/member-dirty continuation. The new home
@@ -360,7 +372,10 @@ test('absence repair visits a new dirty home before wrapping to an unfinished ea
         ])
       ).rows,
     ).toEqual([{ needs_work: true }]);
-    expect((await stepIdentityEpochBootstrapWork(f.pool, false))?.partition).toBe(home(high));
+    expect(await relay.run(0)).toMatchObject({ status: 'read', envelopes: 1 });
+    expect(
+      (await f.admin.query('SELECT next_partition FROM semantic.identity_epoch_bootstrap_topology WHERE partition_no=0')).rows,
+    ).toEqual([{ next_partition: home(high) + 1 }]);
     for (const original of [low, high]) {
       do {
         progress = await stepIdentityEpochBootstrap(f.pool, home(original));
@@ -371,6 +386,7 @@ test('absence repair visits a new dirty home before wrapping to an unfinished ea
       terminal: highTarget,
     });
     expect(await identityEpochStore().readMapping(f.pool, low)).toMatchObject({ state: 'mapped', terminal: lowTarget });
+    expect(await pending()).toEqual([]);
     expect(
       (await f.admin.query('SELECT count(*)::integer homes FROM semantic.identity_epoch_bootstrap_home')).rows,
     ).toEqual([{ homes: 2 }]);

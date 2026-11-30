@@ -1,6 +1,7 @@
+import { citationFields, revisionCitations, type StoredReviewCitations } from './review-citations.ts';
 import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
+import { ratingQuestionView, readVisibleRatingQuestion } from '../rating/question-directory.ts';
 import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
 import { createHash } from 'node:crypto';
 import {
@@ -98,7 +99,6 @@ import matchThreadTextBatch from './match-thread-text-batch.sql';
 function reactionKinds(): ReadonlySet<string> {
   return memoizedValue(reactionKinds, () => new Set(REACTION_KINDS));
 }
-const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
 /** The receipt revision for the command response currently being disclosed. */
 const replayedRevision = new AsyncLocalStorage<string>();
 export type RealmDisclosureScope = {
@@ -229,7 +229,7 @@ type Row = {
   first_post_id: string | null;
   thread_kind: 'discussion' | 'review' | null;
   board_purpose: 'discussion' | 'reviews' | null;
-  vote_citation: ReviewVoteCitation | null;
+  vote_citation: StoredReviewCitations;
   title: string | null;
   visibility: Visibility;
   security_revision: string;
@@ -512,7 +512,10 @@ async function batchSnapshot<T>(
 export async function prepareBoardPageDecisions(
   dependencies: ContentReadDependencies,
   context: ReadContext,
+  includeReportInspection = false,
 ): Promise<ReadDecisions> {
+  const actions = ['thread:read', 'post:read', 'board:read'];
+  if (includeReportInspection) actions.push('moderation:read_reports');
   const input = {
     actor: context.actor,
     context: { pool: dependencies.pool, deadline: context.deadline },
@@ -522,7 +525,7 @@ export async function prepareBoardPageDecisions(
     // the one superset before it whenever the installed catalogue has realm:read.
     return await prepareReadDecisions(dependencies.access, {
       ...input,
-      actions: new Set(['thread:read', 'post:read', 'board:read', 'realm:read']),
+      actions: new Set([...actions, 'realm:read']),
     });
   } catch (error) {
     // A non-Realm board does not need realm:read. Some direct test/embedded
@@ -531,7 +534,7 @@ export async function prepareBoardPageDecisions(
     if (!(error instanceof RangeError) || error.message !== 'Invalid read decision actions') throw error;
     return prepareReadDecisions(dependencies.access, {
       ...input,
-      actions: new Set(['thread:read', 'post:read', 'board:read']),
+      actions: new Set(actions),
     });
   }
 }
@@ -1503,7 +1506,7 @@ export async function readBoardPageActionEvidence(
 async function disclose(
   dependencies: ContentReadDependencies,
   threadId: string,
-  context: ReadContext,
+  context: ReadContext & { authorRealmId?: string },
   postId?: string,
   revisionId?: string,
   threadDetail = false,
@@ -1589,6 +1592,7 @@ async function disclose(
     checks: readonly AccessCheck[],
   ): Promise<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null> => {
     if (!initial || !board?.value || checks.length !== rows.length) return null;
+    if (context.authorRealmId !== undefined && board.value.realmId !== context.authorRealmId) return null;
     const current = await chain(client, threadId, initial.posts[0]?.id, revisionId);
     if (!current || fingerprint(initial) !== fingerprint(current)) return null;
     // This keyed policy is checked after the fresh exact chain is selected and
@@ -1771,6 +1775,18 @@ async function disclose(
   return disclosed;
 }
 
+export type CurrentCitationQuestion = {
+  id: string;
+  label: string;
+  revision: number;
+  realmId?: string;
+  scale: { min: number; max: number; displayStep: number };
+};
+const currentCitationQuestions = new WeakMap<object, CurrentCitationQuestion[]>();
+export function readCitationQuestions(post: PostEntry): CurrentCitationQuestion[] {
+  return currentCitationQuestions.get(post) ?? [];
+}
+
 const citationDisclosure = new WeakMap<object, 'absent' | 'visible' | 'withheld'>();
 
 /** The public context projector may distinguish a missing citation from one
@@ -1789,27 +1805,38 @@ async function readableCitation<T extends PostEntry | ThreadView>(
   value: T,
 ): Promise<T> {
   const post = 'firstPost' in value ? value.firstPost : value;
-  const citation = 'voteCitation' in post ? post.voteCitation : null;
-  if (!citation) {
+  const citations = 'voteCitation' in post ? revisionCitations(post) : [];
+  if (!citations.length || post.availability !== 'available') {
     citationDisclosure.set(post, 'absent');
     return value;
   }
-  if (citation.questionId === STANDARD_QUESTION_ID) {
+  const visible: ReviewVoteCitation[] = [];
+  const currentQuestions: CurrentCitationQuestion[] = [];
+  for (const citation of citations) {
+    if (citation.questionId === STANDARD_QUESTION_ID) {
+      visible.push(citation);
+      continue;
+    }
+    try {
+      const row = await readVisibleRatingQuestion(dependencies, context.actor, citation.questionId, context.deadline);
+      if (row) {
+        const { id, label, revision, scale, realmId } = ratingQuestionView(row);
+        currentQuestions.push({ id, label, revision, scale, ...(realmId ? { realmId } : {}) });
+        visible.push(citation);
+      }
+    } catch (error) {
+      if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
+    }
+  }
+  if (visible.length === citations.length) {
+    currentCitationQuestions.set(post, currentQuestions);
     citationDisclosure.set(post, 'visible');
     return value;
   }
-  let readable = false;
-  try {
-    readable = !!(await readVisibleRatingQuestion(dependencies, context.actor, citation.questionId, context.deadline));
-  } catch (error) {
-    if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
-  }
-  if (readable) {
-    citationDisclosure.set(post, 'visible');
-    return value;
-  }
-  const filtered = { ...post, voteCitation: null };
-  citationDisclosure.set(filtered, 'withheld');
+  const filtered = { ...post, ...citationFields(visible) };
+  if (visible.length < 2) delete filtered.voteCitations;
+  currentCitationQuestions.set(filtered, currentQuestions);
+  citationDisclosure.set(filtered, visible.length ? 'visible' : 'withheld');
   return ('firstPost' in value ? { ...value, firstPost: filtered } : filtered) as T;
 }
 
@@ -1841,7 +1868,13 @@ function itemView(post: Row, revision: Row, erased: boolean, withheld = false): 
     createdAt: post.created_at.toISOString(),
     revisedAt: post.revised_at === null ? null : post.revised_at.toISOString(),
     mediaIds: revision.media_ids,
-    voteCitation: erased ? null : revision.vote_citation,
+    ...citationFields(
+      erased || withheld || !revision.vote_citation
+        ? []
+        : Array.isArray(revision.vote_citation)
+          ? revision.vote_citation
+          : [revision.vote_citation],
+    ),
     revisionId: revision.id,
   };
   if (erased) return { ...metadata, removed: true, body: null, sha256: null, availability: 'erased' };
@@ -1903,7 +1936,7 @@ export async function withViewerReactions<T extends { readonly id: string }>(
 
 export type ReactionCountFreshness = Readonly<{ epoch: number; position: string }>;
 type ReactionCountMap = Partial<Record<ViewerReactionKind, number>>;
-export type SubjectReactionKind = (typeof subjectReactionKinds)[number];
+export type SubjectReactionKind = ViewerReactionKind;
 export type SubjectReactionCount = Readonly<{ kind: SubjectReactionKind; count: number }>;
 export type SubjectReactionCounts = readonly SubjectReactionCount[];
 type Counted<T> = T extends ErasedPlaceholder & { readonly revisionId?: never }
@@ -2021,7 +2054,7 @@ export function retainCurrentReactions<T extends object, E extends object>(curre
   } as T & E;
 }
 
-/** Read at most five relayed subject totals per id with one statement for the page. */
+/** Read at most seven relayed subject totals per id with one statement for the page. */
 export async function readSubjectReactionCounts(
   dependencies: Pick<ContentReadDependencies, 'pool'>,
   subjectIds: readonly string[],
@@ -2042,7 +2075,7 @@ export async function readSubjectReactionCounts(
       ? await withConnection(dependencies.pool, read)
       : await withReadConnection(dependencies.pool, deadline, ({ client }) => read(client));
   for (const row of result.rows) {
-    if (typeof row.targetId !== 'string' || !subjectReactionKinds.includes(row.kind as SubjectReactionKind))
+    if (typeof row.targetId !== 'string' || typeof row.kind !== 'string' || !reactionKinds().has(row.kind))
       throw new TypeError('Invalid subject reaction count');
     if (!Number.isSafeInteger(row.count) || row.count < 0) throw new TypeError('Invalid subject reaction count');
     const counted = counts.get(row.targetId);
@@ -2055,7 +2088,7 @@ export async function readSubjectReactionCounts(
 export async function readThread(
   dependencies: ContentReadDependencies,
   threadId: ThreadId,
-  context: ReadContext,
+  context: ReadContext & { authorRealmId?: string },
   retain?: RetainContentRead<ThreadView>,
 ): Promise<Anchored<ThreadView | null>> {
   return withRealmDisclosureScope(

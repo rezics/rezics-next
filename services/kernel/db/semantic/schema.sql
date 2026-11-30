@@ -321,13 +321,37 @@ END $$;
 
 
 --
+-- Name: append_individual_enrollment_key(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.append_individual_enrollment_key() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF EXISTS (
+    SELECT FROM semantic.public_filter_home_enrollment h JOIN semantic.public_filter_enrollment_word w
+      ON (w.partition_no,w.input_key,w.generation_block)=(h.partition_no,NEW.input_key,h.key_generation/64)
+      AND get_bit(w.members,(h.key_generation%64)::integer)=1
+    WHERE (h.partition_no,h.bootstrap,h.registration_partition,h.registration)=
+      (NEW.partition_no,NEW.bootstrap,NEW.registration_partition,NEW.registration)
+  ) THEN RETURN NULL; END IF;
+  INSERT INTO semantic.public_filter_individual_key_enrollment
+    (partition_no,input_key,registration_partition,registration,bootstrap,enrollment_generation)
+  VALUES (NEW.partition_no,NEW.input_key,NEW.registration_partition,NEW.registration,NEW.bootstrap,NEW.enrollment_generation)
+  ON CONFLICT DO NOTHING;
+  IF FOUND THEN RETURN NEW; END IF;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: append_record_source_set(integer, uuid, integer, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
 CREATE FUNCTION semantic.append_record_source_set(p_home integer, p_tx uuid, p_revision integer, p_input jsonb) RETURNS void
     LANGUAGE plpgsql
     AS $$
-DECLARE owner semantic.record_source_set; entry jsonb; n integer; revisions integer;
+DECLARE owner semantic.record_source_set; n integer; revisions integer;
 BEGIN
  SELECT * INTO STRICT owner FROM semantic.record_source_set
  WHERE partition_no=p_home AND transaction_id=p_tx AND revision=p_revision FOR UPDATE;
@@ -335,25 +359,25 @@ BEGIN
   RAISE EXCEPTION 'Semantic record source set is not building';
  END IF;
  IF jsonb_array_length(p_input)>512 THEN RAISE EXCEPTION 'Semantic source append exceeds 512 inputs'; END IF;
- FOR entry IN SELECT value FROM jsonb_array_elements(p_input) LOOP
-  INSERT INTO semantic.record_source_set_member(partition_no,transaction_id,unit_key,source_key,kind,
+ INSERT INTO semantic.record_source_set_member(partition_no,transaction_id,unit_key,source_key,kind,
     subject_id,candidate_id,source_revision,document_id,field,language)
-  VALUES(p_home,p_tx,entry->>'unit',entry->>'key',entry->>'kind',(entry->>'subject')::uuid,
+ SELECT p_home,p_tx,entry->>'unit',entry->>'key',entry->>'kind',(entry->>'subject')::uuid,
     (entry->>'candidate')::uuid,(entry->>'revision')::integer,(entry->>'document')::uuid,
-    entry->>'field',entry->>'language') ON CONFLICT DO NOTHING;
-  IF NOT EXISTS(SELECT 1 FROM semantic.record_source_set_member WHERE partition_no=p_home AND transaction_id=p_tx
-   AND source_hash=sha256(convert_to(entry->>'key','UTF8')) AND source_key=entry->>'key') THEN
+    entry->>'field',entry->>'language'
+ FROM jsonb_array_elements(p_input) WITH ORDINALITY AS input(entry,ordinal)
+ ORDER BY ordinal ON CONFLICT DO NOTHING;
+ -- Verify all original keys after the insert is visible, including any digest conflict.
+ IF EXISTS (SELECT FROM jsonb_array_elements(p_input) AS input(entry)
+   WHERE NOT EXISTS (SELECT FROM semantic.record_source_set_member m
+     WHERE m.partition_no=p_home AND m.transaction_id=p_tx
+       AND m.source_hash=sha256(convert_to(entry->>'key','UTF8')) AND m.source_key=entry->>'key')) THEN
    RAISE EXCEPTION 'Semantic source key collision';
-  END IF;
- END LOOP;
- SELECT count(DISTINCT unit_key) INTO n FROM semantic.record_source_set_member
- WHERE partition_no=p_home AND transaction_id=p_tx;
+ END IF;
+ SELECT count(*),max(versions) INTO n,revisions FROM (
+   SELECT count(DISTINCT source_revision) AS versions FROM semantic.record_source_set_member
+   WHERE partition_no=p_home AND transaction_id=p_tx GROUP BY unit_key
+ ) AS units;
  IF n>512 THEN RAISE EXCEPTION 'Semantic command exceeds the existing 512 source-member bound'; END IF;
- -- One old/current pair per actual contribution/document reference or term field/language unit.
- SELECT max(versions) INTO revisions FROM (
-  SELECT count(DISTINCT source_revision) versions FROM semantic.record_source_set_member
-  WHERE partition_no=p_home AND transaction_id=p_tx GROUP BY unit_key
- ) counted;
  IF revisions>2 THEN RAISE EXCEPTION 'Semantic source unit exceeds an old/current pair'; END IF;
 END; $$;
 
@@ -601,12 +625,12 @@ DECLARE
   home integer;
 BEGIN
   IF TG_OP <> 'INSERT' THEN
-    old_source := (to_jsonb(OLD)->>'route')::integer / 16;
-    old_control := (to_jsonb(OLD)->>'control_partition')::integer;
+    old_source := OLD.route / 16;
+    old_control := OLD.control_partition;
   END IF;
   IF TG_OP <> 'DELETE' THEN
-    new_source := (to_jsonb(NEW)->>'route')::integer / 16;
-    new_control := (to_jsonb(NEW)->>'control_partition')::integer;
+    new_source := NEW.route / 16;
+    new_control := NEW.control_partition;
   END IF;
   FOR home IN
     SELECT DISTINCT affected.home
@@ -681,11 +705,11 @@ BEGIN
     ) THEN RETURN OLD; END IF;
   END IF;
   IF TG_OP <> 'INSERT' THEN
-    old_home := (to_jsonb(OLD)->>TG_ARGV[0])::integer;
+    old_home := OLD.partition_no;
     PERFORM semantic.bump_title_input_home_revision(old_home);
   END IF;
   IF TG_OP <> 'DELETE' THEN
-    new_home := (to_jsonb(NEW)->>TG_ARGV[0])::integer;
+    new_home := NEW.partition_no;
     IF new_home IS DISTINCT FROM old_home THEN
       PERFORM semantic.bump_title_input_home_revision(new_home);
     END IF;
@@ -708,11 +732,11 @@ DECLARE
   new_home integer;
 BEGIN
   IF TG_OP <> 'INSERT' THEN
-    old_home := (to_jsonb(OLD)->>TG_ARGV[0])::integer / 16;
+    old_home := OLD.route / 16;
     PERFORM semantic.bump_title_input_home_revision(old_home);
   END IF;
   IF TG_OP <> 'DELETE' THEN
-    new_home := (to_jsonb(NEW)->>TG_ARGV[0])::integer / 16;
+    new_home := NEW.route / 16;
     IF new_home IS DISTINCT FROM old_home THEN
       PERFORM semantic.bump_title_input_home_revision(new_home);
     END IF;
@@ -2825,9 +2849,19 @@ BEGIN
  IF p_command_transaction IS NOT NULL AND p_command_transaction IS DISTINCT FROM native_tx THEN
   RETURN QUERY SELECT 'pending'::text,NULL::bigint; RETURN;
  END IF;
- IF native_tx IS NULL OR NOT ((p_source_transaction=native_tx AND NOT stage_commit) OR EXISTS(
+ -- Before the command writes its editorial basis, only its genuine locked Access
+ -- occurrence can claim the current transaction. The deferred receipt checks the final fence.
+ IF stage_commit AND (p_source_transaction=native_tx OR p_grant_transaction=native_tx)
+ AND NOT EXISTS (
+   SELECT FROM access.lock_resource_role_provenance(p_route,p_occurrence) o
+   WHERE o.resource_type='semantic.context' AND
+     (o.resource_id,o.original_creator,o.account_id,o.grant_role,o.valid::text,o.side,o.grant_transaction,o.source_transaction)
+     IS NOT DISTINCT FROM
+     (p_resource_id,p_original_creator,p_account_id,p_grant_role,p_valid,p_side,p_grant_transaction,p_source_transaction)
+ ) THEN RETURN QUERY SELECT 'pending'::text,NULL::bigint; RETURN; END IF;
+ IF native_tx IS NULL OR NOT (p_source_transaction=native_tx OR EXISTS(
    SELECT 1 FROM editorial.write_basis b WHERE b.partition_no=p_route/16 AND b.transaction_id=p_source_transaction))
- OR (p_grant_transaction IS NOT NULL AND (p_grant_transaction<>native_tx OR stage_commit) AND NOT EXISTS(
+ OR (p_grant_transaction IS NOT NULL AND p_grant_transaction<>native_tx AND NOT EXISTS(
    SELECT 1 FROM editorial.write_basis b WHERE b.partition_no=p_route/16 AND b.transaction_id=p_grant_transaction)) THEN
   RETURN QUERY SELECT 'pending'::text,NULL::bigint; RETURN;
  END IF;
@@ -2942,7 +2976,7 @@ CREATE FUNCTION semantic.erasure_retained_role_position(p_home integer, p_tx uui
        WHERE partition_no=p_home AND source_transaction_id=p_tx AND store='write_basis' AND record_key=p.record_key
        LIMIT 1
      ) l JOIN semantic.erasure_source_record r ON r.partition_no=p_home AND r.account_id=l.account_id AND r.role=l.role
-       AND r.store='write_basis' AND r.record_key=p.record_key AND coalesce(r.source_transaction_id::text,'')=p_tx::text
+       AND r.store='write_basis' AND r.record_key=p.record_key AND coalesce(uuid_send(r.source_transaction_id),''::bytea)=uuid_send(p_tx)
      WHERE p.partition_no=p_home AND p.transaction_id=p_tx AND p.minimized
      LIMIT 1)
  ) AS position)
@@ -4016,6 +4050,7 @@ $$;
 
 CREATE FUNCTION semantic.initialize_identity_birth(subject_route integer, subject uuid) RETURNS TABLE(status text, source_transaction uuid)
     LANGUAGE plpgsql
+    SET enable_seqscan TO 'off'
     AS $$
 DECLARE
   home integer := subject_route / 16;
@@ -4769,96 +4804,133 @@ END $$;
 
 
 --
+-- Name: public_filter_enrollment_page(integer, text, bigint, bigint, integer, text, uuid, integer); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.public_filter_enrollment_page(home integer, wanted_key text, cutoff bigint, after_generation bigint, after_home integer, after_registration text, after_bootstrap uuid, page_size integer) RETURNS TABLE(enrollment_generation bigint, registration_partition integer, registration text, bootstrap uuid)
+    LANGUAGE sql STABLE ROWS 100
+    AS $_$
+WITH words AS MATERIALIZED (
+  SELECT w.generation_block,w.members FROM semantic.public_filter_enrollment_word w
+  WHERE (w.partition_no,w.input_key)=($1,$2) AND w.generation_block BETWEEN $4/64 AND $3/64
+  ORDER BY w.generation_block LIMIT ($8+2)
+), marked AS MATERIALIZED (
+  SELECT w.generation_block*64+bit_no AS generation
+  FROM words w CROSS JOIN generate_series(0,63) bit_no
+  WHERE get_bit(w.members,bit_no)=1 AND w.generation_block*64+bit_no BETWEEN $4 AND $3
+  ORDER BY generation LIMIT ($8+1)
+), compact AS (
+  SELECT h.key_generation,h.registration_partition,h.registration,h.bootstrap
+  FROM marked m CROSS JOIN LATERAL (
+    SELECT h.key_generation,h.registration_partition,h.registration,h.bootstrap
+    FROM semantic.public_filter_home_enrollment h WHERE (h.partition_no,h.key_generation)=($1,m.generation)
+    LIMIT 1
+  ) h WHERE (h.key_generation,h.registration_partition,h.registration,h.bootstrap)>($4,$5,$6 COLLATE "C",$7)
+), individual AS (
+  SELECT e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap
+  FROM semantic.public_filter_individual_key_enrollment e
+  WHERE (e.partition_no,e.input_key)=($1,$2) AND e.enrollment_generation<=$3
+    AND (e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap)>($4,$5,$6 COLLATE "C",$7)
+  ORDER BY e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap LIMIT $8
+)
+SELECT all_keys.* FROM (SELECT * FROM individual UNION ALL SELECT * FROM compact) all_keys
+ORDER BY all_keys.enrollment_generation,all_keys.registration_partition,all_keys.registration COLLATE "C",all_keys.bootstrap LIMIT $8
+$_$;
+
+
+--
 -- Name: public_filter_exact_scope_coverage(text, text, uuid, uuid, text); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
 CREATE FUNCTION semantic.public_filter_exact_scope_coverage(physical_target text, incarnation text, child_definition uuid, parent_bootstrap uuid, encoded_consumer text) RETURNS TABLE(job uuid, bootstrap uuid, registration text, definition uuid, consumer text, generation bigint, covered_generation bigint, coverage_root text, coverage_keys text[])
-    LANGUAGE sql STABLE ROWS 1
+    LANGUAGE plpgsql STABLE ROWS 1
     SET plan_cache_mode TO 'force_generic_plan'
     SET join_collapse_limit TO '1'
     SET enable_seqscan TO 'off'
     AS $_$
-WITH child AS MATERIALIZED (
-  SELECT d.*,semantic.public_filter_mixed_page_scope(d.capture) AS scope
-  FROM semantic.public_filter_read_definition d
-  WHERE (d.partition_no,d.read_definition)=(0,$3) AND '["domain","accounts"]'=ANY(d.coverage_keys)
-), candidates AS MATERIALIZED (
-  SELECT child.read_definition,$5 AS consumer FROM child WHERE $4 IS NULL
-  UNION ALL
-  SELECT compatible.read_definition,semantic.public_filter_mixed_consumer_for_definition($5,$3,compatible.read_definition)
-  FROM child CROSS JOIN LATERAL (
-    SELECT d.read_definition FROM semantic.public_filter_read_definition d
-    WHERE (d.partition_no,d.source_id,d.configuration,d.release_digest)=
-        (child.partition_no,child.source_id,child.configuration,child.release_digest)
-      AND d.read_definition<>child.read_definition AND '["domain","accounts"]'=ANY(d.coverage_keys)
-      AND d.coverage_keys=child.coverage_keys AND d.dependency_keys=child.dependency_keys
+#variable_conflict use_column
+DECLARE candidate record; prior uuid; first_prior uuid;
+BEGIN
+  IF $4 IS NOT NULL THEN
+    SELECT d.read_definition,CASE WHEN d.read_definition=$3 THEN $5
+      ELSE semantic.public_filter_mixed_consumer_for_definition($5,$3,d.read_definition) END AS consumer INTO candidate
+    FROM (SELECT d.*,CASE WHEN d.mixed_repair_domain IS NULL THEN semantic.public_filter_mixed_page_scope(d.capture) END AS scope FROM semantic.public_filter_read_definition d WHERE (d.partition_no,d.read_definition)=(0,$3) AND '["domain","accounts"]'=ANY(d.coverage_keys)) child
+    JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,$4)
+    JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(b.partition_no,b.read_definition)
+    WHERE (d.partition_no,d.source_id,d.configuration,d.release_digest)=(child.partition_no,child.source_id,child.configuration,child.release_digest)
+      AND '["domain","accounts"]'=ANY(d.coverage_keys) AND (d.read_definition=child.read_definition OR ((child.mixed_repair_domain IS NOT NULL AND d.mixed_repair_domain IS NOT NULL
+      AND md5((d.mixed_repair_domain->'kinds')::text)=md5((child.mixed_repair_domain->'kinds')::text)
+      AND d.mixed_repair_domain->'kinds'=child.mixed_repair_domain->'kinds'
+      AND (d.mixed_repair_domain->'complete'='true'::jsonb OR child.mixed_repair_domain->'complete'='false'::jsonb)
+      AND d.coverage_keys @> child.coverage_keys AND d.dependency_keys @> child.dependency_keys
+      AND NOT EXISTS (SELECT FROM jsonb_array_elements(child.dependency_keys) required
+        WHERE NOT EXISTS (SELECT FROM jsonb_array_elements(d.dependency_keys) enrolled WHERE enrolled=required)))
+        OR (child.mixed_repair_domain IS NULL AND d.coverage_keys=child.coverage_keys AND d.dependency_keys=child.dependency_keys
       AND md5(semantic.public_filter_mixed_page_scope(d.capture)::text)=md5(child.scope::text)
-      AND semantic.public_filter_mixed_page_scope(d.capture)=child.scope
-      AND EXISTS (
-        SELECT 1 FROM search.public_filter_registration r
-        JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(r.partition_no,r.id,0)
-        JOIN semantic.public_filter_repair_step seal
-          ON (seal.partition_no,seal.bootstrap,seal.execution)=(h.partition_no,h.baseline_bootstrap,h.acknowledged_execution)
-        WHERE r.partition_no=d.partition_no AND r.physical_target=$1 AND r.state='active'
-          AND md5(r.consumer)=md5(semantic.public_filter_mixed_consumer_for_definition($5,$3,d.read_definition))
-          AND r.consumer=semantic.public_filter_mixed_consumer_for_definition($5,$3,d.read_definition)
-          AND h.acknowledged_baseline=h.baseline_bootstrap AND NOT h.behind
-          AND seal.complete AND seal.ack_after=4096
-      )
-    ORDER BY d.read_definition LIMIT 4
-  ) compatible WHERE $4 IS NULL
-  UNION ALL
-  SELECT d.read_definition,CASE WHEN d.read_definition=$3 THEN $5
-    ELSE semantic.public_filter_mixed_consumer_for_definition($5,$3,d.read_definition) END
-  FROM child JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,$4)
-  JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(b.partition_no,b.read_definition)
-  WHERE (d.source_id,d.configuration,d.release_digest)=(child.source_id,child.configuration,child.release_digest)
-    AND d.coverage_keys=child.coverage_keys AND d.dependency_keys=child.dependency_keys
-    AND (d.read_definition=$3 OR semantic.public_filter_mixed_page_scope(d.capture)=child.scope)
-)
-SELECT b.bootstrap,b.bootstrap,r.id,d.read_definition,r.consumer,r.coverage_generation,b.coverage_generation,
-       b.coverage_root,d.coverage_keys
-FROM candidates candidate
-JOIN search.public_filter_registration r ON r.partition_no=0 AND r.physical_target=$1 AND r.state='active'
-  AND md5(r.consumer)=md5(candidate.consumer) AND r.consumer=candidate.consumer
-JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
-  AND t.incarnation=$2
-JOIN search.discovery_generation g ON g.partition_no=0 AND g.state='active'
-  AND g.prefix=regexp_replace(r.physical_target,'discovery-g[1-9][0-9]*$','')
-  AND g.prefix||'discovery-g'||g.generation::text=r.physical_target AND g.index_uuid=t.incarnation
-  AND g.capability->>'physicalTarget'=r.physical_target AND g.capability->>'uuid'=t.incarnation
-  AND g.capability->>'incarnation'=g.incarnation::text
-JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
-  AND h.acknowledged_baseline=h.baseline_bootstrap AND NOT h.behind
-JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,h.baseline_bootstrap)
-  AND b.state='adopted' AND b.coverage_publication IS NULL AND b.publication_job IS NULL
-  AND b.account_after=4096 AND b.coverage_after=4096 AND b.coverage_sealed
-  AND b.queried=h.acknowledged_observation AND ($4 IS NULL OR b.bootstrap=$4)
-JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,b.queried)
-  AND o.registration=r.id AND o.consumer_bootstrap='0:'||b.bootstrap::text
-  AND o.state='open'
-JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(0,o.observation,h.acknowledged_execution)
-  AND e.repair_settlement IS NOT NULL
-JOIN LATERAL (SELECT semantic.public_filter_native_json(e.repair_settlement::jsonb) AS evidence) settled
-  ON settled.evidence->>'id'=h.acknowledged_settlement AND settled.evidence->>'execution'=e.id
-  AND settled.evidence->>'bootstrap'=o.consumer_bootstrap AND settled.evidence->>'closed'='true'
-  AND settled.evidence->'fence'->>'incarnation'=t.incarnation
-  AND settled.evidence->'fence'->>'sourceEpoch'=b.owner_epoch::text
-  AND settled.evidence->'fence'->>'writeAlias'=r.physical_target||'-write'
-JOIN semantic.public_filter_repair_step seal ON (seal.partition_no,seal.bootstrap,seal.execution)=(0,b.bootstrap,e.id)
-  AND seal.verified_root IS NOT NULL AND seal.verified_next IS NULL AND seal.complete AND seal.ack_after=4096
-JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
-  AND d.read_definition=candidate.read_definition AND '["domain","accounts"]'=ANY(d.coverage_keys)
-JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(0,d.source_id,d.configuration)
-JOIN core.partition p ON p.partition_no=0 AND p.epoch=b.owner_epoch AND s.owner_epoch=p.epoch AND p.write_state='active'
-JOIN search.public_filter_coverage_preparation c ON (c.partition_no,c.registration,c.bootstrap)=(0,r.id,b.bootstrap)
-  AND c.ack_protocol=0 AND c.population_protocol=1 AND c.after_home=4096 AND c.generation=b.coverage_generation
-  AND c.root=b.coverage_root AND c.definition=d.read_definition AND c.consumer=r.consumer
-JOIN search.public_filter_coverage_baseline last_home ON
-  (last_home.partition_no,last_home.registration,last_home.bootstrap,last_home.source_home)=(0,r.id,b.bootstrap,4095)
-  AND last_home.root=c.root
-WHERE r.physical_target ~ 'discovery-g[1-9][0-9]*$'
-ORDER BY (d.read_definition=$3) DESC,b.bootstrap LIMIT 1
+      AND semantic.public_filter_mixed_page_scope(d.capture)=child.scope)));
+    IF FOUND THEN
+      RETURN QUERY SELECT proof.* FROM semantic.public_filter_mixed_certified_cut($1,$2,candidate.read_definition,$4,candidate.consumer) proof;
+    END IF;
+    RETURN;
+  END IF;
+
+  -- An earlier serving cut locates a donor only. Re-run the same pinned certificate and current
+  -- child compatibility before using it, and rediscover a donor if it has lost its native evidence.
+  SELECT b.coverage_publication INTO prior FROM semantic.public_filter_bootstrap b
+  WHERE (b.partition_no,b.read_definition)=(0,$3) AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL ORDER BY b.coverage_publication LIMIT 1;
+  first_prior := prior;
+  FOR attempt IN 1..4 LOOP
+    EXIT WHEN prior IS NULL;
+    RETURN QUERY SELECT p.* FROM semantic.public_filter_mixed_coverage($1,$2,$3,prior,$5) p
+      WHERE NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(p.registration,p.bootstrap,NULL,1))
+        AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending pending WHERE pending.live AND pending.input_key=ANY(p.coverage_keys));
+    IF FOUND THEN RETURN; END IF;
+    -- Each seek skips all serving children that adopted the same historical parent.
+    SELECT b.coverage_publication INTO prior FROM semantic.public_filter_bootstrap b
+    WHERE (b.partition_no,b.read_definition)=(0,$3) AND b.snapshot_kind='pit'
+      AND b.coverage_publication>prior ORDER BY b.coverage_publication LIMIT 1;
+  END LOOP;
+
+  RETURN QUERY WITH child AS MATERIALIZED (SELECT d.*,CASE WHEN d.mixed_repair_domain IS NULL THEN semantic.public_filter_mixed_page_scope(d.capture) END AS scope FROM semantic.public_filter_read_definition d WHERE (d.partition_no,d.read_definition)=(0,$3) AND '["domain","accounts"]'=ANY(d.coverage_keys)), possible AS (
+    SELECT $3 AS definition,$5 AS consumer,0 AS priority,child.coverage_keys FROM child
+    UNION ALL
+    SELECT d.read_definition,semantic.public_filter_mixed_consumer_for_definition($5,$3,d.read_definition),1,d.coverage_keys
+    FROM child JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.source_id,d.configuration,d.release_digest)=(child.partition_no,child.source_id,child.configuration,child.release_digest)
+      AND '["domain","accounts"]'=ANY(d.coverage_keys)
+    WHERE d.read_definition<>child.read_definition AND ((child.mixed_repair_domain IS NOT NULL AND d.mixed_repair_domain IS NOT NULL
+      AND md5((d.mixed_repair_domain->'kinds')::text)=md5((child.mixed_repair_domain->'kinds')::text)
+      AND d.mixed_repair_domain->'kinds'=child.mixed_repair_domain->'kinds'
+      AND (d.mixed_repair_domain->'complete'='true'::jsonb OR child.mixed_repair_domain->'complete'='false'::jsonb)
+      AND d.coverage_keys @> child.coverage_keys AND d.dependency_keys @> child.dependency_keys
+      AND NOT EXISTS (SELECT FROM jsonb_array_elements(child.dependency_keys) required
+        WHERE NOT EXISTS (SELECT FROM jsonb_array_elements(d.dependency_keys) enrolled WHERE enrolled=required)))
+        OR (child.mixed_repair_domain IS NULL AND d.coverage_keys=child.coverage_keys AND d.dependency_keys=child.dependency_keys
+      AND md5(semantic.public_filter_mixed_page_scope(d.capture)::text)=md5(child.scope::text)
+      AND semantic.public_filter_mixed_page_scope(d.capture)=child.scope))
+  ), settled AS MATERIALIZED (
+    SELECT candidate.definition,r.consumer,h.baseline_bootstrap,candidate.priority FROM possible candidate
+    JOIN search.public_filter_registration r ON (r.partition_no,r.physical_target)=(0,$1) AND r.state='active'
+      AND md5(r.consumer)=md5(candidate.consumer) AND r.consumer=candidate.consumer
+    JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
+      AND h.acknowledged_baseline=h.baseline_bootstrap AND NOT h.behind
+    JOIN semantic.public_filter_repair_step seal
+      ON (seal.partition_no,seal.bootstrap,seal.execution)=(0,h.baseline_bootstrap,h.acknowledged_execution)
+      AND seal.verified_root IS NOT NULL AND seal.verified_next IS NULL AND seal.complete AND seal.ack_after=4096
+    -- A settled root can lag another home long after home zero was acknowledged.
+    -- Rank current eligible roots before lagging history. Certification remains the final native join.
+    ORDER BY (EXISTS (SELECT FROM semantic.public_filter_effective_homes(r.id,h.baseline_bootstrap,NULL,1))
+        OR EXISTS (SELECT FROM semantic.public_filter_privacy_pending pending
+          WHERE pending.live AND pending.input_key=ANY(candidate.coverage_keys))),
+      candidate.priority,candidate.definition,h.baseline_bootstrap
+  )
+  SELECT proof.* FROM settled c CROSS JOIN LATERAL
+    semantic.public_filter_mixed_certified_cut($1,$2,c.definition,c.baseline_bootstrap,c.consumer) proof LIMIT 1;
+  -- A pinned original can remain usable as repair evidence after a newer baseline
+  -- replaces its home-zero locator. Its caller still checks currentness separately.
+  IF NOT FOUND AND first_prior IS NOT NULL THEN
+    RETURN QUERY SELECT p.* FROM semantic.public_filter_mixed_coverage($1,$2,$3,first_prior,$5) p;
+  END IF;
+END
 $_$;
 
 
@@ -4947,6 +5019,17 @@ END $$;
 
 
 --
+-- Name: public_filter_mixed_certified_cut(text, text, uuid, uuid, text); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.public_filter_mixed_certified_cut(physical_target text, incarnation text, child_definition uuid, parent_bootstrap uuid, encoded_consumer text) RETURNS TABLE(job uuid, bootstrap uuid, registration text, definition uuid, consumer text, generation bigint, covered_generation bigint, coverage_root text, coverage_keys text[])
+    LANGUAGE sql STABLE ROWS 1
+    AS $_$
+SELECT * FROM semantic.public_filter_mixed_physical_cut($1,$2,$3,$4,$5,false)
+$_$;
+
+
+--
 -- Name: public_filter_mixed_consumer_for_definition(text, uuid, uuid); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -5017,6 +5100,37 @@ $_$;
 
 
 --
+-- Name: public_filter_mixed_kind_domain(text, boolean); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.public_filter_mixed_kind_domain(value text, unrestricted boolean) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+WITH shape AS (
+  SELECT semantic.public_filter_native_json(value::jsonb) AS native,
+    (SELECT jsonb_object_agg(m->>0,m->1) FROM jsonb_array_elements(value::jsonb->1) m) AS members
+  WHERE semantic.public_filter_mixed_page_scope(value) IS NOT NULL
+), capture AS (
+  SELECT *,native->'filter' AS predicate,native->'filterDocument' AS document,
+    members->'filterDocument'='["undefined"]'::jsonb AS unfiltered
+  FROM shape WHERE native->>'representation'='discovery-v1' AND native->>'comparator'='mixed-public-v1'
+    AND native->>'sort' IN ('id','name','relevance') AND members->'text'='["undefined"]'::jsonb
+    AND (native - ARRAY['size','pageSize','sort','filter','filterDocument','text','representation','comparator','overflowProperties'])='{}'::jsonb
+    AND native->'overflowProperties'='[]'::jsonb
+), scope AS (
+  SELECT *,CASE WHEN unfiltered THEN predicate ELSE predicate#>'{bool,filter,0}' END AS base FROM capture
+  WHERE unfiltered OR (NOT unrestricted AND jsonb_typeof(document#>'{kind,in}')='array'
+    AND document=jsonb_build_object('kind',jsonb_build_object('in',document#>'{kind,in}')))
+)
+SELECT base FROM scope WHERE jsonb_typeof(base#>'{terms,kind}')='array'
+  AND base=jsonb_build_object('terms',jsonb_build_object('kind',base#>'{terms,kind}'))
+  AND (unfiltered OR ((base#>'{terms,kind}') @> (document#>'{kind,in}')
+    AND predicate=jsonb_build_object('bool',jsonb_build_object('filter',
+      jsonb_build_array(base,jsonb_build_object('terms',jsonb_build_object('kind',document#>'{kind,in}')))))))
+$$;
+
+
+--
 -- Name: public_filter_mixed_page_scope(text); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -5048,6 +5162,150 @@ SELECT CASE WHEN NOT qualified AND input->>'kind'='term' AND jsonb_typeof(input-
     AND (parts->'boost' IS NULL OR parts->'boost'='["undefined"]'::jsonb OR parts->'boost'->1=input->'value')
   THEN term_scope || '[["text",["population-term"]]]'::jsonb
   ELSE scope END FROM term
+$_$;
+
+
+--
+-- Name: public_filter_mixed_physical_cut(text, text, uuid, uuid, text, boolean); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.public_filter_mixed_physical_cut(physical_target text, incarnation text, child_definition uuid, parent_bootstrap uuid, encoded_consumer text, shadow boolean) RETURNS TABLE(job uuid, bootstrap uuid, registration text, definition uuid, consumer text, generation bigint, covered_generation bigint, coverage_root text, coverage_keys text[])
+    LANGUAGE plpgsql STABLE ROWS 1
+    SET plan_cache_mode TO 'force_generic_plan'
+    SET join_collapse_limit TO '1'
+    SET enable_seqscan TO 'off'
+    AS $_$
+#variable_conflict use_column
+BEGIN
+RETURN QUERY
+SELECT b.bootstrap,b.bootstrap,r.id,d.read_definition,r.consumer,r.coverage_generation,b.coverage_generation,
+       b.coverage_root,d.coverage_keys
+FROM (SELECT $3::uuid AS read_definition,$5::text AS consumer) candidate
+JOIN search.public_filter_registration r ON r.partition_no=0 AND r.physical_target=$1 AND r.state='active'
+  AND md5(r.consumer)=md5(candidate.consumer) AND r.consumer=candidate.consumer
+JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
+  AND t.incarnation=$2
+JOIN search.discovery_generation g ON g.partition_no=0 AND CASE WHEN $6 THEN g.state IN ('reconciling','ready') ELSE g.state='active' END
+  AND g.prefix=regexp_replace(r.physical_target,'discovery-g[1-9][0-9]*$','')
+  AND g.prefix||'discovery-g'||g.generation::text=r.physical_target AND g.index_uuid=t.incarnation
+  AND g.capability->>'physicalTarget'=r.physical_target AND g.capability->>'uuid'=t.incarnation
+  AND g.capability->>'incarnation'=g.incarnation::text
+JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
+  AND h.acknowledged_baseline=h.baseline_bootstrap AND NOT h.behind
+JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,h.baseline_bootstrap)
+  AND b.state='adopted' AND b.coverage_publication IS NULL AND b.publication_job IS NULL
+  AND b.account_after=4096 AND b.coverage_after=4096 AND b.coverage_sealed
+  AND b.queried=h.acknowledged_observation AND ($4 IS NULL OR b.bootstrap=$4)
+JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,b.queried)
+  AND o.registration=r.id AND o.consumer_bootstrap='0:'||b.bootstrap::text
+  AND o.state='open'
+JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(0,o.observation,h.acknowledged_execution)
+  AND e.repair_settlement IS NOT NULL
+JOIN LATERAL (SELECT coalesce(e.repair_settlement_native,semantic.public_filter_native_json(e.repair_settlement::jsonb)) AS evidence OFFSET 0) settled
+  ON settled.evidence->>'id'=h.acknowledged_settlement AND settled.evidence->>'execution'=e.id
+  AND settled.evidence->>'bootstrap'=o.consumer_bootstrap AND settled.evidence->>'closed'='true'
+  AND settled.evidence->'fence'->>'incarnation'=t.incarnation
+  AND settled.evidence->'fence'->>'sourceEpoch'=b.owner_epoch::text
+  AND settled.evidence->'fence'->>'writeAlias'=r.physical_target||'-write'
+JOIN semantic.public_filter_repair_step seal ON (seal.partition_no,seal.bootstrap,seal.execution)=(0,b.bootstrap,e.id)
+  AND seal.verified_root IS NOT NULL AND seal.verified_next IS NULL AND seal.complete AND seal.ack_after=4096
+JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
+  AND d.read_definition=candidate.read_definition AND '["domain","accounts"]'=ANY(d.coverage_keys)
+JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(0,d.source_id,d.configuration)
+JOIN core.partition p ON p.partition_no=0 AND p.epoch=b.owner_epoch AND s.owner_epoch=p.epoch AND p.write_state='active'
+JOIN search.public_filter_coverage_preparation c ON (c.partition_no,c.registration,c.bootstrap)=(0,r.id,b.bootstrap)
+  AND c.ack_protocol=0 AND c.population_protocol=1 AND c.after_home=4096 AND c.generation=b.coverage_generation
+  AND c.root=b.coverage_root AND c.definition=d.read_definition AND c.consumer=r.consumer
+JOIN search.public_filter_coverage_baseline last_home ON
+  (last_home.partition_no,last_home.registration,last_home.bootstrap,last_home.source_home)=(0,r.id,b.bootstrap,4095)
+  AND last_home.root=c.root
+WHERE r.physical_target ~ 'discovery-g[1-9][0-9]*$'
+LIMIT 1;
+END
+$_$;
+
+
+--
+-- Name: public_filter_mixed_repair_domain(text); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.public_filter_mixed_repair_domain(value text) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+WITH RECURSIVE shape AS MATERIALIZED (
+  SELECT semantic.public_filter_native_json(value::jsonb) AS native,
+    (SELECT jsonb_object_agg(m->>0,m->1) FROM jsonb_array_elements(value::jsonb->1) m) AS members
+  WHERE semantic.public_filter_mixed_page_scope(value) IS NOT NULL
+), capture AS (
+  SELECT *,native->'filter' AS predicate,native->'filterDocument' AS document,
+    members->'filterDocument'='["undefined"]'::jsonb AS unfiltered
+  FROM shape WHERE native->>'representation'='discovery-v1' AND native->>'comparator'='mixed-public-v1'
+    AND native->>'sort' IN ('id','name','relevance') AND native->>'after' IS NULL
+    AND (native - ARRAY['size','pageSize','sort','filter','filterDocument','text','query','boost','textField','creditQualifiers',
+      'representation','comparator','overflowProperties','populationCoverage'])='{}'::jsonb
+    AND (NOT members ? 'populationCoverage' OR members->'populationCoverage'='["value","intrinsic-v1"]'::jsonb)
+    AND jsonb_typeof(native->'overflowProperties')='array'
+    AND (members->'text'='["undefined"]'::jsonb OR (jsonb_typeof(native->'text')='object' AND jsonb_typeof(native->'query')='object'))
+    AND (native->>'textField' IS NULL OR native->>'textField'='credited_creator')
+), nodes(node) AS (
+  SELECT document FROM capture WHERE NOT unfiltered
+  UNION ALL
+  SELECT item FROM nodes CROSS JOIN LATERAL jsonb_array_elements(CASE
+    WHEN jsonb_typeof(node->'and')='array' THEN node->'and'
+    WHEN jsonb_typeof(node->'or')='array' THEN node->'or'
+    WHEN node ? 'not' THEN jsonb_build_array(node->'not') ELSE '[]'::jsonb END) item
+), checked AS (
+  SELECT *,CASE WHEN unfiltered THEN predicate ELSE predicate#>'{bool,filter,0}' END AS base FROM capture
+  WHERE unfiltered OR (jsonb_typeof(document)='object' AND jsonb_typeof(predicate#>'{bool,filter,1}')='object'
+    AND predicate=jsonb_build_object('bool',jsonb_build_object('filter',
+      jsonb_build_array(predicate#>'{bool,filter,0}',predicate#>'{bool,filter,1}'))))
+)
+SELECT jsonb_build_object('kinds',base#>'{terms,kind}','complete',
+  (members ? 'textField' AND members->'textField'<>'["undefined"]'::jsonb)
+  OR (members ? 'creditQualifiers' AND members->'creditQualifiers'<>'["undefined"]'::jsonb)
+  OR EXISTS (SELECT FROM nodes WHERE node ? 'statement'))
+FROM checked WHERE jsonb_typeof(base#>'{terms,kind}')='array'
+  AND base=jsonb_build_object('terms',jsonb_build_object('kind',base#>'{terms,kind}'))
+  AND jsonb_array_length(CASE WHEN jsonb_typeof(base#>'{terms,kind}')='array' THEN base#>'{terms,kind}' END)>0
+  AND NOT EXISTS (SELECT FROM jsonb_array_elements(CASE WHEN jsonb_typeof(base#>'{terms,kind}')='array' THEN base#>'{terms,kind}' END) k WHERE jsonb_typeof(k)<>'string')
+  AND NOT EXISTS (SELECT FROM nodes WHERE jsonb_typeof(node)<>'object'
+    OR (node - ARRAY['and','or','not','kind','type','statement'])<>'{}'::jsonb
+    OR (SELECT count(*) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(node)='object' THEN node END))<>1)
+$$;
+
+
+--
+-- Name: public_filter_mixed_rollover_ready(text, text, text, text); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.public_filter_mixed_rollover_ready(previous_target text, previous_uuid text, candidate_target text, candidate_uuid text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $_$
+-- A retained public population on the old physical target requires the replacement
+-- to stage its own canonical evidence. A physical-only installation has no such receiver.
+WITH previous AS MATERIALIZED (
+  SELECT t.incarnation FROM search.public_filter_target t
+  JOIN search.public_filter_registration r ON (r.partition_no,r.physical_target)=(t.partition_no,t.physical_target)
+  JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
+  WHERE (t.partition_no,t.physical_target)=(0,$1)
+    AND h.acknowledged_baseline IS NOT NULL AND h.acknowledged_settlement IS NOT NULL
+  LIMIT 1
+), meaning AS MATERIALIZED (
+  SELECT digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1
+)
+SELECT NOT EXISTS (SELECT FROM previous) OR ((SELECT incarnation=$2 FROM previous) AND EXISTS (
+  SELECT FROM meaning m
+  JOIN search.public_filter_registration r ON r.partition_no=0 AND r.physical_target=$3 AND r.state='active'
+  JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
+    AND h.acknowledged_baseline=h.baseline_bootstrap AND NOT h.behind
+  JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,h.baseline_bootstrap)
+  JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
+    AND d.release_digest=m.digest AND semantic.public_filter_native_json(d.capture::jsonb)->>'populationCoverage'='intrinsic-v1'
+  CROSS JOIN LATERAL semantic.public_filter_mixed_physical_cut($3,$4,d.read_definition,b.bootstrap,r.consumer,true) proof
+  WHERE NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(proof.registration,proof.bootstrap,NULL,1))
+    AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending p WHERE p.live AND p.input_key=ANY(proof.coverage_keys))
+    AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_head p WHERE p.population_fenced)
+))
 $_$;
 
 
@@ -5263,11 +5521,11 @@ BEGIN
   IF p_position IS NULL THEN
    IF EXISTS(SELECT 1 FROM semantic.erasure_source_record l WHERE l.partition_no=p_home AND l.account_id=p_account
      AND l.role=p_role AND l.store=p_store AND l.record_key=p_key
-     AND coalesce(l.source_transaction_id::text,'')=coalesce(p_tx::text,'')) THEN RETURN; END IF;
+     AND coalesce(uuid_send(l.source_transaction_id),''::bytea)=coalesce(uuid_send(p_tx),''::bytea)) THEN RETURN; END IF;
   ELSE
    IF EXISTS(SELECT 1 FROM semantic.erasure_source_record l WHERE l.partition_no=p_home AND l.account_id=p_account
      AND l.role=p_role AND l.store=p_store AND l.record_key=p_key
-     AND coalesce(l.source_transaction_id::text,'')=coalesce(p_tx::text,'') AND l.source_position=p_position) THEN RETURN; END IF;
+     AND coalesce(uuid_send(l.source_transaction_id),''::bytea)=coalesce(uuid_send(p_tx),''::bytea) AND l.source_position=p_position) THEN RETURN; END IF;
   END IF;
   RAISE EXCEPTION 'Semantic erased Source role admission is sealed' USING ERRCODE='23514';
  END IF;
@@ -5410,15 +5668,28 @@ END; $$;
 CREATE FUNCTION semantic.record_purge_source_gate() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE r integer; v_kind text; v_owner uuid; id uuid; item jsonb;
+DECLARE
+ item record;
+ r integer;
+ v_kind text;
+ v_owner uuid;
+ id uuid;
 BEGIN
- item:=CASE WHEN TG_OP='INSERT' THEN to_jsonb(NEW) ELSE to_jsonb(OLD) END;
- r:=(item->>'route')::integer;
- IF TG_TABLE_NAME IN ('context','context_extension','context_extension_activation') THEN v_kind:='context';v_owner:=(item->>'context_id')::uuid;id:=v_owner;
- ELSIF TG_TABLE_NAME='zone' THEN v_kind:='zone';v_owner:=(item->>'zone_id')::uuid;id:=v_owner;
- ELSE v_kind:='contribution';v_owner:=(item->>'subject_id')::uuid;id:=(item->>'candidate_id')::uuid;
+ IF TG_OP='INSERT' THEN item:=NEW; ELSE item:=OLD; END IF;
+ r:=item.route;
+ CASE
+  WHEN TG_TABLE_NAME IN ('context','context_extension','context_extension_activation') THEN
+   v_kind:='context'; v_owner:=item.context_id; id:=v_owner;
+  WHEN TG_TABLE_NAME='zone' THEN
+   v_kind:='zone'; v_owner:=item.zone_id; id:=v_owner;
+  ELSE
+   v_kind:='contribution'; v_owner:=item.subject_id;
+   IF TG_TABLE_NAME<>'subject' THEN id:=item.candidate_id; END IF;
+ END CASE;
+ -- Child writes must recognize unchanged rows before taking their parent's lock.
+ IF TG_OP='UPDATE' AND TG_TABLE_NAME IN ('context_extension','context_extension_activation','hidden_candidate') THEN
+  IF to_jsonb(NEW)=to_jsonb(OLD) THEN RETURN NEW; END IF;
  END IF;
- IF TG_OP='UPDATE' AND to_jsonb(NEW)=to_jsonb(OLD) THEN RETURN NEW; END IF;
  IF TG_TABLE_NAME IN ('context_extension','context_extension_activation') THEN
   PERFORM 1 FROM semantic.context WHERE route=r AND context_id=v_owner FOR UPDATE;
   IF EXISTS(SELECT 1 FROM semantic.record_purge_writer WHERE route=r AND kind='context'
@@ -5429,6 +5700,8 @@ BEGIN
  END IF;
  IF EXISTS(SELECT 1 FROM semantic.record_purge_hold h WHERE h.route=r AND h.kind=v_kind
    AND h.owner_id=v_owner AND (id IS NULL OR h.record_id=id) AND NOT h.released LIMIT 1) THEN
+  -- A receiving hold still permits the original JSON-equivalent no-op.
+  IF TG_OP='UPDATE' AND to_jsonb(NEW)=to_jsonb(OLD) THEN RETURN NEW; END IF;
   RAISE EXCEPTION 'record_purge_receiving_hold_outstanding' USING ERRCODE='55P03';
  END IF;
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
@@ -5613,6 +5886,22 @@ BEGIN
  IF NEW.state='deleted' AND OLD.state='active' THEN NEW.deletion_generation:=gen_random_uuid(); END IF;
  RETURN NEW;
 END; $$;
+
+
+--
+-- Name: retain_complete_enrollment_keys(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.retain_complete_enrollment_keys() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' OR (OLD.partition_no,OLD.key_generation,OLD.bootstrap,OLD.registration_partition,OLD.registration)
+    IS DISTINCT FROM (NEW.partition_no,NEW.key_generation,NEW.bootstrap,NEW.registration_partition,NEW.registration) THEN
+    RAISE EXCEPTION 'Original Source key enrollment is immutable' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
 
 
 --
@@ -7089,6 +7378,7 @@ CREATE TABLE semantic.public_filter_read_definition (
     capture text NOT NULL,
     dependency_keys jsonb NOT NULL,
     coverage_keys text[],
+    mixed_repair_domain jsonb GENERATED ALWAYS AS (semantic.public_filter_mixed_repair_domain(capture)) STORED,
     CONSTRAINT public_filter_read_definition_capture_check CHECK ((octet_length(capture) <= 1048576)),
     CONSTRAINT public_filter_read_definition_dependency_keys_check CHECK ((jsonb_typeof(dependency_keys) = 'array'::text))
 );
@@ -10654,8 +10944,8 @@ CREATE TABLE semantic.partition_subjects (
     canonical_empty_seed boolean DEFAULT false NOT NULL,
     erased_visible bigint DEFAULT 0 NOT NULL,
     canonical_populated boolean GENERATED ALWAYS AS ((canonical_count > 0)) STORED NOT NULL,
-    canonical_delivery_pending boolean GENERATED ALWAYS AS ((canonical_delivered_generation < canonical_generation)) STORED NOT NULL,
-    canonical_announcement_pending boolean GENERATED ALWAYS AS (((canonical_delivered_generation < canonical_generation) AND (canonical_announced_generation < canonical_generation))) STORED NOT NULL,
+    canonical_delivery_pending boolean GENERATED ALWAYS AS (((canonical_delivered_generation < canonical_generation) AND ((NOT canonical_empty_seed) OR (canonical_generation > 1) OR (canonical_announced_generation > 0)))) STORED NOT NULL,
+    canonical_announcement_pending boolean GENERATED ALWAYS AS (((canonical_delivered_generation < canonical_generation) AND (canonical_announced_generation < canonical_generation) AND ((NOT canonical_empty_seed) OR (canonical_generation > 1) OR (canonical_announced_generation > 0)))) STORED NOT NULL,
     CONSTRAINT partition_subjects_canonical_announcement_check CHECK (((canonical_announced_generation >= 0) AND (canonical_announced_generation <= canonical_generation))),
     CONSTRAINT partition_subjects_canonical_count_check CHECK ((canonical_count >= 0)),
     CONSTRAINT partition_subjects_canonical_delivery_check CHECK (((canonical_delivered_generation >= 0) AND (canonical_delivered_generation <= canonical_generation))),
@@ -10675,7 +10965,7 @@ CREATE VIEW semantic.pending_canonical_generation AS
     canonical_generation,
     canonical_announced_generation
    FROM semantic.partition_subjects
-  WHERE ((canonical_delivered_generation < canonical_generation) AND ((NOT canonical_empty_seed) OR (canonical_generation > 1) OR (canonical_announced_generation > 0)));
+  WHERE canonical_delivery_pending;
 
 
 --
@@ -10763,6 +11053,21 @@ CREATE TABLE semantic.public_filter_bootstrap_account (
 
 
 --
+-- Name: public_filter_enrollment_word; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.public_filter_enrollment_word (
+    partition_no integer NOT NULL,
+    input_key text NOT NULL COLLATE pg_catalog."C",
+    generation_block bigint NOT NULL,
+    members bit(64) NOT NULL,
+    CONSTRAINT public_filter_enrollment_word_generation_block_check CHECK ((generation_block >= 0)),
+    CONSTRAINT public_filter_enrollment_word_members_check CHECK ((members <> (0)::bit(64)))
+)
+WITH (fillfactor='80');
+
+
+--
 -- Name: public_filter_home_enrollment; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -10783,7 +11088,9 @@ CREATE TABLE semantic.public_filter_home_enrollment (
     key_digest text,
     receipt text,
     creation_consumer text,
+    key_generation bigint,
     CONSTRAINT public_filter_home_enrollment_check CHECK (((native_revision IS NULL) = (native_claim_revision IS NULL))),
+    CONSTRAINT public_filter_home_enrollment_check1 CHECK (((key_generation > 0) AND complete AND (receipt IS NOT NULL))),
     CONSTRAINT public_filter_home_enrollment_creation_consumer_check CHECK ((creation_consumer ~ '^public_filter_[0-9a-f]{32}$'::text)),
     CONSTRAINT public_filter_home_enrollment_creation_position_check CHECK ((creation_position >= 0)),
     CONSTRAINT public_filter_home_enrollment_key_digest_check CHECK ((key_digest ~ '^[0-9a-f]{64}$'::text)),
@@ -10796,18 +11103,41 @@ CREATE TABLE semantic.public_filter_home_enrollment (
 
 
 --
--- Name: public_filter_key_enrollment; Type: TABLE; Schema: semantic; Owner: -
+-- Name: public_filter_individual_key_enrollment; Type: TABLE; Schema: semantic; Owner: -
 --
 
-CREATE TABLE semantic.public_filter_key_enrollment (
-    partition_no integer NOT NULL,
-    input_key text NOT NULL COLLATE pg_catalog."C",
-    registration_partition integer NOT NULL,
-    registration text NOT NULL COLLATE pg_catalog."C",
-    bootstrap uuid NOT NULL,
-    enrollment_generation bigint NOT NULL,
+CREATE TABLE semantic.public_filter_individual_key_enrollment (
+    partition_no integer CONSTRAINT public_filter_key_enrollment_partition_no_not_null NOT NULL,
+    input_key text CONSTRAINT public_filter_key_enrollment_input_key_not_null NOT NULL COLLATE pg_catalog."C",
+    registration_partition integer CONSTRAINT public_filter_key_enrollment_registration_partition_not_null NOT NULL,
+    registration text CONSTRAINT public_filter_key_enrollment_registration_not_null NOT NULL COLLATE pg_catalog."C",
+    bootstrap uuid CONSTRAINT public_filter_key_enrollment_bootstrap_not_null NOT NULL,
+    enrollment_generation bigint CONSTRAINT public_filter_key_enrollment_enrollment_generation_not_null NOT NULL,
     CONSTRAINT public_filter_key_enrollment_enrollment_generation_check CHECK ((enrollment_generation >= 0))
 );
+
+
+--
+-- Name: public_filter_key_enrollment; Type: VIEW; Schema: semantic; Owner: -
+--
+
+CREATE VIEW semantic.public_filter_key_enrollment AS
+ SELECT public_filter_individual_key_enrollment.partition_no,
+    public_filter_individual_key_enrollment.input_key,
+    public_filter_individual_key_enrollment.registration_partition,
+    public_filter_individual_key_enrollment.registration,
+    public_filter_individual_key_enrollment.bootstrap,
+    public_filter_individual_key_enrollment.enrollment_generation
+   FROM semantic.public_filter_individual_key_enrollment
+UNION ALL
+ SELECT h.partition_no,
+    w.input_key,
+    h.registration_partition,
+    h.registration,
+    h.bootstrap,
+    h.key_generation AS enrollment_generation
+   FROM (semantic.public_filter_home_enrollment h
+     JOIN semantic.public_filter_enrollment_word w ON (((w.partition_no = h.partition_no) AND (w.generation_block = (h.key_generation / 64)) AND (get_bit(w.members, ((h.key_generation % (64)::bigint))::integer) = 1))));
 
 
 --
@@ -13651,6 +13981,14 @@ ALTER TABLE ONLY semantic.public_filter_bootstrap
 
 
 --
+-- Name: public_filter_enrollment_word public_filter_enrollment_word_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.public_filter_enrollment_word
+    ADD CONSTRAINT public_filter_enrollment_word_pkey PRIMARY KEY (partition_no, input_key, generation_block);
+
+
+--
 -- Name: public_filter_home_enrollment public_filter_home_enrollment_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -13659,10 +13997,10 @@ ALTER TABLE ONLY semantic.public_filter_home_enrollment
 
 
 --
--- Name: public_filter_key_enrollment public_filter_key_enrollment_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+-- Name: public_filter_individual_key_enrollment public_filter_key_enrollment_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
-ALTER TABLE ONLY semantic.public_filter_key_enrollment
+ALTER TABLE ONLY semantic.public_filter_individual_key_enrollment
     ADD CONSTRAINT public_filter_key_enrollment_pkey PRIMARY KEY (partition_no, input_key, registration_partition, registration, bootstrap);
 
 
@@ -14569,13 +14907,6 @@ CREATE INDEX definition_type_member_page ON semantic.definition_catalogue_member
 
 
 --
--- Name: erasure_inbox_source_page; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX erasure_inbox_source_page ON semantic.erasure_inbox USING btree (route, account_id, source_partition, store, record_key, role, delivery_position);
-
-
---
 -- Name: erasure_inbox_unsettled; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -14611,10 +14942,10 @@ CREATE UNIQUE INDEX erasure_source_commit_native_position ON semantic.erasure_so
 
 
 --
--- Name: erasure_source_record_origin; Type: INDEX; Schema: semantic; Owner: -
+-- Name: erasure_source_record_binary_origin; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX erasure_source_record_origin ON semantic.erasure_source_record USING btree (partition_no, account_id, role, store, record_key, COALESCE((source_transaction_id)::text, ''::text), source_position);
+CREATE INDEX erasure_source_record_binary_origin ON semantic.erasure_source_record USING btree (partition_no, account_id, role, store, record_key, COALESCE(uuid_send(source_transaction_id), '\x'::bytea), source_position);
 
 
 --
@@ -14699,20 +15030,6 @@ CREATE INDEX fact_scope_leaf_pair ON semantic.fact USING btree (route, subject_i
 --
 
 CREATE INDEX fact_statement_identity ON semantic.fact USING btree (route, subject_id, statement_id, log_seq DESC) WHERE ((kind = 'statement'::text) AND (statement_id IS NOT NULL));
-
-
---
--- Name: fact_subject_slot_order; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX fact_subject_slot_order ON semantic.fact USING btree (route, subject_id, slot_id, log_seq);
-
-
---
--- Name: fact_terms; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX fact_terms ON semantic.fact USING btree (route, subject_id, slot_id, log_seq) WHERE (kind <> 'statement'::text);
 
 
 --
@@ -15521,10 +15838,17 @@ CREATE INDEX public_filter_bootstrap_queried_observation ON semantic.public_filt
 
 
 --
+-- Name: public_filter_complete_key_generation; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE UNIQUE INDEX public_filter_complete_key_generation ON semantic.public_filter_home_enrollment USING btree (partition_no, key_generation) WHERE (key_generation IS NOT NULL);
+
+
+--
 -- Name: public_filter_key_enrollment_window; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX public_filter_key_enrollment_window ON semantic.public_filter_key_enrollment USING btree (partition_no, input_key, enrollment_generation, registration_partition, registration, bootstrap);
+CREATE INDEX public_filter_key_enrollment_window ON semantic.public_filter_individual_key_enrollment USING btree (partition_no, input_key, enrollment_generation, registration_partition, registration, bootstrap);
 
 
 --
@@ -15532,6 +15856,27 @@ CREATE INDEX public_filter_key_enrollment_window ON semantic.public_filter_key_e
 --
 
 CREATE INDEX public_filter_mixed_page_scope ON semantic.public_filter_read_definition USING btree (partition_no, source_id, configuration, release_digest, md5((semantic.public_filter_mixed_page_scope(capture))::text), read_definition) WHERE ('["domain","accounts"]'::text = ANY (coverage_keys));
+
+
+--
+-- Name: public_filter_mixed_repair_domain; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX public_filter_mixed_repair_domain ON semantic.public_filter_read_definition USING btree (partition_no, source_id, configuration, release_digest, md5(((mixed_repair_domain -> 'kinds'::text))::text), read_definition) WHERE (('["domain","accounts"]'::text = ANY (coverage_keys)) AND (mixed_repair_domain IS NOT NULL));
+
+
+--
+-- Name: public_filter_mixed_unrestricted_kind_domain; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX public_filter_mixed_unrestricted_kind_domain ON semantic.public_filter_read_definition USING btree (partition_no, source_id, configuration, release_digest, md5((semantic.public_filter_mixed_kind_domain(capture, true))::text), read_definition) WHERE (('["domain","accounts"]'::text = ANY (coverage_keys)) AND (semantic.public_filter_mixed_kind_domain(capture, true) IS NOT NULL));
+
+
+--
+-- Name: public_filter_pending_mixed_enrollment; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX public_filter_pending_mixed_enrollment ON semantic.public_filter_bootstrap USING btree (partition_no, request_key) WHERE ((request_key ~~ 'mixed-enrollment:%'::text) AND (state = ANY (ARRAY['begun'::text, 'adopted'::text])) AND (coverage_publication IS NULL));
 
 
 --
@@ -15546,6 +15891,13 @@ CREATE INDEX public_filter_population_fenced ON semantic.public_filter_privacy_h
 --
 
 CREATE INDEX public_filter_population_start_observation ON semantic.public_filter_population_start USING btree (partition_no, observation, id);
+
+
+--
+-- Name: public_filter_prior_mixed_parent; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX public_filter_prior_mixed_parent ON semantic.public_filter_bootstrap USING btree (partition_no, read_definition, coverage_publication) WHERE ((snapshot_kind = 'pit'::text) AND (coverage_publication IS NOT NULL));
 
 
 --
@@ -15811,7 +16163,11 @@ CREATE INDEX search_selected_concept_broader ON semantic.search_selected USING b
 -- Name: search_selected_nonrelation_page; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX search_selected_nonrelation_page ON semantic.search_selected USING btree (route, subject_id, property, slot_id, candidate_id) WHERE (active AND (relation IS FALSE));
+CREATE INDEX search_selected_nonrelation_page ON semantic.search_selected USING btree ((
+CASE
+    WHEN (relation IS FALSE) THEN subject_id
+    ELSE NULL::uuid
+END), route, property, slot_id, candidate_id) WHERE (active AND (relation IS FALSE));
 
 
 --
@@ -15987,6 +16343,13 @@ CREATE TRIGGER acceptance_immutable BEFORE DELETE OR UPDATE ON semantic.acceptan
 --
 
 CREATE TRIGGER acceptance_immutable_truncate BEFORE TRUNCATE ON semantic.acceptance FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: public_filter_population_start account_additions_start; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER account_additions_start BEFORE INSERT ON semantic.public_filter_population_start FOR EACH ROW WHEN ((new.consumer ~~ '%discovery-g%'::text)) EXECUTE FUNCTION access.check_public_filter_additions();
 
 
 --
@@ -17928,6 +18291,13 @@ CREATE TRIGGER public_filter_ack_privacy_loss AFTER DELETE ON semantic.public_fi
 
 
 --
+-- Name: public_filter_key_enrollment public_filter_append_individual_key; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER public_filter_append_individual_key INSTEAD OF INSERT ON semantic.public_filter_key_enrollment FOR EACH ROW EXECUTE FUNCTION semantic.append_individual_enrollment_key();
+
+
+--
 -- Name: public_filter_bootstrap public_filter_bootstrap_baseline_seal; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -17977,10 +18347,17 @@ CREATE TRIGGER public_filter_home_receipt_immutable BEFORE UPDATE ON semantic.pu
 
 
 --
--- Name: public_filter_key_enrollment public_filter_key_generation_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+-- Name: public_filter_home_enrollment public_filter_keep_complete_enrollment_keys; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER public_filter_key_generation_immutable BEFORE UPDATE ON semantic.public_filter_key_enrollment FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_key_generation();
+CREATE TRIGGER public_filter_keep_complete_enrollment_keys BEFORE DELETE OR UPDATE OF partition_no, key_generation, bootstrap, registration_partition, registration ON semantic.public_filter_home_enrollment FOR EACH ROW WHEN ((old.key_generation IS NOT NULL)) EXECUTE FUNCTION semantic.retain_complete_enrollment_keys();
+
+
+--
+-- Name: public_filter_individual_key_enrollment public_filter_key_generation_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER public_filter_key_generation_immutable BEFORE UPDATE ON semantic.public_filter_individual_key_enrollment FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_key_generation();
 
 
 --
@@ -18009,6 +18386,20 @@ CREATE CONSTRAINT TRIGGER public_filter_repair_advance_commit AFTER INSERT ON se
 --
 
 CREATE TRIGGER public_filter_repair_advance_immutable BEFORE DELETE OR UPDATE ON semantic.public_filter_repair_advance FOR EACH ROW EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: public_filter_privacy_head public_filter_repair_privacy_lifetime; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER public_filter_repair_privacy_lifetime AFTER INSERT OR DELETE ON semantic.public_filter_privacy_head FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_source_change('@privacy');
+
+
+--
+-- Name: public_filter_privacy_head public_filter_repair_privacy_revision; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER public_filter_repair_privacy_revision AFTER UPDATE OF partition_no, "position", owner_epoch ON semantic.public_filter_privacy_head FOR EACH ROW WHEN ((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old."position" IS DISTINCT FROM new."position")) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch))) EXECUTE FUNCTION search.mark_public_filter_repair_source_change('@privacy');
 
 
 --
@@ -19793,6 +20184,14 @@ ALTER TABLE ONLY semantic.public_filter_home_enrollment
 
 
 --
+-- Name: public_filter_enrollment_word public_filter_enrollment_word_partition_no_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.public_filter_enrollment_word
+    ADD CONSTRAINT public_filter_enrollment_word_partition_no_fkey FOREIGN KEY (partition_no) REFERENCES core.partition(partition_no);
+
+
+--
 -- Name: public_filter_home_enrollment public_filter_home_enrollment_partition_no_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -19801,10 +20200,10 @@ ALTER TABLE ONLY semantic.public_filter_home_enrollment
 
 
 --
--- Name: public_filter_key_enrollment public_filter_key_enrollment_partition_no_bootstrap_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+-- Name: public_filter_individual_key_enrollment public_filter_key_enrollment_partition_no_bootstrap_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
 --
 
-ALTER TABLE ONLY semantic.public_filter_key_enrollment
+ALTER TABLE ONLY semantic.public_filter_individual_key_enrollment
     ADD CONSTRAINT public_filter_key_enrollment_partition_no_bootstrap_fkey FOREIGN KEY (partition_no, bootstrap) REFERENCES semantic.public_filter_home_enrollment(partition_no, bootstrap);
 
 

@@ -176,7 +176,7 @@ test('Fictional work references share family parts and retain independent exact 
       expect(primary.getAttribute('lang')).toBe('ja');
       expect(primary.getAttribute('href')).toBe(href);
       expect(primary.className).not.toContain('after:inset-0');
-      expect(row.className).toContain('has-[:focus-visible]:before:opacity-100');
+      expect(row.className).toContain('list-row-overlay');
       expect(row.querySelector('[data-slot="list-row-link"]')).toBeNull();
       expect(row.querySelector('form, input, select')).toBeNull();
       expect(host.querySelector('a a, a button, a input, a select, a form')).toBeNull();

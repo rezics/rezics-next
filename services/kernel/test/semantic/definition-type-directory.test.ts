@@ -18,12 +18,14 @@ import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 
+const tagValue = valueSchema('string', { pattern: '^[a-z]+$' });
+
 function release(shard: number, size: number): Release {
   const types: Release['types'] = {};
   for (let i = 0; i < size; i++) {
     const id = `test:T${shard}${String(i).padStart(3, '0')}`;
     types[id] = {
-      iri: `https://types.example/${id}`,
+      iri: `https://types.example/${id.slice('test:'.length)}`,
       labels: { en: 'Shared Type', ja: '型' },
       descriptions: { en: 'A short description.' },
       mappings: [],
@@ -47,7 +49,7 @@ function release(shard: number, size: number): Release {
         datatype: 'string',
         multivalued: true,
         qualifiers: [],
-        value: valueSchema('string'),
+        value: tagValue,
       },
     },
   };
@@ -104,7 +106,10 @@ test('mounted current Type pages and descriptors span releases, survive staging 
     }
     const shards = [release(0, 24), release(1, 24), release(2, 24)];
     const longId = `test:${'z'.repeat(4096)}`;
-    shards[2]!.types[longId] = { ...shards[2]!.types['test:T2000']!, iri: `https://types.example/${longId}` };
+    shards[2]!.types[longId] = {
+      ...shards[2]!.types['test:T2000']!,
+      iri: `https://types.example/${longId.slice('test:'.length)}`,
+    };
     // Original Release1 activation is also a usable, bounded directory and retains historical reads.
     expect((await call('/v1/definitions/releases', { release: shards[0] })).status).toBe(201);
     const legacyDigest = releaseDigest(shards[0]!);
@@ -172,9 +177,17 @@ test('mounted current Type pages and descriptors span releases, survive staging 
       language: 'ja',
       parents: ['test:T1000'],
       definition: { facets: ['test:tag'], listPresentation: { imageAspect: 'square' } },
-      properties: { 'test:tag': { datatype: 'string', value: valueSchema('string') } },
+      properties: { 'test:tag': { datatype: 'string', value: tagValue } },
     });
     expect((await call('/v1/definitionTypes?typeId=test%3AT1001')).body.types).toHaveLength(1);
+    const exact = new URLSearchParams({ locale: 'ja', limit: '3' });
+    for (const id of ['test:T1001', 'test:unknown', 'test:T1000']) exact.append('typeIds', id);
+    const selected = await call(`/v1/definitionTypes?${exact}`);
+    expect(selected.status).toBe(200);
+    expect(selected.body.types.map((entry: { typeId: string }) => entry.typeId)).toEqual(['test:T1001', 'test:T1000']);
+    expect(selected.body.next).toBeNull();
+    expect((await call(`/v1/definitionTypes?${exact}&cursor=${cursor}`)).status).toBe(400);
+    expect((await call(`/v1/definitionTypes?${exact}&typeId=test%3AT1001`)).status).toBe(400);
     expect((await call('/v1/definitionTypes/test%3Aunknown')).status).toBe(404);
     expect((await call('/v1/definitionTypes?limit=21')).status).toBe(400);
     expect(
@@ -214,8 +227,11 @@ test('mounted current Type pages and descriptors span releases, survive staging 
       next = page.body.next;
     }
     expect(all).toEqual(shards.flatMap((release) => Object.keys(release.types)).sort());
-    // Retiring a release through a smaller active catalogue also invalidates its pages.
-    expect((await call(`/v1/definitions/catalogues/${first.rootDigest}:activate`, { expected_head: 2 })).status).toBe(
+    // A newly built smaller catalogue retires a release. Previously closed roots stay closed.
+    const replacement = release(0, 24);
+    replacement.catalogue.version = '2';
+    const smaller = await build([replacement, shards[1]!]);
+    expect((await call(`/v1/definitions/catalogues/${smaller.rootDigest}:activate`, { expected_head: 2 })).status).toBe(
       200,
     );
     expect(
@@ -224,6 +240,7 @@ test('mounted current Type pages and descriptors span releases, survive staging 
     expect((await call('/v1/definitionTypes/test%3AT2000')).status).toBe(404);
     expect((await call(`/v1/definitions/releases/${legacyDigest}`)).body.release).toEqual(shards[0]);
     // At both catalogue sizes, the actual next-edge plan uses a range index and a fixed lookahead.
+    await pool.query('ANALYZE semantic.definition_type_edge');
     for (const catalogue of [first.rootDigest, grown.rootDigest]) {
       const plan = (
         await pool.query(
@@ -237,6 +254,14 @@ test('mounted current Type pages and descriptors span releases, survive staging 
       expect(JSON.stringify(plan)).toContain('definition_type_edge_pkey');
       expect(JSON.stringify(plan)).not.toContain('"Node Type":"Sort"');
     }
+    // Every key on a returned page must resolve in the same complete catalogue.
+    await pool.query(
+      'DELETE FROM semantic.definition_type_entry WHERE route=0 AND catalogue=$1 AND id::text=$2',
+      [smaller.rootDigest, JSON.stringify('test:T0001')],
+    );
+    const missingEntry = await call('/v1/definitionTypes?query=Shared&limit=20&locale=fr');
+    expect(missingEntry.status).toBe(503);
+    expect(missingEntry.body.code).toBe('semantic_not_ready');
   } finally {
     await pool.end();
   }

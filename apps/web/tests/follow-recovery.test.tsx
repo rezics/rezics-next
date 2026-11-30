@@ -52,7 +52,8 @@ test('failed edge reads recover through exact retry, retire confirmed keys and r
       return writes.length === 1 ? { ok: false, reason: 'unavailable' } : { ok: true, following: data.following };
     },
   }));
-  const { FollowTargetControl } = await import('../src/library/follow-target-control');
+  const { createLibrarySearchActionHost } = await import('../src/library/search-action-binding');
+  const { FollowTarget } = createLibrarySearchActionHost();
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('main');
   const root = createRoot(host as unknown as HTMLElement);
@@ -71,7 +72,7 @@ test('failed edge reads recover through exact retry, retire confirmed keys and r
       root.render(
         <QueryClientProvider client={client}>
           <LibraryApplicationBoundary>
-            <FollowTargetControl
+            <FollowTarget
               targetId="hidden-original"
               idempotencyKey="123e4567-e89b-42d3-a456-426614174000"
               onRemovalUnsettledChange={(_targetId, pending) => unsettled.push(pending)}

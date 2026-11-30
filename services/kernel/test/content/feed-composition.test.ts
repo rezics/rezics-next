@@ -44,6 +44,31 @@ function restore(previous: ReturnType<typeof tryContentApplication>, feed: Retur
   if (feed) bindFeedCapabilities(feed);
 }
 
+test('Home maps negotiated language ranges to an optional Discovery operand', async () => {
+  const actor = { kind: 'anonymous' } as const;
+  const reachedDiscovery = new Error('Discovery received the page request');
+  const operands: unknown[] = [];
+  const ports = createNativeFeedPorts(
+    {
+      ...dependencies,
+      async discovery(_principal, request) {
+        operands.push(Object.hasOwn(request, 'languages') ? request.languages : null);
+        throw reachedDiscovery;
+      },
+    },
+    () => actor,
+    composeContentFeed(),
+  );
+  const page = (languages: string[]) =>
+    ports.discovery!.page({ actor, languages, limit: 20, deadline: Date.now() + 2000 });
+  await expect(page([])).rejects.toBe(reachedDiscovery);
+  await expect(page(['x-private'])).rejects.toBe(reachedDiscovery);
+  await expect(page(['ja', 'JA', 'x-private', 'zh-Hant', 'en', 'de', 'fr', 'it', 'ko', 'ar', 'sv'])).rejects.toBe(
+    reachedDiscovery,
+  );
+  expect(operands).toEqual([null, null, ['ja', 'zh-Hant', 'en', 'de', 'fr', 'it', 'ko', 'ar']]);
+});
+
 test('default composition installs and retains real suppliers once before IO', async () => {
   const previous = tryContentApplication();
   const feed = tryFeedCapabilities();

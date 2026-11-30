@@ -726,7 +726,7 @@ test('graph and summary covering reads use unforced indexed access as their popu
     try {
       assertUnforcedIndexes('bounded graph expansion and node summaries', scale, raw, {
         'semantic.subject': 'subject_pkey',
-        'semantic.fact': ['fact_label', 'fact_terms'],
+        'semantic.fact': ['fact_label', 'search_fact_terms'],
         'semantic.outbound_link': 'outbound_link_present',
         'semantic.inbound_link': 'inbound_link_present',
       });

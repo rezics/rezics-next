@@ -2,8 +2,11 @@ import { afterAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import accountRead from '../../src/access/account-read.sql';
+import { createReviewDiscoverySource } from '../../src/content/review-discovery.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import {
+  createReviewDiscoveryEffect,
+  reviewDiscoveryInputRelay,
   openReviewDiscoveryWork,
   processReviewDiscoveryPage,
   readReviewDiscoveryProgress,
@@ -579,7 +582,53 @@ test('review gate admission records empty source progress and delivers existing 
     }
     const birth = (id: string) => original(id, 'com.rezics.subject.created.v1');
     const source = await birth(await f.subject('Review admission without an existing dependency'));
-    const empty = (await openReviewDiscoveryWork(pool, source))!;
+    const native = createReviewDiscoveryEffect(pool);
+    const population = createReviewDiscoverySource(
+      { clock: () => new Date(), pool, access: f.system.access, tokens: f.system.tokenKeys },
+      () => ({ actor: { kind: 'anonymous' }, deadline: Date.now() + 30_000 }),
+    );
+    const empty = { route: partitionOf(routeOf((source.data as { id: string }).id)!) * 16, id: source.id };
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await native.admit(client, source);
+      await client.query('ROLLBACK');
+      expect(
+        (
+          await client.query('SELECT id FROM content.review_discovery_work WHERE route=$1 AND id=$2', [
+            empty.route,
+            empty.id,
+          ])
+        ).rowCount,
+      ).toBe(0);
+      await expect(native.admit(client, { ...source, subject: Bun.randomUUIDv7() })).rejects.toThrow('unavailable');
+      await client.query('BEGIN');
+      await native.admit(client, source);
+      await client.query('COMMIT');
+      expect(
+        (
+          await client.query(
+            'SELECT announcement_pending,gate_empty_at_intake FROM content.review_discovery_work WHERE route=$1 AND id=$2',
+            [empty.route, empty.id],
+          )
+        ).rows,
+      ).toEqual([{ announcement_pending: true, gate_empty_at_intake: true }]);
+      expect(await population.populationInvalidationPending()).toBe(false);
+      expect((await population.pageWithCut(0, null, 1)).state).toBe('ready');
+      const inventory = await reviewDiscoveryInputRelay(pool).scanInventory!(client);
+      expect(inventory.map((item) => item.partition_no)).toContain(partitionOf(empty.route));
+    } finally {
+      client.release();
+    }
+    const receiver = reviewDiscoveryInputRelay(pool);
+    await receiver.run(partitionOf(empty.route));
+    const replay = await pool.connect();
+    try {
+      await native.admit(replay, source);
+    } finally {
+      replay.release();
+    }
+    expect((await receiver.run(partitionOf(empty.route))).envelopes).toBe(0);
     expect(await readReviewDiscoveryProgress(pool, empty)).toMatchObject({
       complete: true,
       version: '2',
@@ -606,7 +655,19 @@ test('review gate admission records empty source progress and delivers existing 
 
     const existing = await f.subject('Review admitted before its Subject event was processed');
     const published = await createReview(f, f.author, existing, 'Present at admission');
-    const pending = (await openReviewDiscoveryWork(pool, await birth(existing)))!;
+    const existingEvent = await birth(existing);
+    const staged = await pool.connect();
+    try {
+      await native.admit(staged, existingEvent);
+    } finally {
+      staged.release();
+    }
+    expect(await population.populationInvalidationPending()).toBe(true);
+    expect(await population.pageWithCut(0, null, 1)).toMatchObject({
+      state: 'preparing',
+      missing: 'lifecycle-invalidation',
+    });
+    const pending = (await openReviewDiscoveryWork(pool, existingEvent))!;
     expect(await readReviewDiscoveryProgress(pool, pending)).toMatchObject({ complete: false, version: '1' });
     expect(await processReviewDiscoveryPage(pool, pending)).toMatchObject({
       complete: true,
@@ -622,12 +683,28 @@ test('review gate admission records empty source progress and delivers existing 
       ).rowCount,
     ).toBe(1);
 
+    expect(await population.populationInvalidationPending()).toBe(false);
+    const intermediate = await f.subject('Review created between gate intake and announcement');
+    const between = await birth(intermediate);
+    const intake = await pool.connect();
+    try {
+      await native.admit(intake, between);
+    } finally {
+      intake.release();
+    }
+    expect(await population.populationInvalidationPending()).toBe(false);
+    await createReview(f, f.author, intermediate, 'Inserted after the exact empty gate observation');
+    await receiver.run(partitionOf(routeOf(intermediate)!));
+    expect(await population.populationInvalidationPending()).toBe(true);
+    const acquired = { route: partitionOf(routeOf(intermediate)!) * 16, id: between.id };
+    expect(await processReviewDiscoveryPage(pool, acquired)).toMatchObject({ complete: true, delivered: 1 });
+
     let later = await f.subject('Review racing a Subject gate');
     const authorHome = partitionOf(routeOf(f.author.accountId)!);
     if (partitionOf(routeOf(later)!) === authorHome) later = await f.subject('Review racing a cross-home Subject gate');
     expect(partitionOf(routeOf(later)!)).not.toBe(authorHome);
     const admission = observer.records.find(({ statement }) =>
-      statement.includes('INSERT INTO content.review_discovery_work'),
+      statement.includes('UPDATE content.review_discovery_work w SET announcement_pending=false'),
     );
     if (!admission) throw new Error('Review admission statement was not observed');
     const barrier = observer.hold({ statement: admission.statement }, 'after');

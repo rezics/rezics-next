@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { FeatureSlotsProvider } from '../shell/feature-slots';
 import type { SubjectPurchaseContext, SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { SubjectOffersRegion, SubjectOwnedBenefitsRegion } from '../checkout/subject-purchase';
 import { useSession } from '../session/query';
@@ -16,3 +18,7 @@ export const subjectPurchaseRegions = Object.freeze({
   publicRegion: CurrentSubjectOffersRegion,
   privateRegion: CurrentOwnedBenefitsRegion,
 }) satisfies SubjectPurchaseRegions;
+
+export function CurrentSubjectPurchaseProvider({ children }: { children: ReactNode }) {
+  return <FeatureSlotsProvider subjectPurchase={subjectPurchaseRegions}>{children}</FeatureSlotsProvider>;
+}

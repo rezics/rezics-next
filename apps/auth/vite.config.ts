@@ -4,6 +4,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { cloudflare, getLocalWorkerdCompatibilityDate } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { messageImports } from '../web/scripts/message-imports.ts';
+import { appMessagePlugin } from '../web/scripts/paraglide-vite.ts';
 import { viteNonceMarker } from './src/security/headers.ts';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,7 @@ export default defineConfig(async (context) => {
   const messages = preparedMessages
     ? []
     : [
-        (await import('@inlang/paraglide-js')).paraglideVitePlugin({
+        appMessagePlugin(appRoot, {
           project: './project.inlang',
           outputStructure: 'message-modules',
         }),
@@ -27,6 +28,8 @@ export default defineConfig(async (context) => {
   const persistence = createWorkerPersistence('auth', context, appRoot);
   return {
     base: command === 'serve' ? '/' : '/auth-assets/',
+    // Concurrent test servers must keep the optimized modules their Workers have already imported.
+    ...(persistence.owned && persistence.directory ? { cacheDir: resolve(persistence.directory, 'vite') } : {}),
     html: { cspNonce: viteNonceMarker },
     // Fonts stay on the page origin under default-src 'self'.
     build: { assetsInlineLimit: 0 },

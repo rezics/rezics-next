@@ -20,15 +20,16 @@ work-budget semantics.
 
 ## Reading-first Overview
 
-Decision: admitted Book, literary Series/Edition, Game and Screen readers share one presentation projection:
-recognizable identity and primary Library/reading actions; synopsis and important domain facts; the supplied native
-rating and up to three admitted reviews; then domain exploration. Long text expands in place. Keep Book bibliography,
-editions and series in their existing destinations, Game platforms and release browsing, and Screen seasons,
-episodes and personal progress with their native owners. Detailed relations retain canonical tabs even when their
-former preview fitted on Overview. No new preference, authority, aggregate or subject fact is inferred.
+Book, literary Series and Edition, Game and Screen readers lead with the cover, title, creator and primary Library state.
+The header can show a distinct short description when About has its own rich synopsis. One small eligible public
+mean links to the Ratings section. The upper-right overflow holds secondary Library actions, reactions and sharing.
+The complete admitted view navigation sits directly below the identity area. Overview follows one reading column
+at every width, with About and Ratings in separate full-width sections. Books lead into editions and the series, screen works into ordered
+seasons and episodes, and games into platforms and exact releases. A community section after the review excerpts
+links to the admitted Reviews, Discussion and Lists views. Each entire row is a link. Use the exact tab count when available. A plus marks a lower bound from distinct disclosed entries. An unknown count has no number.
 
-The page projection uses already planned composition slots and never changes native reads, ids, order within a
-stream, counts, Context, historical evidence or bounded return addresses. Game and Screen extensions disclose
+The page projection uses the planned composition slots and preserves native ids, stream order, counts, Context,
+historical evidence and bounded return addresses. Game and Screen extensions disclose
 secondary credits, relations and exact window/provenance information in place. Tags, names, editorial controls,
 Sources and Context tools remain mounted in an accessible Details disclosure after primary reading. Currentness,
 permission and unknown-command-outcome warnings stay beside their affected actions; attribution remains available
@@ -1688,14 +1689,15 @@ Decision: render the existing composition-owned header and primary actions once 
    status, progress and rating with one primary action (Continue, Start, Add). On phones the cover is a thumbnail
    beside the title. The primary action area follows that row at the full available width on phones: Library,
    progress, copies, Follow and Contribute retain their owner controls and never compete with the thumbnail for a
-   narrow column. On larger screens the header's top right holds the reaction cluster (like, love, laugh, insightful and sad, each with its count; a
-   subject has no upvote or downvote because its score is its rating) and an overflow menu that carries copy link
+   narrow column. Reading-first works use the single overflow described above. For other Subjects, on larger screens
+   the header's top right holds the reaction cluster (upvote, downvote, like, love,
+   laugh, insightful and sad, each with its count) and an overflow menu that carries copy link
    and report. One reaction per reader; choosing another kind replaces it. Signed-out readers see the counts and a
    sign-in link. Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh
    page-scoped observation, stays disabled while pending and keeps public counts visible.
 2. **About.** The summary (spoiler-safe by default), a short set of key facts chosen by the type's template, genres
    and the most-used tags, and content warnings.
-   When a subject has no summary, About shows its short description instead, and the header never shows one.
+   When a subject has no summary, About owns its short description. A reading header can use the short description when About has an independent rich synopsis.
    Long summaries start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
    text. A native Read more / Show less disclosure preserves the complete rich document, links and inline spoiler
    controls without clipping focusable content. An unavailable document keeps its actual unavailable state; a short
@@ -1707,7 +1709,11 @@ Decision: render the existing composition-owned header and primary actions once 
    cover, title, relation label and date. Series order is shown as order, not as a list of links.
 5. **Characters.** Main characters first, then supporting, each with portrait, name, role and cast.
 6. **Credits.** Principal staff by role, in credit order.
-7. **Ratings.** The score distribution, count and population, the reader's Realm scores, and a link to Reviews.
+7. **Ratings.** Reading-first works start with the public score. On phones and desktops, the score and vote count
+   precede the distribution in the same reading column. Readers can switch to the domain's designated media
+   Realm or a featured Realm to see that source's question, count and distribution. The current Realm takes priority,
+   followed by the reader's subscriptions. An unpublished mean stays absent. Rating a work and writing a review
+   have separate entry points. The full population directory remains available for further comparison.
 8. **Reviews and discussion.** Public Global and native Realm review/discussion windows retain Content's order,
    bylines, canonical thread links and bounded continuation. Current cards mount only the controls admitted by
    Content's selected-card advice on the exact thread and first-post revision. Recorded value, historical scale, question revision and original
@@ -2210,9 +2216,11 @@ Cost:
 
 ## Realm context
 
-The same subject page is reachable from the general site and from a Realm or Zone. The facts come from the
-selected Context, inheriting Global except where that Context accepts, replaces or suppresses a value. Current
-Context selection and population labeling use the native contract below. Realm ratings, reviews, discussion and
+The same Subject identity can be read on the general site and through an admitted Realm or Zone route.
+See [content identity, publication and routed presentation](architecture.md#content-identity-publication-and-routed-presentation).
+For a Realm read, facts come from the selected Context, inheriting Global except where that Context accepts,
+replaces or suppresses a value. Current Context selection and population labeling use the native contract below.
+Realm ratings, reviews, discussion and
 lists require their own population bindings before a page can consume them; a label alone does not establish those
 producers. Existing Global output must never be relabeled as Realm output.
 

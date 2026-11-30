@@ -14,7 +14,7 @@ import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ThreadReading, focusThreadPostLocation } = await import('../src/threads/thread-reading');
-const { ThreadReadingHeader, ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+const { ThreadReadingHeader, ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
 const target = {
   ...recorded.posts[0]!,
   id: '0192f3a0-6c1e-7b2a-9d4e-000000009999',

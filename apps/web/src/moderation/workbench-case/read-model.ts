@@ -1,12 +1,12 @@
-import {
-  reportSelection,
-  type PrivateReportPage,
-  type Report,
-  type ReportReadInput,
-  type ReportReadState,
-  type ReportTargetValue,
-  type ReportedRevision,
-  type ResolvedReportTarget,
+import { reportSelection } from '../report-selection';
+import type {
+  PrivateReportPage,
+  Report,
+  ReportReadInput,
+  ReportReadState,
+  ReportTargetValue,
+  ReportedRevision,
+  ResolvedReportTarget,
 } from '../reports-read';
 
 export type WorkbenchCaseSearch = {

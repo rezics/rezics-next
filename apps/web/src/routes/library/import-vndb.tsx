@@ -1,3 +1,5 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { hasKernelOrigin, kernelClient, preparePrivatePage } from '../../kernel/client';

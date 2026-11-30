@@ -113,7 +113,18 @@ test('screen episode windows retain ordered original memberships, disclosures, c
     queries,
   );
 
-  const read = await readScreenEpisodePage(client, profile.release, profile.public, 'en', realmId, 'opaque-page-two');
+  const membershipProperty = profile.release.properties['schema:isPartOf']!;
+  const release = {
+    ...profile.release,
+    properties: {
+      ...profile.release.properties,
+      'schema:isPartOf': {
+        ...membershipProperty,
+        qualifiers: membershipProperty.qualifiers.filter((id) => id !== 'schema:position'),
+      },
+    },
+  };
+  const read = await readScreenEpisodePage(client, release, profile.public, 'en', realmId, 'opaque-page-two');
   expect(queries).toEqual([
     {
       id: profile.public.subject.id,
@@ -162,7 +173,7 @@ test('screen episode windows retain ordered original memberships, disclosures, c
     hash: `#screen-episode-entry-${seasonMembership}`,
   };
   const html = renderToStaticMarkup(
-    bound(<ScreenEpisodeList locale="en" read={read} release={profile.release} origin={origin} />),
+    bound(<ScreenEpisodeList locale="en" read={read} release={release} origin={origin} />),
   );
   expect(html).toContain(`/en/subjects/${seasonId}/season-one`);
   expect(html).toContain(`/en/subjects/${episodeId}/the-special`);
@@ -300,7 +311,7 @@ test('unknown totals keep a sparse disclosed window continuable and oversized ev
       />,
     ),
   );
-  expect(emptyHtml).toContain('This film or series has no admitted profile facts yet.');
+  expect(emptyHtml).toContain('This film or series has no profile facts yet.');
 
   const terminalQueries: unknown[] = [];
   const terminalContinuation = await readScreenEpisodePage(
@@ -344,7 +355,7 @@ test('unknown totals keep a sparse disclosed window continuable and oversized ev
   );
   expect(continuationHtml).toContain('Previous');
   expect(continuationHtml).not.toContain('Continue');
-  expect(continuationHtml).not.toContain('This film or series has no admitted profile facts yet.');
+  expect(continuationHtml).not.toContain('This film or series has no profile facts yet.');
 
   const membership = statement(seasonMembership, profile.public.subject.id, ' 1/2 ');
   const sparse = await readScreenEpisodePage(

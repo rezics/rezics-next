@@ -4,8 +4,7 @@ import type { ContentCoverRef, ContentQueryClient } from '../contract/domain-por
 import type { SubjectReadingNativePort, SubjectReadingFence, SubjectReadingFenceTuple } from '../contract/index.ts';
 import type { ContextRecord } from '../context.ts';
 import { contextSnapshot } from '../context.ts';
-import { activeRelease, readRelease } from '../definition-release-read.ts';
-import { layeredRelease } from '../definition-release-read.ts';
+import { activeRelease, layeredRelease, readRelease } from '../definition-release-read.ts';
 import {
   readCurrentContentDocument,
   type CurrentContentDocumentRuntime,
@@ -21,6 +20,8 @@ import {
 import type { SubjectReadingApplication } from '../subject-reading-application.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from '../contract/subject-values.ts';
 import { readAnchoredFences, readCurrentSourceFences } from '../fences.ts';
+import emptySummary from '../empty-summary-current.sql';
+import { routeOf } from '../../route/route.ts';
 
 type Connection = Pool | Pick<PoolClient, 'query'>;
 type NativeFenceTuple = SubjectReadingFenceTuple & { field_group: 'facts' | 'summary' | 'cover' };
@@ -47,8 +48,15 @@ export function createNativeSubjectReadingPort(): SubjectReadingNativePort<
       return contextSnapshot(connection as Pool, context);
     },
     async readActiveRelease(connection) {
-      const active = await activeRelease(connection as Parameters<typeof activeRelease>[0]);
-      return active ? { digest: active.digest, release: active.release } : null;
+      return activeRelease(connection as Parameters<typeof activeRelease>[0]);
+    },
+    async emptySummaryCurrent(connection, ids, activation) {
+      const row = await emptySummary.run(connection, {
+        ...activation,
+        ids: [...ids],
+        routes: ids.map((id) => routeOf(id)!),
+      });
+      return row?.current === true;
     },
     readRelease(connection, digest) {
       return readRelease(connection as Parameters<typeof readRelease>[0], digest);

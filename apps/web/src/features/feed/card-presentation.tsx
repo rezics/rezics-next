@@ -1,3 +1,4 @@
+import { preciseNumber } from '@rezics/ui/utils';
 import { useId, useState, type ReactNode } from 'react';
 import {
   BookOpenIcon,
@@ -75,7 +76,17 @@ export function feedCardKindLabel(kind: FeedCardKind, locale: string): string {
 }
 
 /** The supplied source branch is the entire explanation; no ranking rationale is implied. */
-export function FeedCardContext({ item, kind, locale }: { item: FeedItem; kind: FeedCardKind; locale: string }) {
+export function FeedCardContext({
+  item,
+  kind,
+  locale,
+  showSource,
+}: {
+  item: FeedItem;
+  kind: FeedCardKind;
+  locale: string;
+  showSource: boolean;
+}) {
   const options = { locale: locale as Locale };
   const Icon = kindIcons[kind];
   const source =
@@ -90,8 +101,12 @@ export function FeedCardContext({ item, kind, locale }: { item: FeedItem; kind: 
         <Icon aria-hidden="true" className="size-4 shrink-0" />
         {feedCardKindLabel(kind, locale)}
       </span>
-      <span aria-hidden="true">·</span>
-      <span data-feed-card-source={item.source}>{source}</span>
+      {showSource ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <span data-feed-card-source={item.source}>{source}</span>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -218,7 +233,7 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
   // Posts inherit review context from their containing thread without carrying a summary kind.
   const context = 'reviewContext' in summary ? summary.reviewContext : undefined;
   if (context) {
-    const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 });
+    const number = preciseNumber(locale);
     const target = context.target;
     const citation = context.citation;
     return (
@@ -232,7 +247,7 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
           />
         ) : null}
         {citation.state === 'available' ? (
-          <span
+          <details
             className="min-w-0 [overflow-wrap:anywhere]"
             data-feed-review-citation
             data-question-id={citation.question.id}
@@ -244,28 +259,33 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
             data-question-scale-max={citation.question.scale.max}
             data-question-display-step={citation.question.scale.displayStep}
           >
-            <bdi>{citation.question.label}</bdi>
-            <span> · </span>
-            {m.thread_provenance_vote(
-              {
-                units: number.format(citation.units),
-                questionId: citation.question.id,
-                revision: number.format(citation.voteRevision),
-              },
-              options,
-            )}
-            <span> · </span>
-            {m.rating_question_revision({ revision: number.format(citation.question.revision) }, options)}
-            <span> · </span>
-            {m.subject_community_recorded_scale(
-              {
-                min: number.format(citation.question.scale.min),
-                max: number.format(citation.question.scale.max),
-                step: number.format(citation.question.scale.displayStep),
-              },
-              options,
-            )}
-          </span>
+            <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-ring">
+              <bdi>{citation.question.label}</bdi>
+              {' · '}
+              {m.discussion_provenance_details_rating_units({ units: number.format(citation.units) }, options)}
+            </summary>
+            <div className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {m.thread_provenance_vote(
+                {
+                  units: number.format(citation.units),
+                  questionId: citation.question.id,
+                  revision: number.format(citation.voteRevision),
+                },
+                options,
+              )}
+              <span> · </span>
+              {m.rating_question_revision({ revision: number.format(citation.question.revision) }, options)}
+              <span> · </span>
+              {m.subject_community_recorded_scale(
+                {
+                  min: number.format(citation.question.scale.min),
+                  max: number.format(citation.question.scale.max),
+                  step: number.format(citation.question.scale.displayStep),
+                },
+                options,
+              )}
+            </div>
+          </details>
         ) : citation.state === 'absent' ? (
           <span data-feed-review-citation="absent">{m.thread_review_citation_absent({}, options)}</span>
         ) : (

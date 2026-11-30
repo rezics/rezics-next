@@ -5078,6 +5078,7 @@ export declare function mediaModerationRoutes(app: ReturnType<typeof sourceFence
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

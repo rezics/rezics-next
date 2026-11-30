@@ -1,3 +1,5 @@
+import type { FeedPostPhoto } from './contract/feed.ts';
+import { readFeedPostPhotos, type FeedPhotoRead } from './feed-post-photos.ts';
 import type { FeedAuthor } from './feed-contract.ts';
 import { feedAuthor, feedExcerpt } from './feed-summary.ts';
 import { ContentNotFoundError, discloseThreads, readCitationDisclosure, readPost } from './reads.ts';
@@ -31,6 +33,7 @@ export type FeedContentContextValue = Readonly<{
   post: PostEntry | null;
   threadAuthor?: FeedAuthor;
   postAuthor?: FeedAuthor;
+  photos?: readonly FeedPostPhoto[];
   reviewContext?: FeedReviewContext;
   parentContext?: FeedParentContext;
 }>;
@@ -260,7 +263,8 @@ type ContextOwnerOptions = Readonly<{
   authors?: boolean;
 }>;
 
-export type FeedContentContextOptions = ContextOwnerOptions & Readonly<{ observeThreads?: FeedThreadObserver }>;
+export type FeedContentContextOptions = ContextOwnerOptions &
+  Readonly<{ observeThreads?: FeedThreadObserver; readPhotos?: FeedPhotoRead }>;
 
 async function loadOwners(
   dependencies: FeedContentContextDependencies,
@@ -435,6 +439,7 @@ function composeValues(
   references: readonly FeedContentContextReference[],
   content: ContentObservation,
   owners: OwnerViews,
+  photos?: ReadonlyMap<string, readonly FeedPostPhoto[]>,
 ): ReadonlyMap<string, FeedContentContextValue> {
   return new Map(
     references.map((reference) => {
@@ -448,6 +453,9 @@ function composeValues(
           : undefined;
       const postSummary =
         post?.availability === 'available' ? feedAuthor(owners.accounts.get(post.authorId)) : undefined;
+      const selectedPost = reference.postId ? post : thread?.firstPost;
+      const currentPhotos =
+        selectedPost?.availability === 'available' ? photos?.get(selectedPost.revisionId) : undefined;
       const review = thread ? reviewContext(thread, owners) : undefined;
       const parent = post ? parentContext(reference, post, content, owners) : undefined;
       return [
@@ -457,6 +465,9 @@ function composeValues(
           post,
           ...(threadSummary ? { threadAuthor: threadSummary } : {}),
           ...(postSummary ? { postAuthor: postSummary } : {}),
+          ...(currentPhotos?.length && currentPhotos[0]!.image.containerId === selectedPost?.threadId
+            ? { photos: currentPhotos }
+            : {}),
           ...(review ? { reviewContext: review } : {}),
           ...(parent ? { parentContext: parent } : {}),
         },
@@ -499,6 +510,18 @@ export async function prepareFeedContentContext(
     async finish() {
       if (completed) throw new TypeError('Feed context composition can finish only once');
       completed = true;
+      const photos = options.readPhotos
+        ? await readFeedPostPhotos(
+            references.map((reference) => {
+              const thread = initial.threads.get(reference.threadId);
+              if (thread?.availability !== 'available' || thread.firstPost.availability !== 'available') return;
+              return reference.postId
+                ? initial.posts.get(postKey(reference.threadId, reference.postId))?.value
+                : thread.firstPost;
+            }),
+            options.readPhotos,
+          )
+        : undefined;
       const current = await loadContent(
         dependencies,
         references,
@@ -515,7 +538,7 @@ export async function prepareFeedContentContext(
       }
       const owners = await loadOwners(dependencies, enrichment, references, current, context, languages, options);
       if (owners.confirmSubjects && !(await owners.confirmSubjects())) throw new ProblemError('dependency_unavailable');
-      return { contexts: composeValues(references, current, owners), anchors: current.anchors };
+      return { contexts: composeValues(references, current, owners, photos), anchors: current.anchors };
     },
   };
 }

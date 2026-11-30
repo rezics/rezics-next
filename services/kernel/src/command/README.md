@@ -20,6 +20,10 @@ An expired or uncertain checkout is retired and its underlying pool client is re
 with an error; late body or callback code has no further SQL dispatch authority. The
 executor retains custody of the original callback and its eventual settlement.
 
+Ordinary external Access preparation mints its attempt time with a single database clock query.
+The checkout observes the request deadline. The clock query receives the shorter of its 200 ms
+budget and the remaining deadline. The backend returns to the pool before the foreign owner runs.
+
 A fresh `subject.create` advances the published identity basis at its command home modulo 64.
 Replicas compete for that shard on the original bounded checkout before starting the serializable
 writer. A busy shard admits an authorized receipt lookup. A hit returns the existing result. After
@@ -265,9 +269,10 @@ Work-step mode adds only `mode: 'work-step'`. It has no actor, bearer, principal
 The registered DBOS step passes the intent's recorded partition and account ids again. This mode authorizes
 no disclosure: later requests must obtain current Access authorization before disclosing prepared data.
 
-Each attempt enters the command gate, mints one authoritative time, then prepares Access evidence without
-holding a resource connection. On resource checkout it starts SERIALIZABLE with the executor's 200ms
-`lock_timeout` and remaining deadline as `statement_timeout`. Access final authorization runs at this same
+Each attempt enters the command gate and mints one authoritative time. An external Access preparation
+gets that time from one bounded native statement and runs after its connection is released. A work step or
+request without external preparation obtains time and sets both timeouts in its own SERIALIZABLE transaction.
+The executor sets a 200ms `lock_timeout` and the remaining deadline as `statement_timeout`. Access final authorization runs at this same
 time before any write; receipt-only authorization denies. Next a receipt-free sibling of the no-effect
 fence probes the active partition primary key `FOR SHARE`, followed by each named account primary key in
 id order. These use `shareAccount`'s exact SQL and active/unfenced rule and retain their locks until commit.

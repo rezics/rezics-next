@@ -10,7 +10,7 @@ import type { PublicFilterDependencyKey } from './public-filter-source-contract.
 const lookup = (knownRegistration: boolean) => `/* semantic.terminal-discovery-population */
 WITH i AS MATERIALIZED (SELECT $1::text AS target,$2::text AS uuid,$3::text AS digest,$4::text AS route_digest,
   $5::jsonb AS dependencies,$6::text[] AS required,CASE WHEN $10::pg_snapshot IS NULL
-    THEN semantic.discovery_read_domain($7::text) ELSE $7::jsonb END AS domain,
+    THEN semantic.public_filter_mixed_repair_domain($7::text) ELSE $7::jsonb END AS domain,
   $8::uuid AS pinned,$9::uuid[] AS ids,$10::pg_snapshot AS started,$11::uuid AS allocation),
 active AS MATERIALIZED (SELECT digest,head FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1),
 location AS MATERIALIZED (
@@ -44,7 +44,7 @@ location AS MATERIALIZED (
       AND b.state='adopted' AND b.account_after=4096 AND b.coverage_after=4096 LIMIT 1
   ) adopted
   CROSS JOIN LATERAL (
-    SELECT d.coverage_keys,d.dependency_keys,semantic.discovery_read_domain(d.capture) AS mixed_repair_domain FROM semantic.public_filter_read_definition d
+    SELECT d.coverage_keys,d.dependency_keys,d.mixed_repair_domain FROM semantic.public_filter_read_definition d
     WHERE (d.partition_no,d.read_definition)=(0,p.definition)
       AND (d.release_digest,d.source_id,d.configuration)=(p.digest,p.source_id,p.configuration) LIMIT 1
   ) d
@@ -56,7 +56,7 @@ location AS MATERIALIZED (
 ), population AS MATERIALIZED (
   SELECT p.*,o.source_id,o.configuration,o.owner_epoch,o.release_head,o.physical_generation,o.allocation
   FROM i CROSS JOIN original o CROSS JOIN LATERAL
-    semantic.public_filter_mixed_coverage(i.target,i.uuid,o.read_definition,o.bootstrap,o.consumer) p
+    semantic.public_filter_mixed_certified_cut(i.target,i.uuid,o.read_definition,o.bootstrap,o.consumer) p
   WHERE p.definition=o.read_definition AND p.registration=o.id
     AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.coverage_keys))
     AND NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(p.registration,p.bootstrap,NULL,1))
@@ -67,7 +67,8 @@ SELECT p.bootstrap,p.definition,p.registration,p.generation::text,p.covered_gene
   p.configuration,p.owner_epoch,p.release_head,p.physical_generation,p.allocation,identity.structural AS identity_history,
   i.domain::text AS request_domain, coalesce(i.started,pg_current_snapshot())::text AS started
 FROM i CROSS JOIN population p CROSS JOIN (${freshSearchIdentityBasisSql}) identity
-WHERE access.discovery_population_current(coalesce(i.started,pg_current_snapshot()))
+WHERE access.account_discovery_additions_visible(coalesce(i.started,pg_current_snapshot()))
+  AND access.discovery_population_current(coalesce(i.started,pg_current_snapshot()))
   AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_head WHERE population_fenced)
   AND NOT EXISTS (SELECT FROM keys k LEFT JOIN LATERAL (SELECT source_epoch,source_position
     FROM search.public_filter_coverage_baseline
@@ -82,8 +83,8 @@ WHERE access.discovery_population_current(coalesce(i.started,pg_current_snapshot
 
 // A locator can only reduce the candidate seek. Every request still validates the complete
 // current certificate against its own physical generation, compiled capture and snapshot.
-const findCertificate = { name: 'semantic_terminal_discovery_find_v2', text: lookup(false) };
-const readCertificate = { name: 'semantic_terminal_discovery_point_v2', text: lookup(true) };
+const findCertificate = { name: 'semantic_terminal_discovery_find_v1', text: lookup(false) };
+const readCertificate = { name: 'semantic_terminal_discovery_point_v1', text: lookup(true) };
 const lastCertified = new WeakMap<
   Pool,
   { target: string; allocation: string; bootstrap: string; registration: string }

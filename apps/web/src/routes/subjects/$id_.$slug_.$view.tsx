@@ -1,3 +1,6 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
+import { CurrentSubjectPurchaseProvider } from '../-subject-purchase';
 import { contextSubjectAddress } from '../../features/pages/context-subject';
 import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
@@ -38,7 +41,6 @@ import {
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { WriteReviewAction } from '../../subject/write-review';
-import { subjectHead } from '../../features/pages/subject-head';
 import { pageHeadContext } from '../../shell/head-context';
 import { subjectRouteSearchLimit, subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { SubjectCandidateCuration } from '../../features/pages/curate-view';
@@ -305,9 +307,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       relations,
     };
   },
-  head: ({ loaderData, match }) =>
+  head: async ({ loaderData, match }) =>
     loaderData
-      ? subjectHead(loaderData.page, {
+      ? (await import('../../features/pages/subject-head')).subjectHead(loaderData.page, {
           ...pageHeadContext(match.pathname),
           paths: loaderData.paths,
           shareCard: loaderData.shareCard,
@@ -324,6 +326,14 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
 });
 
 function SubjectViewRoute() {
+  return (
+    <CurrentSubjectPurchaseProvider>
+      <CurrentSubjectView />
+    </CurrentSubjectPurchaseProvider>
+  );
+}
+
+function CurrentSubjectView() {
   const {
     type,
     frame,
@@ -404,13 +414,15 @@ function SubjectViewRoute() {
       {...(view === 'reviews'
         ? {
             actions: (
-              <WriteReviewAction
-                subjectId={frame.id}
-                subjectTitle={frame.title.text}
-                session={reviewSession}
-                locale={locale}
-                returnTo={currentHref}
-              />
+              <div id="write-review" className="scroll-mt-24">
+                <WriteReviewAction
+                  subjectId={frame.id}
+                  subjectTitle={frame.title.text}
+                  session={reviewSession}
+                  locale={locale}
+                  returnTo={currentHref}
+                />
+              </div>
             ),
           }
         : {})}

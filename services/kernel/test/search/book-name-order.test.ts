@@ -96,6 +96,33 @@ test('Book grain selections collect the first mapped names and resume ties on th
         expect(generic.result.hits.map((hit) => hit.sort)).toEqual(resumed.result.hits.map((hit) => hit.sort));
         expect(generic.result.total.relation).toBe('lower_bound');
         expect(generic.engineIteratorSteps).toBeUndefined();
+        // An indexed sort also serves unfiltered, compound and scored predicates.
+        const ordinary = async (predicate: Partial<Parameters<typeof queryPublicFilterConsumerPit>[2]>) =>
+          (
+            await queryPublicFilterConsumerPit(
+              search,
+              observation,
+              { sort: 'name', size: 3, ...predicate },
+              {
+                deadline: Date.now() + 10_000,
+              },
+              undefined,
+              true,
+            )
+          ).result.hits.map((hit) => hit.id);
+        expect(await ordinary({})).toEqual([id(0), id(1), id(2)]);
+        expect(await ordinary({ filterDocument: { not: { type: { in: [BOOK_CATALOGUE_TYPES[0]] } } } })).toEqual([
+          id(1),
+          id(2),
+          id(4),
+        ]);
+        expect(
+          await ordinary({
+            query: { term: { id: id(0) } },
+            boost: 'arbitrary',
+            filterDocument: { type: { in: [BOOK_CATALOGUE_TYPES[1]] } },
+          }),
+        ).toEqual([]);
         const missing = await read([...BOOK_CATALOGUE_TYPES], ['\u{10ffff}', id(0)]);
         expect(missing.result.hits.map((hit) => hit.sort)).toEqual([[null, id(12)]]);
       } finally {

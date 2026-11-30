@@ -47,6 +47,7 @@ import { refreshBoardRankBatch } from './board-rank.ts';
 import {
   CONVERSATION_ACTIVITY_HOME_WINDOW,
   pendingConversationActivityHomes,
+  prepareConversationActivityHomes,
   repairConversationActivityPage,
 } from './conversation-activity-repair.ts';
 import { createErasureJob } from './erasure-job.ts';
@@ -506,13 +507,21 @@ async function registerWork(
     async (partition: number) => repairConversationActivityPage(context.pool, partition, now() + 30_000),
     { name: 'content.conversation-activity.repair.page', ...retry },
   );
+  const prepareConversationWindow = DBOS.registerStep(
+    (homes: readonly number[]) => prepareConversationActivityHomes(context.pool, homes, now() + 30_000),
+    { name: 'content.conversation-activity.repair.prepare-homes', ...retry },
+  );
   DBOS.registerWorkflow(
     async (_scheduledDate: Date, _context: unknown) => {
       const selectDue = await DBOS.patch('content.conversation-activity.select-homes');
+      const selectHomes =
+        selectDue && (await DBOS.patch('content.conversation-activity.batch-empty-census'))
+          ? prepareConversationWindow
+          : conversationActivityHomes;
       const width = selectDue ? CONVERSATION_ACTIVITY_HOME_WINDOW : PARTITION_CONCURRENCY;
       for (let offset = 0; offset < partitions.length; offset += width) {
         const window = partitions.slice(offset, offset + width);
-        const homes = selectDue ? await conversationActivityHomes(window) : window;
+        const homes = selectDue ? await selectHomes(window) : window;
         for (let n = 0; n < homes.length; n += PARTITION_CONCURRENCY)
           await Promise.all(homes.slice(n, n + PARTITION_CONCURRENCY).map(conversationActivityRepairPage));
       }

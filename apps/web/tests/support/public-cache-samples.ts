@@ -19,17 +19,22 @@ const agentPath = `/en/@${agent.handle}`;
 
 export const publicCacheSamples: Record<string, string> = {
   '/': '/en',
+  '/books': '/en/books',
+  '/collections/': '/en/collections',
   '/search': '/en/search?q=The',
   '/realms/$id': `/en/realms/${realm.realm.realmId}`,
   '/spaces/$address': `/en/spaces/${space.address}`,
   '/boards/$id': `/en/boards/${board.board.id}`,
   '/threads/$id_/$slug': threadPath,
-  '/subjects/$id_/$slug': subjectPath,
-  '/subjects/$id_/$slug_/$view': subjectViewPath,
-  '/subjects/$id_/$slug_/relations': subjectViewHref(continuationSubject, 'en', 'relations'),
   '/@{$handle}': agentPath,
   '/@{$handle}_/$view': '/en/@helper/reviews',
   '/collections/$id': `/en/collections/${collection.collection.id}`,
 };
+
+export const privateSubjectSamples = [
+  subjectPath,
+  subjectViewPath,
+  subjectViewHref(continuationSubject, 'en', 'relations'),
+];
 
 export const publicCacheGrowthSample = `${threadPath}?cache-test=recorded`;

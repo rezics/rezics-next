@@ -38,6 +38,10 @@ export function currentTerms(facts: TermRow[]) {
   };
 }
 
+export function currentTermTuples(tuples: readonly TermTuple[]) {
+  return currentTerms(tuples.map(([kind, language, operation, body]) => ({ kind, language, operation, body })));
+}
+
 /** A ready candidate with no selected statements has only native terms for current
  * text, match evidence and display. Wider windows use the complete Subject reader. */
 export async function readCatalogueTextCandidate(pool: Pool, id: string): Promise<SubjectSnapshot | null> {
@@ -57,7 +61,6 @@ export async function readCatalogueTextCandidate(pool: Pool, id: string): Promis
   if (row.type === null) return { partition, position, subjects: [] };
   const raw = (row.facts ?? []) as TermTuple[];
   if (!row.ready || row.selected || raw.length > 64) return null;
-  const facts = raw.map(([kind, language, operation, body]) => ({ kind, language, operation, body }));
   return {
     partition,
     position,
@@ -68,7 +71,7 @@ export async function readCatalogueTextCandidate(pool: Pool, id: string): Promis
         visibility: row.redirect ? 'hidden' : (row.visibility as IndexedSubject['visibility']),
         redirect: row.redirect,
         securityRevision: Number(row.revision),
-        ...currentTerms(facts),
+        ...currentTermTuples(raw),
         statements: [],
       },
     ],

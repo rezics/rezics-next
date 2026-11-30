@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { readReactionCounts, projectReactionCounts } from '../../src/content/reaction-projection.ts';
@@ -26,13 +26,12 @@ afterAll(async () => {
 async function subject(label: string): Promise<string> {
   const id = newId(f.targetRoute);
   await createSubject(f.db.pool, {
-    actor: await f.verified(f.managerId),
+    ...(await f.subjectCommand('subject:create')),
     target: { route: f.targetRoute, id },
     idempotencyKey: crypto.randomUUID(),
     digest: createHash('sha256').update(id).digest(),
     item: { type: 'schema:Book', labels: { en: label } },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
   });
   await f.grant(id, ['reaction:set']);
   return id;
@@ -90,26 +89,16 @@ test('a person sets, changes and clears one reaction on a subject, and counts an
   expect((await counts(targetId)).counts).toEqual([]);
 });
 
-test('subject reactions accept the five emoji kinds and reject score reactions with the invalid-kind error', async () => {
+test('subject reactions accept all seven kinds in one slot', async () => {
   const targetId = await subject('Reaction kinds');
   const actor = await f.verified();
-  for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad'] as const) {
+  for (const kind of ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'] as const) {
     await commands.setReaction(
       { clock: () => new Date(), pool: f.db.pool, access: f.access },
       actor,
       { targetKind: 'subject', targetId, kind },
       request(),
     );
-  }
-  for (const kind of ['upvote', 'downvote'] as const) {
-    await expect(
-      commands.setReaction(
-        { clock: () => new Date(), pool: f.db.pool, access: f.access },
-        actor,
-        { targetKind: 'subject', targetId, kind },
-        request(),
-      ),
-    ).rejects.toThrow('Invalid reaction kind');
   }
 });
 
@@ -136,19 +125,11 @@ test('unknown and unreadable subjects are not found, and a merged subject reacti
 
   await mergeSubjects(f.db.pool, {
     subjects: [targetId, mergedId],
-    actor: await f.verified(f.managerId),
+    ...(await f.subjectCommand('subject:merge')),
     idempotencyKey: crypto.randomUUID(),
     digest: createHash('sha256').update(`${targetId}:${mergedId}`).digest(),
     release: { digest: bundledDigest, release: bundledRelease },
     deadline: Date.now() + 30_000,
-    authorization: {
-      action: 'subject:merge',
-      resource: { route: 0, id: GLOBAL_CONTEXT },
-      denied: () => new Error('Denied'),
-      async authorize() {
-        return 'execute';
-      },
-    },
   });
   const survivor = [targetId, mergedId].sort()[0]!;
   const redirected = [targetId, mergedId].sort()[1]!;

@@ -23,3 +23,32 @@ test('a custom Content validator retains its semantic refusals and the original 
   expect(schema.validate('published')).toEqual({ value: 'published' });
   expect(schema.validate(null)).toHaveProperty('issues');
 });
+
+test('recursive references stay local to their declaration across successive values', () => {
+  const tree = (label: 'number' | 'string') =>
+    Type.Cyclic(
+      {
+        Node: Type.Object(
+          {
+            value: label === 'number' ? Type.Number() : Type.String(),
+            children: Type.Array(Type.Ref('Node')),
+          },
+          { additionalProperties: false },
+        ),
+      },
+      'Node',
+    );
+  const numbers = strictContentSchema(tree('number'))['~standard'];
+  const strings = strictContentSchema(tree('string'))['~standard'];
+  const numeric = { value: 1, children: [{ value: 2, children: [] }] };
+  const text = { value: 'one', children: [{ value: 'two', children: [] }] };
+  for (const [schema, valid, invalid] of [
+    [numbers, numeric, text],
+    [strings, text, numeric],
+  ] as const) {
+    expect(schema.validate(valid)).toEqual({ value: valid });
+    expect(schema.validate(invalid)).toHaveProperty('issues');
+    expect(schema.validate({ ...valid, children: [invalid] })).toHaveProperty('issues');
+    expect(schema.validate(valid)).toEqual({ value: valid });
+  }
+});

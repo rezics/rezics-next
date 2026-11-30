@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { anonymousReadMode } from '../src/kernel/credential.ts';
-import { publicCacheGrowthSample, publicCacheSamples } from './support/public-cache-samples.ts';
+import { privateSubjectSamples, publicCacheGrowthSample, publicCacheSamples } from './support/public-cache-samples.ts';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -52,14 +52,13 @@ const originalHtmlRewriter = globalThis.HTMLRewriter;
 test('the generated router marks only the public page routes for shared caching', () => {
   const expected = [
     '/',
+    '/books',
+    '/collections/',
     '/search',
     '/realms/$id',
     '/spaces/$address',
     '/boards/$id',
     '/threads/$id_/$slug',
-    '/subjects/$id_/$slug',
-    '/subjects/$id_/$slug_/$view',
-    '/subjects/$id_/$slug_/relations',
     '/@{$handle}',
     '/@{$handle}_/$view',
     '/collections/$id',
@@ -72,6 +71,7 @@ test('the generated router marks only the public page routes for shared caching'
   }
 
   for (const path of [
+    ...privateSubjectSamples,
     '/en/library/',
     '/en/settings',
     '/en/checkout',
@@ -82,6 +82,21 @@ test('the generated router marks only the public page routes for shared caching'
     '/en/boards/board-1/new',
   ]) {
     expect(isPublicCacheRequest(new Request(`https://rezics.test${path}`)), `${path} must stay private`).toBe(false);
+  }
+});
+
+test('the public index resolves independently of private nested indexes and unmatched descendants', () => {
+  for (const locale of ['en', 'ja', 'zh-Hant']) {
+    for (const [path, expected] of [
+      ['', true],
+      ['/books', true],
+      ['/my/contexts', false],
+      ['/my/zones/', false],
+      ['/my/zones/create', false],
+      ['/search/unknown/nested', false],
+      ['/subjects/%', false],
+    ] as const)
+      expect(isPublicCacheRequest(new Request(`https://rezics.test/${locale}${path}`)), path).toBe(expected);
   }
 });
 

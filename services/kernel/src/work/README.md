@@ -295,8 +295,9 @@ keys, 64 history rows, 64 KiB payloads, 4 KiB metadata, 139 execution rows and 1
 
 Every INSERT and UPDATE of `workflow_status`, `workflow_input`, `workflow_output`, `operation_outputs`,
 `workflow_events`, `workflow_events_history`, `notifications` and `streams` passes an SDK-installed native row guard.
-The guard upserts the actual ID's control row and holds its native row lock through the writer's COMMIT. A conflicting
+The guard locks the actual ID's live control row through the writer's COMMIT. Existing writers reuse its tuple. The first writer inserts it and competing first writers inspect the locked conflicting row. A conflicting
 tombstone is checked against the current locked tuple; an older transaction snapshot cannot admit a stale writer.
+Queue selection skips permanently closed workflow IDs in both ordinary and partitioned dequeue. Retiring an enqueued workflow leaves its retained status intact and allows the next runnable workflow to be claimed.
 The same guards therefore cover previous executors, transactional enqueue, SQL enqueue, queue claims/recovery,
 status/output/error updates, steps, messages, events, history, streams, rewind and input restoration. Notifications
 guard their actual destination ID. New child/fork status rows also guard their parent/source ID. Existing children

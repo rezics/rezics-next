@@ -817,6 +817,19 @@ privacy coverage: those remain independently required by the existing privacy re
 real Search registration via `readGenerationPublicationCustody`, then records the cut. Mixed roots retain
 all 4096 Account/claim homes through bounded retained enrollment steps; incomplete capture is unready. Original
 heads and baseline receipts are immutable, so reduce/restore/repair ACK cannot renew them.
+When a fresh mixed query can use several certified roots, a previous attachment locates a candidate.
+Source checks its current registration homes and pending dependencies before selecting it again. If it has
+fallen behind, Source searches compatible certified roots for that physical incarnation and prefers one
+whose enrolled dependencies are current. A historical root can still support repair. An existing page
+keeps its original root and independently checks its live privacy, owner and physical evidence.
+
+During Discovery replacement, the worker enrolls the new physical allocation while maintaining the active one.
+If the previous allocation has an acknowledged public population, the replacement's own intrinsic definition
+must carry the current release, settled physical execution, verified terminal repair step and all 4096 native
+acknowledgements before Search may switch the alias. A pending input, writer fence or effective home holds
+publication. Semantic observes a reconciling or ready allocation only for this maintenance decision.
+Serving still requires the active generation and revalidates its own query and privacy evidence.
+
 `adopt` requires exact canonical custody, consumer, definition, snapshot kind and original covered locator.
 The Source adoption row stores only the canonical observation locator, never a copied PIT or execution record.
 Recovery resolves real Search custody without recapturing a cut, including retain/open committed before adoption;
@@ -846,6 +859,11 @@ baseline and its acknowledgement retain their original home and enqueue revision
 
 Decision: new retained steps batch up to `min(input_limit,128)` contiguous empty Semantic homes, Account-key homes,
 or creation windows. Raw Subject and Account keys follow their existing owner advancement and projection paths.
+A fully funded Semantic scan for mixed Discovery or an original unheld Subject publication can retain its
+ordered key and committed owner advancement in one step. The command ID binds the bootstrap, execution,
+predecessor and Subject, including when the command commits before the step is retained. Verification replays
+the exact scan and independently checks the owner's transaction, epoch and position. Original one-phase
+steps keep their existing replay, and a scan-only allowance still visits keys without issuing commands.
 Mixed Discovery can also close up to 32 contiguous windows in one funded read when every captured position has
 exactly one event and none require a Subject or Account repair. The larger offer applies to creation windows.
 A gap, incomplete event group or relevant event leaves
@@ -877,8 +895,9 @@ it does not call the served-population reader. This closes captured page replay,
 not current population eligibility. An independently replayed empty-window batch stores its first home in the
 indexed `verified_home`; its immutable step state retains the contiguous range. Individual bridge steps store their
 single closed home in the same index. The complete terminal retains an `ack_after`
-frontier; it advances one home only after the real registration-home ACK has committed and Source has
-adopted that native receipt. Crash recovery repeats that same home, never a newer baseline.
+frontier. Source advances it only through contiguous original homes whose registration ACKs committed and
+whose receipts Source verified. A bounded window can advance several such homes together. Crash recovery
+resumes from the retained frontier against the same baseline.
 
 The internal step API is `readRepairStep(request: NativeSourceRepairStepRead,
 context: PublicFilterConsumerContext): Promise<NativeSourceRepairStepVerification>`. Its request is exactly
@@ -898,7 +917,7 @@ The verifier consumes the existing original-page readers in `public-filter-proje
 projection page rechecks the privacy heads bound by its original digest, including the original,
 terminal and dependency homes, against their active owners. Its proof survives replacement of the
 mutable projection build by another consumer. A progress page still requires its original build to
-resume the projection. Both paths retain the independent Source command and revision checks. The existing
+resume the projection. Both paths retain the independent Source command and revision checks. A successfully verified native step tells its receiver whether it depended on a mutable projection build. That evidence belongs to this invocation and Source binding. The existing
 `public-filter-creation-window.ts` exports `readPublicFilterCreationWindow` and
 `readPublicFilterCreationEvent`; they resolve the enrolled bootstrap's original creation checkpoint and
 bounded outbox interval, then verify each actual event position and event-group continuation. These are
@@ -926,10 +945,16 @@ home/key revision CAS retain responsibility for pending retirement across every 
 The installed maintained-population/page-root path owns current coverage through refills and final projection.
 Captured-prefix repair/ACK never independently authorizes old observations or default delivery.
 Mixed Discovery can attach a fully acknowledged baseline after alias publication while its original settlement
-records remain retained. Each served page obtains a fresh observation. Native page widths with identical public
-capture scope can attach the same baseline. The retained definitions still bind their exact width, and attachment
-checks the complete tagged capture apart from `size` and `pageSize`, the compiler closure, the exact Search
-consumer controls and the current physical generation. A new attachment seeks up to four compatible definitions.
+records remain retained. Each served page obtains a fresh observation bound to its exact filter, text, order and
+width. A canonical mixed capture can attach a parent whose physical kind directory, release, source and Search
+consumer controls match. The parent must cover every exact compiler dependency and writer key, and its repair
+must enforce the projection completeness required by the child. Older capture formats use their own compatible
+page scope. Both a previously attached parent and candidates found from verified terminal receipts must pass
+the same current native settlement and coverage checks. Missing keys require a new original enrollment.
+
+Search decodes the original settlement when its execution receipt changes. The native coverage read uses
+that derived JSON for the same execution and decodes the original receipt directly for older rows. Both
+paths check the current registration, physical incarnation and home evidence on every serving cut.
 
 New original repair traversals include Account rows, Account intents and claim
 intents in each native home. Each arm seeks at most one raw key; all returned

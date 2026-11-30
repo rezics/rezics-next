@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover, ReadingDisclosureScope } from '@rezics/ui/cover';
-import { DocumentValue, readableDocument } from '../../../features/pages/values';
+import { DocumentValue, readableDocument } from '../../../features/pages/document-value';
 import type { OverviewValue } from '../../../features/pages/overview';
 import { isRecord } from '../../../features/pages/shared';
 import { feedCardKindLabel, feedCardLinkClassName } from '../../../features/feed/card-presentation';

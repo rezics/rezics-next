@@ -1,7 +1,8 @@
 import { synopsisVisit } from '../pages/subject-summary-reading/visit';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
-import { loadSubjectPage, subjectBody } from '../pages/subject';
+import { loadSubjectPage } from '../pages/subject-page-load';
+import { subjectBody } from '../pages/subject-read';
 import { subjectKernelClient } from '../pages/subject-queries';
 import { validatePageRealm } from '../pages/view-cursor';
 import { contextHref } from '../pages/context-navigation';

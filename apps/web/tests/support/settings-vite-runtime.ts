@@ -133,19 +133,16 @@ export async function settingsClientModuleGraph(
 ): Promise<Map<string, { status: number; code: string }>> {
   const modules = new Map<string, { status: number; code: string }>();
   const pending = [entry];
-  const importPattern = /(?:\bfrom\s*|\bimport\s*)['"]([^'"]+)['"]/g;
+  const transpiler = new Bun.Transpiler({ loader: 'js' });
   while (pending.length) {
     const path = pending.pop()!;
     if (modules.has(path)) continue;
     const module = await runtime.clientModule(path);
     modules.set(path, module);
-    if (module.status !== 200) continue;
-    let match: RegExpExecArray | null;
-    while ((match = importPattern.exec(module.code))) {
-      const imported = match[1]!;
-      if (!imported.startsWith('/src/')) continue;
-      const importedPath = imported.split('?', 1)[0]!;
-      if (!modules.has(importedPath)) pending.push(importedPath);
+    if (module.status !== 200 || !/\.[jt]sx?(?:\?|$)/.test(path)) continue;
+    for (const { path: imported } of transpiler.scanImports(module.code)) {
+      // A router split and its parent path serve different browser modules.
+      if (imported.startsWith('/src/') && !modules.has(imported)) pending.push(imported);
     }
   }
   return modules;

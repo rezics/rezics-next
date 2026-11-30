@@ -1,3 +1,4 @@
+import { withNamePrefixAnalysis } from './name-prefix-analysis.ts';
 import { MATCH_ATOM_LIMITS, matchAtomIndexFormat, matchAtom } from './match-atoms.ts';
 import { calendarInterval, isCalendarDate } from '@rezics/filter';
 import { HANDLE_LOOKUP_PATTERN } from '../access/handle-policy.ts';
@@ -656,6 +657,6 @@ export function discoveryBulkBody(
 
 /** One complete inert definition; allocation and publication remain native lifecycle operations. */
 export function discoveryIndexDefinition(): DiscoveryIndexDefinition {
-  const calendar = calendarIndexDefinition(structuredClone(definition) as Record<string, unknown>);
+  const calendar = calendarIndexDefinition(withNamePrefixAnalysis(structuredClone(definition)));
   return creditSearchIndexDefinition(calendar) as unknown as DiscoveryIndexDefinition;
 }

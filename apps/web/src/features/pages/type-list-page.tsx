@@ -14,9 +14,8 @@ import { typeListQuery, type TypeListAdmissionInput, type TypeListQueryResult } 
 import type { TypeListTarget } from './type-list-model';
 import { findTypeList } from './type-list-model';
 import type { SubjectPageData } from './subject';
-import { PageData } from './data';
+import { TypeListData } from './type-list-data';
 import { TypeList } from './type-list';
-import { subjectPageMessages } from './route-support';
 import { useSearchRetryWait } from '../../search/search-recovery-retry';
 import { pageText } from './shared';
 
@@ -352,21 +351,9 @@ export function TypeListPage({
       tabIndex={-1}
       className="mx-auto max-w-5xl space-y-6"
     >
-      <PageData
-        locale={locale}
-        subject={page.subject}
-        document={page.document}
-        reads={page.reads}
-        context={page.context}
-        continuation={page.continuation}
-        {...(page.account ? { account: page.account } : {})}
-        listTarget={target}
-        fullList={node}
-        {...(cursor !== undefined ? { listCursor: cursor } : {})}
-        messages={subjectPageMessages(listMessageOptions(locale).locale)}
-      >
+      <TypeListData page={page} locale={locale} target={target} full={node} cursor={cursor}>
         <TypeList {...list.props} />
-      </PageData>
+      </TypeListData>
     </div>
   );
 }

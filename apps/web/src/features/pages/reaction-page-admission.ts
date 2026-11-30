@@ -1,14 +1,11 @@
 import type { PageRead } from '@rezics/composition';
+import { reactionKinds, type ReactionKind } from '@rezics/ui/reaction-kinds';
 import { isRecord } from './shared';
 
-/** Public subject totals; upvote/downvote stay on scored posts and never render here. */
-export const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
-
-const admitted = new Set<string>(subjectReactionKinds);
-const nativeReactionKinds = new Set<string>([...subjectReactionKinds, 'upvote', 'downvote']);
+const admitted = new Set<string>(reactionKinds);
 
 export type NativeReactionSummaryPage = {
-  counts: Partial<Record<(typeof subjectReactionKinds)[number], number>>;
+  counts: Partial<Record<ReactionKind, number>>;
 };
 
 function hasExactKeys(value: unknown, expected: readonly string[]): value is Record<string, unknown> {
@@ -41,7 +38,7 @@ export function nativeReactionSummaryPage(read: unknown, body: unknown): NativeR
     if (
       !hasExactKeys(row, ['kind', 'count']) ||
       typeof row.kind !== 'string' ||
-      !nativeReactionKinds.has(row.kind) ||
+      !admitted.has(row.kind) ||
       seen.has(row.kind) ||
       typeof row.count !== 'number' ||
       !Number.isSafeInteger(row.count) ||
@@ -49,7 +46,7 @@ export function nativeReactionSummaryPage(read: unknown, body: unknown): NativeR
     )
       return;
     seen.add(row.kind);
-    if (admitted.has(row.kind)) counts[row.kind as (typeof subjectReactionKinds)[number]] = row.count;
+    counts[row.kind as ReactionKind] = row.count;
   }
   return { counts };
 }

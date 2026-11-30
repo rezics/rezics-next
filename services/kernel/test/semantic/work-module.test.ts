@@ -474,8 +474,7 @@ test('default Semantic composition registers its real locator and bounded local 
   const locator = effects.find((effect) => effect.name === 'semantic_erasure_locator');
   const local = effects.find((effect) => effect.name === 'semantic_erasure_local');
   const canonical = effects.find((effect) => effect.name === 'semantic_canonical_generation');
-  expect(canonical?.types).toContain('com.rezics.semantic.erasure.progress.v1');
-  expect(canonical?.types).not.toContain('com.rezics.semantic.erasure.locator-admitted.v1');
+  expect(canonical?.types).toEqual(['com.rezics.semantic.canonical-generation.continuation.v1']);
   expect(locator?.types).not.toContain('com.rezics.semantic.erasure.locator-admitted.v1');
   expect(locator?.types).toContain('com.rezics.zone.configured.v1');
   expect(locator?.types).toContain('com.rezics.semantic.erasure.locator-scheduled.v1');
@@ -490,6 +489,8 @@ test('default Semantic composition registers its real locator and bounded local 
   expect(tombstone?.types).toEqual(['com.rezics.access.account-tombstoned.v1']);
   expect(ERASURE_LOCATOR_EFFECTS.has(tombstone!.name)).toBe(true);
   const bootstrap = effects.find((effect) => effect.name === 'identity_epoch_bootstrap');
-  expect(bootstrap?.types).toContain('com.rezics.semantic.identity-epoch.bootstrap.v1');
-  expect(bootstrap?.types).toContain('com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1');
+  expect(bootstrap?.types).toEqual([
+    'com.rezics.semantic.identity-epoch.bootstrap.v1',
+    'com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1',
+  ]);
 });

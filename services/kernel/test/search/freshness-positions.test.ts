@@ -9,12 +9,23 @@ const [foldHeads, restoreHeadGroups] = (
   ).text()
 ).split('-- migrate:down');
 
+const [batchInserts, restoreRowInserts] = (
+  await Bun.file(
+    new URL('../../db/search/migrations/20261125003500_batch_new_freshness_checkpoints.sql', import.meta.url),
+  ).text()
+).split('-- migrate:down');
+
 test('whole-generation freshness follows native backfill, replay, retirement and rollback', async () => {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   const [up, down] = (
     await Bun.file(
       new URL('../../db/search/migrations/20261121024000_freshness_home_lanes.sql', import.meta.url),
+    ).text()
+  ).split('-- migrate:down');
+  const [reconcile] = (
+    await Bun.file(
+      new URL('../../db/search/migrations/20261122012659_reconcile_freshness_home_history.sql', import.meta.url),
     ).text()
   ).split('-- migrate:down');
   const [bound, restore] = (
@@ -49,7 +60,7 @@ test('whole-generation freshness follows native backfill, replay, retirement and
   await db.connect();
   try {
     await db.query('BEGIN');
-    await db.query(restoreHeadGroups!);
+    await db.query(restoreRowInserts! + restoreHeadGroups!);
     await db.query(restore!);
     await db.query(down!);
     const homes = (await db.query('SELECT count(*)::int AS homes FROM core.partition')).rows[0]!.homes;
@@ -61,9 +72,10 @@ test('whole-generation freshness follows native backfill, replay, retirement and
       [[first, next, generic]],
     );
     await db.query(up!);
+    await db.query(reconcile!);
     expect(await legacy(first)).toMatchObject({ behind: 0, oldest: null });
     await db.query(bound!);
-    await db.query(foldHeads!);
+    await db.query(foldHeads! + batchInserts!);
     await db.query('ANALYZE search.freshness_groups, search.freshness_positions');
     const before = await tuples();
     expect(await read(first)).toMatchObject({ behind: 0, oldest: null });
@@ -183,7 +195,7 @@ test('whole-generation freshness follows native backfill, replay, retirement and
     expect(await read(next)).toMatchObject({ behind: 2, oldest: earlier });
     await db.query('TRUNCATE core.consumer_checkpoint');
     expect(await read(next)).toMatchObject({ behind: homes, oldest: firstEnvelope });
-    await db.query(restoreHeadGroups!);
+    await db.query(restoreRowInserts! + restoreHeadGroups!);
     await db.query(restore!);
     const exact = await db.query(
       "SELECT (positions->>'0')::bigint AS head FROM search.freshness_positions WHERE consumer='' AND shard=0",
@@ -298,7 +310,7 @@ test('a concurrent head and checkpoint preserve the same committed freshness com
     await head.query('BEGIN');
     await head.query('UPDATE core.partition SET position=60 WHERE partition_no=$1', [home]);
     await checkpoint.query('BEGIN');
-    const restoring = checkpoint.query(restoreHeadGroups! + restore!);
+    const restoring = checkpoint.query(restoreRowInserts! + restoreHeadGroups! + restore!);
     try {
       await waitForLock(writerPid, checkpointPid);
     } finally {
@@ -352,7 +364,7 @@ test('cutover reconciles native checkpoints that replica replay delivered before
   await db.connect();
   try {
     await db.query('BEGIN');
-    await db.query(restoreHeadGroups!);
+    await db.query(restoreRowInserts! + restoreHeadGroups!);
     await db.query(restore!);
     await db.query('SET LOCAL session_replication_role=replica');
     await db.query(
@@ -403,6 +415,58 @@ test('cutover reconciles native checkpoints that replica replay delivered before
   }
 }, 30_000);
 
+test('bulk registration merges exact checkpoint groups across inserts, conflicts and rewinds', async () => {
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  const consumer = subjectConsumer('group-registration-', 1);
+  const other = 'other_group_registration';
+  const homes = [0, 1, 2, 63, 64];
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL session_replication_role=replica');
+    await client.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       SELECT n,$1,1,9007199254740993::bigint+n FROM unnest($2::integer[]) n
+       UNION ALL SELECT 64,$3,1,9`,
+      [consumer, homes, other],
+    );
+    const grouped = async () =>
+      (
+        await client.query(
+          `SELECT key::integer AS home,value AS position FROM search.freshness_groups
+         CROSS JOIN LATERAL jsonb_each_text(positions) WHERE consumer=$1 ORDER BY home`,
+          [consumer],
+        )
+      ).rows;
+    const original = homes.map((home) => ({ home, position: String(9007199254740993n + BigInt(home)) }));
+    expect(await grouped()).toEqual(original);
+    expect((await client.query('SELECT FROM search.freshness_groups WHERE consumer=$1', [other])).rowCount).toBe(0);
+    await client.query('SAVEPOINT registration');
+    await client.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       VALUES (1,$1,NULL,0),(3,$1,1,7),(64,$1,1,8)
+       ON CONFLICT (partition_no,consumer) DO UPDATE SET epoch=EXCLUDED.epoch,position=EXCLUDED.position`,
+      [consumer],
+    );
+    const expected = [original[0], original[2], { home: 3, position: '7' }, original[3], { home: 64, position: '8' }];
+    expect(await grouped()).toEqual(expected);
+    const points = await client.query(
+      'SELECT shard AS home,positions->>shard::text AS position FROM search.freshness_positions WHERE consumer=$1 ORDER BY home',
+      [consumer],
+    );
+    expect(points.rows).toEqual(expected);
+    await client.query('ROLLBACK TO registration');
+    expect(await grouped()).toEqual(original);
+  } finally {
+    try {
+      await client.query('ROLLBACK');
+    } finally {
+      await client.end();
+    }
+  }
+});
+
 test('a newly registered checkpoint leaves the exact head visible until the first advance', async () => {
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
@@ -440,10 +504,10 @@ test('a newly registered checkpoint leaves the exact head visible until the firs
         { consumer: '', value: ceiling },
         ...(position ? [{ consumer, value: position }] : []),
       ]);
-      await client.query('UPDATE core.consumer_checkpoint SET epoch=1,position=2 WHERE partition_no=$1 AND consumer=$2', [
-        home,
-        consumer,
-      ]);
+      await client.query(
+        'UPDATE core.consumer_checkpoint SET epoch=1,position=2 WHERE partition_no=$1 AND consumer=$2',
+        [home, consumer],
+      );
       expect(await point()).toEqual({ pending: false, head: 3 });
       expect(await grouped()).toEqual([
         { consumer: '', value: 3 },
@@ -456,6 +520,138 @@ test('a newly registered checkpoint leaves the exact head visible until the firs
       await client.query('ROLLBACK');
     } finally {
       await client.end();
+    }
+  }
+});
+
+test('a lagging Search checkpoint leaves a busy home to its writer and folds the exact head on its next advance', async () => {
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
+  const writer = await pool.connect();
+  const search = await pool.connect();
+  const home = 16_384 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 32_768);
+  const consumer = 'search_fold_lock_order';
+  const other = 'other_fold_lock_order';
+  const advance = (db: pg.PoolClient, name: string, position: number) =>
+    db.query('UPDATE core.consumer_checkpoint SET position=$3 WHERE partition_no=$1 AND consumer=$2', [
+      home,
+      name,
+      position,
+    ]);
+  const observation = () =>
+    pool.query(
+      `SELECT p.pending,p.positions->>$1::text AS head,
+              g.positions->>$1::text AS grouped,c.positions->>$1::text AS checkpoint
+       FROM search.freshness_positions p
+       JOIN search.grouped_freshness_positions g ON g.consumer='' AND g.shard=p.shard/64
+       JOIN search.grouped_freshness_positions c ON c.consumer=$2 AND c.shard=g.shard
+       WHERE p.consumer='' AND p.shard=$1::integer`,
+      [String(home), consumer],
+    );
+  let created = false;
+  try {
+    await writer.query(
+      "INSERT INTO core.partition(partition_no,node,write_state,position) VALUES($1,'fold-test','fenced',10)",
+      [home],
+    );
+    created = true;
+    await writer.query(
+      'INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position) VALUES($1,$2,1,4),($1,$3,1,1)',
+      [home, other, consumer],
+    );
+    // A native head beyond the ceiling keeps the same bounded position, holding only the home row.
+    await writer.query('BEGIN');
+    await writer.query("SET LOCAL lock_timeout='1s'");
+    await writer.query('UPDATE core.partition SET position=11 WHERE partition_no=$1', [home]);
+    await search.query('BEGIN');
+    await search.query("SET LOCAL lock_timeout='1s'");
+    await advance(search, consumer, 2);
+    // This ceiling now needs the pending point while Search still holds its checkpoint transaction.
+    await advance(writer, other, 5);
+    await writer.query('COMMIT');
+    await search.query('COMMIT');
+    expect((await observation()).rows).toEqual([{ pending: true, head: '6', grouped: '6', checkpoint: '2' }]);
+    await advance(search, consumer, 3);
+    expect((await observation()).rows).toEqual([{ pending: false, head: '6', grouped: '6', checkpoint: '3' }]);
+  } finally {
+    try {
+      await Promise.all([writer.query('ROLLBACK'), search.query('ROLLBACK')]);
+      if (created) {
+        await writer.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=ANY($2::text[])', [
+          home,
+          [consumer, other],
+        ]);
+        await writer.query('DELETE FROM core.partition WHERE partition_no=$1', [home]);
+        await writer.query('DELETE FROM search.freshness_home WHERE partition_no=$1 AND head=0', [home]);
+      }
+    } finally {
+      writer.release();
+      search.release();
+      await pool.end();
+    }
+  }
+});
+
+test('two homes in one shard can publish different Search checkpoints while a head fold is in flight', async () => {
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
+  const first = await pool.connect();
+  const second = await pool.connect();
+  const home = 16_384 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 512) * 64;
+  const homes = [home, home + 1];
+  const readers = ['search_fold_primary', 'search_fold_secondary'];
+  const advance = (client: pg.PoolClient, partition: number, consumer: string, position: number) =>
+    client.query('UPDATE core.consumer_checkpoint SET position=$3 WHERE partition_no=$1 AND consumer=$2', [
+      partition,
+      consumer,
+      position,
+    ]);
+  let installed = false;
+  try {
+    await pool.query(
+      "INSERT INTO core.partition(partition_no,node,write_state,position) SELECT h,'fold-shard','fenced',10 FROM unnest($1::int[]) h",
+      [homes],
+    );
+    installed = true;
+    await pool.query(
+      'INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position) SELECT h,c,1,1 FROM unnest($1::int[]) h CROSS JOIN unnest($2::text[]) c',
+      [homes, readers],
+    );
+    await first.query('BEGIN');
+    await second.query('BEGIN');
+    await second.query("SET LOCAL lock_timeout='1s'");
+    await advance(first, home, readers[0]!, 2);
+    // The second home shares the pending-head group with the open first transaction.
+    // Its independent reader must publish and release its own group before the first needs it.
+    await advance(second, home + 1, readers[1]!, 3);
+    await second.query('COMMIT');
+    await advance(first, home, readers[1]!, 2);
+    await first.query('COMMIT');
+    const observe = () =>
+      pool.query(
+        `SELECT p.pending, (g.positions->>p.shard::text)::integer AS head,
+              (c.positions->>p.shard::text)::integer AS checkpoint
+       FROM search.freshness_positions p
+       JOIN search.grouped_freshness_positions g ON g.consumer='' AND g.shard=p.shard/64
+       JOIN search.grouped_freshness_positions c ON c.consumer=$2 AND c.shard=g.shard
+       WHERE p.consumer='' AND p.shard=$1`,
+        [home + 1, readers[1]],
+      );
+    expect((await observe()).rows).toEqual([{ pending: true, head: 4, checkpoint: 3 }]);
+    await advance(second, home + 1, readers[1]!, 4);
+    expect((await observe()).rows).toEqual([{ pending: false, head: 5, checkpoint: 4 }]);
+  } finally {
+    try {
+      await Promise.all([first.query('ROLLBACK'), second.query('ROLLBACK')]);
+      if (installed) {
+        await pool.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=ANY($1::int[])', [homes]);
+        await pool.query('DELETE FROM core.partition WHERE partition_no=ANY($1::int[])', [homes]);
+        await pool.query('DELETE FROM search.freshness_home WHERE partition_no=ANY($1::int[]) AND head=0', [homes]);
+      }
+    } finally {
+      first.release();
+      second.release();
+      await pool.end();
     }
   }
 });

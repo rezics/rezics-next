@@ -87,7 +87,8 @@ async function mountForm(hydrate = false) {
     await import('@tanstack/react-router');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const edits = await import('../src/library/collection-edit');
-  const { NewCollectionForm, Route } = await import('../src/routes/collections/new');
+  const { Route } = await import('../src/routes/collections/new');
+  const { NewCollectionForm } = await import('../src/library/new-collection-form');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale } = await import('../src/paraglide/runtime.js');
   let loaded = loader();

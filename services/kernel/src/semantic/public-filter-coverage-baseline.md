@@ -172,6 +172,10 @@ own root from the original bootstrap and consumer. It reopens the committed Core
 of at most 32 homes, preserving the Subject enqueue carry and the per-home receipt and predecessor. A fresh
 page inserts one Search page and updates one Search cursor. Source checks that page on a separate transaction
 and updates one cursor. A lost receiver reply resumes the same page. Ordinary job creation selects protocol 0.
+When shared subscriptions are requested on a database still in its original legacy mode, a new job
+pins that state until commit and uses the ordinary enrollment protocol. An independently selected
+terminal manifest ACK remains available. A missing owner, a fenced installation or a changed store
+or restore lineage must pass the original membership checks. Retrying a job retains its committed protocol.
 
 During a batched cold delivery, capture starts at the accepted receiver edge and can continue while a
 writer holds the Source cursor. Adjacent Core and Access pages commit together before inventory.
@@ -300,6 +304,9 @@ and current receiver generation of a clean active publication whose coverage inc
 The publication keeps its own coverage seal and its maintenance payload stays unavailable to serving. Each current
 population read resolves the pinned publication again and applies the existing pending, fence, receiver-generation
 and keyed own-row checks. A missing or incompatible parent follows ordinary independent enrollment at capture.
+Each role can reuse verification of an identical persisted definition, capture and compiler dependency set.
+It reads the current registration, lease, owner epoch and coverage head again. A final page reads each durable
+child window once, including the tail, and validates the full chain under the current role.
 Later loss of the parent prevents the attached read from completing. The first attached request may retain a
 single preparation segment within the existing prepared-page allowance. An unfinished build uses the ordinary
 worker; recovery identifies the original observation by bootstrap and snapshot kind.
@@ -323,6 +330,15 @@ the native key frontier and admit at most 450 keys per home per turn, or fewer w
 Full Subject publication and mixed Discovery can enroll fresh complete key closures in groups of up to 16 homes.
 Each group takes Core, Account and Source locks in order. A retained pin or receipt uses the single-home path with
 up to three independent Access checkouts. Subject receipts omit Account and claim revisions.
+
+A complete group allocates one enrollment generation per native home under the same Source lock as
+the captured upper cutoff. Its immutable home receipt stores that generation. For each compiler key
+the inverted directory marks the generation in a 64-bit word belonging to that home and key.
+Individual or partially completed enrollments retain their original edge generations. The logical
+key relation includes both representations. Fanout seeks both directories at the exact saved
+`(generation, registration home, registration, bootstrap)` cursor and merges the bounded results.
+A page of N enrollments reads at most N + 2 words, including the lower and upper boundary words.
+Concurrent enrollments beyond the captured generation remain outside the page.
 
 With seven compiler keys for the cold Subject catalogue, the planner reserves 56 inputs per home including the
 eight-input group probe. The 872-input maximum Search offer and five shared inputs admit at most 15 homes, so

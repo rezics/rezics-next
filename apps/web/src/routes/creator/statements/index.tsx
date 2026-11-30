@@ -2,11 +2,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { CreatorStatementAddressRecovery } from '../../../checkout/creator-statement-address';
 import { CreatorStatementsCurrent } from '../../../checkout/creator-statements-current';
 import { CreatorStatementsPage } from '../../../checkout/creator-statements-page';
-import {
-  hasStatementAddressIssue,
-  readCreatorStatementsCurrent,
-  statementSearch,
-} from '../../../checkout/creator-statements';
+import { hasStatementAddressIssue, statementSearch } from '../../../checkout/creator-statement-search';
+import { readCreatorStatementsCurrent } from '../../../checkout/creator-statements';
 import { requireSignedIn } from '../../../session/guard';
 import { pageHead } from '../../../shell/head';
 import { pageHeadContext } from '../../../shell/head-context';

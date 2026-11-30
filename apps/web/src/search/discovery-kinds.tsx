@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect as useBrowserLayoutEffect, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -260,10 +260,7 @@ export function DiscoveryKinds({
           setStatus(undefined);
           setRecovery(undefined);
         } else {
-          setContinuation((previous) => ({
-            ...result.kinds,
-            values: [...(previous?.values ?? []), ...result.kinds.values],
-          }));
+          setContinuation(result.kinds);
           setStatus(undefined);
           setRecovery(undefined);
         }
@@ -331,28 +328,32 @@ export function DiscoveryKinds({
           {m.search_all_kinds({}, options)}
         </p>
       )}
-      <RetainedKindSelections
-        selected={[...chosen]}
-        loaded={values.map((kind) => kind.id)}
-        known={[...initial.values, ...(continuation?.values ?? []), ...(initial.omitted ?? [])]}
-        locale={locale}
-        hydrated={hydrated}
-        onRemove={(id, source) => {
-          const updated = [...chosen].filter((value) => value !== id);
-          if (onSelectionChange) onSelectionChange(updated);
-          else {
-            const form = source.form;
-            setChosen(new Set(updated));
-            if (hydrated) requestAnimationFrame(() => form?.requestSubmit());
-          }
-        }}
-      />
+      {refused ? (
+        [...chosen].map((id) => <input key={id} type="hidden" name="kinds" value={id} />)
+      ) : (
+        <RetainedKindSelections
+          selected={[...chosen]}
+          loaded={values.map((kind) => kind.id)}
+          known={[...initial.values, ...(continuation?.values ?? []), ...(initial.omitted ?? [])]}
+          locale={locale}
+          hydrated={hydrated}
+          onRemove={(id, source) => {
+            const updated = [...chosen].filter((value) => value !== id);
+            if (onSelectionChange) onSelectionChange(updated);
+            else {
+              const form = source.form;
+              setChosen(new Set(updated));
+              if (hydrated) requestAnimationFrame(() => form?.requestSubmit());
+            }
+          }}
+        />
+      )}
       <details open={chosen.size > 0}>
         <summary className="cursor-pointer text-sm font-medium">{m.search_choose_kinds({}, options)}</summary>
         <ul className="space-y-2 pt-3">
           {values.map((kind) => {
             const label = localizedLabel(kind.labels, locale);
-            const description = pickText(bundledRelease.types[kind.id]?.descriptions ?? {}, locale);
+            const description = pickText(bundledTypeDescriptions(kind.id) ?? {}, locale);
             const count = initial.values.find((value) => value.id === kind.id)?.count;
             const evidence =
               count && 'value' in count

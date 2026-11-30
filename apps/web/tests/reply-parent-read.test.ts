@@ -88,7 +88,7 @@ test('Default thread reading identifies a currently disclosed parent and explici
   }));
   try {
     const { ThreadReading } = await import('../src/threads/thread-reading');
-    const { ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+    const { ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
     type PostProps = ComponentProps<typeof ThreadReadingPost>;
     let captured: PostProps[] = [];
     function CapturePost(props: PostProps) {

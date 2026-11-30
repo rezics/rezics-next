@@ -1,4 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
+import { bindKernelDispatch } from '../telemetry.ts';
 import { t } from 'elysia';
 import { withHeaders } from '@elysia/openapi';
 import type { Pool } from 'pg';
@@ -352,7 +353,7 @@ export function zoneRoutes(
               body,
               request,
               clientAction: actionForRequest(app, request, route),
-              dispatch: (request) => Promise.resolve(app.handle(request)),
+              dispatch: (request) => Promise.resolve(app.handle(bindKernelDispatch(request))),
               deadline: job.deadline,
             },
           ),

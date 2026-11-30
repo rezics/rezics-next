@@ -149,7 +149,6 @@
         "@types/compression": "1.8.1",
         "@types/negotiator": "0.6.5",
         "@types/node": "26.6.6",
-        "@types/on-headers": "1.0.4",
         "@types/pg": "8.23.1",
         "@types/react": "19.3.0",
         "@types/react-dom": "19.3.0",
@@ -159,11 +158,11 @@
         "happy-dom": "20.14.6",
         "jose": "6.2.14",
         "negotiator": "0.6.4",
-        "on-headers": "1.1.0",
         "pg": "8.23.1",
         "playwright": "1.64.1",
         "react-docgen": "8.0.2",
         "reylo": "0.7.0",
+        "rolldown": "1.2.15",
         "storybook": "11.0.0-rc.1",
         "vite": "8.3.5",
         "vitest": "5.1.2",
@@ -1635,8 +1634,6 @@
     "@types/negotiator": ["@types/negotiator@0.6.5", "", {}, "sha512-MPOlB48mfWhoUlynY0ga7CFsXIPcH6vGPkjzXMn2p+4PH1QUyn2KPtw0hrLLmO6SaX4zse3X6h2x/083vveAlA=="],
 
     "@types/node": ["@types/node@26.6.6", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog=="],
-
-    "@types/on-headers": ["@types/on-headers@1.0.4", "", { "dependencies": { "@types/node": "*" } }, "sha512-D8Dy7oiM4fFQPA1TtHVTGPFNgCCYY132dTFLezhvlPiiiyKkuW6tVipPXpUOiuTUu8Kzd+ASKjULvZld197Dhw=="],
 
     "@types/pg": ["@types/pg@8.23.1", "", { "dependencies": { "@types/node": "*", "pg-protocol": "*", "pg-types": "^2.2.0" } }, "sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A=="],
 

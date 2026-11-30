@@ -12,5 +12,7 @@ KERNEL_ORIGIN=http://127.0.0.1:3200
 # Optional IDs of two existing public Zones that host the native directories.
 ZONES_DIRECTORY_ZONE_ID=
 REALMS_DIRECTORY_ZONE_ID=
+# Optional platform assignments for featured press Realms and each Realm's primary question.
+WORK_RATING_SOURCES={"press":{},"questions":{}}
 TURNSTILE_SITE_KEY=
 TURNSTILE_SCRIPT_URL=

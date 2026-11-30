@@ -163,8 +163,8 @@ export type PublicFilterSearchBindingPort = Readonly<{
   encodeState(value: unknown): string;
   encodedStateByteLength(value: unknown): number;
   decodeState<T>(value: string): T;
-  coverageRoleClient?(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined;
   coverageStart(context: PublicFilterConsumerContext): string | null;
+  coverageRoleClient?(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined;
   readConsumerCustody(
     pool: Pool,
     request: Readonly<{ queried: PublicFilterQueriedObservation; execution?: string }>,
@@ -185,7 +185,12 @@ export type PublicFilterSearchBindingPort = Readonly<{
   ): Promise<SourceBindingGenerationResult>;
   readRepairSettlement(
     pool: Pool,
-    request: Readonly<{ queried: PublicFilterQueriedObservation; execution: string; commitReceiverManifest?: true }>,
+    request: Readonly<{
+      queried: PublicFilterQueriedObservation;
+      execution: string;
+      commitReceiverManifest?: true;
+      terminalReceipt?: object;
+    }>,
     context: PublicFilterConsumerContext,
   ): Promise<SourceBindingSettlementResult>;
   withRepairAllowance<T>(spent: PublicFilterCost, work: () => Promise<T>, maintenance?: boolean): Promise<T>;

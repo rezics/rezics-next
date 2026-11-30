@@ -233,7 +233,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
         m.contribution_title(),
       );
       expect(region.querySelector('h2')?.className).not.toContain('line-clamp');
-      expect(region.firstElementChild?.className).toContain('has-[:focus-visible]:before:opacity-100');
+      expect(region.firstElementChild?.className).toContain('list-row-overlay');
       expect(region.firstElementChild?.tagName).toBe('DIV');
       expect(region.querySelector('a, [data-slot="list-row-link"]')).toBeNull();
       expect(region.querySelector('[data-content-item-slot="actions"]')).not.toBeNull();

@@ -108,7 +108,7 @@ export async function createWorkClient(
     systemDatabaseUrl: databaseUrl,
     systemDatabaseSchemaName: DBOS_SCHEMA,
     applicationName: WORK_APPLICATION,
-    systemDatabasePoolSize: 10,
+    systemDatabasePoolSize: pool?.options.max ?? 10,
     ...(options?.preserveSchedules ? { preserveSchedules: true } : {}),
     ...(pool === undefined ? {} : { systemDatabasePool: pool }),
     logger: { info() {}, debug() {}, warn: console.warn, error: console.error },

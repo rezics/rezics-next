@@ -56,7 +56,7 @@ test('sort keeps an ordinary localized GET form with all supported inputs and no
       query: state.query,
       type: state.type,
       facets: state.facets,
-      state,
+      state: { ...state, syntax: 'advanced' },
     }),
   );
   expect(html).toMatch(/<form\b[^>]*method="get"/);
@@ -79,6 +79,7 @@ test('sort keeps an ordinary localized GET form with all supported inputs and no
     'f.schema:keywords',
   ])
     expect(html).toContain(`name="${name}"`);
+  expect(html).toMatch(/name="syntax"[^>]*value="advanced"/);
   expect(html).not.toContain('name="cursor"');
 });
 

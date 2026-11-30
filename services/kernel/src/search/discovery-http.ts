@@ -1,6 +1,7 @@
 /** Stable compatibility exports; response families live under http/discovery. */
 export {
   DiscoveryPageSchema,
+  DiscoveryKindDirectorySchema,
   admitDiscoveryHit,
   admitDiscoveryPage,
   discoveryHttpPage,

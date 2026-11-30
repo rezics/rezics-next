@@ -1,6 +1,7 @@
 # Feature design
 
-Design a feature area before briefing its interface.
+Design a feature area before briefing its interface. Run [reference-led structure design](reference-audit.md) to
+archive a batch of complete reference structures, design the REZICS structure, and verify the implementation.
 
 1. State the user's job and concrete outcomes.
 2. Map the job to REZICS's graph, definitions and shared capabilities.

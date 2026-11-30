@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useInboxAmbient } from './adapters/ambient-view.tsx';
-import { unreadCountFetchBlocked, unreadCountQueryFor, unreadCountRetryAt } from './inbox-query';
+import { unreadCountFetchBlocked, unreadCountQueryFor, unreadCountRetryAt } from './unread-count-query';
 import type { NativeInboxFailure, UnreadCount } from './inbox-read';
 import { useInboxViewer } from './inbox-viewer';
 import { m } from '../paraglide/messages.js';

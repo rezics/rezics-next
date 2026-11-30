@@ -153,7 +153,8 @@ test('the assigned real current-authorized journey binds its native source while
   const { testAccess, testKernel } = await import('../support/test-kernel.ts');
   const { listRealmDiscovery } = await import('../../src/community/discovery.ts');
   const { projectRealmDiscovery } = await import('../../src/community/discovery-projection.ts');
-  const fixture = await mediaRealmDownloadFixture();
+  const { deliverDiscoveryDeltas } = await import('./discovery-delivery.ts');
+  const fixture = await mediaRealmDownloadFixture('published');
   try {
     const realmId = fixture.publicRealm.realmId;
     const auth = {
@@ -164,6 +165,7 @@ test('the assigned real current-authorized journey binds its native source while
     // Existing fixture discussion starts are real native source records. Read the
     // next complete day without changing their original qualification or counts.
     const clock = () => new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + 86_400_000);
+    await deliverDiscoveryDeltas(fixture.db.pool, realmId);
     while (await projectRealmDiscovery(fixture.db.pool, realmId, { clock, deadlineNow: () => Date.now() })) {
       /* existing bounded committed-source steps */
     }

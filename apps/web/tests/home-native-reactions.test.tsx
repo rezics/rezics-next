@@ -154,10 +154,10 @@ test('signed-in Home keeps Content reaction facts visible but disables writes wi
       signedIn
     />,
   );
-  expect(host.querySelector('[data-slot="feed-reaction-admission"]')?.textContent).toContain(m.reaction_unavailable());
+  expect(host.textContent).not.toContain(m.reaction_unavailable());
   const controls = host.querySelector('[data-slot="reactions"]');
   expect(controls).not.toBeNull();
-  expect(controls?.querySelectorAll('button:not([disabled])')).toHaveLength(0);
+  expect(controls?.querySelectorAll('[data-slot="vote-control"] button:not([disabled])')).toHaveLength(0);
   expect(nativeFetch).not.toHaveBeenCalled();
 });
 
@@ -192,7 +192,8 @@ test('native thread advice enables exactly the advised kinds, and an empty advic
   expect(nativeFetch).not.toHaveBeenCalled();
 
   await paint(<HomeFeed result={{ state: 'ready', page: pageWith(advised([])) }} locale="en" signedIn />);
-  expect(host.querySelector('[data-slot="feed-reaction-admission"]')?.textContent).toContain(m.reaction_forbidden());
+  await click(host.querySelector<HTMLButtonElement>('[data-content-item-slot="menu"] button')!);
+  expect(document.body.textContent).toContain(m.reaction_forbidden());
   const denied = host.querySelectorAll<HTMLButtonElement>('[data-slot="vote-control"] button');
   expect([...denied].every((button) => button.disabled)).toBe(true);
   expect(nativeFetch).not.toHaveBeenCalled();

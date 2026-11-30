@@ -1,3 +1,4 @@
+import { immutableReleaseSnapshot } from '../src/release-digest.ts';
 import { expect, test } from 'bun:test';
 import { createReleasedRelationDirectionResolver, releaseDigest } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '../src/bundled.ts';
@@ -70,4 +71,14 @@ test('public resolver preserves missing, stale, ambiguous and inapplicable outco
     state: 'unavailable',
     reason: 'stale-descriptor',
   });
+});
+
+test('release identity follows edits inside a shallow-frozen draft', () => {
+  const draft = Object.freeze(structuredClone(bundledRelease));
+  const snapshot = immutableReleaseSnapshot(draft);
+  expect(releaseDigest(draft)).toBe(bundledDigest);
+  delete draft.types['schema:Person'];
+  expect(releaseDigest(draft)).not.toBe(bundledDigest);
+  expect(releaseDigest(snapshot)).toBe(bundledDigest);
+  expect(Object.isFrozen(snapshot.types['schema:Person'])).toBe(true);
 });

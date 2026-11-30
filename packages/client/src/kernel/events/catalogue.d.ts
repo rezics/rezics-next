@@ -1719,7 +1719,7 @@ export declare function EVENT_TYPES(): Readonly<{
         kindSpec: Type.TLiteral<"https://rezics.com/definitions/kind/1">;
         reduction: Type.TLiteral<"https://rezics.com/definitions/kind-reduction/1">;
     }>;
-    readonly 'com.rezics.semantic.public-source.advanced.v1': Type.TObject<{
+    readonly "com.rezics.semantic.public-source.advanced.v1": Type.TObject<{
         id: Type.TString;
         bootstrap: Type.TString;
         execution: Type.TString;

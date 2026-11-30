@@ -1,6 +1,5 @@
 import { parseDiscoveryFilter } from '@rezics/filter';
-import { pickText } from '@rezics/composition';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { pickText } from '@rezics/composition/display';
 import type { DiscoveryKinds, DiscoveryKindsState } from '../../search/discovery';
 
 /** The same native literal admission used by Content; identity is never normalized. */
@@ -18,10 +17,20 @@ export type HomeKindChoice = {
   description?: string;
   descriptionLang?: string;
 };
-export function homeKindChoice(kind: DiscoveryKinds['values'][number], locale: string): HomeKindChoice {
+export type HomeKindPage = Omit<DiscoveryKinds, 'values'> & {
+  values: Array<DiscoveryKinds['values'][number] & { descriptions?: Record<string, string> }>;
+};
+export type HomeKindResult =
+  | Exclude<DiscoveryKindsState, { status: 'ready' }>
+  | {
+      status: 'ready';
+      kinds: HomeKindPage;
+      asOf: string;
+    };
+export function homeKindChoice(kind: HomeKindPage['values'][number], locale: string): HomeKindChoice {
   homeFeedKind(kind.id);
   const label = pickText(kind.labels, locale);
-  const description = pickText(bundledRelease.types[kind.id]?.descriptions ?? {}, locale);
+  const description = pickText(kind.descriptions ?? {}, locale);
   return {
     id: kind.id,
     text: label.text,
@@ -30,10 +39,10 @@ export function homeKindChoice(kind: DiscoveryKinds['values'][number], locale: s
     ...(description.lang ? { descriptionLang: description.lang } : {}),
   };
 }
-export type HomeKindsReader = (cursor: string | undefined, signal: AbortSignal) => Promise<DiscoveryKindsState>;
+export type HomeKindsReader = (cursor: string | undefined, signal: AbortSignal) => Promise<HomeKindResult>;
 type Snapshot = {
   status: DiscoveryKindsState['status'] | 'idle';
-  kinds?: DiscoveryKinds;
+  kinds?: HomeKindPage;
   selected?: HomeKindChoice | undefined;
 };
 
@@ -85,7 +94,7 @@ export function createHomeKindChoices(read: HomeKindsReader) {
       attempted = cursor;
       snapshot = { ...snapshot, status: 'loading' };
       emit();
-      let result: DiscoveryKindsState;
+      let result: HomeKindResult;
       try {
         result = await read(cursor, controller.signal);
       } catch {

@@ -42,6 +42,7 @@ import { setupPresentation } from './presentation/setup.ts';
 import { createRatedSubjectSource } from './search/rated-source.ts';
 import { createRealmRatingNativeSource } from './search/realm-rating-native.ts';
 import { setupSemantic } from './semantic/setup.ts';
+import { activeGlobalRelease } from './semantic/definition-release-read.ts';
 import { setupContent } from './content/setup.ts';
 import { createRealmSubjectSearchSource } from './content/index.ts';
 import { createOpenSearch } from './search/opensearch.ts';
@@ -59,6 +60,7 @@ import { createDiscoveryProducerEntry } from './composition/discovery.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
 import { Admission, ADMISSION_LIMITS } from './http/admission.ts';
+import { httpReplicaCapacity, superviseHttpReplicas } from './http/replicas.ts';
 import { installNativeHistory } from './composition/history.ts';
 import type { SearchNativePorts } from './search/composition.ts';
 import type { KernelRuntimeDefaults } from './composition/runtime-defaults.ts';
@@ -71,6 +73,8 @@ export type ServerConfig = {
   databaseUrl: string;
   httpPermits?: number;
   httpPoolSize?: number;
+  httpHealthPoolSize?: number;
+  httpProcesses?: number;
   poolAcquireTimeoutMillis: number;
   normalQueueLimit?: number;
   /** Test override for verifying that the server pool survives its idle eviction interval. */
@@ -108,6 +112,14 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const poolAcquireTimeoutMillis = readPoolAcquireTimeoutMillis(env);
   const httpPermits = readHttpLimit(env.KERNEL_HTTP_PERMITS, 'KERNEL_HTTP_PERMITS', ADMISSION_LIMITS.permits, 128);
   const httpPoolSize = readHttpLimit(env.KERNEL_HTTP_POOL_SIZE, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
+  const httpHealthPoolSize = readHttpLimit(
+    env.KERNEL_HTTP_HEALTH_POOL_SIZE,
+    'KERNEL_HTTP_HEALTH_POOL_SIZE',
+    ADMISSION_LIMITS.reserved,
+    ADMISSION_LIMITS.bearer,
+  );
+  const httpProcesses = readHttpLimit(env.KERNEL_HTTP_PROCESSES, 'KERNEL_HTTP_PROCESSES', 1, ADMISSION_LIMITS.bearer);
+  httpReplicaCapacity(httpProcesses, 0, { pool: httpPoolSize, permits: httpPermits, health: httpHealthPoolSize });
   const routeKey = decodeKey(required(env, 'KERNEL_ROUTE_KEY'), 'KERNEL_ROUTE_KEY', 32);
   const defaults = createKernelRuntimeDefaults({ env });
   createWriteRateStage(defaults.writeRate, defaults.rateAttribution); // Validate trusted transport configuration at startup.
@@ -117,6 +129,8 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   if (!/^\d+$/.test(portValue)) throw new ConfigError('KERNEL_PORT');
   const port = Number(portValue);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new ConfigError('KERNEL_PORT');
+
+  if (httpProcesses > 1 && (port === 0 || process.platform !== 'linux')) throw new ConfigError('KERNEL_HTTP_PROCESSES');
 
   const queueValue = env.KERNEL_NORMAL_QUEUE_LIMIT;
   let normalQueueLimit: number | undefined;
@@ -144,6 +158,8 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     databaseUrl,
     httpPermits,
     httpPoolSize,
+    httpHealthPoolSize,
+    httpProcesses,
     poolAcquireTimeoutMillis,
     ...(normalQueueLimit === undefined ? {} : { normalQueueLimit }),
     hostname,
@@ -186,9 +202,23 @@ async function fillPool(pool: Pool): Promise<void> {
   if (failure?.status === 'rejected') throw failure.reason;
 }
 
-export function startServer(config: ServerConfig): Promise<RunningServer> & RunningServer {
+export function startServer(config: ServerConfig, replicaIndex = 0): Promise<RunningServer> & RunningServer {
   const httpPermits = readHttpLimit(config.httpPermits, 'KERNEL_HTTP_PERMITS', ADMISSION_LIMITS.permits, 128);
   const httpPoolSize = readHttpLimit(config.httpPoolSize, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
+  const httpProcesses = config.httpProcesses ?? 1;
+  const capacity = httpReplicaCapacity(httpProcesses, replicaIndex, {
+    pool: httpPoolSize,
+    permits: httpPermits,
+    health: readHttpLimit(
+      config.httpHealthPoolSize,
+      'KERNEL_HTTP_HEALTH_POOL_SIZE',
+      ADMISSION_LIMITS.reserved,
+      ADMISSION_LIMITS.bearer,
+    ),
+    ...(config.normalQueueLimit === undefined ? {} : { normalQueue: config.normalQueueLimit }),
+  });
+  if (httpProcesses > 1 && (config.port === 0 || process.platform !== 'linux'))
+    throw new ConfigError('KERNEL_HTTP_PROCESSES');
   composeRatingDependencies();
   installNativeHistory();
   let defaults: KernelRuntimeDefaults;
@@ -196,11 +226,11 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
     connectionTimeoutMillis: config.poolAcquireTimeoutMillis,
     ...(config.poolIdleTimeoutMillis === undefined ? {} : { idleTimeoutMillis: config.poolIdleTimeoutMillis }),
   };
-  const pool = createPool(config.databaseUrl, { ...poolOptions, max: httpPoolSize, min: httpPoolSize });
+  const pool = createPool(config.databaseUrl, { ...poolOptions, max: capacity.pool, min: capacity.pool });
   const healthPool = createPool(config.databaseUrl, {
     ...poolOptions,
-    max: ADMISSION_LIMITS.reserved,
-    min: ADMISSION_LIMITS.reserved,
+    max: capacity.admission.reserved,
+    min: capacity.admission.reserved,
   });
   const receiptKeys = readReceiptKeyRing(process.env, config.receiptKeys ?? configuredReceiptKeys(pool));
   configureReceiptKeys(pool, receiptKeys);
@@ -248,6 +278,11 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
     const domain = composeSemanticDomain({ env: process.env }, searchNativePorts);
     if (domain) bindDefaultSemanticDomain(domain);
     await setupSemantic(pool, bundledRelease);
+    // Validate the installed immutable definition before serving concurrent readers.
+    // Requests still observe their own active pointers on every read.
+    await activeGlobalRelease(pool).catch(() => {
+      console.warn({ event: 'semantic_definition_warmup_failed' });
+    });
     await setupContent(pool);
     await setupPresentation(pool);
     workClient = createWorkClient(config.databaseUrl, pool);
@@ -316,9 +351,6 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
         ? undefined
         : createNativeEconomyTestFunding(pool, { ...config.economyTestFunding, ...economyConfig }).port;
     app = createKernel({
-      ...(config.normalQueueLimit === undefined
-        ? {}
-        : { admission: new Admission({ ...ADMISSION_LIMITS, normalQueue: config.normalQueueLimit }) }),
       ...(economyConfig === undefined
         ? {}
         : {
@@ -340,7 +372,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       moneyPolicy,
       pool,
       healthPool,
-      admission: new Admission({ ...ADMISSION_LIMITS, permits: httpPermits }),
+      admission: new Admission(capacity.admission),
+      httpProcesses,
       routeKey: config.routeKey,
       subjectReading: defaults.subjectReading,
       tokens: defaults.tokens,
@@ -419,6 +452,10 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
               if (!discovery) throw new Error('Discovery Access composition is incomplete');
               return discovery.search(principal, request, context);
             },
+            discoveryKinds: (principal, request, deadline) => {
+              if (!discovery) throw new Error('Discovery Access composition is incomplete');
+              return discovery.kinds(principal, request, deadline);
+            },
             feedDiscovery: (principal, request, context) => {
               if (!discovery) throw new Error('Discovery Access composition is incomplete');
               return discovery.feed(principal, request, context);
@@ -446,6 +483,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
   const server = Bun.serve({
     hostname: config.hostname,
     port: config.port,
+    reusePort: httpProcesses > 1,
     maxRequestBodySize: MAX_HTTP_BODY_LIMIT(),
     async fetch(request, transport) {
       let finish!: () => void;
@@ -517,23 +555,48 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
   return Object.assign(pending, running);
 }
 
-if (import.meta.main) {
+async function serveHttpProcess(config: ServerConfig, replica: number | undefined) {
   let stopTelemetry: Awaited<ReturnType<typeof startKernelTelemetry>>;
+  let running: ReturnType<typeof startServer> | undefined;
+  const stopped = Promise.withResolvers<void>();
+  const stop = () => stopped.resolve();
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  if (replica !== undefined) process.once('disconnect', stop);
+  try {
+    stopTelemetry = await startKernelTelemetry();
+    running = startServer(config, replica);
+    const server = await running;
+    if (replica === undefined) console.info(server.url.href);
+    else if (process.connected) process.send?.('ready');
+    else stop();
+    await stopped.promise;
+  } finally {
+    try {
+      await running?.stop();
+    } finally {
+      await stopTelemetry?.();
+      if (replica !== undefined && process.connected) process.disconnect?.();
+      process.off('disconnect', stop);
+      process.off('SIGINT', stop);
+      process.off('SIGTERM', stop);
+    }
+  }
+}
+
+if (import.meta.main) {
   try {
     const config = readConfig(process.env);
-    stopTelemetry = await startKernelTelemetry();
-    const server = await startServer(config);
-    console.info(server.url.href);
-    const stop = () => {
-      void server
-        .stop()
-        .finally(() => stopTelemetry?.())
-        .finally(() => process.exit(0));
-    };
-    process.once('SIGINT', stop);
-    process.once('SIGTERM', stop);
+    const count = config.httpProcesses ?? 1;
+    if (process.argv[2] === '--http-replica') {
+      if (!process.send || count <= 1) throw new ConfigError('KERNEL_HTTP_PROCESSES');
+      await serveHttpProcess(config, Number(process.argv[3]));
+    } else if (count > 1) {
+      await superviseHttpReplicas(count, import.meta.path);
+    } else {
+      await serveHttpProcess(config, undefined);
+    }
   } catch (error) {
-    await stopTelemetry?.();
     if (error instanceof ConfigError) console.error(error.message);
     else console.error(error);
     process.exitCode = 1;

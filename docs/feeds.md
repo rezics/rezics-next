@@ -2,7 +2,9 @@
 
 `GET /v1/feedItems` returns one mixed page. `stream` is `home` (default) or `following`,
 `limit` is 1–20 (default 20), and `cursor` is an opaque continuation. `Accept-Language`
-selects native summary languages. The response is `{feedItems,next,asOf,sources}`.
+selects native summary languages. Home forwards the first eight distinct language ranges
+supported by Discovery, in preference order. An absent header, a wildcard alone, or a list
+with no supported range uses Discovery's default. The response is `{feedItems,next,asOf,sources}`.
 The exported closed `FeedItemSchema` and `FeedPageSchema` define the client-inferred wire.
 
 ## Public discovery variants
@@ -82,8 +84,8 @@ existing source states.
 
 With Search closed, the Home picker reads the three exact public catalogue identities from the
 released Type directory as one bounded choice page. It uses the same bibliographic classification
-as native Home and Book Catalogue Search. Admitted Search still supplies its native paginated
-kind choices. A cursor from that directory requires a restart if the gate closes.
+as native Home and Book Catalogue Search. With Search open, the picker pages through the native metadata-only kind directory
+in the selected languages. Loading filter choices reads no feed or search results. A cursor from that directory requires a restart if the gate closes.
 
 Each item has a stable native `id`, `source`, canonical `key`, nullable `occurredAt`,
 currently disclosed native `summary`, and typed `destination`. Destinations contain IDs
@@ -325,9 +327,16 @@ above. Public Board/Realm/discussion discovery and Context membership remain out
 Home Space choice reads retain the resolved Space identity on point-read failure so a failed
 revalidation disables that selection; platform closure remains distinct from access denial.
 
-Home Next retains the current page while one same-selection request is pending; concurrent callers share
-its completion. The replacement page focuses and scrolls to the existing results boundary on desktop and
-phone. Decision: changing any selection or refreshing the head cancels a pending Next's focus intent.
+Home appends the next native window as its tail approaches the viewport. The Next button remains available for
+keyboard access, sparse windows and browsers without IntersectionObserver. It advances one cursor without moving focus
+or adding browser history. A repeated frontier ends the traversal. A sparse or duplicate-only window with a fresh
+frontier hands continuation back to the reader. Failed reads keep displayed cards and retry their exact request;
+authority loss or invalidated selection retires the affected feed.
+
+Pulling down at the top on a touch screen or activating Refresh reads the selected feed head. It inserts new
+occurrences before the displayed cards, preserves their order and leaves the older continuation in place. Duplicate
+occurrences appear once. Each retained window keeps the native request and observation for its actions. Selection,
+locale and viewer changes retire old windows and in-flight reads.
 
 ## Content reaction summaries
 
@@ -440,12 +449,12 @@ frontier on dependency failure. It does not replace `projectFeedReactions` or it
 Only the three feed-local Semantic summary variants admit optional `subjectReactions: FeedSubjectReactions`.
 Semantic's `SubjectSummarySchema` and shared public summaries remain unchanged. `target` uses the native
 `{targetKind:'subject',targetId}` operand. `counts` is `{state:'available',values,asOf}` or `{state:'unavailable'}`;
-`values` admits only positive like/love/laugh/insightful/sad counts. A covered zero is an available empty map.
+`values` admits only positive upvote/downvote/like/love/laugh/insightful/sad counts. A covered zero is an available empty map.
 `asOf` uses the native target's oldest count-row watermark and admits null without claiming source convergence.
 Missing aggregate coverage carries no values or watermark. A successful authenticated `viewer` is
 `{state:'available',kind:<native kind or null>}`; unavailable slots use `{state:'unavailable'}`. Anonymous reads omit
 `viewer` entirely. `action` is `sign_in`, `allowed`, `denied` or `unavailable`; advice comes from the writer's Global
-Context `reaction:set` operand and never authorizes a subsequent command. Missing count coverage disables advice.
+Context `reaction:set` operand and never authorizes a subsequent command. The current viewer may cast the first vote before aggregate coverage exists.
 
 Decision: an exact selected Subject ID that redirects, changes type or loses readability is withheld without refill;
 its reaction slot is never rebound to a survivor card.
@@ -474,9 +483,9 @@ reads. Adapters that expose point authorization prepare and verify per Subject. 
 most one Subject and one latest redirect per selected key, independent of merge history.
 
 Between snapshots, one count query seeks every selected `(route,target_id)` pair, examining at most seven native
-kind rows and returning the five admitted Subject kinds. An account adds one viewer-slot query on its own partition.
+kind rows across all seven Subject kinds. An account adds one viewer-slot query on its own partition.
 Final disclosure requires the original identity and revision. Concealed or redirected rows consume their slots.
-Copies of selected summaries, identities, watermarks, viewer slots and sparse five-kind results stay bounded
+Copies of selected summaries, identities, watermarks, viewer slots and sparse seven-kind results stay bounded
 by the displayed page. A same-input retry repeats the reads and confirmation.
 
 - **Growth check:** the mounted-page acceptance must hold S, H, limits and admitted bytes fixed while

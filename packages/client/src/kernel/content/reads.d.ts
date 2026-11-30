@@ -1,3 +1,4 @@
+import { type StoredReviewCitations } from './review-citations.ts';
 import { type RealmSubjectReadContext } from './realm-subject-disclosure-work.ts';
 import type { Pool } from 'pg';
 import type { AuthoritativeTime } from '../command/command.ts';
@@ -9,10 +10,9 @@ import { type Partition } from '../partition/partition.ts';
 import type { Access, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
 import { type ContentPostBenefit } from '../access/authenticated-benefit.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { Anchored, AnchoredPosition, BoardId, BoardRecord as BoardView, ErasedPlaceholder, ItemView as StoredItemView, Page, PostId, ReadContext, RevisionId, RevisionView as StoredRevisionView, ReviewVoteCitation, ThreadId, ThreadView as StoredThreadView, Visibility } from './model.ts';
+import type { Anchored, AnchoredPosition, BoardId, BoardRecord as BoardView, ErasedPlaceholder, ItemView as StoredItemView, Page, PostId, ReadContext, RevisionId, RevisionView as StoredRevisionView, ThreadId, ThreadView as StoredThreadView, Visibility } from './model.ts';
 import { REACTION_KINDS } from './events.ts';
 import { type NativePostRevisionPage } from './history-page.ts';
-declare const subjectReactionKinds: readonly ['like', 'love', 'laugh', 'insightful', 'sad'];
 export type RealmDisclosureScope = {
     realmId?: string | null;
     realmResource?: Resource;
@@ -134,7 +134,7 @@ type Row = {
     first_post_id: string | null;
     thread_kind: 'discussion' | 'review' | null;
     board_purpose: 'discussion' | 'reviews' | null;
-    vote_citation: ReviewVoteCitation | null;
+    vote_citation: StoredReviewCitations;
     title: string | null;
     visibility: Visibility;
     security_revision: string;
@@ -175,7 +175,7 @@ type BoardDisclosureHint = Readonly<{
     onFinal?: (final: BoardDisclosureFinal) => void;
 }>;
 export declare function withBoardDisclosure<T>(boardId: BoardId, board: BoardView, work: () => Promise<T>, decisions?: ReadDecisions, options?: Pick<BoardDisclosureHint, 'query' | 'expectedRevisions' | 'onFinal'>): Promise<T>;
-export declare function prepareBoardPageDecisions(dependencies: ContentReadDependencies, context: ReadContext): Promise<ReadDecisions>;
+export declare function prepareBoardPageDecisions(dependencies: ContentReadDependencies, context: ReadContext, includeReportInspection?: boolean): Promise<ReadDecisions>;
 /** @internal Shared post-read resources: every domain operand uses the evaluator's principal. */
 export declare function readResource(row: Row, evidence: object, tombstone?: boolean, placeholder?: boolean, withheldReference?: boolean, bookGate?: RevisionDisclosureReaderGate, revisionPubliclyWithheld?: boolean, postBenefit?: ContentPostBenefit): Resource;
 export declare function readBoard(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext): Promise<Anchored<import('./model.ts').BoardView | null>>;
@@ -209,6 +209,18 @@ export type BoardPageActionEvidence = Readonly<{
 /** Batch current action checks for the exact mounted Board and disclosed threads.
  * Commands still repeat these checks inside their write transactions. */
 export declare function readBoardPageActionEvidence(dependencies: ContentReadDependencies, boardId: BoardId, baseline: BoardView, threadIds: readonly string[], context: ReadContext): Promise<BoardPageActionEvidence>;
+export type CurrentCitationQuestion = {
+    id: string;
+    label: string;
+    revision: number;
+    realmId?: string;
+    scale: {
+        min: number;
+        max: number;
+        displayStep: number;
+    };
+};
+export declare function readCitationQuestions(post: PostEntry): CurrentCitationQuestion[];
 /** The public context projector may distinguish a missing citation from one
  * removed by native question disclosure without exposing a private question. */
 export declare function readCitationDisclosure(value: PostEntry | ThreadView): 'absent' | 'visible' | 'withheld';
@@ -223,7 +235,7 @@ export type ReactionCountFreshness = Readonly<{
     position: string;
 }>;
 type ReactionCountMap = Partial<Record<ViewerReactionKind, number>>;
-export type SubjectReactionKind = (typeof subjectReactionKinds)[number];
+export type SubjectReactionKind = ViewerReactionKind;
 export type SubjectReactionCount = Readonly<{
     kind: SubjectReactionKind;
     count: number;
@@ -246,7 +258,7 @@ type ReactionCountProjection<T extends {
         source: ReactionCountFreshness;
     }>[];
 }>;
-/** One index seek per partition over the page's targets. Zero kinds are omitted.
+/** One page of keyed aggregate lookups. Zero kinds are omitted.
  * The freshness is the oldest source watermark among the count rows actually read. */
 export declare function withReactionCounts<T extends {
     readonly id: string;
@@ -261,9 +273,11 @@ export declare function withReactionCountsAndCoverage<T extends {
 }>(dependencies: ContentReadDependencies, targets: readonly T[], deadline: number): Promise<ReactionCountProjection<T>>;
 /** Keep the final disclosed source and the reaction fields read before that last check. */
 export declare function retainCurrentReactions<T extends object, E extends object>(current: T, enriched: E): T & E;
-/** Read at most five relayed subject totals per id with one statement per target partition. */
+/** Read at most seven relayed subject totals per id with one statement for the page. */
 export declare function readSubjectReactionCounts(dependencies: Pick<ContentReadDependencies, 'pool'>, subjectIds: readonly string[], deadline?: number): Promise<Map<string, SubjectReactionCounts>>;
-export declare function readThread(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext, retain?: RetainContentRead<ThreadView>): Promise<Anchored<ThreadView | null>>;
+export declare function readThread(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext & {
+    authorRealmId?: string;
+}, retain?: RetainContentRead<ThreadView>): Promise<Anchored<ThreadView | null>>;
 /** Subject listings use the same final thread, post, board and Access checks as exact thread reads, then
  * confirm the current subject reference and board's current Global/Realm placement in that snapshot. */
 export declare function readSubjectThread(dependencies: ContentReadDependencies, threadId: ThreadId, subjectId: string, placeId: string, context: ReadContext): Promise<Anchored<ThreadView | null>>;

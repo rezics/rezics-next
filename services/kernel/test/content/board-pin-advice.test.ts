@@ -17,6 +17,7 @@ const observation = (): BoardPinAdviceObservation => ({
   pinRevision: '4',
   pinIds: [],
   management: true,
+  reportsReadable: new Set(),
   sourcesCurrent: true,
   sources: [{ ...selection[0]!, witness: 'original-thread' }],
   epochs: new Map([[1, 1]]),
@@ -71,6 +72,21 @@ test('only current native curation advice permits a selected pin, even when othe
     management: 'denied',
     threads: [{ threadId, pinned: false, actions: [] }],
   });
+});
+
+test('a selected thread reports link requires current inspection authority independently of curation', () => {
+  const inspector = { ...observation(), management: false, reportsReadable: new Set([threadId]) };
+  expect(projectBoardPinAdvice('viewer', selection, inspector, inspector)).toMatchObject({
+    management: 'denied',
+    threads: [{ threadId, pinned: false, actions: [], reportsReadable: true }],
+  });
+  for (const [before, after] of [
+    [inspector, observation()],
+    [observation(), inspector],
+  ] as const) {
+    const advice = projectBoardPinAdvice('viewer', selection, before, after);
+    expect(advice.state === 'ready' && advice.threads[0]).not.toHaveProperty('reportsReadable');
+  }
 });
 
 test('a changed pin generation, source, parent or home cannot refresh old selected authority', () => {

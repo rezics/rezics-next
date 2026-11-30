@@ -204,7 +204,10 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     expect(exactWrites).toHaveLength(2);
     expect(exactWrites[1]).toEqual(exactWrites[0]);
     expect(exactWrites.every(Object.isFrozen)).toBe(true);
-    expect(host.querySelector('[data-slot="realm-ban-outcome"]')?.textContent).toContain(m.realm_bans_lifted());
+    const receipt = host.querySelector('[data-slot="realm-ban-outcome"]')!;
+    expect(receipt.textContent).toContain(m.realm_bans_details_lifted_heading());
+    expect(receipt.textContent).toContain(accountId);
+    expect(receipt.textContent).toContain(m.realm_bans_receipt_previous());
 
     const writes: BanWriteInput[] = [];
     let accepted: BanWriteResult = { ok: true, action: 'unban', accountId };

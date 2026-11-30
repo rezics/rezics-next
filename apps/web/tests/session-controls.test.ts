@@ -1,5 +1,4 @@
 import { startDevServer } from './support/dev-server.ts';
-import { waitForPersonalRead } from './session-token';
 import { afterAll, expect, test } from 'bun:test';
 import AxeBuilder from '@axe-core/playwright';
 import { createHash, randomUUID } from 'node:crypto';
@@ -7,6 +6,8 @@ import { join } from 'node:path';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
 import { cleanupAll, withCleanup } from './support/server-custody.ts';
+import { recentHistoryKey } from '../src/search/recent-history';
+import { RECENT_FRESH_CREDENTIAL_HEADER } from '../src/search/recent-contract';
 
 const app = join(import.meta.dir, '..');
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
@@ -286,7 +287,7 @@ async function open(path: string, options: BrowserContextOptions = {}): Promise<
     await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
     if (options.javaScriptEnabled !== false) {
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-      await waitForPersonalRead(page, ['session']);
+      await page.locator('[data-session-pending]').waitFor({ state: 'hidden' });
     }
     return page;
   } catch (error) {
@@ -317,19 +318,14 @@ afterAll(async () => {
 });
 
 const signInLink = (page: Page, own: Messages) => page.getByRole('link', { name: own.account_sign_in!, exact: true });
-const accountMenuButton = (page: Page, own: Messages) =>
-  page.getByRole('button', { name: own.account_menu!, exact: true });
-async function openAccountMenu(page: Page, own: Messages) {
-  const menu = page.getByRole('group', { name: own.account_menu!, exact: true });
-  if (!(await menu.isVisible())) await accountMenuButton(page, own).click();
-  await menu.waitFor({ state: 'visible' });
-}
+const accountMenuButton = (page: Page) =>
+  page.locator('#account-menu-button:visible, #phone-account-menu-button:visible');
 async function signOutButton(page: Page, own: Messages) {
-  await accountMenuButton(page, own).waitFor();
-  if (own.account_menu) {
-    if (await accountMenuButton(page, own).count()) await openAccountMenu(page, own);
-  }
-  return page.getByRole('button', { name: own.account_sign_out!, exact: true });
+  await page.locator('[data-session-pending]').waitFor({ state: 'hidden' });
+  const menu = page.locator('#account-menu:visible, #phone-account-menu:visible');
+  if (!(await menu.isVisible())) await accountMenuButton(page).click();
+  await menu.waitFor({ state: 'visible' });
+  return menu.getByRole('button', { name: own.account_sign_out!, exact: true });
 }
 const homeLink = (page: Page, own: Messages) =>
   page
@@ -340,7 +336,6 @@ const homeLink = (page: Page, own: Messages) =>
 async function signIn(page: Page, own: Messages, javaScriptEnabled = true) {
   const origin = await site();
   const from = page.url();
-  await openAccountMenu(page, own);
   await Promise.all([
     page.waitForResponse((response) => response.url().startsWith(`${origin}/auth/callback`)),
     signInLink(page, own).click(),
@@ -349,7 +344,7 @@ async function signIn(page: Page, own: Messages, javaScriptEnabled = true) {
   await page.waitForLoadState('networkidle');
   if (javaScriptEnabled) {
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-    await accountMenuButton(page, own).waitFor();
+    await accountMenuButton(page).waitFor();
   }
 }
 
@@ -374,14 +369,13 @@ lifetimeTest(
     const origin = await site();
     const de = await messages('de');
     const page = await open('/de/no-such-page?from=test');
-    await openAccountMenu(page, de);
     const returnTo = async () => {
       const target = new URL((await signInLink(page, de).getAttribute('href'))!, origin);
       expect(`${target.origin}${target.pathname}`).toBe(`${origin}/auth/sign-in`);
       return target.searchParams.get('return_to');
     };
     expect(await signInLink(page, de).count()).toBe(1);
-    expect(await (await signOutButton(page, de)).count()).toBe(0);
+    expect(await page.getByRole('button', { name: de.account_sign_out!, exact: true }).count()).toBe(0);
     expect(await returnTo()).toBe('/de/no-such-page?from=test');
     // After a client-side navigation the link returns to the new page.
     await homeLink(page, de).click();
@@ -426,23 +420,21 @@ lifetimeTest(
     ]);
     await page.waitForURL(`${origin}/ja`);
     await page.waitForLoadState('networkidle');
-    await openAccountMenu(page, ja);
     await signInLink(page, ja).waitFor();
     expect(revoked).toContain(refreshToken);
     const ended = endSessions.at(-1)!;
     expect(ended.get('post_logout_redirect_uri')).toBe(`${origin}/`);
     expect(ended.get('id_token_hint')).toBe(idToken);
     expect(await signInLink(page, ja).count()).toBe(1);
-    expect(await (await signOutButton(page, ja)).count()).toBe(0);
+    expect(await page.getByRole('button', { name: ja.account_sign_out!, exact: true }).count()).toBe(0);
     expect((await page.context().cookies()).some((cookie) => cookie.name === sessionCookie)).toBe(false);
 
     // The ended session's id, sent again, reads as signed out.
     await page.context().addCookies([session!]);
     await page.goto(`${origin}/ja`, { waitUntil: 'networkidle' });
-    await openAccountMenu(page, ja);
     await signInLink(page, ja).waitFor();
     expect(await signInLink(page, ja).count()).toBe(1);
-    expect(await (await signOutButton(page, ja)).count()).toBe(0);
+    expect(await page.getByRole('button', { name: ja.account_sign_out!, exact: true }).count()).toBe(0);
     await closeContext(page.context());
   },
   timeout,
@@ -465,18 +457,18 @@ lifetimeTest(
         expect(await page.getByRole('link', { name: en.account_menu!, exact: true }).getAttribute('href')).toBe(
           '/en/settings',
         );
-        expect(await accountMenuButton(page, en).count()).toBe(0);
+        expect(await accountMenuButton(page).count()).toBe(0);
         await closeContext(page.context());
         continue;
       }
       await signIn(page, en);
 
-      const account = accountMenuButton(page, en);
+      const account = accountMenuButton(page);
       expect(await account.count()).toBe(1);
       const menu = page.getByRole('group', { name: en.account_menu!, exact: true });
       expect(await menu.isVisible()).toBe(false);
       await account.click();
-      expect(await menu.isVisible()).toBe(true);
+      await menu.waitFor({ state: 'visible' });
       expect(await menu.evaluate((element) => element.contains(document.activeElement))).toBe(true);
 
       const securitySettings = menu.getByRole('link', {
@@ -492,13 +484,13 @@ lifetimeTest(
       );
 
       await page.keyboard.press('Escape');
-      expect(await menu.isVisible()).toBe(false);
+      await menu.waitFor({ state: 'hidden' });
       expect(await account.evaluate((element) => element === document.activeElement)).toBe(true);
 
       await account.click();
-      expect(await menu.isVisible()).toBe(true);
-      await page.locator('body').click({ position: { x: 10, y: 500 } });
-      expect(await menu.isVisible()).toBe(false);
+      await menu.waitFor({ state: 'visible' });
+      await page.locator('[data-shell-header-search] input').click();
+      await menu.waitFor({ state: 'hidden' });
 
       await closeContext(page.context());
     }
@@ -520,6 +512,35 @@ lifetimeTest(
     }
     // The access token has expired, so a refresh would be due if a page asked for a credential.
     await Bun.sleep(1_500);
+    const storageKey = recentHistoryKey('account:alice');
+    const receipt = {
+      key: 'prior-clear',
+      change: { kind: 'clear' },
+      expectedRevision: 3,
+      queuedAt: new Date().toISOString(),
+    };
+    await page.evaluate(
+      ({ storageKey, receipt }) => {
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({
+            entries: [],
+            removed: [],
+            native: {
+              revision: 3,
+              observed: {},
+              rows: {},
+              pending: [receipt],
+            },
+          }),
+        );
+      },
+      { storageKey, receipt },
+    );
+    let passiveHistoryReads = 0;
+    page.on('request', (request) => {
+      if (request.headers()[RECENT_FRESH_CREDENTIAL_HEADER.toLowerCase()] === '1') passiveHistoryReads++;
+    });
     const before = authRequests;
     stalled = true;
     try {
@@ -531,6 +552,10 @@ lifetimeTest(
       await page.waitForLoadState('networkidle', { timeout: 20_000 });
       expect(await (await signOutButton(page, en)).count()).toBe(1);
       expect(authRequests).toBe(before);
+      expect(passiveHistoryReads).toBeGreaterThan(0);
+      expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).native.pending, storageKey)).toEqual([
+        receipt,
+      ]);
     } finally {
       stalled = false;
     }
@@ -574,7 +599,6 @@ lifetimeTest(
             },
           });
           const label = `${signedIn ? 'signed in' : 'signed out'} ${theme} ${viewport.width}px`;
-          if (!signedIn) await openAccountMenu(view, en);
           expect(await (signedIn ? await signOutButton(view, en) : signInLink(view, en)).count(), label).toBe(1);
           const result = await new AxeBuilder({ page: view })
             .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])

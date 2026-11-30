@@ -248,7 +248,7 @@ test('the default prefix journey hydrates current suggestions and recovers after
       '/v1/subjects',
       {
         type: 'schema:Book',
-        labels: { en: `${marker} encyclopedia` },
+        labels: { en: `${marker} encyclopedia`, zh: '百科全書' },
       },
       { 'Idempotency-Key': `"${randomUUID()}"` },
     );
@@ -269,7 +269,17 @@ test('the default prefix journey hydrates current suggestions and recovers after
     const first = await suggestions();
     const hits = subjects(first);
     expect(hits.map((hit) => hit.id)).toContain(id);
-    expect(hits.find((hit) => hit.id === id)!.summary).not.toBeNull();
+    const returned = hits.find((hit) => hit.id === id)!;
+    expect(returned.summary).not.toBeNull();
+    expect(returned.labels).toEqual({ en: `${marker} encyclopedia`, zh: '百科全書' });
+    // New bounded prefixes reuse genuine field coverage; every response still
+    // proves its own raw window, including an actually empty template result.
+    const alternate = await currentSuggestions(driver, marker.slice(0, -2));
+    expect(alternate.status).toBe(200);
+    expect(subjects(alternate).map((hit) => hit.id)).toContain(id);
+    const empty = await currentSuggestions(driver, `unmatched${marker}`);
+    expect(empty.status).toBe(200);
+    expect(subjects(empty)).toEqual([]);
     await driver.indexing('paused');
     await driver.remove(id, 'hidden');
     const delayed = await driver.request('anonymous', 'GET', `/v1/subjects:suggest?q=${marker}%20encyclop`);

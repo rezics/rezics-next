@@ -497,5 +497,5 @@ export const composedZoneAlicePrivateFake = {
 
 export const composedZoneEditorFake = {
   ...composedZoneMembersFake,
-  zone: { ...composedZoneMembersFake.zone, id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e1b', revision: '11' },
+  zone: { ...composedZoneMembersFake.zone, id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e1f', revision: '11' },
 } satisfies ZonePageResponse;

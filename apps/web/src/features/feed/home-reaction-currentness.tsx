@@ -16,6 +16,7 @@ export function useHomeReactionCurrentness(
   stream: FeedStream,
   signedIn: boolean,
   busy: boolean,
+  isPageCurrent: () => boolean = () => true,
 ) {
   const client = useContext(QueryClientContext);
   const session = useMemo(() => observeReactionSession(client), [client]);
@@ -158,6 +159,7 @@ export function useHomeReactionCurrentness(
           currentSession?.csrfToken ?? null,
         ]);
         return (
+          isPageCurrent() &&
           current.current === binding &&
           !binding.retired &&
           !binding.pending &&

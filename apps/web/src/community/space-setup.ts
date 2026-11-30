@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { pickText } from '@rezics/composition';
+import { pickText } from '@rezics/composition/display';
 import * as v from 'valibot';
 
 const id = v.pipe(v.string(), v.uuid());

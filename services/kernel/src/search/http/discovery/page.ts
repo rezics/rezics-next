@@ -32,6 +32,7 @@ function count() {
     ]),
   );
 }
+const maxPageHits = 100;
 const applicability = t.Union([t.Literal('all'), t.Literal('partial'), t.Literal('none'), t.Literal('unknown')]);
 /** The owner-tagged key and non-null native summary close together; no Account Subject shell. */
 export function DiscoveryPageSchema() {
@@ -42,7 +43,7 @@ export function DiscoveryPageSchema() {
         hits: t.Array(
           t.Union([SubjectHitSchema(), AccountHitSchema(), CollectionHitSchema(), ReviewHitSchema(), SpaceHitSchema()]),
           {
-            maxItems: 100,
+            maxItems: maxPageHits,
           },
         ),
         kinds: t.Object(
@@ -90,10 +91,29 @@ export function DiscoveryPageSchema() {
   );
 }
 
+/** A standalone filter directory exposes configured labels independently of population reads. */
+export function DiscoveryKindDirectorySchema() {
+  return memoizedValue(DiscoveryKindDirectorySchema, () => {
+    const { kinds, as_of } = DiscoveryPageSchema().properties;
+    const metadata = t.Omit(kinds.properties.values.items, ['count'], closed);
+    return t.Object({
+      kinds: t.Object({
+        ...kinds.properties,
+        values: t.Array(metadata, { maxItems: 8 }),
+      }, closed),
+      as_of,
+    }, closed);
+  });
+}
+
 export type DiscoveryHttpPage = Static<ReturnType<typeof DiscoveryPageSchema>>;
 
 function pageCheck() {
-  return memoizedValue(pageCheck, () => Compile(DiscoveryPageSchema()));
+  return memoizedValue(pageCheck, () => {
+    const metadata = DiscoveryPageSchema().properties;
+    // The discriminator below selects the full family validator once per hit.
+    return Compile(t.Object({ ...metadata, hits: t.Array(t.Unknown(), { maxItems: maxPageHits }) }, closed));
+  });
 }
 
 /** Each family closes its schema and native identity before page/cursor admission. */

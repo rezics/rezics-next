@@ -117,6 +117,7 @@ export function createSubjectIndexer(options: {
         ...(options.aroundApply
           ? {}
           : {
+              classifyBeforeLock: true,
               noEffects(envelopes: readonly Envelope[]) {
                 selected = subjectIndexKeys(partition, envelopes);
                 return selected.length === 0;
@@ -155,6 +156,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
       return projectBatch(pool, {
         consumer,
         partition,
+        classifyBeforeLock: true,
         noEffects: (envelopes) =>
           envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type))),
         apply: async (envelopes) => {

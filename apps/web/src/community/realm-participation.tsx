@@ -9,6 +9,9 @@ import type { MemberState, MembershipResult, RealmHome } from './space';
 export type MembershipProblem = Exclude<MembershipResult, { outcome: 'accepted' }> | null;
 export type MembershipRefreshState = 'checking' | 'pending' | 'unavailable' | null;
 
+const membershipActionClass =
+  'h-auto min-h-9 max-w-full py-2 text-start whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+
 /** Realm standing has no shadcn equivalent; compose its Badge and Button controls. */
 export function RealmParticipationView({
   state,
@@ -112,7 +115,7 @@ export function RealmParticipationView({
                   key="leave"
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+                  className={membershipActionClass}
                   disabled={!ready || busy}
                   onClick={() => onChange('leave')}
                 >
@@ -129,7 +132,7 @@ export function RealmParticipationView({
             <Button
               key="join"
               type="button"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+              className={membershipActionClass}
               disabled={!ready || busy}
               onClick={() => onChange('join')}
             >
@@ -141,7 +144,7 @@ export function RealmParticipationView({
               key="retry"
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+              className={membershipActionClass}
               disabled={busy || refresh === 'checking' || (problem?.outcome === 'closed' && !ready)}
               onClick={onRetry}
             >

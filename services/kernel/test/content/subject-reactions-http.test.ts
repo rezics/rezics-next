@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
-import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { readSubjectReactionCounts } from '../../src/content/reads.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
@@ -15,7 +15,7 @@ import { reactionFixture } from './reactions.test.ts';
 import { observeSql } from './support/sql-observer.ts';
 
 const routeKey = new Uint8Array(32).fill(71);
-const subjectKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
+const subjectKinds = ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'] as const;
 const accountRoute = 0x7131;
 const batchRoutes = [0x4200, 0x4220, 0x4240, 0x4260] as const;
 
@@ -49,13 +49,12 @@ afterAll(async () => {
 async function subject(label: string, grantReaction = true): Promise<string> {
   const id = newId(fixture.targetRoute);
   await createSubject(fixture.db.pool, {
-    actor: await fixture.verified(fixture.managerId),
+    ...(await fixture.subjectCommand('subject:create')),
     target: { route: fixture.targetRoute, id },
     idempotencyKey: crypto.randomUUID(),
     digest: createHash('sha256').update(id).digest(),
     item: { type: 'schema:Book', labels: { en: label } },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
   });
   if (grantReaction) await fixture.grant(id, ['reaction:set']);
   return id;
@@ -130,19 +129,11 @@ async function seedTotalDecoys(route: number, count: number): Promise<void> {
 async function merge(source: string, survivor: string): Promise<void> {
   await mergeSubjects(fixture.db.pool, {
     subjects: [source, survivor],
-    actor: await fixture.verified(fixture.managerId),
+    ...(await fixture.subjectCommand('subject:merge')),
     idempotencyKey: crypto.randomUUID(),
     digest: createHash('sha256').update(`${source}:${survivor}`).digest(),
     release: { digest: bundledDigest, release: bundledRelease },
     deadline: Date.now() + 30_000,
-    authorization: {
-      action: 'subject:merge',
-      resource: { route: 0, id: GLOBAL_CONTEXT },
-      denied: () => new Error('Denied'),
-      async authorize() {
-        return 'execute';
-      },
-    },
   });
 }
 
@@ -207,9 +198,10 @@ test('an account sets, changes and clears one subject reaction using strict JSON
   expect(missingKey.response.status).toBe(400);
   expect(missingKey.value?.code).toBe('invalid_request');
   for (const kind of ['upvote', 'downvote']) {
-    const refused = await call('PUT', path, { bearer, body: { kind }, key: `subject-${kind}` });
-    expect(refused.response.status).toBe(400);
-    expect(refused.value?.code).toBe('invalid_request');
+    const vote = await call('PUT', path, { bearer, body: { kind }, key: `subject-${kind}` });
+    expect(vote.response.status).toBe(200);
+    expect(vote.value).toEqual({ kind });
+    expect((await call('GET', path, { bearer })).value).toEqual({ kind });
   }
 
   const cleared = await call('DELETE', path, { bearer, key: 'subject-clear' });
@@ -227,7 +219,7 @@ test('subject reaction reads return relayed counts and the own slot separately, 
   const id = await subject('Subject reaction reads');
   await setTotals([id], 0);
   await fixture.db.admin.query(
-    `UPDATE content.reaction_total SET count=CASE kind WHEN 'like' THEN 3 WHEN 'love' THEN 2 ELSE 0 END
+    `UPDATE content.reaction_total SET count=CASE kind WHEN 'upvote' THEN 4 WHEN 'downvote' THEN 1 WHEN 'like' THEN 3 WHEN 'love' THEN 2 ELSE 0 END
      WHERE route=$1 AND target_id=$2`,
     [routeOf(id), id],
   );
@@ -242,9 +234,12 @@ test('subject reaction reads return relayed counts and the own slot separately, 
   await anonymousTrace.close();
   expect(anonymous.response.status).toBe(200);
   expect(anonymous.value?.counts).toEqual([
+    { kind: 'downvote', count: 1 },
     { kind: 'like', count: 3 },
     { kind: 'love', count: 2 },
+    { kind: 'upvote', count: 4 },
   ]);
+  expect((await readSubjectReactionCounts({ pool: fixture.db.pool }, [id])).get(id)).toEqual(anonymous.value?.counts);
   expect(anonymous.value).not.toHaveProperty('viewer');
   expect(anonymous.value).toHaveProperty('watermark');
 
@@ -343,7 +338,7 @@ test('subject reaction read', async () => {
     report.samples[0]!.cost.statements,
     report.samples[0]!.cost.statements,
   ]);
-  expect(report.samples[2]!.cost.relations['content.reaction_total']?.rows).toBeLessThanOrEqual(5);
+  expect(report.samples[2]!.cost.relations['content.reaction_total']?.rows).toBeLessThanOrEqual(7);
 });
 
 test('subject own reaction read', async () => {
@@ -441,6 +436,6 @@ test('batched subject reaction counts', async () => {
     report.samples[0]!.cost.statements,
     report.samples[0]!.cost.statements,
   ]);
-  expect(report.samples[2]!.cost.relations['content.reaction_total']?.rows).toBeLessThanOrEqual(500);
+  expect(report.samples[2]!.cost.relations['content.reaction_total']?.rows).toBeLessThanOrEqual(700);
   expect(new Set(ids.map((id) => partitionOf(routeOf(id)!))).size).toBe(4);
 });

@@ -1,0 +1,28 @@
+# Reference library
+
+This directory keeps reusable, dated product-structure evidence. The
+[workflow](../docs/development/reference-audit.md) maps a reference batch to a REZICS design and verified implementation.
+
+Use one directory per domain. Group multiple relevant products and page types in each batch. Keep these distinct:
+
+- **Reference structure:** dated source links, viewer and viewport, page and section order, item types, fields,
+  actions, destination and state behavior. Label blocked or inferred parts.
+- **REZICS structure:** alternatives, chosen layout and routing, shared components, domain-specific configuration,
+  required data and permissions, and the coverage to implement.
+- **Verification:** links to the actual Stories, acceptance and revision as they land. Do not declare unavailable
+  native or mobile behavior verified.
+
+Keep raw reference material and temporary captures in the Git-ignored `.reference/`. Keep original summaries and
+normalized structural notes here, not third-party bundles, assets, or full source dumps.
+This library is research and design evidence; production behavior remains in the owning product documents.
+
+## Batches
+
+- [Books Zone: reference structure](zone/books/reference-structure.md) and [REZICS design](zone/books/rezics-structure.md)
+  (KadoKado, WebNovel and WebNovel Urban).
+- Games Zone: [Steam and GOG page structures](zone/games/first-party-structure.md) and
+  [REZICS design](zone/games/rezics-structure.md).
+- Software Zone: [Flathub and Snap Store page structures](zone/software/first-party-structure.md) and
+  [REZICS design](zone/software/rezics-structure.md).
+
+Realm can use the same workflow for discovery, community home, boards, threads and participation states.

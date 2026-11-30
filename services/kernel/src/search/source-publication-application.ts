@@ -22,6 +22,7 @@ export type SearchSourcePublicationInput = Omit<
 
 export type SearchSourcePublicationApplication = Readonly<{
   activeRelease: SearchSemanticSourcePort['activeRelease'];
+  boundedActiveRelease: SearchSemanticSourcePort['boundedActiveRelease'];
   hasVerifiedReleaseDigest: SearchSemanticSourcePort['hasVerifiedReleaseDigest'];
   createPublicFilterSourceBinding: SearchSemanticSourcePort['createPublicFilterSourceBinding'];
   createSubjectSourceKeyPages: SearchSemanticSourcePort['createSubjectSourceKeyPages'];
@@ -39,6 +40,7 @@ export function createSearchSourcePublicationApplication(
 ): SearchSourcePublicationApplication {
   return Object.freeze({
     activeRelease: port.activeRelease,
+    boundedActiveRelease: port.boundedActiveRelease,
     hasVerifiedReleaseDigest: port.hasVerifiedReleaseDigest,
     createPublicFilterSourceBinding: port.createPublicFilterSourceBinding,
     createSubjectSourceKeyPages: port.createSubjectSourceKeyPages,

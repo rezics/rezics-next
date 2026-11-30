@@ -167,7 +167,7 @@ test('bounded time validation and current-head reads stay fixed across unrelated
       await captureUnforcedIndexes(db, 'Native Wikidata current-head read', scale, readCurrent, {
         'semantic.subject': 'subject_pkey',
         'semantic.revision': 'revision_pkey',
-        'semantic.fact': ['fact_label', 'fact_terms'],
+        'semantic.fact': ['fact_label', 'search_fact_terms'],
       });
       indexed.add(scale);
     },

@@ -21,6 +21,8 @@ import type { createKernel } from '../../../src/http/kernel.ts';
 import { readSubjectIndexUuid, subjectGenerations, subjectIndexName } from '../../../src/search/indices.ts';
 import { createOpenSearch, OpenSearchError, SearchUnavailableError } from '../../../src/search/opensearch.ts';
 import { SEARCH_TEMPLATE, HIT_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE } from '../../../src/search/query.ts';
+import { createDiscoveryProducerEntry } from '../../../src/composition/discovery.ts';
+import { createDefaultDiscoverySearch, type DefaultDiscoverySearch } from '../../../src/search/default-discovery.ts';
 import { createSearchService } from '../../../src/search/service.ts';
 import { readFreshness } from '../../../src/search/freshness.ts';
 import { subjectConsumer } from '../../../src/search/runner.ts';
@@ -89,6 +91,8 @@ export interface ReleasedDiscoveryComposition {
   /** Acknowledge all earlier clock transitions before a dependent Kernel request. */
   flushClock(): Promise<void>;
   onAccessReady(access: Access): void;
+  searchMixed: DefaultDiscoverySearch['search'];
+  discoveryKinds: DefaultDiscoverySearch['kinds'];
   service(installed: Parameters<typeof createKernel>[0]): ReturnType<typeof createSearchService>;
   start(runtime: SemanticOutcomeDriver['fixtures']['runtime'], send: Request): Promise<void>;
   close(deadline?: number): Promise<void>;
@@ -97,6 +101,7 @@ export interface ReleasedDiscoveryComposition {
 /** One native prefix and one default SDK, with explicit pool instrumentation kept in-process. */
 export function releasedDiscoveryRuntime(
   kernelPool?: (url: string) => Pool | Promise<Pool>,
+  mixed = false,
 ): ReleasedDiscoveryComposition {
   const ownership = searchWorkerOwnership(kernelPool);
   const url = process.env.OPENSEARCH_URL;
@@ -128,6 +133,7 @@ export function releasedDiscoveryRuntime(
   let config: Parameters<typeof createKernel>[0] | undefined;
   let nativePorts: SearchNativePorts | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
+  let discovery: DefaultDiscoverySearch | undefined;
   let preparationClient: Promise<WorkClient> | undefined;
   let databaseUrl: string | undefined;
   let started = false;
@@ -373,6 +379,14 @@ export function releasedDiscoveryRuntime(
         }),
       );
     },
+    discoveryKinds(principal, request, deadline) {
+      if (!discovery) throw new Error('Native mixed Discovery has not been installed');
+      return discovery.kinds(principal, request, deadline);
+    },
+    searchMixed(principal, request, context) {
+      if (!discovery) throw new Error('Native mixed Discovery has not been installed');
+      return discovery.search(principal, request, context);
+    },
     onAccessReady(access: Access): void {
       if (sealed || !config || publicFilters) throw new Error('Released discovery Access composition is not available');
       searchPorts();
@@ -384,6 +398,30 @@ export function releasedDiscoveryRuntime(
         prefix,
         clock: config.clock ?? systemClock,
       });
+      if (mixed && config.tokens) {
+        const clock = config.clock ?? systemClock;
+        const producer = createDiscoveryProducerEntry({
+          pool: config.pool,
+          routeKey: config.routeKey,
+          access,
+          tokens: config.tokens,
+          clock,
+          subjects: createRatedSubjectSource(config.pool, config.routeKey, undefined, searchPorts()).source,
+        });
+        discovery = createDefaultDiscoverySearch(
+          {
+            pool: config.pool,
+            routeKey: config.routeKey,
+            access,
+            search,
+            prefix,
+            keys: config.tokens,
+            clock,
+            deadlineNow: Date.now,
+          },
+          producer,
+        );
+      }
     },
     service(installed: Parameters<typeof createKernel>[0]) {
       if (sealed || config) throw new Error('Released discovery service composition already attempted or closed');
@@ -445,6 +483,7 @@ export function releasedDiscoveryRuntime(
           }
         };
         await attempt(() => clockPending);
+        if (discovery) await attempt(() => discovery!.close());
         await attempt(async () => worker?.close());
         await attempt(async () => instrumentedWorker?.close());
         // A failed drain must never permit deleting the running worker's index.

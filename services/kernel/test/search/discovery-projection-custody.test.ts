@@ -22,6 +22,7 @@ test('ordinary mixed copies serialize one home while a queued physical erasure e
   const running: Promise<unknown>[] = [];
   let allocated = false;
   let bulk = 0;
+  let loseAcknowledgement = false;
   const search: OpenSearch = {
     ...f.search,
     async bulkRaw<T>(...args: Parameters<NonNullable<OpenSearch['bulkRaw']>>) {
@@ -29,7 +30,12 @@ test('ordinary mixed copies serialize one home while a queued physical erasure e
         entered.resolve();
         await release.promise;
       }
-      return f.search.bulkRaw!<T>(...args);
+      const response = await f.search.bulkRaw!<T>(...args);
+      if (loseAcknowledgement) {
+        loseAcknowledgement = false;
+        throw new Error('Lost discovery bulk acknowledgement');
+      }
+      return response;
     },
   };
   const queued = async (mode: 'ExclusiveLock' | 'ShareLock', home: number | null) => {
@@ -62,12 +68,12 @@ test('ordinary mixed copies serialize one home while a queued physical erasure e
     ]);
     const projection = createDiscoveryProjection({ pool: f.pool, search, registry, listing: f.listing, target });
     const homes = new Set<number>();
-    const newBook = async () => {
+    const newBook = async (selectHome?: number) => {
       let receipt, home;
       do {
         receipt = crypto.randomUUID();
         home = partitionOf(anchorRoute(f.routeKey, `${f.accountId}\nsubject.create\n${receipt}`));
-      } while (homes.has(home));
+      } while (selectHome === undefined ? homes.has(home) : home !== selectHome);
       homes.add(home);
       const {
         subject: { id },
@@ -154,6 +160,34 @@ test('ordinary mixed copies serialize one home while a queued physical erasure e
     ).rejects.toThrow('Lost lock response after native acquisition');
     await project(first);
     expect(bulk).toBe(3);
+
+    const home = partitionOf(first.route);
+    const additional = [await newBook(home), await newBook(home)];
+    let intents = 0;
+    let settlements = 0;
+    const projectBatch = () =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(sql, _operands, dispatch) {
+            if (sql.includes('INSERT INTO search.discovery_copy AS c')) intents++;
+            if (sql.includes('UPDATE search.discovery_copy c SET settled=true')) settlements++;
+            return dispatch();
+          },
+        },
+        () => projection.project(home, additional),
+      );
+    loseAcknowledgement = true;
+    await expect(projectBatch()).rejects.toThrow('Lost discovery bulk acknowledgement');
+    const states = async () =>
+      (await snapshot()).filter((row) => additional.some((key) => key.id === row.id)).map((row) => row.settled);
+    expect(await states()).toEqual([false, false]);
+    expect([intents, settlements]).toEqual([1, 0]);
+    await projectBatch();
+    expect(await states()).toEqual([true, true]);
+    expect([intents, settlements]).toEqual([2, 1]);
+    await projectBatch();
+    expect([intents, settlements]).toEqual([3, 1]);
   } finally {
     release.resolve();
     releaseErasure.resolve();

@@ -38,6 +38,7 @@ export interface EntityPickerProps {
   search: EntityPickerSearch;
   /** Builds cover variant URLs; the site owns the media route. */
   src: CoverSrc;
+  inputId?: string;
   /** The accessible name of the search box. */
   label: string;
   placeholder?: string;
@@ -119,6 +120,7 @@ function ResultText({ subject }: { subject: EntityPickerSubject }) {
 export function EntityPicker({
   search,
   src,
+  inputId,
   label,
   placeholder,
   suggestedSearch,
@@ -361,6 +363,7 @@ export function EntityPicker({
         isItemEqualToValue={(a: EntityPickerSubject, b: EntityPickerSubject) => a.id === b.id}
       >
         <ComboboxInput
+          id={inputId}
           ref={inputRef}
           aria-label={label}
           placeholder={placeholder}

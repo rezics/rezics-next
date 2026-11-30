@@ -270,20 +270,27 @@ test('appeal reversal prepares its Realm fence outside the target transaction an
       )
     ).rows,
   ).toEqual(before.rows);
-  const credential = await f.system.auth.issue({
-    accountId: f.governance.accountId,
-    clientId: f.system.auth.ordinaryClient.id,
-    scopes: f.system.auth.ordinaryScopes,
-  });
+  await f.command(
+    'POST',
+    '/v1/grants',
+    {
+      resource: { route: target.threadRoute, id: target.threadId },
+      subject: { kind: 'account', id: f.other.accountId },
+      actions: ['moderation:takedown'],
+      valid: '(,)',
+    },
+    { bearer: f.governance.bearer, expectedStatus: 201 },
+  );
   // One connection makes an accidental nested source/Realm checkout observable.
   const single = new Pool({ ...f.system.database.pool.options, max: 1 });
   try {
     const input = { outcome: 'reverse' as const, statement: 'Independent review' };
     const context = { idempotencyKey: randomUUID(), deadline: Date.now() + 30_000, requestId: randomUUID() };
     const deps = { clock: () => new Date(), pool: single, access: f.system.access };
-    const resolved = await resolveAppeal(deps, credential.actor, appeal.id, input, context);
+    const reviewer = await f.system.access.authenticate(f.other.bearer, { pool: single, deadline: context.deadline });
+    const resolved = await resolveAppeal(deps, reviewer, appeal.id, input, context);
     expect(resolved.value).toEqual({ id: appeal.id });
-    const replay = await resolveAppeal(deps, credential.actor, appeal.id, input, {
+    const replay = await resolveAppeal(deps, reviewer, appeal.id, input, {
       ...context,
       deadline: Date.now() + 30_000,
     });

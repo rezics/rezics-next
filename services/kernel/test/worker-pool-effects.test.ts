@@ -1,14 +1,15 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Pool } from 'pg';
+import { withConnection } from '../src/database/pool.ts';
 import { effectWorkflowId, launchWork, registerEffects, relayEffects, shutdownWork } from '../src/events/effects.ts';
 import type { CloudEvent } from '../src/events/log.ts';
 
 test('the effects relay releases the supplied runtime pool before the actual SDK enqueues work', async () => {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-  // The old transactional readBatch monopolizes this pool while SDK enqueue needs its only connection.
-  const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
+  // The SDK holds a LISTEN session and a background leader transaction on a live worker.
+  const pool = new Pool({ connectionString: databaseUrl, max: 3, connectionTimeoutMillis: 5_000 });
   const seen: CloudEvent[] = [];
   const type = 'com.rezics.subject.created.v1';
   const effects = registerEffects([{ name: 'record', types: [type], run: async (event) => void seen.push(event) }]);
@@ -36,7 +37,22 @@ test('the effects relay releases the supplied runtime pool before the actual SDK
       client.release();
     }
     await launchWork({ databaseUrl, systemDatabasePool: pool });
-    const result = await relayEffects(pool, effects, partition);
+    const start = DBOS.startWorkflow.bind(DBOS) as (
+      workflow: (...args: unknown[]) => Promise<unknown>,
+      options?: Parameters<typeof DBOS.startWorkflow>[1],
+    ) => (...args: unknown[]) => Promise<unknown>;
+    let checkedEnqueues = 0;
+    const enqueues = spyOn(DBOS, 'startWorkflow').mockImplementation(((...args: Parameters<typeof start>) => {
+      const dispatch = start(...args);
+      return async (...input: unknown[]) => {
+        // A nested checkout fails even if the SDK releases a housekeeping session during the test.
+        await withConnection(pool, (client) => client.query('SELECT 1'));
+        checkedEnqueues++;
+        return dispatch(...input);
+      };
+    }) as typeof DBOS.startWorkflow);
+    const result = await relayEffects(pool, effects, partition).finally(() => enqueues.mockRestore());
+    expect(checkedEnqueues).toBe(1);
     expect(result).toEqual({ status: 'read', envelopes: 1, position: envelope.position });
     const id = effectWorkflowId(envelope, 0, 'record');
     await DBOS.retrieveWorkflow(id).getResult();

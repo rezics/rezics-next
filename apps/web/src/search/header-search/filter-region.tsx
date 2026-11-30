@@ -20,6 +20,10 @@ type HeaderSearchFilterContextValue = {
 
 const HeaderSearchFilterContext = createContext<HeaderSearchFilterContextValue | null>(null);
 
+export function useHasShellSearch() {
+  return useContext(HeaderSearchFilterContext) !== null;
+}
+
 /** Connect the single header Filters action to the route's existing filter controls. */
 export function HeaderSearchFilterProvider({ children }: { children: ReactNode }) {
   const [registrations, setRegistrations] = useState<{ page?: Registration; overlay?: Registration }>({});

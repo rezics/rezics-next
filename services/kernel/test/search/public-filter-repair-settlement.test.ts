@@ -6,6 +6,7 @@ import { subjectConsumer } from '../../src/search/runner.ts';
 import { publicFilterSource } from '../../src/semantic/public-filter-source.ts';
 import { createPublicFilterSourceBinding } from '../../src/semantic/public-filter-source-binding.ts';
 import {
+  createPublicFilterCustody,
   readPublicFilterConsumerCustody,
   readPublicFilterRepairSettlement,
   decodePublicFilterNativeState,
@@ -76,6 +77,63 @@ async function setup(populate = true) {
   };
 }
 type Native = Awaited<ReturnType<typeof setup>>;
+
+test('an unpublished PIT keeps its original repair job across capture retries', async () => {
+  const n = await setup(false);
+  const plan = { sort: 'id' as const, size: 20, text: undefined, filterDocument: { type: { in: ['schema:Book'] } } };
+  try {
+    for (let step = 0; step < 256; step++) {
+      const result = await n.native.operations.capture({ plan, snapshot: 'pit' }, context());
+      expect(result.status).toBe('preparing');
+      if (result.status !== 'preparing') throw new Error('Expected an unpublished observation');
+      if (result.repair.job.includes(':bootstrap:')) {
+        if (step === 0) {
+          const competing = await n.native.operations.capture({ plan, snapshot: 'prepared' }, context());
+          expect(competing).toMatchObject({ status: 'preparing', repair: result.repair });
+        }
+        await n.native.operations.repairStep(result.repair, context());
+        continue;
+      }
+      const original = await n.f.db.pool.query<{ bootstrap: string; queried: string }>(
+        `SELECT r.consumer_bootstrap AS bootstrap,o.queried FROM search.public_filter_registration r
+         JOIN search.public_filter_observation o
+           ON (o.partition_no,o.registration,o.consumer_bootstrap)=(r.partition_no,r.id,r.consumer_bootstrap)
+         WHERE o.observation=$1 AND o.state='open' AND r.consumer_work IS NULL AND o.consumer_work IS NOT NULL`,
+        [result.repair.job],
+      );
+      expect(original.rowCount).toBe(1);
+      const competing = await n.native.operations.capture({ plan, snapshot: 'prepared' }, context());
+      expect(competing).toMatchObject({ status: 'preparing', repair: result.repair });
+      const retained = await n.f.db.pool.query(
+        'SELECT id FROM search.public_filter_registration WHERE partition_no=0 AND consumer_bootstrap=$1 AND consumer_work IS NULL',
+        [original.rows[0]!.bootstrap],
+      );
+      expect(retained.rowCount).toBe(1);
+      for (let retry = 0; retry < 2; retry++) {
+        const next = await n.native.operations.capture({ plan, snapshot: 'pit' }, context());
+        expect(next).toMatchObject({ status: 'preparing', repair: result.repair });
+        await n.native.operations.repairStep(result.repair, context());
+      }
+      const queried = decodePublicFilterNativeState<PublicFilterQueriedObservation>(original.rows[0]!.queried);
+      const closed = await createPublicFilterCustody(n.f.db.pool).closeObservation(queried, n.search, context());
+      expect(closed.status).toBe('closed');
+      const replacement = await n.native.operations.capture({ plan, snapshot: 'prepared' }, context());
+      expect(replacement.status).toBe('preparing');
+      if (replacement.status !== 'preparing') throw new Error('Expected a new preparation after PIT closure');
+      expect(replacement.repair.job).not.toBe(result.repair.job);
+      expect(replacement.repair.job).toContain(':bootstrap:');
+      const previous = await n.f.db.pool.query(
+        'SELECT id FROM search.public_filter_registration WHERE partition_no=0 AND consumer_bootstrap=$1',
+        [original.rows[0]!.bootstrap],
+      );
+      expect(previous.rowCount).toBe(0);
+      return;
+    }
+    throw new Error('Original bootstrap did not transfer to its Search observation');
+  } finally {
+    await n.close();
+  }
+}, 120_000);
 
 async function execute(n: Native) {
   const captured = await n.capture();

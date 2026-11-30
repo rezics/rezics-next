@@ -1,4 +1,5 @@
 import Type, { type TSchema } from 'typebox';
+import type { CompositionDocument, CompositionNode, CompositionRegistry, CompositionViolation } from './registry.ts';
 import {
   FILTER_LIMITS,
   FilterError,
@@ -91,31 +92,39 @@ export function typeListFilter(types: readonly string[], value?: unknown): Filte
   return parsePublicPageFilter({ and: [type, ...('and' in filter ? filter.and : [filter])] });
 }
 
-/** Release admission uses the same construction and public defaults as standalone Search. */
-export function validateDocumentFilters(
-  registry: import('./registry.ts').CompositionRegistry,
-  document: import('./registry.ts').CompositionDocument,
-  release: FilterRelease,
-): import('./registry.ts').CompositionViolation[] {
-  const admission = createFilterConstruction(release);
+/** Share one release snapshot across the filters in a document or a profile publication. */
+export function documentFilterValidator(registry: CompositionRegistry, release: FilterRelease) {
+  let admission: ReturnType<typeof createFilterConstruction> | undefined;
   const components = new Map(registry.components.map((component) => [component.type, component]));
-  const errors: import('./registry.ts').CompositionViolation[] = [];
-  const visit = (nodes: import('./registry.ts').CompositionNode[], pointer: string) => {
-    nodes.forEach((node, index) => {
-      const component = components.get(node.type)!;
-      const path = `${pointer}/${index}/props`;
-      const read = component.read?.(node.props, { subject: '00000000-0000-8000-8000-000000000000' });
-      if (node.type === 'TypeList' && read?.kind === 'search') {
-        for (const error of admission.validateFilter(read.body.filter))
-          errors.push({
-            pointer: `${path}/filter${error.pointer}`,
-            code: error.code === 'out_of_range' ? 'limit' : 'invalid',
-          });
-      }
-      for (const slot of component.slots)
-        visit(node.props[slot] as import('./registry.ts').CompositionNode[], `${path}/${slot}`);
-    });
+  return (document: CompositionDocument): CompositionViolation[] => {
+    const errors: CompositionViolation[] = [];
+    const visit = (nodes: CompositionNode[], pointer: string) => {
+      nodes.forEach((node, index) => {
+        const component = components.get(node.type)!;
+        const path = `${pointer}/${index}/props`;
+        if (node.type === 'TypeList') {
+          const read = component.read?.(node.props, { subject: '00000000-0000-8000-8000-000000000000' });
+          if (read?.kind === 'search') {
+            admission ??= createFilterConstruction(release);
+            for (const error of admission.validateFilter(read.body.filter))
+              errors.push({
+                pointer: `${path}/filter${error.pointer}`,
+                code: error.code === 'out_of_range' ? 'limit' : 'invalid',
+              });
+          }
+        }
+        for (const slot of component.slots) visit(node.props[slot] as CompositionNode[], `${path}/${slot}`);
+      });
+    };
+    visit(document.content, '/content');
+    return errors;
   };
-  visit(document.content, '/content');
-  return errors;
+}
+
+export function validateDocumentFilters(
+  registry: CompositionRegistry,
+  document: CompositionDocument,
+  release: FilterRelease,
+): CompositionViolation[] {
+  return documentFilterValidator(registry, release)(document);
 }

@@ -3901,13 +3901,6 @@ CREATE INDEX history_locator_artifact ON core.history_locator USING btree (parti
 
 
 --
--- Name: history_locator_family_page; Type: INDEX; Schema: core; Owner: -
---
-
-CREATE INDEX history_locator_family_page ON core.history_locator USING btree (partition_no, account_route, account_id, artifact_type, locator);
-
-
---
 -- Name: history_locator_pending; Type: INDEX; Schema: core; Owner: -
 --
 
@@ -4209,6 +4202,15 @@ ALTER TABLE core.partition ENABLE ALWAYS TRIGGER freshness_home_truncate;
 
 
 --
+-- Name: consumer_checkpoint freshness_insert; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER freshness_insert AFTER INSERT ON core.consumer_checkpoint REFERENCING NEW TABLE AS inserted_checkpoints FOR EACH STATEMENT EXECUTE FUNCTION search.insert_freshness_checkpoints();
+
+ALTER TABLE core.consumer_checkpoint ENABLE ALWAYS TRIGGER freshness_insert;
+
+
+--
 -- Name: outbox freshness_observation_removed; Type: TRIGGER; Schema: core; Owner: -
 --
 
@@ -4239,7 +4241,7 @@ ALTER TABLE core.outbox ENABLE ALWAYS TRIGGER freshness_observation_timestamp;
 -- Name: consumer_checkpoint freshness_position; Type: TRIGGER; Schema: core; Owner: -
 --
 
-CREATE TRIGGER freshness_position AFTER INSERT OR DELETE OR UPDATE OF consumer, partition_no, "position" ON core.consumer_checkpoint FOR EACH ROW EXECUTE FUNCTION search.group_freshness_checkpoint();
+CREATE TRIGGER freshness_position AFTER DELETE OR UPDATE OF consumer, partition_no, "position" ON core.consumer_checkpoint FOR EACH ROW EXECUTE FUNCTION search.group_freshness_checkpoint();
 
 ALTER TABLE core.consumer_checkpoint ENABLE ALWAYS TRIGGER freshness_position;
 

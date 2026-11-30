@@ -66,6 +66,56 @@ const settled = (page: Page) =>
 const navigationWidth = async (page: Page, name: string) =>
   (await page.getByRole('navigation', { name, exact: true }).boundingBox())?.width ?? 0;
 
+test(
+  'restoring the guest session keeps the header, search and page content in place',
+  async () => {
+    const origin = await site();
+    browser ??= await chromium.launch();
+    for (const [locale, width] of [
+      ['de', 1024],
+      ['fr', 1280],
+      ['en', 390],
+    ] as const) {
+      const context = await browser.newContext({ viewport: { width, height: 850 }, reducedMotion: 'reduce' });
+      const scripts = Promise.withResolvers<void>();
+      try {
+        const page = await context.newPage();
+        await page.route('**/*', async (route) => {
+          if (route.request().resourceType() === 'script') await scripts.promise;
+          await route.continue();
+        });
+        await page.goto(origin + '/' + locale, { waitUntil: 'commit' });
+        await page.waitForFunction(() => {
+          const header = document.querySelector('[data-shell-header]');
+          return header && getComputedStyle(header).position === 'sticky' && document.querySelector('main');
+        });
+        const measure = () =>
+          page.evaluate(async () => {
+            await document.fonts.ready;
+            const header = document.querySelector('[data-shell-header]')!.getBoundingClientRect();
+            const search = document.querySelector('[data-shell-header-search]')!.getBoundingClientRect();
+            const content = document.querySelector('main')!.getBoundingClientRect();
+            return [header.y, header.height, search.x, search.y, search.width, content.top];
+          });
+        expect(await page.locator('[data-session-pending]').count()).toBe(1);
+        const before = await measure();
+        scripts.resolve();
+        const text = await messages(locale);
+        await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+        await page
+          .locator('[data-shell-header-actions]')
+          .getByRole('link', { name: text.account_sign_in!, exact: true })
+          .waitFor();
+        expect(await measure(), locale + ' at ' + width).toEqual(before);
+      } finally {
+        scripts.resolve();
+        await context.close();
+      }
+    }
+  },
+  timeout,
+);
+
 const isFocused = (page: Page, name: string) =>
   page.getByRole('link', { name, exact: true }).evaluate((element) => element === document.activeElement);
 

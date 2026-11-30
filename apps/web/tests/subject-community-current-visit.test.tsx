@@ -180,7 +180,7 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
     await show();
     populated();
     // An unrelated cache key is not the shared browser reader or this region's native source.
-    await act(async () => client.setQueryData(['exposure', 'viewer'], ['changed']));
+    await act(async () => client.setQueryData(['unrelated', 'viewer'], ['changed']));
     populated();
     expect(origin.isCurrent()).toBe(true);
     for (const replace of [
@@ -189,7 +189,7 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
       () => client.setQueryData(['session'], { state: 'signed-out', csrfToken: null }),
       () => client.setQueryData(['session'], session), // Equal successful observations also replace an epoch.
     ]) {
-      const link = host.querySelector('h3 a') as unknown as HTMLElement;
+      const link = host.querySelector('[data-slot="list-row-link"]') as unknown as HTMLElement;
       link.focus();
       const late = origin;
       await act(async () => {

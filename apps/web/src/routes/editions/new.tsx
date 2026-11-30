@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { editionContentId, editionCreateSearch } from '../../content-editions/edition-create';
+import { editionContentId, editionCreateSearch } from '../../content-editions/edition-create-address';
 import { readEditionResume } from '../../content-editions/edition-create-actions';
 import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';

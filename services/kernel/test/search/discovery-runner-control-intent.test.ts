@@ -230,18 +230,23 @@ test('resume during an unresolved discovery pause wins after drains settle; stop
   }
 });
 
-test('Home preparation reconciles the current active physical generation once per maintenance interval', async () => {
-  availableGenerations = [generation, { ...secondGeneration, state: 'replaying' }];
+test('Home preparation reconciles each physical allocation during replacement and after activation', async () => {
+  const replacement = { ...secondGeneration, state: 'replaying' as const };
+  availableGenerations = [generation, replacement];
   const prepareDefaultHome = mock(async (_target: accountDiscovery.DiscoveryTarget, _deadline: number) => true);
   const active = runner(5, undefined, { prepareDefaultHome } as unknown as RunnerOptions['publicPreparation']);
   try {
     await active.refresh();
     await active.refresh();
-    expect(prepareDefaultHome.mock.calls).toEqual([[generation, expect.any(Number)]]);
+    expect(prepareDefaultHome.mock.calls).toEqual([
+      [generation, expect.any(Number)],
+      [replacement, expect.any(Number)],
+    ]);
     availableGenerations = [secondGeneration];
     await active.refresh();
     expect(prepareDefaultHome.mock.calls).toEqual([
       [generation, expect.any(Number)],
+      [replacement, expect.any(Number)],
       [secondGeneration, expect.any(Number)],
     ]);
   } finally {

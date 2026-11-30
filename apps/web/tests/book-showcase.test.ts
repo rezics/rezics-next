@@ -4,6 +4,7 @@ import { planReads, platformRegistry, type CompositionDocument, type View } from
 import {
   book,
   bookContents,
+  bookParts,
   bookEditions,
   bookId,
   bookRealm,
@@ -82,7 +83,8 @@ test('edition and series continuations retain statement identity, language and s
   };
   expect(volumes.links[0]!.subject).toBe(book.id);
   expect(volumes.links[0]!.assertion.qualifiers).toMatchObject([{ value: { content: '1' } }]);
-  expect(bookContents[0]!.statements['wdt:P361']![0]!.value).toMatchObject({ content: book.id });
+  expect(bookContents[0]!.statements['wdt:P361']![0]!.value).toMatchObject({ content: bookParts[0]!.id });
+  expect(bookParts[0]!.statements['wdt:P361']![0]!.value).toMatchObject({ content: book.id });
 });
 
 test('a failed editions leaf recovers through the ordinary route while reviews remain readable', async () => {

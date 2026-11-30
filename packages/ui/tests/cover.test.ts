@@ -251,7 +251,12 @@ test('variants become a picture with AVIF before WebP, a srcset of the returned 
   for (const size of ['xs', 'sm', 'md', 'lg', 'xl'] as const) {
     expect(attr(tag(render({ subject: book, cover: summary(), size }), 'source'), 'sizes')).toBe(`${widths[size]}px`);
   }
-  expect(attr(tag(render({ subject: book, cover: summary(), size: 'fill' }), 'source'), 'sizes')).toBe('100vw');
+  for (const priority of [false, true]) {
+    const fluid = render({ subject: book, cover: summary(), size: 'fill', priority });
+    for (const element of fluid.matchAll(/<(?:source|img)\b[^>]*>/g)) {
+      expect(attr(element[0], 'sizes')).toBe(priority ? '100vw' : 'auto, 100vw');
+    }
+  }
   // Only the formats the kernel returned are offered, and the site builds every address.
   const webpOnly = render({ subject: book, cover: summary({ variants: [{ format: 'webp', width: 320 }] }) });
   expect(webpOnly).not.toContain('image/avif');

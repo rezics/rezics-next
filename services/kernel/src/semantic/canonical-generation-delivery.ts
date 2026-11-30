@@ -6,6 +6,7 @@ import { type CommandTransaction, DEFAULT_REQUEST_DEADLINE_MS, noEffect, runComm
 import { withBoundedReadConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
+import type { Relay } from '../events/relays.ts';
 import {
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
@@ -220,11 +221,37 @@ export async function deliverCanonicalGenerationEvent(
   });
 }
 
-/** Existing mutation events are wake hints, never evidence of complete canonical coverage.
- * Context directory changes leave the canonical home counters alone.
- * Mechanical delivery/locator events are excluded to avoid a notification feedback loop.
- * Startup always revisits the retained counters, recovering missing or exhausted deliveries.
- */
+/** The indexed predicate is committed with the writer. Each selected home is
+ * rechecked under its command gate before the announcement and watermark commit together. */
+export function canonicalGenerationRelay(pool: Pool): Relay {
+  let after = -1;
+  return {
+    consumer: 'semantic_canonical_announcement',
+    async scanInventory(client) {
+      return (await client.query<{ partition_no: number; position: string }>({
+        name: 'semantic_pending_canonical_home_v1',
+        text: `SELECT partition_no,position FROM (
+          (SELECT partition_no,canonical_generation AS position,0 AS segment FROM semantic.partition_subjects
+           WHERE canonical_announcement_pending AND partition_no>$1 ORDER BY partition_no LIMIT $2)
+          UNION ALL
+          (SELECT partition_no,canonical_generation AS position,1 AS segment FROM semantic.partition_subjects
+           WHERE canonical_announcement_pending AND partition_no<=$1 ORDER BY partition_no LIMIT $2)
+        ) homes ORDER BY segment,partition_no LIMIT $2`,
+        values: [after, CANONICAL_GENERATION_SOURCE_BATCH_SIZE],
+      })).rows;
+    },
+    async run(partition) {
+      after = partition;
+      const result = await runCommand(pool, { partition }, async (tx) => {
+        const events = await canonicalGenerationAnnouncement(tx, partition, true);
+        return events.length ? { value: true, events } : noEffect(false);
+      });
+      return { status: 'read', envelopes: Number(result.value), position: result.position };
+    },
+  };
+}
+
+/** Continuations own durable pages. Old queued mutation hints retain their original recovery behavior. */
 export function createCanonicalGenerationWakeEffect(pool: Pool): Effect {
   const types = [
     CANONICAL_GENERATION_CONTINUATION,
@@ -259,7 +286,7 @@ export function createCanonicalGenerationWakeEffect(pool: Pool): Effect {
   }
   return {
     name: 'semantic_canonical_generation',
-    types,
+    types: [CANONICAL_GENERATION_CONTINUATION],
     async run(event) {
       nativeHome(event);
       // Previously queued context wakes still need to complete their delivery.

@@ -1436,7 +1436,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         const route = routeOf(spaceId);
         if (route === null) throw new ProblemError('not_found');
         const resource = { route, id: spaceId };
-        const check = await authorize({ ...resource, eligibility: spaceReadEligibility(resource, dependencies.clock) });
+        const check = await authorize({ ...resource, eligibility: spaceReadEligibility(resource) });
         const current = await admission.run('normal', job, () =>
           readSpaceForViewer(spaceDependencies(), actor, spaceId, observedAt(), { deadline: job.deadline }, check),
         );
@@ -1551,7 +1551,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           const check = await authorize(
             {
               ...resource,
-              eligibility: spaceReadEligibility(resource, dependencies.clock),
+              eligibility: spaceReadEligibility(resource),
             },
             permit,
           );

@@ -4,7 +4,8 @@ import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
 import { CoverList } from './cover-list';
-import { OverviewContext, type Item } from './overview';
+import type { Item, OverviewValue, RowValue } from './overview';
+import { OverviewContext } from './overview-context';
 import { pageText } from './shared';
 import { typeListHref, type TypeListTarget } from './type-list-model';
 import { PageReadState } from './page-read-state';
@@ -15,6 +16,7 @@ import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
 import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';
 
 export const TypeListContext = createContext<{
+  rows?: RowValue & Pick<OverviewValue, 'subject' | 'sections' | 'listHref' | 'memberHref'>;
   target?: TypeListTarget;
   full?: string;
   cursor?: string;
@@ -26,8 +28,9 @@ const controlClass = `${buttonVariants({ variant: 'link', size: 'sm' })} h-auto 
 
 /** Render the native window and its supplied public comparison context without hydrating its targets. */
 export function TypeList(props: Record<string, unknown>) {
-  const value = useContext(OverviewContext);
-  const { target, full, cursor, listHref, memberHref } = useContext(TypeListContext);
+  const overview = useContext(OverviewContext);
+  const { rows, target, full, cursor, listHref, memberHref } = useContext(TypeListContext);
+  const value = rows ?? overview;
   const homeLibraryEnabled = useHomeWorkLibraryEnabled();
   const id = String(props.id);
   const section = value?.sections.get(id);

@@ -20,6 +20,7 @@ import {
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
   IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
+  PUBLIC_SOURCE_ADVANCED,
   SEMANTIC_ERASURE_PROGRESS,
   SEMANTIC_EVENTS,
 } from './events.ts';
@@ -295,11 +296,16 @@ async function minimizePayload(
   // Acting humans retain no delegation provenance, but do not acquire ownership of an organization's data.
   if (locator.source_transaction_id) {
     await tx.query(
-      `INSERT INTO semantic.erasure_shared_custody(partition_no,account_id,role,transaction_id,outbox_position)
-      SELECT $1,$2,$3,$4,position FROM semantic.erasure_retained_role_position($1,$4,$5,$6) AS position
-      ON CONFLICT(partition_no,account_id,role,transaction_id) DO UPDATE SET outbox_position=EXCLUDED.outbox_position
-        WHERE EXCLUDED.outbox_position IS NOT NULL
-          AND semantic.erasure_shared_custody.outbox_position IS DISTINCT FROM EXCLUDED.outbox_position`,
+      `WITH original AS MATERIALIZED (
+        SELECT semantic.erasure_retained_role_position($1,$4,$5,$6) AS position
+      ), stale_delivery AS (
+        DELETE FROM semantic.erasure_shared_custody c USING original o
+        WHERE (c.partition_no,c.account_id,c.role,c.transaction_id,c.outbox_position)=($1,$2,$3,$4,$6)
+          AND $5=$6 AND o.position<c.outbox_position
+      )
+      INSERT INTO semantic.erasure_shared_custody(partition_no,account_id,role,transaction_id,outbox_position)
+      SELECT $1,$2,$3,$4,position FROM original WHERE position IS NOT NULL
+      ON CONFLICT ON CONSTRAINT erasure_shared_custody_origin DO NOTHING`,
       [partition, accountId, role, locator.source_transaction_id, locator.source_position, locator.delivery_position],
     );
   }
@@ -943,36 +949,38 @@ async function recordLocatorObligations(
   const { route, partition: accountHome } = home(accountId);
   return (
     await runCommand(pool, { partition: accountHome, basis: platform }, async (tx) => {
-      await tx.query('SET LOCAL enable_seqscan=off');
-      await tx.query('SET LOCAL enable_bitmapscan=off');
-      await tx.query(`INSERT INTO semantic.erasure_fence(route,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [
+      await tx.query('SET LOCAL enable_seqscan=off; SET LOCAL enable_bitmapscan=off');
+      const keys = [
         route,
         accountId,
-      ]);
-      const fence = await tx.query(
-        'SELECT at FROM semantic.erasure_fence WHERE route=$1 AND account_id=$2 FOR UPDATE',
-        [route, accountId],
+        partition,
+        locators.map((l) => l.store),
+        locators.map((l) => l.record_key),
+        locators.map((l) => l.role),
+        locators.map((l) => l.delivery_position),
+      ];
+      const input =
+        'unnest($4::text[],$5::bigint[],$6::text[],$7::bigint[]) i(store,record_key,role,delivery_position)';
+      // The conflicting row is locked through COMMIT even when this page is a replay.
+      // A closed fence passes no input to the ordinary inbox writer.
+      const admissionPage = await tx.query<{ closed: boolean; inserted: number }>(
+        `WITH fence AS (
+           INSERT INTO semantic.erasure_fence(route,account_id) VALUES($1,$2)
+           ON CONFLICT(route,account_id) DO SELECT FOR UPDATE RETURNING at
+         ), enrolled AS (
+           INSERT INTO semantic.erasure_inbox(route,account_id,source_partition,store,record_key,role,delivery_position,late)
+           SELECT $1,$2,$3,i.store,i.record_key,i.role,i.delivery_position,false FROM fence CROSS JOIN ${input}
+           WHERE fence.at IS NULL
+           ON CONFLICT(route,account_id,source_partition,store,record_key,role,delivery_position) DO NOTHING
+           RETURNING 1
+         ) SELECT at IS NOT NULL AS closed,(SELECT count(*)::int FROM enrolled) AS inserted FROM fence`,
+        keys,
       );
-      const closed = fence.rows[0].at !== null;
+      const fence = admissionPage.rows[0];
+      if (!fence) throw new TypeError('Missing native Semantic erasure fence');
+      const closed = fence.closed;
       if (!closed) {
-        const keys = [
-          route,
-          accountId,
-          partition,
-          locators.map((l) => l.store),
-          locators.map((l) => l.record_key),
-          locators.map((l) => l.role),
-          locators.map((l) => l.delivery_position),
-        ];
-        const input =
-          'unnest($4::text[],$5::bigint[],$6::text[],$7::bigint[]) i(store,record_key,role,delivery_position)';
-        const admitted = await tx.query(
-          `INSERT INTO semantic.erasure_inbox(route,account_id,source_partition,store,record_key,role,delivery_position,late)
-           SELECT $1,$2,$3,i.store,i.record_key,i.role,i.delivery_position,false FROM ${input}
-           ON CONFLICT(route,account_id,source_partition,store,record_key,role,delivery_position) DO NOTHING`,
-          keys,
-        );
-        if (admitted.rowCount !== locators.length) {
+        if (fence.inserted !== locators.length) {
           const missing = await tx.query(
             `SELECT 1 FROM ${input} WHERE NOT EXISTS (
                SELECT 1 FROM semantic.erasure_inbox r WHERE (r.route,r.account_id,r.source_partition) = ($1,$2,$3)
@@ -982,7 +990,7 @@ async function recordLocatorObligations(
           );
           if (missing.rowCount) throw new TypeError('Missing native Semantic locator admission');
         }
-        return admitted.rowCount
+        return fence.inserted
           ? { value: false, events: [{ type: SEMANTIC_LOCATOR_ADMITTED, subject: accountId, data: { accountId } }] }
           : noEffect(false);
       }
@@ -1163,6 +1171,8 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
       ...Object.keys(SEMANTIC_EVENTS).filter(
         (type) =>
           !type.startsWith('com.rezics.semantic.erasure.') &&
+          // Public repair writes its observation version and privacy baseline without a personal payload or locator.
+          type !== PUBLIC_SOURCE_ADVANCED &&
           // These Source commands only schedule delivery. The receiving commands
           // still have locator coverage for any work committed by the receiver.
           type !== CANONICAL_GENERATION_COMMITTED &&
@@ -1193,43 +1203,55 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
         envelope.type === SEMANTIC_LOCATOR_SCHEDULED
           ? (envelope.data as { position: string }).position
           : envelope.sequence;
-      const checkpoint = await withConnection(pool, (tx) =>
-        tx.query(
-          `SELECT after_store,after_key::text,after_account::text,after_role,complete
-        FROM semantic.erasure_delivery WHERE partition_no=$1 AND source_position=$2`,
-          [partition, position],
+      const opening = await withConnection(pool, (client) =>
+        client.query<{
+          after_store: string;
+          after_key: string;
+          after_account: string;
+          after_role: string;
+          complete: boolean;
+          locators: (Locator & { account_id: string })[];
+        }>(
+          `WITH cursor AS (
+             SELECT coalesce(d.after_store,'') AS after_store, coalesce(d.after_key,0) AS after_key,
+                    coalesce(d.after_account,'00000000-0000-0000-0000-000000000000'::uuid) AS after_account,
+                    coalesce(d.after_role,'') AS after_role, coalesce(d.complete,false) AS complete
+             FROM (VALUES (1)) anchor(n) LEFT JOIN semantic.erasure_delivery d
+               ON d.partition_no=$1 AND d.source_position=$2::bigint
+           )
+           SELECT c.after_store,c.after_key::text,c.after_account::text,c.after_role,c.complete,
+             CASE WHEN c.complete THEN '[]'::json ELSE coalesce((
+               SELECT json_agg(page) FROM (
+                 SELECT CASE WHEN octet_length(l.store)<=$3 THEN l.store END AS store,l.record_key::text,l.role,
+                        l.account_id::text,l.source_transaction_id::text,l.source_position::text,l.delivery_position::text
+                 FROM semantic.erasure_locator l WHERE l.partition_no=$1 AND l.delivery_position=$2::bigint
+                   AND (l.store,l.record_key,l.account_id,l.role)>(c.after_store,c.after_key,c.after_account,c.after_role)
+                 ORDER BY l.store,l.record_key,l.account_id,l.role LIMIT 16
+               ) page
+             ), '[]'::json) END AS locators FROM cursor c`,
+          [partition, position, SEMANTIC_ERASURE_LIMITS.locatorBytes],
         ),
       );
-      const cursor = checkpoint.rows[0];
-      if (cursor?.complete) return;
-      const after = cursor
-        ? [cursor.after_store, cursor.after_key, cursor.after_account, cursor.after_role]
-        : ['', '0', '00000000-0000-0000-0000-000000000000', ''];
-      const page = await withConnection(pool, (tx) =>
-        tx.query<Locator & { account_id: string }>(
-          `SELECT CASE WHEN octet_length(store)<=$7 THEN store END AS store,record_key::text,role,account_id::text,source_transaction_id::text,source_position::text,delivery_position::text
-        FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2::bigint
-        AND (store,record_key,account_id,role)>($3,$4::bigint,$5::uuid,$6)
-        ORDER BY semantic.erasure_locator.store,semantic.erasure_locator.record_key,semantic.erasure_locator.account_id,role LIMIT 16`,
-          [partition, position, ...after, SEMANTIC_ERASURE_LIMITS.locatorBytes],
-        ),
-      );
-      for (const row of page.rows) {
+      const cursor = opening.rows[0]!;
+      if (cursor.complete) return;
+      const after = [cursor.after_store, cursor.after_key, cursor.after_account, cursor.after_role];
+      const page = cursor.locators;
+      for (const row of page) {
         if (row.store === null || Buffer.byteLength(JSON.stringify(row)) > SEMANTIC_ERASURE_LIMITS.locatorBytes)
           throw new TypeError('Semantic locator byte bound exceeded');
       }
-      const first = page.rows[0];
+      const first = page[0];
       const key = (row: Pick<Locator, 'store' | 'record_key' | 'role'> & { account_id: string }) => [
         row.store,
         row.record_key,
         row.account_id,
         row.role,
       ];
-      let admitted: typeof page.rows = [];
+      let admitted: typeof page = [];
       if (first) {
         // Only a consecutive prefix under one real account fence can share the receiving commit.
-        const other = page.rows.findIndex((row) => row.account_id !== first.account_id);
-        const sameAccount = other < 0 ? page.rows : page.rows.slice(0, other);
+        const other = page.findIndex((row) => row.account_id !== first.account_id);
+        const sameAccount = other < 0 ? page : page.slice(0, other);
         const late = await recordLocatorObligations(pool, partition, first.account_id, sameAccount);
         if (!late) admitted = sameAccount;
         else if (await settleLateLocator(pool, partition, first.account_id, first)) admitted = [first];

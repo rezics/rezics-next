@@ -4,12 +4,13 @@ import { continueProgress } from '../../library/continue-source';
 import { progressView } from '../../library/progress-label';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { PostImageGallery } from '../../threads/post-image-gallery';
 import { fullDateTime } from '../../threads/byline';
-import { feedConversationActivity, formatConversationReplyCount } from '../../threads/activity';
+import { feedConversationActivity } from '../../threads/activity';
 import { homeFeedDestination, homeFeedResume, homeFeedTitle } from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
-import { FeedCardAttribution } from './card-attribution';
+import { FeedCardAttribution, FeedCardCredits } from './card-attribution';
 import {
   FeedCardContext,
   FeedCardParentContext,
@@ -26,6 +27,7 @@ export function homeFeedItemPresentation(
   item: FeedItem,
   locale: string,
   origin?: FeedActionBarProps['origin'],
+  sectionSource?: FeedItem['source'],
 ): FeedItemPresentation {
   const options = { locale: locale as Locale };
   const title = homeFeedTitle(item, locale);
@@ -55,37 +57,26 @@ export function homeFeedItemPresentation(
     ...(href === undefined ? {} : { href }),
     title,
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
-    railPlacement: 'below',
-    className: cn(
-      '[overflow-wrap:anywhere] py-4 sm:gap-5 sm:py-5 [&_[data-content-item-slot=title]]:text-xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-2xl',
-      visual &&
-        'max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-2 max-sm:[&>div:last-child]:contents max-sm:[&>div:last-child>div+div]:col-span-full max-sm:[&>div:last-child>div+div]:mt-0',
-    ),
+    railPlacement: 'footer',
+    className:
+      'px-2 py-4 wrap-anywhere sm:gap-x-5 sm:px-4 sm:py-5 [&_[data-content-item-slot=context]]:mb-1.5 [&_[data-content-item-slot=title]]:text-xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=metadata]:empty]:hidden [&_[data-content-item-slot=preview]:empty]:hidden',
     visual,
-    context: <FeedCardContext item={item} kind={kind} locale={locale} />,
+    context: (
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <FeedCardContext item={item} kind={kind} locale={locale} showSource={item.source !== sectionSource} />
+        <FeedCardAttribution item={item} kind={kind} locale={locale} />
+      </div>
+    ),
     metadata: (
       <>
-        <FeedCardAttribution item={item} kind={kind} locale={locale} />
         <FeedCardSubjectContext item={item} locale={locale} />
-        {activity?.state === 'current' ? (
-          <p data-slot="conversation-activity" className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-            <span
-              aria-label={
-                activity.count.kind === 'lower-bound'
-                  ? m.board_thread_replies_lower_bound(
-                      { count: formatConversationReplyCount(activity.count, locale).replace(/\+$/, '') },
-                      options,
-                    )
-                  : undefined
-              }
-            >
-              {m.board_thread_replies({ count: formatConversationReplyCount(activity.count, locale) }, options)}
-            </span>
-            {activity.lastActivityAt ? (
-              <time dateTime={activity.lastActivityAt} title={fullDateTime(activity.lastActivityAt, locale)}>
-                {m.board_thread_last_activity({ time: fullDateTime(activity.lastActivityAt, locale) }, options)}
-              </time>
-            ) : null}
+        <FeedCardCredits item={item} locale={locale} />
+        {progress?.text ? <span data-slot="feed-card-progress">{progress.text}</span> : null}
+        {activity?.state === 'current' && activity.lastActivityAt ? (
+          <p data-slot="conversation-activity" className="text-xs text-muted-foreground">
+            <time dateTime={activity.lastActivityAt} title={fullDateTime(activity.lastActivityAt, locale)}>
+              {m.board_thread_last_activity({ time: fullDateTime(activity.lastActivityAt, locale) }, options)}
+            </time>
           </p>
         ) : activity?.state === 'withheld' ? (
           <div
@@ -110,10 +101,14 @@ export function homeFeedItemPresentation(
         ) : (
           <FeedCardPreview item={item} />
         )}
+        {href && 'photos' in summary && summary.photos?.length ? (
+          <div className="mt-2">
+            <PostImageGallery images={summary.photos} href={href} locale={locale} />
+          </div>
+        ) : null}
         <FeedCardParentContext key={parentKey} item={item} locale={locale} {...(origin ? { origin } : {})} />
       </>
     ),
-    state: progress?.text,
     actions:
       resume === undefined ? undefined : (
         <a

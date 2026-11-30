@@ -1,3 +1,4 @@
+import type { SubjectLabelUndo } from './subject-slot';
 import { normalizeLibraryLabelName } from './subject-label-name';
 
 export const LABELS_PREFIX_MAX_SCALARS = 100;
@@ -19,6 +20,27 @@ export function labelUndoRevisionParam(value: unknown): string | undefined {
   if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) return;
   const revision = Number(value);
   if (Number.isSafeInteger(revision) && revision > 0) return String(revision);
+}
+
+export function subjectLabelUndoFromSearch({
+  undoLabelId,
+  undoAssignmentId,
+  undoRevision,
+}: {
+  undoLabelId?: string;
+  undoAssignmentId?: string;
+  undoRevision?: string | number;
+}): SubjectLabelUndo | undefined {
+  const revision = labelUndoRevisionParam(undoRevision);
+  if (
+    !undoLabelId ||
+    undoLabelId.length > 128 ||
+    !undoAssignmentId ||
+    undoAssignmentId.length > 128 ||
+    revision === undefined
+  )
+    return undefined;
+  return { labelId: undoLabelId, assignmentId: undoAssignmentId, revision: Number(revision) };
 }
 
 function validPrefix(value: string): boolean {

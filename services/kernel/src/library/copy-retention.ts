@@ -101,6 +101,20 @@ export async function registerCopyRetention({ pool, client, clock }: WorkContext
   );
   const continueSweep = DBOS.registerStep(
     async (partition: number, until: string, after: Cursor | null, root: string) => {
+      // The retention index contains every outstanding deletion episode. Seek its next
+      // occupied partition before creating durable work; the page still checks the cutoff.
+      // A resumed partial page keeps its original cursor even if a copy was restored.
+      const start = after
+        ? partition
+        : (
+            await pool.query<{ partition_no: number }>(
+              `SELECT partition_no FROM library.copy
+               WHERE deletion_id IS NOT NULL AND partition_no >= $1
+               ORDER BY partition_no,restore_until,route,copy_id LIMIT 1`,
+              [partition],
+            )
+          ).rows[0]?.partition_no;
+      if (start === undefined) return;
       await client.enqueue(
         {
           workflowName: COPY_RETENTION_WORKFLOW,
@@ -108,7 +122,7 @@ export async function registerCopyRetention({ pool, client, clock }: WorkContext
           workflowID: `${root}:${partition}:${after?.copyId ?? 'start'}`,
           workflowIDReusePolicy: 'return-existing',
         },
-        partition,
+        start,
         until,
         after,
         root,

@@ -5083,6 +5083,7 @@ export declare function definitionRoutes(app: ReturnType<typeof subjectRoutes>, 
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

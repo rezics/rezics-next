@@ -18,6 +18,7 @@ import { scopeOrderedNameKey } from '../../src/search/scope-ordered.ts';
 import type { SubjectDocument } from '../../src/search/document.ts';
 import { createCoverageFixture, holdBulk } from './coverage-fixture.ts';
 import { admitTestRankBuild } from './support/type-collection-rank-build.ts';
+import { advanceTypeCollectionRank } from '../../src/search/type-collection-rank-publication.ts';
 
 let f: Awaited<ReturnType<typeof createCoverageFixture>>;
 beforeAll(async () => {
@@ -530,6 +531,7 @@ test('native Subject settlement coalesces its exact normalized rank and preserve
       ]);
       return { value: null, events: searchIdentityWriterChanged() };
     });
+
   await apply(owner!.epoch, version + 1n, true);
   await apply(owner!.epoch, version + 1n, false);
   await apply(owner!.epoch, version, false);
@@ -990,3 +992,42 @@ test.each([false, true])(
   },
   60_000,
 );
+
+test('sparse rank changes share one publication commit and acknowledge at most eight actual source homes', async () => {
+  const homes = new Map<number, string>();
+  while (homes.size < 9) {
+    for (const id of await f.books(9 - homes.size)) homes.set(subjectPartition(id), id);
+  }
+  const t = await target([...homes.values()][0]!);
+  await admitTypeCollectionRank(t);
+  const step = () =>
+    advanceTypeCollectionRank({
+      pool: f.pool,
+      search: f.search,
+      prefix: t.prefix,
+      generation: 1,
+      deadline: Date.now() + 30_000,
+    });
+  await step();
+  const writer = createSearchWriterGuard({ ...f.options(t.prefix, f.search), ...t });
+  for (const [partition, id] of homes) await writer.write(partition, [id], 0n);
+  await step();
+  const settled = await f.admin.query(
+    `SELECT subject::text,xmin::text AS transaction FROM search.type_collection_rank_settlement
+     WHERE partition_no=0 AND physical_target=$1 ORDER BY subject`,
+    [t.index],
+  );
+  const ordered = [...homes.entries()].sort(([a], [b]) => a - b);
+  expect(settled.rows.map((row) => row.subject)).toEqual(
+    ordered
+      .slice(0, 8)
+      .map(([, id]) => id)
+      .sort(),
+  );
+  expect(new Set(settled.rows.map((row) => row.transaction)).size).toBe(1);
+  const pending = () =>
+    f.admin.query('SELECT subject::text FROM search.type_collection_rank_dirty WHERE physical_target=$1', [t.index]);
+  expect((await pending()).rows).toEqual([{ subject: ordered[8]![1] }]);
+  await step();
+  expect((await pending()).rows).toEqual([]);
+}, 120_000);

@@ -5072,6 +5072,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;
@@ -13789,6 +13790,11 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                         units: number;
                         revision: number;
                     };
+                    voteCitations?: {
+                        questionId: string;
+                        units: number;
+                        revision: number;
+                    }[];
                 };
                 params: {};
                 query: unknown;
@@ -14832,9 +14838,42 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                                 metadata: {
                                                     state: "unavailable";
                                                 };
+                                                currentQuestion?: {
+                                                    id: string;
+                                                    realmId?: string;
+                                                    label: string;
+                                                    revision: number;
+                                                    scale: {
+                                                        min: number;
+                                                        max: number;
+                                                        displayStep: number;
+                                                    };
+                                                };
                                             } | {
                                                 state: "absent" | "withheld";
                                             };
+                                            citations?: ({
+                                                state: "available";
+                                                questionId: string;
+                                                units: number;
+                                                voteRevision: number;
+                                                metadata: {
+                                                    state: "unavailable";
+                                                };
+                                                currentQuestion?: {
+                                                    id: string;
+                                                    realmId?: string;
+                                                    label: string;
+                                                    revision: number;
+                                                    scale: {
+                                                        min: number;
+                                                        max: number;
+                                                        displayStep: number;
+                                                    };
+                                                };
+                                            } | {
+                                                state: "absent" | "withheld";
+                                            })[];
                                         }[];
                                     };
                                 };
@@ -15208,6 +15247,11 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 units: number;
                                 revision: number;
                             };
+                            voteCitations?: {
+                                questionId: string;
+                                units: number;
+                                revision: number;
+                            }[];
                         };
                         params: {
                             id: string;
@@ -15559,6 +15603,32 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                                     revision: number;
                                                 };
                                             };
+                                            citations?: {
+                                                citation: {
+                                                    questionId: string;
+                                                    units: number;
+                                                    revision: number;
+                                                };
+                                                question: {
+                                                    id: string;
+                                                    revision: number;
+                                                    label: string;
+                                                    grain: "character" | "episode" | "release" | "work";
+                                                    scale: {
+                                                        min: number;
+                                                        max: number;
+                                                        displayStep: number;
+                                                    };
+                                                    realmId?: string;
+                                                    meaning?: string;
+                                                    canonicalLabel?: string;
+                                                    labelRevision?: number;
+                                                    lifecycle?: {
+                                                        state: "active" | "retired";
+                                                        revision: number;
+                                                    };
+                                                };
+                                            }[];
                                         } | {
                                             revisionId: string;
                                             state: "unavailable";
@@ -16695,6 +16765,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     threadId: string;
                                     pinned: boolean;
                                     actions: ("pin" | "unpin")[];
+                                    reportsReadable?: true;
                                 }[];
                             };
                             400: Response | {
@@ -17144,6 +17215,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             accountId: string;
                         };
                         query: {
+                            realmId?: string;
                             cursor?: string;
                             kind?: "discussion" | "review";
                             limit?: string;
@@ -17258,6 +17330,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             accountId: string;
                         };
                         query: {
+                            realmId?: string;
                             cursor?: string;
                             limit?: string;
                         };

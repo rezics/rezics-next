@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { creatorEditionsRouteSearch } from '../../content-editions/creator-editions';
+import { creatorEditionsRouteSearch } from '../../content-editions/creator-editions-search';
 import { readCreatorEditions } from '../../content-editions/creator-editions-read';
 import { CreatorEditionsOriginView } from '../../content-editions/creator-editions-view';
 import { m } from '../../paraglide/messages.js';

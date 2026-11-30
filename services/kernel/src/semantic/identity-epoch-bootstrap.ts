@@ -51,6 +51,7 @@ import closureReceipt from './identity-epoch-bootstrap-closure-receipt.sql';
 import advanceCursor from './identity-epoch-bootstrap-advance-cursor.sql';
 import installGate from './identity-epoch-bootstrap-install-gate.sql';
 import type { Pool } from 'pg';
+import type { Relay } from '../events/relays.ts';
 import {
   CommandUnavailableError,
   noEffect,
@@ -735,33 +736,38 @@ export async function stepIdentityEpochBootstrapWork(
       operation: 'reserve-next-native-home',
     },
     () =>
-      singleBootstrapCommand()<number | null>(pool, { partition: 0 }, async (tx) => {
-        await tx.query(bootstrapSelectBootstrapTopology3.sql);
-        const next = (await tx.query(bootstrapSelectBootstrapTopology2.sql)).rows[0];
-        if (!next) return noEffect(null);
-        if (next.remaining === 0 && repairPoint === null) return noEffect(null);
-        const partition = next.remaining === 0 ? repairPoint! : next.next_partition;
-        await tx.query(advanceCursor.sql, [(partition + 1) % 4096]);
-        return {
-          value: partition,
-          events: schedule
-            ? [{ type: IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED, data: { partition } }]
-            : [
-                {
-                  type: IDENTITY_EPOCH_PROGRESS,
-                  data: { partition, generation: ((await readPartition(tx, 0))!.position + 1n).toString() },
-                },
-              ],
-        };
-      }),
+      singleBootstrapCommand()<{ partition: number; needsTopologyReceipt: boolean } | null>(
+        pool,
+        { partition: 0 },
+        async (tx) => {
+          await tx.query(bootstrapSelectBootstrapTopology3.sql);
+          const next = (await tx.query(bootstrapSelectBootstrapTopology2.sql)).rows[0];
+          if (!next) return noEffect(null);
+          if (next.remaining === 0 && repairPoint === null) return noEffect(null);
+          const partition = next.remaining === 0 ? repairPoint! : next.next_partition;
+          await tx.query(advanceCursor.sql, [(partition + 1) % 4096]);
+          return {
+            value: { partition, needsTopologyReceipt: next.remaining > 0 },
+            events: schedule
+              ? [{ type: IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED, data: { partition } }]
+              : [
+                  {
+                    type: IDENTITY_EPOCH_PROGRESS,
+                    data: { partition, generation: ((await readPartition(tx, 0))!.position + 1n).toString() },
+                  },
+                ],
+          };
+        },
+      ),
   );
-  const partition = selected.value;
-  if (partition === null) return null;
+  if (selected.value === null) return null;
+  const { partition, needsTopologyReceipt } = selected.value;
   const frontier = bootstrapFrontier([partition]);
   const progress = await bootstrapOperation(
     { partition, frontier, phase: 'home', operation: 'step-retained-source-home' },
     () => stepIdentityEpochBootstrap(pool, partition),
   );
+  if (!needsTopologyReceipt) return progress;
   const evidence = await bootstrapOperation(
     { partition, frontier, phase: 'topology-custody', operation: 'read-committed-home-closure' },
     () =>
@@ -780,11 +786,7 @@ export async function stepIdentityEpochBootstrapWork(
     () =>
       singleBootstrapCommand()(pool, { partition: 0 }, async (tx) => {
         const state = (await tx.query(bootstrapSelectBootstrapTopology3.sql)).rows[0];
-        if (state.remaining === 0)
-          return {
-            value: null,
-            events: [{ ...identityBootstrapWake(partition, progress.generation), type: IDENTITY_EPOCH_PROGRESS }],
-          };
+        if (state.remaining === 0) return noEffect(null);
         // Concurrent scheduler deliveries may have advanced the cursor, but receipt custody is idempotent per source.
         // A raced delivery cannot close a different source or decrement remaining twice.
         const inserted = evidence
@@ -873,8 +875,7 @@ async function scheduleBootstrapContinuation(pool: Pool): Promise<BootstrapConti
  * Selection and custody are amortized over the bounded frontier, never over foreign source rows.
  */
 export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> {
-  // Bootstrap is event-driven, not polled. A no-work wake must not enter the native no-effect
-  // command path; subscribed domain events remain the wake source for any later work.
+  // Queued bootstrap continuations may outlive the work that scheduled them.
   const hasPendingWork = await bootstrapOperation(
     {
       partition: 0,
@@ -1066,6 +1067,31 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
     contention,
     continuation,
   });
+}
+
+/** Original source edits commit their dirty rows with the mutation. After installation closes,
+ * one scheduler slot advances the existing fair repair cursor, including after a worker restart. */
+export function identityEpochRepairRelay(pool: Pool): Relay {
+  return {
+    consumer: 'semantic_identity_epoch_repair',
+    async scanInventory(client) {
+      // The ordered probes use the partial pending indexes even when every source is already captured.
+      const result = await client.query<{ partition_no: number; position: string }>({
+        name: 'semantic_identity_epoch_repair_pending_v2',
+        text: `SELECT 0 AS partition_no,'0' AS position WHERE CASE
+          WHEN (SELECT partition_no FROM semantic.identity_epoch_bootstrap_home
+                  WHERE needs_work ORDER BY partition_no LIMIT 1) IS NOT NULL
+            OR (SELECT route FROM semantic.identity_epoch_dirty
+                WHERE revision>captured_revision ORDER BY route,original LIMIT 1) IS NOT NULL
+          THEN semantic.identity_epoch_bootstrap_remaining()=0 ELSE false END`,
+      });
+      return result.rows;
+    },
+    async run() {
+      const progress = await stepIdentityEpochBootstrapWork(pool, false);
+      return { status: 'read', envelopes: Number(progress !== null), position: progress?.native?.position ?? 0n };
+    },
+  };
 }
 
 /** The empty case keeps all three native commits, page, receiving custody/basis and source

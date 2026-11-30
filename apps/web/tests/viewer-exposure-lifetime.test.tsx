@@ -59,6 +59,7 @@ mock.module('cloudflare:workers', () => ({
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { Exposure, operationIsAdmitted, prepareExposure, useOperation } = await import('../src/kernel/exposure');
 const { sessionQuery } = await import('../src/session/query');
+const { ExposureCredentialContext } = await import('../src/kernel/viewer-exposure');
 
 const admitted = [
   'collections',
@@ -149,6 +150,8 @@ test('viewer exposure retires each mounted reader observation without leaking or
     [sessionIds.B, { subject: 'B', csrfToken: 'csrf-B', accessToken: 'native-B' }],
   ]);
   let credentialReads = 0;
+  const passive = Promise.withResolvers<{ status: 'unavailable' }>();
+  let freshReads = 0;
   let immediateNative = true;
   const nativeReads: NativeRead[] = [];
   Object.assign(sessionEnv, {
@@ -166,7 +169,10 @@ test('viewer exposure retires each mounted reader observation without leaking or
           const credential = credentials.get(id);
           return credential ? { status: 'active', ...credential } : { status: 'absent' };
         },
-        credentialIfFresh: async () => ({ status: 'unavailable' as const }),
+        credentialIfFresh: () => {
+          freshReads++;
+          return passive.promise;
+        },
         signedIn: async () => {
           const credential = credentials.get(id);
           return credential
@@ -212,6 +218,8 @@ test('viewer exposure retires each mounted reader observation without leaking or
     expect(preview).not.toContain('data-public="preview"');
     expect(credentialReads).toBe(0);
     expect(nativeReads).toHaveLength(0);
+
+    expect(client.getQueryState(['exposure', 'viewer', 'closed'])).toBeUndefined();
 
     const ssr = renderToStaticMarkup(
       createElement(QueryClientProvider, { client }, createElement(Controls, { name: 'ssr' })),
@@ -259,14 +267,23 @@ test('viewer exposure retires each mounted reader observation without leaking or
     client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: publicGroups });
     const { createRoot } = await import('react-dom/client');
     root = createRoot(host as unknown as HTMLElement);
-    const render = (target: import('react-dom/client').Root, count: number, strict = false) =>
+    const render = (
+      target: import('react-dom/client').Root,
+      count: number,
+      strict = false,
+      credential: 'fresh' | 'refresh' = 'refresh',
+    ) =>
       target.render(
         createElement(
           QueryClientProvider,
           { client },
-          strict
-            ? createElement(StrictMode, null, createElement(ReaderSet, { count }))
-            : createElement(ReaderSet, { count }),
+          createElement(
+            ExposureCredentialContext.Provider,
+            { value: credential },
+            strict
+              ? createElement(StrictMode, null, createElement(ReaderSet, { count }))
+              : createElement(ReaderSet, { count }),
+          ),
         ),
       );
     const flush = async () => {
@@ -288,7 +305,13 @@ test('viewer exposure retires each mounted reader observation without leaking or
     };
 
     immediateNative = false;
+    // A page can join a pending header read. Only the page can renew the credential.
+    await act(async () => render(root!, 2, false, 'fresh'));
+    await until(() => freshReads === 1);
+    expect(credentialReads).toBe(0);
+    expect(nativeReads).toHaveLength(0);
     await act(async () => render(root!, 2));
+    await act(async () => passive.resolve({ status: 'unavailable' }));
     await until(() => nativeReads.length === 1);
     expect(credentialReads).toBe(1);
     expect(nativeReads.map(({ authorization }) => authorization)).toEqual(['Bearer native-A']);

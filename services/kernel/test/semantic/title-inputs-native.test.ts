@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
-import type { PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import { createKernel } from '../../src/http/kernel.ts';
+import { CommandUnavailableError } from '../../src/access/contract/errors.ts';
+import { stepIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap.ts';
 import { createSemanticTitleInputsAdapter } from '../../src/semantic/adapters/title-inputs.ts';
 import { readLiveCopyLineage } from '../../src/access/live-copy-lineage.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -248,10 +250,22 @@ test('native identity birth, control-home changes and redirects retire title cur
     );
   }
 
-  const survivor = await createSubject(`Surviving title ${randomUUID()}`);
+  // Restoring the column leaves a new physical mapping tuple. Let its owner
+  // re-establish currentness before asking the API to merge that same original.
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    if (Date.now() >= deadline) throw new Error('Identity bootstrap did not reconcile the moved title home');
+    try {
+      if ((await stepIdentityEpochBootstrap(driver.fixtures.pool, sourceHome)).state === 'caught-up') break;
+    } catch (error) {
+      if (!(error instanceof CommandUnavailableError && error.reason === 'contention')) throw error;
+      await Bun.sleep(30);
+    }
+  }
+
+  const other = await createSubject(`Merge title ${randomUUID()}`);
   const beforeMerge = await currentBasis();
-  const redirected = identity < survivor ? identity : survivor;
-  const kept = identity < survivor ? survivor : identity;
+  const [kept, redirected] = identity < other ? [identity, other] : [other, identity];
   const merged = await driver.request(
     'acceptor',
     'POST',

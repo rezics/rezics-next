@@ -1,6 +1,6 @@
 import { mangaPublicCorrectionHref, type MangaPublicOrigin } from './manga-public-visit';
 import { m } from '../../paraglide/messages.js';
-import { subjectHref } from '../../subject/subject-href';
+import { subjectHref, subjectUrlForView } from '../../subject/subject-href';
 import { subjectVisitReturn } from '../pages/subject-visit-navigation';
 import { gameTypes } from './game-profile';
 import type { Release } from '@rezics/definitions';
@@ -418,7 +418,7 @@ export const catalogueEntries = {
     realm?: string | undefined;
     returnHref?: string | undefined;
   }): CatalogueEntry => {
-    const base = `${subject({ id, label, locale })}/concepts`;
+    const base = subjectUrlForView({ href: subject({ id, label, locale }) }, 'concepts');
     const hasObservation = context !== undefined || realm !== undefined || returnHref !== undefined;
     const origin: ConceptPublicOrigin | undefined = hasObservation
       ? { subject: id, context: context ?? '', locale, ...(realm ? { realm } : {}), returnHref: returnHref ?? '' }

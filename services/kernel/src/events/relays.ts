@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
+import { withScheduledRelay } from './scheduled-checkpoints.ts';
 import type { BatchResult } from './log.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
@@ -9,6 +10,8 @@ export type Relay = {
   consumer: string;
   run(partition: number): Promise<BatchResult>;
   scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
+  /** A source-owned durable inventory supplies all runnable homes for this relay. */
+  scanInventory?(client: PoolClient): Promise<readonly RelayHome[]>;
 };
 
 /** Default in-flight relay homes. A max-one pool shares its only connection; larger pools keep one slot free. */
@@ -17,6 +20,40 @@ export function relayConcurrencyForPool(pool: Pool, ceiling = 4): number {
   if (!Number.isInteger(max) || max < 1) return 1;
   if (!Number.isSafeInteger(ceiling) || ceiling < 1) throw new RangeError('Invalid relay concurrency ceiling');
   return max <= 1 ? 1 : Math.min(ceiling, max - 1);
+}
+
+// Effects, Semantic, Rating and Search can each install a scheduler on the same
+// worker pool. Their individual ceilings must not consume the same free slot.
+const relaySlots = new WeakMap<Pool, { active: number; waiting: Set<() => void> }>();
+
+function sharedRelaySlots(pool: Pool) {
+  const limit = Math.max(1, (pool.options.max ?? 10) - 1);
+  let slots = relaySlots.get(pool);
+  if (!slots) relaySlots.set(pool, (slots = { active: 0, waiting: new Set() }));
+  const state = slots;
+  return {
+    acquire(resume: () => void) {
+      if (state.active >= limit || state.waiting.size) {
+        state.waiting.add(resume);
+        return false;
+      }
+      state.active++;
+      return true;
+    },
+    release() {
+      state.active--;
+      const next = state.waiting.values().next().value;
+      if (next) {
+        state.waiting.delete(next);
+        state.active++;
+        next();
+      }
+    },
+    cancel(resume: () => void) {
+      state.waiting.delete(resume);
+    },
+    hasWaiter: () => state.waiting.size > 0,
+  };
 }
 
 /** A command already holds the only connection; do not queue behind it until the next interval. */
@@ -48,6 +85,7 @@ export function startRelays(
     throw new RangeError('concurrency must be a positive integer below the pool size');
   }
   const discover = createRelayDiscovery(pool);
+  const slots = sharedRelaySlots(pool);
   let paused = options.paused ?? false;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,7 +113,7 @@ export function startRelays(
     try {
       for (;;) {
         if (stopped || paused) return;
-        const result = await relay.run(partition);
+        const result = await withScheduledRelay(pool, () => relay.run(partition));
         if (result.status === 'stopped') {
           if (stopPositions.get(identity) !== String(result.position)) {
             stopPositions.set(identity, String(result.position));
@@ -87,7 +125,7 @@ export function startRelays(
         }
         // Release the slot at this scan's captured head or the next batch boundary
         // when a priority turn is waiting. A later scan resumes the committed checkpoint.
-        if (priority.size > 0) return;
+        if (priority.size > 0 || slots.hasWaiter()) return;
         if (singleBatch || result.status === 'busy' || result.envelopes === 0 || result.position >= through) return;
       }
     } catch (error) {
@@ -96,12 +134,16 @@ export function startRelays(
     } finally {
       inFlight.delete(identity);
       active--;
+      slots.release();
       notifyIdle();
     }
   };
 
-  const dispatch = () => {
+  const resume = () => dispatch(true);
+  const dispatch = (granted = false) => {
     while (!stopped && !paused && active < concurrency && (pending.size || priority.size)) {
+      if (!granted && !slots.acquire(resume)) return;
+      granted = true;
       const urgent = priority.size > 0 && (preferPriority || !pending.size);
       const queue = urgent ? priority : pending;
       const [relay, partitions] = queue.entries().next().value!;
@@ -112,11 +154,13 @@ export function startRelays(
       // Rotate consumers only when this scan still has another home to offer.
       if (partitions.next < partitions.homes.length) queue.set(relay, partitions);
       if (inFlight.has(key(relay, row.partition_no))) continue;
+      granted = false;
       // Priority work can bring a home forward by one batch. Oldest-first dispatch
       // keeps moving even when every scan finds more priority work waiting.
       preferPriority = !urgent;
-      void run(relay, row.partition_no, BigInt(row.position), urgent).then(dispatch);
+      void run(relay, row.partition_no, BigInt(row.position), urgent).then(() => dispatch());
     }
+    if (granted) slots.release();
   };
 
   const tick = async () => {
@@ -126,7 +170,7 @@ export function startRelays(
       if (maxOnePoolBusy(pool)) return;
       for (const relay of relays) {
         if (stopped || paused) break;
-        const scanPriority = relay.scanPriority?.bind(relay);
+        const scanPriority = (relay.scanInventory ?? relay.scanPriority)?.bind(relay);
         if (scanPriority) {
           const homes = await withConnection(pool, scanPriority).catch((error: unknown) => {
             if (!(max <= 1 && isPoolAcquireTimeout(error)))
@@ -154,7 +198,7 @@ export function startRelays(
         }
       }
       if (paused || stopped) return;
-      const available = relays.filter((relay) => !pending.has(relay));
+      const available = relays.filter((relay) => !relay.scanInventory && !pending.has(relay));
       if (!available.length) return;
       const backlogs = await discover(available.map((relay) => relay.consumer));
       for (const relay of available) {
@@ -179,6 +223,7 @@ export function startRelays(
   return {
     async pause(): Promise<void> {
       paused = true;
+      slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       pending.clear();
@@ -192,6 +237,7 @@ export function startRelays(
     },
     async stop(): Promise<void> {
       stopped = true;
+      slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       pending.clear();

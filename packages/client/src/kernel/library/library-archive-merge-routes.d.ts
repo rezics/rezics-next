@@ -5074,6 +5074,7 @@ export declare function libraryArchiveMergeRoutes(app: ReturnType<typeof definit
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

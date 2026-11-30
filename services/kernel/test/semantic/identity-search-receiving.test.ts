@@ -116,6 +116,11 @@ function driver(fail?: string, readRows?: (sql: string, values: unknown[]) => un
       const sql = typeof input === 'string' ? input : input.text;
       calls.push(sql);
       if (sql === fail) throw new Error('native/common write failure');
+      if (sql.startsWith('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout'))
+        return [
+          { command: 'BEGIN', rows: [] },
+          { command: 'SET', rows: [] },
+        ];
       const rows = readRows?.(sql, typeof input === 'string' ? values : (input.values ?? [])) ?? [];
       return { rows, rowCount: rows.length };
     },
@@ -335,6 +340,46 @@ test('Search outer accounting spans all six native stages without a fresh allowa
   });
 });
 
+test('a combined read transaction opening charges its two declared controls', () => {
+  const { footprint } = receivingWorkDeclaration(searchReceivingProductionDeclaration());
+  const begin = 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY';
+  const timeout = "SET LOCAL statement_timeout = '275ms'";
+  const opening = footprint(begin)!;
+  const setting = footprint(timeout)!;
+  const combined = footprint(`${begin}; ${timeout}`)!;
+  for (const key of Object.keys(opening) as (keyof WorkDimensions)[])
+    expect(combined[key]).toBe(opening[key] + setting[key]);
+  expect(footprint(`${begin}; SET LOCAL statement_timeout = '0ms'`)).toBeUndefined();
+  expect(footprint(`${begin}; ${timeout}; COMMIT`)).toBeUndefined();
+});
+
+test('Search accounts for the pg result array of a batched native opening', async () => {
+  const { pool, calls } = driver();
+  const sql = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout = '275ms'";
+  const declaration = receivingWorkDeclaration(searchReceivingProductionDeclaration());
+  await funded(pool, async (context) => {
+    const result = await withSearchReceivingWork(
+      pool,
+      context,
+      declaration,
+      commonSearchReceivingStatements(),
+      async () => {
+        const client = await pool.connect();
+        try {
+          await client.query(sql);
+          await client.query('COMMIT');
+        } finally {
+          client.release();
+        }
+      },
+    );
+    expect(calls).toEqual([sql, 'COMMIT']);
+    expect(result.work.used.statements).toBe(
+      declaration.footprint(sql)!.statements + declaration.footprint('COMMIT')!.statements,
+    );
+  });
+});
+
 test('An undeclared native SQL literal refuses before dispatch while the original rollback remains funded', async () => {
   const { pool, calls } = driver();
   await funded(pool, async (context) => {
@@ -499,7 +544,10 @@ import changeInputs from '../../src/semantic/identity-epoch-store-select-input.s
 import changeOriginals from '../../src/semantic/identity-epoch-store-select-original.sql';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import { createSearchIdentityEpochParticipant } from '../../src/search/identity-epoch-participant.ts';
+import {
+  createSearchIdentityReceivingStep,
+  runSearchIdentityReceivingStep,
+} from '../search/support/identity-receiving-runtime.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectListingSource } from '../../src/library/listing-counts.ts';
@@ -549,14 +597,23 @@ test('Search receiving uses exact native plan and held original provenance throu
       },
     );
     for (let i = 0; i < 128; i++) if ((await stepIdentityEpochAdmission(f.pool, job)).state === 'pending') break;
-    for (let i = 0; i < 128; i++) if ((await stepIdentityEpochMapping(f.pool, job)).state === 'complete') break;
-    const participant = createSearchIdentityEpochParticipant({ search, prefix, routeKey });
+    for (let i = 0; i < 128; i++) {
+      const progress = await stepIdentityEpochMapping(f.pool, job);
+      if (progress.state !== 'complete') continue;
+      await identityEpochStore().reconcileStepReceipt(f.pool, progress.receipt);
+      break;
+    }
+    expect((await identityEpochStore().readJob(f.pool, job))?.mapping?.state).toBe('complete');
+    const participant = createSearchIdentityReceivingStep({ search, prefix, routeKey, pool: f.pool, access: f.access });
     let complete = false;
-    for (let i = 0; i < 128; i++)
-      if ((await participant(f.pool, job)).state === 'complete') {
+    for (let i = 0; i < 128; i++) {
+      const progress = await runSearchIdentityReceivingStep(f.pool, participant, job);
+      if (progress.state === 'complete') {
+        await identityEpochStore().reconcileStepReceipt(f.pool, progress.receipt);
         complete = true;
         break;
       }
+    }
     expect(complete).toBe(true);
     const records = (
       await f.admin.query(
@@ -1080,18 +1137,18 @@ test('the installed receiving declaration covers Semantic Source support and pro
   expect(permissionCheckStatements.time).toBe(permissionTime['~standard'].query.text);
   expect(permissionCheckStatements.formula).toBe(permissionFormula['~standard'].query.text);
 
-  const expectedCost = (nativeRows: number, nativePoints: number, bytes: number): WorkDimensions => ({
+  const expectedCost = (nativeRows: number, nativePoints: number, bytes: number, emptySeeks = 1): WorkDimensions => ({
     ...zero(),
     nativeRows,
     nativePoints,
     statements: 1,
     bytes,
-    emptySeeks: 1,
+    emptySeeks,
   });
   for (const [sql, work] of [
     [sourceControl.sql, expectedCost(1, 1, 512)],
     [sourceMappingStep.sql, expectedCost(1, 1, 4096)],
-    [sourceDefinitionRead.sql, expectedCost(1, 1, 32768)],
+    [sourceDefinitionRead.sql, expectedCost(4, 10, 32768, 4)],
     [projectionPage.sql, expectedCost(1, 1, 131072)],
     [permissionCheckStatements.time, expectedCost(1, 1, 512)],
     [permissionCheckStatements.formula, expectedCost(24, 16, 32768)],

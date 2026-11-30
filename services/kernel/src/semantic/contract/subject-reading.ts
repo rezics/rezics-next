@@ -20,7 +20,12 @@ export type SubjectReadingNativePort<
   Fence extends SubjectReadingFence,
 > = Readonly<{
   readContextSnapshot(connection: Connection, context: string): Promise<Context | null>;
-  readActiveRelease(connection: Connection): Promise<{ digest: string; release: Release } | null>;
+  readActiveRelease(connection: Connection): Promise<{ digest: string; head?: number; release: Release } | null>;
+  emptySummaryCurrent?(
+    connection: Connection,
+    ids: readonly string[],
+    activation: Readonly<{ digest: string; head: number }>,
+  ): Promise<boolean>;
   readRelease(connection: Connection, digest: string): Promise<Release | null>;
   layerRelease(
     connection: Connection,

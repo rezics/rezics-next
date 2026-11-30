@@ -40,7 +40,16 @@ existing process-tree owner, forwarding interruption, escalating ignored termina
 
 Decision: interactive Web uses the installed TanStack Start route splitter with `codeSplittingOptions` for loaders and
 page components; route-safe Subject data helpers stay outside React view modules, and the Semantic renderer installs
-only from the lazy Subject component. The root shell imports Inbox and Settings adapters from their view-free leaves.
+only from the lazy Subject component. The root shell imports Inbox and Settings adapters from their view-free leaves. Synchronous route validators import
+their address parsers directly. A route that needs rich page data to construct its head loads that code after a match.
+Browser readers use the typed Kernel transport without initializing the server's rating schema exports.
+Managed development and release builds require the configured Kernel. Standalone development can load its
+fixture transport on demand. The managed browser and Worker graphs exclude those fixtures at resolution time.
+Display labels, Zone names, Book catalogue types and catalogue digests have lightweight entries in Composition and
+Definitions. Home loads the configured catalogue renderer when its native feed requires that fallback. The shell
+loads empty-query discovery when the reader opens search. Synchronous Reading Insights address validation and
+recent-history observation import their data modules directly so other pages do not load those screens. The release
+client inlines shared generated message chunks under 32 KB into the entries that already use them.
 Ordinary serve disables optimizer discovery and prebundles the pinned shell graph. The client resolves Base UI's
 CommonJS `use-sync-external-store/shim` to React's `useSyncExternalStore` export, and that alias is part of the shared
 cache identity.
@@ -65,7 +74,9 @@ last 30 seconds for cleanup and accepts Web readiness after Worker and Auth page
 remains separate from the focused listener check; cancellation settles the attempt-owned child tree.
 
 The installed live Paraglide plugin validates its own content cache, primed under the existing message lock with
-`message-modules` output. Direct imports preserve explicit locales and computed message families; unrestricted
+`message-modules` output. A burst of locale edits queues the watched message directory for recompilation.
+The bundled development browser imports each referenced generated message module directly. The server groups
+the generated modules it loads. Direct imports preserve explicit locales and computed message families; unrestricted
 namespace uses retain the full namespace. Rules-authoring labels call their declared message functions directly;
 an unrestricted fallback lookup had loaded every catalogue module before the integrated stack could listen. Plain property names such as the shelf density key `m` do not
 count as namespace references; passing `{ m }` still retains all exports. Generated SSR catalogues omit redundant source maps; authored maps remain.
@@ -163,6 +174,11 @@ edition publication route/controls and shell-integrated stories; and the existin
 No external reference-project source applies to this metadata list.
 Local Worker values are opt-in: `bun run check --prepare-only` creates ignored `.dev.vars` from `.dev.vars.example` only when absent. Normal checks and isolated test startup leave it untouched.
 Decision: native interactive `serve` discovers browser dependencies on demand and does not hold Vite listening on a whole-site route crawl; finite test cache construction keeps its separate full-route optimizer identity, live Paraglide compilation stays enabled in interactive development, and Worker SSR retains its pinned optimizer set.
+In bundled development, the browser compiles route components on demand. Declare their render styles on the route entry through `#dev-route-styles/` so the first server-rendered document includes them before JavaScript loads. The production build extracts component CSS at its original split point.
+Managed development serves the compiled root stylesheet as a content-addressed asset. The root route imports it first so each route stylesheet can load shared rules before its own, including when JavaScript is disabled.
+The client-only Page and Zone editors load Puck's stylesheet with their lazy editor module. Public reading routes render published layouts without downloading the authoring stylesheet.
+The managed Vite server negotiates Brotli or gzip for eligible anonymous HTML at its browser-facing proxy, where the emulator has already decoded the Worker response. The deployed Worker negotiates at its own outgoing response. Both preserve the document's cache policy and vary eligible responses on `Accept-Encoding`.
+
 Focused browser files compile the journey route on demand. The Worker environment does not scan its server graph: it pre-bundles only React, TanStack's server set and the paraglide polyfill, and loads other packages directly, so the first Worker request does not wait for a whole-graph scan. Worker SSR keeps discovery off and uses a pinned optimizeDeps set. That set includes both `react-dom/server` and `react-dom/server.edge` so Vite converts their CommonJS wrappers before the Worker runner evaluates them. Configuration fixtures select their runtime explicitly: production cache and walk scenarios remove an inherited focused test runtime and restore it afterward. Elysia 2 lazy-loads TypeBox through Node `require`; Worker resolve conditions omit `import`, so the Worker Vite plugin maps Elysia and Eden onto their `exports.import` files and replaces TypeBox loaders with live ESM re-exports so workerd never evaluates CJS `module` while loading the installed client's closed rating schemas. A focused check compiles the message catalogues once: finite test runtimes use that prepared output and omit the live Paraglide compiler, so Worker startup cannot rewrite locale modules while Bun imports the next test file. Interactive development retains live compilation and reuses Paraglide output that is current, including every catalogue leaf, instead of compiling again. The Cloudflare plugin denies the dependencies of `cloudflare.config.ts` to browsers; the Worker environment still loads the denied file the Worker imports (`src/session/website-scopes.ts`), and the browser read stays denied. A cold interactive Worker start takes minutes because the plugin loads the whole Worker graph before the port listens.
 Run `bun run storybook` to browse the page stories. Run `bun run record` to create committed page recordings; it needs Docker with permission to start a disposable PostgreSQL container and Bun, and does not use a development kernel or database.
 The Worker inspector is off by default; `WORKER_INSPECTOR_PORT=<port> bun run dev` opens it on that port for DevTools.
@@ -598,6 +614,11 @@ Configure these variables in the environment of `bun run dev`:
 
 - `AUTH_ISSUER`: Auth's exact OpenID issuer identifier. HTTPS is required except for loopback development issuers
   (`127.0.0.1`, `localhost`, or `[::1]`).
+- `WORK_RATING_SOURCES` is an optional Worker text binding containing a JSON object. Its `press` map assigns
+  one native Realm UUID to each of `book`, `screen` and `game`. Its `questions` map assigns a Realm UUID its
+  featured native question UUID. Unassigned Realms use the standard question. The Web reader checks the native
+  question, its Realm and lifecycle, and the exact population aggregate before presenting a source. The current
+  routed Realm and the viewer's followed Realm spaces supply the other choices. Deployments can omit either map.
 - `AUTH_MANAGEMENT_PAGE_ROUTES`: optional trusted website deployment configuration, a JSON string array of at most
   four unique literal paths and at most 1024 UTF-8 bytes: `/account/rename`, `/organizations/members`,
   `/operators/transfer`, `/organizations/delete`. Missing, malformed, unknown or duplicate entries make all these
@@ -2382,11 +2403,11 @@ fetch `/v1/documents/:id`. Diet enumeration mapping metadata is also absent; pub
 
 ### Subject reactions
 
-- **Touches:** In parallel with the subject page, one K `GET /v1/subjects/<id>/reactions` for the counts (at most five
+- **Touches:** In parallel with the subject page, one K `GET /v1/subjects/<id>/reactions` for the counts (at most seven
   total rows) and, for a signed-in reader, one K `GET /v1/subjects/<id>/reaction` with the session token for their
   own kind; a change is one `PUT` or `DELETE` `/v1/subjects/<id>/reaction`/K with a new `Idempotency-Key`. A failed
   counts read shows a sentence in place of the cluster and does not break the page
-- **Bound:** 1 K signed out and 2 K signed in per page view, 1 K per change; counts and kinds are at most five whatever
+- **Bound:** 1 K signed out and 2 K signed in per page view, 1 K per change; counts and kinds are at most seven whatever
   the number of reactions; 0 D/R/A
 - **Growth check:** `tests/subject-reactions.test.ts`: `reading a subject costs one counts read, plus one own-reaction read when signed in, at 1, 10 and 100 reactions`
 

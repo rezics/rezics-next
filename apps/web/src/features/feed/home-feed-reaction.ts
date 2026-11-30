@@ -1,5 +1,5 @@
 import type { FeedItem, FeedPage } from '../pages/home-feed-read';
-import { reactionKinds, type ReactionKind } from '@rezics/ui/reactions';
+import { reactionKinds, type ReactionKind } from '@rezics/ui/reaction-kinds';
 import type { FeedReaction } from './vote-control';
 
 type FeedOrigin = { key: string; reader: string | null; isCurrent(): boolean };
@@ -9,7 +9,6 @@ type ReactionRow = Extract<FeedItem, { destination: { kind: 'thread' | 'post' } 
 export const homeNativeReactionAdviceInstalled: 'reactionAdvice' extends keyof ReactionRow['summary'] ? true : false =
   true;
 const isReactionKind = (value: unknown): value is ReactionKind => reactionKinds.some((kind) => kind === value);
-const subjectKinds = new Set<ReactionKind>(['like', 'love', 'laugh', 'insightful', 'sad']);
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
@@ -19,54 +18,65 @@ export function homeFeedSubjectReactionProjection(item: FeedItem): unknown {
     return undefined;
   const projection = item.summary.subjectReactions;
   const target = record(record(projection)?.target);
-  if (target?.targetKind !== 'subject' || target.targetId !== item.destination.id || target.targetId !== item.key.id)
+  if (
+    target?.targetKind !== 'subject' ||
+    target.targetId !== item.destination.id ||
+    target.targetId !== item.key.id ||
+    target.targetId !== item.summary.id
+  )
     return undefined;
   return projection;
 }
 
-/** Parse the action receiver once for both its admitted control and unavailable presentation. */
-export function homeFeedSubjectReactionState(projection: unknown) {
-  const value = record(projection);
-  const counts = record(value?.counts);
-  return {
-    action: value?.action,
-    counts,
-    values: counts?.state === 'available' ? record(counts.values) : undefined,
-    viewer: record(value?.viewer),
-  };
+function subjectCounts(counts: Record<string, unknown> | undefined) {
+  if (counts?.state !== 'available') return;
+  const raw = record(counts.values);
+  if (!raw) return;
+  let asOf: NonNullable<FeedReaction['sourceWatermark']> | null = null;
+  if (counts.asOf !== null) {
+    const mark = record(counts.asOf);
+    if (
+      !mark ||
+      typeof mark.epoch !== 'number' ||
+      !Number.isSafeInteger(mark.epoch) ||
+      mark.epoch < 1 ||
+      typeof mark.position !== 'string' ||
+      !/^[1-9][0-9]*$/.test(mark.position)
+    )
+      return;
+    asOf = { epoch: mark.epoch, position: mark.position };
+  }
+  const values: Partial<Record<ReactionKind, number>> = {};
+  for (const [kind, count] of Object.entries(raw)) {
+    if (!isReactionKind(kind) || typeof count !== 'number' || !Number.isSafeInteger(count) || count <= 0) return;
+    values[kind] = count;
+  }
+  return { asOf, values };
 }
 
 function subjectReaction(item: FeedItem, projection: unknown, input: { signedIn: boolean; origin?: FeedOrigin }) {
-  if (item.destination.kind !== 'subject' || item.key.owner !== 'semantic') return;
-  if (input.origin && !input.origin.isCurrent()) return;
-  const state = homeFeedSubjectReactionState(projection);
-  const countState = state.counts;
-  const countsValue = state.values;
-  if (countState?.state !== 'available' || !countsValue || !Object.hasOwn(countState, 'asOf')) return;
-  const counts: Partial<Record<ReactionKind, number>> = {};
-  for (const [kind, count] of Object.entries(countsValue)) {
-    if (!subjectKinds.has(kind as ReactionKind) || !Number.isSafeInteger(count) || (count as number) <= 0) return;
-    counts[kind as ReactionKind] = count as number;
-  }
-  const action = state.action;
-  let selected: ReactionKind | null = null;
-  if (input.signedIn) {
-    const viewer = state.viewer;
-    if (viewer?.state !== 'available') return;
-    if (viewer.kind !== null && !subjectKinds.has(viewer.kind as ReactionKind)) return;
-    selected = viewer.kind as ReactionKind | null;
-  } else if (action !== 'sign_in') return;
+  if (item.destination.kind !== 'subject') return;
+  const state = record(!input.origin || input.origin.isCurrent() ? projection : undefined);
+  const countState = record(state?.counts);
+  const counts = subjectCounts(countState);
+  const viewer = record(state?.viewer);
+  const selected =
+    viewer?.state === 'available' && (viewer.kind === null || isReactionKind(viewer.kind)) ? viewer.kind : undefined;
+  const admittedCounts = counts !== undefined || countState?.state === 'unavailable';
+  const signInAllowed = !input.signedIn && admittedCounts && state?.action === 'sign_in';
   return {
     target: { kind: 'subject' as const, id: item.destination.id },
-    counts: counts as FeedReaction['counts'],
-    value: selected,
+    counts: counts?.values ?? {},
+    countsAvailable: counts !== undefined,
+    viewerAvailable: input.signedIn && selected !== undefined,
+    value: input.signedIn ? (selected ?? null) : null,
     ...(input.origin ? { reactionOrigin: input.origin } : {}),
-    personalReady: !input.signedIn || action === 'allowed',
-    signInAllowed: !input.signedIn && action === 'sign_in',
-    sourceWatermark: countState.asOf as FeedReaction['sourceWatermark'],
+    personalReady:
+      signInAllowed || (input.signedIn && admittedCounts && state?.action === 'allowed' && selected !== undefined),
+    signInAllowed,
+    sourceWatermark: counts?.asOf ?? null,
     settleWithRead: true,
-    subjectCollapse: null,
-    inlineKinds: true,
+    queueChanges: false,
     optimistic: false,
   };
 }
@@ -159,10 +169,8 @@ export function homeFeedReactionStatus(
         : 'unavailable';
   if (item.destination.kind !== 'subject') return;
 
-  const projection = homeFeedSubjectReactionState(homeFeedSubjectReactionProjection(item));
-  const action = projection.action;
+  const action = record(homeFeedSubjectReactionProjection(item))?.action;
   if (action === 'denied') return 'denied';
-  if (input.signedIn && (action !== 'allowed' || !input.reaction)) return 'unavailable';
-  if (!input.signedIn && action !== 'sign_in') return 'unavailable';
+  if (!input.reaction?.personalReady) return 'unavailable';
   return;
 }

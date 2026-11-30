@@ -77,7 +77,7 @@ async function startWorker(system: ContentSystem): Promise<{
   const consent = await startConsentServer(
     async (input) => (await consentReader.readCurrentConsent(input))?.scopes ?? null,
   );
-  const child = Bun.spawn(['bun', 'src/worker.ts'], {
+  const child = Bun.spawn(['bun', '--no-env-file', 'src/worker.ts'], {
     cwd: resolve(import.meta.dir, '../..'),
     env: workerTestEnv({
       ...process.env,
@@ -441,22 +441,29 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
 
   async function settle(): Promise<void> {
     if (worker.failure()) throw new Error(`Production community worker failed: ${worker.failure()}`);
-    const result = async (id: string) => {
-      try {
-        await work.retrieveWorkflow(id).getResult({ pollingIntervalMs: 10 });
-      } catch (cause) {
-        throw new Error(`Production community workflow ${id} failed:\n${worker.output()}`, { cause });
-      }
-    };
-    for (const id of pending) await result(id);
-    pending.clear();
     const deadline = Date.now() + settleTimeoutMs;
+    for (const id of pending) {
+      const handle = work.retrieveWorkflow(id);
+      for (;;) {
+        const status = (await handle.getStatus())?.status;
+        if (status === 'SUCCESS') break;
+        if (
+          worker.failure() ||
+          status === 'ERROR' ||
+          status === 'CANCELLED' ||
+          status === 'MAX_RECOVERY_ATTEMPTS_EXCEEDED' ||
+          Date.now() >= deadline
+        ) {
+          throw new Error(`Production community workflow ${id} did not settle (${status}):\n${worker.output()}`);
+        }
+        await Bun.sleep(25);
+      }
+      pending.delete(id);
+    }
     for (;;) {
       if (worker.failure()) throw new Error(`Production community worker failed: ${worker.failure()}`);
-      const workflows = (await work.listWorkflows({ limit: 10_000 })).filter(
-        (row) => row.status !== 'SUCCESS' && row.status !== 'DELAYED',
-      );
-      for (const workflow of workflows) await result(workflow.workflowID);
+      // Requests above supply their actual workflow IDs. Periodic maintenance in
+      // the same database can continue after the fixture's native relays catch up.
       const behind = await system.database.pool.query(`
         SELECT partition.partition_no, partition.position, consumers.name, checkpoint.position AS checkpoint
           FROM core.partition AS partition
@@ -465,10 +472,10 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
             ON checkpoint.partition_no = partition.partition_no AND checkpoint.consumer = consumers.name
          WHERE partition.position > COALESCE(checkpoint.position, 0)
          LIMIT 1`);
-      if (!behind.rowCount && workflows.length === 0) return;
+      if (!behind.rowCount) return;
       if (Date.now() >= deadline)
         throw new Error(
-          `Production community worker did not settle: ${JSON.stringify({ behind: behind.rows, workflows, exitCode: worker.child.exitCode })}`,
+          `Production community worker did not settle: ${JSON.stringify({ behind: behind.rows, exitCode: worker.child.exitCode })}`,
         );
       await Bun.sleep(10);
     }

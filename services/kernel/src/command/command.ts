@@ -23,6 +23,8 @@ import initializeTime from './initialize-time.sql';
 import {
   discardConnection,
   withBoundedCommandConnection,
+  withBoundedReadConnection,
+  type NativeReadQueryConfig,
   withConnection,
   withPretransactionReads,
 } from '../database/pool.ts';
@@ -409,6 +411,35 @@ async function mintTime(
       ? await runCompiledCommandControl(client, readTime, parameters)
       : await readTime.run(client, parameters);
   return retainTime(row);
+}
+
+/** Initialize this transaction's time and its native lock and statement budgets in one statement. */
+export async function initializeCommandTime(
+  client: CommandTransaction,
+  clock: (() => Date) | undefined,
+  timeoutMs: number,
+) {
+  return retainTime(await initializeTime.run(client, { at: configuredTime(clock), timeout: `${timeoutMs}ms` }));
+}
+
+/** An independent Access preparation needs only a database clock observation.
+ * Bound its native query after checkout, and release the backend before calling the owner. */
+export function prepareCommandTime(pool: Pool, partition: number, deadline: number, clock?: () => Date) {
+  return withBoundedReadConnection(
+    pool,
+    deadline,
+    async (client) => {
+      const query: NativeReadQueryConfig = {
+        name: 'command_preparation_time_v1',
+        text: readTime.sql,
+        values: [configuredTime(clock)],
+        query_timeout: Math.min(200, remaining(deadline)),
+      };
+      const { rows } = await client.query<{ at: string }>(query);
+      return retainTime(rows[0]);
+    },
+    { deadlineError: () => new CommandUnavailableError('deadline', partition) },
+  );
 }
 
 /** Mints an authoritative time for a read outside a command, with no command context. */
@@ -801,13 +832,14 @@ async function executeCommand<T>(
       const prepare = async (leased?: PoolClient) => {
         if (!authorization?.prepare) return;
         const readTime = (client: PoolClient) => boundedRead(client, deadline, () => mintTime(client, options.clock));
-        time = await measureCommandPhase('time_mint', () =>
-          leased
-            ? readTime(leased)
-            : withBoundedCommandConnection(pool, deadline, readTime, {
-                deadlineError: () => new CommandUnavailableError('deadline', partition),
-              }),
-        );
+        time = await measureCommandPhase('time_mint', () => {
+          if (leased) return readTime(leased);
+          if (!dispatch && !publisher && !commandWork && !compiledControls.getStore())
+            return prepareCommandTime(pool, partition, deadline, options.clock);
+          return withBoundedCommandConnection(pool, deadline, readTime, {
+            deadlineError: () => new CommandUnavailableError('deadline', partition),
+          });
+        });
         attempt = Object.freeze({ partition, basis, time, ...(commandWork ? { commandWork } : {}) });
         attemptDeadlines.set(attempt, deadline);
         evidence = await measureCommandPhase('access_prepare', () => authorization.prepare!(attempt!));
@@ -903,10 +935,9 @@ async function executeCommand<T>(
           } else await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
           // Literal SQL declarations fund the individual compiled maintenance controls.
           if (!time && ordinary && !commandWork && !compiled) {
-            time = await measureCommandPhase('time_mint', async () => {
-              const parameters = { at: configuredTime(options.clock), timeout: `${remaining(deadline)}ms` };
-              return retainTime(await initializeTime.run(client, parameters));
-            });
+            time = await measureCommandPhase('time_mint', () =>
+              initializeCommandTime(client, options.clock, remaining(deadline)),
+            );
           } else {
             if (dispatch) await dispatch.control('lockTimeout', () => client.query("SET LOCAL lock_timeout = '200ms'"));
             else await client.query("SET LOCAL lock_timeout = '200ms'");

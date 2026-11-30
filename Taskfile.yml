@@ -15,7 +15,7 @@ tasks:
     cmds: ['bun services/auth/scripts/dev-stack.ts start']
 
   dev:aspire:
-    desc: Start the loopback application services and manage them in Aspire
+    desc: Start the loopback application services and both Storybook catalogues in Aspire
     deps: [dev:infra]
     cmds: ['bun scripts/dev-aspire.ts start']
 

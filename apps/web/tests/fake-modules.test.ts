@@ -262,6 +262,8 @@ async function freePort(): Promise<number> {
 
 /** Present Vite with copied fake modules whose copied-tree relative graph resolves. */
 function dropUnresolvedFakeModules(kernel: string) {
+  const ts = new Bun.Transpiler({ loader: 'ts' });
+  const tsx = new Bun.Transpiler({ loader: 'tsx' });
   const prefix = kernel.endsWith('/') ? kernel : `${kernel}/`;
   const known = new Map<string, boolean>();
   const visiting = new Set<string>();
@@ -286,9 +288,9 @@ function dropUnresolvedFakeModules(kernel: string) {
       }
       const source = readFileSync(path, 'utf8');
       const dir = path.replace(/[/\\][^/\\]+$/, '') || path;
-      for (const match of source.matchAll(/(?:from\s+|import\(\s*)['"]([^'"]+)['"]/g)) {
-        const inner = match[1];
-        if (inner?.startsWith('.') && !moduleAvailable(inner, dir)) {
+      const transpiler = path.endsWith('x') ? tsx : ts;
+      for (const { path: inner } of transpiler.scanImports(source)) {
+        if (inner.startsWith('.') && !moduleAvailable(inner, dir)) {
           known.set(path, false);
           return false;
         }

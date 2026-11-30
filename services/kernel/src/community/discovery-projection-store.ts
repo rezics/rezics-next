@@ -1,8 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
-import { deadlineClient } from './domain-ports.ts';
-import { AccessUnavailableError, CommandUnavailableError } from '../access/unavailable.ts';
-import { withConnection } from '../database/pool.ts';
-import { readPartition } from '../partition/partition.ts';
+import { withActiveDiscoveryPartitions } from './discovery-snapshot.ts';
+import { AccessUnavailableError } from '../access/unavailable.ts';
+import type { Partition } from '../partition/partition.ts';
 import type { CommandTransaction } from '../command/command.ts';
 
 export const DISCOVERY_ROUTE = 0;
@@ -20,7 +19,6 @@ export type DiscoveryState = {
 };
 export const stateColumns = `realm_id,realm_epoch,applied_generation::text,settled,cutoff::text,popular::text,trending::text`;
 
-/** One released native home snapshot. Deadline/move failures never turn into missing rows. */
 /** Deadline budget for one snapshot. `now` is the supplied real-time clock, never a global. */
 export type DiscoveryBudget = { deadline: number; now: () => number };
 
@@ -30,24 +28,20 @@ export async function discoverySnapshot<T>(
   budget: DiscoveryBudget,
   read: (client: Pick<PoolClient, 'query'>, epoch: number) => Promise<T>,
 ): Promise<T> {
+  return discoverySnapshots(pool, [partition], budget, (client, anchors) =>
+    read(client, anchors.get(partition)!.epoch),
+  );
+}
+
+export function discoverySnapshots<T>(
+  pool: Pool,
+  partitions: readonly number[],
+  budget: DiscoveryBudget,
+  read: (client: Pick<PoolClient, 'query'>, anchors: ReadonlyMap<number, Partition>) => Promise<T>,
+): Promise<T> {
   const { deadline } = budget;
   if (!Number.isFinite(deadline) || budget.now() >= deadline) throw new AccessUnavailableError('deadline');
-  return withConnection(pool, async (connection) => {
-    const client = deadlineClient(connection, deadline);
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    try {
-      const anchor = await readPartition(client, partition);
-      if (!anchor) throw new CommandUnavailableError('moved', partition);
-      if (anchor.writeState !== 'active')
-        throw new CommandUnavailableError(anchor.writeState, partition, anchor.movedTo);
-      const value = await read(client, anchor.epoch);
-      await client.query('COMMIT');
-      return value;
-    } catch (error) {
-      await connection.query('ROLLBACK');
-      throw error;
-    }
-  });
+  return withActiveDiscoveryPartitions(pool, partitions, deadline, 'moved', read);
 }
 
 export async function queueDiscoveryDue(

@@ -200,3 +200,16 @@ Browsers are not forbidden, they are unnecessary for this work. The local MCP al
 stories, so opening Storybook through the Chrome plugin, Playwright MCP or a script against `iframe.html` only adds
 time and tokens. Use a browser when a question needs real browser behaviour the MCP does not cover, and prefer the
 headless `apps/web/scripts/screenshots.ts` for visual review captures.
+
+## Zone visual review delivery
+
+For Zone visual review, capture the actual named story served by local Storybook from the owner's worktree
+at desktop and phone sizes. Check both images for the intended page and its navigation before sending them.
+A static HTML package, DOM test or generated mock is not a substitute for a browser capture.
+
+Send the reviewed images to the configured Rezics Telegram group. On the shared work computer, the existing
+Telegram sender and its group settings are in the primary checkout's local Goal tooling. The shared destination
+is configured in `.temp/goal/telegram.json`; the sender also recognizes `REZICS_TELEGRAM_CHAT`. Resolve the same
+verified destination from every worktree rather than copying IDs into prompts or settings. Only use the existing,
+authorized sender; never copy credentials, private invite links, or bot settings into Git. If capture or delivery
+is blocked, record the exact stage and do not substitute another channel or retry an uncertain send.

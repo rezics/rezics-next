@@ -6,9 +6,15 @@ WITH input AS MATERIALIZED (
 -- Only top-level transactions still running at the previous cut, or assigned after it,
 -- could have committed a new point. Each such row already carries one side of the comparison.
 deltas AS (
-  SELECT p.consumer, p.shard AS home, (p.positions->>p.shard::text)::bigint AS position
-  FROM input i CROSS JOIN search.freshness_positions p
-  WHERE p.consumer IN ('', i.consumer) AND p.change_xid >= pg_snapshot_xmax(i.prior)
+  SELECT stream.name AS consumer, p.shard AS home, (p.positions->>p.shard::text)::bigint AS position
+  FROM input i CROSS JOIN LATERAL (VALUES (''::text), (i.consumer)) AS stream(name)
+  CROSS JOIN LATERAL (
+    SELECT shard, positions FROM search.freshness_positions
+    WHERE consumer = stream.name
+      AND change_xid >= pg_snapshot_xmax(i.prior) AND change_xid < pg_snapshot_xmax(i.current)
+    OFFSET 0
+  ) p
+  WHERE i.prior IS NOT NULL
   UNION ALL
   SELECT stream.name, p.shard, (p.positions->>p.shard::text)::bigint FROM input i
   CROSS JOIN LATERAL pg_snapshot_xip(i.prior) AS active(xid)

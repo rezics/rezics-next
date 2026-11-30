@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { EllipsisIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Menu } from '@rezics/ui/menu';
+import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { m } from '../paraglide/messages.js';
 
 type CopyFocusIntent = {
@@ -72,11 +72,12 @@ function trackCopyInteraction() {
 }
 
 /** A changed admitted destination retires the previous row's copy interaction. */
-export function CopyDiscussionLink({ href, copyOnly = false }: { href: string; copyOnly?: boolean }) {
-  return <CopyLink key={href} href={href} copyOnly={copyOnly} />;
+type CopyLinkProps = { href: string; copyOnly?: boolean; extraEntries?: MenuEntry[] };
+export function CopyDiscussionLink(props: CopyLinkProps) {
+  return <CopyLink key={props.href} {...props} />;
 }
 
-function CopyLink({ href, copyOnly }: { href: string; copyOnly: boolean }) {
+function CopyLink({ href, copyOnly = false, extraEntries }: CopyLinkProps) {
   const fieldId = useId();
   const statusId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -171,14 +172,22 @@ function CopyLink({ href, copyOnly }: { href: string; copyOnly: boolean }) {
     <>
       <Menu
         title={m.thread_content_more_actions()}
+        closeOnNavigation
         trigger={
-          <Button ref={trigger} variant="ghost" size="icon" aria-label={m.thread_content_more_actions()}>
+          <Button
+            ref={trigger}
+            variant="ghost"
+            size="icon-lg"
+            className="rounded-full max-sm:size-11 pointer-coarse:size-11"
+            aria-label={m.thread_content_more_actions()}
+          >
             <EllipsisIcon />
           </Button>
         }
         entries={[
           ...(!copyOnly ? [{ type: 'link' as const, label: m.board_feed_open_thread(), href }] : []),
           { type: 'item', label: m.thread_content_copy_link(), onSelect: () => void copyLink() },
+          ...(extraEntries?.length ? [{ type: 'separator' as const }, ...extraEntries] : []),
         ]}
       />
       {result ? (

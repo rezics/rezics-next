@@ -65,7 +65,9 @@ retains its composed authority, witness and indexed-cost obligations.
 
 Back/Forward and owner-destination return use the bounded same-origin descriptor defined by the
 [feed return contract](../../../../../docs/feeds.md#selection-and-native-summaries). It retains exact selector IDs and
-the opaque request frontier, never selected metadata, private rows or credentials. It does not add filters to the
+the opaque request frontier, never selected metadata, private rows or credentials. A fresh entry with no descriptor
+already identifies the default selection. Hydration preserves that entry, so the router keeps the server-rendered
+reading mounted. Invalid or no-longer-admitted descriptors are replaced. It does not add filters to the
 URL. The 32,768-character frontier cap, explicit restart on an oversized or expired frontier, and current Space and
 question point revalidation remain unchanged.
 
@@ -141,7 +143,7 @@ context; a Space keeps its exact admitted address and readable Realm carrier rat
 Home and Following share one compact toolbar with the board directory and Filters. Kind, exact-address Space and
 question Context share the existing
 [selection surface](README.md#home-selection-context), whose owner retains keyboard/phone behavior and one mounted
-selector tree. Active human labels remain visible when it is closed. Opening exposes bounded choices and their
+selector tree. Its first opening mounts the selectors, and later openings retain their state. Active human labels remain visible when it is closed. Opening exposes bounded choices and their
 selected-value, Clear, Refresh and Retry controls. Space guidance explains what to enter without address-parsing or
 review-witness implementation detail. The reading column remains approximately 720–800 px and uses the same phone
 composition. Titles, covers and excerpts carry the reading hierarchy. Attribution and controls stay compact.

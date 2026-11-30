@@ -1,7 +1,7 @@
 import { platformRegistry } from '@rezics/composition';
 import { Puck, createUsePuck, useGetPuck, type Config, type FieldRenderFunctions } from '@puckeditor/core';
 import { Button } from '@rezics/ui/shadcn/button';
-import '@puckeditor/core/puck.css';
+import '@puckeditor/core/no-external.css';
 import {
   createContext,
   createElement,

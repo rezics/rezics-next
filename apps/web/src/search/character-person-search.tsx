@@ -151,10 +151,10 @@ function CharacterPersonForm({
       <label className="grid gap-1 text-sm">
         <span className="font-medium">{m.character_person_name({}, options)}</span>
         <Input name="name" defaultValue={form.name} />
-        <label className="inline-flex items-center gap-2">
-          <input type="checkbox" name="syntax" value="advanced" defaultChecked={form.syntax === 'advanced'} />
-          {m.search_text_operators({}, options)}
-        </label>
+      </label>
+      <label className="inline-flex items-center gap-2">
+        <input type="checkbox" name="syntax" value="advanced" defaultChecked={form.syntax === 'advanced'} />
+        {m.search_text_operators({}, options)}
       </label>
       <CharacterPersonSelectionFields
         key={JSON.stringify([selection, mode, languages, reader.identity, usableMetadata?.release])}

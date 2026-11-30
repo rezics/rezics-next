@@ -7,6 +7,8 @@ import { LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import listOutboundKeyReemit from '../../src/semantic/list-outbound-key-reemit.sql';
+import globalOutboundPage from '../../src/semantic/global-outbound-links-by-property.sql';
+import globalInboundPage from '../../src/semantic/global-inbound-links-by-property.sql';
 import listOutboundPage from '../../src/semantic/list-outbound-links-by-property.sql';
 import listInboundPage from '../../src/semantic/list-inbound-links-by-property.sql';
 
@@ -496,7 +498,30 @@ test('native relation seeks merge equal keys, skip suppressions and exhaust ever
                   ? { slot: row.slot, target: row.target === nil ? null : row.target, external: null, value: row.value }
                   : { subject: row.source }),
               }));
-            expect<unknown>({ direction, selectedContext, filterValue, after, pageLimit, page }).toEqual({
+            if (selectedContext === GLOBAL_CONTEXT) {
+              const globalPage =
+                direction === 'outbound'
+                  ? await globalOutboundPage.run(pool, { ...parameters, after_target: after[1]! })
+                  : await globalInboundPage.run(pool, { ...parameters, after_source: after[1]! });
+              expect(globalPage).toEqual(expected);
+            }
+            const publicPage =
+              direction === 'inbound'
+                ? page.flatMap((row) =>
+                    'metadata_only' in row && !row.metadata_only
+                      ? [
+                          {
+                            property: row.property,
+                            statement: row.statement,
+                            type: row.type,
+                            order_key: row.order_key,
+                            subject: row.subject,
+                          },
+                        ]
+                      : [],
+                  )
+                : page;
+            expect<unknown>({ direction, selectedContext, filterValue, after, pageLimit, page: publicPage }).toEqual({
               direction,
               selectedContext,
               filterValue,

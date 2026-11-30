@@ -8,6 +8,7 @@ import { routeOf } from '../../../src/route/route.ts';
 import { STANDARD_QUESTION_ID } from '../../../src/rating/votes.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { composeSearchNativePorts } from '../../../src/composition/search-native.ts';
+import { createKernelCreditSearchSource } from '../../../src/composition/runtime-defaults.ts';
 import { systemClock } from '../../../src/clock.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import {
@@ -301,6 +302,7 @@ function supervise(parent: OutcomeRpc) {
   async function launchWorker(env: Record<string, string | undefined>) {
     const child = fork(`${import.meta.dir}/outcome-worker.ts`, [], {
       execPath: process.execPath,
+      execArgv: ['--no-env-file'],
       // SQL modules load before the IPC init handler: use this world's database and its prepared analysis cache.
       env: outcomeWorkerProcessEnvironment(env),
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
@@ -490,7 +492,8 @@ function supervise(parent: OutcomeRpc) {
         (config) => {
           if (!config.tokens) throw new Error('Semantic fixtures did not supply session keys');
           const ports = searchPorts();
-          const { source, ratings } = createRatedSubjectSource(config.pool, config.routeKey, undefined, ports);
+          const credit = createKernelCreditSearchSource(config.pool, config.routeKey);
+          const { source, ratings } = createRatedSubjectSource(config.pool, config.routeKey, credit, ports);
           return createKernel({
             ...config,
             onAccessReady(access, viewerActions) {

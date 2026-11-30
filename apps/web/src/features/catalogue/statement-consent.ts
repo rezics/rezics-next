@@ -1,6 +1,6 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
-import { pickText } from '@rezics/composition';
+import { pickText } from '@rezics/composition/display';
 import { candidateContext, candidateHasPayload, type Candidate, type CandidateSlot } from '../../subject/candidates';
 
 export type ConsentAddress = { id: string; property: string; candidate: string; slot?: CandidateSlot };

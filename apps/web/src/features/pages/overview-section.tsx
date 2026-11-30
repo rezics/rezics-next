@@ -9,7 +9,7 @@ import { linkClass, linkColor } from './shared';
 export const headingClass =
   'text-2xl leading-snug font-semibold tracking-tight text-balance in-data-[heading-scale=lg]:text-3xl';
 export const sectionClass = 'min-w-0 space-y-4 in-data-[density=compact]:space-y-3';
-const anchorClass = 'scroll-mt-32';
+export const anchorClass = 'scroll-mt-32';
 const sectionTitleClass = `${headingClass} min-w-0 max-w-full [overflow-wrap:anywhere]`;
 const sectionActionClass = `${linkClass} ${linkColor} inline-flex max-w-full items-center text-sm font-medium whitespace-normal [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`;
 

@@ -128,7 +128,7 @@ test('public leaves and existing defaults render usable SSR anchors while privat
   expect(separate).not.toContain('/catalogue');
 });
 
-test('the subject purchase named slot is empty by default and mounts an owner region once in the actual subject header', () => {
+test('the subject purchase named slot is empty by default and mounts an owner region once in the work overview details', () => {
   const page = structuredClone(recordedPage) as unknown as SubjectPageData;
   const subject = createElement(SubjectPage, { page, locale: 'ja', messages, renderJsonLd: false });
   expect(renderToString(subject)).not.toContain('data-slot="subject-purchase"');
@@ -152,8 +152,8 @@ test('the subject purchase named slot is empty by default and mounts an owner re
   const body = recordedPage.reads.r0.body.subject;
   expect(received).toEqual({ subjectId: body.id, subjectType: body.type, locale: 'ja' });
   expect(html.split('data-slot="subject-purchase"')).toHaveLength(2);
-  expect(html.indexOf('data-slot="subject-purchase"')).toBeGreaterThan(html.indexOf('<h1'));
-  expect(html.indexOf('data-slot="subject-purchase"')).toBeLessThan(html.indexOf('data-slot="subject-summary"'));
+  const details = html.slice(html.indexOf('data-slot="reading-overview-tools"'));
+  expect(details).toContain('data-slot="subject-purchase"');
   expect(html).toContain('Owner entry');
   expect(privateMounted).toBe(false);
   expect(html).not.toContain('Private benefit');

@@ -113,6 +113,7 @@ export function createFacetNativeOperations(
       context: PublicFilterConsumerContext,
     ) => Promise<PublicFilterConsumerCapture>;
     repair: (job: PublicFilterConsumerJob, context: PublicFilterConsumerContext) => Promise<PublicFilterConsumerRepair>;
+    prepare?: ((job: PublicFilterConsumerJob) => Promise<void>) | undefined;
   }>,
 ): FacetNativeOperations {
   const storage = createFacetDiscoveryStorage({
@@ -190,13 +191,15 @@ export function createFacetNativeOperations(
   }
 
   const executions = new Map<string, RetainedExecution>();
+  // The mounted worker advances retained population jobs between requests.
+  const prepare = config.prepare ?? config.repair;
 
   return {
     async captureFacet({ plan }, context) {
       const input = captureInput(plan);
       const prepared = await config.capture(input, 'prepared', context);
       if (prepared.status !== 'captured') {
-        if (prepared.status === 'preparing') await config.repair(prepared.repair, context).catch(() => {});
+        if (prepared.status === 'preparing') await prepare(prepared.repair, context);
         return prepared;
       }
       const meter = empty();
@@ -207,7 +210,7 @@ export function createFacetNativeOperations(
       if (plan.text) {
         const pit = await config.capture(input, 'pit', context);
         if (pit.status !== 'captured' || pit.queried.snapshot.kind !== 'pit') {
-          if (pit.status === 'preparing') await config.repair(pit.repair, context).catch(() => {});
+          if (pit.status === 'preparing') await prepare(pit.repair, context);
           add(meter, pit.cost);
           return pit.status === 'captured'
             ? { status: 'preparing' as const, repair: prepared.repair, cost: meter }
@@ -222,7 +225,7 @@ export function createFacetNativeOperations(
         const query = await config.query(prepared.queried, context);
         add(meter, query.cost);
         if (query.status !== 'queried') {
-          if (query.status === 'preparing') await config.repair(prepared.repair, context).catch(() => {});
+          if (query.status === 'preparing') await prepare(prepared.repair, context);
           return query.status === 'preparing'
             ? { status: 'preparing' as const, repair: prepared.repair, cost: meter }
             : { ...query, cost: meter };
@@ -261,6 +264,7 @@ export function createFacetNativeOperations(
               ...(textObservation ? { textObservation } : {}),
               cost: meter,
             };
+          if (published !== 'progress') break;
         }
       } catch (error) {
         if (!(error instanceof Error) || error.message !== 'Facet deadline exceeded') {

@@ -1,6 +1,5 @@
 import { env, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
-import { authRequest } from './session/routes.ts';
 import { prepareSession } from './session/request.ts';
 import { cookie, clearCookie, SESSION_COOKIE, validId } from './session/cookies.ts';
 import type { SessionEnv } from './session/client.ts';
@@ -14,9 +13,8 @@ import {
   isUnsafeRequest,
 } from './session/csrf.ts';
 import { problem, problemResponse } from './media/kernel.ts';
-import { mediaRequest, type MediaEnv } from './media/index.ts';
+import type { MediaEnv } from './media/index.ts';
 import { sitemapResponse, type SitemapEnv } from './sitemap/serve.ts';
-import { sitemapFeeds } from './sitemap/feeds.ts';
 import { cleanupSitemapExportSegment } from './sitemap/workflow.ts';
 import {
   exportSitemapFeedSegment,
@@ -29,16 +27,11 @@ import {
   type SitemapStepRunner,
   type SitemapWorkflowBinding,
 } from './sitemap/export.ts';
-import { trendingResponse } from './search/trending.ts';
-import { suggestionResponse } from './search/suggestions.ts';
-import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
-import { orderStatusResponse } from './checkout/order.server.ts';
-import { startCheckout } from './checkout/start.ts';
-import { submitNotificationForm } from './settings/actions.server.ts';
 import { createStartHandler, defaultStreamHandler } from '@tanstack/react-start/server';
 import { paraglideMiddleware } from './paraglide/server.js';
 import { isPublicCacheRequest } from './router.tsx';
+import { encodePublicDocument } from './shell/document-encoding';
 import {
   cachePublicPage,
   consumeDehydratedPageData,
@@ -50,7 +43,7 @@ import {
 } from './security/page-cache.ts';
 import { isPlatformClosedError } from './kernel/platform-closed.ts';
 import { createNonce, requestNonce } from './security/nonce.ts';
-import { adaptUnavailableDocument } from './shell/dependency-recovery/document';
+import { adaptUnavailableDocument, documentStylesheet } from './shell/dependency-recovery/document';
 import {
   defineCustomServerStrategy,
   extractLocaleFromRequestAsync,
@@ -134,6 +127,7 @@ export class SitemapExport extends WorkflowEntrypoint<SitemapWorkflowEnv, Sitema
         }
         return;
       }
+      const { sitemapFeeds } = await import('./sitemap/feeds.ts');
       const feeds = sitemapFeeds();
       if (params.feedType) {
         const feed = feeds.find((candidate) => candidate.type === params.feedType);
@@ -286,7 +280,7 @@ const mediaPrefixPattern = /^m\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][
 async function documentResponse(request: Request, response: Response): Promise<Response> {
   return adaptUnavailableDocument(request, response, {
     fallbackLocale: () => extractLocaleFromRequestAsync(request),
-    stylesheet: async () => (await import('./styles.css?url')).default,
+    stylesheet: documentStylesheet,
     nonce: (source) => requestNonce(source) ?? createNonce(source),
     ...((env as Partial<SessionEnv>).AUTH_ISSUER ? { issuer: (env as Partial<SessionEnv>).AUTH_ISSUER } : {}),
     development: import.meta.env.DEV,
@@ -420,8 +414,8 @@ async function fetchRequest(request: Request): Promise<Response> {
     try {
       const { libraryEntryFormResponse } = await import('./library/entry-form');
       const { kernelClient } = await import('./kernel/client');
-      const { default: stylesheet } = await import('./styles.css?url');
-      return documentResponse(request, await libraryEntryFormResponse(request, sessionEnv, kernelClient(), stylesheet));
+      const response = await libraryEntryFormResponse(request, sessionEnv, kernelClient(), await documentStylesheet());
+      return documentResponse(request, response);
     } catch (error) {
       return documentResponse(request, problemResponse(error));
     }
@@ -436,6 +430,7 @@ async function fetchRequest(request: Request): Promise<Response> {
         readLimitKey(request, sessionSubject(request)),
       );
       if (refused) return refused;
+      const { orderStatusResponse } = await import('./checkout/order.server.ts');
       return await orderStatusResponse(request, orderStatus[1]!);
     } catch (error) {
       return problemResponse(error);
@@ -445,6 +440,7 @@ async function fetchRequest(request: Request): Promise<Response> {
     if (request.method !== 'POST')
       return problemResponse(problem(405, 'invalid_request', 'Invalid Request'), { allow: 'POST' });
     try {
+      const { startCheckout } = await import('./checkout/start.ts');
       return documentResponse(request, await startCheckout(request, sessionEnv));
     } catch (error) {
       return documentResponse(request, problemResponse(error));
@@ -452,6 +448,7 @@ async function fetchRequest(request: Request): Promise<Response> {
   }
   if (request.method === 'POST' && locales.some((locale) => url.pathname === `/${locale}/settings`)) {
     try {
+      const { submitNotificationForm } = await import('./settings/actions.server.ts');
       return documentResponse(request, await submitNotificationForm(request));
     } catch (error) {
       return documentResponse(request, problemResponse(error));
@@ -512,6 +509,7 @@ async function fetchRequest(request: Request): Promise<Response> {
   if (isServerFn) return privateServerFunctionResponse(await fetchHandler(request));
 
   if (url.pathname.startsWith('/auth/')) {
+    const { authRequest } = await import('./session/routes.ts');
     if (isUnsafeRequest(request) && carriesSession(request)) {
       const id = cookie(request, SESSION_COOKIE);
       const token = await csrfTokenFromRequest(request);
@@ -540,14 +538,22 @@ async function fetchRequest(request: Request): Promise<Response> {
     }
     return documentResponse(request, await authRequest(request, sessionEnv));
   }
-  if (url.pathname === '/api/search/trending') return trendingResponse(request, sessionEnv);
+  if (url.pathname === '/api/search/trending') {
+    const { trendingResponse } = await import('./search/trending.ts');
+    return trendingResponse(request, sessionEnv);
+  }
   if (url.pathname === '/api/search/suggestions') {
+    const { suggestionResponse } = await import('./search/suggestions.ts');
     return suggestionResponse(request, sessionEnv);
   }
-  if (url.pathname === '/api/catalogue/identity-intake') return identityIntakeResponse(request, sessionEnv);
+  if (url.pathname === '/api/catalogue/identity-intake') {
+    const { identityIntakeResponse } = await import('./features/catalogue/identity-intake-server.ts');
+    return identityIntakeResponse(request, sessionEnv);
+  }
   if (url.pathname !== '/media' && !url.pathname.startsWith('/media/')) return siteRequest(request);
   try {
     if (!isRead) clearSessionCookie = await prepareSession(request, env as Partial<SessionEnv>);
+    const { mediaRequest } = await import('./media/index.ts');
     const response = await mediaRequest(request, env as Partial<MediaEnv>);
     if (!clearSessionCookie) return response;
     const headers = new Headers(response.headers);
@@ -562,15 +568,16 @@ async function fetchRequest(request: Request): Promise<Response> {
 const worker = {
   async fetch(request: Request) {
     const publicRoute = isPublicCacheRequest(request);
-    // Route opt-in permits anonymous classification, never reuse without the current public render.
-    return cachePublicPage(request, {
+    // The current HTML must be fully rendered and validated on every public request.
+    // Its normalized bytes are already available for both a response and a conditional GET.
+    const page = await cachePublicPage(request, {
       publicRoute,
-      cache: (caches as CacheStorage & { default: Cache }).default,
       buildId: (env as Partial<{ BUILD_ID: string }>).BUILD_ID ?? 'development',
       dehydratedData: () => consumeDehydratedPageData(request),
       freshNonce: () => requestNonce(request) ?? createNonce(request),
       render: () => fetchRequest(request),
     });
+    return publicRoute ? encodePublicDocument(request, page, import.meta.env.PROD ? 'worker' : 'proxy') : page;
   },
 };
 

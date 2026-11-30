@@ -102,7 +102,10 @@ export function ReadingOverviewRoot({ children }: { children?: ReactNode }) {
 
 export function ReadingOverviewSections({ children }: { children?: ReactNode }) {
   return (
-    <div data-slot="reading-overview-sections" className="min-w-0 space-y-8 border-t border-border pt-8 sm:space-y-10">
+    <div
+      data-slot="reading-overview-sections"
+      className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-8 border-t border-border pt-6 sm:gap-10 sm:pt-8"
+    >
       {children}
     </div>
   );

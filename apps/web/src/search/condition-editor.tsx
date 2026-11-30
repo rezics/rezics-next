@@ -103,6 +103,7 @@ type PendingUnitChange = {
   magnitudes: readonly string[];
 };
 type EditorContext = {
+  domainTypes?: readonly string[] | undefined;
   metadata: ConditionMetadata;
   identity: string;
   locale: string;
@@ -163,6 +164,7 @@ export function ConditionEditor({
   value,
   onChange,
   metadata,
+  domainTypes,
   locale,
   issues = [],
   values = {},
@@ -185,6 +187,7 @@ export function ConditionEditor({
   value?: FilterDocument | undefined;
   onChange(value: FilterDocument | undefined): void;
   metadata?: ConditionMetadata | undefined;
+  domainTypes?: readonly string[] | undefined;
   locale: string;
   issues?: readonly ConditionIssue[];
   values?: Record<string, Choice[]>;
@@ -353,6 +356,7 @@ export function ConditionEditor({
   const context: EditorContext | undefined = metadata
     ? {
         metadata,
+        domainTypes,
         identity: focusOwner,
         locale,
         options,
@@ -854,7 +858,12 @@ function NodeEditor({
     range?.unit,
     rangeMagnitudeIdentity,
   ]);
-  const properties = facetProperties(context.metadata, Object.keys(context.metadata.types));
+  const fieldTypes = context.domainTypes?.filter((id) => context.metadata.types[id]);
+  const inverse = statementValue && 'inverse' in statementValue && statementValue.inverse;
+  const properties = facetProperties(
+    context.metadata,
+    fieldTypes?.length && !inverse ? fieldTypes : Object.keys(context.metadata.types),
+  );
   const emptyPropertyChoice = { value: null, label: m.refinement_choose_property({}, options) };
   const fieldChoices = (ids: readonly string[], selected: string) => {
     const choices = ids.map((id) => ({

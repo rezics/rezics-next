@@ -20,8 +20,9 @@ test('installed serve composition bounds client dependency optimization without 
       '-e',
       `
         import assert from 'node:assert/strict';
-        import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+        import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
         import { createRequire } from 'node:module';
+        import { pathToFileURL } from 'node:url';
         import { resolve } from 'node:path';
         import { createServer, resolveConfig } from 'vite';
         import { tanStackRouterCodeSplitter, tanstackRouterGenerator } from '@tanstack/router-plugin/vite';
@@ -104,12 +105,11 @@ test('installed serve composition bounds client dependency optimization without 
           const objectHash = optimizer.metadata.optimized['@puckeditor/core > object-hash'];
           assert.ok(flat, 'installed Puck flat dependency is optimized in the client environment');
           assert.ok(objectHash, 'installed Puck object-hash dependency is optimized in the client environment');
-          const flatCode = await readFile(flat.file, 'utf8');
-          const objectHashCode = await readFile(objectHash.file, 'utf8');
-          assert.match(flatCode, /export\\s*\\{[^}]*\\bas\\s+default\\b/s, 'optimized flat supplies a default export');
-          assert.match(flatCode, /\\bflatten\\b/);
-          assert.match(flatCode, /\\bunflatten\\b/);
-          assert.match(objectHashCode, /\\bexport\\b/, 'optimized object-hash supplies ESM exports');
+          const { default: flatten } = await import(pathToFileURL(flat.file).href);
+          const { default: objectHashFor } = await import(pathToFileURL(objectHash.file).href);
+          assert.deepEqual(flatten({ a: { b: 1 } }), { 'a.b': 1 });
+          assert.deepEqual(flatten.unflatten({ 'a.b': 1 }), { a: { b: 1 } });
+          assert.notEqual(objectHashFor({ a: 1 }), objectHashFor({ a: 2 }));
 
           const baseUi = createRequire(resolve('package.json')).resolve('@base-ui/react');
           const baseUiRequire = createRequire(baseUi);
@@ -193,6 +193,8 @@ test('installed serve composition bounds client dependency optimization without 
             'export const ' + name + ' = (inputs = {}, options = {}) => ' + JSON.stringify(value) + ' + (options.locale || "en");');
         }
         await writeFile(resolve(root, 'src/paraglide/messages/unused.js'), 'throw new Error("unvisited message loaded");');
+        await writeFile(resolve(root, 'src/paraglide/messages/_index.js'),
+          ['hello', 'label_one', 'label_two', 'unused'].map((leaf) => 'export * from "./' + leaf + '.js";').join(' '));
         await writeFile(resolve(root, 'src/paraglide/messages.js'), 'throw new Error("full catalogue loaded");');
         await writeFile(resolve(root, 'src/visit.js'),
           'import { m } from "./paraglide/messages.js"; export const hello = () => m.hello({}, {locale: "de"});' +
@@ -231,6 +233,38 @@ test('installed serve composition bounds client dependency optimization without 
   });
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
 }, 60_000);
+
+test('managed Web resolves its Kernel transport without the standalone fixture graph', () => {
+  const result = Bun.spawnSync({
+    cmd: [
+      'node',
+      '--input-type=module',
+      '-e',
+      `
+        import assert from 'node:assert/strict';
+        import { resolve } from 'node:path';
+        import { resolveConfig } from 'vite';
+        delete process.env.REZICS_TEST_RUNTIME;
+        const specifier = '#development-kernel-transport';
+        const native = resolve('src/kernel/native-transport.ts');
+        for (const managed of [false, true]) {
+          if (managed) process.env.REZICS_ASPIRE_MANAGED = '1';
+          else delete process.env.REZICS_ASPIRE_MANAGED;
+          const config = await resolveConfig({ logLevel: 'silent' }, 'serve', 'development');
+          for (const name of ['client', 'ssr']) {
+            const alias = config.environments[name].resolve.alias.find((entry) => entry.find === specifier);
+            assert.equal(alias?.replacement, managed ? native : undefined, name);
+          }
+        }
+        assert.equal(import.meta.resolve(specifier), new URL('./src/kernel/development-transport.ts', import.meta.url).href);
+      `,
+    ],
+    cwd: resolve(import.meta.dir, '..'),
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
+});
 
 test('the served Studio component defers the signed-in workspace import', () => {
   const result = Bun.spawnSync({

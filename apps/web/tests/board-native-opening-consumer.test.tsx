@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { fromMarkdown, withDocumentIds } from '@rezics/document';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToString, renderToStaticMarkup } from 'react-dom/server';
@@ -52,7 +53,8 @@ test('the installed typed opening supplies five pins, twenty ordinary cards, con
     expect((html.match(/data-thread-id=/g) ?? []).length).toBe(25);
     expect(html).toContain('Mark spoilers. Respect other readers.');
     expect(html).toContain('Readers');
-    expect(html).not.toContain('<output'); // No missing native reaction map becomes zero votes.
+    expect(html.match(/<output[^>]*>—<\/output>/g) ?? []).toHaveLength(25);
+    expect(html.match(/data-slot="feed-card-menu"/g) ?? []).toHaveLength(25);
   }
   setLocale('en', { reload: false });
 });
@@ -76,12 +78,12 @@ test('zero, unknown, lower bounds and denied advice keep their meaning at the mo
   const html = await render(receiveBoardOpeningPage(response));
   expect(html).toContain(`${m.feed_action_reply()} 0`);
   expect(html).toContain(`${m.feed_action_reply()} 4+`);
-  expect(html).toContain(m.feed_action_votes_unavailable());
-  expect((html.match(/<output/g) ?? []).length).toBe(1);
+  expect(html.match(/<output[^>]*>0<\/output>/g) ?? []).toHaveLength(1);
+  expect(html.match(/<output[^>]*>—<\/output>/g) ?? []).toHaveLength(24);
   const card = response.pinnedThreads[0]!;
   card.actions.react = 'denied';
   card.actions.reply = 'denied';
-  const origin = { key: 'visit', isCurrent: () => true };
+  const origin = { key: 'visit', reader: 'current-reader', isCurrent: () => true };
   const reaction = boardOpeningReaction(card, true, origin);
   expect(reaction.target).toEqual(card.interaction.target);
   expect(reaction.personalReady).toBe(false);
@@ -209,7 +211,24 @@ test('opening media uses only declared grants and never repairs unavailable medi
   const card = response.pinnedThreads[0]!;
   const imageId = '0192f3a0-6c1e-7b2a-9d4e-000000000900';
   if (card.thread.firstPost.availability !== 'available') throw new Error('Expected opening');
-  card.thread = { ...card.thread, firstPost: { ...card.thread.firstPost, mediaIds: [imageId] } };
+  const secondId = '0192f3a0-6c1e-7b2a-9d4e-000000000901';
+  const body = fromMarkdown('Two views', 'blocks');
+  const document = {
+    ...body,
+    doc: withDocumentIds({
+      ...body.doc,
+      content: [
+        ...body.doc.content!,
+        { type: 'image', attrs: { src: imageId, alt: 'First photograph' } },
+        { type: 'image', attrs: { src: secondId, alt: 'Second photograph' } },
+        { type: 'image', attrs: { src: imageId, alt: 'Repeated photograph' } },
+      ],
+    }),
+  };
+  card.thread = {
+    ...card.thread,
+    firstPost: { ...card.thread.firstPost, body: document, mediaIds: [secondId, imageId] },
+  };
   card.media = {
     state: 'available',
     images: [
@@ -226,8 +245,19 @@ test('opening media uses only declared grants and never repairs unavailable medi
       },
     ],
   };
-  expect(await render(receiveBoardOpeningPage(response))).toContain('data-slot="document-image"');
-  card.media = { state: 'available', images: [{ ...card.media.images[0]!, id: 'not-declared' }] };
+  const first = card.media.images[0]!;
+  const second = { ...first, id: secondId };
+  card.media = { state: 'available', images: [second, first] };
+  const mounted = await render(receiveBoardOpeningPage(response));
+  expect([...mounted.matchAll(/data-media-id="([^"]+)"/g)].map((match) => match[1])).toEqual([imageId, secondId]);
+  expect(mounted).toContain('alt="First photograph"');
+  expect(mounted).not.toContain('Repeated photograph');
+  card.thread = { ...card.thread, firstPost: { ...card.thread.firstPost, body } };
+  const attachments = await render(receiveBoardOpeningPage(response));
+  expect([...attachments.matchAll(/data-media-id="([^"]+)"/g)].map((match) => match[1])).toEqual([secondId, imageId]);
+  card.media = { state: 'available', images: [first, first, { ...second, containerId: card.thread.firstPost.id }] };
+  expect(await render(receiveBoardOpeningPage(response))).not.toContain('data-slot="document-image"');
+  card.media = { state: 'available', images: [{ ...first, id: 'not-declared' }] };
   expect(await render(receiveBoardOpeningPage(response))).not.toContain('data-slot="document-image"');
   card.media = { state: 'unavailable', images: [] };
   const html = await render(receiveBoardOpeningPage(response));

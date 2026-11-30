@@ -2,8 +2,10 @@ import { MediaProblem } from '../media/kernel';
 import type { SuggestionResult } from './suggestions';
 import { readHeaderSuggestions, type HeaderSuggestionLoader } from './header-search/suggestions';
 import type { SearchScope } from './header-search/types';
-import { searchRecoveryFromResponse, suggestionFailureFromSearchRecovery } from './search-recovery';
+import { searchRecoveryFromResponse, suggestionFailureFromSearchRecovery } from './search-response-status';
 import { searchRetryAt } from './search-recovery-retry';
+import { readWithin } from '../kernel/read-deadline';
+import { searchReadTimeout } from './search-read-timeout';
 
 /** The native prefix bound counts code points, while HTML maxlength counts UTF-16 units. */
 export function validSuggestionText(q: string): boolean {
@@ -29,6 +31,7 @@ export function suggestionFailure(status: number, code?: unknown): SuggestionFai
 
 export function suggestionErrorState(error: unknown): SuggestionFailure {
   if (error instanceof MediaProblem) return suggestionFailure(error.problem.status, error.problem.code);
+  if (error instanceof DOMException && error.name === 'TimeoutError') return 'unavailable';
   return 'error';
 }
 
@@ -45,7 +48,11 @@ export function startTypeahead(
   const controller = new AbortController();
   const timer = setTimeout(async () => {
     try {
-      const result = await readHeaderSuggestions(load, query, locale, controller.signal, scope);
+      const result = await readWithin(
+        (signal) => readHeaderSuggestions(load, query, locale, signal, scope),
+        controller.signal,
+        searchReadTimeout,
+      );
       if (!controller.signal.aborted) ready(result);
     } catch (error) {
       if (!controller.signal.aborted) {

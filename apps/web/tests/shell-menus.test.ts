@@ -2,6 +2,7 @@ import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
+import { documentSession } from '../src/session/browser-state';
 import { resolveAccountSecurity } from '../src/shell/account-menu-security';
 
 const app = join(import.meta.dir, '..');
@@ -214,5 +215,23 @@ test('issuer resolution reads once, stays unresolved until completion and ignore
     await Promise.resolve();
     expect(results).toEqual([]);
     expect(reads).toBe(1);
+  }
+});
+
+test('the shell takes a trusted security link only from the current signed-in session', () => {
+  const member = { state: 'signed-in', subject: 'member', csrfToken: 'token' };
+  const securityHref = 'https://auth.example.test:8443/security';
+  expect(documentSession({ ...member, securityHref })).toEqual({ ...member, securityHref });
+  for (const value of [
+    undefined,
+    null,
+    'https://auth.example.test/settings',
+    'javascript:void(0)',
+    'https://user@auth.example.test/security',
+  ]) {
+    expect(documentSession({ ...member, securityHref: value })).toEqual(member);
+  }
+  for (const state of ['signed-out', 'unavailable', 'unknown']) {
+    expect(documentSession({ ...member, state, securityHref }).securityHref).toBeUndefined();
   }
 });

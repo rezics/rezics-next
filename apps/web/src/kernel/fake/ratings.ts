@@ -1,3 +1,4 @@
+import { showcaseRatingRealm } from '../fixtures/work-rating-showcases';
 import type { KernelClient } from '@rezics/client';
 import type { PublicFigure, RatingQuestion, Ratings } from '../../features/pages/subject-ratings';
 import type { FakeRoute } from '../fake-modules';
@@ -415,6 +416,8 @@ function populationPage(request: Request) {
 }
 function populationRealm(request: Request) {
   const id = new URL(request.url).pathname.split('/')[3];
+  const showcase = showcaseRatingRealm(id);
+  if (showcase) return { status: 200, realm: { ...realmRecording.realm, realmId: showcase.id, title: showcase.name } };
   const item = ratingPopulationRealms.find((item) => item.id === id);
   if (!item || !selectedFixture(request).preview.realms.some((realm) => realm.id === item.id)) return;
   return { status: 200, realm: { ...realmRecording.realm, realmId: item.id, title: item.name } };

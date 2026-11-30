@@ -105,6 +105,7 @@ export type ItemMetadata = Readonly<{
     sha256: string;
     mediaIds: readonly MediaId[];
     voteCitation: ReviewVoteCitation | null;
+    voteCitations?: ReviewVoteCitation[];
 }>;
 export type RevisionMetadata = Readonly<{
     id: RevisionId;
@@ -120,6 +121,7 @@ export type RevisionMetadata = Readonly<{
     sha256: string;
     mediaIds: readonly MediaId[];
     voteCitation: ReviewVoteCitation | null;
+    voteCitations?: ReviewVoteCitation[];
 }>;
 export type ErasedPlaceholder = Readonly<{
     id: PostId;
@@ -189,6 +191,7 @@ export type ThreadInput = Readonly<{
     boardId: BoardId;
     visibility: 'published' | 'draft' | 'protected';
     voteCitation?: ReviewVoteCitation;
+    voteCitations?: ReviewVoteCitation[];
 }>;
 export type PostInput = Readonly<{
     threadId: ThreadId;
@@ -214,6 +217,7 @@ export type RevisionInput = Readonly<{
     /** Head the caller last observed. Null omits the check; the digest still records it. */
     expectedRevisionId?: string | null;
     voteCitation?: ReviewVoteCitation;
+    voteCitations?: ReviewVoteCitation[];
 }>;
 export type RequestContext = Readonly<{
     idempotencyKey: string;

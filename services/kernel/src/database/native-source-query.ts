@@ -1,5 +1,17 @@
+import { createHash } from 'node:crypto';
 import type { PoolClient, QueryConfig } from 'pg';
 import type { StandardQueryV1 } from 'reylo';
+
+const preparedNames = new WeakMap<object, Readonly<{ text: string; name: string }>>();
+
+function declaredStatementName(definition: object, text: string): string {
+  const cached = preparedNames.get(definition);
+  if (cached?.text === text) return cached.name;
+  // pg associates a name with exactly one SQL text on each physical connection.
+  const name = 'rezics_' + createHash('sha256').update(text).digest('base64url');
+  preparedNames.set(definition, { text, name });
+  return name;
+}
 
 /** Execute the declared statement inside an already admitted native work plan.
  * Schema analysis belongs to the compiler, rather than an undeclared runtime
@@ -14,9 +26,12 @@ export async function nativeSourceQuery<Input, Output>(
   name?: string,
 ): Promise<Output> {
   const statement = query['~standard'].query;
+  const compiled = transport === 'compiled';
+  const text = compiled ? statement.text : query.sql;
+  const explicitName = name || (typeof transport === 'object' ? transport.name : undefined);
   const result = await db.query<(string | null)[]>({
-    ...(name ? { name } : typeof transport === 'object' ? { name: transport.name } : {}),
-    text: transport === 'compiled' ? statement.text : query.sql,
+    name: explicitName ?? declaredStatementName(compiled ? statement : query, text),
+    text,
     values: [...statement.encode(input)],
     rowMode: 'array',
     types: { getTypeParser: () => (value: string) => value },

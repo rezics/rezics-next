@@ -119,8 +119,7 @@ verifier obligations.
 `AppShellProps.subjectPurchase` accepts `SubjectPurchaseRegions` from
 [`features/pages/subject-slots.tsx`](subject-slots.tsx): optional `publicRegion`
 and `privateRegion`, each a React component with `SubjectPurchaseContext` props `{subjectId, subjectType, locale}`.
-`SubjectPurchaseSlot({context})` renders the named `data-slot="subject-purchase"` at the end of the current subject's
-successful composition header, after its existing actions. `useSubjectPurchaseContext()` returns the same public
+`SubjectPurchaseSlot({context})` renders the named `data-slot="subject-purchase"` in Details on reading-first overviews and after the existing header actions on other successful compositions. `useSubjectPurchaseContext()` returns the same public
 fields inside the region, or null outside it. Missing regions render nothing. `publicRegion` may render from those
 public fields during SSR; `privateRegion` mounts only after hydration and a prepared signed-in session. The native
 owner then prepares its own admitted offer/entitlement reads through the existing private BFF/no-store boundary.
@@ -308,7 +307,7 @@ card returns focus to the stable region heading; replacing the source remounts i
   at most 64 UTF-16 units. A twenty-row page admits at most 10 MiB of inspected advice. Web retains only four
   control states, at most 128 JSON bytes per row or 2560 bytes per full region; it never retains the operation list.
   Cursors are opaque, nonempty and at most 4096 UTF-16 units (at most 12,288 UTF-8 or 24,576 escaped JSON bytes).
-  Native media admission inspects at most 32 supplied images within 32 KiB, retaining the first two in native order. Native authors retain only display name/handle (each ≤4096 units), presentation language ≤256 units, and one public count/source pair. One local observation UUID uses 36 ASCII characters. These maxima compose under the stricter JSON byte caps.
+  Native media admission inspects up to 32 supplied images within 32 KiB. The gallery follows the first occurrence of each admitted image in the opening document, then appends non-inline attachments in the current revision’s declared order. Inline images retain their document alt text. Native authors retain only display name/handle (each ≤4096 units), presentation language ≤256 units, and one public count/source pair. One local observation UUID uses 36 ASCII characters. These maxima compose under the stricter JSON byte caps.
 - **Retained memory:** One raw accepted native window (at most 43,319,296 JSON bytes), one normalized window
   (at most twenty × 48 KiB), one context/cursor, at most twenty distinct author keys, and at most 2560 JSON bytes
   of normalized action advice per region. Up to twenty pending reaction intents and twenty pending watch commands
@@ -560,19 +559,18 @@ Details disclosure for Book, Game and Screen. `book-overview.tsx` retains the ex
 reads. Identity keeps native cover/media, creator and Library actions. The public figure retains its own count;
 imported scores and personal votes never substitute for an aggregate.
 
-Decision: mount the existing `BookOverviewRating` once after synopsis and domain facts and before reviews, under
-the same rating providers and native lifetime; give Library actions a full-width wrapping row before secondary
-reactions, Follow and overflow. The retained component/slot names also serve Game and Screen. Missing sources stay
-missing, unavailable sources retain their warnings, and public/question/private recovery remains independent.
-Presentation rerenders keep the current private draft; viewer or source retirement remains the native owner's
-decision. Both action rows wrap at phone and desktop widths, with currentness, permission and uncertain-outcome
-messages beside the affected controls. Existing copy supports all eight locales.
+`WorkRatingHeadline` links the published public mean to `WorkRatings` in the Overview body. About, the domain's
+own reading sections, Ratings and the review excerpts use the full reading column. Readers can switch between
+the audience, the designated media Realm and featured Realms. The expanded comparison provides the native
+population picker and imported sources. The Library state is the primary action. Other Library commands and
+reactions live under the header overflow. Uncertain outcomes and recovery stay with their affected action.
+After the first review excerpts, `ReadingCommunity` links each admitted view with its visible count or lower bound.
 
 | Actual shared consumer                                                                                                                                                                                          | Reading placement inherited                                   | Header geometry inherited                   |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------- |
-| Ordinary `SubjectPage` Book and admitted literary Series/Edition                                                                                                                                                | Synopsis and literary facts, one rating, reviews              | Primary Library row, then secondary actions |
-| Ordinary `SubjectPage` Game (including the original `pages-catalogue-game-reader--work-and-exact-release` PageStory)                                                                                            | Synopsis and compact Game facts, one rating, reviews          | Same                                        |
-| Ordinary `SubjectPage` Screen work/season/episode                                                                                                                                                               | Synopsis and compact Screen facts, one rating, reviews        | Same                                        |
+| Ordinary `SubjectPage` Book and admitted literary Series/Edition                                                                                                                                                | Synopsis and rating, editions, community and reviews              | Library state and secondary disclosures |
+| Ordinary `SubjectPage` Game (including the original `pages-catalogue-game-reader--work-and-exact-release` PageStory)                                                                                            | Synopsis and rating, platforms, releases, community and reviews          | Same                                        |
+| Ordinary `SubjectPage` Screen work/season/episode                                                                                                                                                               | Synopsis and rating, seasons or episodes, community and reviews        | Same                                        |
 | Person, Character, Organization                                                                                                                                                                                 | Their distinct biography, facts, works and discussion readers | Same shared identity actions only           |
 | Other `SubjectPage` families: Manga, general work/franchise, Recipe, Agent, catalogue release/file, music album/edition/track, Recording, music place/event/instrument, story arc, Concept and generic Subjects | Their existing domain composition                             | Same shared identity actions only           |
 | Unframed `SubjectPage` detail views                                                                                                                                                                             | Existing canonical detail composition                         | Same shared identity actions only           |
@@ -580,9 +578,9 @@ messages beside the affected controls. Existing copy supports all eight locales.
 `SubjectViewPage` supplies its own compact `SubjectFrame` identity around the framed `SubjectPage`; that frame keeps
 its existing placement.
 
-Page definitions/templates stay with Search; Library and purchase slots with Commerce; reactions and vote authority
-with Content; work facts, exact releases and citations with their domain owners. This is one bounded presentation
-projection of already admitted data, with no new read, hydration, observer, cache or browser filtering.
+Search owns page definitions and templates, Commerce owns Library and purchase slots, Content owns reactions and
+Rating owns votes. Work facts, exact releases and citations stay with their domain owners. Featured rating choices use
+the session-scoped question, Realm, aggregate and subscription reads in `work-rating-sources-read.ts`.
 
 The original document still owns planning, admission and counts. Projected detailed populations remain reachable in
 canonical views. Reviews retain native order, authors, thread destinations, admission, lifetime and provenance;

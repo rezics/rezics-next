@@ -43,7 +43,7 @@ export const bookGrowthPublicationWindow = { records: 1_024, milliseconds: 120_0
 export async function publishBookOriginals(
   setupDeadline: number,
   cleanupMs: number,
-  options: { searchWorker?: 'owned-child'; writeRateOverrides?: string } = {},
+  options: { searchWorker?: 'owned-child'; writeRateOverrides?: string; mixedDiscovery?: true } = {},
 ) {
   let database: GrowthDatabase | undefined;
   let owner: ReleasedDiscoveryFixture | undefined;

@@ -85,12 +85,11 @@ const mediaRefusal = async (): Promise<EditFailure> => ({
 });
 
 async function ownControl(control: HTMLElement) {
-  await expect(getComputedStyle(control).minHeight).toBe('28px');
   await expect(getComputedStyle(control).whiteSpace).toBe('normal');
   await expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
   control.scrollIntoView({ block: 'center' });
   const rect = control.getBoundingClientRect();
-  await expect(rect.height).toBeGreaterThanOrEqual(28);
+  await expect(rect.height).toBeGreaterThanOrEqual(window.matchMedia('(pointer: coarse)').matches ? 44 : 36);
   const centerX = (rect.left + rect.right) / 2;
   for (const y of [rect.top + 1, rect.bottom - 1]) {
     await expect(control.contains(control.ownerDocument.elementFromPoint(centerX, y))).toBe(true);
@@ -183,7 +182,6 @@ export const InlineRevision: Story = {
     const review = await waitFor(() => {
       const control = view.getByRole('button', { name: m.thread_edit_review_current() });
       expect(control).toBeEnabled();
-      expect(getComputedStyle(control).minHeight).toBe('28px');
       return control;
     });
     await ownControl(review);

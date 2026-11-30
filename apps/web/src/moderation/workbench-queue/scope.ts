@@ -1,5 +1,5 @@
 import { workbenchCaseHref as reportCaseHref } from '../workbench-case/read-model';
-import { reportSelection, type ReportSelection } from '../reports-read';
+import { reportSelection, type ReportSelection } from '../report-selection';
 
 export const WORKBENCH_PAGE_SIZE = 20;
 export type WorkbenchQueueKind = 'reports' | 'appeals' | 'resolved';

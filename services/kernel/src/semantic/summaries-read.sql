@@ -6,7 +6,7 @@ SELECT s.subject_id::text AS id, s.type,
        COALESCE(labels.body, '{}'::jsonb) AS labels, original.language AS original,
        COALESCE(choices.body, '[]'::jsonb) AS choices
 FROM jsonb_to_recordset(:subjects::jsonb) AS requested(
-  route integer, partition_no integer, id uuid, image uuid, original uuid, publication_date uuid, representatives jsonb
+  route integer, partition_no integer, id uuid, image uuid, original uuid, publication_date uuid
 )
 CROSS JOIN input
 JOIN LATERAL (
@@ -91,14 +91,24 @@ LEFT JOIN LATERAL (
   SELECT jsonb_agg(jsonb_build_object('property', slots.property, 'statement', live.body, 'id', live.id)
                    ORDER BY slots.property, live.ordinal, live.id) AS body
   FROM (
-    SELECT 'schema:image'::text AS property, requested.image AS slot, 0 AS ordinal
+    SELECT 'schema:image'::text AS property, requested.image AS slot
     UNION ALL
-    SELECT 'schema:datePublished', requested.publication_date, 0
+    SELECT 'schema:datePublished', requested.publication_date
     WHERE requested.publication_date IS NOT NULL AND s.type = ANY(:publication_date_types::text[])
     UNION ALL
-    SELECT 'rezics:representativeEdition', representatives.slot_id, representatives.ordinal
-    FROM jsonb_to_recordset(requested.representatives) AS representatives(slot_id uuid, ordinal integer)
-  ) AS slots(property, slot, ordinal)
+    SELECT 'rezics:representativeEdition', representatives.slot_id
+    FROM LATERAL (
+      SELECT slot_id, order_key, target_subject_id, statement_id
+      FROM semantic.outbound_link
+      WHERE route = requested.route AND subject_id = requested.id
+        AND context_id = '00000000-0000-8000-8000-000000000000'::uuid
+        AND property = 'rezics:representativeEdition'
+        AND filter_value = '00000000-0000-0000-0000-000000000000'::uuid AND present
+        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+      ORDER BY order_key, target_subject_id, statement_id
+      LIMIT 12
+    ) AS representatives
+  ) AS slots(property, slot)
   CROSS JOIN LATERAL (
     SELECT operation FROM semantic.fact
     WHERE route = requested.route AND subject_id = requested.id AND slot_id = slots.slot

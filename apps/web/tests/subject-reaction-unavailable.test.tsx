@@ -214,6 +214,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
 const { sessionQuery } = await import('../src/session/query');
 const { loadSubjectReactions, readOwnReaction } = await import('../src/features/pages/subject-reactions');
 const { ZoneSubjectPage, loadZoneSubjectPersonal } = await import('../src/zones/zone-shell');
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 const { SubjectOverview } = await import('../src/routes/subjects/-overview');
 const { subjectFrameQuery, subjectRelationsQuery, subjectRatingQuery } =
   await import('../src/features/pages/subject-queries');
@@ -327,7 +328,9 @@ function tree(
   const content = (
     <QueryClientProvider client={queryClient}>
       <RouterContextProvider router={router}>
-        <ZoneSubjectPage outcome={outcome} locale="en" view={view} personalTransport={personalTransport} />
+        <PageVisitBinding>
+          <ZoneSubjectPage outcome={outcome} locale="en" view={view} personalTransport={personalTransport} />
+        </PageVisitBinding>
       </RouterContextProvider>
     </QueryClientProvider>
   );
@@ -507,7 +510,7 @@ test('failed own-reaction reads stay unavailable while the actual Zone personal 
     new Error('native reaction read rejected'),
     { status: 200 },
     { status: 200, data: {} },
-    { status: 200, data: { kind: 'upvote' } },
+    { status: 200, data: { kind: 'unknown' } },
     { status: 200, data: { kind: 3 } },
     { status: 200, data: null },
   ];
@@ -740,9 +743,11 @@ async function paintOrdinary(id = subjectId, queryClient = client) {
       <StrictMode>
         <QueryClientProvider client={queryClient}>
           <RouterContextProvider router={router}>
-            <Suspense fallback={<p>Loading</p>}>
-              <SubjectOverview data={data} search={{}} />
-            </Suspense>
+            <PageVisitBinding>
+              <Suspense fallback={<p>Loading</p>}>
+                <SubjectOverview data={data} search={{}} />
+              </Suspense>
+            </PageVisitBinding>
           </RouterContextProvider>
         </QueryClientProvider>
       </StrictMode>,

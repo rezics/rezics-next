@@ -1,3 +1,5 @@
+import type { FeedPostPhoto } from './contract/feed.ts';
+import { type FeedPhotoRead } from './feed-post-photos.ts';
 import type { FeedAuthor } from './feed-contract.ts';
 import type { ContentReadDependencies, PostEntry, ThreadView } from './reads.ts';
 import type { AnchoredPosition, FeedParentContext, FeedReviewContext, ReadContext } from './model.ts';
@@ -23,6 +25,7 @@ export type FeedContentContextValue = Readonly<{
     post: PostEntry | null;
     threadAuthor?: FeedAuthor;
     postAuthor?: FeedAuthor;
+    photos?: readonly FeedPostPhoto[];
     reviewContext?: FeedReviewContext;
     parentContext?: FeedParentContext;
 }>;
@@ -45,6 +48,7 @@ type ContextOwnerOptions = Readonly<{
 }>;
 export type FeedContentContextOptions = ContextOwnerOptions & Readonly<{
     observeThreads?: FeedThreadObserver;
+    readPhotos?: FeedPhotoRead;
 }>;
 /** Prepare one selected page of native review and immediate-parent context.
  * `finish` repeats all selected Content keys after owner hydration; Subject pages

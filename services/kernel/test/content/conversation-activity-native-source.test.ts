@@ -7,7 +7,10 @@ import {
   readConversationActivitySources,
   toConversationActivityReplyCount,
 } from '../../src/content/conversation-activity.ts';
-import { pendingConversationActivityHomes } from '../../src/content/conversation-activity-repair.ts';
+import {
+  pendingConversationActivityHomes,
+  prepareConversationActivityHomes,
+} from '../../src/content/conversation-activity-repair.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createRankingWorld,
@@ -46,6 +49,26 @@ test.serial(
         ).rows;
       const initial = await frontierVersion();
       expect(initial).toHaveLength(1);
+      let virgin = (emptyHome + 1) % 4096;
+      while (actorHomes.includes(virgin) || [boardHome, partition, emptyHome].includes(virgin))
+        virgin = (virgin + 1) % 4096;
+      const window = [partition, virgin, emptyHome];
+      expect(await pendingConversationActivityHomes(world.pool, window, Date.now() + 30_000)).toContain(virgin);
+      const prepare = () => prepareConversationActivityHomes(world.pool, window, Date.now() + 30_000);
+      expect(await prepare()).toEqual([partition]);
+      const readCut = async () =>
+        (
+          await world.pool.query(
+            `SELECT f.xmin::text, f.xmax::text, f.complete, (f.cut_epoch,f.cut_position)=(p.epoch,p.position) AS at_cut
+           FROM content.conversation_activity_repair_frontier f JOIN core.partition p USING(partition_no)
+          WHERE f.partition_no=$1`,
+            [virgin],
+          )
+        ).rows;
+      const cut = await readCut();
+      expect(cut).toEqual([expect.objectContaining({ complete: true, at_cut: true })]);
+      expect(await prepare()).toEqual([partition]);
+      expect(await readCut()).toEqual(cut);
       const idle = await Promise.all(
         Array.from({ length: 8 }, () => repairConversationActivityPage(world.pool, emptyHome, Date.now() + 30_000)),
       );

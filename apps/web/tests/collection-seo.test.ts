@@ -4,7 +4,9 @@ import { renderToString } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.com' } }));
+const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { CollectionPage, collectionPageHead } = await import('../src/library/collection-page');
+const { collectionRouteHead } = await import('../src/library/collection-page-head');
 const { Route } = await import('../src/routes/collections/$id');
 const { collectionPageQuery, personalCollectionPageQuery } = await import('../src/library/collection-queries');
 
@@ -14,8 +16,6 @@ test('public collection head describes its locale, card, members and breadcrumb 
       id: 'collection-1',
       title: 'Night reading',
       description: 'Stories after dark',
-      memberCount: 2,
-      updatedAt: '',
       visibility: null,
       disclosedVisibility: 'public',
       memberState: 'ready',
@@ -37,7 +37,9 @@ test('public collection head describes its locale, card, members and breadcrumb 
               media: 'media-1',
               width: 600,
               height: 900,
-              withheld: false,
+              placeholder: { thumbhash: 'sample', color: '#301e12' },
+              focalPoint: null,
+              credit: null,
               variants: [{ width: 1200, format: 'webp' }],
             },
           },
@@ -93,9 +95,10 @@ test('ItemList requires disclosed public membership and complete first-page evid
     publicExport: true,
     next: null,
   };
-  const context = { origin: 'https://rezics.com', locale: 'en', path: '/collections/collection-1' };
+  const context = { origin: 'https://rezics.com', locale: 'en', path: '/collections/collection-1' } as const;
+  const { disclosedVisibility: _visibility, ...undisclosed } = page;
   for (const variant of [
-    { ...page, disclosedVisibility: undefined },
+    undisclosed,
     { ...page, disclosedVisibility: 'unlisted' as const },
     { ...page, visibility: 'public' as const },
     { ...page, publicExport: false },
@@ -118,8 +121,6 @@ test('cursor search is validated and passed to an anonymous collection loader', 
       id: 'c',
       title: 'T',
       description: null,
-      memberCount: 0,
-      updatedAt: '',
       visibility: null,
       next: null,
       curator: null,
@@ -158,7 +159,7 @@ test('cursor search is validated and passed to an anonymous collection loader', 
     context: {
       credentialMode: 'anonymous',
       queryClient: {
-        ensureQueryData: async (query: { queryKey: readonly unknown[] }) => {
+        fetchQuery: async (query: { queryKey: readonly unknown[] }) => {
           reads.push(query);
           return page;
         },
@@ -192,7 +193,50 @@ test('the anonymous head uses the default card and private collections are noind
   expect(head.meta).toContainEqual({ name: 'robots', content: 'noindex, follow' });
 });
 
-test('the public loader and curator query use separate read modes, with no controls in server markup', async () => {
+test('the route adds a standalone ItemList only for a complete public collection', () => {
+  const page = {
+    id: 'night',
+    title: 'Night reading',
+    description: null,
+    memberCount: 1,
+    updatedAt: '',
+    visibility: null,
+    disclosedVisibility: 'public' as const,
+    publicExport: true,
+    memberState: 'ready' as const,
+    curator: null,
+    members: [
+      {
+        id: 'first',
+        addedAt: '',
+        note: 'Read first',
+        subject: { id: 'book', label: 'Alpha', type: 'book', types: ['book'], cover: null },
+      },
+    ],
+    next: null,
+    revision: 1,
+    firstPage: true,
+    following: null,
+  };
+  const context = { origin: 'https://rezics.com', locale: 'en', path: '/collections/night' } as const;
+  const docs = collectionRouteHead(page, context).scripts.map((script) => JSON.parse(script.children!));
+  expect(docs[0]).toMatchObject({
+    '@type': 'ItemList',
+    itemListElement: [
+      {
+        position: 1,
+        description: 'Read first',
+        item: { '@id': 'https://rezics.com/en/subjects/book/alpha', name: 'Alpha' },
+      },
+    ],
+  });
+  expect(docs[1]['@graph'][0]['@type']).toBe('CollectionPage');
+  const privateHead = collectionRouteHead({ ...page, visibility: 'private' }, context);
+  expect(privateHead.scripts).toEqual([]);
+  expect(privateHead.meta).toContainEqual({ name: 'robots', content: 'noindex, follow' });
+});
+
+test('the public loader and curator query use separate read modes, with no curator controls in server markup', async () => {
   const publicQuery = collectionPageQuery('collection-1', undefined, 'anonymous');
   const personalQuery = personalCollectionPageQuery('collection-1');
   expect(publicQuery.queryKey).toContain('anonymous');
@@ -207,6 +251,7 @@ test('the public loader and curator query use separate read modes, with no contr
     memberCount: 0,
     updatedAt: '2026-04-02T15:04:05.000Z',
     visibility: null,
+    publicExport: false,
     curator: { handle: 'ada', displayName: 'Ada' },
     members: [],
     next: null,
@@ -220,12 +265,23 @@ test('the public loader and curator query use separate read modes, with no contr
       createElement(
         QueryClientProvider,
         { client: queryClient },
-        createElement(CollectionPage, { page, cursor: undefined }),
+        createElement(
+          LibraryApplicationBoundary,
+          null,
+          createElement(CollectionPage, {
+            page,
+            cursor: undefined,
+            queryKey: publicQuery.queryKey,
+            refreshPage: async () => page,
+          }),
+        ),
       ),
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
   await router.load();
   const html = renderToString(createElement(RouterProvider, { router }));
   expect(html).not.toContain('data-visibility=');
-  expect(html).not.toContain('More actions');
+  expect(html).not.toContain('>Add items<');
+  expect(html).not.toContain('>Edit<');
+  expect(html).not.toContain('>Delete<');
 });

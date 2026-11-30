@@ -1,3 +1,5 @@
+import type { DocumentImagePresentation } from './document-media.ts';
+import type { ContentReactionKind } from './bounds.ts';
 import type { SubjectSummary } from '../../semantic/contract/index.ts';
 import type {
   ContinuePage,
@@ -62,7 +64,7 @@ export type FeedKey<Owner extends string = string, Kind extends string = string>
   id: string;
 }>;
 
-export type FeedSubjectReactionKind = 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
+export type FeedSubjectReactionKind = ContentReactionKind;
 export type FeedSubjectReactions = {
   target: { targetKind: 'subject'; targetId: string };
   counts:
@@ -105,7 +107,7 @@ export type FeedAuthor = Readonly<{
   avatar: FeedAvatar | null;
 }>;
 
-export type FeedReactionKind = 'upvote' | 'downvote' | 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
+export type FeedReactionKind = ContentReactionKind;
 export type FeedReactionTarget = Readonly<{ targetKind: 'thread' | 'post'; targetId: string }>;
 export type FeedReactionCounts = Readonly<Partial<Record<FeedReactionKind, number>>>;
 export type FeedReactionAdvice =
@@ -168,7 +170,9 @@ export type FeedParentContext =
         | Readonly<{ state: 'withheld' }>;
     }>;
 
+export type FeedPostPhoto = Readonly<{ image: DocumentImagePresentation; alt: string }>;
 export type FeedContentSummary = {
+  photos?: readonly FeedPostPhoto[];
   author?: FeedAuthor;
   excerpt?: string;
   reviewContext?: FeedReviewContext;
@@ -293,7 +297,7 @@ export type FeedLaneCandidate = Readonly<{
   after?: string;
   /** Current Content witness carried by the source candidate; never serialized on FeedItem. */
   questionWitness?: Readonly<
-    { subjectId: string; threadId: string; voteRevision?: number } & (
+    { subjectId: string; threadId: string; voteRevision?: number; voteQuestionId?: string } & (
       | { kind: 'thread'; postId?: never }
       | { kind: 'post'; postId: string }
     )

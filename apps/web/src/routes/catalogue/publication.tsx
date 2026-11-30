@@ -9,7 +9,7 @@ import {
   readCreatedCatalogueSubject,
 } from '../../features/catalogue/create-subject-actions';
 import { relationTargetSearch } from '../../features/catalogue/relation-editor-search';
-import { publicationUuid } from '../../features/catalogue/publication-editor';
+import { catalogueUuid as publicationUuid } from '../../features/catalogue/contract/address';
 import { useSession } from '../../session/query';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';

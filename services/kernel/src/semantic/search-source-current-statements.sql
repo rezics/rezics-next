@@ -24,9 +24,8 @@ FROM requested
 CROSS JOIN LATERAL (
   SELECT s.route, s.subject_id, s.slot_id, s.candidate_id, s.property, s.ordinal, s.body, s.release, s.rank
   FROM semantic.search_selected s
-  CROSS JOIN input
-  WHERE s.route = requested.route AND s.subject_id = requested.subject_id
-    AND s.route >= input.partition_no * 16 AND s.route < (input.partition_no + 1) * 16
+  WHERE (CASE WHEN s.relation IS FALSE THEN s.subject_id END) = requested.subject_id
+    AND s.route = requested.route
     AND s.active AND s.relation IS FALSE
   ORDER BY s.property COLLATE "C", s.slot_id, s.candidate_id
   LIMIT :subject_limit::integer

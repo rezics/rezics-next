@@ -21,7 +21,7 @@ export type SearchDiscovery = {
 };
 const rowClass = cn(
   buttonVariants({ variant: 'ghost', size: 'sm' }),
-  'h-auto min-h-6 min-w-0 flex-1 justify-start gap-3 whitespace-normal px-2 text-start',
+  'h-auto min-h-11 min-w-0 flex-1 justify-start gap-3 whitespace-normal px-2 text-start text-sm font-normal',
 );
 export function RecentPanel({
   history,
@@ -68,7 +68,7 @@ export function RecentPanel({
             ? m.header_search_history_pending({}, options)
             : undefined;
   return (
-    <div data-search-discovery className="px-2 py-4">
+    <div data-search-discovery className="px-2 py-3">
       {recent ?? (
         <section
           ref={focus.regionRef}
@@ -77,7 +77,7 @@ export function RecentPanel({
           className="space-y-2"
         >
           <div className="flex items-center justify-between gap-2 px-2">
-            <h2 className="font-semibold">
+            <h2 className="text-[13px] font-medium text-muted-foreground">
               {all ? m.header_search_history({}, options) : m.header_search_recent({}, options)}
             </h2>
             <Button type="button" variant="ghost" size="sm" aria-expanded={all} onClick={() => setAll(!all)}>
@@ -114,7 +114,7 @@ export function RecentPanel({
                       type={Tag === 'button' ? 'button' : undefined}
                       href={href}
                       disabled={Tag === 'button' && scoped}
-                      className={rowClass}
+                      className={cn(rowClass, entry.query && entry.scope && 'min-h-14')}
                       onClick={(event) => {
                         if (history?.owner && !history.owner()) {
                           event.preventDefault();
@@ -163,6 +163,7 @@ export function RecentPanel({
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      className="pointer-coarse:size-11"
                       aria-label={m.header_search_remove_recent({ name }, options)}
                       data-history-action=""
                       data-history-id={entry.id}
@@ -183,7 +184,7 @@ export function RecentPanel({
               })}
             </ul>
           ) : (
-            <p className="px-2 py-4 text-sm text-muted-foreground">{m.header_search_recent_empty({}, options)}</p>
+            <p className="px-2 py-1 text-sm text-muted-foreground">{m.header_search_recent_empty({}, options)}</p>
           )}
           <p className="sr-only" role="status" aria-live="polite">
             {announcement}
@@ -192,7 +193,7 @@ export function RecentPanel({
       )}
       {global ? <CurrentTrendingSearches language={language} onSelect={onQuery} /> : null}
       {global ? (
-        <div className="px-2 pt-5">
+        <div className="px-2 pt-4">
           <SearchRealmDiscoverySection
             key={JSON.stringify([language, query])}
             locale={language}

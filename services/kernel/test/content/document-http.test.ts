@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { noEffect, runCommand } from '../../src/command/command.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { observeSql } from './support/sql-observer.ts';
 import fenceRead from '../../src/content/read-source-fences.sql';
@@ -101,20 +102,44 @@ async function visibility(value: 'visible' | 'hidden' | 'taken_down') {
   );
 }
 async function hide(hidden: boolean) {
-  if (hidden)
-    await db.admin.query(
-      `INSERT INTO semantic.hidden_candidate(route,subject_id,candidate_id,visibility,security_revision) VALUES ($1,$2,$3,'hidden',1)`,
-      [route, subject, candidate],
-    );
-  else
-    await db.admin.query('DELETE FROM semantic.hidden_candidate WHERE route=$1 AND subject_id=$2 AND candidate_id=$3', [
-      route,
-      subject,
-      candidate,
-    ]);
-  await db.admin.query(
-    'UPDATE semantic.subject SET security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2',
-    [route, subject],
+  await runCommand(
+    db.admin,
+    {
+      partition: partitionOf(route),
+      basis: { actorAccountId: moderator, clientId: 'document-test', requestedBy: null },
+    },
+    async (tx) => {
+      const change = hidden
+        ? await tx.query(
+            "INSERT INTO semantic.hidden_candidate(route,subject_id,candidate_id,visibility,security_revision) VALUES ($1,$2,$3,'hidden',1)",
+            [route, subject, candidate],
+          )
+        : await tx.query('DELETE FROM semantic.hidden_candidate WHERE route=$1 AND subject_id=$2 AND candidate_id=$3', [
+            route,
+            subject,
+            candidate,
+          ]);
+      if (!change.rowCount) return noEffect(null);
+      const result = await tx.query<{ revision: number }>(
+        'UPDATE semantic.subject SET security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2 RETURNING security_revision::integer AS revision',
+        [route, subject],
+      );
+      return {
+        value: null,
+        events: [
+          {
+            type: 'com.rezics.subject.statement_visibility_changed.v1',
+            subject,
+            data: {
+              id: subject,
+              candidate,
+              visibility: hidden ? 'hidden' : 'visible',
+              security_revision: result.rows[0]!.revision,
+            },
+          },
+        ],
+      };
+    },
   );
 }
 async function fence(takenDown: boolean) {

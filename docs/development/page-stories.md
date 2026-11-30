@@ -1,11 +1,31 @@
 # Page story coverage map
 
+## Feed cards
+
+The [Home card catalogue](../../apps/web/src/stories/10-feed-card-reading.stories.tsx) renders the actual Home list,
+including its reading links, vote controls and personal actions. The isolated stories cover works with supplied or
+generated covers, unavailable personal library state, other catalogue subjects, accounts with and without avatars, Discovery and Following collections,
+Following subjects, spaces, Continue, plain and long discussions, replies, spoilers, reviews, conversation activity
+and photo discussions, replies and reviews. The mixed stories retain reading order and keyboard coverage.
+
+The [Board and subject discussion stories](../../apps/web/src/stories/board-feed-media.stories.tsx) cover plain posts,
+one photo, multiple photos, hidden spoilers, the moderator's tools and the subject's own discussion card. The photos
+use local derivatives. Story plays exercise slide navigation, spoiler disclosure, and the independent moderator menu.
+
+The [feed card visual suite](../../apps/web/visual-tests/feed-cards.visual.ts) compares individual cards and mixed lists against
+their Chromium images at 390px and 1280px in both themes. Run `bun run --cwd apps/web test:visual:feed` from the
+repository root. It builds and serves these same stories with the Web preview and stylesheet. Set `STORYBOOK_URL`
+to test a running catalogue instead. For an intentional appearance change, inspect the diffs under
+`.temp/feed-card-visual-results`, rerun with `--update-snapshots=all`, and review the updated images under
+`apps/web/visual-tests/baselines`.
+
 ## Book Library visit
 
 `apps/web/src/stories/book-library-catalogue.stories.tsx` mounts the public `/books` entry and its installed destination
-compositions. `AnonymousBrowse`, `MemberShelfHandoff`, `Sparse` and `UnavailableRecovery` cover the named visit states.
-The public envelopes are illustrative; the member shelf uses the recorded Library transport. All eight locale,
-phone390/desktop1280 and light/dark globals apply. Execution, visual review and native acceptance are deferred.
+compositions. `AnonymousBrowse` and `MemberShelfHandoff` show the preview shelves and reading destinations.
+`CompleteBookList` shows the shared content cards with covers and actions. `Empty`, `Sparse` and
+`UnavailableRecovery` expose result recovery. Public envelopes are illustrative and the member shelf uses
+the recorded Library transport. All eight locale, phone390/desktop1280 and light/dark globals apply.
 
 See [Storybook for web and UI](storybook.md) for review catalogue rules and the meaning of ledger statuses.
 

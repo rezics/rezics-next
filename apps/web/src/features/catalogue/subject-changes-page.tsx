@@ -2,7 +2,8 @@ import { useCatalogueLifetime, type CandidateSessionLease } from '../../subject/
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
+import { SubjectFrame } from '../pages/subject-frame-header';
+import { ViewHeading } from '../pages/view-heading';
 import { viewTabLabels } from '../pages/route-support';
 import type { CurrentCandidateAddress, CurrentCorrectionAddress } from './subject-changes-navigation';
 import {

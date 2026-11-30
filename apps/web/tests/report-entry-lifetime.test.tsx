@@ -3,8 +3,9 @@ import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import type { ReportDraft, ReportResult } from '../src/report/submit.server';
+import { holdVerificationScript } from './helpers/hold-verification-script';
 
-// UNRUN: real PostActions, ContentActions, ReportDialog, QueryClient session cache and Verification are mounted together.
+// Real PostActions, ContentActions, ReportDialog, QueryClient session cache and Verification are mounted together.
 // Only the external report action and configured Turnstile script/API are supplied by the test.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -38,6 +39,7 @@ const globals = {
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+holdVerificationScript(window.document.head);
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -726,7 +728,10 @@ test('independent report dialogs share one script while each retains only its ow
 // Capture the installed handlers on mounted React elements; no controller or shared component is replaced.
 function retainedFormSubmit() {
   const form = dialog().querySelector('form')!;
-  const key = Object.keys(form).find((candidate) => candidate.startsWith('__reactProps$'));
+  // The DOM fixture enumerates a form's named controls. Its React-rendered child has the same renderer key.
+  const key = Object.getOwnPropertyNames(form.firstElementChild!).find((candidate) =>
+    candidate.startsWith('__reactProps$'),
+  );
   expect(key).toBeDefined();
   const props = (form as unknown as Record<string, unknown>)[key!] as {
     onSubmit: (event: { preventDefault(): void }) => Promise<void>;
@@ -914,6 +919,19 @@ for (const [result, message] of [
     await click(button(m.report_submit(), dialog()));
     const original = calls[0]!;
     await settle(0, result);
+    if (result instanceof Error) {
+      const recovery = window.document.querySelector<HTMLElement>('[data-slot="report-recovery"]')!;
+      expect(recovery.textContent).toContain(message());
+      expect(recovery.textContent).not.toContain('UNTRUSTED');
+      expect(window.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+      await click(button(m.editorial_retry(), recovery));
+      expect(calls).toHaveLength(2);
+      expect(calls[1]!.data).toEqual(original.data);
+      expect(calls[1]!.headers.get('x-csrf-token')).toBe('csrf-one');
+      await settle(1, { ok: true, reportId: 'retried-original-command' });
+      expect(statusLink()?.getAttribute('href')).toContain('/moderation/reports/retried-original-command');
+      return;
+    }
     expect(window.document.querySelector('[role="alert"]')?.textContent).toBe(message());
     expect(dialog().textContent).not.toContain('UNTRUSTED');
     expect(detailField().value).toBe('x'.repeat(4096));

@@ -6,6 +6,7 @@ import { readRealmPresentationImages } from '../../src/content/realm-media.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import type { Access } from '../../src/request/access.ts';
 import { mediaRealmDownloadFixture } from '../content/media-realm-download-fixture.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 import { testAccess, testRouteKey } from '../support/test-kernel.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
@@ -257,6 +258,45 @@ test('Space bootstrap has exact native positions, sparse bounded pages and curre
     expect([null, { route, id: standalone.spaceId }]).toContainEqual(second.next);
     const observed = await source.read(partition, [host.spaceId, standalone.spaceId, standalone.spaceId, newId(route)]);
     expect(observed.spaces.map((s) => s.id)).toEqual([standalone.spaceId]);
+    const sql = observeSql(f.db.pool);
+    try {
+      const wide = await source.read(partition, [
+        host.spaceId,
+        standalone.spaceId,
+        ...Array.from({ length: 98 }, () => newId(route)),
+      ]);
+      expect(wide.spaces).toEqual(observed.spaces);
+      const heads = sql.records.filter(({ statement }) => statement.includes('community.space_revision'));
+      expect(heads.length).toBeGreaterThan(0);
+      expect(heads.length).toBeLessThanOrEqual(3);
+    } finally {
+      await sql.close();
+    }
+    let otherKey: string;
+    do {
+      otherKey = crypto.randomUUID();
+    } while (
+      partitionOf(anchorRoute(testRouteKey(), `${f.governor.accountId}\ncommunity.space.create\n${otherKey}`)) ===
+      partition
+    );
+    const { space: other } = await f.checked('POST', '/v1/spaces', { title: 'Other home' }, 201, { key: otherKey });
+    const sparseIds = [
+      host.spaceId,
+      standalone.spaceId,
+      other.spaceId,
+      ...Array.from({ length: 97 }, (_, i) => newId((route + 16 * (i + 1)) % 65536)),
+    ];
+    const sparseSql = observeSql(f.db.pool);
+    try {
+      const summaries = await hydrate(sparseIds);
+      expect([...summaries.keys()].sort()).toEqual([standalone.spaceId, other.spaceId].sort());
+      expect(summaries.get(other.spaceId)?.name).toBe('Other home');
+      const heads = sparseSql.records.filter(({ statement }) => statement.includes('community.space_revision'));
+      expect(heads.length).toBeGreaterThan(0);
+      expect(heads.length).toBeLessThanOrEqual(6);
+    } finally {
+      await sparseSql.close();
+    }
     const native = (
       await f.db.pool.query<{ position: string; population: string }>(
         `SELECT p.position::text, (SELECT count(*)::text FROM community.space WHERE route >= $2 AND route < $3) AS population
@@ -282,6 +322,7 @@ test('Space bootstrap has exact native positions, sparse bounded pages and curre
       await expect(source.count(partition)).rejects.toThrow();
       await expect(source.read(partition, [standalone.spaceId])).rejects.toThrow();
       await expect(hydrate([standalone.spaceId])).rejects.toThrow();
+      await expect(hydrate([other.spaceId, standalone.spaceId])).rejects.toThrow();
     } finally {
       await f.db.pool.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [partition]);
     }

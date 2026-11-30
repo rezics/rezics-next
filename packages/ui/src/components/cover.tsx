@@ -1,5 +1,5 @@
 import { EyeIcon, ImageIcon } from 'lucide-react';
-import { createContext, useContext, useCallback, useMemo } from 'react';
+import { createContext, useContext, useCallback, useMemo, type ReactNode } from 'react';
 import { AspectRatio } from '../shadcn/aspect-ratio.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { cn } from '../utils.ts';
@@ -19,7 +19,7 @@ import {
   resolvedCoverFallback,
   resolvedCoverSrcSet,
   thumbhashImage,
-  usableCoverVariants,
+  type CoverFit,
   type CoverFormat,
   type CoverRatio,
   type CoverSize,
@@ -107,32 +107,69 @@ type Status = { outcome: 'loaded' | 'failed' | null; backdrop: string | null };
  * `Button`: the ThumbHash and colour painted while the image loads, the fit rule, the deterministic placeholder,
  * the suitability blur.
  */
-export function Cover({
-  subject,
-  cover,
-  size,
-  maxBlockSize,
-  src,
-  frameClassName,
-  ratio,
-  listPresentation,
-  decorative = false,
-  priority = false,
-  suitability = 'blur',
-  action,
-  labels,
-  className,
-}: CoverProps) {
-  const text = { ...coverLabels, ...labels };
+export function Cover(props: CoverProps) {
+  const { listPresentation, ratio, subject } = props;
   const memberPresentation = parseListPresentation(listPresentation);
   const frameRatio =
     (memberPresentation ? listPresentationRatio(memberPresentation) : undefined) ??
     (ratio === undefined ? undefined : parseCoverRatio(ratio)) ??
     coverRatio(subject.types);
-  const resolved = useMemo(() => (cover ? resolveCoverVariants(cover, src) : []), [cover, src]);
+  if (!props.cover) return <CoverFrame {...props} frameRatio={frameRatio} state="placeholder" />;
+  return <CoverArtwork {...props} cover={props.cover} frameRatio={frameRatio} />;
+}
+
+type CoverState = 'placeholder' | 'withheld' | 'loaded' | 'loading';
+
+function CoverFrame({
+  subject,
+  size,
+  maxBlockSize,
+  frameClassName,
+  decorative,
+  className,
+  frameRatio,
+  state,
+  fit,
+  children,
+  controls,
+}: Pick<CoverProps, 'subject' | 'size' | 'maxBlockSize' | 'frameClassName' | 'decorative' | 'className'> & {
+  frameRatio: CoverRatio;
+  state: CoverState;
+  fit?: CoverFit | undefined;
+  children?: ReactNode;
+  controls?: ReactNode;
+}) {
+  return (
+    <div
+      className={cn('@container relative max-w-full shrink-0', className)}
+      data-slot="cover"
+      data-state={state}
+      data-ratio={frameRatio}
+      data-size={size}
+      data-fit={fit ?? undefined}
+      role={state === 'placeholder' && !decorative ? 'img' : undefined}
+      aria-label={state === 'placeholder' && !decorative ? subject.title : undefined}
+      aria-hidden={state === 'placeholder' && decorative ? true : undefined}
+      style={coverFrameStyle(size, frameRatio, maxBlockSize)}
+    >
+      <AspectRatio
+        ratio={ratioValue(frameRatio)}
+        className={cn('@container overflow-hidden bg-muted ring-1 ring-foreground/10', coverRadius, frameClassName)}
+      >
+        {state === 'placeholder' ? <Placeholder subject={subject} size={size} ratio={frameRatio} /> : children}
+      </AspectRatio>
+      {controls}
+    </div>
+  );
+}
+
+function CoverArtwork(props: CoverProps & { cover: CoverSummary; frameRatio: CoverRatio }) {
+  const { subject, cover, size, src, decorative, priority, suitability = 'blur', action, labels, frameRatio } = props;
+  const text = { ...coverLabels, ...labels };
+  const resolved = useMemo(() => resolveCoverVariants(cover, src), [cover, src]);
   const incarnation = coverIncarnation(subject, cover, resolved);
   const variants = resolved.filter((variant) => variant.src.trim() !== '');
-  const image = cover && usableCoverVariants(cover.variants).length > 0 && variants.length > 0 ? cover : null;
+  const image = variants.length > 0 ? cover : null;
   const hasImage = image !== null;
   const lifetime = useIncarnationState<Status>(incarnation, () => ({ outcome: null, backdrop: null }));
   const disclosure = useContext(ReadingDisclosureScope);
@@ -158,109 +195,96 @@ export function Cover({
     [hasImage, lifetime.setValue],
   );
 
-  const colors = placeholderColors(subject);
   const dimensions = intrinsicSize(size, frameRatio);
-
-  const frame = (
-    <div
-      className={cn('@container relative max-w-full shrink-0', className)}
-      data-slot="cover"
-      data-state={state}
-      data-ratio={frameRatio}
-      data-size={size}
-      data-fit={fit ?? undefined}
-      role={state === 'placeholder' && !decorative ? 'img' : undefined}
-      aria-label={state === 'placeholder' && !decorative ? subject.title : undefined}
-      aria-hidden={state === 'placeholder' && decorative ? true : undefined}
-      style={coverFrameStyle(size, frameRatio, maxBlockSize)}
+  const sizes = size === 'fill' && !priority ? 'auto, 100vw' : coverSizes(size);
+  return (
+    <CoverFrame
+      {...props}
+      state={state}
+      fit={fit ?? undefined}
+      controls={
+        <>
+          {action && image && state !== 'withheld' && state !== 'placeholder' ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className={cn(
+                'absolute inset-0 z-[2] size-full cursor-zoom-in rounded-[inherit] hover:bg-transparent active:translate-y-0',
+                coverRadius,
+              )}
+              aria-label={action.label}
+              onClick={action.onActivate}
+            />
+          ) : null}
+          {state === 'withheld' ? <RevealButton text={text} onReveal={() => reveal.setValue(true)} /> : null}
+        </>
+      }
     >
-      <AspectRatio
-        ratio={ratioValue(frameRatio)}
-        className={cn('@container overflow-hidden bg-muted ring-1 ring-foreground/10', coverRadius, frameClassName)}
-      >
-        {state === 'placeholder' ? (
-          <Placeholder subject={subject} size={size} colors={colors} ratio={frameRatio} />
-        ) : (
-          <>
-            <div className="absolute inset-0" style={{ backgroundColor: image!.placeholder.color }} />
-            {fit === 'cover' || state === 'withheld' ? (
-              <Thumbhash hash={image!.placeholder.thumbhash} blurred={state === 'withheld'} />
-            ) : null}
-            {state === 'withheld' ? (
-              <Withheld text={text} />
-            ) : (
-              <>
-                <picture key={lifetime.generation}>
-                  {(['avif', 'webp'] as const).map((format) =>
-                    variants.some((variant) => variant.format === format) ? (
-                      <source
-                        key={format}
-                        type={`image/${format}`}
-                        srcSet={resolvedCoverSrcSet(variants, format)}
-                        sizes={coverSizes(size)}
-                      />
-                    ) : null,
-                  )}
-                  <img
-                    ref={track}
-                    className={cn(
-                      'absolute inset-0 z-[1] size-full',
-                      fit === 'cover' ? 'object-cover' : 'object-contain',
-                    )}
-                    style={{ objectPosition: objectPosition(subject.types, image!.focalPoint) }}
-                    src={fallback?.src ?? ''}
-                    srcSet={resolvedCoverSrcSet(variants, fallbackFormat)}
-                    sizes={coverSizes(size)}
-                    width={dimensions.width}
-                    height={dimensions.height}
-                    alt={decorative ? '' : subject.title}
-                    loading={priority ? 'eager' : 'lazy'}
-                    fetchPriority={priority ? 'high' : undefined}
-                    decoding="async"
-                    onLoad={(event) => {
-                      const loaded = event.currentTarget.naturalWidth > 0;
-                      lifetime.setValue({
-                        outcome: loaded ? 'loaded' : 'failed',
-                        backdrop: loaded ? event.currentTarget.currentSrc || null : null,
-                      });
-                    }}
-                    onError={() => lifetime.setValue({ outcome: 'failed', backdrop: null })}
-                  />
-                </picture>
-                {fit === 'contain' && (
-                  <div
-                    aria-hidden="true"
-                    data-slot="cover-backdrop"
-                    className="absolute inset-0 scale-110 bg-cover bg-center blur-xl brightness-50"
-                    style={{
-                      backgroundImage: lifetime.value.backdrop
-                        ? `url(${JSON.stringify(lifetime.value.backdrop)})`
-                        : undefined,
-                    }}
-                  />
+      {image && state !== 'placeholder' && (
+        <>
+          <div className="absolute inset-0" style={{ backgroundColor: image.placeholder.color }} />
+          {fit === 'cover' || state === 'withheld' ? (
+            <Thumbhash hash={image.placeholder.thumbhash} blurred={state === 'withheld'} />
+          ) : null}
+          {state === 'withheld' ? (
+            <Withheld text={text} />
+          ) : (
+            <>
+              <picture key={lifetime.generation}>
+                {(['avif', 'webp'] as const).map((format) =>
+                  variants.some((variant) => variant.format === format) ? (
+                    <source
+                      key={format}
+                      type={`image/${format}`}
+                      srcSet={resolvedCoverSrcSet(variants, format)}
+                      sizes={sizes}
+                    />
+                  ) : null,
                 )}
-              </>
-            )}
-          </>
-        )}
-      </AspectRatio>
-      {action && image && state !== 'withheld' && state !== 'placeholder' ? (
-        <Button
-          type="button"
-          variant="ghost"
-          className={cn(
-            'absolute inset-0 z-[2] size-full cursor-zoom-in rounded-[inherit] hover:bg-transparent active:translate-y-0',
-            coverRadius,
+                <img
+                  ref={track}
+                  className={cn(
+                    'absolute inset-0 z-[1] size-full',
+                    fit === 'cover' ? 'object-cover' : 'object-contain',
+                  )}
+                  style={{ objectPosition: objectPosition(subject.types, image.focalPoint) }}
+                  src={fallback?.src ?? ''}
+                  srcSet={resolvedCoverSrcSet(variants, fallbackFormat)}
+                  sizes={sizes}
+                  width={dimensions.width}
+                  height={dimensions.height}
+                  alt={decorative ? '' : subject.title}
+                  loading={priority ? 'eager' : 'lazy'}
+                  fetchPriority={priority ? 'high' : undefined}
+                  decoding="async"
+                  onLoad={(event) => {
+                    const loaded = event.currentTarget.naturalWidth > 0;
+                    lifetime.setValue({
+                      outcome: loaded ? 'loaded' : 'failed',
+                      backdrop: loaded ? event.currentTarget.currentSrc || null : null,
+                    });
+                  }}
+                  onError={() => lifetime.setValue({ outcome: 'failed', backdrop: null })}
+                />
+              </picture>
+              {fit === 'contain' && (
+                <div
+                  aria-hidden="true"
+                  data-slot="cover-backdrop"
+                  className="absolute inset-0 scale-110 bg-cover bg-center blur-xl brightness-50"
+                  style={{
+                    backgroundImage: lifetime.value.backdrop
+                      ? `url(${JSON.stringify(lifetime.value.backdrop)})`
+                      : undefined,
+                  }}
+                />
+              )}
+            </>
           )}
-          aria-label={action.label}
-          onClick={action.onActivate}
-        />
-      ) : null}
-      {state === 'withheld' ? <RevealButton text={text} onReveal={() => reveal.setValue(true)} /> : null}
-    </div>
+        </>
+      )}
+    </CoverFrame>
   );
-
-  return frame;
 }
 
 function Thumbhash({ hash, blurred }: { hash: string; blurred: boolean }) {
@@ -275,17 +299,8 @@ function Thumbhash({ hash, blurred }: { hash: string; blurred: boolean }) {
 }
 
 /** One placeholder on every surface: a title from 64 px, otherwise a neutral image icon. */
-function Placeholder({
-  subject,
-  size,
-  colors,
-  ratio,
-}: {
-  subject: CoverSubject;
-  size: CoverSize;
-  colors: { background: string; foreground: string };
-  ratio: CoverRatio;
-}) {
+function Placeholder({ subject, size, ratio }: { subject: CoverSubject; size: CoverSize; ratio: CoverRatio }) {
+  const colors = placeholderColors(subject);
   // CJK permits character boundaries; other unbroken words must fit the field at one em per character.
   const words = subject.title.split(/[\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}-]+/u);
   const longest = words.reduce((length, word) => Math.max(length, Array.from(word).length), 1);

@@ -2,6 +2,8 @@ import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { fromPlainText } from '@rezics/document';
 import { erasePost, takedown } from '../../src/content/moderation.ts';
+import { readThread } from '../../src/content/reads.ts';
+import { revisionCitations } from '../../src/content/review-citations.ts';
 import { createThread, revisePost } from '../../src/content/commands.ts';
 import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -10,7 +12,7 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 
-const fixture = await standingFixture();
+const fixture = await standingFixture(['realm:read', 'space:read']);
 afterAll(() => fixture.close());
 
 const context = (idempotencyKey = Bun.randomUUIDv7()) => ({
@@ -220,9 +222,47 @@ test('a review stores only the author’s cited vote revision and preserves prio
   ).rejects.toThrow();
 });
 
+async function ratingRealm(visibility: 'public' | 'protected' = 'public') {
+  const route = 0x6b40;
+  const realmId = newId(route),
+    space = newId(route),
+    head = newId(route),
+    spaceHead = newId(route),
+    contextId = newId(route);
+  const client = await fixture.reader.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      "INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator) VALUES ($1,$2,'active',$3,now(),$4)",
+      [route, space, spaceHead, author.accountId],
+    );
+    await client.query(
+      "INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author) VALUES ($1,$2,$3,'Space','',now(),$4)",
+      [route, space, spaceHead, author.accountId],
+    );
+    await client.query(
+      "INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator) VALUES ($1,$2,$3,'active',$7,$4,$5,now(),$6)",
+      [route, realmId, space, contextId, head, author.accountId, visibility],
+    );
+    await client.query(
+      "INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author) VALUES ($1,$2,$3,'Rating Realm','',$6,$4,now(),$5)",
+      [route, realmId, head, contextId, author.accountId, visibility],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  await fixture.grant(author.accountId, 'realm:read', { id: realmId, route });
+  await fixture.grant(author.accountId, 'space:read', { id: space, route });
+  return realmId;
+}
+
 test('a review accepts only citations on the exact bounded custom question scale', async () => {
   const voterRoute = routeOf(author.accountId)!;
-  const realmId = newId(0x6b40);
+  const realmId = await ratingRealm();
   const questionId = newId(0x6b40);
   await fixture.reader.query(
     `INSERT INTO rating.question
@@ -247,6 +287,84 @@ test('a review accepts only citations on the exact bounded custom question scale
   await expect(
     createReview(reviewsBoard, subjectId, { voteCitation: { questionId, units: 4095, revision: 2 } }),
   ).rejects.toThrow('Vote citation is outside its question scale');
+});
+
+test('a review selects several author votes, carries snapshots through edits, and removes links independently', async () => {
+  const voterRoute = routeOf(author.accountId)!;
+  const realmId = await ratingRealm('protected');
+  const secondId = newId(0x6b40);
+  await fixture.reader.query(
+    "INSERT INTO rating.question (id,owner_id,revision,label,grain,minimum_units,maximum_units,step_units,realm_id,meaning) VALUES ($1,$2,1,'Animation','work',0,100,5,$3,'Animation quality')",
+    [secondId, author.accountId, realmId],
+  );
+  const selected = [
+    { questionId: STANDARD_QUESTION_ID, units: 0, revision: 1 },
+    { questionId: secondId, units: 85, revision: 3 },
+  ];
+  for (const vote of selected)
+    await fixture.reader.query(
+      'INSERT INTO rating.vote(route,voter_id,question_id,target_id,units,revision,changed_at,transaction_id) VALUES ($1,$2,$3,$4,$5,$6,now(),$7)',
+      [voterRoute, author.accountId, vote.questionId, subjectId, vote.units, vote.revision, newId(voterRoute)],
+    );
+  await expect(createReview(reviewsBoard, subjectId, { voteCitations: [selected[0], selected[0]] })).rejects.toThrow();
+  await expect(
+    createReview(reviewsBoard, subjectId, { voteCitations: selected, voteCitation: selected[0] }),
+  ).rejects.toThrow();
+  await expect(createReview(reviewsBoard, newId(0x6b30), { voteCitations: selected })).rejects.toThrow();
+  const created = await createReview(reviewsBoard, subjectId, { voteCitations: selected });
+  const readOpening = async () => {
+    const thread = (
+      await readThread(
+        {
+          pool: fixture.pool,
+          access: fixture.access,
+          clock: () => new Date(),
+          tokens: { current: 1, keys: new Map([[1, routeKey]]) },
+        },
+        created.value.threadId,
+        { actor: author, deadline: Date.now() + 30000 },
+      )
+    ).value;
+    if (!thread || thread.firstPost.availability !== 'available') throw new Error('Review opening unavailable');
+    return thread.firstPost;
+  };
+  expect(revisionCitations(await readOpening())).toEqual(selected);
+  await fixture.reader.query(
+    "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='realm:read'",
+    [routeOf(realmId), realmId, author.accountId],
+  );
+  expect(revisionCitations(await readOpening())).toEqual([selected[0]]);
+  await fixture.grant(author.accountId, 'realm:read', { route: routeOf(realmId)!, id: realmId });
+  expect(revisionCitations(await readOpening())).toEqual(selected);
+  const revise = (extra: Record<string, unknown>) =>
+    revisePost(
+      { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
+      author,
+      {
+        threadId: created.value.threadId,
+        itemId: created.value.itemId,
+        body: fromPlainText('A revised review.'),
+        ...extra,
+      },
+      context(),
+    );
+  expect(await reviewCitation(created.value.revisionId)).toEqual(selected);
+  await fixture.reader.query(
+    'UPDATE rating.vote SET units=90,revision=4 WHERE route=$1 AND voter_id=$2 AND question_id=$3 AND target_id=$4',
+    [voterRoute, author.accountId, secondId, subjectId],
+  );
+  expect(await reviewCitation((await revise({})).value.revisionId)).toEqual(selected);
+  expect(await reviewCitation((await revise({ voteCitations: [selected[1]] })).value.revisionId)).toEqual(selected[1]);
+  expect(await reviewCitation((await revise({ voteCitations: [] })).value.revisionId)).toBeNull();
+  expect(await reviewCitation(created.value.revisionId)).toEqual(selected);
+  expect(
+    (
+      await fixture.reader.query(
+        'SELECT units,revision FROM rating.vote WHERE route=$1 AND voter_id=$2 AND question_id=$3 AND target_id=$4',
+        [voterRoute, author.accountId, secondId, subjectId],
+      )
+    ).rows[0],
+  ).toMatchObject({ units: 90, revision: 4 });
 });
 
 test('a Realm can designate only one reviews board', async () => {

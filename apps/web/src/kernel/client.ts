@@ -1,7 +1,8 @@
-import { createKernelClient, type KernelClient } from '@rezics/client';
+import { createKernelClient, type KernelClient } from '@rezics/client/transport';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { developmentKernelTransport } from '#development-kernel-transport';
 import { locales } from '../paraglide/runtime.js';
 import { requestLanguages } from './languages.ts';
 import { withPlatformClosedRecognition } from './platform-closed.ts';
@@ -112,28 +113,11 @@ export function kernelClient(
     ...(authorization === undefined ? {} : { authorization }),
   };
   const origin = resolvedKernelOrigin();
-  if (origin)
-    return withPlatformClosedRecognition(
-      createKernelClient(origin, { headers, fetch: pageFetch(decorateFetch(globalThis.fetch)) }),
-    );
-  if (import.meta.env.DEV) {
-    return withPlatformClosedRecognition(
-      createKernelClient('http://kernel.local', {
-        headers,
-        fetch: pageFetch(
-          decorateFetch((async (input, init) => {
-            const { createFakeKernelFetch } = await import('./fake.ts');
-            const { default: fixtures } = await import('./fixtures.json');
-            return createFakeKernelFetch(fixtures as unknown as Parameters<typeof createFakeKernelFetch>[0])(
-              input,
-              init,
-            );
-          }) as typeof fetch),
-        ),
-      }),
-    );
-  }
-  throw new Error('KERNEL_ORIGIN is required to read subjects');
+  const transport = origin ? { origin, fetch: globalThis.fetch } : developmentKernelTransport;
+  if (!transport) throw new Error('KERNEL_ORIGIN is required to read subjects');
+  return withPlatformClosedRecognition(
+    createKernelClient(transport.origin, { headers, fetch: pageFetch(decorateFetch(transport.fetch)) }),
+  );
 }
 
 export type { ReadCredentialMode } from './credential.ts';

@@ -2,11 +2,18 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { useSearchRetryWait } from '../../search/search-recovery-retry';
 import { OverviewContext } from './overview-context';
-import { nativeReactionSummaryPage, plannedReactionRead, subjectReactionKinds } from './reaction-page-admission';
+import {
+  nativeReactionSummaryPage,
+  plannedReactionRead,
+  type NativeReactionSummaryPage,
+} from './reaction-page-admission';
+import { reactionKinds } from '@rezics/ui/reaction-kinds';
 import { useContext } from 'react';
 
 const controlClass = `${buttonVariants({ variant: 'link', size: 'sm' })} h-auto min-h-6 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]`;
 const labels = {
+  upvote: (locale: string) => m.reaction_upvote({}, { locale: locale as never }),
+  downvote: (locale: string) => m.reaction_downvote({}, { locale: locale as never }),
   like: (locale: string) => m.reaction_like({}, { locale: locale as never }),
   love: (locale: string) => m.reaction_love({}, { locale: locale as never }),
   laugh: (locale: string) => m.reaction_laugh({}, { locale: locale as never }),
@@ -60,16 +67,10 @@ export function ReactionSummary(props: Record<string, unknown>) {
   );
 }
 
-function ReactionTotals({
-  locale,
-  counts,
-}: {
-  locale: string;
-  counts: Partial<Record<(typeof subjectReactionKinds)[number], number>>;
-}) {
+function ReactionTotals({ locale, counts }: { locale: string; counts: NativeReactionSummaryPage['counts'] }) {
   const options = { locale: locale as never };
   const format = (value: number) => new Intl.NumberFormat(locale).format(value);
-  const entries = subjectReactionKinds.flatMap((kind) => {
+  const entries = reactionKinds.flatMap((kind) => {
     const count = counts[kind];
     return count === undefined ? [] : [[kind, count] as const];
   });

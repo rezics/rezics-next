@@ -14,6 +14,7 @@ import type {
   DiscoveryConsumerCaptureInput,
 } from './discovery.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
+import { intrinsicDiscoveryDependencies } from './discovery-population-capture.ts';
 import { compileText } from './text.ts';
 import { compileCreditedText } from './credit-search-query.ts';
 import { compileMatchEvidence, type MatchEvidenceQuery } from './match-evidence.ts';
@@ -232,11 +233,18 @@ export function compileDiscoveryConsumerCapture(
 }> {
   if (!Object.hasOwn(input, 'filterDocument') || !Object.hasOwn(input, 'text'))
     throw new TypeError('Mixed capture requires the exact root');
+  if (input.populationCoverage !== undefined && input.populationCoverage !== 'intrinsic-v1')
+    throw new TypeError('Unknown mixed population coverage');
   const keys: PublicFilterDependencyKey[] = [
     { kind: 'type' },
     { kind: 'order', order: input.sort },
     { kind: 'order', order: 'id' },
   ];
+  if (input.populationCoverage === 'intrinsic-v1') {
+    // These are real input keys for the population original. The Query DSL and its
+    // execution still come exclusively from the retained public text, filter and sort.
+    keys.push(...intrinsicDiscoveryDependencies);
+  }
   const kinds = new Set<string>();
   function visit(node: DiscoveryFilterDocument, dependencies: boolean): void {
     if ('and' in node) node.and.forEach((child) => visit(child, dependencies));

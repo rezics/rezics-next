@@ -7,7 +7,6 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { boardPageHead } from '../../threads/thread-head';
 import { rememberThreadSlug, threadTitle } from '../../threads/thread-href';
 import { boardPageQuery } from '../../threads/thread-queries';
 import { boardSortFromSearch } from '../../threads/board-sort';
@@ -84,9 +83,9 @@ export const Route = createFileRoute('/boards/$id')({
       }
     });
   },
-  head: ({ loaderData }) =>
+  head: async ({ loaderData }) =>
     loaderData?.caller.credentialMode === 'anonymous'
-      ? boardPageHead(loaderData)
+      ? (await import('../../threads/thread-head')).boardPageHead(loaderData)
       : { meta: [{ name: 'robots', content: 'noindex, follow' }] },
   pendingComponent: () => <BoardCommunityStatus state="loading" />,
   errorComponent: BoardPageError,

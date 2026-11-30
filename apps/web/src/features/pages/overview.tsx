@@ -6,7 +6,7 @@ import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
 import { OverviewContext, viewHref } from './overview-context';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
-import { BookOverviewRating, RatingsSection } from './subject-ratings-view';
+import { RatingsSection } from './subject-ratings-view';
 import { SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
 import { composedCommunityRegion } from './subject-community';
 import type { PageRead } from '@rezics/composition';
@@ -20,7 +20,8 @@ import {
 } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
-import { ListRowControl } from '@rezics/ui/list-row';
+import { SourcesSection } from './sources-section';
+export { SourcesSection };
 import { CoverViewer } from '@rezics/ui/cover-viewer';
 import { useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
@@ -51,14 +52,12 @@ import { WorkCastWindow } from '../catalogue/work-cast/view';
 import { collectionListValue } from './collection-list-value';
 import {
   bestRank,
-  ExternalValue,
   fieldLabel,
   isRecord,
   linkClass,
   linkColor,
   pageText,
   spoilerLevel,
-  webUrl,
   type PageLink,
   type Snak,
   type Sources,
@@ -66,7 +65,8 @@ import {
 } from './shared';
 import { statementDocument } from './documents';
 import { readPublicSubjectDocument } from './subject-queries';
-import { DocumentValue, LanguageTag, SpoilerGate, type ValueLabels } from './values';
+import { LanguageTag, SpoilerGate, type ValueLabels } from './values';
+import { DocumentValue } from './document-value';
 import { DescriptionPassage, SubjectPassage } from './subject-passage';
 import {
   createSubjectTextRetryController,
@@ -174,7 +174,7 @@ export type OverviewValue = {
   memberHref?: (subject: { id: string; label: string }) => string;
 };
 
-export { BookOverviewRating, OverviewContext, viewHref };
+export { OverviewContext, viewHref };
 
 /** Page composition installs Screen reading capabilities beside the ordinary overview value. */
 export function OverviewRoot({
@@ -193,9 +193,8 @@ export function OverviewRoot({
   );
 }
 
-import { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
+import { anchorClass, headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
 export { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
-const anchorClass = 'scroll-mt-32';
 
 /** What a row of related subjects needs from its page; the full relations view supplies the same fields. */
 export type RowValue = Pick<
@@ -1397,82 +1396,6 @@ function SummaryContent({
         {choiceSet.kind !== 'ready' && <LanguageTag lang={selectedChoice.language} locale={value.locale} />}
       </div>
     ) : null;
-  const candidateEvidence =
-    choiceSet.kind === 'ready' && selectedChoice && value.renderCandidateValue ? (
-      <div id="subject-summary-evidence" tabIndex={-1} className="scroll-mt-32 space-y-2 focus-visible:outline-2">
-        <h3 className="font-medium">{m.subject_synopsis_evidence({}, options)}</h3>
-        {sourceReturn &&
-          synopsisVisitHref(
-            `${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`,
-            sourceReturn,
-            value.locale,
-          ) && (
-            <p className="text-sm">
-              <a
-                className={`${linkClass} ${linkColor}`}
-                href={synopsisVisitHref(
-                  `${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`,
-                  sourceReturn,
-                  value.locale,
-                )}
-              >
-                {m.subject_synopsis_evidence({}, options)}
-              </a>
-            </p>
-          )}
-        <p className="text-sm">
-          <a
-            className={`${linkClass} ${linkColor}`}
-            href={`${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`}
-          >
-            {m.subject_synopsis_general_sources({}, options)}
-          </a>
-        </p>
-        {selectedChoice.statement.qualifiers.filter((part) => part.property.id !== 'rezics:spoilerLevel').length >
-          0 && (
-          <dl className="min-w-0 space-y-2 text-sm text-muted-foreground">
-            {selectedChoice.statement.qualifiers
-              .filter((part) => part.property.id !== 'rezics:spoilerLevel')
-              .map((part, index) => (
-                <div key={index} className="grid min-w-0 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                  <dt className="[overflow-wrap:anywhere]">
-                    {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
-                  </dt>
-                  <dd className="min-w-0 [overflow-wrap:anywhere]">
-                    {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
-                  </dd>
-                </div>
-              ))}
-          </dl>
-        )}
-        {citationGroups.length ? (
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">{m.sources_citations({}, options)}</p>
-            <ol className="list-decimal space-y-2 ps-5">
-              {citationGroups.map((reference, referenceIndex) => (
-                <li key={referenceIndex} className="space-y-1">
-                  {reference.parts.map((part, partIndex) => (
-                    <div
-                      key={partIndex}
-                      className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-                    >
-                      <span className="text-muted-foreground [overflow-wrap:anywhere]">
-                        {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
-                      </span>
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
-                      </span>
-                    </div>
-                  ))}
-                </li>
-              ))}
-            </ol>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, options)}</p>
-        )}
-      </div>
-    ) : null;
   const spoilered = !!selectedChoice && spoilerLevel(selectedChoice.statement) > value.reader.spoilerLevel;
   const currentAction = value.viewer;
   const adviceMatches = !!(
@@ -1516,8 +1439,102 @@ function SummaryContent({
           </a>
         </p>
       )}
+      {advice === 'denied' && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.subject_synopsis_advice_refused({}, options)}
+        </p>
+      )}
+      {advice === 'unavailable' && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.subject_synopsis_advice_unavailable({}, options)}
+        </p>
+      )}
     </>
   );
+  const candidateEvidence =
+    choiceSet.kind === 'ready' && selectedChoice && value.renderCandidateValue ? (
+      <div
+        id="subject-summary-evidence"
+        tabIndex={-1}
+        className="mt-3 flex min-w-0 scroll-mt-32 flex-wrap items-baseline gap-x-5 gap-y-2 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {sourceReturn &&
+          synopsisVisitHref(
+            `${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`,
+            sourceReturn,
+            value.locale,
+          ) && (
+            <p className="text-sm">
+              <a
+                className={`${linkClass} ${linkColor}`}
+                href={synopsisVisitHref(
+                  `${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`,
+                  sourceReturn,
+                  value.locale,
+                )}
+              >
+                {m.subject_synopsis_evidence({}, options)}
+              </a>
+            </p>
+          )}
+        <details className="min-w-0 space-y-2">
+          <summary className="w-fit cursor-pointer py-1 text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            {m.sources_citations({}, options)}
+          </summary>
+          <p className="text-sm">
+            <a
+              className={`${linkClass} ${linkColor}`}
+              href={`${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`}
+            >
+              {m.subject_synopsis_general_sources({}, options)}
+            </a>
+          </p>
+          {selectedChoice.statement.qualifiers.filter((part) => part.property.id !== 'rezics:spoilerLevel').length >
+            0 && (
+            <dl className="min-w-0 space-y-2 text-sm text-muted-foreground">
+              {selectedChoice.statement.qualifiers
+                .filter((part) => part.property.id !== 'rezics:spoilerLevel')
+                .map((part, index) => (
+                  <div key={index} className="grid min-w-0 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                    <dt className="[overflow-wrap:anywhere]">
+                      {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
+                    </dt>
+                    <dd className="min-w-0 [overflow-wrap:anywhere]">
+                      {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+          )}
+          {citationGroups.length ? (
+            <div className="space-y-2">
+              <ol className="list-decimal space-y-2 ps-5">
+                {citationGroups.map((reference, referenceIndex) => (
+                  <li key={referenceIndex} className="space-y-1">
+                    {reference.parts.map((part, partIndex) => (
+                      <div
+                        key={partIndex}
+                        className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                      >
+                        <span className="text-muted-foreground [overflow-wrap:anywhere]">
+                          {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
+                        </span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
+                        </span>
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, options)}</p>
+          )}
+          {correctionIntent}
+        </details>
+      </div>
+    ) : null;
   return (
     <section
       id={id}
@@ -1625,15 +1642,13 @@ function SummaryContent({
             >
               <>
                 {passage}
-                {candidateEvidence}
-                {correctionIntent}
+                {candidateEvidence ?? correctionIntent}
               </>
             </SpoilerGate>
           ) : (
             <>
               {passage}
-              {candidateEvidence}
-              {correctionIntent}
+              {candidateEvidence ?? correctionIntent}
             </>
           ))}
       </div>
@@ -1648,16 +1663,6 @@ function SummaryContent({
           />
           <LanguageTag lang={description.lang} locale={value.locale} />
         </div>
-      )}
-      {advice === 'denied' && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.subject_synopsis_advice_refused({}, options)}
-        </p>
-      )}
-      {advice === 'unavailable' && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.subject_synopsis_advice_unavailable({}, options)}
-        </p>
       )}
       {facts}
       {tags}
@@ -1767,150 +1772,6 @@ export function ThreadList(props: Record<string, unknown>) {
 
 export function ReviewList(props: Record<string, unknown>) {
   return <CommunityList {...props} kind="review" />;
-}
-
-/** Cover credit, fact sources and external identifiers, then a link to Details. */
-function sourceRecordRow(value: unknown): {
-  name: string;
-  url: string;
-  licence?: { id: string; url?: string };
-  attribution?: string;
-} | null {
-  if (!isRecord(value) || typeof value.name !== 'string' || typeof value.url !== 'string') return null;
-  const licence =
-    isRecord(value.licence) && typeof value.licence.id === 'string'
-      ? {
-          id: value.licence.id,
-          ...(typeof value.licence.url === 'string' ? { url: value.licence.url } : {}),
-        }
-      : undefined;
-  return {
-    name: value.name,
-    url: value.url,
-    ...(licence ? { licence } : {}),
-    ...(typeof value.attribution === 'string' && value.attribution ? { attribution: value.attribution } : {}),
-  };
-}
-
-export function SourcesSection({
-  value,
-  sources,
-  id = 'subject-sources',
-}: {
-  value: OverviewValue;
-  sources: Sources;
-  id?: string;
-}) {
-  const Link = value.link;
-  const credit = sources.credit;
-  const records = sources.records.map(sourceRecordRow).filter((record) => record !== null);
-  if (!credit && records.length === 0 && sources.urls.length === 0 && sources.identifiers.length === 0) return null;
-  const details = viewHref(value, 'details');
-  return (
-    <section
-      id={id}
-      data-slot="subject-sources"
-      aria-labelledby={`${id}-title`}
-      className={`${sectionClass} border-t border-border/60 pt-6 ${anchorClass}`}
-    >
-      <h2 id={`${id}-title`} className={headingClass}>
-        {value.sources}
-      </h2>
-      <ul className="space-y-1 text-sm break-words">
-        {credit && (
-          <li>
-            <MetaLine
-              items={[
-                <>
-                  <span className="me-2 font-medium text-muted-foreground">{value.cover}</span>© {credit.rightsHolder}
-                </>,
-                credit.via ? (
-                  <>
-                    {value.coverVia}{' '}
-                    {webUrl(credit.via.url) ? (
-                      <a className={`${linkClass} ${linkColor}`} href={credit.via.url}>
-                        {credit.via.name}
-                      </a>
-                    ) : (
-                      credit.via.name
-                    )}
-                  </>
-                ) : null,
-                credit.license,
-              ]}
-            />
-          </li>
-        )}
-        {records.map((record, index) => (
-          <li key={index} className="min-w-0 [overflow-wrap:anywhere]">
-            <ContentItemFrame as="div" className="min-w-0 py-3 sm:py-4">
-              <div data-content-item-slot="context" className="mb-2 font-medium text-muted-foreground">
-                {value.source}
-              </div>
-              <ContentItemHeading
-                level={3}
-                className="min-w-0 text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-lg md:text-xl"
-              >
-                {webUrl(record.url) ? (
-                  <ContentItemTitleLink
-                    stretch={false}
-                    className={`block content-center ${linkClass} ${linkColor} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
-                    href={record.url}
-                  >
-                    {record.name}
-                  </ContentItemTitleLink>
-                ) : (
-                  record.name
-                )}
-              </ContentItemHeading>
-              {(record.licence || record.attribution) && (
-                <ListRowControl
-                  data-content-item-slot="metadata"
-                  className="mt-2 min-w-0 space-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
-                >
-                  {record.licence && (
-                    <p>
-                      {value.licence}:{' '}
-                      {record.licence.url && webUrl(record.licence.url) ? (
-                        <a
-                          className={`inline-block max-w-full content-center align-middle ${linkClass} ${linkColor} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
-                          href={record.licence.url}
-                        >
-                          {record.licence.id}
-                        </a>
-                      ) : (
-                        record.licence.id
-                      )}
-                    </p>
-                  )}
-                  {record.attribution && <p>{record.attribution}</p>}
-                </ListRowControl>
-              )}
-            </ContentItemFrame>
-          </li>
-        ))}
-        {sources.urls.map((url) => (
-          <li key={url}>
-            <span className="me-2 font-medium text-muted-foreground">{value.source}</span>
-            <ExternalValue value={url} />
-          </li>
-        ))}
-        {sources.identifiers.map(({ label, value: identifier }, index) => (
-          <li key={index}>
-            <span lang={label.lang} className="me-2 font-medium text-muted-foreground">
-              {fieldLabel(label, value.locale).text || value.unlabelled}
-            </span>
-            {identifier}
-          </li>
-        ))}
-      </ul>
-      {details && (
-        <p className={`${linkClass} ${linkColor} text-sm font-medium`}>
-          <Link href={details}>{value.details}</Link>
-        </p>
-      )}
-    </section>
-  );
 }
 
 export function Sources(props: Record<string, unknown>) {

@@ -22,6 +22,14 @@ and commits its immutable native row set before adoption. Mixed prepared rows re
 including duplicates and current-predicate rejects; serving revalidates native owners and may walk at most 600 of
 those retained rows. No count or ordinary checkpoint certifies completeness.
 
+An unpublished ordinary PIT keeps its original bootstrap locator in the registration when repair custody moves
+to the observation. A retry recovers that Source cut, checks the physical index and joins the same observation
+before testing coverage. A request for a different snapshot kind can drive the original repair job while
+delivery is pending. The matching caller receives the observation. Delivery, expiry or completed collection
+releases the matching locator by compare-and-set. An independent
+repair-settlement read can verify the original execution even when its query returned zero candidates. Its
+maintenance input and byte limits still apply.
+
 Query acquires native custody, resolves the same root and records the execution's actual start and each raw
 original/terminal own row. It retains every raw candidate and native key, including duplicates, rejects and
 lookahead. Source join resolves the exact execution before the final all-home reduction observation; pending,

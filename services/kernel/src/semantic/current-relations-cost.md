@@ -26,7 +26,9 @@ This fallback keeps its native per-slot and per-selection limits. Missing curren
 
 The common path uses two SQL statements for live and compact lookup, one for compact disclosure when there are compact
 results, `ceil(U / 256)` provenance statements, and up to `ceil(U / 100)` source-fence statements when candidates have
-external sources. Queries stay on the caller's repeatable-read client; this function opens no connection and adds no
+external sources. When selected facts name an original that could redirect to the requested target, one additional
+statement reads the latest redirect for every distinct original in the page on that same snapshot. A cleared redirect
+or a different survivor drops only the mismatched candidates. Queries stay on the caller's repeatable-read client; this function opens no connection and adds no
 transaction controls. Expanded fallback adds the existing slot/adoption/selection statements and at most 32
 acceptance point statements per inherited slot. For actual
 page completion, `currentRelationStatements` sends all selected candidates in one keyed current-read statement,

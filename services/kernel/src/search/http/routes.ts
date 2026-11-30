@@ -1,11 +1,11 @@
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
-import type { TextNode } from '@rezics/search-text';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { executeCatalogueSearch } from './catalogue-search.ts';
 import { hasPublicBookSearchShape } from '../request.ts';
 import { knowledgeDiscoveryRoutes } from '../http.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { memoizedValue } from '../../memoized.ts';
+import type { TextNode } from '@rezics/search-text';
 import { TextDiagnosticSchema } from './text-diagnostic.ts';
 export { FactSchema } from './catalogue.ts';
 import { FILTER_LIMITS } from '@rezics/filter';
@@ -17,10 +17,11 @@ import { prepareQueryShare, unavailableQueryShare } from '../query-share.ts';
 import { QueryShareSchema } from './query-share-schemas.ts';
 import { createTrendingSearchesService } from '../trending-searches.ts';
 import { requiresAdvancedDiscoverySearch } from '../discovery-request.ts';
+import type { DiscoveryKindDirectoryRead } from '../discovery-kind-directory.ts';
 import type { DiscoverySearch } from '../discovery-service.ts';
-import { DiscoveryPageSchema, discoveryHttpPage, type DiscoveryHttpPage } from '../discovery-http.ts';
+import { DiscoveryPageSchema, DiscoveryKindDirectorySchema, discoveryHttpPage, type DiscoveryHttpPage } from '../discovery-http.ts';
 import { createNativeSuggestionWorkContextReader } from '../suggestion-context-native.ts';
-import { activeRelease } from '../../semantic/definitions.ts';
+import { boundedActiveRelease } from '../../semantic/definitions.ts';
 import type { AccessCheck } from '../../request/access.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
@@ -85,6 +86,7 @@ function subjectSearchResponse() {
     t.Union([
       searchResponse(),
       DiscoveryPageSchema(),
+      DiscoveryKindDirectorySchema(),
       releaseGroupsResponse(),
       releaseChildrenResponse(),
       QueryShareSchema,
@@ -99,6 +101,7 @@ export function searchRoutes<App>(
     routeKey,
     search,
     discovery,
+    discoveryKinds,
     access,
     gateAccess,
     clock = systemClock,
@@ -108,6 +111,7 @@ export function searchRoutes<App>(
     routeKey: Uint8Array;
     search?: SearchService;
     discovery?: DiscoverySearch;
+    discoveryKinds?: DiscoveryKindDirectoryRead;
     access?: Access | AccessFactory;
     gateAccess?: () => Access;
     clock?: KernelClock;
@@ -201,6 +205,7 @@ export function searchRoutes<App>(
               t.Object(
                 {
                   limit: t.Integer({ minimum: 1, maximum: 8 }),
+                  metadataOnly: t.Optional(t.Literal(true)),
                   cursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
                 },
                 object,
@@ -305,6 +310,9 @@ export function searchRoutes<App>(
             deadline: job.deadline,
             clock,
           });
+        if (body.kindPage?.metadataOnly && (body.representation !== 'discovery-v1' ||
+            Object.keys(body).some((key) => !['representation', 'kindPage', 'languages'].includes(key))))
+          throw new ProblemError('invalid_request', { errors: [{ pointer: '/kindPage/metadataOnly', code: 'invalid_format' }] });
         const { emptyRecoveryActions: _emptyRecoveryActions, ...nativeBody } = body;
         // Guard: without discovery-v1 the legacy grammar would ignore credited fields and answer catalogue text.
         if (
@@ -348,11 +356,13 @@ export function searchRoutes<App>(
             permit,
           );
         }
+        const readCurrentRelease = () =>
+          boundedActiveRelease(pool, job.deadline, () => new ProblemError('deadline_exceeded'));
         async function recoveryForPage(
           permit: AdmissionYield,
           page: { count: number; next: string | null; as_of: string; cut?: RecoveryCut | undefined },
           scope: NonNullable<Parameters<SearchService['search']>[4]>['scope'],
-          active?: Awaited<ReturnType<typeof activeRelease>>,
+          active?: Awaited<ReturnType<typeof boundedActiveRelease>>,
         ): Promise<Static<typeof EmptyRecoverySchema> | undefined> {
           if (
             page.count !== 0 ||
@@ -415,7 +425,7 @@ export function searchRoutes<App>(
             },
           });
         }
-        async function mixed(): Promise<DiscoveryHttpPage> {
+        async function mixed(): Promise<DiscoveryHttpPage | Pick<DiscoveryHttpPage, 'kinds' | 'as_of'>> {
           set.headers['cache-control'] = 'private, no-store';
           return admission.run('normal', job, async (permit) => {
             const check = await prepare(permit);
@@ -425,11 +435,19 @@ export function searchRoutes<App>(
               }))
             )
               throw new ProblemError('forbidden');
+            if (body.kindPage?.metadataOnly) {
+              if (!discoveryKinds) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+              const { limit, cursor } = body.kindPage;
+              return searchHttpExecute(body, () => discoveryKinds(searchHttpPrincipal(actor), {
+                limit, ...(cursor === undefined ? {} : { cursor }),
+                ...(body.languages === undefined ? {} : { languages: body.languages }),
+              }, job.deadline));
+            }
             if (!discovery) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const ownerAccess: Access | undefined = routeAccess();
             if (!ownerAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const observeRelationRelease = async () => {
-              const active = await activeRelease(pool);
+              const active = await readCurrentRelease();
               return active
                 ? {
                     digest: active.digest,
@@ -483,7 +501,7 @@ export function searchRoutes<App>(
             const realmAccess = body.population ? routeAccess() : undefined;
             if (body.population && !realmAccess)
               throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-            const active = await activeRelease(pool);
+            const active = await readCurrentRelease();
             const scopeAccess: Access | undefined = realmAccess ?? routeAccess();
             const scopeOptions = scopeAccess
               ? { access: scopeAccess, actor, deadline: job.deadline, routeKey }
@@ -544,7 +562,7 @@ export function searchRoutes<App>(
               throw new ProblemError('unsupported_query', {
                 errors: [{ pointer: '/representation', code: 'unsupported' }],
               });
-            const active = await activeRelease(pool);
+            const active = await readCurrentRelease();
             const page = await searchHttpExecute(nativeBody, () =>
               releaseGroups(
                 searchHttpPrincipal(actor),
@@ -570,7 +588,7 @@ export function searchRoutes<App>(
           if (body.representation === 'discovery-v1') await mixed();
           else if (body.representation === 'release-groups-v1') await grouped();
           else await catalogue();
-          const active = await activeRelease(pool);
+          const active = await readCurrentRelease();
           const labels: Record<string, Record<string, string>> = {};
           if (active) {
             for (const [id, definition] of Object.entries(active.release.types)) labels[id] = definition.labels;

@@ -5,7 +5,7 @@ import type { CommandAuthorization, CommandBasis, CommandResult, CommandTransact
 import type { RatingReviewPort } from './contract/domain-ports.ts';
 import type { IdentityAdmissionInput, IdentityEpochStore, IdentityIntent, IdentityJobRef, IdentityReceipt, IdentityReceiptBinding, ReviewedPersonEndpoint, ReviewedPersonExpectation, ReviewedPersonSource } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentitySourceConsumerReference } from './identity-source-consumer-custody.ts';
-import type { BasisRead, HomeIdentity, IdentityBasisReadOptions, IdentityRepairEvidence } from './identity-adapters/identity-epoch-read.ts';
+import type { BasisRead, HomeIdentity, IdentityBasisReadOptions, IdentityMappingReadOptions, IdentityRepairEvidence } from './identity-adapters/identity-epoch-read.ts';
 import type { IdentityMapping, IdentityRatingNativeEvidence, IdentityRatingReviewResult } from './identity-core/index.ts';
 import type { IdentityRatingCommitParticipant } from './identity-rating-commit-participant.ts';
 /** One queryable native connection held by the caller. */
@@ -18,6 +18,8 @@ export type NativeIdentityQueryable = Readonly<{
 /** Narrow released-home read used by mapping and rating-review readers. */
 export type NativeIdentityRead = Readonly<{
     requestDeadline(): number;
+    /** All supplied logical homes are served by this pool under one repeatable-read snapshot. */
+    withPhysicalReadSnapshot?<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, deadline: number): Promise<T>;
     withReadStatement?<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, deadline: number): Promise<T>;
     withReadTransaction<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, deadline?: number): Promise<T>;
 }>;
@@ -101,7 +103,7 @@ export type NativeIdentityCapabilities = Readonly<{
     accountIdentity: NativeAccountIdentity;
 }>;
 export type IdentityNativeReaders = Readonly<{
-    readIdentityMappings(pool: Pool, originals: readonly string[]): Promise<IdentityMapping[]>;
+    readIdentityMappings(pool: Pool, originals: readonly string[], options?: IdentityMappingReadOptions): Promise<IdentityMapping[]>;
     readIdentityRatingReview(pool: Pool, input: Readonly<{
         requestedOriginalId: string;
         canonicalTerminalId: string;

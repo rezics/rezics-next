@@ -174,6 +174,7 @@ test('Access request commits only derived records and DBOS rows, with distinct l
     { includeBackends: true },
   );
   expect(measured.value).toBe(true);
+  expect(measured.capture.statements.filter((sql) => /^BEGIN.*READ ONLY/i.test(sql))).toHaveLength(0);
   expect(order).toEqual(['prepare', 'authorize', 'body', 'finalize']);
   expect(await snapshot()).toEqual(before);
   expect(hasLiveOperationalTransaction(saved!)).toBe(false);
@@ -202,6 +203,21 @@ test('Access request commits only derived records and DBOS rows, with distinct l
     await runtime.kill();
   }
 }, 30_000);
+
+test('a work step mints its authoritative time in the only serializable transaction', async () => {
+  const clock = () => new Date('2026-02-04T15:08:19.000Z');
+  const measured = await capture(native.db, () =>
+    runOperationalTransaction(native.db.pool, { ...native.step, clock }, async (tx) => {
+      expect(new Date(authoritativeTimeValue(commandTime(tx)!)).toISOString()).toBe(clock().toISOString());
+      return (await tx.query(
+        `SELECT current_setting('transaction_isolation') AS isolation, current_setting('lock_timeout') AS lock`,
+      )).rows;
+    }),
+  );
+  expect(measured.value).toEqual([{ isolation: 'serializable', lock: '200ms' }]);
+  expect(measured.capture.statements.filter((sql) => /^BEGIN\b/i.test(sql))).toEqual(['BEGIN ISOLATION LEVEL SERIALIZABLE']);
+  expect(measured.capture.statements.filter((sql) => /^COMMIT\b/i.test(sql))).toHaveLength(1);
+});
 
 test('body errors, finalizer errors and deadline expiry after enqueue roll back both records', async () => {
   for (const failure of ['body', 'finalizer', 'deadline'] as const) {

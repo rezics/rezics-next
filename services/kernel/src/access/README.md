@@ -1609,7 +1609,9 @@ provisional. This source delivery is therefore not native integration or full li
 inventory already includes source, best-candidate and cursor account locators; custody forbids deleting source
 or terminal decision before a native consumer closure is provided. Older work lacking the bound Content episode
 stays unavailable rather than being relabelled as applied. Installed native role-provenance hooks record grant
-changes with the existing executor transaction identity, including destructive removal. This constructor adds no
+changes with the existing executor transaction identity, including destructive removal. Each hook looks up the
+original creator and type by the resource initialization primary key. The trigger favors that index even on a
+small catalogue so concurrent creations avoid a table-wide serializable read dependency. This constructor adds no
 receipt, event or work producer of its own.
 
 Cost per segment: one released exact account-home source read, one Realm source and progress key, at most 100 raw
@@ -1686,7 +1688,9 @@ Permission preparation and the final formula evaluate grant, assignment and memb
 
 The evidence deadline guards elapsed time on the database clock only. That time statement also returns PostgreSQL `clock_timestamp()` as `databaseAt`, and the deadline given to the formula is `databaseAt` plus the remaining request budget. The formula keeps `observed_at < deadline` and does not compare T with that deadline. In-process wall-clock deadline checks stay. The observed-at guard stays on PostgreSQL `clock_timestamp()`.
 
-Permission preparation keeps its database-time observation. The final anonymous read with a configured clock uses the current ACL formula to check the database deadline. The formula's cost is covered by `test/access/growth-permission.test.ts`.
+An anonymous decision without actor, principal, assignment or role operands selects the distinct requested UUIDs and one policy projection on PostgreSQL. All selected UUIDs share the same grant facts, authoritative instant and database deadline check. Access expands that observation for the existing per-resource policy and eligibility checks.
+
+For an unmetered anonymous Subject read, the Subject's native eligibility statement returns the database timestamp and revision together. Access can use that timestamp for the same preparation, provided the resource and bounded connection still match. Other preparations take a separate time observation. `test/access/growth-permission.test.ts` covers the formula's cost.
 
 ### Resource pages
 
@@ -1900,7 +1904,9 @@ for a single qualifying row before the first statistics collection. The migratio
 before delivery begins.
 Later traffic cannot hold the erasure.
 
-After `effect.run` succeeds, the durable `effect.locator.done` step marks only its own workflow id done. Failures,
+The effects relay opens locator work in the same commit as its history admission. Direct enqueue opens the
+locator rows before dispatch. After `effect.run` succeeds, the durable `effect.locator.done` step completes
+the history consumer and locator rows for its own workflow ID in one commit. Failures,
 cancellation, exhausted recovery and retention leave the row open, holding every subsequent erasure because custody
 is unknown. Resuming a cancelled/exhausted run can succeed under its own id; SDK 5.4.6 resume leaves ERROR and SUCCESS
 unchanged. A successful fork cannot clear its origin. After the owner handles the copy, platform work may call
@@ -2336,6 +2342,7 @@ no-candidate. No separate snapshot or mutable transaction-id surrogate is provid
 
 - Touches: `standing-parent.ts` prepares/checks a supplied actions plus trusted authority and parent validation. `standing-parent-install.sql` inserts one `standing_parent_installation` via its B-tree key and b temporal `resource_grant` rows on the parent partition in one mutation statement. No recipient lookup; grow Gt and local ACL/history with fixed actions and authority.
 - Bound: `a(P+Q)` plus authority/validator; 1+b written rows, one mutation statement; `L(N)+b I_Gt(1)` mutation blocks (N installation markers). Integrated fixed-action check measures constant rows/statements and logarithmic blocks. Uncapped action arrays scale with a/b; no O-candidate fan-out. Governance bootstrap uses its named 10 s job budget through `deadlineFor`; no added reads.
+- Semantic and Content startup check the permanent marker by route, resource and sorted actions. A completed installation costs one primary-key lookup even after its receipt expires or its grants are revoked. Concurrent first starts use the grant command and confirm the winning marker after a primary-key conflict.
 - Growth check: `test/access/growth-commands.test.ts`: `Standing parent installation stays within its bound as Gt grows` `test/access/access-deadlines.test.ts`.
 
 ### Creator grant initialization
@@ -3739,7 +3746,10 @@ as required by the participant contract, while subject/account-resource grants a
   temporal ban/suspension history, without an account-erasure deadline or adopted moderation exception.
 
 Both current-role tables reference the source interval by its resource route and interval key.
-Deleting a grant cascades to its retained memberships and boundaries on that route.
+The grant writer increments each resource frontier with one upsert, retaining its original processed time.
+Replacement and deletion seek the routed interval key in both dependent indexes.
+Deleting a grant cascades to its retained memberships and boundaries on that route. Once installation completes,
+the worker checks the due index before acquiring the installation lock. An idle tick is a read-only query.
 
 ### Zone grant minimization
 
@@ -5228,7 +5238,12 @@ A maintained partial `(route,next_run,transition_id)` index supplies one exact p
 fixed native homes are visited with locator-only durable continuations. A reservation survives a dead enqueuer;
 a receiver-commit/source-consume crash reads its original terminal result without rewriting the copy or restoring
 an initiating principal. Retry dispatch time controls scheduling only. Transport ambiguity leaves the original
-transition/holds pending. Migration frontiers additionally revisit one existing native Library pair/version and one
+transition/holds pending. The scheduler seeks the next pending transition or incomplete native bootstrap home from the durable cursor.
+An empty range ends that sweep. A transition's due time and disposition are checked again at its selected home.
+Previously recorded boolean page outcomes resume at their original partition. An active home with a locked
+native bootstrap row can close all four frontiers in one serializable transaction when the Library pair and
+version ranges and Commerce sale, work and receipt ranges are all empty. Any retained raw key leaves the
+independent native role proofs in charge. Migration frontiers additionally revisit one existing native Library pair/version and one
 creator-sale row per step. Two independent primary-key seeks return at most two raw candidate keys and select one
 Library key; both positive rows and zero version markers require genuine role coverage. Native source proof and role enrollment precede their coverage checkpoint. Old Library
 observation cuts beyond the available original business-role basis remain an exact historical gap, as do missing

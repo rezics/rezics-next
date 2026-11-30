@@ -20,6 +20,7 @@ for (const [key, value] of Object.entries(globals))
 
 const { createRoot } = await import('react-dom/client');
 const { DiscoveryKinds } = await import('../src/search/discovery-kinds');
+const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const require = createRequire(import.meta.url);
 const storybook = createRequire(require.resolve('storybook/test'));
@@ -110,8 +111,9 @@ test('keyboard focus follows More through a surviving page, final page and local
   await act(async () => settle(ready(1, 'cursor-2')));
   expect(document.activeElement).toBe(button('More types'));
   await activate(button('More types'));
-  expect(document.activeElement).toBe(button('Return to the directory start'));
-  await activate(button('Return to the directory start'));
+  const restart = button(m.result_kind_window_restart({}, { locale: 'en' }));
+  expect(document.activeElement).toBe(restart);
+  await activate(restart);
   expect(document.activeElement).toBe(button('More types'));
 });
 

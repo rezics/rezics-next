@@ -29,8 +29,8 @@ import mappingSources from '../identity-epoch-read-sources.sql';
 import mappingPending from '../identity-epoch-read-pending.sql';
 import mappingCurrent from '../identity-terminal-closure-current.sql';
 import reference from '../read-subject-reference.sql';
-import representatives from '../summaries-representative-editions.sql';
 import summaries from '../summaries-read.sql';
+import emptySummary from '../empty-summary-current.sql';
 import releaseActive from '../definitions-active.sql';
 import releaseExists from '../definitions-exists.sql';
 import release from '../definitions-read.sql';
@@ -447,38 +447,29 @@ function summarySqlWork(subjectIds: readonly string[]): WorkDimensions {
   const subjectRead = (id: string) => {
     const route = routeOf(id)!;
     const key = { route, partition_no: partitionOf(route), id };
-    const selected = Array.from({ length: 12 }, (_, ordinal) => ({ slot_id: uuid, ordinal: ordinal + 1 }));
-    const repOperands = operandsOf(representatives, { subjects: [key] });
-    const reps = sqlWork(representatives.sql, repOperands, {
-      keys: 12,
-      rows: 1 + 5 * 12,
-      points: 1,
-      seeks: 1,
-      output: 12,
-      width: size({ id: uuid, slot_id: uuid, ordinal: 12 }),
-    });
     const summaryOperands = operandsOf(summaries, {
       context_id: uuid,
-      subjects: [{ ...key, image: uuid, original: uuid, representatives: selected }],
+      subjects: [{ ...key, image: uuid, original: uuid, publication_date: null }],
+      publication_date_types: [],
       bounded_labels: true,
       label_languages: ['en'],
       display_fallback: true,
     });
-    const slots = 2 + selected.length;
+    const representatives = 12;
+    const slots = 2 + representatives;
     const candidates = 32 * slots;
     const labels = 2 + 1;
-    const summary = sqlWork(summaries.sql, summaryOperands, {
-      keys: 1 + candidates + labels + 1,
-      rows: 5 + 6 * labels + 9 * slots + 12 * candidates + 3,
-      points: 1 + labels + 3 * slots + 5 * candidates + 1,
-      seeks: 1 + labels + 3 * slots + 5 * candidates + 1,
+    return sqlWork(summaries.sql, summaryOperands, {
+      keys: representatives + 1 + candidates + labels + 1,
+      rows: 1 + 5 * representatives + 5 + 6 * labels + 9 * slots + 12 * candidates + 3,
+      points: 2 + labels + 3 * slots + 5 * candidates + 1,
+      seeks: 2 + labels + 3 * slots + 5 * candidates + 1,
       output: 1,
       width:
         size({ id: uuid, type: '', labels: {}, original: '', choices: [] }) +
         6 * RELEASE_LIMITS.bytes +
         2 * 6 * (2 ** 30 - 1),
     });
-    return sumBounds(reps, summary);
   };
   const perSubject = subjectIds.map(subjectRead);
   // Representative planning can request one additional edition batch and the
@@ -603,7 +594,20 @@ function summaryCurrentSqlWork(subjectIds: readonly string[]): WorkDimensions {
     width: size({ partition_no: 4095, epoch: -2147483648, position: int8, write_state: 'draining' }),
     metadata: homeCount,
   });
-  return dimensions(repeatBound(current, 2));
+  const absent = sqlWork(emptySummary.sql, operandsOf(emptySummary, {
+    digest: `sha256:${'f'.repeat(64)}`,
+    head: 2147483647,
+    ids: [...subjectIds],
+    routes: subjectIds.map((id) => routeOf(id)!),
+  }), {
+    keys: 1 + subjectIds.length,
+    rows: 2 + 2 * subjectIds.length,
+    points: 1 + subjectIds.length,
+    seeks: 1 + subjectIds.length,
+    output: 1,
+    width: size({ current: true }),
+  });
+  return dimensions(sumBounds(current, absent));
 }
 
 const scopeDimensions = (work: IdentityScopeWork): WorkDimensions =>

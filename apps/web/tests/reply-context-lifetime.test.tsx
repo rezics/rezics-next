@@ -109,7 +109,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
 const { ThreadReading } = await import('../src/threads/thread-reading');
-const { ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+const { ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
 const { ReplyContext, ReplyParentReader } = await import('../src/threads/reply-context');
 const { exactRevisionHref } = await import('../src/threads/exact-revision-href');
 const { getLocale } = await import('../src/paraglide/runtime.js');

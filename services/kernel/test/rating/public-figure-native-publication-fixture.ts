@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { decodeJwt } from 'jose';
 import type { Account } from '../../../../specs/community-driver.ts';
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -133,8 +134,12 @@ export async function createNativePublicationFixture() {
       const receipts = await database.admin.query<{ partition_no: number; epoch: number; position: string }>(
         `SELECT partition_no, epoch, position::text FROM core.receipt
          WHERE partition_no = $1 AND principal_kind = 'account' AND principal_id = $2
-           AND command_kind = 'rating.vote.put' AND idempotency_key = $3`,
-        [partitionOf(routeOf(voter.id)!), voter.id, key],
+           AND command_kind = 'rating.vote.put' AND idempotency_key = ANY($3::text[])`,
+        [
+          partitionOf(routeOf(voter.id)!),
+          voter.id,
+          nativeReceiptKeyCandidates(database.pool, 'rating.vote.put', voter.id, key),
+        ],
       );
       expect(receipts.rows).toHaveLength(1);
       const receipt = receipts.rows[0]!;
@@ -184,11 +189,21 @@ export async function createNativePublicationFixture() {
       name: string,
     ) => {
       const id = `fx:${epoch}:${partition}:${position}:${eventSeq}:${name}`;
-      const result = await database.admin.query<{ status: string }>(
-        'SELECT status FROM dbos.workflow_status WHERE workflow_uuid = $1',
-        [id],
-      );
-      expect(result.rows, `Actual worker completion for ${id}`).toEqual([{ status: 'SUCCESS' }]);
+      const deadline = Date.now() + 60_000;
+      for (;;) {
+        const result = await database.admin.query<{ status: string }>(
+          'SELECT status FROM dbos.workflow_status WHERE workflow_uuid = $1',
+          [id],
+        );
+        const status = result.rows[0]?.status;
+        if (status === 'SUCCESS') return;
+        if (
+          (status && ['ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED'].includes(status)) ||
+          Date.now() >= deadline
+        )
+          throw new Error(`Native worker ${id} did not complete: ${status ?? 'missing'}`);
+        await Bun.sleep(25);
+      }
     };
 
     const applied = async (nativeVote: NativeVote) => {
@@ -418,6 +433,8 @@ export async function createNativePublicationFixture() {
       createHistoricalPopulation,
       joinMembers: base.joinMembers,
       settle: base.drain,
+      workerSuccess,
+      published: base.published,
       async close() {
         try {
           await work?.close();

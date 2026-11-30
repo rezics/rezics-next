@@ -476,7 +476,7 @@ test('subject summaries for a page use two bounded reads per batch across subjec
     warmup: async (_db, scale) => {
       await captureUnforcedIndexes(db, 'subject summary page', scale, () => operation(db, scale), {
         'semantic.subject': 'subject_pkey',
-        'semantic.fact': ['fact_label', 'fact_terms'],
+        'semantic.fact': ['fact_label', 'search_fact_terms'],
         'semantic.outbound_link': ['outbound_link_present', 'outbound_link_identity'],
         'content.media': ['media_pkey', 'media_cover_reference_idx'],
         'content.media_variant': 'media_variant_pkey',
@@ -525,7 +525,7 @@ test('a representative cover read stays flat as the work gains editions', async 
     warmup: async (_db, scale) => {
       await captureUnforcedIndexes(db, 'representative edition cover', scale, operation, {
         'semantic.subject': 'subject_pkey',
-        'semantic.fact': ['fact_label', 'fact_terms'],
+        'semantic.fact': ['fact_label', 'search_fact_terms'],
         'semantic.outbound_link': ['outbound_link_present', 'outbound_link_identity'],
         'content.media': ['media_pkey', 'media_cover_reference_idx'],
         'content.media_variant': 'media_variant_pkey',

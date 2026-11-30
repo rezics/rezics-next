@@ -7,11 +7,17 @@ import { parseLabelsAddress } from '../../library/labels-address';
 import { LabelsAddressRecovery } from '../../library/labels-address-recovery';
 import type { LabelsCurrentRead } from '../../library/labels-read-route';
 import { getLocale } from '../../paraglide/runtime.js';
-import { labelsFormPost } from '../../library/labels-actions';
 import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/library/labels')({
-  server: { handlers: { POST: labelsFormPost } },
+  server: {
+    handlers: {
+      POST: async (context) => {
+        const { labelsFormPost } = await import('../../library/labels-actions');
+        return labelsFormPost(context);
+      },
+    },
+  },
   validateSearch: (search: Record<string, unknown>) => ({
     ...search,
     ...(Object.hasOwn(search, 'cursor') ? { cursor: search.cursor } : {}),

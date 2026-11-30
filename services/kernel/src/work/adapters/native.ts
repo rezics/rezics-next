@@ -143,11 +143,13 @@ export function createNativeWorkPorts(
         return DBOS.isInitialized();
       },
       setConfig(config: WorkSdkConfig) {
+        const pool = asPool(config.systemDatabasePool);
         DBOS.setConfig({
           name: config.name,
           systemDatabaseUrl: config.systemDatabaseUrl,
           systemDatabaseSchemaName: config.systemDatabaseSchemaName,
-          systemDatabasePool: asPool(config.systemDatabasePool),
+          systemDatabasePool: pool,
+          systemDatabasePoolSize: pool.options.max,
           runMigrations: config.runMigrations,
           ...(config.drainOriginals ? { drainOriginals: true } : {}),
           logLevel: config.logLevel as 'warn',

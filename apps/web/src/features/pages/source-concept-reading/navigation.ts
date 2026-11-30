@@ -1,4 +1,4 @@
-import { catalogueEntries } from '../../catalogue/catalogue-entry';
+import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import type { ConceptPage } from './visit';
 import type { ConceptWorksRouteState } from '../../catalogue/concept-works/contract';
 
@@ -351,7 +351,7 @@ export function conceptVisitHref(
 ): string | undefined {
   const encoded = encodeConceptVisitDescriptor(descriptor);
   if (!encoded) return;
-  const base = catalogueEntries.concepts({ id: descriptor.subject, label: '', locale }).href;
+  const base = subjectUrlForView(subjectHref({ id: descriptor.subject, label: '' }, locale), 'concepts');
   const params = new URLSearchParams({ conceptVisit: encoded });
   if (returnTo) params.set('returnTo', returnTo);
   return `${base}?${params}`;

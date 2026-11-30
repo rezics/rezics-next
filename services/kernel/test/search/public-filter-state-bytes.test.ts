@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { decode, encodeRetainedWindow, tree, treeByteLength } from '../../src/search/public-filter-codec.ts';
+import { decode, encode, encodeRetainedWindow, tree, treeByteLength } from '../../src/search/public-filter-codec.ts';
 
 test('metered bytes equal the persisted tagged UTF-8 encoding', () => {
   const strings = ['', 'en', '日本語', '🌱', '\ud800', '\udfff', 'a"b\\c', '\n\t\u0000\u001f'];
@@ -21,10 +21,34 @@ test('metered bytes equal the persisted tagged UTF-8 encoding', () => {
     for (const value of values)
       expect(treeByteLength(value, tag)).toBe(Buffer.byteLength(JSON.stringify(tree(value, tag))));
   }
+  for (const value of values)
+    expect(treeByteLength(value, 'strict-value')).toBe(Buffer.byteLength(JSON.stringify(tree(value, 'value'))));
   for (const value of [NaN, Infinity, Symbol('key'), () => undefined]) {
     expect(() => treeByteLength(value)).toThrow(TypeError);
+    expect(() => treeByteLength(value, 'strict-value')).toThrow(TypeError);
     expect(treeByteLength(value, 'value')).toBe(Buffer.byteLength(JSON.stringify(['value', value])));
   }
+});
+
+test('native object decoding preserves prototype-named data properties and the last repeated value', () => {
+  const actual = decode<Record<string, unknown>>(
+    JSON.stringify([
+      'object',
+      [
+        ['__proto__', ['scalar', 'first']],
+        ['constructor', ['scalar', 'value']],
+        ['__proto__', ['scalar', 'last']],
+      ],
+    ]),
+  );
+  expect(Object.getPrototypeOf(actual)).toBe(Object.prototype);
+  expect(Object.getOwnPropertyDescriptor(actual, '__proto__')).toEqual({
+    value: 'last',
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+  expect(decode(encode(actual))).toEqual(actual);
 });
 
 test('retained windows preserve native values, owner keys and order across both storage encodings', () => {

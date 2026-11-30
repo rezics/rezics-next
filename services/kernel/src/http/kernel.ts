@@ -235,6 +235,7 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   loanHttpWork?: import('../library/loan-operation-bounds.ts').LoanHttpWorkOwner;
 
   discovery?: import('../search/discovery-service.ts').DiscoverySearch;
+  discoveryKinds?: import('../search/discovery-kind-directory.ts').DiscoveryKindDirectoryRead;
   feedDiscovery?: import('../search/index.ts').DiscoveryFeedSearch;
   /** Trusted verifier binding; runtime secret/env composition belongs to the service. */
   reports?: { anonymousVerifier?: TurnstileVerifier };

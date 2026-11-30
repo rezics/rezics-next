@@ -5101,6 +5101,7 @@ export declare function readingInsightsRoutes(app: ReturnType<typeof definitionR
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

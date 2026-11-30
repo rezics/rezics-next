@@ -86,7 +86,8 @@ test('the assigned real current-authorized journey binds its native source while
     const closed = await loadRealmDiscovery(client, { sort, limit: 2 });
     expect(closed).toEqual({ kind: 'closed' });
     expect(render(closed)).not.toContain(card.name);
-    expect(render(closed)).not.toContain('<button');
+    expect(render(closed)).not.toContain(m.realm_discovery_retry({}, { locale: 'en' }));
+    expect(render(closed)).not.toContain(m.realm_discovery_continue({}, { locale: 'en' }));
     expect(await loadRealmDiscovery(client, { sort, limit: 2 })).toEqual({ kind: 'unavailable' });
     expect(calls).toHaveLength(6);
     for (const [index, request] of calls.entries()) {

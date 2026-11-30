@@ -1,26 +1,24 @@
 import { expect } from 'storybook/test';
 
-/** Visual box stays the official Mira size. Pointer reach is the painted hit extension. */
+/** Measure the visible control or the explicit target extension used by compact tools. */
 export async function expectSubjectPointerTarget(control: HTMLElement) {
   control.scrollIntoView({ block: 'center', inline: 'nearest' });
   const view = control.ownerDocument.defaultView!;
   const rect = control.getBoundingClientRect();
-  const hit = view.getComputedStyle(control, '::before');
-  const after = view.getComputedStyle(control, '::after');
-  const beforeWidth = Number.parseFloat(hit.width);
-  const beforeHeight = Number.parseFloat(hit.height);
-  const afterWidth = Number.parseFloat(after.width);
-  const afterHeight = Number.parseFloat(after.height);
-  const beforeReaches = beforeWidth >= 44 && beforeHeight >= 44;
-  const afterReaches = afterWidth >= 44 && afterHeight >= 44;
-  const useAfter = !beforeReaches && afterReaches;
-  const width = useAfter ? afterWidth : beforeWidth;
-  const height = useAfter ? afterHeight : beforeHeight;
-  const box = useAfter ? after : hit;
+  let { left: x, top: y, width, height } = rect;
+  if (width < 44 || height < 44) {
+    const extension = ['::before', '::after']
+      .map((pseudo) => view.getComputedStyle(control, pseudo))
+      .find((box) => Number.parseFloat(box.width) >= 44 && Number.parseFloat(box.height) >= 44);
+    if (extension) {
+      width = Number.parseFloat(extension.width);
+      height = Number.parseFloat(extension.height);
+      x += control.clientLeft + Number.parseFloat(extension.left);
+      y += control.clientTop + Number.parseFloat(extension.top);
+    }
+  }
   await expect(width, control.textContent ?? '').toBeGreaterThanOrEqual(44);
   await expect(height, control.textContent ?? '').toBeGreaterThanOrEqual(44);
-  const x = rect.left + control.clientLeft + Number.parseFloat(box.left);
-  const y = rect.top + control.clientTop + Number.parseFloat(box.top);
   const doc = control.ownerDocument;
   const misses = [];
   for (const hitX of [x + 1, x + width / 2, x + width - 1]) {

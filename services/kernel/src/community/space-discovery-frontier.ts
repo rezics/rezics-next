@@ -209,8 +209,9 @@ export async function drainSpaceDiscoveryFrontier(
         ).rows;
   });
   for (const space of page) await wakeSpace(pool, key.obligation, progress.invalidation, space);
-  const settled = page.length < limit;
-  const cursor = settled ? progress.cut! : page.at(-1)!.ordinal;
+  const last = page.at(-1)?.ordinal;
+  const settled = page.length < limit || last === progress.cut;
+  const cursor = settled ? progress.cut! : last!;
   const result = await runCommand(pool, { partition: key.partition, basis }, async (tx) => {
     await tx.query(
       `UPDATE community.space_discovery_frontier SET cursor=$4,examined=examined+$5,state=$6

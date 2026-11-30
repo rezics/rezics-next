@@ -1,30 +1,39 @@
 -- Drive every probe from the requested subject key. A join onto current_term_fact
 -- can expand the view into a sequential scan of semantic.fact as unrelated history grows.
 WITH input AS NOT MATERIALIZED (
-  SELECT route, :subject_id::uuid AS subject_id, (route / 16) AS partition_no
+  SELECT route, :subject_id::uuid AS subject_id, (route / 16) AS partition_no,
+         :probe_global_properties::boolean AS probe_properties
   FROM (SELECT :route::integer AS route) AS requested
 )
 SELECT s.subject_id::text AS id, s.type, account.account_id::text AS account,
        s.security_revision::text AS security_revision,
        redirect.target::text AS redirect, latest.revision, latest.release,
-       s.has_global_properties, s.has_members,
+       (s.has_statements OR s.has_relation_links) AS has_global_properties,
+       s.has_relation_links, s.has_private_links, s.has_members,
        r.revision AS fact_revision, r.release AS fact_release, r.native AS native_revision,
        f.slot_id::text AS slot_id, f.log_seq, f.operation, f.kind,
        f.language, f.property, f.statement_id::text AS statement_id, f.body
 FROM input
 JOIN LATERAL (
   SELECT subject.subject_id, subject.type, subject.security_revision,
-         CASE WHEN :probe_global_properties::boolean THEN
+         CASE WHEN input.probe_properties THEN
            EXISTS (
              SELECT FROM semantic.fact AS property_fact
              WHERE (property_fact.route, property_fact.subject_id) = (subject.route, subject.subject_id)
                AND property_fact.kind = 'statement'
-           ) OR EXISTS (
+           ) END AS has_statements,
+         CASE WHEN input.probe_properties THEN
+           EXISTS (
              SELECT FROM semantic.outbound_link AS property_link
              WHERE (property_link.route, property_link.subject_id) = (subject.route, subject.subject_id)
                AND property_link.present AND property_link.relation
            )
-         END AS has_global_properties,
+         END AS has_relation_links,
+         EXISTS (
+           SELECT FROM semantic.statement_disclosure AS private_link
+           WHERE (private_link.route, private_link.subject_id) = (subject.route, subject.subject_id)
+             AND NOT private_link.disclosed
+         ) AS has_private_links,
          EXISTS (
            SELECT FROM semantic.merge_member AS member
            WHERE (member.route, member.subject_id) = (subject.route, subject.subject_id)

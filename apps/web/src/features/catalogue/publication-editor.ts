@@ -1,3 +1,4 @@
+import { catalogueUuid as publicationUuid } from './contract/address';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
@@ -36,7 +37,7 @@ export type PublicationTransport = {
   submit: (command: PublicationCommand) => Promise<CreateResult>;
   read: (id: string) => Promise<CreatedReader>;
 };
-export const publicationUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export { publicationUuid };
 const publicationTypes = new Set(['bf:Instance', 'rezics:AnimeRelease', 'wd:Q20631656']);
 const fields = [
   'schema:isbn',

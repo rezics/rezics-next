@@ -81,6 +81,8 @@ export type PublicFilterConsumerCapture =
   | Readonly<{
       status: 'captured';
       queried: PublicFilterQueriedObservation;
+      /** Original registration whose Source scope was verified across a keyset rollover. */
+      predecessor?: PublicFilterConsumer;
       repair: PublicFilterConsumerJob;
       cost: PublicFilterCost;
     }>
@@ -149,7 +151,11 @@ export interface PublicFilterConsumerOperations {
     refill?: PublicFilterConsumerRefill,
   ): Promise<DiscoveryConsumerQuery>;
   capture(
-    request: Readonly<{ plan: PublicCanonicalCaptureInput; snapshot: 'pit' | 'prepared' }>,
+    request: Readonly<{
+      plan: PublicCanonicalCaptureInput;
+      snapshot: 'pit' | 'prepared';
+      predecessor?: PublicFilterConsumer;
+    }>,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture>;
   query(
@@ -170,6 +176,12 @@ export interface PublicFilterConsumerOperations {
 
 /** Full same-factory view; legacy Subject consumers need only the original operations. */
 export interface PublicDiscoveryConsumerOperations extends PublicFilterConsumerOperations {
+  /** Retire a terminal response with no caller continuation under exact durable close custody. */
+  retireObservation?(
+    queried: PublicFilterQueriedObservation,
+    context: PublicFilterConsumerContext,
+    use?: import('./public-filter-custody-contract.ts').CustodyUse,
+  ): Promise<void>;
   captureDiscovery(
     request: Readonly<{ plan: DiscoveryConsumerCaptureInput; snapshot: 'pit' | 'prepared' }>,
     context: PublicFilterConsumerContext,
@@ -180,6 +192,11 @@ export interface PublicDiscoveryConsumerOperations extends PublicFilterConsumerO
     refill?: PublicFilterConsumerRefill,
   ): Promise<DiscoveryConsumerQuery>;
 }
+
+export type PublicCloseSubmit = (text: string, values: unknown[]) => Promise<{
+  rowCount: number | null;
+  rows: { id: string; deferred: boolean }[];
+}>;
 
 /** Injected native consumer. Source and binding remain supplied owner resources. */
 export type PublicFilterConsumerOperationsFactory = (
@@ -192,6 +209,21 @@ export type PublicFilterConsumerOperationsFactory = (
     discoveryAccess?: import('../request/access.ts').Access;
     discoveryTarget?: import('./account-discovery.ts').DiscoveryTarget;
     discoveryPreparation?: 'enrollment' | 'repair';
+    /** Transfer an exhausted PIT and its final reference to durable close custody. */
+    handoffExhausted?(
+      queried: PublicFilterQueriedObservation,
+      context: PublicFilterConsumerContext,
+      use: import('./public-filter-custody-contract.ts').CustodyUse | undefined,
+      close: (context: PublicFilterConsumerContext) => Promise<void>,
+    ): Promise<boolean>;
+    /** A terminal role can transfer its exact close job inside FINAL. Start cleanup only after commit. */
+    prepareExhausted?(
+      queried: PublicFilterQueriedObservation,
+      context: PublicFilterConsumerContext,
+      use: import('./public-filter-custody-contract.ts').CustodyUse,
+      close: (context: PublicFilterConsumerContext) => Promise<void>,
+      submit: PublicCloseSubmit,
+    ): Promise<((committed: boolean) => void) | undefined>;
     search: OpenSearch;
     clock: KernelClock;
     context: PublicFilterConsumerContext;

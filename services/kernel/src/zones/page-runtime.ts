@@ -155,6 +155,7 @@ async function composeZonePage(
   const active = await presentationApplication().activeProfile(dependencies.pool);
   requireAccessDeadline(input.deadline);
   if (!active) return zoneUnavailable();
+  const profile = active.digest;
   if (!dependent) {
     // Profile resolution can wait across a visibility or configuration change.
     const current = await reads.page(input.actor, input.id, route, input.deadline);
@@ -167,7 +168,7 @@ async function composeZonePage(
     return {
       status: 200,
       value: {
-        profile: active.digest,
+        profile,
         template: { scope: 'route', key: route },
         document: current.document,
         reads: {},
@@ -203,11 +204,26 @@ async function composeZonePage(
     actor: input.actor,
     body: input.body,
     work,
-    basis: zoneDigest({ sources: selected.sources, profile: active.digest }),
+    basis: zoneDigest({ sources: selected.sources, profile }),
+    replay: route !== null,
     ...(new URL(input.request.url).searchParams.get('cursor')
       ? { cursor: new URL(input.request.url).searchParams.get('cursor')! }
       : {}),
   });
+  async function checkPageCurrent() {
+    const current = await reads.page(input.actor, input.id, route, input.deadline);
+    if (
+      !isDeepStrictEqual(current.sources, selected.sources) ||
+      !isDeepStrictEqual(current.document, selected.document)
+    )
+      return zoneUnavailable();
+    if ((await presentationApplication().activeProfile(dependencies.pool))?.digest !== profile)
+      return zoneUnavailable();
+    requireAccessDeadline(input.deadline);
+  }
+  const transition = preparation.replay;
+  const replay = transition?.kind === 'page' ? transition : undefined;
+  const progressReplay = transition?.kind === 'preparing' ? transition : undefined;
   const position: ZonePagePosition = structuredClone(preparation.position);
   if ('subject' in input.body.target) {
     work.select('target', 'id', 1);
@@ -276,6 +292,8 @@ async function composeZonePage(
   }[] = [];
   for (const [key, descriptor] of Object.entries(plan.reads)) {
     if (descriptor.kind !== 'search' && descriptor.kind !== 'members') continue;
+    const saved = position.reads[key];
+    if (progressReplay && !saved) continue;
     budget.charge(readCost(descriptor));
     work.select(key, descriptor.kind === 'search' ? descriptor.body.sort : 'id', readCost(descriptor));
     const preparedMembership = await zoneTypeListMembership(dependencies, {
@@ -287,11 +305,21 @@ async function composeZonePage(
       descriptor,
     });
     if ('status' in preparedMembership) {
+      if (progressReplay || replay?.reads[key]) return zoneUnavailable();
       observed.set(zoneObservedReadKey(descriptor, languages), preparedMembership);
       continue;
     }
     const membership = preparedMembership;
-    const saved = position.reads[key];
+    if (progressReplay) {
+      if (saved?.basis !== membership.basis) return zoneUnavailable();
+      continue;
+    }
+    if (replay) {
+      const saved = replay.reads[key];
+      if (saved?.basis !== membership.basis) return zoneUnavailable();
+      prepared.push({ key, membership, position: { ...structuredClone(saved), after: null }, kind: descriptor.kind });
+      continue;
+    }
     const before = saved?.basis === membership.basis ? saved : initialUnionPosition(membership.basis);
     const step = await advanceZoneUnion(
       membership,
@@ -312,16 +340,20 @@ async function composeZonePage(
     }
     prepared.push({ key, membership, position: step.position, kind: descriptor.kind });
   }
+  if (progressReplay) {
+    await checkPageCurrent();
+    return { status: 202, value: { next: progressReplay.next }, component: selected.component, components };
+  }
   // One native summaries batch over actual selected canonical IDs. It is not a Search page surrogate.
   const ids = [...new Set(prepared.flatMap((read) => read.position.rows.map((row) => row.id)))];
-  const summaries = await readSubjectSummaries(
-    { ...dependencies, actor: input.actor, deadline: input.deadline },
-    ids,
-    languages ? { languages } : {},
-  );
+  const summaryDependencies = { ...dependencies, actor: input.actor, deadline: input.deadline };
+  const summaryOptions = languages ? { languages } : {};
+  const observation = replay ? await readSubjectSummaryObservation(summaryDependencies, ids, summaryOptions) : null;
+  const summaries = observation?.summaries ?? (await readSubjectSummaries(summaryDependencies, ids, summaryOptions));
   for (const read of prepared) {
     const descriptor = plan.reads[read.key]!;
     if (read.position.rows.some((row) => !summaries.get(row.id))) {
+      if (replay) return zoneUnavailable();
       // A retained locator can cease to be readable. Only the native current verdict can repair it;
       // missing summary evidence itself says nothing about membership or exhaustion.
       work.select(read.key, descriptor.kind === 'search' ? descriptor.body.sort : 'id', readCost(descriptor));
@@ -396,19 +428,10 @@ async function composeZonePage(
         page.results[key] = { ...result, body: { ...result.body, documents: page.documents, account: null } };
     }
   if (page.session) components.push(...(decodeSession(dependencies.tokens, session.scope, page.session) ?? []));
-  if (dependent) {
-    const current = await reads.page(input.actor, input.id, route, input.deadline);
-    if (
-      !isDeepStrictEqual(current.sources, selected.sources) ||
-      !isDeepStrictEqual(current.document, selected.document)
-    )
-      return zoneUnavailable();
-    if ((await presentationApplication().activeProfile(dependencies.pool))?.digest !== active.digest)
-      return zoneUnavailable();
-    if (direct && 'subject' in input.body.target) {
-      work.select('target', 'id', 1);
-      if ((await direct.contains(input.body.target.subject)).value !== true) return zoneUnavailable();
-    }
+  await checkPageCurrent();
+  if (direct && 'subject' in input.body.target) {
+    work.select('target', 'id', 1);
+    if ((await direct.contains(input.body.target.subject)).value !== true) return zoneUnavailable();
   }
   // Recheck retained rows after ordinary reads and before cursor publication. Unknown final work can itself advance.
   for (const read of prepared) {
@@ -416,7 +439,7 @@ async function composeZonePage(
     work.select(read.key, descriptor.kind === 'search' ? descriptor.body.sort : 'id', readCost(descriptor));
     const prior = zoneDigest(read.position);
     if (!(await revalidateZoneUnion(read.membership, read.position))) {
-      if (zoneDigest(read.position) === prior) return zoneUnavailable();
+      if (replay || zoneDigest(read.position) === prior) return zoneUnavailable();
       position.reads[read.key] = read.position;
       return {
         status: 202,
@@ -426,12 +449,24 @@ async function composeZonePage(
       };
     }
   }
-  let continuation: string | null = null;
-  if (prepared.some((read) => !read.position.exhausted)) {
-    const following = structuredClone(position);
+  if (observation) {
+    if (!(await observation.current())) return zoneUnavailable();
+    components.push(...observation.components);
+  }
+  const hasMore = prepared.some((read) => !read.position.exhausted);
+  let continuation = replay?.next ?? null;
+  if (!replay) {
+    const following = hasMore ? structuredClone(position) : null;
     for (const read of prepared)
-      if (!read.position.exhausted) following.reads[read.key] = { ...read.position, rows: [], exhausted: false };
-    continuation = await preparation.progress(following);
+      if (following && !read.position.exhausted)
+        following.reads[read.key] = { ...read.position, rows: [], exhausted: false };
+    if (route !== null) {
+      const delivered = Object.fromEntries(
+        prepared.map(({ key, position: { basis, rows, exhausted } }) => [key, { basis, rows, exhausted }]),
+      );
+      continuation = await preparation.complete(following, delivered);
+    } else if (following) continuation = await preparation.progress(following);
+    else await preparation.finish();
   }
   for (const read of prepared) {
     const result = page.results[read.key];
@@ -442,9 +477,8 @@ async function composeZonePage(
       };
   }
   requireAccessDeadline(input.deadline);
-  if (prepared.every((read) => read.position.exhausted)) await preparation.finish();
   const value: ZonePageResponse = {
-    profile: active.digest,
+    profile,
     template,
     document,
     reads: page.results,

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { readMyRealmsPageForReview } from '../community/space-actions';
 import type { RealmLink } from '../community/space';
 import { m } from '../paraglide/messages.js';
-import { SignInPrompt } from '../threads/composer';
+import { SignInPrompt } from '../threads/write-prompts';
 import { readReviewDestination } from '../threads/review-destination/server';
 import type { ReviewDestinationItem, ReviewDestinationPage } from '../threads/review-board-choices';
 import { reviewThreadHref } from '../threads/review-policy';

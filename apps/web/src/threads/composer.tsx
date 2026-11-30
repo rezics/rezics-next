@@ -70,7 +70,7 @@ type WritingRequest<Result, Value> = {
 
 // Deliberate form actions only; the rich editor owns its formatting and image controls.
 const authoringActionClassName =
-  'h-auto min-h-7 max-w-full shrink leading-snug whitespace-normal [overflow-wrap:anywhere]';
+  'h-auto min-h-10 max-w-full shrink py-2 leading-snug whitespace-normal [overflow-wrap:anywhere] pointer-coarse:min-h-11';
 
 function writingActionLabel(action: WritingAction): string {
   switch (action) {
@@ -133,7 +133,10 @@ function WritingRequestRecovery({
         <p className="text-sm text-muted-foreground">{m.thread_recovery_revision({ revision: request.revisionId })}</p>
       ) : null}
       <details className="min-w-0 rounded-lg border border-border bg-background p-3">
-        <summary className={`${authoringActionClassName} cursor-pointer rounded-md`} aria-controls={reader}>
+        <summary
+          className={`${authoringActionClassName} min-h-11 cursor-pointer content-center rounded-md`}
+          aria-controls={reader}
+        >
           {m.thread_recovery_submitted()}
         </summary>
         <section id={reader} aria-label={m.thread_recovery_submitted()} className="min-w-0 space-y-3 pt-3">
@@ -409,10 +412,7 @@ function useDraftMediaCheck(
   return { check, checking };
 }
 
-export function csrfHeaders(): HeadersInit {
-  const token = sessionCsrfToken() ?? '';
-  return { 'X-CSRF-Token': token };
-}
+export { csrfHeaders } from '../reader/lifetime/session-cache';
 
 export function draftFetch(body: DocumentSnapshot): typeof fetch {
   return Object.assign(
@@ -682,6 +682,8 @@ type PostComposerProps<T, Context> = {
   canStart?: boolean;
   containerId?: string;
   boardId?: string;
+  /** A named destination may be shown by the surrounding composition. */
+  destinationLabel?: string | null;
   slowModeScopeKey?: string;
   slowModeCredentialMode?: string;
   slowModeSource?: SlowModeVisitOwner;
@@ -717,6 +719,7 @@ function PostComposerContent<T, Context = undefined>({
   canStart = true,
   containerId,
   boardId,
+  destinationLabel,
   slowModeScopeKey,
   slowModeCredentialMode,
   slowModeSource,
@@ -1370,19 +1373,23 @@ function PostComposerContent<T, Context = undefined>({
       data-slot="conversation-composer"
       className="min-w-0 rounded-xl border border-border/70 bg-card p-4 sm:p-6 [container-type:inline-size] [overflow-wrap:anywhere]"
     >
-      <header className="mb-4 min-w-0 rounded-lg border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-        {!titleRequired ? (
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold">{m.conversation_write_reply()}</h2>
-            <p className="max-w-[60ch] text-sm leading-relaxed text-muted-foreground">{m.conversation_write_help()}</p>
-          </div>
-        ) : null}
-        {composerTarget ? (
-          <p className={`${titleRequired ? '' : 'mt-3 '}min-w-0 text-sm font-medium text-muted-foreground`}>
-            {m.thread_inspection_target({ target: composerTarget })}
-          </p>
-        ) : null}
-      </header>
+      {!titleRequired || destinationLabel !== null ? (
+        <header className="mb-4 min-w-0 rounded-lg border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
+          {!titleRequired ? (
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold">{m.conversation_write_reply()}</h2>
+              <p className="max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
+                {m.conversation_write_help()}
+              </p>
+            </div>
+          ) : null}
+          {composerTarget && destinationLabel !== null ? (
+            <p className={`${titleRequired ? '' : 'mt-3 '}min-w-0 text-sm font-medium text-muted-foreground`}>
+              {m.thread_inspection_target({ target: destinationLabel ?? composerTarget })}
+            </p>
+          ) : null}
+        </header>
+      ) : null}
       {replyContext}
       {boardId ? (
         <SlowModeEligibility
@@ -1461,7 +1468,8 @@ function PostComposerContent<T, Context = undefined>({
               <Button
                 type="submit"
                 form={formId}
-                className={`${authoringActionClassName} w-full max-w-full sm:w-auto`}
+                size="lg"
+                className={`${authoringActionClassName} w-full sm:w-auto`}
                 disabled={!ready || submitting || pendingUploads > 0}
               >
                 {m.thread_write_send()}
@@ -1551,7 +1559,7 @@ function PostComposerContent<T, Context = undefined>({
       ) : null}
       {writing || inspection ? (
         <details className="mt-4 min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer rounded-md`}>
+          <summary className={`${authoringActionClassName} min-h-11 cursor-pointer content-center rounded-md`}>
             {[writing ? m.thread_portable_heading() : null, inspection ? m.thread_inspection_open() : null]
               .filter(Boolean)
               .join(' · ')}
@@ -1607,6 +1615,8 @@ export function postEditFailureText(failure: EditFailure): string {
 
 type InlinePostEditorProps = {
   initialBody: DocumentSnapshot;
+  reviewSelectionKey?: string | undefined;
+  onReviewSelectionLock?: (locked: boolean) => void;
   initialMediaIds?: readonly string[];
   allowPublish?: boolean;
   ownDraftContext?: Readonly<{
@@ -1649,6 +1659,8 @@ export function InlinePostEditor(props: InlinePostEditorProps) {
 function InlinePostEditorContent({
   initialBody,
   initialMediaIds = [],
+  reviewSelectionKey,
+  onReviewSelectionLock,
   allowPublish = false,
   ownDraftContext,
   inspectionAdmission,
@@ -1692,8 +1704,19 @@ function InlinePostEditorContent({
   const editIntent = useRef(new ReplyIntent(idempotencyKey));
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
+  const citationLocked = submitting || editIntent.current.unresolved || Boolean(acknowledged);
+  useLayoutEffect(() => {
+    onReviewSelectionLock?.(citationLocked);
+  }, [onReviewSelectionLock, citationLocked]);
   const commandContext = (action: 'save' | 'publish') =>
-    JSON.stringify([containerId, revisionId, session?.subject, session?.csrfToken, action]);
+    JSON.stringify([
+      containerId,
+      revisionId,
+      session?.subject,
+      session?.csrfToken,
+      action,
+      ...(reviewSelectionKey !== undefined ? [reviewSelectionKey] : []),
+    ]);
   const uncertainChanged = !editIntent.current.canPrepare(
     { title: '', body, mediaIds: mediaIdsFromSources(imageSources(body)) },
     null,
@@ -1727,6 +1750,7 @@ function InlinePostEditorContent({
     const host = liveEditorHost();
     if (host && hostText(host) !== initialHostText()) liveHostDirtyRef.current = true;
     if (
+      reviewSelectionKey !== undefined ||
       liveHostDirtyRef.current ||
       JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
       snapshotPhaseRef.current !== 'ready' ||
@@ -1738,6 +1762,7 @@ function InlinePostEditorContent({
   }
   const departureSignature = JSON.stringify([
     bodyRef.current,
+    reviewSelectionKey,
     revisionId,
     pendingRef.current,
     submitting,
@@ -2168,7 +2193,8 @@ function InlinePostEditorContent({
                 type="submit"
                 name="own-draft-action"
                 value="save"
-                className={`${authoringActionClassName} w-full max-w-full sm:w-auto`}
+                size="lg"
+                className={`${authoringActionClassName} w-full sm:w-auto`}
                 disabled={!ready || submitting || pendingUploads > 0}
               >
                 {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
@@ -2258,7 +2284,7 @@ function InlinePostEditorContent({
       </form>
       {inspection ? (
         <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer rounded-md`}>
+          <summary className={`${authoringActionClassName} min-h-11 cursor-pointer content-center rounded-md`}>
             {m.thread_inspection_edit_target({ target: containerId, revision: revisionId })}
           </summary>
           <div className="mt-3 min-w-0 space-y-3">
@@ -2274,7 +2300,7 @@ function InlinePostEditorContent({
       ) : null}
       {ownDraftContext ? (
         <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer rounded-md`}>
+          <summary className={`${authoringActionClassName} min-h-11 cursor-pointer content-center rounded-md`}>
             {m.own_drafts_edit_context()}
           </summary>
           <div className="mt-3 min-w-0 space-y-1 text-sm text-muted-foreground">

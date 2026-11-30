@@ -258,19 +258,20 @@ establish eligibility. Per-read query-log scans, cross-partition authoritative j
 not admitted execution plans.
 
 The route, typed client, shared-shell consumer, private native projection and bounded cleanup commands are
-implemented. Publication and ingestion currently return `preparing` (`semantic_not_ready` at HTTP) because the
-actual registered native identity/definition and Account reduction/opt-out binding is absent. This is an explicit
-provisional composition adapter, not an empty successful response or a qualified-publication claim. No Source
-implementation is copied or replaced. The existing
-[Source factory](../semantic/public-filter-source-contract.ts) and
-[consumer operations](public-filter-consumer-contract.ts) are the agreed signature handoff; their diagnostic
-status and reader-only types cannot substitute for the missing
-[runtime binding](../semantic/public-filter-source-contract.md#required-integration-schedule-not-yet-frozen).
-Activation must replace the adapter with that actual owner binding, current native Account and catalogue reads,
-and the shared scoped observation covering the maintained population/order, including excluded terms. No callback
-Boolean can activate it. Account tombstone and subject withdrawal events already register bounded minimisation;
-they are eventual cleanup, not current publication permission. An Account opt-out owner hook must invoke the same
-withdrawal command before activation. There is no new public writer or opt-out authority.
+implemented. The route returns `semantic_not_ready` while two owner bindings remain outstanding.
+
+- The installed [canonical captures](public-filter-consumer-contract.ts) cover public Subject filters, mixed
+  discovery and Subject suggestions. Trending needs an immutable definition and start/final observation of its
+  seven-day ranked population, including excluded terms, exact public label or alias changes, contributor
+  eligibility and withdrawals. The [native Source binding](../semantic/public-filter-source-binding.ts) and
+  consumer must agree on that population before Search serves from it.
+- [Account preferences](../access/preferences.ts) currently cover reading, shelf, editor and notifications.
+  Account must own the current participation decision and its reduction revision, including erasure or opt-out.
+  The opted-out transition must fence late contributions and invoke bounded withdrawal. Search already consumes
+  Account tombstone and Subject visibility events for eventual minimisation.
+
+Activation requires both bindings at submission and publication. The real HTTP path must publish a qualifying
+cohort and withdraw it when the tenth contributor or its public label loses eligibility.
 
 Search retains at most sixteen contributors per term and ranks that bounded sample by distinct current eligible
 contributors, with a digest tie break. Excess contributors are not recorded. The retained per-Account timestamp
@@ -362,6 +363,12 @@ A null handle retains displayName. Revisions and snapshot positions remain exact
 decimal strings in documents. `discoveryBulkBody` serializes the exact native signed-bigint external version as
 raw NDJSON; do not send that string through the legacy `OpenSearch.bulk` JSON-value serializer.
 
+The projection writer holds physical custody while it classifies a bounded page against the permanent copy
+versions. It commits accepted intents together before sending the bulk request. A lost acknowledgement leaves
+those intents unsettled for retry. Successful bulk visibility settles only the exact dispatched versions in one
+statement. Repeated keys in one input observe their predecessors in order. Replay of an already settled version
+still compares the actual OpenSearch winner.
+
 The inert [discovery.json](../../db/search/indices/discovery.json) supplies the single canonical native family
 with the existing `cjk_bigram_v2` analyzer. Its mapping constructor always includes precise calendar facts and
 credited-name projections. Mapping `_meta.discovery_document_format = 1` pairs with `_source.document_format = 1`
@@ -419,7 +426,7 @@ definition or sibling copy. `removed` describes this one observation, never seal
 Expired leases do not certify unknown first-apply requests: source receiving and the writer guard still own
 their reconciliation. This primitive supplies no retirement or alternate ordinary writer.
 
-Retained PIT cleanup validates the exact native `pits[].pit_id` and `successful:true` receipt before releasing
+A shared PIT remains inventoried through its other observations when one logical reference is detached. Final retained PIT cleanup validates the exact native `pits[].pit_id` and `successful:true` receipt before releasing
 custody. HTTP success alone, a generic 404, a missing receipt or another PIT's result leaves cleanup unresolved;
 OpenSearch reports shard cleanup failure inside an HTTP 200 response. This local receipt is not a participant ACK.
 
@@ -509,7 +516,7 @@ no fake callbacks or manufactured locator/Source/ACK ABI fill it.
   cleanup and shared-store costs remain mandatory after the real producer exists; a timing-only or bounded-output
   result supplies no cost proof.
 
-Template startup validates every required released version with one native PUT followed by one exact keyed GET.
+Each API process verifies the exact keyed native GET for every required script before using a preinstalled set. A genuinely missing version or a changed stored body invokes the full installer. Explicit installation validates every released version with one native PUT followed by one exact keyed GET.
 Only HTTP 200 with the complete native `{ "acknowledged": true }` receipt admits readback. Readback must be HTTP
 200, identify that version, report `found: true` and contain the exact released language, source bytes and compiler
 options representation. OpenSearch's `StoredScriptSource` emits string sources verbatim and omits empty options;
@@ -531,7 +538,18 @@ they do not expand the fixed required installation set.
 current filter evidence in the existing partial implementation; hit data is projected from the current source snapshot. Suggestions
 and item facet labels also use current source checks. This suppresses stale results while relay repair catches up,
 subject to the pending real-source/composition proof in [Indexed membership, current disclosure and convergence](#indexed-membership-current-disclosure-and-convergence).
-Match evidence is unavailable when an engine excerpt cannot be mapped uniquely to one current public title, alias or description value and language; locale fallback is never evidence. Positive named field probes retain the installed text query as the sole required clause and add no score. Engine excerpts are parsed on the server and only bounded safe text spans leave the service.
+In a conjunction, an unquoted standalone punctuation or symbol term may contribute zero tokens. At least one
+positive operand must supply a real match, including when all operands are symbols. The queried generation's analyzer decides. A zero-token separator contributes no
+score, matched clause or evidence. An indexed symbol still has to match. Standalone, disjunctive, quoted and
+negated operands keep their existing meaning. Ordinary search text treats a leading hyphen as title punctuation.
+In the Web's advanced input, a leading `-` attached to an operand compiles to an exclusion. Quoting the phrase
+or escaping its leading hyphen keeps it in a positive operand.
+
+Match evidence binds a highlighted excerpt to a current public title, alias or description and its stored language.
+Flat fields require a uniquely attributable excerpt. Physical mappings with `match_atom_format: 1` can also
+return an exact nested field, language and full value when values coincide. The parent index and identity, positive
+named leaf, escaped fragment and current producer atom must all agree. Optional field probes contribute zero score.
+
 Names, descriptions and copied text retain source character offsets and languages, including `und`; locale/ICU
 never rewrite evidence. `engine-analysis.ts` supplies generation `_analyze`, offsets and OpenSearch 3.x/`analysis-icu`
 inventory. Malformed replies are `SearchUnavailableError` without bodies. Current analysis retains a literal 16-way bound.
@@ -1102,8 +1120,10 @@ admit those same shapes. Signed-out and unavailable follow states do not pretend
 
 Cost: the mixed reader admits <=200 current candidate keys in partition-local batches <=100, with a final page <=100
 rows. Each Library summary batch adds <=409600 UTF-8 bytes of public context and <=400 raw member keys; the current
-public guard repeats producer disclosure before cursor publication. Private preparation adds two home snapshots with
-<=100 exact follow-key probes each and two native direction checks per round. The native Search private source token
+public guard repeats producer disclosure before cursor publication. Private Follow reads verify the actor's home and Account twice, with
+up to 100 exact edge probes and two native direction checks per round. When a signed-in viewer page already
+owns both account snapshots, each round consumes a separately prepared Follow stage on that snapshot. Without
+a compatible viewer page, Library opens its two independent snapshots. The native Search private source token
 is bounded by full UUID, decimal generation/revision and native epoch/output IDs; the envelope is <32768 bytes and
 shares Web's existing 65536-byte private page allowance with viewer facts and capabilities. There are no per-row follow
 GETs, index following projections, new association tables or new mutation owners. These are derived bounds, not growth
@@ -1189,7 +1209,7 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
 
 ### Install and validate released templates
 
-- Touches: one PUT and one exact keyed GET per required released template, using bounded native response bodies
+- Touches: one keyed GET per already installed native template on process startup. Installation performs one PUT and one exact keyed GET per required released template, using bounded native response bodies
   and immutable literal comparison. No document, Source or SQL reads are involved.
 - Bound: O(fixed template count and bytes), independent of native document/script population. The first failure
   stops that invocation. An installation retry repeats the fixed set. After verification, a missing stored script
@@ -1616,6 +1636,7 @@ Search calls that adapter once for the accepted page, then re-read the same boun
 - Bound: One engine search, `h <= 20`, <= 20 source reads with concurrency <= 8; no own SQL. Each source read is
   one `subjectSource.read` with the Source snapshot bound, so rows and statements stay constant and blocks stay
   logarithmic at fixed ids. Not a separate per-hit authorization query.
+- New Subject and Discovery generations fold equivalent Hiragana and Katakana syllables before the standard tokenizer in `name_prefix`. Indexed names, submitted prefixes and current-name disclosure use the physical generation's analyzer. Existing generations adopt the change on the normal rebuild and alias cutover.
 - Growth check: [test/search/service.test.ts](../../test/search/service.test.ts): “typeahead suggests only subjects
   that pass the final check”; [test/search/disclosure.test.ts](../../test/search/disclosure.test.ts): “partitions are
   read once each with bounded concurrency”; [test/semantic/growth-search-source.test.ts](../../test/semantic/growth-search-source.test.ts):
@@ -1660,19 +1681,26 @@ population completeness, or expand the existing preview's disclosure guarantees.
   `search.freshness_home` row. A command whose bounded head changes writes only its own home in
   `search.freshness_positions`. Earlier readers compare that table's single-home shards directly.
   Any consumer can raise the ceiling. A Search checkpoint writes its single-home and grouped positions
-  and folds that home's pending head into the shared group in the same transaction. Most successive
+  and folds that home's pending head when the home and its 64-home head group are available.
+  Folds use a nonblocking transaction lock on the group, including its first insertion.
+  While another transaction holds either resource, the checkpoint commits its own position and leaves
+  the exact pending head visible to readers. A later advance can fold it. Most successive
   advances of an already-behind head leave the bounded head unchanged. A key move clears the previous
   checkpoint slot. Backfill and rollback lock both native sources. Replica-mode writes and truncation
   use the same triggers.
-- After an observation finds at least 128 behind homes, a physical connection records its committed PostgreSQL
-  snapshot and the first unapplied timestamp for each behind home. Its next statement checks changed positions
-  by top-level transaction ID against that snapshot, including transactions that were still in progress.
+- An aggregate that finds zero behind homes records the empty set, its PostgreSQL snapshot and the reset revision
+  from the same statement. After an observation finds at least 128 behind homes, a physical connection can also
+  establish a full cut containing the first unapplied timestamp for each behind home. A connection with a complete
+  cut keeps it as the backlog grows or shrinks. Its next statement checks changed positions
+  with independent index ranges for the head and the selected checkpoint stream. Each range starts at the
+  previous snapshot’s upper transaction ID and ends before the current snapshot’s upper ID. Separate exact
+  seeks include transactions that were still in progress at the earlier cut.
   Removed position keys and outbox retention or timestamp edits invalidate the cut. An incomplete first-envelope
   set, a replacement connection or a generation change requires a full read. The database statement supplies the
   observation time for both full and incremental reads.
 - At most 64 stored head groups and 64 checkpoint groups qualify for one named Search generation.
   An index locates the pending homes, up to 4,096 if every home has advanced since its last checkpoint.
-  Only differing groups expand into home rows. Each behind home adds one indexed envelope seek on a full read. A dense incremental read examines at most
+  Only differing groups expand into home rows. Each behind home adds one indexed envelope seek on a full read. An incremental read examines at most
   the two consumers’ current position rows (4,096 homes each), seeks changed homes and updates at most 4,096
   pending timestamps per physical connection. A long-running transaction can keep the index range wide.
   Each `current()` call receives a read started after the call. At most one read runs per reader, with waiting
@@ -1869,8 +1897,12 @@ source key equality, copy completeness, late-write pruning or erasure. No name/U
   A continuation binds the target incarnation, release and selected type revisions. Current Source and disclosure
   checks still govern every nominated Subject. Under its writer fence, erasure settles the affected rank copies
   before acknowledging their removal. Other filter shapes use their admitted order paths and preparation bounds.
-- Book text relevance keeps prepared execution. Even two required terms with one common Book can have long,
+- Sparse lexical Subject pages can use the [terminal read](public-filter-consumer-contract.md#terminal-lexical-subject-reads) when an actual mandatory operand has a bounded posting list. Other Book text relevance keeps prepared execution. Even two required terms with one common Book can have long,
   interleaved posting lists. A short ranked window and a low total-hit threshold cannot bound that work.
+  Concurrent prepared requests on one native factory take turns claiming the same resolved read definition.
+  Each opener reads the durable registration after its predecessor hands off the observation. Queued ranking
+  readers yield HTTP admission until their turn. Each reader retains its own deadline, native observation,
+  viewer checks and continuation. Other definitions can materialize concurrently.
   Preparation and serving each read current original and terminal identity witnesses for their raw Book hits.
   The opening query can reuse the immutable cut returned by native adoption after transfer to the observation.
   The page still requires current text and type disclosure, the execution join, alias verification and final Source observation.
@@ -2162,6 +2194,10 @@ it is never coerced to a term/phrase or accepted as caller DSL. Source derives t
 order and name dependencies from that variant. Bounds retain the existing 1–64 Unicode scalars/128 UTF-16
 units and 1–50 native candidates; the public route retains at most ten results and twenty candidates.
 `createPublicSuggestionOperations` uses the same capture factory, native custody registry and Source binding.
+A prefix can use an already published Subject population whose exact dependency set covers its name,
+alias, type, order and privacy keys. The current request retains its own prefix definition, physical
+locator, real START and complete raw result. A partial older job has no authority over this independent
+read. It resumes its own preparation when no matching publication exists.
 An unscoped first window may instead bind the canonical prefix to the sealed native Subject population.
 The request brackets the unchanged bool-prefix ranking with primary shard history, checkpoints and
 refresh observations, and binds every returned candidate to its own Source START. After current text,
@@ -2176,7 +2212,29 @@ Actual engine completion, incarnation, retained plan, execution start and origin
 The complete bounded native window is retained against that exact execution, observation and live lease before
 final Source observation. Global v2 windows carry no refill permission because the template supplies no sort tuples;
 the shared iterator rejects them as continuation boundaries. Own rows never substitute for missing window evidence.
-Current disclosure and summary hydration precede the final execution-joined status. Neither totals nor an
+For a native coverage page, the compositor can assemble candidates from an exact paid dispatch before
+its final response. Search verifies the persisted pending child, original START, reference, deadline and accepted
+work. It encodes and funds the complete native result, including rejected and duplicate hits, before assembly.
+A refill commits that result and the consumed prefix together. Final disclosure commits that same result, its
+work comparison, seal and Source FINAL together. An abandoned result keeps the original reservation charged.
+A signed continuation can observe a completed child only after the transaction commits.
+
+A newly accepted published Source cut for ordinary prepared Search can initialize its exact Search registration
+work on the same transaction. A conflicting or recovered cut follows its durable recovery path. The materialization
+can record its exact work and issue its first reader token when Search retains the native PIT. A foreground terminal segment can checkpoint its immutable prepared observation,
+compare the same registration work and release the exact materialization token in one transaction. A caller
+that owns immediate materializer drainage gates that same observation in the transaction. Existing readers keep
+their own leases through drainage. Retried deliveries resolve the persisted frontier and observation after a lost reply.
+
+The close worker settles a shared physical reader's last logical locator for this observation, its Source abort
+barrier and its matching leased close job in one transaction. Other owners keep the same reader. The final physical
+owner first commits the closing gate, then deletes the reader in OpenSearch and settles its confirmed deletion
+with the observation. Its durable locator allows retry after interruption. A changed lease revision cannot delete
+its successor or the successor’s physical hold.
+
+The Global serving handle can retain its exact attempt token through current disclosure, summary hydration
+and the final execution-joined status. The terminal close then releases that token and durably schedules
+the physical reader under the same custody rules as an exhausted catalogue page. Neither totals nor an
 arbitrary continuation are exposed. Missing native binding prepares or fails unavailable before engine execution.
 
 `public-preparation.ts` runs locator-only maintenance workflows under the existing Search WorkModule and DBOS owner.
@@ -2191,8 +2249,15 @@ It retains one scalar scheduling locator; the native publication job owns comple
 the ordinary writer's serializer and actual versions. The delivered `SearchWriterGuard` caps its native
 write chunks at 100 keys. Claims advance their native revision,
 so an expired attempt cannot overwrite a successor frontier. Due discovery re-enqueues the current unleased
-revision; only a claim, an advance, or expired-lease recovery changes that dispatchable frontier. Ordinary Subject
+revision. If its delivery is terminal, or an unclaimed delivery is pinned to a superseded application version
+for a full preparation budget after it was due, the worker fences the old revision and enqueues a replacement
+atomically. An active lease continues to protect its owner. Ordinary Subject
 repairs can run up to four independently bounded repair steps per delivery before yielding the queue.
+During replacement of a Subject generation, one unfenced first-pass reconciliation step can verify up to
+16 successive occupied Source pages. It checkpoints each home after comparing its native heads, ordinary
+writer versions and physical target. A partial page, a change of phase, or an exhausted input, byte or
+time allowance returns control to the scheduler. The following fenced pass and alias activation retain
+their own native checks.
 Unchanged failure reasons back off from one second up to 30 seconds across restarts. A delayed delivery can resume
 immediately when it observes actual progress. An expired adopted serving build retires its exact input PIT and
 observation through native custody before its scheduler releases the repair locator. Maintenance locators expire after 24 hours; this does
@@ -2301,10 +2366,11 @@ including foreign fences, ratings and counts, and the native retained copy's set
 Both ordinary and mixed comparisons check the complete projected body. Source census and query totals cannot
 certify reconciliation. A native repair invalidates the affected home's witness before replay. An ordinary
 Subject engine page interrupted by a changed home re-enumerates that home's native keys from the beginning
-and resumes the retained engine page. An unfenced turn can finish that replay inline when a complete current
-Source home page matches the engine group exactly and the settled writer versions and bodies are visible.
-That check uses one lookahead key and charges the existing page meter. The shared first pass records the
-complete Source page's own position. A later same-epoch command still owes validation at its new position.
+and resumes the retained engine page. An ID-ordered PIT page can split an occupied home. The first unfenced
+pass can verify that subset inline by reading the complete native Source home and matching all its visible
+documents and settled writer versions to the physical home. The comparison includes a lookahead for extra
+physical rows and charges the existing meter. The shared first pass records the complete Source page's own
+position. A later same-epoch command still owes validation at its new position.
 If a subsequent home needs replay, Search can retain the verified prefix by reopening the same PIT and
 matching its ordered keys and multiplicities through an engine-issued composite cursor. An owner move or
 pending identity invalidates the affected home, and physical recreation invalidates the entire old job. An
@@ -2394,12 +2460,15 @@ Bound Subject publication admits up to 128 homes per native Source scan or creat
 projection limit and retained page sizes still govern projection and replay. A publication turn can receive up
 to four pages with the same meter and deadline, saving each verified successor before asking for another.
 The next turn verifies the closed Search settlement before Source can acknowledge coverage.
+A reconciled Subject replacement can continue its pinned Source settlement under the alias lock while the
+previous target serves. Each additional repair or acknowledgement keeps its own native meter and committed frontier.
 Steps retain a scalar frontier. Subject reconciliation validates up to 256 saved native home heads in one
 statement snapshot per step. After engine traversal, Search can refresh that pass's position witness for an
 empty home with the same active epoch and no retained writer row for this physical target. The unfenced pass
 can also recheck a bounded writer-bearing home after a generic position advance. It requires the same epoch,
 writer settlements already covered by the saved position, a complete current Source page and exact physical
 home equality down to each document and external version. The physical check includes a lookahead for extras.
+If a later same-owner command overtakes that comparison, validation retries the home with its saved witness.
 The saved position advances only while the new home position still matches. Changed epochs, moving writers and
 homes without this complete proof replay their native key work.
 Mixed discovery still checks its Account-owner witnesses. Durable progress dispatches
@@ -2422,7 +2491,11 @@ writer receipt before advancing the scalar page frontier. The existing `identity
 holds `repair_locator`, `repair_action` and `repair_receipt` beside its ordinary enrollment, dispatch,
 owner epoch, incarnation and visible/settled command positions. The locator binds observation, execution,
 page and item. No repair writes bypass this writer. Native bulk receipts or exact winner/refresh recovery
-are retained there; a lost response retains the dispatched token until recovery.
+are retained there. A lost response retains the dispatched token until recovery. When a native repair page
+has one complete projection, Search stages the exact page and projection together before dispatch.
+After verifying the writer and physical target, it stores the actual writer receipt with the observation
+and execution frontier in one transaction. A conflicting receipt, closed observation or stale predecessor
+refuses advancement. An interrupted worker resumes from its retained intent and the same writer locator.
 
 `readPublicFilterRepairSettlement(pool, {queried, execution}, context)` in `public-filter-custody.ts`
 returns `PublicFilterRepairSettlementResult`; its settled value contains the retained definition, queried
@@ -2432,6 +2505,10 @@ uses the configured native `OPENSEARCH_URL`, never a process receipt cache. It v
 native page advancement from the original bootstrap cut, the actual final/effectful Source step locators,
 finished retained-copy work, every actual writer receipt and
 current searchable winner, physical allocation and final locked writer/owner state before returning.
+Ordinary replay may reindex a Subject or Account at a later position in the same home.
+For an indexed repair action, the reader locks the settled copy for the same kind, key and
+generation, checks its owner epoch and revision, and compares the full search-visible document
+at that exact external version. Only the recorded home position may differ from the original body.
 The real Source binding is installed by the existing consumer constructor through
 `createPublicFilterCustody(pool, binding)`. That weak association routes constructor configuration only;
 it stores no receipts, retained evidence or successful verification. Recovery installs the owner binding again.
@@ -2449,14 +2526,21 @@ complete window/chain and creation/change closure; an empty final step needs no 
 Search does not infer this from counts, a current equivalent page, callback completion or a serialized brand.
 For an exact bound Subject publication, the same native step invocation can supply the verified repair bodies.
 Search compares them to its retained intent. The other paths keep separate receipt and Account owner reads.
-A bounded pass checks contiguous linkage across every retained page, including empty pages. A fresh local
-transaction compares the staged custody identity and evidence revision before it records the verified Source page. The same execution owns an ordinal and item cursor, unfinished copy sources and the latest
+A bounded pass checks contiguous linkage across every retained page, including empty pages. The verified
+link frontier binds the original execution, cut, registration and native page/effect evidence revision.
+Changing an original page or effect clears the frontier. A separate native privacy revision records head
+creation, deletion, position and owner changes. While every accepted Source step proves independence
+from mutable projection builds, the receiver binds its live cursor to that privacy revision, owner state
+and the original Account authority for mixed requests. A partial projection or an unclassified binding
+also depends on the broad Source revision. A fresh local transaction compares those stamps, the staged
+custody identity and the evidence revision before it records the verified Source page. The same
+execution owns an ordinal and item cursor, unfinished copy sources and the latest
 effect coordinate per subject. A later call resumes from that cursor. The original intents, writer receipts
 and settlement locator keep their existing encoding. A terminal Source read verifies the original complete
 seal again before each attempt to authorize acknowledgement.
 
 Winner checks read the original receipts and exact native Search winners in bounded batches. Source-head
-and owner changes invalidate the page proof. Writer, gate, copy and native shard checkpoint changes
+and owner changes invalidate the live page proof. Writer, gate, copy and native shard checkpoint changes
 invalidate the winner pass. The reader refreshes before a new winner pass, includes every active copy and its
 primary term in the native checkpoint, and rechecks the physical allocation, original custody and locked
 authority revisions before it writes the final fence. A stored fence alone cannot authorize acknowledgement.
@@ -2528,9 +2612,11 @@ Native Home retains the same search through Content composition. Its one positio
 rechecks only selected public keys from that page before the original final. The native final still
 covers all examined rows. Content closes the retained read on failure and withholds the Discovery
 lane when its final observation refuses.
-During cold startup, the mixed-generation worker admits the default unfiltered Home root through
-the same native enrollment and durable repair path. A page still requires active allocation, release,
-and current owner evidence.
+During cold startup, the mixed-generation worker retains Home’s catalogue-kind predicate and name order.
+Its population original enrolls the physical kind, ID, name-sort, label, alias and description dependencies
+and the ID, name and relevance orders across all homes. Ordinary Discovery pages can use the resulting
+certificate with their own query and signed observation. A property or qualifier needs its own enrolled
+compiler key. Each page checks the active allocation, release and current owner evidence.
 Factory shutdown drains those public calls and closes outstanding retained operations before its
 runtime and work client.
 

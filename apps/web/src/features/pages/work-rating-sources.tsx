@@ -1,0 +1,52 @@
+import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { browserObservation } from '../../session/observation';
+import { useSession } from '../../session/query';
+import type { ReadingDomain } from './reading-overview';
+import type { Figure, RatingQuestion } from './subject-ratings';
+import { readWorkRatingSources } from './work-rating-sources-actions';
+
+export type WorkRatingSource = { id: string; name: string; question: RatingQuestion; figure: Figure; href?: string };
+export type WorkRatingSources = {
+  subjectId: string;
+  press: WorkRatingSource | null;
+  realms: readonly WorkRatingSource[];
+};
+export type WorkRatingVisit = { subjectId: string; domain: ReadingDomain; locale: string; realm?: string | undefined };
+
+export const WorkRatingSourcesContext = createContext<WorkRatingSources | undefined>(undefined);
+
+export function useWorkRatingSources({ subjectId }: WorkRatingVisit): WorkRatingSources | undefined {
+  const sources = useContext(WorkRatingSourcesContext);
+  return sources?.subjectId === subjectId ? sources : undefined;
+}
+
+export function WorkRatingSourcesProvider({ children, ...visit }: WorkRatingVisit & { children: ReactNode }) {
+  const client = useContext(QueryClientContext);
+  const supplied = useContext(WorkRatingSourcesContext);
+  if (!client || supplied) return children;
+  return <LiveSources {...visit}>{children}</LiveSources>;
+}
+
+function LiveSources({ children, ...visit }: WorkRatingVisit & { children: ReactNode }) {
+  const session = useSession();
+  const owner = browserObservation(useQueryClient());
+  const current = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getServerSnapshot);
+  const identity = current.state === 'signed-in' ? current.observation : null;
+  const ready = identity
+    ? session.state === 'signed-in' && session.subject === identity.subject
+    : session.state === 'signed-out' && current.state === 'signed-out';
+  const expectedReader = identity?.subject ?? null;
+  const { subjectId, locale, domain, realm } = visit;
+  const query = useQuery({
+    queryKey: ['work-rating-sources', expectedReader, subjectId, identity?.id ?? null, locale, domain, realm ?? null],
+    enabled: ready && typeof window !== 'undefined',
+    queryFn: ({ signal }) => readWorkRatingSources({ data: { ...visit, expectedReader }, signal }),
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const sources =
+    ready && query.isSuccess && !query.isFetching && query.data?.subjectId === subjectId ? query.data : undefined;
+  return <WorkRatingSourcesContext.Provider value={sources}>{children}</WorkRatingSourcesContext.Provider>;
+}

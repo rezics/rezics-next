@@ -18,7 +18,7 @@ type Retained = Readonly<{
 function createRecovery() {
   let entries: readonly Retained[] = [];
   const listeners = new Set<() => void>();
-  const acceptedListeners = new Set<() => void>();
+  const acceptedListeners = new Set<(occurrence: string) => void>();
   const publish = (next: readonly Retained[]) => {
     entries = next;
     for (const listener of listeners) listener();
@@ -33,7 +33,7 @@ function createRecovery() {
       };
     },
     pending: (occurrence: string) => entries.some((entry) => entry.occurrence === occurrence),
-    onAccepted(listener: () => void) {
+    onAccepted(listener: (occurrence: string) => void) {
       acceptedListeners.add(listener);
       return () => {
         acceptedListeners.delete(listener);
@@ -48,9 +48,10 @@ function createRecovery() {
           publish(entries.map((entry) => (entry.command.key === key ? { ...entry, phase: 'uncertain' } : entry)));
         },
         accepted(key) {
-          if (!entries.some((entry) => entry.command.key === key)) return;
+          const entry = entries.find((entry) => entry.command.key === key);
+          if (!entry) return;
           finish(key);
-          for (const listener of acceptedListeners) listener();
+          for (const listener of acceptedListeners) listener(entry.occurrence);
         },
       };
     },
@@ -66,7 +67,7 @@ function createRecovery() {
       }
       if (accepted) {
         finish(entry.command.key);
-        for (const listener of acceptedListeners) listener();
+        for (const listener of acceptedListeners) listener(entry.occurrence);
       } else
         publish(
           entries.map((candidate) =>
@@ -83,7 +84,7 @@ const noSubscribe = () => () => {};
 const noSnapshot = () => undefined;
 
 /** Retain the original intent through Home remounts within the existing browser QueryClient. */
-export function useHomeReactionRecovery(onRefresh?: (() => void) | undefined) {
+export function useHomeReactionRecovery(onRefresh?: ((occurrence: string) => void) | undefined) {
   const client = useContext(QueryClientContext);
   const recovery = useMemo(() => {
     if (!client) return createRecovery();
@@ -96,11 +97,11 @@ export function useHomeReactionRecovery(onRefresh?: (() => void) | undefined) {
   }, [client]);
   const refresh = useRef(onRefresh);
   refresh.current = onRefresh;
-  useEffect(() => recovery.onAccepted(() => refresh.current?.()), [recovery]);
+  useEffect(() => recovery.onAccepted((occurrence) => refresh.current?.(occurrence)), [recovery]);
   const entries = useSyncExternalStore(recovery.subscribe, recovery.snapshot, recovery.snapshot);
   const observation = useMemo(() => (client ? browserObservation(client) : undefined), [client]);
   useSyncExternalStore(
-    observation?.subscribeCache ?? noSubscribe,
+    observation?.subscribe ?? noSubscribe,
     observation?.getSnapshot ?? noSnapshot,
     observation?.getServerSnapshot ?? noSnapshot,
   );

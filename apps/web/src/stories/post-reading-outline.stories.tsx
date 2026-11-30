@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { fromMarkdown } from '@rezics/document';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { ThreadReadingPost } from '../routes/threads/$id_.$slug';
+import { ThreadReadingPost } from '../threads/thread-reading-parts';
 import { ThreadReading } from '../threads/thread-reading';
 import { ExactRevisionView } from '../threads/exact-revision-view';
 import { exactRevisionHref } from '../threads/exact-revision-href';

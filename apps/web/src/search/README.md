@@ -54,6 +54,11 @@ so a repeated query repeats that display, and each delivered `{query, display}` 
 Response admission copies that escaping and the 256 UTF-8-byte label bound on the closed `{trendingSearches, next:null}`
 envelope; it does not reimplement parseText, and a malformed page is unavailable as a whole.
 
+The Realm author search accepts a Space address or existing Realm ID and an exact public account handle. Its
+dedicated address selects discussions, reviews or replies, resolves both resources for the current reader, then
+reads that account’s native Realm-scoped contributions. Replies link to the selected post in its thread. The
+opaque continuation remains available on sparse pages. The URL can be shared; each visitor uses their own access.
+
 ## Page presets
 
 The current admitted page can register a header search preset with its display scope, local Search action and

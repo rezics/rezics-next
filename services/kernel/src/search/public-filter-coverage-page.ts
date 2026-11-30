@@ -34,20 +34,27 @@ export type PublicFilterCaptureWitness =
  * or accepted as permission: every transition resolves the original native rows.
  */
 export type PublicFilterCoveragePage = Readonly<{
-  capture(plan: PublicCanonicalCaptureInput, snapshot: 'pit' | 'prepared'): Promise<PublicFilterConsumerCapture>;
+  capture(
+    plan: PublicCanonicalCaptureInput,
+    snapshot: 'pit' | 'prepared',
+    /** The caller has admitted this first page and will execute its initial native window. */
+    reserveFirstWindow?: true,
+  ): Promise<PublicFilterConsumerCapture>;
   captureWitness?(): PublicFilterCaptureWitness | undefined;
   query(
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,
+    settlement?: 'before-disclosure',
   ): Promise<PublicFilterConsumerQuery>;
   queryDiscovery(
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,
+    settlement?: 'before-disclosure',
   ): Promise<DiscoveryConsumerQuery>;
-  /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
+  /** Refill requires a committed prefix. A final prefix may be committed with the seal and FINAL. */
   consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
   /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */
-  finish(): Promise<void>;
+  finish(releaseContinued?: boolean, exhausted?: boolean): Promise<void>;
   /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */
   dispose(): Promise<void>;
   /** Release this finished page's reference while closing its exhausted observation. */

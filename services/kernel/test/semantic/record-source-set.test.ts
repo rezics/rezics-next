@@ -290,7 +290,7 @@ test('the original native command owns one immutable sealed set and rollback exp
         terms: [{ subjectId: subject, originalRevision: null, currentRevision: 1, field: 'labels', language: 'en' }],
       });
       // Only native commit/seal may make this row externally visible.
-      expect(await readSemanticRecordSourceSet({ pool: f.db.pool }, locator, { deadline: deadline() })).toBeNull();
+      expect(await readSemanticRecordSourceSet({ pool: f.db.admin }, locator, { deadline: deadline() })).toBeNull();
     }),
   ).rejects.toThrow('Unsealed or mismatched');
   expect(await readSemanticRecordSourceSet({ pool: f.db.pool }, locator, { deadline: deadline() })).toBeNull();

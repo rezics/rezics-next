@@ -343,6 +343,11 @@ const catalogueKinds = v.object({
   next: v.nullable(v.string()),
 }) satisfies v.GenericSchema<NonNullable<NativePage['kinds']>>;
 const kindPage = v.object({ kinds, as_of: v.string() });
+const directoryKind = v.strictObject({ id: v.string(), labels: textMap, icon: v.string() });
+const directoryPage = v.strictObject({
+  kinds: v.strictObject({ ...kinds.entries, values: v.pipe(v.array(directoryKind), v.maxLength(8)) }),
+  as_of: v.pipe(v.string(), v.isoTimestamp()),
+});
 const viewerQuestion = v.strictObject({
   id: resourceId,
   revision: v.pipe(v.number(), v.integer(), v.minValue(1)),
@@ -437,7 +442,7 @@ export type DiscoveryRequest = Parameters<KernelClient['subjects']['$search']['p
   spoilerThreshold?: 0 | 1 | 2;
   descriptions?: boolean;
   properties?: string[];
-  kindPage?: { limit: number; cursor?: string };
+  kindPage?: { limit: number; cursor?: string; metadataOnly?: true };
   kindCountLeaf?: number;
   textField?: 'credited_creator';
   creditQualifiers?: { property: string; value: string }[];
@@ -800,13 +805,34 @@ export async function readDiscoveryKinds(
     properties: _properties,
     ...conditions
   } = request;
+  return readKindMetadata(cursor, () => send({ ...conditions, kindPage: { limit: 8, cursor } }));
+}
+
+/** A filter picker needs the configured choices independently of any result population. */
+export function readDiscoveryKindDirectory(languages: string[], cursor: string | undefined, send: DiscoverySender) {
+  return readKindMetadata(
+    cursor,
+    () => send({
+      representation: 'discovery-v1',
+      languages,
+      kindPage: { metadataOnly: true, limit: 8, ...(cursor === undefined ? {} : { cursor }) },
+    }),
+    directoryPage,
+  );
+}
+
+async function readKindMetadata(
+  cursor: string | undefined,
+  send: () => Promise<Response>,
+  schema: v.GenericSchema<{ kinds: DiscoveryKinds; as_of: string }> = kindPage,
+): Promise<DiscoveryKindsState> {
   try {
-    const response = await send({ ...conditions, kindPage: { limit: 8, cursor } });
+    const response = await send();
     if (response.error || response.status !== 200) {
       const failure = discoveryFailure(response.status, response.error ?? response.data);
       return failure.status === 'unavailable' ? { ...failure, retryable: true } : failure;
     }
-    const parsed = v.safeParse(kindPage, response.data);
+    const parsed = v.safeParse(schema, response.data);
     if (
       !parsed.success ||
       !validKinds(parsed.output.kinds) ||

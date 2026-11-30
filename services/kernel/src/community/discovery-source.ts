@@ -134,8 +134,21 @@ export async function readRealmDiscoveryGate(
   client: AccessClient,
   realmId: string,
 ): Promise<RealmDiscoveryGate | null> {
-  const route = routeOf(realmId);
-  return route === null ? null : gate.run(client, { route, realm_id: realmId });
+  return (await readRealmDiscoveryGates(client, [realmId])).get(realmId) ?? null;
+}
+
+export async function readRealmDiscoveryGates(client: AccessClient, realmIds: readonly string[]) {
+  if (realmIds.length > 100) throw new RangeError('Realm discovery gate reads accept at most 100 IDs');
+  const keys = [...new Set(realmIds)].flatMap((id) => {
+    const route = routeOf(id);
+    return route === null ? [] : [{ id, route }];
+  });
+  const rows = keys.length
+    ? await gate.run(client, { routes: keys.map(({ route }) => route), ids: keys.map(({ id }) => id) })
+    : [];
+  return new Map<string, RealmDiscoveryGate>(
+    rows.map(({ realm_id, realm_epoch, generation, settled }) => [realm_id, { realm_epoch, generation, settled }]),
+  );
 }
 export type RealmDiscoveryChangeValue =
   | Readonly<{ kind: 'thread'; source: DiscoverySourceFact }>

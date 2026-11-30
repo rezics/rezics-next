@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { decimalNumber } from '@rezics/ui/utils';
+import { createContext, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ListFilter } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
@@ -6,9 +7,11 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { HomeFeedFilterSummary, type HomeFeedFilterSummary as Selection } from './home-feed-filter-summary';
 import type { FeedStream } from './home-feed-read';
 
+export const HomeFilterDialog = createContext<RefObject<HTMLDivElement | null> | undefined>(undefined);
+
 const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
 const streamButton =
-  'relative h-auto min-h-10 whitespace-normal px-2 text-sm text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-current sm:px-3';
+  'relative whitespace-normal text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-current';
 function targets(panel: HTMLElement) {
   return [...panel.querySelectorAll<HTMLElement>(focusable)].filter((node) => !node.closest('[hidden], [inert]'));
 }
@@ -34,6 +37,7 @@ export function HomeFeedControls({
   selections,
   onClear,
   legacySummary,
+  refreshAction,
   children,
 }: {
   locale: string;
@@ -49,6 +53,7 @@ export function HomeFeedControls({
   onClear?: (() => void) | undefined;
   /** Compatibility for prepared reading/recovery callers; the native adapter uses typed selections. */
   legacySummary?: readonly ReactNode[] | undefined;
+  refreshAction?: ReactNode;
   children: ReactNode;
 }) {
   const options = { locale: locale as Locale };
@@ -87,7 +92,20 @@ export function HomeFeedControls({
     }
     closeIntent.current = null;
     // Focus the existing selector first, including recovery opened from an empty result.
-    (panelRef.current?.querySelector<HTMLElement>(focusable) ?? close.current ?? panel).focus({ preventScroll: true });
+    const fields = panelRef.current;
+    const first = fields?.querySelector<HTMLElement>(focusable);
+    (first ?? close.current ?? panel).focus({ preventScroll: true });
+    const Observer = panel.ownerDocument.defaultView?.MutationObserver;
+    if (first || !Observer || !fields?.querySelector('[data-home-filter-loading]')) return;
+    // Keep the dialog keyboard-accessible while its controls load. Honor focus moved by the user.
+    const observer = new Observer(() => {
+      if (fields.querySelector('[data-home-filter-loading]')) return;
+      observer.disconnect();
+      if (panel.ownerDocument.activeElement === close.current)
+        fields.querySelector<HTMLElement>(focusable)?.focus({ preventScroll: true });
+    });
+    observer.observe(fields, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, [open, panelRef]);
   useEffect(() => {
     if (!open || !phone || !popup.current) return;
@@ -132,6 +150,7 @@ export function HomeFeedControls({
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (popup.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
         event.preventDefault();
         changeOpen(false, 'restore');
       }
@@ -200,9 +219,10 @@ export function HomeFeedControls({
           <h2 className="text-lg font-semibold">{m.home_feed_discovery({}, options)}</h2>
         )}
         <div className="flex min-w-0 flex-wrap items-center gap-1">
+          {refreshAction}
           <a
             href={`/${locale}/boards`}
-            className={`${buttonVariants({ variant: 'ghost' })} h-auto min-h-10 whitespace-normal px-2 text-muted-foreground sm:px-3`}
+            className={`${buttonVariants({ variant: 'ghost' })} whitespace-normal text-muted-foreground`}
           >
             {m.board_directory_heading({}, options)}
           </a>
@@ -210,7 +230,7 @@ export function HomeFeedControls({
             ref={trigger}
             type="button"
             variant="ghost"
-            className="h-auto min-h-10 whitespace-normal px-2 sm:px-3"
+            className="whitespace-normal"
             aria-expanded={open}
             aria-controls={id}
             aria-haspopup="dialog"
@@ -220,7 +240,7 @@ export function HomeFeedControls({
             {open ? m.search_close_filters({}, options) : m.search_filters({}, options)}
             {selections.length ? (
               <span aria-hidden="true" className="rounded-full bg-muted px-2 tabular-nums">
-                {new Intl.NumberFormat(locale).format(selections.length)}
+                {decimalNumber(locale).format(selections.length)}
               </span>
             ) : null}
           </Button>
@@ -305,9 +325,9 @@ export function HomeFeedControls({
           </p>
         </div>
         <div ref={panelRef} className="min-h-0 space-y-5 overflow-y-auto overscroll-contain p-4">
-          {children}
+          <HomeFilterDialog.Provider value={popup}>{children}</HomeFilterDialog.Provider>
         </div>
-        <div className="max-h-[35dvh] shrink-0 space-y-2 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <footer className="max-h-[35dvh] shrink-0 space-y-2 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <p className="text-sm text-muted-foreground">{context}</p>
           {selections.length ? (
             <div className="space-y-2">
@@ -315,7 +335,7 @@ export function HomeFeedControls({
               <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={close} />
             </div>
           ) : null}
-        </div>
+        </footer>
       </div>
     </div>
   );

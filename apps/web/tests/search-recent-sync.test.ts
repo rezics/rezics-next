@@ -14,10 +14,12 @@ import {
 } from '../src/search/recent-history';
 import {
   createRecentSearchSyncAdapter,
+  hasPendingRecentChanges,
   nativeRecentEntry,
   RecentSyncError,
   type RecentSearchTransport,
 } from '../src/search/recent-sync';
+import { freshRecentJournal } from '../src/search/recent-contract';
 import { RecentPanel } from '../src/search/recent-panel';
 import { RecentHistoryView, type RecentItem, type Pending } from '../src/search/recent';
 import { recentReplayDestination } from '../src/search/recent-replay';
@@ -55,6 +57,31 @@ function local(storage: RecentStorage, entries: RecentEntry[], removed: string[]
   const document = readRecentDocument(storage, bucket);
   writeRecentDocument(storage, bucket, { ...document, entries, removed, ...(clear ? { clear } : {}) });
 }
+
+test('a closed search field syncs outstanding writes and leaves an acknowledged local history alone', () => {
+  const entries = rememberRecent([], 'original title');
+  const document = { entries, removed: [] };
+  const visit = entries[0]!;
+  const journal = { ...freshRecentJournal(), observed: { [visit.id]: visit.visitedAt } };
+  expect(hasPendingRecentChanges({ entries: [], removed: [] })).toBe(false);
+  expect(hasPendingRecentChanges(document)).toBe(true);
+  expect(hasPendingRecentChanges({ ...document, native: journal })).toBe(false);
+  expect(
+    hasPendingRecentChanges({ ...document, entries: [{ ...visit, visitedAt: visit.visitedAt + 1 }], native: journal }),
+  ).toBe(true);
+  expect(hasPendingRecentChanges({ ...document, native: journal, clear: 'clear-receipt' })).toBe(true);
+  expect(hasPendingRecentChanges({ ...document, native: journal, removed: [visit.id] })).toBe(true);
+  const attempted = {
+    key: 'unknown-result',
+    change: { kind: 'clear' },
+    queuedAt: new Date().toISOString(),
+    expectedRevision: 4,
+  };
+  expect(hasPendingRecentChanges({ ...document, native: { ...journal, revision: 4, pending: [attempted] } })).toBe(
+    true,
+  );
+  expect(hasPendingRecentChanges({ ...document, native: { damaged: true } })).toBe(true);
+});
 
 test('one existing local store serves PhoneShell Recent and History, hydrates native account rows without a new visit and never uploads anonymous entries', async () => {
   const storage = memory();

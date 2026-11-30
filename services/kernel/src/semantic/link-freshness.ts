@@ -1,9 +1,12 @@
+import { observePageLinkCheckpoint } from './composed-link-preparation.ts';
 import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import { readUnaffectingProjectionSuffixes } from '../events/log.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
+import { RELATED_SUBJECT_BATCH_LIMIT } from './contract/subject-values.ts';
+import { relatedSubjectKeys } from './related-subject-read.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SessionComponent } from '../tokens/session.ts';
@@ -26,25 +29,24 @@ export async function pendingMergeSources(
   members: readonly string[],
   deadline = deadlineFor(FRESHNESS_WAIT_MS),
 ): Promise<string[]> {
-  const groups = new Map<number, string[]>();
-  for (const id of new Set(members)) {
-    const route = routeOf(id);
-    if (route === null) continue;
-    const partition = partitionOf(route);
-    const group = groups.get(partition) ?? [];
-    group.push(id);
-    groups.set(partition, group);
-  }
-  const pending: string[] = [];
-  for (const [partition, group] of groups) {
-    const found = await withReadTransaction(
-      pool,
-      async (client) => readProjectionPending.run(client, { partition_no: partition, members: group }),
-      deadline,
-    );
-    pending.push(...found.map((row) => row.member_id));
-  }
-  return pending;
+  const keys = relatedSubjectKeys(members);
+  if (!keys.routes.length) return [];
+  return withReadTransaction(
+    pool,
+    async (client) => {
+      const pending: string[] = [];
+      for (let start = 0; start < keys.routes.length; start += RELATED_SUBJECT_BATCH_LIMIT) {
+        const end = start + RELATED_SUBJECT_BATCH_LIMIT;
+        const found = await readProjectionPending.run(client, {
+          routes: keys.routes.slice(start, end),
+          members: keys.subject_ids.slice(start, end),
+        });
+        pending.push(...found.map((row) => row.member_id));
+      }
+      return pending;
+    },
+    deadline,
+  );
 }
 
 type Behind = NonNullable<Awaited<ReturnType<typeof readLinkCheckpoint.run>>>;
@@ -113,19 +115,20 @@ export async function subjectLinksCovered(
   const transport = preparedStatementClient(
     client,
     readLinkCheckpoint['~standard'].query.text,
-    'semantic_subject_link_checkpoint_v2',
+    'semantic_subject_link_checkpoint_v3',
   );
   const requirements = linkRequirements(anchor ? [...seen, anchor] : seen, observeMissing);
-  const includePending = !anchor && requirements.partitions.length > 0;
-  const checkpoint = (input: ReturnType<typeof linkRequirements>) =>
+  const checkpoint = (input: ReturnType<typeof linkRequirements>, includePending: boolean) =>
     readLinkCheckpoint.run(transport, {
       ...input,
       include_pending: includePending,
       route: routeOf(subject)!,
       subject_id: subject,
     });
-  let behind = requirements.partitions.length ? await checkpoint(requirements) : null;
-  if (includePending) {
+  let behind = requirements.partitions.length ? await checkpoint(requirements, true) : null;
+  // The same statement probes for an unfinished merge when every required checkpoint is covered.
+  // Only a trailing Subject anchor can need an independent proof of the unprocessed events.
+  if (requirements.partitions.length && (!behind || behind.pending_merge || !anchor)) {
     observe?.(behind?.pending_merge ? 'merge' : behind ? checkpointWaitReason(behind, subject) : 'deadline');
     return behind === null;
   }
@@ -146,7 +149,7 @@ export async function subjectLinksCovered(
       ),
       observeMissing,
     );
-    behind = otherRequirements.partitions.length ? await checkpoint(otherRequirements) : null;
+    behind = otherRequirements.partitions.length ? await checkpoint(otherRequirements, false) : null;
   }
   if (behind) {
     observe?.(checkpointWaitReason(behind, subject));
@@ -179,14 +182,19 @@ export async function linksCaughtUp(
   const readPoll = anchor ? withReadTransaction : withReadStatement;
   try {
     while (Date.now() < deadline) {
-      const covered = await readPoll(
-        pool,
-        (client) =>
-          subjectLinksCovered(client, seen, subject, observeMissing, anchor, (reason) => {
-            lastObservation = reason;
-          }),
-        deadline,
-      );
+      const poll = (until: number) =>
+        readPoll(
+          pool,
+          (client) =>
+            subjectLinksCovered(client, seen, subject, observeMissing, anchor, (reason) => {
+              lastObservation = reason;
+            }),
+          until,
+        );
+      const covered =
+        !anchor && !observeMissing && !observeWait && members.length === 0
+          ? await observePageLinkCheckpoint(pool, subject, seen, deadline, poll)
+          : await poll(deadline);
       const pendingMembers = covered && members.length ? await pendingMergeSources(pool, members, deadline) : [];
       if (covered && pendingMembers.length === 0) return true;
       if (pendingMembers.length) lastObservation = 'merge';

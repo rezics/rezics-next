@@ -1,6 +1,6 @@
 import { subjectHref } from '../../subject/subject-href';
 import { candidateContext } from '../pages/visit-host-port';
-import { characterUuid } from './character-profile';
+import { catalogueUuid as characterUuid } from './contract/address';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

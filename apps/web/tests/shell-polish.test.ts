@@ -150,7 +150,7 @@ test(
   'the logo link is named after the site in every locale',
   async () => {
     for (const locale of locales) {
-      const page = await open(`/${locale}`, { javaScriptEnabled: false, viewport: phone });
+      const page = await open(`/${locale}`, { javaScriptEnabled: false });
       const logo = page.getByRole('banner').getByRole('link', { name: 'REZICS', exact: true });
       expect(await logo.count(), locale).toBe(1);
       expect(await logo.getAttribute('href'), locale).toBe(`/${locale}`);

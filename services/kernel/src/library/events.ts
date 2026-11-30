@@ -22,8 +22,9 @@ export const LIBRARY_EVENTS = {
   'com.rezics.library.follow-count.applied.v1': Type.Object({ targetId: id }, { additionalProperties: false }),
   'com.rezics.library.follow-count.withdrawn.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.shelf-maintenance.advanced.v1': Type.Object({ accountId: id }, { additionalProperties: false }),
+  // A full custody page removes 80 holds. A partial page can remove 79 holds and both parent records.
   'com.rezics.library.collection.retention-purged.v1': Type.Object(
-    { collectionId: id, deletionId: id, removed: Type.Integer({ minimum: 1, maximum: 64 }) },
+    { collectionId: id, deletionId: id, removed: Type.Integer({ minimum: 1, maximum: 81 }) },
     { additionalProperties: false },
   ),
   'com.rezics.library.type-preparation.changed.v1': Type.Object({ preparationId: id }, { additionalProperties: false }),

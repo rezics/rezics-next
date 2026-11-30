@@ -1,5 +1,5 @@
 import { knowledgeMediaQuery, type KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
-import { createKernelClient, type KernelClient } from '@rezics/client';
+import { createKernelClient, type KernelClient } from '@rezics/client/transport';
 import type { ZoneImagePurpose } from '@rezics/composition';
 import { isPlatformClosedProblem } from '../kernel/platform-closed.ts';
 

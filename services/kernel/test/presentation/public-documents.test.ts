@@ -6,12 +6,19 @@ import { fromPlainText, checkDocument, serializeDocument } from '@rezics/documen
 import { MAX_PAGE_DOCUMENTS, planReads, platformRegistry } from '@rezics/composition';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createApp } from '../../src/http/app.ts';
-import { withRequestDeadline } from '../../src/request/deadline.ts';
+import scanPartitions from '../../src/events/scan-partitions.sql';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { platformProfile } from '../../src/presentation/setup.ts';
-import { MAX_PAGE_READS, PageReadBudget, PageReadError, readPage } from '../../src/presentation/reads.ts';
+import {
+  MAX_PAGE_READS,
+  PageReadBudget,
+  PageReadError,
+  readPage,
+  withPageReadLifetime,
+} from '../../src/presentation/reads.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
@@ -57,6 +64,18 @@ async function call(method: string, path: string, body?: unknown, author = false
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
   );
+  // Production runs this relay next to HTTP. Drain its real inventory after writes,
+  // including foreign homes advanced by the command, outside measured reads.
+  if (author && method !== 'GET' && path !== '/v1/pages:read' && response.ok) {
+    const links = linkProjection(db.admin);
+    for (const { partition_no: partition } of await scanPartitions.run(db.admin, { consumer: links.consumer })) {
+      for (;;) {
+        const progress = await links.run(partition);
+        if (progress.status === 'busy') throw new Error('Unexpected concurrent document fixture relay');
+        if (!progress.envelopes) break;
+      }
+    }
+  }
   return { response, body: response.status === 204 ? null : await response.json() };
 }
 async function created(
@@ -544,9 +563,15 @@ test('shared subject aliases and document references incur one native operation 
 });
 
 test('in-process native dispatch retains the aggregate request deadline', async () => {
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + 1_000;
   const native = createApp({ pool: db.pool }).get('/deadline', ({ job }) => ({ deadline: job.deadline }));
-  const response = await withRequestDeadline(deadline, () => native.handle(new Request('http://kernel.test/deadline')));
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ deadline });
+  const incoming = new Request('http://kernel.test/v1/pages:read');
+  await withPageReadLifetime(incoming, deadline, async (lifetime) => {
+    const response = await lifetime.dispatch(
+      (request) => native.handle(request),
+      new Request('http://kernel.test/deadline'),
+    );
+    expect(response.status).toBe(200);
+    expect((await lifetime.result(response)).body).toEqual({ deadline });
+  });
 });

@@ -1,3 +1,5 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { readAgentPage } from '../features/pages/agent-actions';
 import { PublicRealmsRoute } from '../accounts/public-profile/realm-windows/route';
 import { PublicAccountState } from '../accounts/public-profile/view';
@@ -6,7 +8,7 @@ import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
-import { agentPageHead, agentPagePaths, agentPathView, agentViewAvailable } from '../features/pages/agent-page';
+import { agentPagePaths, agentPathView, agentViewAvailable } from '../features/pages/agent-page';
 import { canonicalRedirect, keepSearch } from '../subject/subject-href';
 import { agentPath } from '../features/pages/agent';
 import { agentViewQuery } from '../features/pages/agent-queries';
@@ -114,9 +116,9 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
       paths: agentPagePaths(canonicalHandle, view),
     };
   },
-  head: ({ loaderData }) =>
+  head: async ({ loaderData }) =>
     loaderData?.kind === 'page'
-      ? agentPageHead(
+      ? (await import('../features/pages/agent-page')).agentPageHead(
           { ...loaderData.overview, account: loaderData.page.account! },
           getLocale(),
           publicOrigin(),

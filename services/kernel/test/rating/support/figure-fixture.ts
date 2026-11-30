@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { decodeJwt } from 'jose';
 import type { Account, Command } from '../../../../../specs/community-driver.ts';
 import { GLOBAL_CONTEXT } from '../../../src/access/gates/catalogue.ts';
@@ -176,12 +176,12 @@ export async function createFigureFixture(
       if (partitionOf(routeOf(id)!) !== partition) throw new Error('Subject route did not match its command anchor');
       subjectIds.push(id);
     }
-    const vote = async (subjectId: string, voter: Account, units: number) => {
+    const vote = async (subjectId: string, voter: Account, units: number | null) => {
       await checked({
         actor: voter,
-        method: 'PUT',
+        method: units === null ? 'DELETE' : 'PUT',
         path: `/v1/subjects/${subjectId}/ratings/${STANDARD_QUESTION_ID}/vote`,
-        body: { units },
+        ...(units === null ? {} : { body: { units } }),
       });
     };
     const drain = async () => {
@@ -191,10 +191,16 @@ export async function createFigureFixture(
       const response = await checked({ actor: null, method: 'GET', path: `/v1/subjects/${subjectId}/figure` });
       const body = (await response.json()) as { figure: PublicFigureView };
       const etag = response.headers.get('etag');
-      if (etag === null) throw new Error('Public figure response is missing its revision ETag');
+      const expectedTag = '"' + createHash('sha256').update(JSON.stringify(body)).digest('hex') + '"';
+      if (etag !== expectedTag) throw new Error('Public figure response ETag differs from its representation');
       return { ...body, etag };
     };
-    const published = async (subjectId: string, count: number, populationId = GLOBAL_CONTEXT.id) => {
+    const published = async (
+      subjectId: string,
+      count: number,
+      populationId = GLOBAL_CONTEXT.id,
+      publication: { mean?: number; prior?: boolean } = {},
+    ) => {
       const deadline = Date.now() + 60_000;
       for (;;) {
         await drain();
@@ -209,7 +215,12 @@ export async function createFigureFixture(
             [routeOf(subjectId), subjectId, STANDARD_QUESTION_ID, populationId],
           )
         ).rows[0];
-        if (row?.count === count) return row;
+        if (
+          row?.count === count &&
+          (publication.mean === undefined || row.mean === publication.mean) &&
+          (!publication.prior || row.priorEpoch !== null)
+        )
+          return row;
         if (Date.now() > deadline) throw new Error(`Figure did not publish ${count} votes: ${JSON.stringify(row)}`);
         await Bun.sleep(20);
       }

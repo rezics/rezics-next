@@ -58,6 +58,8 @@ import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
 import { PageSectionLinkContext } from '../features/pages/layout';
+import { CatalogueContextExpected } from '../features/pages/catalogue-list-context/secondary';
+import './catalogue.css';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
 export { zonePageTitle, zoneRouteHeading } from './zone-title';
@@ -633,18 +635,22 @@ export function ZoneComposedPage({
     <ZoneShell zone={page.zone} locale={visit.locale} route={route}>
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => (
-          <RoutePage
-            page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
-            locale={visit.locale}
-            heading={zonePageHeading(page, visit)}
-            messages={subjectPageMessages(visit.locale)}
-            link={link ?? memberLink}
-            currentHref={slots.currentHref}
-            {...(listHref ? { listHref } : {})}
-            memberHref={memberHref}
-            renderJsonLd={false}
-            {...(nonce !== undefined ? { nonce } : {})}
-          />
+          <CatalogueContextExpected.Provider value={false}>
+            <div data-zone-catalogue>
+              <RoutePage
+                page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
+                locale={visit.locale}
+                heading={zonePageHeading(page, visit)}
+                messages={subjectPageMessages(visit.locale)}
+                link={link ?? memberLink}
+                currentHref={slots.currentHref}
+                {...(listHref ? { listHref } : {})}
+                memberHref={memberHref}
+                renderJsonLd={false}
+                {...(nonce !== undefined ? { nonce } : {})}
+              />
+            </div>
+          </CatalogueContextExpected.Provider>
         )}
       </ZonePageSurface>
     </ZoneShell>

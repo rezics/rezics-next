@@ -100,6 +100,8 @@ export type ReadingPageCitationPost = Readonly<{
   availability: 'available' | 'erased' | 'withheld';
   revisionId?: string;
   disclosure: 'absent' | 'visible' | 'withheld';
+  currentQuestions?: readonly ReadingPageCitationQuestion[];
+  voteCitations?: readonly { questionId: string; units: number; revision: number }[];
   voteCitation?: Readonly<{ questionId: string; units: number; revision: number }> | null;
 }>;
 export type ReadingPageCitationThread = Readonly<{
@@ -111,15 +113,34 @@ export type ReadingPageCitationThread = Readonly<{
 export type ReadingPageReviewTarget =
   | { state: 'available'; subject: { id: string; kind: string; label: { value: string; language: string } | null } }
   | { state: 'absent' | 'withheld' | 'unavailable' };
+export type ReadingPageCitationQuestion = {
+  id: string;
+  label: string;
+  revision: number;
+  realmId?: string;
+  scale: { min: number; max: number; displayStep: number };
+};
 export type ReadingPagePublishedCitation =
-  | { state: 'available'; questionId: string; units: number; voteRevision: number; metadata: { state: 'unavailable' } }
+  | {
+      state: 'available';
+      questionId: string;
+      units: number;
+      voteRevision: number;
+      currentQuestion?: ReadingPageCitationQuestion;
+      metadata: { state: 'unavailable' };
+    }
   | { state: 'absent' | 'withheld' };
 export type ReadingPageReviewContext = {
   source: { threadId: string; postId: string; revisionId: string | null };
   target: ReadingPageReviewTarget;
   citations: {
     state: 'current';
-    items: { postId: string; sourceRevisionId: string | null; citation: ReadingPagePublishedCitation }[];
+    items: {
+      postId: string;
+      sourceRevisionId: string | null;
+      citation: ReadingPagePublishedCitation;
+      citations?: ReadingPagePublishedCitation[];
+    }[];
   };
 };
 export type ReadingPageReviewTargetPort = Readonly<{

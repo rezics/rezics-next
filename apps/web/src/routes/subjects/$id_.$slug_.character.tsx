@@ -7,7 +7,7 @@ import {
   parseCharacterCorrectionSearch,
   parseCharacterCorrectionUrl,
 } from '../../features/catalogue/character-correction-visit';
-import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
+import { classificationHandoffSearch } from '../../features/catalogue/contract/address';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from '../../features/pages/visit-host-port';

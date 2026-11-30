@@ -1,5 +1,5 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { libraryShelfType, shelfHref } from '../../library/settings-adapter';
+import { libraryShelfType, shelfHref } from '../../library/shelf-params';
 import { m } from '../../paraglide/messages.js';
 
 export const bookLinkClass = buttonVariants({

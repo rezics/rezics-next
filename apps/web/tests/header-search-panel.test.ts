@@ -395,13 +395,13 @@ test('ready suggestions keep localized canonical targets and each member type fr
   expect(markup).toContain('data-ratio="3:4"');
 });
 
-test('phone sheet and unavailable filters preserve the same input and query', () => {
+test('phone sheet links to the Search editor when the host has no registered filters', () => {
   let state = initialHeaderSearchState(undefined, 'Prince');
   state = reduceHeaderSearchState(state, { type: 'open-phone' });
   const markup = present(state);
   expect(inputCount(markup)).toBe(1);
   expect(markup).toContain('role="dialog" aria-modal="true"');
-  expect(markup).toContain(m.header_search_filters_unavailable());
+  expect(markup).toContain('href="/en/search?q=Prince#search-filters"');
   state = reduceHeaderSearchState(state, { type: 'outside' });
   expect(state.phoneSheet).toBe(false);
   expect(state.query).toBe('Prince');
@@ -538,7 +538,6 @@ test('recent history round-trips native query text without trimming its meaning'
 });
 
 test('the sole phone discovery placement reuses the strict Search Realm reader while preserving lifecycle and request bounds', async () => {
-  const { RealmDiscoverySection } = await import('../src/community/realm-discovery');
   const source = await Bun.file(new URL('../src/search/realm-discovery-section.tsx', import.meta.url)).text();
   expect(source).toContain("from '../community/realm-discovery'");
   expect(source).toContain('readRealmDiscovery, type RealmDiscoveryWindow');
@@ -555,10 +554,10 @@ test('the sole phone discovery placement reuses the strict Search Realm reader w
       return { kind: 'unavailable' };
     },
   });
-  const original = renderToStaticMarkup(
-    createElement(RealmDiscoverySection, { sort: 'trending', state: { kind: 'loading' }, locale: 'zh-Hant' }),
-  );
-  expect(markup).toContain(original);
+  const options = { locale: 'zh-Hant' } as const;
+  expect(markup).toContain(m.realm_discovery_loading({}, options));
+  expect(markup).toContain(m.realm_discovery_ranking_help({ title: m.realm_discovery_trending({}, options) }, options));
+  expect(markup).not.toContain(m.realm_discovery_trending_window({}, options));
   expect(markup.match(/data-slot="realm-discovery"/gu) ?? []).toHaveLength(1);
   expect(markup).not.toContain('data-realm-discovery-producer');
   expect(calls).toBe(0);

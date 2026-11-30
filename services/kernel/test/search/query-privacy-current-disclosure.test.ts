@@ -194,6 +194,80 @@ test('a withheld property is absent from the current subject even when the engin
   expect([...current.values()][0]).not.toHaveProperty('facts');
 });
 
+test('one native disclosure checks all admitted kinds and retains each actual candidate revision and kind', async () => {
+  const rows = [book(1), book(2, { type: 'schema:Movie' })];
+  const first = hit(1);
+  const movie = { ...hit(2), key: { ...hit(2).key, owner: 'semantic' as const, kind: 'schema:Movie' } };
+  const wrongKind = { ...first, key: { ...first.key, owner: 'semantic' as const, kind: 'schema:Movie' } };
+  const staleRevision = { ...first, revision: '0' };
+  const candidates = [movie, staleRevision, first, wrongKind];
+  let releaseReads = 0;
+  const read = (changeHead: boolean) =>
+    currentDiscoveryCandidates(
+      registry(rows),
+      candidates,
+      { kind: { in: ['schema:Book', 'schema:Movie'] } },
+      bundledRelease,
+      {
+        ...context,
+        async observeRelationRelease() {
+          releaseReads++;
+          return { digest: 'release', head: changeHead ? releaseReads : 1, release: bundledRelease };
+        },
+      },
+    );
+  expect([...(await read(false)).keys()]).toEqual([movie, first]);
+  expect(releaseReads).toBe(2);
+  await expect(read(true)).rejects.toMatchObject({ code: 'index_not_ready' });
+  expect(releaseReads).toBe(4);
+});
+
+test('terminal revalidation uses the original predicate release when hydration changes the head', async () => {
+  const row = book(1);
+  const base = registry([row]).get(row.type);
+  if (base.owner !== 'semantic') throw new Error('Expected Subject owner');
+  const home = subjectPartition(row.id);
+  let head = 1;
+  let releaseReads = 0;
+  const owner = registry([row], {
+    semantic: {
+      source: {
+        ...base.source,
+        async readCandidateTerms() {
+          return new Map([[home, { partition: home, position: 3n, subjects: [row] }]]);
+        },
+      },
+      hydrate: base.hydrate,
+      async hydrateCurrent(ids, reader) {
+        head = 2;
+        return base.hydrate(ids, reader);
+      },
+      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
+    },
+  });
+  const verifiers: (() => Promise<boolean>)[] = [];
+  const result = await currentDiscoveryCandidates(
+    owner,
+    [hit(1)],
+    undefined,
+    bundledRelease,
+    {
+      ...context,
+      async observeRelationRelease() {
+        releaseReads++;
+        return { digest: 'same definition', head, release: bundledRelease };
+      },
+    },
+    undefined,
+    (verify) => verifiers.push(verify),
+  );
+  expect(result.size).toBe(1);
+  expect(verifiers).toHaveLength(1);
+  expect(releaseReads).toBe(2);
+  expect(await verifiers[0]!()).toBe(false);
+  expect(releaseReads).toBe(3);
+});
+
 test('a public-to-private change during paused indexing drops the stale engine hit without reordering survivors', async () => {
   const subjects = [book(1), book(2), book(3)];
   const candidates = [hit(1), hit(2), hit(3)];

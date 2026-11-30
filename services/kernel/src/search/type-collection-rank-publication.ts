@@ -195,14 +195,9 @@ async function readDirty(pool: Pool, allocation: Allocation, deadline: number): 
     deadline,
     async (tx) => {
       const result = await tx.query<DirtyWriter>(
-        `WITH home AS MATERIALIZED (
-         SELECT partition_no FROM search.type_collection_rank_dirty
-         WHERE physical_target=$1 AND incarnation=$2 ORDER BY partition_no,subject LIMIT 1
-       )
-       SELECT d.partition_no,d.subject::text,d.owner_epoch,d.source_position::text,d.rank
-       FROM home h JOIN search.type_collection_rank_dirty d
-         ON (d.partition_no,d.physical_target,d.incarnation)=(h.partition_no,$1,$2)
-       ORDER BY d.subject LIMIT ${BATCH}`,
+        `SELECT partition_no,subject::text,owner_epoch,source_position::text,rank
+         FROM search.type_collection_rank_dirty d WHERE physical_target=$1 AND incarnation=$2
+         ORDER BY d.partition_no,d.subject LIMIT ${BATCH}`,
         target(allocation),
       );
       return result.rows;
@@ -216,15 +211,25 @@ async function drainDirty(
   allocation: Allocation,
   rows: readonly DirtyWriter[],
   deadline: number,
-): Promise<void> {
-  const home = rows[0]!.partition_no;
+  homeLimit = 1,
+): Promise<number> {
+  const homes = new Map<number, DirtyWriter[]>();
+  for (const row of rows) {
+    let batch = homes.get(row.partition_no);
+    if (!batch) {
+      if (homes.size === homeLimit) break;
+      batch = [];
+      homes.set(row.partition_no, batch);
+    }
+    batch.push(row);
+  }
   await runCommand(pool, { partition: 0, deadline }, async (tx) => {
     const build = await readBuild(tx, allocation, true);
     if (!build) throw new SearchUnavailableError('Collection rank allocation changed before settlement');
     await settleTypeCollectionRank(
       tx,
       allocation,
-      rows.map((row) => ({
+      [...homes.values()].flat().map((row) => ({
         subject: row.subject,
         ownerEpoch: row.owner_epoch,
         sourcePosition: BigInt(row.source_position),
@@ -233,23 +238,25 @@ async function drainDirty(
     );
     return noEffect(undefined);
   });
-  await runCommand(pool, { partition: home, deadline }, async (tx) => {
-    // A producer can replace the processed version before this acknowledgement.
-    await tx.query(
-      `DELETE FROM search.type_collection_rank_dirty d
+  for (const [home, batch] of homes)
+    await runCommand(pool, { partition: home, deadline }, async (tx) => {
+      // A producer can replace the processed version before this acknowledgement.
+      await tx.query(
+        `DELETE FROM search.type_collection_rank_dirty d
        USING jsonb_to_recordset($4::jsonb) AS r(subject uuid,owner_epoch integer,source_position bigint)
        WHERE (d.partition_no,d.physical_target,d.incarnation,d.subject) = ($1,$2,$3,r.subject)
          AND (d.owner_epoch,d.source_position)=(r.owner_epoch,r.source_position)`,
-      [
-        home,
-        ...target(allocation),
-        JSON.stringify(
-          rows.map(({ subject, owner_epoch, source_position }) => ({ subject, owner_epoch, source_position })),
-        ),
-      ],
-    );
-    return noEffect(undefined);
-  });
+        [
+          home,
+          ...target(allocation),
+          JSON.stringify(
+            batch.map(({ subject, owner_epoch, source_position }) => ({ subject, owner_epoch, source_position })),
+          ),
+        ],
+      );
+      return noEffect(undefined);
+    });
+  return homes.size;
 }
 
 /** The erasure owner calls this after adopting its writer fence for these exact keys. */
@@ -266,28 +273,35 @@ export async function settleTypeCollectionRankErasure(
     if (route === null) throw new TypeError('Invalid Collection rank erasure Subject');
     return partitionOf(route);
   });
-  const dirty = await withBoundedReadConnection(pool, deadline, async (tx) => {
-    if (!(await readBuild(tx, allocation))) return null;
-    const result = await tx.query<DirtyWriter>(
-      `SELECT d.partition_no,d.subject::text,d.owner_epoch,d.source_position::text,d.rank
+  const dirty = await withBoundedReadConnection(
+    pool,
+    deadline,
+    async (tx) => {
+      if (!(await readBuild(tx, allocation))) return null;
+      const result = await tx.query<DirtyWriter>(
+        `SELECT d.partition_no,d.subject::text,d.owner_epoch,d.source_position::text,d.rank
        FROM unnest($3::integer[],$4::uuid[]) AS k(home,subject)
        JOIN search.type_collection_rank_dirty d
          ON (d.partition_no,d.physical_target,d.incarnation,d.subject)=(k.home,$1,$2,k.subject)
        ORDER BY d.partition_no,d.subject`,
-      [...target(allocation), homes, subjects],
-    );
-    return result.rows;
-  }, readOptions);
+        [...target(allocation), homes, subjects],
+      );
+      return result.rows;
+    },
+    readOptions,
+  );
   if (dirty === null) return true;
   if (dirty.length) {
     // Each durable source acknowledgement has its own native home.
-    const batch = dirty.filter((row) => row.partition_no === dirty[0]!.partition_no);
-    await drainDirty(pool, allocation, batch, deadline);
+    await drainDirty(pool, allocation, dirty, deadline);
     return false;
   }
-  return withBoundedReadConnection(pool, deadline, async (tx) => {
-    const unsettled = await tx.query(
-      `SELECT 1
+  return withBoundedReadConnection(
+    pool,
+    deadline,
+    async (tx) => {
+      const unsettled = await tx.query(
+        `SELECT 1
        FROM unnest($3::integer[],$4::uuid[]) AS k(home,subject)
        LEFT JOIN search.identity_writer w
          ON (w.partition_no,w.physical_target,w.original_id,w.incarnation)=(k.home,$1,k.subject,$2)
@@ -296,10 +310,12 @@ export async function settleTypeCollectionRankErasure(
        WHERE w.writer_token IS NOT NULL OR w.source_position IS NULL OR r.source_position IS NULL
          OR (w.owner_epoch,w.source_position)<>(r.owner_epoch,r.source_position)
        LIMIT 1`,
-      [...target(allocation), homes, subjects],
-    );
-    return !unsettled.rowCount;
-  }, readOptions);
+        [...target(allocation), homes, subjects],
+      );
+      return !unsettled.rowCount;
+    },
+    readOptions,
+  );
 }
 
 async function publish(pool: Pool, allocation: Allocation, previous: Build, deadline: number): Promise<void> {
@@ -350,14 +366,15 @@ export async function advanceTypeCollectionRank(input: {
   const physicalTarget = subjectIndexName(prefix, generation);
   const incarnation = await readSubjectIndexUuid(search, prefix, generation);
   const allocation = { physicalTarget, incarnation };
-  for (let turn = 0; turn < TURNS && Date.now() < deadline; turn++) {
+  let remaining = TURNS;
+  while (remaining > 0 && Date.now() < deadline) {
     const build = await withBoundedReadConnection(pool, deadline, (tx) => readBuild(tx, allocation), readOptions);
     if (!build) {
       await admitBuild(pool, allocation, deadline);
       return;
     }
     const dirty = await readDirty(pool, allocation, deadline);
-    if (dirty.length) await drainDirty(pool, allocation, dirty, deadline);
+    remaining -= dirty.length ? await drainDirty(pool, allocation, dirty, deadline, remaining) : 1;
     if (build.backfill_complete) {
       if (dirty.length) continue;
       await publish(pool, allocation, build, deadline);

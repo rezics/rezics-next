@@ -187,7 +187,7 @@ export function outsideSearchTurn<T>(work: () => T): T {
   return turn ? turn.outside(run) : run();
 }
 
-async function withSearchTurn<T>(context: SearchTurnContext | undefined, work: (turn: SearchTurn) => Promise<T>) {
+export async function withSearchTurn<T>(context: SearchTurnContext | undefined, work: (turn: SearchTurn) => Promise<T>) {
   const parent = searchTurns.getStore();
   if (parent && context === undefined) return parent.call(() => work(parent));
   const turn = admitSearchTurn({
@@ -1662,25 +1662,81 @@ async function readDiscoveryIndexHits(
   return hits;
 }
 
-async function discoveryScopesEmpty(
-  search: OpenSearch,
-  target: DiscoveryTarget,
-  scopes: readonly ReturnType<typeof discoveryIndexTerms>[],
-) {
+type DiscoveryScope = { partition: number; owner: string; kind: DiscoveryMetadataKind | undefined };
+
+function discoveryScope(partition: number, owner: string, kind?: DiscoveryMetadataKind): DiscoveryScope {
+  return { partition, owner, kind };
+}
+
+function discoveryScopeQuery(scopes: readonly DiscoveryScope[]) {
+  // Group only identical owner/kind pairs. A home belonging to another pair must never enter this union.
+  const groups = new Map<string, { owner: string; kind: DiscoveryMetadataKind | undefined; partitions: Set<number> }>();
+  for (const { partition, owner, kind } of scopes) {
+    const key = JSON.stringify([owner, kind]);
+    const group = groups.get(key) ?? { owner, kind, partitions: new Set<number>() };
+    group.partitions.add(partition);
+    groups.set(key, group);
+  }
+  const should = Array.from(groups.values(), ({ owner, kind, partitions }) => ({
+    bool: {
+      filter: [{ term: { owner } }, ...(kind ? [{ term: { kind } }] : []), { terms: { partition: [...partitions] } }],
+    },
+  }));
+  return { bool: { should, minimum_should_match: 1 } };
+}
+
+async function discoveryScopesEmpty(search: OpenSearch, target: DiscoveryTarget, scopes: readonly DiscoveryScope[]) {
   // A complete empty union proves absence in every exact scope. Any hit keeps the keyed path.
   const hits = await readDiscoveryIndexHits(search, target, {
     size: 1,
     _source: false,
-    query: { bool: { should: scopes.map((filter) => ({ bool: { filter } })), minimum_should_match: 1 } },
+    query: discoveryScopeQuery(scopes),
   });
   return hits.length === 0;
+}
+
+/** A complete terms aggregation covers every requested home, even when a neighbouring home has indexed rows. */
+async function emptyDiscoveryHomes(
+  pool: Pool,
+  search: OpenSearch,
+  target: DiscoveryTarget,
+  scopes: readonly DiscoveryScope[],
+) {
+  const homes = new Set(scopes.map(({ partition }) => partition));
+  return withDiscoveryTarget(pool, search, target, async (_client, index) => {
+    const { body } = await search.request<unknown>(
+      'POST',
+      `/${index}/_search`,
+      {
+        size: 0,
+        query: discoveryScopeQuery(scopes),
+        aggs: { homes: { terms: { field: 'partition', size: homes.size, shard_size: homes.size } } },
+      },
+      { query: { allow_partial_search_results: false } },
+    );
+    assertCompleteSearch(body);
+    const terms = record(body) && record(body.aggregations) && body.aggregations.homes;
+    if (
+      !record(terms) ||
+      terms.sum_other_doc_count !== 0 ||
+      terms.doc_count_error_upper_bound !== 0 ||
+      !Array.isArray(terms.buckets)
+    )
+      throw new TypeError('Incomplete Discovery partition aggregation');
+    for (const bucket of terms.buckets) {
+      if (!record(bucket) || typeof bucket.key !== 'number' || !homes.delete(bucket.key))
+        throw new TypeError('Invalid Discovery partition aggregation');
+    }
+    if (homes.size) await requireDiscoveryIndexFormat(search, index);
+    return homes;
+  });
 }
 
 function guardedDiscoveryScopesEmpty(
   pool: Pool,
   search: OpenSearch,
   target: DiscoveryTarget,
-  scopes: readonly ReturnType<typeof discoveryIndexTerms>[],
+  scopes: readonly DiscoveryScope[],
 ) {
   return withDiscoveryTarget(pool, search, target, async (_client, index) => {
     const empty = await discoveryScopesEmpty(search, target, scopes);
@@ -1902,18 +1958,23 @@ async function certifyEmptyDiscoveryFrontiers(
       const metadata = await readEmptyMetadataPages(candidates, metadataProducers, true);
       const rows = [...core, ...metadata].map(({ row }) => row);
       if (rows.length <= DISCOVERY_POPULATION_CONCURRENCY) return [];
-      const empty = await guardedDiscoveryScopesEmpty(
+      const empty = await emptyDiscoveryHomes(
         pool,
         search,
         target,
         rows.map(({ partition, owner }) => {
-          if (owner === 'accounts' || owner === 'semantic') return discoveryIndexTerms(partition, owner);
-          return discoveryIndexTerms(partition, owner === 'collection' ? 'commerce' : 'content', owner);
+          if (owner === 'accounts' || owner === 'semantic') return discoveryScope(partition, owner);
+          return discoveryScope(partition, owner === 'collection' ? 'commerce' : 'content', owner);
         }),
       );
-      if (!empty) return [];
+      if (!empty.size) return [];
       await checkCapability();
-      const currentCore = new Map((await readCore(core.map(({ row }) => row))).map((value) => [value.row, value]));
+      const currentCore = new Map(
+        (await readCore(core.map(({ row }) => row).filter((row) => empty.has(row.partition)))).map((value) => [
+          value.row,
+          value,
+        ]),
+      );
       const stable = core
         .filter(({ row, position, witness }) => {
           const current = currentCore.get(row);
@@ -1922,7 +1983,7 @@ async function certifyEmptyDiscoveryFrontiers(
         .map((value) => ({ ...value, epoch: value.row.native_epoch }));
       const stableMetadata: { row: Population; position: bigint; epoch: number | null; witness?: undefined }[] = [];
       for (const kind of SECOND_SCOPE_PUBLIC_METADATA_KINDS) {
-        const entries = metadata.filter(({ row }) => row.owner === kind);
+        const entries = metadata.filter(({ row }) => row.owner === kind && empty.has(row.partition));
         if (!entries.length) continue;
         const homes = entries.map(({ row }) => row.partition);
         const producer = metadataProducers[kind]!;
@@ -1964,11 +2025,10 @@ function reconciliationEmptyIndexProbe(
   const candidates = batch.filter(initialEmptyCandidate);
   const metadataRows = candidates.filter((row) => row.owner !== 'accounts' && row.owner !== 'semantic');
   if (coreRows.length < 2 && metadataRows.length === 0) return undefined;
-  const coreScopes: ReturnType<typeof discoveryIndexTerms>[] = [];
-  const metadataScopes: ReturnType<typeof discoveryIndexTerms>[] = [];
-  const guardedEmpty = (scopes: readonly ReturnType<typeof discoveryIndexTerms>[]) =>
-    guardedDiscoveryScopesEmpty(pool, search, target, scopes);
-  async function optionalEmpty(scopes: readonly ReturnType<typeof discoveryIndexTerms>[]) {
+  const coreScopes: DiscoveryScope[] = [];
+  const metadataScopes: DiscoveryScope[] = [];
+  const guardedEmpty = (scopes: readonly DiscoveryScope[]) => guardedDiscoveryScopesEmpty(pool, search, target, scopes);
+  async function optionalEmpty(scopes: readonly DiscoveryScope[]) {
     try {
       return await guardedEmpty(scopes);
     } catch (error) {
@@ -1995,7 +2055,7 @@ function reconciliationEmptyIndexProbe(
     },
     async isCoreEmpty(row: Population, candidate: boolean) {
       if (coreRows.length < 2) return false;
-      if (candidate) coreScopes.push(discoveryIndexTerms(row.partition, row.owner));
+      if (candidate) coreScopes.push(discoveryScope(row.partition, row.owner));
       probe.observed(row);
       if (!candidate) return false;
       if (await probe.checkEmptyPage()) return true;
@@ -2004,7 +2064,7 @@ function reconciliationEmptyIndexProbe(
     async isInitialMetadataEmpty(row: Population, candidate: boolean) {
       if (candidate) {
         const kind = row.owner as DiscoveryMetadataKind;
-        metadataScopes.push(discoveryIndexTerms(row.partition, kind === 'collection' ? 'commerce' : 'content', kind));
+        metadataScopes.push(discoveryScope(row.partition, kind === 'collection' ? 'commerce' : 'content', kind));
       }
       probe.observed(row);
       if (!candidate) return false;
@@ -2086,7 +2146,7 @@ function metadataEmptyIndexProbe(search: OpenSearch, target: DiscoveryTarget, ba
   );
   if (candidates.size < 2) return undefined;
   const scopes = [...candidates].map((row) =>
-    discoveryIndexTerms(
+    discoveryScope(
       row.partition,
       row.owner === 'collection' ? 'commerce' : 'content',
       row.owner as DiscoveryMetadataKind,
@@ -2162,21 +2222,12 @@ async function restartMetadataReconciliation(pool: Pool, target: DiscoveryTarget
 }
 
 export async function discoveryAliasMatches(search: OpenSearch, target: DiscoveryTarget): Promise<boolean> {
-  let response: { status: number; body: unknown };
-  try {
-    response = await search.request('GET', `/_alias/${discoveryAlias(target.prefix)}`);
-  } catch (error) {
-    if (error instanceof OpenSearchError && error.status === 404) return false;
-    throw error;
-  }
-  if (response.status === 404) return false;
-  if (response.status !== 200 || !record(response.body))
-    throw new SearchUnavailableError('Discovery activation alias is unavailable');
-  return (
-    Object.keys(response.body).length === 1 &&
-    Object.hasOwn(response.body, discoveryIndexName(target.prefix, target.generation)) &&
-    (await discoveryPhysicalTargetMatches(search, target))
+  const physical = await readDiscoveryPhysicalIdentity(
+    search,
+    discoveryIndexName(target.prefix, target.generation),
+    discoveryAlias(target.prefix),
   );
+  return physical?.uuid === target.uuid && physical.incarnation === target.incarnation;
 }
 
 /** Finish only an observed activation of this durable ready target; a lost COMMIT is reread next turn. */
@@ -2635,7 +2686,28 @@ type AdvanceDiscoveryOptions = SearchTurnContext & {
   metadataProducers?: DiscoveryMetadataProducers;
   capabilityWitnesses?: DiscoveryCapabilityWitnesses;
   activeCoverage?: ReturnType<typeof createDiscoveryActiveCoverage>;
+  rolloverCoverage?: ReturnType<typeof createDiscoveryRolloverCoverage>;
 };
+
+/** A refusal schedules the next probe. A successful probe always comes from PostgreSQL. */
+export function createDiscoveryRolloverCoverage(pool: Pool) {
+  let pending: { key: string; next: number } | undefined;
+  return async (previous: DiscoveryGeneration, candidate: DiscoveryGeneration) => {
+    const from = discoveryIndexName(previous.prefix, previous.generation);
+    const to = discoveryIndexName(candidate.prefix, candidate.generation);
+    const key = JSON.stringify([from, previous.uuid, to, candidate.uuid]);
+    if (pending?.key === key && pending.next > Date.now()) return false;
+    const ready = await withSearchConnection(pool, async (client) => {
+      const result = await client.query<{ ready: boolean }>(
+        'SELECT semantic.public_filter_mixed_rollover_ready($1,$2,$3,$4) AS ready',
+        [from, previous.uuid, to, candidate.uuid],
+      );
+      return result.rows[0]?.ready === true;
+    });
+    pending = ready ? undefined : { key, next: Date.now() + 2000 };
+    return ready;
+  };
+}
 
 function readActiveCoverage(pool: Pool, active: DiscoveryGeneration, requiredKinds: readonly string[]) {
   return withSearchConnection(pool, async (client) => {
@@ -2702,7 +2774,7 @@ export async function advanceDiscovery(options: AdvanceDiscoveryOptions) {
 async function advanceDiscoveryTurn(
   options: AdvanceDiscoveryOptions,
   trace?: DiscoveryFinalizationTrace,
-): Promise<void | 'waiting-for-review-invalidation' | 'waiting-for-replay'> {
+): Promise<void | 'waiting-for-review-invalidation' | 'waiting-for-replay' | 'waiting-for-public-coverage'> {
   const { pool, search, prefix, registry } = options;
   const metadataProducers = searchTurnMetadataProducers(options.metadataProducers ?? {}, 'population');
   const requiredKinds = options.requiredKinds ?? Object.keys(metadataProducers);
@@ -2768,6 +2840,9 @@ async function advanceDiscoveryTurn(
   if (!isDeepStrictEqual(target.kinds, registry.entries.map(({ kind }) => kind).sort()))
     throw new Error('Discovery registry changed during population');
   const index = discoveryIndexName(prefix, target.generation);
+  const rolloverCoverage = options.rolloverCoverage ?? createDiscoveryRolloverCoverage(pool);
+  if (target.state === 'ready' && active && !(await rolloverCoverage(active, target)))
+    return 'waiting-for-public-coverage';
   if (target.state === 'allocated') {
     let allocationFailure: unknown;
     try {
@@ -2819,7 +2894,7 @@ async function advanceDiscoveryTurn(
             [
               prefix,
               target.generation,
-              DISCOVERY_POPULATIONS_PER_ADVANCE,
+              Math.max(DISCOVERY_POPULATIONS_PER_ADVANCE, DISCOVERY_CUT_BATCH_SIZE * (2 + requiredKinds.length)),
               reviewInvalidationPending,
               partitions ?? null,
             ],
@@ -2850,7 +2925,7 @@ async function advanceDiscoveryTurn(
         return 'retiring';
       }
       const results = await mapBounded(
-        populations.filter((row) => !settled.has(row)),
+        populations.filter((row) => !settled.has(row)).slice(0, DISCOVERY_POPULATIONS_PER_ADVANCE),
         Math.min(DISCOVERY_POPULATION_CONCURRENCY, Math.max(1, (pool.options.max ?? 10) - 1)),
         (batch) => {
           const reads = phase === 'populating' ? discoveryPageReadBatch(batch, checkCapability) : undefined;
@@ -3060,6 +3135,7 @@ async function advanceDiscoveryTurn(
   });
   trace?.step('alias-read');
   if (!(await discoveryAliasMatches(search, target))) {
+    if (previous && !(await rolloverCoverage(previous, target))) return 'waiting-for-public-coverage';
     trace?.step('alias-write');
     await observedWrite(
       () =>

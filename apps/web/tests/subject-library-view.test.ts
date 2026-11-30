@@ -1,7 +1,9 @@
 import { describe, expect, mock, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
+import { installAuthoringDom } from './helpers/authoring-dom';
+import { sessionQueryKey } from '../src/reader/lifetime/contract';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
@@ -22,7 +24,7 @@ const {
   SubjectFrame,
   SubjectViewPage: SubjectViewPageContent,
 } = await import('../src/features/pages/subject-frame');
-const { withPageVisitHost } = await import('./helpers/subject-render');
+const { renderSubject, withPageVisitHost } = await import('./helpers/subject-render');
 const SubjectViewPage = withPageVisitHost(SubjectViewPageContent);
 const { SubjectLibraryLeaf, subjectLibraryLeafQuery } = await import('../src/features/pages/subject-library-leaf');
 const queries = await import('../src/features/pages/subject-queries');
@@ -51,6 +53,7 @@ const current = `${canonical}/credits?realm=${qualifiedRealm}&node=cast&cursor=c
 const personal: SubjectLibrarySlotData = {
   session: 'signed-in',
   csrfToken: viewer.csrfToken,
+  provenance: { viewer: 'reader-a', subjectId: frame.id, readId: 'library-view-test', csrfToken: viewer.csrfToken },
   entryAvailable: true,
   entry: { subjectId: frame.id, state: 'private-state', revision: 1 },
   entryStateLabel: 'Private reader state',
@@ -74,8 +77,16 @@ function frameElement(session?: Session) {
   });
 }
 
-async function readerMarkup(session: Session, client = new QueryClient(), path = current) {
-  client.setQueryData(['exposure', 'anonymous'], ['personal_library']);
+async function readerMarkup(
+  session: Session,
+  client = new QueryClient(),
+  path = current,
+  mount: boolean | (() => void) = false,
+) {
+  client.setQueryData(sessionQueryKey, session);
+  client.setQueryData(['exposure', 'anonymous'], { subject: null, state: 'ready', admitted: ['personal_library'] });
+  const dom = mount ? installAuthoringDom('en', 1280, 900) : undefined;
+  dom?.window.history.replaceState(null, '', path);
   const root = createRootRoute({
     component: () =>
       createElement(SubjectViewPage, {
@@ -91,16 +102,31 @@ async function readerMarkup(session: Session, client = new QueryClient(), path =
   });
   const router = createRouter({
     routeTree: root,
+    isServer: !mount,
     history: createMemoryHistory({ initialEntries: [path] }),
     rewrite: {
       input: ({ url }) => deLocalizeUrl(url).href,
       output: ({ url }) => localizeUrl(url, { locale: 'en' }).href,
     },
   });
+  const element = createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }));
+  if (dom) {
+    const { createRoot } = await import('react-dom/client');
+    const host = document.createElement('main');
+    document.body.appendChild(host);
+    const mounted = createRoot(host);
+    try {
+      await router.load();
+      await act(async () => mounted.render(element));
+      if (typeof mount === 'function') mount();
+      return host.innerHTML;
+    } finally {
+      await act(async () => mounted.unmount());
+      await dom.restore();
+    }
+  }
   await router.load();
-  const html = renderToStaticMarkup(
-    createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
-  );
+  const html = renderToStaticMarkup(element);
   if (!html) throw new Error(JSON.stringify(router.state.matches.map(({ status, error }) => ({ status, error }))));
   return html;
 }
@@ -110,7 +136,9 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     const client = new QueryClient();
     sent.length = 0;
     try {
-      const html = await readerMarkup(signedOut, client);
+      const html = await readerMarkup(signedOut, client, current, () => {
+        expect(client.getQueryCache().findAll({ queryKey: ['subject-library'] })).toHaveLength(1);
+      });
       expect(html.match(/data-slot="subject-library"/g)).toHaveLength(1);
       expect(html.match(/data-library-sign-in/g)).toHaveLength(1);
       expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(current)}"`);
@@ -121,7 +149,6 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
       expect(html).not.toContain('private-state');
       expect(html).not.toContain('name="csrf_token"');
       expect(sent).toEqual([]);
-      expect(client.getQueryCache().findAll({ queryKey: ['subject-library'] })).toHaveLength(1);
     } finally {
       client.clear();
     }
@@ -130,7 +157,12 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
   test('unrelated router contexts retain the existing canonical fallback for the actual current subject', async () => {
     const client = new QueryClient();
     try {
-      const html = await readerMarkup(signedOut, client, '/en/search?realm=borrowed&return_to=https%3A%2F%2Fevil.test');
+      const html = await readerMarkup(
+        signedOut,
+        client,
+        '/en/search?realm=borrowed&return_to=https%3A%2F%2Fevil.test',
+        true,
+      );
       expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(canonical)}"`);
       expect(html).not.toContain('return_to=https');
     } finally {
@@ -138,8 +170,8 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     }
   });
 
-  test('plain companion frames still render without query or router context and make no personal read', () => {
-    const html = renderToStaticMarkup(frameElement());
+  test('companion frames render a public header and navigation without a personal Library read', async () => {
+    const html = await renderSubject(frameElement(), current);
     expect(html).toContain('data-slot="subject-header"');
     expect(html).toContain('data-slot="view-tabs"');
     expect(html).not.toContain('data-slot="subject-library"');
@@ -166,7 +198,8 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
         expect(html).not.toContain('private-state');
       }
       const html = await readerMarkup(signedOut, client);
-      expect(html).toContain('data-library-sign-in');
+      expect(html).toContain('min-h-9');
+      expect(html).not.toContain('data-library-sign-in');
       expect(html).not.toContain('private-state');
     } finally {
       client.clear();
@@ -189,7 +222,7 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     }
     for (const csrfToken of [null, 'new-session-a']) {
       const read = subjectLibraryLeafQuery(frame, 'en', { ...viewer, csrfToken });
-      expect(read.enabled).toBe(true);
+      expect(read.enabled).toBe(base.enabled);
       expect(read.select(personal)).toBe(personal);
     }
     const otherSubject = { ...frame, id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e99' };

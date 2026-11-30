@@ -18,6 +18,8 @@ import { subjectTabs } from '../src/features/pages/views';
 import { subjectPageMessages, viewTabLabels } from '../src/features/pages/route-support';
 import { CandidateValue } from '../src/features/pages/scalar-value';
 import { ReadingOverviewContext } from '../src/features/pages/reading-overview';
+import { threadLocation } from '../src/threads/thread-href';
+import { ReadingCommunity } from '../src/features/pages/reading-community';
 import { m } from '../src/paraglide/messages.js';
 import { PageVisitBinding } from '../src/subject/page-visit-binding';
 import { LibraryApplicationBoundary } from '../src/session/library-application';
@@ -116,16 +118,27 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const header = html.indexOf('data-slot="subject-header"');
     const summary = html.indexOf('data-slot="subject-summary"');
     const reviews = html.indexOf('data-slot="review-list"');
+    const community = html.indexOf('data-slot="reading-community"');
     const tools = html.indexOf('data-slot="reading-overview-tools"');
     expect(html.match(/data-slot="subject-header"/g)).toHaveLength(1);
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(html).toContain(fixture.identity.title);
     expect(header).toBeGreaterThan(-1);
     expect(summary).toBeGreaterThan(header);
-    expect(reviews).toBeGreaterThan(summary);
-    expect(tools).toBeGreaterThan(reviews);
+    const ratings = html.indexOf('data-slot="work-ratings"');
+    expect(ratings).toBeGreaterThan(summary);
+    expect(reviews).toBeGreaterThan(ratings);
+    expect(community).toBeGreaterThan(reviews);
+    expect(tools).toBeGreaterThan(community);
     expect(html).toContain('data-slot="subject-library-actions"');
-    expect(html).toContain('data-slot="book-identity-ratings"');
+    expect(html).toContain('data-slot="work-ratings"');
+    const hero = html.slice(header, html.indexOf('data-slot="view-tabs"', header));
+    expect(hero.match(/data-slot="work-overflow"/g)).toHaveLength(1);
+    expect(hero).not.toContain('data-slot="subject-header-actions"');
+    expect(hero.match(/href="#work-ratings"/g)).toHaveLength(1);
+    expect(hero.indexOf('data-slot="work-overflow"')).toBeGreaterThan(
+      hero.indexOf('data-slot="subject-library-actions"'),
+    );
     expect(html).toContain('1,203');
     expect(html).toContain('A quiet story with a lasting afterglow');
     expect(html).toContain('A place I wanted to return to');
@@ -137,9 +150,9 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(html).not.toContain('data-slot="subject-list"');
     expect(subjectTabs(fixture.page).map(({ view }) => view)).toContain('relations');
     if (domain === 'book') {
-      expect(subjectTabs(fixture.page).map(({ view }) => view)).toEqual(
-        expect.arrayContaining(['contents', 'editions']),
-      );
+      const offered = subjectTabs(fixture.page).map(({ view }) => view);
+      expect(offered).toContain('editions');
+      expect(offered).not.toContain('contents');
       expect(html).toContain('data-slot="literary-overview-destinations"');
       expect(html).toContain(`href="${hostedBookSubjectHref(fixture.identity.id, 'en')}"`);
       expect(html).toContain('href="/en/library?type=schema%3ABook"');
@@ -152,6 +165,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(sparse.html).toContain(m.subject_reviews_empty());
     expect(sparse.html).not.toContain('A quiet story with a lasting afterglow');
     expect(sparse.html).not.toContain('1,203');
+    expect(sparse.html).not.toContain('data-slot="work-rating-headline"');
     const failed = await renderPage(domain, 'section-failure');
     expect(failed.html).toContain(failed.fixture.identity.title);
     expect(failed.html).toContain('data-slot="subject-summary"');
@@ -161,6 +175,74 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(failed.html).toContain('data-slot="reading-overview-tools"');
   });
 }
+
+test('community destinations retain population and return, distinguish supplied counts and omit closed views', () => {
+  const base = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
+  const realm = '00000000-0000-4000-8000-000000000001';
+  const returnTo = `${base}#subject-heading`;
+  const navigation = { base, locale: 'en', realm, returnTo, labels: viewTabLabels() };
+  const html = renderToStaticMarkup(
+    <ReadingCommunity
+      {...navigation}
+      tabs={[
+        { view: 'overview' },
+        { view: 'reviews' },
+        { view: 'discussion', count: { value: 0, relation: 'exact' } },
+        { view: 'lists', count: { value: 1234, relation: 'lower_bound' } },
+      ]}
+    />,
+  );
+  for (const view of ['reviews', 'discussion', 'lists']) {
+    expect(html).toContain(`href="${base}/${view}?realm=${realm}&amp;via=${encodeURIComponent(returnTo)}"`);
+  }
+  const text = html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  expect(text).toBe('Join the conversation Discussion 0 Reviews Lists 1,234+');
+  expect(renderToStaticMarkup(<ReadingCommunity {...navigation} tabs={[{ view: 'details' }]} />)).toBe('');
+});
+
+test('community previews link directly to admitted first-page titles and leave cursor pages at the destination', () => {
+  const { page, identity } = readingOverviewExample('anime');
+  const community = page.community!;
+  const region = community.regions.review!;
+  if (region.state !== 'ready') throw new Error('expected a native review');
+  const thread = region.threads[0]!;
+  const navigation = {
+    base: '/en/subjects/work',
+    locale: 'en',
+    labels: viewTabLabels(),
+    tabs: [{ view: 'reviews' } as const],
+  };
+  const href = threadLocation('en', thread);
+  const preview = renderToStaticMarkup(<ReadingCommunity {...navigation} community={community} />);
+  expect(preview).toContain(`href="${href}"`);
+  expect(preview).toContain(thread.title!);
+  const continued = renderToStaticMarkup(
+    <ReadingCommunity
+      {...navigation}
+      community={{
+        ...community,
+        regions: {
+          review: {
+            ...region,
+            request: {
+              kind: 'subjectThreads',
+              id: identity.id,
+              threadKind: 'review',
+              place: region.context.place.id,
+              limit: 20,
+              cursor: 'next',
+            },
+          },
+        },
+      }}
+    />,
+  );
+  expect(continued).not.toContain(href);
+  expect(continued).toContain('data-view="reviews"');
+});
 
 test('shelf links preserve admitted names and languages while both literary consumers use human fallback guidance', () => {
   const fixture = readingOverviewExample('book');
@@ -222,8 +304,8 @@ test('compact Game and Anime readers keep their native facts, natural dates and 
   expect(gameHtml).toContain('Windows');
   expect(gameHtml).toContain('May 2024');
   expect(gameHtml).toContain('Harbour trial');
-  expect(gameHtml).toMatch(/<details data-slot="game-release-destination"[^>]*>/);
-  expect(gameHtml).not.toMatch(/<details data-slot="game-release-destination"[^>]* open/);
+  expect(gameHtml).toContain(m.game_reader_platforms_releases());
+  expect(gameHtml).toMatch(/<details data-slot="game-release-destination"[^>]* open/);
   const anime = readingOverviewExample('anime');
   const row = anime.links.links[0]!;
   const animeHtml = renderToStaticMarkup(

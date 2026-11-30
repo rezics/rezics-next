@@ -63,6 +63,13 @@ inside that tree. The hit cursor is bound to the principal, admitted request, re
 metadata cursor pages the fixed configured-kind directory independently and never removes unshown kinds from hit
 search.
 
+Filter pickers can request `kindPage: { metadataOnly: true, limit, cursor? }` with the representation and optional
+languages. The response contains only `kinds` and `as_of`. The route checks the same Search gate and read access,
+then reads the active generation, verified release, current owner readiness and live alias. It rechecks these before
+returning. Labels and omission states come from that registry. The reader can serve them without opening a result
+snapshot, enumerating hits or counting a population. Its cursor binds the principal, languages, page size and current
+directory. A changed generation or directory requires a restart. Hit-query options are invalid in this mode.
+
 The engine assigns one sequence to every kind. `id` order breaks ties by UUID, kind and canonical identity;
 `name` and relevance use their primary key followed by those same deterministic ties. Each page rechecks whole-query
 eligibility and current disclosure before publication. A withdrawn result cannot be carried onto a continuation.
@@ -78,6 +85,8 @@ unavailable. Continuations and incomplete kind-filter populations keep counts un
 reader captures one observation, consumes the ordered mixed engine frontier, checks whole-query current eligibility,
 hydrates summaries and finishes disclosure before it publishes a page. Its cursor binds the principal, admitted
 request, ready kind directory and observation; counts use only bounded positive current witnesses and never a census.
+Concurrent first-page reads can use the same published population. Each retains its own physical snapshot so one
+reader can advance or close its cursor while another reader continues.
 
 Commerce exposes `CollectionDiscoverySource` and current public Collection summaries. Community exposes the native
 Space source and current Space summaries, including its current destination and carried Realm. Content exposes
@@ -111,19 +120,23 @@ For a window whose Subject predicates use only kind, type and ordinary text, Sem
 Subject headers, terms and adopted text/language statements in one bounded snapshot per database. The Book
 catalogue uses the same projection when it requests descriptions or runs ordinary text disclosure. Each call
 accepts at most 256 candidate keys. Read work follows those keys and their admitted current values, with no
-population traversal. A wider or relational text definition uses the complete Source path. For a serving PIT with ordinary text and no filter or a kind filter, the
-retained consumer checks original/terminal identities and revisions in one read-only Subject batch.
-Search checks the text predicate against current public values using the queried generation's analyzer.
+population traversal. A wider or relational text definition uses the complete Source path. For a PIT or prepared window whose dependencies use only intrinsic indexed fields, supported sorts and types,
+the retained consumer checks original and terminal identities and revisions in one read-only Subject batch.
+Property, function and realm dependencies retain their full projection. Search checks text predicates against
+current public values using the queried generation's analyzer. Completed token streams share only an index name
+and its exact native UUID. Each retained matcher caps entries at 4,096 and charged text/token bytes at 4 MiB.
+An active request holds the results of its own analysis until it settles; evicted input is analyzed anew.
 A separate snapshot rechecks the selected Subject anchors after hydration. It compares the original per-home position and the exact
 type, visibility, redirect and security revision without repeating term, statement or rating projection.
 The [native growth check](../../test/semantic/growth-search-source-current-visit.test.ts) compares projected rows
 against the complete reader as unrelated Subjects grow.
 
 Enrichment receives `S <= H` Subject identities. Search passes the ordered **raw** list, including duplicates, to
-`readListPresentationFacts` once for display and once immediately before Search's final guard. Each call admits at
-most 100 raw originals, and its own complete mapping, original/terminal, selected fact, provenance, consent, account,
-source-fence, related-item and active-release rechecks are bounded by the Semantic producer contract. The second
-original-keyed result must match both terminal identity and display facts or the retained Search cut restarts. Public
+the Semantic list presentation reader. It admits at most 100 raw originals and retains the complete mapping,
+original/terminal, selected fact, provenance, consent, account, source-fence, related-item and active-release
+observations for this request. Once Space preparation has settled, the reader rechecks the complete basis on fresh
+native snapshots. It releases the original-keyed display facts only on agreement. A changed basis restarts the
+retained Search cut. Public
 figures cover at most `F <= S` creative works, use the Global standard question on one page snapshot, and are read
 again before the final guard; each producer call admits at most 256 IDs. No per-result reads are added.
 

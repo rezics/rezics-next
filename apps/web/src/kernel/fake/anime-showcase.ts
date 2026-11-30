@@ -34,7 +34,7 @@ import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, communityBoard, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
-import { storyViewerId } from './identities';
+import { storyAccountId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
@@ -558,7 +558,7 @@ export const routes: FakeRoute[] = [
         ],
       );
       if (member) {
-        page.viewer = { kind: 'account', id: storyViewerId };
+        page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };
         page.currentness.watch = 'unavailable';
       }
@@ -627,14 +627,14 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/realms\/([^/]+)$/,
     story: ({ match, recordings }) =>
-      match?.[1] === animeRealm
+      match?.[1] === animeRealm || match?.[1] === animeId(9220)
         ? {
             status: 200,
             realm: {
               ...(recordings.realm?.realm as object),
-              realmId: animeRealm,
-              contextId: animeContext,
-              title: 'Observatory night visitors',
+              realmId: match[1],
+              contextId: match[1] === animeRealm ? animeContext : animeId(9222),
+              title: match[1] === animeRealm ? 'Observatory night visitors' : 'Screen Journal',
             },
           }
         : undefined,

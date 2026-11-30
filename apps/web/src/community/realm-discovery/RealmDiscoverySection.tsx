@@ -1,18 +1,83 @@
-import type { ReactElement } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { CircleHelp } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { MediaImage } from '@rezics/ui/media-image';
 import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { initials } from '../../threads/initials';
 import type { RealmDiscoverySectionProps } from './index';
 
+function RankingHelp({ label, description }: { label: string; description: string }) {
+  const id = useId();
+  const container = useRef<HTMLSpanElement>(null);
+  const [mode, setMode] = useState<'hover' | 'focus' | 'pinned' | null>(null);
+  const open = mode !== null;
+  useEffect(() => {
+    const document = container.current?.ownerDocument;
+    if (!open || !document) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setMode(null);
+    };
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      // Close the explanation before the surrounding search dialog.
+      event.preventDefault();
+      event.stopPropagation();
+      setMode(null);
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('keydown', dismissOnEscape, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('keydown', dismissOnEscape, true);
+    };
+  }, [open]);
+
+  return (
+    <span
+      ref={container}
+      className="inline-flex"
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') setMode((current) => current ?? 'hover');
+      }}
+      onPointerLeave={() => setMode((current) => (current === 'hover' ? null : current))}
+    >
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(':focus-visible')) setMode('focus');
+        }}
+        onBlur={() => setMode(null)}
+        onClick={() => setMode((current) => (current === 'pinned' ? null : 'pinned'))}
+        className="inline-grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-11"
+      >
+        <CircleHelp aria-hidden="true" className="size-3.5" />
+      </button>
+      {open && (
+        <span
+          id={id}
+          role="tooltip"
+          className="absolute start-0 top-full z-10 w-max max-w-[min(100%,20rem)] rounded-md bg-foreground px-3 py-2 text-xs leading-relaxed text-background shadow-md"
+        >
+          {description}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** Public presentation only. Placements own loading, replacement, cross-page deduplication and manual retry. */
 export function RealmDiscoverySection({
   sort,
   state,
   locale,
+  compact = false,
   pending = false,
   retry = false,
   restart = false,
@@ -28,6 +93,13 @@ export function RealmDiscoverySection({
         ? m.realm_discovery_popular({}, options)
         : m.realm_discovery_trending({}, options);
   const terminalEmpty = sort === 'all' ? m.realm_directory_empty : m.realm_discovery_empty;
+  const avatarSize = compact ? 'size-8' : 'size-11';
+  const description =
+    sort === 'all'
+      ? null
+      : sort === 'popular'
+        ? m.realm_discovery_popular_window({}, options)
+        : m.realm_discovery_trending_window({}, options);
   const retryLabel = restart ? m.discovery_restart_action({}, options) : m.realm_discovery_retry({}, options);
   return (
     <section
@@ -38,14 +110,14 @@ export function RealmDiscoverySection({
       aria-busy={pending || state.kind === 'loading'}
       className="min-w-0 space-y-3 text-foreground"
     >
-      <header className="space-y-1">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {sort === 'all' ? null : (
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {sort === 'popular'
-              ? m.realm_discovery_popular_window({}, options)
-              : m.realm_discovery_trending_window({}, options)}
-          </p>
+      <header className={compact ? 'relative flex items-center gap-1' : 'space-y-1'}>
+        <h2 className={compact ? 'text-[13px] font-medium text-muted-foreground' : 'text-base font-semibold'}>
+          {title}
+        </h2>
+        {description === null ? null : compact ? (
+          <RankingHelp label={m.realm_discovery_ranking_help({ title }, options)} description={description} />
+        ) : (
+          <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
         )}
       </header>
       {state.kind === 'ready' ? (
@@ -59,7 +131,12 @@ export function RealmDiscoverySection({
                   titleDataSlot="realm-discovery-title"
                   headingLevel={3}
                   href={`/${language}/realms/${encodeURIComponent(realm.realmId)}`}
-                  className="items-center"
+                  className={cn(
+                    'items-center',
+                    compact &&
+                      'min-h-11 gap-3 py-1.5 sm:gap-3 sm:py-1.5 [&>[data-slot=list-row-link]]:inset-0 [&_[data-slot=realm-discovery-title]]:text-sm [&_[data-slot=realm-discovery-title]]:font-normal [&_[data-content-item-slot=preview]]:mt-0.5',
+                    compact && realm.description && 'min-h-14',
+                  )}
                   visual={
                     realm.avatar ? (
                       <MediaImage
@@ -71,9 +148,9 @@ export function RealmDiscoverySection({
                         src={({ media, format, width }) => coverSrc(media, format, width)}
                         alt={initials(realm.name)}
                         aria-hidden="true"
-                        sizes="44px"
+                        sizes={compact ? '32px' : '44px'}
                         frame={1}
-                        className="size-11 shrink-0 rounded-full [&_img]:[object-position:inherit]"
+                        className={cn(avatarSize, 'shrink-0 rounded-full [&_img]:[object-position:inherit]')}
                         style={{
                           objectPosition: realm.avatar.focalPoint
                             ? `${realm.avatar.focalPoint.x * 100}% ${realm.avatar.focalPoint.y * 100}%`
@@ -84,7 +161,10 @@ export function RealmDiscoverySection({
                       <span
                         data-slot="realm-discovery-initials"
                         aria-hidden="true"
-                        className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
+                        className={cn(
+                          avatarSize,
+                          'grid shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold text-muted-foreground',
+                        )}
                       >
                         {initials(realm.name)}
                       </span>
@@ -104,7 +184,7 @@ export function RealmDiscoverySection({
             </p>
           )}
           {state.next !== null && onNext && !retry ? (
-            <Button variant="outline" disabled={pending} onClick={onNext}>
+            <Button data-realm-page-action variant="outline" disabled={pending} onClick={onNext}>
               {m.realm_discovery_continue({}, options)}
             </Button>
           ) : null}
@@ -114,7 +194,7 @@ export function RealmDiscoverySection({
             </p>
           ) : null}
           {retry && !pending && onRetry ? (
-            <Button variant="outline" onClick={onRetry}>
+            <Button data-realm-page-action variant="outline" onClick={onRetry}>
               {retryLabel}
             </Button>
           ) : null}
@@ -140,7 +220,7 @@ export function RealmDiscoverySection({
                 : m.realm_discovery_unavailable({}, options)}
           </p>
           {(state.kind === 'unavailable' || state.kind === 'restart') && onRetry ? (
-            <Button variant="outline" onClick={onRetry}>
+            <Button data-realm-page-action variant="outline" onClick={onRetry}>
               {retryLabel}
             </Button>
           ) : null}

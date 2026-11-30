@@ -125,6 +125,7 @@ test('production route admits public scope before the original session transport
   const { getLocale, setLocale } = await import('../src/paraglide/runtime');
   const { m } = await import('../src/paraglide/messages');
   const { sessionQuery, useSession } = await import('../src/session/query');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   function SessionShell() {
     const session = useSession();
     return <span hidden data-session-state={session.state} />;
@@ -141,7 +142,7 @@ test('production route admits public scope before the original session transport
       root.render(
         <QueryClientProvider client={client}>
           <SessionShell />
-          {node}
+          <PageVisitBinding>{node}</PageVisitBinding>
         </QueryClientProvider>,
       );
       await Promise.resolve();

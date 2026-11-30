@@ -1,4 +1,6 @@
 import * as v from 'valibot';
+import { projectPostPhotos } from '../../threads/post-photo-source';
+import { DOCUMENT_MEDIA_LIMIT } from '../../threads/document-media-limit';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import type { NativeCommunityThread } from './subject-community';
 import { isRecord } from './shared';
@@ -7,7 +9,7 @@ import { isRecord } from './shared';
 export const COMMUNITY_CARD_BYTES = 32 * 1024;
 export const COMMUNITY_ROW_BYTES = 2 * 1024 * 1024 + 64 * 1024;
 export const COMMUNITY_PROJECTED_BYTES = 48 * 1024;
-export const COMMUNITY_MEDIA_LIMIT = 2;
+export const COMMUNITY_MEDIA_LIMIT = DOCUMENT_MEDIA_LIMIT;
 export const COMMUNITY_TEXT_LIMIT = 4096;
 export const COMMUNITY_POSITION_LIMIT = 20;
 const id = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/));
@@ -122,7 +124,7 @@ export type CommunityNativeCard = {
 
 export function projectNativeCommunityCard(
   value: unknown,
-  source: { postId: string; mediaIds: readonly unknown[]; images: ReadonlyMap<string, string> },
+  source: { threadId: string; mediaIds: readonly unknown[]; images: ReadonlyMap<string, string> },
 ): CommunityNativeCard | undefined {
   if (
     !isRecord(value) ||
@@ -159,11 +161,10 @@ export function projectNativeCommunityCard(
       images.success &&
       new Set(images.output.map((item) => item.id)).size === images.output.length &&
       images.output.every(
-        (item) => item.containerId === source.postId && source.mediaIds.includes(item.id) && source.images.has(item.id),
+        (item) => item.containerId === source.threadId && source.mediaIds.includes(item.id) && source.images.has(item.id),
       )
     ) {
-      for (const item of images.output.slice(0, COMMUNITY_MEDIA_LIMIT))
-        media.push({ image: item, alt: source.images.get(item.id)! });
+      media.push(...projectPostPhotos(source.threadId, source.mediaIds, source.images, images.output));
     }
   }
   return {
@@ -222,7 +223,8 @@ export function projectCommunityCard(
     )
       return;
   }
-  return result;
+  const order = new Map((Array.isArray(source.mediaIds) ? source.mediaIds : []).map((id, index) => [id, index]));
+  return { ...result, media: result.media.toSorted((a, b) => order.get(a.image.id)! - order.get(b.image.id)!) };
 }
 
 const reviewTarget = v.variant('state', [

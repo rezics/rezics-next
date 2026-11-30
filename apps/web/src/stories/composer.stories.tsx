@@ -40,6 +40,7 @@ const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const editor = await view.findByRole('textbox', { name: m.thread_reply_label() });
   await userEvent.click(editor);
   await userEvent.keyboard('A thoughtful reply with a few lines.');
+  await waitFor(() => expect(view.getByRole('button', { name: m.thread_write_send() })).toBeEnabled());
 };
 const imageReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const view = within(canvasElement);

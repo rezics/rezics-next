@@ -2,8 +2,15 @@ import type { Pool } from 'pg';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SearchHit } from './query.ts';
-import { compareScopeOrderedTuple, scopeOrderedNameKey, type ScopeCollectionsSortTuple } from './scope-ordered.ts';
+import {
+  compareScopeOrderedTuple,
+  scopeOrderedNameKey,
+  type ScopeNameSortTuple,
+  type ScopeCollectionsSortTuple,
+} from './scope-ordered.ts';
 import afterSql from './type-collection-rank-after.sql';
+import firstNameSql from './type-name-rank-first.sql';
+import afterNameSql from './type-name-rank-after.sql';
 import cutSql from './type-collection-rank-cut.sql';
 import firstSql from './type-collection-rank-first.sql';
 
@@ -16,7 +23,7 @@ export type TypeCollectionRankCut = Readonly<{
 export type TypeCollectionRankContinuation = Readonly<{
   cut: TypeCollectionRankCut;
   /** Last raw tuple consumed by the caller, excluding unused lookahead. */
-  after: ScopeCollectionsSortTuple;
+  after: ScopeCollectionsSortTuple | ScopeNameSortTuple;
 }>;
 
 export async function isTypeCollectionRankCurrent(
@@ -40,7 +47,7 @@ export async function isTypeCollectionRankCurrent(
   });
 }
 
-type RankedHit = Omit<SearchHit, 'sort'> & { sort: [number, string | null, string] };
+type RankedHit = Omit<SearchHit, 'sort'> & { sort: [number, string | null, string] | [string | null, string] };
 type RankPage =
   | { state: 'changed' | 'unavailable' }
   | { state: 'ready'; cut: TypeCollectionRankCut; hits: RankedHit[]; exhausted: boolean; examined: number };
@@ -51,6 +58,7 @@ type RankRequest = {
   types: readonly string[];
   limit: number;
   deadline: number;
+  order?: 'name' | 'collections';
   continuation?: TypeCollectionRankContinuation;
 };
 
@@ -67,7 +75,7 @@ function storedIdentifier(value: string, maxBytes: number): boolean {
 
 /** Read the published candidate order. Current disclosure and release checks belong to serving. */
 export async function readTypeCollectionRank(pool: Pool, request: RankRequest): Promise<RankPage> {
-  const { physicalTarget, incarnation, limit, continuation } = request;
+  const { physicalTarget, incarnation, limit, continuation, order = 'collections' } = request;
   if (
     !Number.isSafeInteger(limit) ||
     limit < 1 ||
@@ -91,16 +99,10 @@ export async function readTypeCollectionRank(pool: Pool, request: RankRequest): 
   )
     return { state: 'changed' };
   const after = continuation?.after;
-  if (
-    after &&
-    (after.length !== 3 ||
-      !Number.isSafeInteger(after[0]) ||
-      after[0] < 0 ||
-      after[0] > 2147483647 ||
-      routeOf(after[2]) === null)
-  )
-    throw new RangeError('Invalid type Collection rank frontier');
-  const nameKey = after && scopeOrderedNameKey(after[1]);
+  if (after && (after.length !== (order === 'name' ? 2 : 3) || routeOf(after.at(-1) as string) === null))
+    throw new RangeError('Invalid type rank frontier');
+  if (after?.length === 3 && (!Number.isSafeInteger(after[0]) || after[0] < 0 || after[0] > 2147483647))
+    throw new RangeError('Invalid Collection count');
 
   return withBoundedReadOnlyTransaction(pool, request.deadline, async (client) => {
     const publications = await cutSql.run(client, { target: physicalTarget, incarnation, types });
@@ -120,10 +122,19 @@ export async function readTypeCollectionRank(pool: Pool, request: RankRequest): 
     const hits: RankedHit[] = [];
     for (const type of types) {
       const params = { target: physicalTarget, incarnation, type, size: limit + 1 };
-      const rows =
-        after && nameKey
-          ? await afterSql.run(client, { ...params, count_key: -after[0], name_key: nameKey, subject: after[2] })
-          : await firstSql.run(client, params);
+      const rows: readonly { id: string; name_key: Uint8Array; security_revision: string; count_key?: number }[] =
+        order === 'name'
+          ? after?.length === 2
+            ? await afterNameSql.run(client, { ...params, name_key: scopeOrderedNameKey(after[0]), subject: after[1] })
+            : await firstNameSql.run(client, params)
+          : after?.length === 3
+            ? await afterSql.run(client, {
+                ...params,
+                count_key: -after[0],
+                name_key: scopeOrderedNameKey(after[1]),
+                subject: after[2],
+              })
+            : await firstSql.run(client, params);
       for (const row of rows) {
         const route = routeOf(row.id);
         const name = row.name_key[0] === 122 ? null : Buffer.from(row.name_key).toString('utf8', 1);
@@ -134,13 +145,13 @@ export async function readTypeCollectionRank(pool: Pool, request: RankRequest): 
           partition: partitionOf(route),
           index: physicalTarget,
           securityRevision: Number(row.security_revision),
-          sort: [Math.abs(row.count_key), name, row.id],
+          sort: row.count_key === undefined ? [name, row.id] : [Math.abs(row.count_key), name, row.id],
           matched: [],
         });
       }
     }
     // One native type per Subject. Both streams use the same exclusive raw frontier.
-    if (types.length > 1) hits.sort((a, b) => compareScopeOrderedTuple('collections', a.sort, b.sort));
+    if (types.length > 1) hits.sort((a, b) => compareScopeOrderedTuple(order, a.sort, b.sort));
     return { state: 'ready', cut, hits: hits.slice(0, limit), exhausted: hits.length <= limit, examined: hits.length };
   });
 }

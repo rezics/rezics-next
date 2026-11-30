@@ -1,7 +1,7 @@
 import { afterEach, expect, mock, test } from 'bun:test';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { copyThreadPostLink } = await import('../src/routes/threads/$id_.$slug');
+const { copyThreadPostLink } = await import('../src/threads/thread-reading-parts');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const priorLocale = getLocale();
 const globals = ['window', 'navigator'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);

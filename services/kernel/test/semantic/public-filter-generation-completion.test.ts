@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { PoolClient } from 'pg';
+import type { PoolClient, QueryConfig } from 'pg';
 import { fixture, nativeProducer, readContext, statement } from './support/public-filter-source.ts';
 import {
   createPublicFilterSourceBinding,
@@ -7,8 +7,15 @@ import {
 } from '../../src/semantic/public-filter-source-binding.ts';
 import { createSubjectSourceKeyPages } from '../../src/semantic/subject-source-key-pages.ts';
 import { createSearchGenerationPublication } from '../../src/search/generation-publication.ts';
-import { createPublicFilterCustody, decodePublicFilterNativeState } from '../../src/search/public-filter-custody.ts';
-import { createOpenSearch, SearchUnavailableError } from '../../src/search/opensearch.ts';
+import { decodeGenerationPublicationQueried } from '../../src/search/generation-publication-pin.ts';
+import type { RetainedRepairPage } from '../../src/search/public-filter-custody-contract.ts';
+import {
+  createPublicFilterCustody,
+  decodePublicFilterNativeState,
+  encodePublicFilterNativeState,
+  readPublicFilterRepairSettlement,
+} from '../../src/search/public-filter-custody.ts';
+import { createOpenSearch, OpenSearchError, SearchUnavailableError } from '../../src/search/opensearch.ts';
 import { createSubjectIndex, subjectAlias, subjectIndexName, subjectGenerations } from '../../src/search/indices.ts';
 import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
@@ -17,11 +24,11 @@ import { subjectConsumer } from '../../src/search/runner.ts';
 import { createDefaultPublicFilterRuntime } from '../../src/search/public-runtime.ts';
 import { PUBLIC_PREPARATION_BUDGET_MS } from '../../src/search/public-preparation-store.ts';
 import { PUBLIC_FILTER_REPAIR_ACK_BATCH_LIMIT } from '../../src/semantic/public-filter-repair-chain.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { anchorRoute, partitionOf, routeOf } from '../../src/route/route.ts';
 
-// Actual generation, original Source, ordinary writer and engine: no home/ACK/phase setters.
+// Each publication certifies its entire Source population. A different case's retained Subjects belong to a separate database.
 test('generation restart keeps the original Source proof through lost observation, dispatch and drained replies', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   const { publicFilterSource } = await nativeProducer();
   const source = publicFilterSource(f.config);
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
@@ -363,14 +370,24 @@ test('generation restart keeps the original Source proof through lost observatio
     expect((await restarted.activate(job, readContext())).status).toBe('activated');
     await restarted.close();
   } finally {
-    await custody.close();
-    for (const generation of [1, 2]) await search.request('DELETE', `/${subjectIndexName(prefix, generation)}`);
-    await f.close();
+    try {
+      await custody.close();
+      for (const generation of [1, 2]) {
+        try {
+          await search.request('DELETE', `/${subjectIndexName(prefix, generation)}`);
+        } catch (error) {
+          if (!(error instanceof OpenSearchError && error.status === 404 && error.type === 'index_not_found_exception'))
+            throw error;
+        }
+      }
+    } finally {
+      await f.close();
+    }
   }
 }, 1200000);
 
 test('an unfenced engine page completes after exact inline replay of an advanced Subject home', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
   const prefix = `source-inline-replay-${crypto.randomUUID().slice(0, 8)}-`;
   const target = subjectIndexName(prefix, 1);
@@ -481,14 +498,31 @@ test('an unfenced engine page completes after exact inline replay of an advanced
 }, 120_000);
 
 test('native publication starts repair from the original adopted Source execution and acknowledges a bounded prefix', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
   const prefix = `source-repair-start-${crypto.randomUUID().slice(0, 8)}-`;
   const target = subjectIndexName(prefix, 1);
   const runtime = createDefaultPublicFilterRuntime({ ...f.config, search, prefix });
   try {
-    const book = await f.create('schema:Book');
+    const keyInFirstHome = () => {
+      let key: string;
+      do {
+        key = crypto.randomUUID();
+      } while (
+        partitionOf(anchorRoute(f.config.routeKey, [f.accounts.editor, 'subject.create', key].join('\n'))) !== 0
+      );
+      return key;
+    };
+    const author = await f.create('schema:Person', {}, keyInFirstHome());
+    const book = await f.create(
+      'schema:Book',
+      { 'schema:author': [statement('schema:author', author)] },
+      keyInFirstHome(),
+    );
     const partition = partitionOf(routeOf(book)!);
+    expect(partition).toBe(0);
+    const { publicFilterSource } = await nativeProducer();
+    const independent = publicFilterSource({ ...f.config, pool: f.db.openPool() });
     await createSubjectIndex(search, prefix, 1);
     const writer = createSearchWriterGuard({
       pool: f.db.pool,
@@ -502,7 +536,7 @@ test('native publication starts repair from the original adopted Source executio
       'SELECT position::text FROM core.partition WHERE partition_no=$1',
       [partition],
     );
-    await writer.write(partition, [book], BigInt(position.rows[0]!.position));
+    await writer.write(partition, [author, book], BigInt(position.rows[0]!.position));
     const deadline = Date.now() + 200_000;
     const context = () => ({ deadline: Math.min(deadline, Date.now() + PUBLIC_PREPARATION_BUDGET_MS) });
     const publication = await runtime.preparePublication(1, context());
@@ -519,23 +553,103 @@ test('native publication starts repair from the original adopted Source executio
     const observed = new WeakSet<PoolClient>();
     const receiverCommits: { authorityReads: number; prefix: unknown[] }[] = [];
     let lostReceiverReply = false;
+    let lostAdvance: { advance: string; version: bigint } | undefined;
+    const linkStarts: number[] = [];
+    const sourceChanges: string[] = [];
+    const foldedPages: number[] = [];
+    let changedFold = false;
+    let competingFailure: unknown;
     f.db.pool.on('acquire', (client: PoolClient) => {
       if (observed.has(client)) return;
       observed.add(client);
       const query = client.query.bind(client);
       let authorityReads = 0;
       let prefix: unknown[] | undefined;
+      let checkedLinks = false;
+      let folded: number | undefined;
       client.query = ((sql: unknown, ...args: unknown[]) => {
-        if (typeof sql === 'string') {
-          if (sql === 'BEGIN' || sql === 'ROLLBACK') {
-            authorityReads = 0;
-            prefix = undefined;
+        const statement = sql && typeof sql === 'object' && 'text' in sql ? (sql as QueryConfig) : undefined;
+        const text = statement?.text ?? (typeof sql === 'string' ? sql : '');
+        if (!lostAdvance && statement?.text.includes('INSERT INTO semantic.public_filter_repair_step')) {
+          const state = statement.values?.find((value) => typeof value === 'string' && value.startsWith('["object",'));
+          if (state) {
+            const record = decodePublicFilterNativeState<{
+              scanAdvance?: true;
+              next: { subject: string | null; advance: string; version: bigint };
+            }>(state);
+            if (record.scanAdvance && record.next.subject === book) {
+              lostAdvance = { advance: record.next.advance, version: record.next.version };
+              // Fail the actual receipt INSERT after the separately committed command.
+              sql = {
+                ...statement,
+                text: statement.text.replace(
+                  'INSERT INTO semantic.public_filter_repair_step',
+                  'INSERT INTO pg_temp.lost_repair_step',
+                ),
+              };
+            }
           }
-          if (sql.includes('WITH target AS MATERIALIZED') && sql.includes('SELECT registration.id FROM target'))
-            authorityReads++;
-          if (sql.includes('acknowledged_settlement=$7')) prefix = structuredClone(args[0]) as unknown[];
+        }
+        if (text === 'BEGIN' || text === 'ROLLBACK') {
+          authorityReads = 0;
+          prefix = undefined;
+          checkedLinks = false;
+          folded = undefined;
+        }
+        if (text.includes('WITH next AS MATERIALIZED') && text.includes('has_repairs,intent::jsonb')) {
+          const values = (statement?.values ?? args[0]) as unknown[];
+          linkStarts.push(Number(values[3]));
+          checkedLinks = true;
+        }
+        if (text.includes('UPDATE search.public_filter_repair_verification SET progress=$5')) {
+          const values = (statement?.values ?? args[0]) as unknown[];
+          const progress = decodePublicFilterNativeState<{ after: number; page: number | null; winners: unknown }>(
+            String(values[4]),
+          );
+          if (progress.after >= 0 && progress.page === null && !progress.winners) folded = progress.after;
+        }
+        if (statement?.text.includes('acknowledged_settlement=$7')) {
+          if (statement.text.includes('FOR SHARE OF t') && statement.text.includes('FOR UPDATE OF r')) authorityReads++;
+          prefix = structuredClone(statement.values);
         }
         const response = Reflect.apply(query, undefined, [sql, ...args]);
+        if ((checkedLinks || folded !== undefined) && text === 'COMMIT') {
+          const replace = checkedLinks ? sourceChanges.length < 2 : !changedFold;
+          if (folded !== undefined) {
+            foldedPages.push(folded);
+            changedFold = true;
+            folded = undefined;
+          }
+          checkedLinks = false;
+          if (replace)
+            return Promise.resolve(response)
+              .then(async (committed) => {
+                // Another consumer replaces projection bookkeeping after an original link or verified effect commits.
+                const authority = async () =>
+                  (
+                    await f.db.admin.query<{ version: string }>(
+                      "SELECT sum(revision)::text AS version FROM search.public_filter_repair_authority WHERE physical_target='@source'",
+                    )
+                  ).rows[0]!.version;
+                const before = await authority();
+                const competing = await independent.readPublicFilterProjectionPage({
+                  subject: book,
+                  meaning: f.meaning,
+                  inputLimit: 32,
+                  frontier: null,
+                  context: readContext(),
+                });
+                expect(competing.status).toBe('complete');
+                const after = await authority();
+                expect(BigInt(after)).toBeGreaterThan(BigInt(before));
+                sourceChanges.push(after);
+                return committed;
+              })
+              .catch((error) => {
+                competingFailure = error;
+                throw error;
+              });
+        }
         if (sql !== 'COMMIT' || !prefix) return response;
         const committed = { authorityReads, prefix };
         return Promise.resolve(response).then((result) => {
@@ -706,6 +820,19 @@ test('native publication starts repair from the original adopted Source executio
       }
       expect(receiverCommits.every(({ authorityReads }) => authorityReads === 1)).toBe(true);
       expect(batchedScans).toBe(true);
+      expect(lostAdvance).toBeDefined();
+      const advances = await f.db.pool.query<{ step: string; position: string; original: boolean }>(
+        `SELECT a.step::text, a.position::text, a.native_xid IS NOT NULL AND a.transaction_id IS NOT NULL AND
+             EXISTS (SELECT FROM core.outbox e WHERE (e.partition_no,e.position,e.epoch)=(a.partition_no,a.position,a.owner_epoch)
+               AND e.type='com.rezics.semantic.public-source.advanced.v1' AND e.subject=a.subject_id::text
+               AND e.data->>'bootstrap'=a.bootstrap::text AND e.data->>'execution'=a.execution) AS original
+         FROM semantic.public_filter_repair_advance a
+         WHERE (a.partition_no,a.bootstrap,a.execution,a.subject_id)=($1,$2,$3,$4)`,
+        [partition, original.bootstrap, original.execution, book],
+      );
+      expect(advances.rows).toEqual([
+        { step: lostAdvance!.advance, position: String(lostAdvance!.version), original: true },
+      ]);
       const afterBatch = await f.db.pool.query<{ ack_after: number }>(
         `SELECT ack_after FROM semantic.public_filter_repair_step
          WHERE (partition_no,bootstrap,execution)=(0,$1,$2) AND complete
@@ -713,6 +840,71 @@ test('native publication starts repair from the original adopted Source executio
         [original.bootstrap, original.execution],
       );
       expect(afterBatch.rows[0]!.ack_after - acknowledged).toBeGreaterThan(PUBLIC_FILTER_REPAIR_ACK_BATCH_LIMIT);
+      // The receiver verifies the locally retained page chain after all 4,096 home ACKs.
+      let verified: { linked: number; after: number; winners: { done: boolean } | null } | undefined;
+      for (let turn = 0; turn < 160 && Date.now() < deadline; turn++) {
+        await runtime.publication.activate(job, context(), { batchSource: true });
+        const row = (
+          await f.db.pool.query<{ progress: string | null }>(
+            `SELECT progress FROM search.public_filter_repair_verification
+             WHERE (partition_no,observation,execution)=(0,$1,$2)`,
+            [original.observation, original.execution],
+          )
+        ).rows[0];
+        if (row?.progress) verified = decodePublicFilterNativeState(row.progress);
+        if (verified?.winners?.done) break;
+      }
+      if (competingFailure) throw competingFailure;
+      expect(sourceChanges, JSON.stringify({ foldedPages, verified, linkStarts, pages })).toHaveLength(3);
+      expect(verified?.linked).toBe(pages - 1);
+      expect(verified?.after).toBe(pages - 1);
+      expect(verified?.winners?.done).toBe(true);
+      expect(foldedPages.length).toBeGreaterThan(0);
+      expect(new Set(foldedPages).size).toBe(foldedPages.length);
+      expect(linkStarts).toEqual(Array.from({ length: Math.ceil(pages / 32) }, (_, chunk) => 32 * chunk - 1));
+      const queried = decodeGenerationPublicationQueried(
+        (
+          await f.db.pool.query<{ queried: string }>('SELECT queried FROM search.generation_publication WHERE job=$1', [
+            job.job,
+          ])
+        ).rows[0]!.queried,
+      );
+      const privacy = async () =>
+        BigInt(
+          (
+            await f.db.pool.query<{ version: string }>(
+              "SELECT sum(revision)::text AS version FROM search.public_filter_repair_authority WHERE physical_target='@privacy'",
+            )
+          ).rows[0]!.version,
+        );
+      const beforeHide = await privacy();
+      const repairs = await f.db.pool.query<{ intent: string }>(
+        `SELECT intent FROM search.public_filter_repair_page
+         WHERE (partition_no,observation,execution)=(0,$1,$2) AND has_repairs`,
+        [original.observation, original.execution],
+      );
+      const bookPage = repairs.rows
+        .map(({ intent }) => decodePublicFilterNativeState<RetainedRepairPage>(intent))
+        .find((page) => page.repairs.some((repair) => repair.source.subject === book));
+      if (!bookPage) throw new Error('Missing the original Book projection');
+      const readBookStep = () =>
+        binding.readRepairStep(
+          {
+            bootstrap: `0:${original.bootstrap}`,
+            queried,
+            execution: original.execution,
+            predecessor: bookPage.predecessor,
+          },
+          context(),
+        );
+      expect((await readBookStep()).status).toBe('verified');
+      await f.post(`/v1/subjects/${book}:hide`, { reason: 'Changed disclosure after verified repair' });
+      expect(await privacy()).toBeGreaterThan(beforeHide);
+      expect((await readBookStep()).status).not.toBe('verified');
+      expect(
+        (await readPublicFilterRepairSettlement(f.db.pool, { queried, execution: original.execution }, context()))
+          .status,
+      ).not.toBe('settled');
       console.info(
         'Native original Source acknowledgement prefix',
         JSON.stringify({
@@ -776,7 +968,7 @@ test('native publication starts repair from the original adopted Source executio
 }, 240_000);
 
 test('publication repairs a newer settled Subject writer under its original Source acknowledgement', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
   const prefix = `source-renew-writer-${crypto.randomUUID().slice(0, 8)}-`;
   const target = subjectIndexName(prefix, 1);
@@ -846,6 +1038,38 @@ test('publication repairs a newer settled Subject writer under its original Sour
       if (proof.ack_after > 0 && !original) {
         original = proof;
         historicalEffects = await effect();
+        const originalPage = (
+          await f.db.pool.query<{ intent: string; queried: string }>(
+            `SELECT p.intent,j.queried FROM search.generation_publication j
+             JOIN search.public_filter_repair_page p ON (p.partition_no,p.observation,p.execution,p.ordinal)=
+               (j.partition_no,j.observation,j.execution,0) WHERE (j.partition_no,j.job)=(0,$1)`,
+            [job.job],
+          )
+        ).rows[0]!;
+        const firstPage = decodePublicFilterNativeState<{ sourceStep: string; predecessor: string | null }>(
+          originalPage.intent,
+        );
+        expect(firstPage.predecessor).toBeNull();
+        const setFirstPage = (intent: string) =>
+          f.db.pool.query(
+            `UPDATE search.public_filter_repair_page SET intent=$3
+             WHERE (partition_no,observation,execution,ordinal)=(0,$1,$2,0)`,
+            [proof.observation, proof.execution, intent],
+          );
+        // The retained terminal and all writers are intact, but the original first edge now loops to itself.
+        await setFirstPage(encodePublicFilterNativeState({ ...firstPage, predecessor: firstPage.sourceStep }));
+        try {
+          expect(
+            await readPublicFilterRepairSettlement(
+              f.db.pool,
+              { queried: decodeGenerationPublicationQueried(originalPage.queried), execution: proof.execution },
+              context(),
+            ),
+          ).toMatchObject({ status: 'unready', reason: 'binding_mismatch' });
+          expect((await subjectGenerations(search, prefix)).active).toBeNull();
+        } finally {
+          await setFirstPage(originalPage.intent);
+        }
         const first = await readWriter();
         expect(first.repair_receipt).toBeString();
         await writer.write(home, [book], 0n);
@@ -874,9 +1098,13 @@ test('publication repairs a newer settled Subject writer under its original Sour
             [...effectKey, historical.receipt],
           );
         }
-        const renewed = await runtime.publication.activate(job, context());
-        expect(renewed).toMatchObject({ status: 'preparing', advanced: true });
-        const fresh = await readWriter();
+        let fresh = await readWriter();
+        for (let turn = 0; turn < 64 && fresh.repair_receipt === first.repair_receipt; turn++) {
+          const renewed = await runtime.publication.activate(job, context());
+          expect(renewed.status).toBe('preparing');
+          fresh = await readWriter();
+          expect(await retained()).toEqual(original);
+        }
         expect(fresh.repair_locator).toBe(first.repair_locator);
         expect(fresh.repair_receipt).not.toBe(first.repair_receipt);
         expect(fresh.writer_transaction_id).not.toBe(newer.writer_transaction_id);

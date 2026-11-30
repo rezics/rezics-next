@@ -1,6 +1,5 @@
 /** Portable, inert catalogue formats. No filesystem, compiler or Filter admission imports. */
-import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
+
 import canonicalize from 'canonicalize';
 import { Compile } from 'typebox/schema';
 import kindSchema from '../schema/kind.json';
@@ -127,9 +126,7 @@ export function catalogueBytes(value: unknown): Uint8Array {
     return catalogueFail('invalid', 'Invalid canonical JSON');
   }
 }
-export function catalogueDigest(bytes: Uint8Array): string {
-  return `sha256:${bytesToHex(sha256(bytes))}`;
-}
+export { catalogueDigest } from './catalogue-digest.ts';
 
 /** Strict byte decoder: unlike JSON.parse, duplicate object names (including escaped aliases) reject. */
 export function parseCatalogueJson(bytes: Uint8Array, maximum: number): unknown {
@@ -202,9 +199,10 @@ export function parseCatalogueJson(bytes: Uint8Array, maximum: number): unknown 
   catalogueBytes(result); // Enforce finite numbers and Unicode scalar strings as well.
   return result;
 }
-const kindValidator = Compile(kindSchema);
-const rootValidator = Compile(rootSchema);
-const nodeValidator = Compile(nodeSchema);
+// Each compiler builds only its own validator. Readers of catalogue pins and bytes do not use these schemas.
+const kindValidator = /* @__PURE__ */ Compile(kindSchema);
+const rootValidator = /* @__PURE__ */ Compile(rootSchema);
+const nodeValidator = /* @__PURE__ */ Compile(nodeSchema);
 function checked<T>(value: unknown, validator: { Check(value: unknown): boolean }, limit: number, name: string): T {
   const bytes = catalogueBytes(value);
   if (bytes.length > limit || !validator.Check(value)) catalogueFail('invalid', `Invalid closed ${name} or version`);

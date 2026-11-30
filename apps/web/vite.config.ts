@@ -1,29 +1,33 @@
 import { viteNonceMarker } from './src/security/headers.ts';
 import { testWorkerBindingsEnvName } from './src/test-runtime-binding-config.ts';
+import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin, type PluginOption } from 'vite';
 import react from '@vitejs/plugin-react';
+import { devResponseCompression } from './scripts/dev-response-compression.ts';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
-import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { createWorkerPersistence } from '../../scripts/worker-persistence.ts';
-import { devResponseCompression } from './scripts/dev-bundled-transport.ts';
-import { devDocumentStylesheet } from './scripts/dev-document-stylesheet.ts';
 import { bundledWebStartupPlugin, catalogueWebOutputEnv, releaseWebOutput } from './scripts/bundled-web-startup.ts';
 import { ensureMessagesReady } from './scripts/messages-ready.ts';
+import { omitLoadedModulePreloads } from './scripts/preload-static-imports.ts';
+import { devIconImports } from './scripts/dev-icons.ts';
+import { devPrimitiveImports } from './scripts/dev-primitive-imports.ts';
+import { supervisedWebRestart, webDevRestartEnv } from './scripts/web-dev-restart.ts';
 import { messageImports } from './scripts/message-imports.ts';
 import { generatedMessageSourceMaps } from './scripts/generated-message-source-maps.ts';
 import {
   catalogueLocaleModules,
+  appMessagePlugin,
   catalogueParaglideImports,
   catalogueParaglideRuntime,
   paraglideViteOptions,
 } from './scripts/paraglide-vite.ts';
-import { clientModuleSelectorEsm } from './scripts/client-module-esm.ts';
+import { clientModuleSelectorEsm, clientPackageConditions } from './scripts/client-module-esm.ts';
 import { traceWebVitePlugins, webStartupLog, webStartupMode, webStartupTraceId } from './scripts/web-startup.ts';
 import { logWebStartupMemory, webStartupMemoryAdmitted } from './tests/native/native-memory.ts';
 import {
@@ -410,6 +414,8 @@ export default defineConfig((context) => {
   const previewEnv = previewRoot && (catalogueOutput || releaseOutput) ? { envDir: previewRoot } : {};
   const compactMessages =
     !testRuntime && (catalogueOutput || context.command === 'serve') && process.env[catalogueLocaleModules] === '1';
+  const managedServe =
+    context.command === 'serve' && !context.isPreview && !testRuntime && process.env.REZICS_ASPIRE_MANAGED === '1';
   const paraglide = paraglideViteOptions(compactMessages);
   const workerPlugin = cloudflare({
     viteEnvironment: { name: 'ssr' },
@@ -456,6 +462,7 @@ export default defineConfig((context) => {
     ...(selectedCacheDir ? { cacheDir: selectedCacheDir } : {}),
     ...(previewRoot ? { root: previewRoot, cacheDir: join(previewRoot, '.vite') } : {}),
     ...previewEnv,
+    ...(managedServe ? { experimental: { bundledDev: true } } : {}),
     server: {
       // The native stack binds 127.0.0.1 in an isolated network; publication tests prove a foreign Host never reaches page URLs.
       allowedHosts: process.env.WEB_DEV_ALLOW_ANY_HOST === '1' ? true : [],
@@ -466,14 +473,49 @@ export default defineConfig((context) => {
       },
     },
     html: { cspNonce: viteNonceMarker },
-    resolve: { alias: [...workerResolveAliases] },
+    resolve: {
+      alias: [
+        ...workerResolveAliases,
+        // Vite resolves bare aliases from the shared config in both the browser and the Worker.
+        ...webViteClientShimAliases,
+        ...(managedServe || (context.command === 'build' && !testRuntime)
+          ? [{ find: '#development-kernel-transport', replacement: join(appRoot, 'src/kernel/native-transport.ts') }]
+          : []),
+      ],
+      dedupe: ['react', 'react-dom', '@tanstack/react-query'],
+    },
     // Fonts must stay on the site origin; the page policy does not allow data: fonts.
     build: { assetsInlineLimit: 0, ...(previewRoot ? { sourcemap: false, reportCompressedSize: false } : {}) },
     environments: {
       client: {
         build: {
           rolldownOptions: {
+            preserveEntrySignatures: false,
             output: {
+              ...(managedServe || context.command === 'build'
+                ? {
+                    // The generated route tree statically imports every route record. Keep its dependencies
+                    // together; components and loaders keep their independent lazy entries.
+                    strictExecutionOrder: true,
+                    codeSplitting: {
+                      // Bundled dev requires shared chunks for incremental updates.
+                      ...(context.command === 'build'
+                        ? {
+                            experimentalInlineCommonChunks: {
+                              maxSize: 32_000,
+                              exclude: (id: string) =>
+                                !id.includes('/src/paraglide/messages/') &&
+                                !id.includes('/lucide-react/dist/esm/icons/') &&
+                                !/\/@base-ui\/(?:utils\/clamp|react\/(?:utils\/resolveAriaLabelledBy|internals\/serializeValue))\.mjs$/.test(
+                                  id,
+                                ),
+                            },
+                          }
+                        : {}),
+                      groups: [{ name: 'route-tree', test: /\/src\/routeTree\.gen\.ts$/, maxSize: 2_200_000 }],
+                    },
+                  }
+                : {}),
               // Cloudflare redirects non-canonical asset paths, including chunks named after the @handle routes.
               sanitizeFileName: (name) => name.replace(/[^a-zA-Z0-9._-]/g, '_'),
             },
@@ -498,6 +540,8 @@ export default defineConfig((context) => {
       },
     },
     plugins: traceWebVitePlugins([
+      ...(managedServe ? [clientPackageConditions()] : []),
+      ...(process.env[webDevRestartEnv] === '1' ? [supervisedWebRestart()] : []),
       ...(viteCacheDir
         ? [
             {
@@ -509,6 +553,7 @@ export default defineConfig((context) => {
             },
           ]
         : []),
+      omitLoadedModulePreloads(),
       {
         name: 'urlpattern-polyfill-esm',
         enforce: 'pre',
@@ -596,19 +641,34 @@ export default defineConfig((context) => {
         },
       },
       // Finite checks and catalogue walks prepare messages before starting the Worker.
-      devDocumentStylesheet(appRoot),
-      {
-        name: 'dev-response-compression',
-        apply: 'serve',
-        configureServer(server) {
-          if (testRuntime || process.env.REZICS_ASPIRE_MANAGED !== '1') return;
-          server.middlewares.use(
-            devResponseCompression((path) => server.environments.client.bundledDev?.memoryFiles.get(path)),
-          );
-        },
-      },
-      ...(testRuntime || compactMessages ? [] : [paraglideVitePlugin(paraglide)]),
-      compactMessages ? catalogueParaglideImports(appRoot) : messageImports(appRoot),
+      ...(managedServe
+        ? [
+            devIconImports(),
+            devPrimitiveImports(),
+            {
+              name: 'dev-document-stylesheet',
+              applyToEnvironment: (environment) => environment.name === 'client',
+              transform(css, id) {
+                if (id !== join(appRoot, 'src/styles.css')) return;
+                // Start's route stylesheet and Vite's hot-update module can both refer to the compiled asset.
+                const digest = createHash('sha256').update(css).digest('hex').slice(0, 20);
+                const fileName = `assets/document-${digest}.css`;
+                this.emitFile({ type: 'asset', fileName, source: css });
+                return { code: `@import url("/${fileName}");`, map: { mappings: '' } };
+              },
+            } satisfies Plugin,
+            {
+              name: 'dev-response-compression',
+              configureServer(server) {
+                server.middlewares.use(
+                  devResponseCompression((path) => server.environments.client.bundledDev?.memoryFiles.get(path)),
+                );
+              },
+            } satisfies Plugin,
+          ]
+        : []),
+      ...(testRuntime || compactMessages ? [] : [appMessagePlugin(appRoot, paraglide)]),
+      compactMessages ? catalogueParaglideImports(appRoot) : messageImports(appRoot, managedServe),
       generatedMessageSourceMaps(appRoot, compactMessages ? catalogueParaglideRuntime : undefined),
       // The generated client route tree references every route. Split loaders and page components so their feature
       // graphs load with the visited route instead of blocking the root shell.
@@ -616,6 +676,11 @@ export default defineConfig((context) => {
         ...(previewRoot ? { srcDirectory: relative(previewRoot, join(appRoot, 'src')) } : {}),
         router: {
           codeSplittingOptions: {
+            // Reading these pages needs both exports on every visit, including hydration.
+            splitBehavior: ({ routeId }) =>
+              routeId === '/' || routeId === '/books'
+                ? [['loader', 'component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']]
+                : undefined,
             defaultBehavior: [
               ['loader'],
               ['component'],
@@ -644,7 +709,10 @@ export default defineConfig((context) => {
         },
         configEnvironment(name: string) {
           if (name === 'client') {
-            return { resolve: { alias: [...workerResolveAliases, ...webViteClientShimAliases] } };
+            // Route entries declare their render styles so Start can collect SSR CSS before compiling a page.
+            return managedServe
+              ? { build: { rolldownOptions: { experimental: { devMode: { lazy: true } } } } }
+              : undefined;
           }
           return {
             resolve: { alias: [...workerResolveAliases] },

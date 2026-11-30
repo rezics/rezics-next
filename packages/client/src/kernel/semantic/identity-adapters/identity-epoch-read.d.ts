@@ -43,6 +43,10 @@ export declare function readIdentityRepairEvidenceInTransaction(client: Queryabl
 }>): Promise<IdentityRepairEvidence>;
 /** Pure classifier reused by the transaction participant after it has acquired the native owner fence. */
 export declare function classifyIdentityRatingReviewEvidence(requestedOriginalId: string, canonicalTerminalId: string, sourceIdentities: readonly string[], sourceHomes: readonly number[], evidence: IdentityRatingNativeEvidence): IdentityRatingReviewResult;
+/** The caller owns a physical pool serving all source and control homes for this read. */
+export type IdentityMappingReadOptions = Readonly<{
+    coLocatedHomes?: boolean;
+}>;
 /** The caller owns one repeatable-read snapshot of the physical pool. Read the
  * same full native keys as ordinary mapping without opening another checkout
  * or admitting a pending job's unpublished mappings. Observed owners must have
@@ -94,7 +98,7 @@ export declare function readIdentityRatingReview(pool: Pool, input: Readonly<{
     canonicalTerminalId: string;
     deadline: number;
 }>): Promise<IdentityRatingReviewResult>;
-export declare function readIdentityMappings(pool: Pool, originals: readonly string[]): Promise<IdentityMapping[]>;
+export declare function readIdentityMappings(pool: Pool, originals: readonly string[], options?: IdentityMappingReadOptions): Promise<IdentityMapping[]>;
 export declare function readIdentityBasis(pool: Pool, options: IdentityBasisReadOptions): Promise<BasisRead>;
 /** One original through the same bounded producer and current native capability set. */
 export declare function readIdentityMapping(pool: Pool, original: string): Promise<IdentityMapping>;

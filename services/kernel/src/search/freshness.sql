@@ -32,5 +32,9 @@ WITH input AS NOT MATERIALIZED (
 )
 SELECT statement_timestamp() AS now, count(*)::integer AS behind,
        min((SELECT o.recorded_at FROM core.outbox o
-            WHERE o.partition_no = b.home AND o.position = b.checkpoint + 1 AND o.event_seq = 0 LIMIT 1)) AS oldest
+            WHERE o.partition_no = b.home AND o.position = b.checkpoint + 1 AND o.event_seq = 0 LIMIT 1)) AS oldest,
+       CASE WHEN count(*) = 0 AND EXISTS (SELECT FROM generation) THEN
+         (SELECT jsonb_build_array(pg_current_snapshot()::text, revision::text)
+          FROM search.freshness_observation_reset WHERE singleton)
+       END AS empty_cut
 FROM behind b;

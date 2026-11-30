@@ -1,9 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { viewerExposureLifetime, useViewerExposure } from '../../kernel/viewer-exposure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
@@ -34,10 +34,7 @@ function useReporterHistoryAccess(): Access {
   const lifetime = viewerExposureLifetime(cache);
   const admission = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const observation = admission.state === 'signed-in' ? admission.observation : undefined;
-  const exposure = useQuery(
-    { ...viewerExposureQuery(observation), enabled: hydrated && observation !== undefined },
-    cache,
-  );
+  const exposure = useViewerExposure(observation, hydrated && observation !== undefined, cache);
   const identity = useMemo(
     () => crypto.randomUUID(),
     [

@@ -103,6 +103,7 @@ export function SearchRealmDiscoverySection({
       onClickCapture={focus.captureActivation}
     >
       <RealmDiscoverySection
+        compact
         sort="trending"
         state={state}
         locale={locale}

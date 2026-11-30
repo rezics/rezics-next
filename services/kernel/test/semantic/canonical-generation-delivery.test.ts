@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import type { Pool } from 'pg';
+import { Pool } from 'pg';
+import { createSemanticLocatorEffect } from '../../src/semantic/account-erasure.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import type { Effect, NativeEffect } from '../../src/events/effects.ts';
@@ -9,6 +10,7 @@ import { rebuildRealmRankCanonicalOrder } from '../../src/rating/realm-rank-conv
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   CANONICAL_GENERATION_PAGE_SIZE,
+  canonicalGenerationRelay,
   createCanonicalGenerationWakeEffect,
   deliverCanonicalGenerationEvent,
   readCanonicalGenerationDeliveryPage,
@@ -19,6 +21,7 @@ import {
   CANONICAL_GENERATION_CONTINUATION,
   CANONICAL_GENERATION_DELIVERED,
   CANONICAL_GENERATION_REBUILD_CONTINUED,
+  PUBLIC_SOURCE_ADVANCED,
 } from '../../src/semantic/events.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { createWorkClient } from '../../src/work/client.ts';
@@ -37,6 +40,51 @@ async function insertSubjects(pool: Pool, partitions: number[]) {
   );
   return subjects;
 }
+
+test('public repair advancement schedules no erasure locator while personal source mutations still do', async () => {
+  const pool = new Pool();
+  try {
+    const locator = createSemanticLocatorEffect(pool);
+    expect(locator.types).not.toContain(PUBLIC_SOURCE_ADVANCED);
+    expect(locator.types).toContain('com.rezics.semantic.context.created.v1');
+  } finally {
+    await pool.end();
+  }
+});
+
+test('the worker discovers committed canonical homes without a mutation workflow and repeats no announcement', async () => {
+  const f = await fixture({ isolated: true });
+  try {
+    const pool = f.db.openPool({ max: 5 });
+    const relay = canonicalGenerationRelay(pool);
+    expect(createCanonicalGenerationWakeEffect(pool).types).toEqual([CANONICAL_GENERATION_CONTINUATION]);
+    const scan = async () => {
+      const client = await pool.connect();
+      try {
+        return (await relay.scanInventory!(client)).map((home) => home.partition_no);
+      } finally {
+        client.release();
+      }
+    };
+    expect(await scan()).toEqual([]);
+    await insertSubjects(pool, [100, 3500]);
+    expect(await scan()).toEqual([100, 3500]);
+    await relay.run(100);
+    await insertSubjects(pool, [100]);
+    expect(await scan()).toEqual([3500, 100]);
+    await relay.run(3500);
+    await relay.run(100);
+    await relay.run(100);
+    expect(await scan()).toEqual([]);
+    const events = await pool.query(
+      'SELECT partition_no FROM core.outbox WHERE type=$1 ORDER BY partition_no,position',
+      [CANONICAL_GENERATION_COMMITTED],
+    );
+    expect(events.rows.map((row) => row.partition_no)).toEqual([100, 100, 3500]);
+  } finally {
+    await f.close();
+  }
+});
 
 test('canonical delivery recovery yields after 32 native homes even with a retained wide request', async () => {
   const f = await fixture();

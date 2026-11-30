@@ -11,6 +11,11 @@ same-account session replacement and the last subscriber leaving retire the old 
 reads have observation-specific keys; late responses cannot admit a new visit. Resource viewerActions remain
 independent of platform exposure and neither is supplied by session data.
 
+The public shell reads exposure and community navigation using an already fresh credential. A private page can
+renew its credential and complete the same observation when it joins an unfinished shell read. The search field
+reads remote history when opened. While closed, it can deliver pending changes with a fresh credential and keeps
+their original receipts when renewal is needed.
+
 Decision: share observation and retirement, while retaining separate read admission, operation admission, address
 leases and feature retained-state adapters. `reader/workspace-admission` composes platform decisions per operation;
 `reader/current-origin` composes mounted address and successful response provenance. Read admission requires no

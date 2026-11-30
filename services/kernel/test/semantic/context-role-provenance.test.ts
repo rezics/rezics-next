@@ -428,6 +428,10 @@ test('unresolved native Context keys stay pending and caller rollback removes bo
         [resource.route, resource.id, holder.accountId, transactionId],
       );
       rolledBack = (await occurrences(tx, resource, holder.accountId))[0]!;
+      const changedParty = { ...rolledBack, originalCreator: newId(resource.route) };
+      expect(await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: changedParty })).toEqual({
+        state: 'pending',
+      });
       expect((await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: rolledBack })).state).toBe(
         'enrolled',
       );

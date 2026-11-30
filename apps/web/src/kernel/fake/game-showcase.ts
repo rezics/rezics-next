@@ -29,7 +29,7 @@ import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
-import { storyViewerId } from './identities';
+import { storyAccountId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
@@ -491,7 +491,7 @@ export const routes: FakeRoute[] = [
         ],
       );
       if (member) {
-        page.viewer = { kind: 'account', id: storyViewerId };
+        page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };
         page.currentness.watch = 'unavailable';
       }

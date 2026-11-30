@@ -5078,6 +5078,7 @@ export declare function sourceFenceRoutes(app: ReturnType<typeof definitionRoute
                 query: {
                     query?: string;
                     typeId?: string;
+                    typeIds?: string[];
                     locale?: never;
                     limit?: number;
                     cursor?: string;

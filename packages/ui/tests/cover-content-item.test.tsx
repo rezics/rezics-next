@@ -292,13 +292,6 @@ test('CoverCard layers each supplied native control above the stretched link wit
   const cards = [...html.matchAll(/<article\b[^>]*data-slot="cover-card"[\s\S]*?<\/article>/gu)].map(([card]) => card!);
   expect(cards).toHaveLength(4);
 
-  const controlSelectors = [
-    ':not(.absolute,.fixed)]:relative',
-    '[&amp;_:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true])]:z-20',
-    '[&amp;_.absolute:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true])]:absolute',
-    '[&amp;_.fixed:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true])]:fixed',
-    ':focus-visible]:outline-ring',
-  ];
   const opening = (card: string, slot: string) =>
     card.match(new RegExp(`<div\\b(?=[^>]*data-slot="${slot}")[^>]*>`))?.[0];
   for (const [index, slot] of [
@@ -310,7 +303,7 @@ test('CoverCard layers each supplied native control above the stretched link wit
   ] as const) {
     const slotOpening = opening(cards[index]!, slot);
     expect(slotOpening).toBeDefined();
-    for (const selector of controlSelectors) expect(slotOpening).toContain(selector);
+    expect(slotOpening).toContain('content-item-controls');
     expect(slotOpening).not.toContain('class="relative z-20');
   }
 

@@ -1,3 +1,5 @@
+import type { DocumentImagePresentation } from './document-media.ts';
+import type { ContentReactionKind } from './bounds.ts';
 import type { SubjectSummary } from '../../semantic/contract/index.ts';
 import type { ContinuePage, ContinueSubject, PublicCollectionDiscoverySummary as LibraryCollectionCard, ViewerPersonalActionsPage } from '../../library/contract/index.ts';
 /** Mixed Home feed vocabulary and consumer-owned continuation, summary and presentation ports. */
@@ -57,7 +59,7 @@ export type FeedKey<Owner extends string = string, Kind extends string = string>
     route: number;
     id: string;
 }>;
-export type FeedSubjectReactionKind = 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
+export type FeedSubjectReactionKind = ContentReactionKind;
 export type FeedSubjectReactions = {
     target: {
         targetKind: 'subject';
@@ -114,7 +116,7 @@ export type FeedAuthor = Readonly<{
     handle: string | null;
     avatar: FeedAvatar | null;
 }>;
-export type FeedReactionKind = 'upvote' | 'downvote' | 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
+export type FeedReactionKind = ContentReactionKind;
 export type FeedReactionTarget = Readonly<{
     targetKind: 'thread' | 'post';
     targetId: string;
@@ -200,7 +202,12 @@ export type FeedParentContext = Readonly<{
         state: 'withheld';
     }>;
 }>;
+export type FeedPostPhoto = Readonly<{
+    image: DocumentImagePresentation;
+    alt: string;
+}>;
 export type FeedContentSummary = {
+    photos?: readonly FeedPostPhoto[];
     author?: FeedAuthor;
     excerpt?: string;
     reviewContext?: FeedReviewContext;
@@ -320,6 +327,7 @@ export type FeedLaneCandidate = Readonly<{
         subjectId: string;
         threadId: string;
         voteRevision?: number;
+        voteQuestionId?: string;
     } & ({
         kind: 'thread';
         postId?: never;

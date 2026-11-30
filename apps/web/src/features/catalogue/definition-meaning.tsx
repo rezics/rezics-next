@@ -1,6 +1,6 @@
 import { m } from '../../paraglide/messages.js';
 import { languageName } from '../../subject/language';
-import { definitionText } from './definition-guide';
+import { definitionText } from './definition-text';
 
 type Meaning =
   | { values?: Record<string, string> | undefined; text?: never; language?: never }

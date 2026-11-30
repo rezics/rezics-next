@@ -1,7 +1,7 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
-import { canonicalRedirect, keepSearch, subjectUrlForView } from '../../features/pages/subject-queries';
+import { canonicalRedirect, keepSearch, subjectUrlForView } from '../../subject/subject-href';
 import { SUBJECT_VIEW_CURSOR_LIMIT, validateViewCursor } from '../../features/pages/view-cursor';
 import { getLocale } from '../../paraglide/runtime.js';
 

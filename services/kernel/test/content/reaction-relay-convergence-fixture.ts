@@ -18,6 +18,7 @@ import { startRelays } from '../../src/events/relays.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork, type WorkModule } from '../../src/work/registry.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { setupContent } from '../../src/content/setup.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
 import type { ContentSystemOptions } from './support/system.ts';
@@ -111,6 +112,7 @@ export async function createReactionRelayBase(
   try {
     const pool = system.database.pool;
     await bootstrapRelease(pool, bundledRelease);
+    await setupContent(pool);
 
     const governanceRow = await pool.query<{ account_id: string }>(
       'SELECT account_id FROM access.governance_bootstrap',

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { myRealmsSources } from './my-realms-navigation';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { getLocale } from '../paraglide/runtime.js';
@@ -67,7 +68,6 @@ type ContinuationFocus = {
 };
 const taggedPages = new WeakMap<object, TaggedPage>();
 const retiredVisits = new WeakSet<object>();
-const sessions = new WeakMap<QueryClient, MyRealmsSessionSource>();
 
 function sessionFrom(client: QueryClient): SessionSnapshot | null {
   const value = client.getQueryData<Partial<SessionSnapshot>>(sessionKey);
@@ -160,7 +160,7 @@ function sameRealmCacheRevision(left: RealmCacheRevision | undefined, right: Rea
   );
 }
 
-class MyRealmsSessionSource {
+export class MyRealmsSessionSource {
   private snapshot: SessionSnapshot | null;
   private cacheRevision: SessionCacheRevision;
   private sessionRevision = 0;
@@ -414,10 +414,10 @@ class MyRealmsSessionSource {
 }
 
 function sourceFor(client: QueryClient): MyRealmsSessionSource {
-  let source = sessions.get(client);
+  let source = myRealmsSources.get(client);
   if (!source) {
     source = new MyRealmsSessionSource(client);
-    sessions.set(client, source);
+    myRealmsSources.set(client, source);
   }
   return source;
 }
@@ -985,6 +985,4 @@ export function useMyRealmsInventoryVisit() {
   useEffect(() => source.connectInventoryView(), [source, router]);
 }
 
-export function retireMyRealmsNavigation(client: QueryClient) {
-  sourceFor(client).clearNavigation();
-}
+export { retireMyRealmsNavigation } from './my-realms-navigation';

@@ -1,4 +1,4 @@
-import * as oidc from 'openid-client';
+import type { Configuration } from 'openid-client';
 import { dependencyUnavailable } from '../media/kernel.ts';
 import type { SessionStore } from './store.ts';
 
@@ -59,8 +59,8 @@ function nativeTestTransport(env: SessionEnv, issuer: URL): URL | undefined {
 }
 
 // Cache the import and discovery together. Rejected attempts must be retryable.
-const clients = new Map<string, Promise<oidc.Configuration>>();
-export function authClient(env: SessionEnv): Promise<oidc.Configuration> {
+const clients = new Map<string, Promise<Configuration>>();
+export function authClient(env: SessionEnv): Promise<Configuration> {
   const values = JSON.stringify([
     env.AUTH_ISSUER,
     env.AUTH_TEST_LOOPBACK_ORIGIN,
@@ -78,7 +78,7 @@ export function authClient(env: SessionEnv): Promise<oidc.Configuration> {
   return pending;
 }
 
-async function discover(env: SessionEnv): Promise<oidc.Configuration> {
+async function discover(env: SessionEnv): Promise<Configuration> {
   const issuer = new URL(env.AUTH_ISSUER);
   if (issuer.protocol !== 'https:' && !(issuer.protocol === 'http:' && loopback(issuer))) throw dependencyUnavailable();
   const testTransport = nativeTestTransport(env, issuer);
@@ -86,6 +86,7 @@ async function discover(env: SessionEnv): Promise<oidc.Configuration> {
   if (jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.d || !jwk.kid || (jwk.alg && jwk.alg !== 'ES256'))
     throw dependencyUnavailable();
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const oidc = await import('openid-client');
   return oidc.discovery(
     issuer,
     env.WEBSITE_CLIENT_ID,

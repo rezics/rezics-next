@@ -74,10 +74,7 @@ test('the inbox renders notifications as ListRows, with an actor avatar or kind 
   expect(html).toContain('data-icon-kind="report_outcome"');
   expect(html).toContain('data-unread="true"');
   expect(html).toContain('data-unread="false"');
-  expect(html).toContain('before:opacity-0');
-  expect(html).toContain('hover:before:opacity-100');
-  expect(html).toContain('has-[:focus-visible]:before:opacity-100');
-  expect(html).toContain('active:before:opacity-100');
+  expect(html).toContain('list-row-overlay');
 });
 
 test('a linked notification stretches its link across the row and a plain notification has no link or pointer cursor', () => {

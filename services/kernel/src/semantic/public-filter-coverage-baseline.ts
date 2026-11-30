@@ -99,8 +99,6 @@ function snapshotEnrollment(input: AccountDiscoveryEnrollment): AccountDiscovery
   return receipt;
 }
 
-type BaselineTransaction = <T>(body: (client: PoolClient) => Promise<T>) => Promise<T>;
-
 async function commitBaseline<T>(
   client: PoolClient,
   deadline: number,
@@ -251,13 +249,12 @@ function requireReceipt(binding: PublicFilterBaselineBinding, receipt: AccountDi
  * lock survives into the registration transaction.
  */
 async function verifyReceipts(
-  transact: BaselineTransaction,
+  client: PoolClient,
   binding: PublicFilterBaselineBinding,
   receipts: readonly AccountDiscoveryEnrollment[],
 ) {
-  const originals = await transact((client) =>
-    client.query<{ partition: number; valid: boolean }>(
-      `/* semantic.native-keyed:${3 * receipts.length}:${3 * receipts.length} */
+  const originals = await client.query<{ partition: number; valid: boolean }>(
+    `/* semantic.native-keyed:${3 * receipts.length}:${3 * receipts.length} */
        SELECT r.partition, e.receipt IS NOT NULL AS valid
        FROM jsonb_to_recordset($1::jsonb) AS r(partition integer, epoch integer,
          source_position bigint, creation_position bigint, enqueue_revision bigint,
@@ -281,27 +278,26 @@ async function verifyReceipts(
          FOR SHARE OF e
        ) e ON true
        ORDER BY r.partition`,
-      [
-        JSON.stringify(
-          receipts.map((r) => ({
-            partition: r.partition,
-            epoch: r.epoch,
-            source_position: String(r.sourcePosition),
-            creation_position: String(r.creationPosition),
-            enqueue_revision: String(r.enqueueRevision),
-            revision: binding.accounts ? String(r.revision) : null,
-            claim_revision: binding.accounts ? String(r.claimRevision) : null,
-            key_digest: r.keyDigest,
-            receipt: r.receipt,
-          })),
-        ),
-        binding.bootstrap,
-        binding.registration.partition,
-        binding.registration.id,
-        binding.definition,
-        publicFilterCreationConsumer(binding.bootstrap),
-      ],
-    ),
+    [
+      JSON.stringify(
+        receipts.map((r) => ({
+          partition: r.partition,
+          epoch: r.epoch,
+          source_position: String(r.sourcePosition),
+          creation_position: String(r.creationPosition),
+          enqueue_revision: String(r.enqueueRevision),
+          revision: binding.accounts ? String(r.revision) : null,
+          claim_revision: binding.accounts ? String(r.claimRevision) : null,
+          key_digest: r.keyDigest,
+          receipt: r.receipt,
+        })),
+      ),
+      binding.bootstrap,
+      binding.registration.partition,
+      binding.registration.id,
+      binding.definition,
+      publicFilterCreationConsumer(binding.bootstrap),
+    ],
   );
   // A hole must never permit advancement over that owner. Return any verified
   // prefix so an unavailable later home cannot strand earlier committed work.
@@ -332,52 +328,6 @@ function snapshotPage(input: PublicFilterBaselineBinding, enrollments: readonly 
   if (receipts.length && binding.registration.partition !== 0)
     throw new CommandUnavailableError('contention', binding.registration.partition);
   return { binding, receipts };
-}
-
-/** Adopt a verified contiguous prefix with one registration lock and commit
- * both cursor advances with the original receipt chain and per-home effects.
- */
-export async function adoptPublicFilterCoverageBaselinePage<T = void>(
-  pool: Pool,
-  input: PublicFilterBaselineBinding,
-  enrollments: readonly AccountDiscoveryEnrollment[],
-  deadline: number,
-  readCommitted?: (client: PoolClient) => Promise<T>,
-): Promise<T | undefined> {
-  const { binding, receipts } = snapshotPage(input, enrollments);
-  if (!receipts.length) return;
-  if (!readCommitted) {
-    await adoptVerifiedPrefix((body) => transaction(pool, deadline, body), binding, receipts);
-    return;
-  }
-
-  return withBoundedCommandConnection(
-    pool,
-    deadline,
-    async (client) => {
-      const transact: BaselineTransaction = async (body) => {
-        requireAccessDeadline(deadline);
-        await client.query('BEGIN');
-        return commitBaseline(client, deadline, body);
-      };
-      const complete = await adoptVerifiedPrefix(transact, binding, receipts);
-      if (complete) return readCommitted(client);
-    },
-    { deadlineError: () => new AccessUnavailableError('deadline') },
-  );
-}
-
-async function adoptVerifiedPrefix(
-  transact: BaselineTransaction,
-  binding: PublicFilterBaselineBinding,
-  receipts: readonly AccountDiscoveryEnrollment[],
-) {
-  const verified = await verifyReceipts(transact, binding, receipts);
-  await transact(async (client) => {
-    await lockRegistration(client, binding);
-    await writeBaselinePage(client, binding, verified);
-  });
-  return verified.length === receipts.length;
 }
 
 function baselinePageValues(binding: PublicFilterBaselineBinding, receipts: readonly AccountDiscoveryEnrollment[]) {
@@ -416,22 +366,23 @@ async function writeBaselinePage(
   );
 }
 
-/** Adopt an ordinary registration page. Recheck the committed receipts and pins
- * in a single statement transaction, releasing all home locks before adoption.
+/** The verification statement releases every home lock before the registration
+ * transaction. Read the committed frontier only after adopting the full verified prefix.
  */
-export async function adoptPublicFilterRegistrationBaselinePage(
+export async function adoptPublicFilterCoverageBaselinePage<T = void>(
   pool: Pool,
   input: PublicFilterBaselineBinding,
   enrollments: readonly AccountDiscoveryEnrollment[],
   deadline: number,
-) {
+  readCommitted?: (client: PoolClient) => Promise<T>,
+): Promise<T | undefined> {
   const { binding, receipts } = snapshotPage(input, enrollments);
   if (!receipts.length) return;
   return withBoundedCommandConnection(
     pool,
     deadline,
     async (client) => {
-      const verified = await verifyReceipts((body) => body(client), binding, receipts);
+      const verified = await verifyReceipts(client, binding, receipts);
       await client.query('BEGIN');
       await commitBaseline(client, deadline, async () => {
         const points = 16 * verified.length + 3;
@@ -451,6 +402,7 @@ export async function adoptPublicFilterRegistrationBaselinePage(
         if (adopted.rows[0]?.write_state !== 'active') throw new CommandUnavailableError('fenced', 0);
         if (!adopted.rows[0].registered) throw new CommandUnavailableError('contention', 0);
       });
+      if (verified.length === receipts.length) return readCommitted?.(client);
     },
     { deadlineError: () => new AccessUnavailableError('deadline') },
   );

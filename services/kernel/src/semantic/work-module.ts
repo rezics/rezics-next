@@ -10,16 +10,13 @@ import type { Pool } from 'pg';
 import type { IdentityEpochParticipantPorts } from './contract/identity-epoch-ports.ts';
 import type { NativeSemanticDomain } from './adapters/native-domain.ts';
 import { bindDefaultSemanticDomain, registerSemanticDomain } from './adapters/registry.ts';
-import { runIdentityEpochBootstrapBatch, identityBootstrapWake } from './identity-epoch-bootstrap.ts';
+import { runIdentityEpochBootstrapBatch, identityBootstrapWake, identityEpochRepairRelay } from './identity-epoch-bootstrap.ts';
 import {
   IDENTITY_EPOCH_BOOTSTRAP,
   IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
   IDENTITY_EPOCH_ADMITTED,
   IDENTITY_EPOCH_HOME_AVAILABLE,
   IDENTITY_RATING_REPAIR_CONTINUATION,
-  SUBJECT_MERGED,
-  SUBJECT_REVISED,
-  LINKS_MOVING,
 } from './events.ts';
 import { wakeIdentityEpochAdmissionWaiters } from './identity-epoch-admission.ts';
 import { registerIdentityEpochCoordinator, resumeIdentityEpochJob } from './identity-epoch-coordinator.ts';
@@ -43,6 +40,7 @@ import { registerRecordRetentionWork } from './retention-work.ts';
 import { registerIdentityScopedObservationWork } from './identity-scoped-observations.ts';
 import { providerReviewProjection, registerProviderReviewWork } from './provider-review-queue.ts';
 import {
+  canonicalGenerationRelay,
   createCanonicalGenerationWakeEffect,
   resumeCanonicalGenerationDelivery,
 } from './canonical-generation-delivery.ts';
@@ -173,14 +171,7 @@ export function createSemanticWorkModule(
         },
         {
           name: 'identity_epoch_bootstrap',
-          types: [
-            IDENTITY_EPOCH_BOOTSTRAP,
-            IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
-            SUBJECT_MERGED,
-            SUBJECT_REVISED,
-            LINKS_MOVING,
-            'com.rezics.subject.created.v1',
-          ],
+          types: [IDENTITY_EPOCH_BOOTSTRAP, IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED],
           run: async () => {
             await runIdentityEpochBootstrapBatch(context.pool);
           },
@@ -196,7 +187,13 @@ export function createSemanticWorkModule(
         }));
         return startRelays(
           context.pool,
-          [linkProjection(context.pool), providerReviewProjection(context.pool), relay],
+          [
+            linkProjection(context.pool),
+            providerReviewProjection(context.pool),
+            relay,
+            canonicalGenerationRelay(context.pool),
+            identityEpochRepairRelay(context.pool),
+          ],
           { concurrency: relayConcurrencyForPool(context.pool) },
         );
       });

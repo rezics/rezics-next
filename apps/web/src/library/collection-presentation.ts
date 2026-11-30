@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { pickText } from '@rezics/composition';
+import { pickText } from '@rezics/composition/display';
 import type { Release } from '../subject/definitions';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';

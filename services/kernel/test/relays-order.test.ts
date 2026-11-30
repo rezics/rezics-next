@@ -2,6 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createPool } from '../src/database/pool.ts';
 import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
+import scanPartitions from '../src/events/scan-partitions.sql';
 import { projectBatch } from '../src/events/log.ts';
 import { startRelays, type Relay } from '../src/events/relays.ts';
 
@@ -131,6 +132,39 @@ test('discovery observes a late lower transaction ID and ignores a rolled back w
     await writer.query('ROLLBACK');
     writer.release();
   }
+});
+
+test('discovery preserves dense head changes and previously pending homes for each consumer in envelope order', async () => {
+  const consumers = [await consumerAtHead(), await consumerAtHead()];
+  const scan = createRelayDiscovery(pool);
+  await scan(consumers);
+  const writer = await admin.connect();
+  try {
+    await writer.query('BEGIN');
+    for (let home = 1200; home < 1340; home++) await appendInTransaction(writer, home);
+    await writer.query('COMMIT');
+  } catch (error) {
+    await writer.query('ROLLBACK');
+    throw error;
+  } finally {
+    writer.release();
+  }
+  const compare = async () => {
+    const observed = await scan(consumers);
+    for (const consumer of consumers) {
+      const complete = await scanPartitions.run(admin, { consumer });
+      expect(observed.get(consumer)).toEqual(complete);
+    }
+    return consumers.map((consumer) => observed.get(consumer)!.length);
+  };
+  expect(await compare()).toEqual([140, 140]);
+  await admin.query(
+    `UPDATE core.consumer_checkpoint c SET position=p.position,epoch=p.epoch FROM core.partition p
+     WHERE c.consumer=$1 AND c.partition_no=p.partition_no AND c.partition_no BETWEEN 1200 AND 1269`,
+    [consumers[0]],
+  );
+  await append(1340);
+  expect(await compare()).toEqual([71, 141]);
 });
 
 test('a relay starts the partition with the oldest pending envelope first, not the lowest partition number', async () => {

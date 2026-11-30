@@ -98,7 +98,7 @@ function validateVoteCitation(value: unknown): VoteCitation | undefined {
     typeof value.units !== 'number' ||
     !Number.isInteger(value.units) ||
     value.units < 0 ||
-    value.units > 20 ||
+    value.units > (value.questionId === '00000000-0000-7000-8000-000000000001' ? 20 : 4096) ||
     !('revision' in value) ||
     typeof value.revision !== 'number' ||
     !Number.isInteger(value.revision) ||
@@ -107,6 +107,24 @@ function validateVoteCitation(value: unknown): VoteCitation | undefined {
   )
     throw new Error('Invalid review vote citation');
   return { questionId: value.questionId, units: value.units as number, revision: value.revision as number };
+}
+
+function reviewCitationSelection(input: object): { voteCitation?: VoteCitation; voteCitations?: VoteCitation[] } {
+  if ('voteCitations' in input) {
+    const values = input.voteCitations;
+    if ('voteCitation' in input || !Array.isArray(values) || values.length > 5)
+      throw new Error('Invalid review vote selection');
+    const citations = values.map((value) => {
+      const checked = validateVoteCitation(value);
+      if (!checked) throw new Error('Invalid review vote citation');
+      return checked;
+    });
+    if (new Set(citations.map((entry) => entry.questionId)).size !== citations.length)
+      throw new Error('Duplicate review vote question');
+    return { voteCitations: citations };
+  }
+  const citation = 'voteCitation' in input ? validateVoteCitation(input.voteCitation) : undefined;
+  return citation ? { voteCitation: citation } : {};
 }
 
 function validateThreadDraft(input: unknown): StartThreadInput {
@@ -132,6 +150,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
       'subjectIds' in input ||
       'subjectId' in input ||
       'voteCitation' in input ||
+      'voteCitations' in input ||
       licence !== 'LicenseRef-rezics-terms' ||
       visibility !== undefined
     )
@@ -149,15 +168,16 @@ function validateThreadDraft(input: unknown): StartThreadInput {
       !uuid.test(input.subjectId)
     )
       throw new Error('Invalid review draft');
-    const voteCitation = 'voteCitation' in input ? validateVoteCitation(input.voteCitation) : undefined;
+    const selection = reviewCitationSelection(input);
     return {
       ...base,
       kind: 'review',
       subjectId: input.subjectId,
-      ...(voteCitation ? { voteCitation } : {}),
+      ...selection,
     };
   }
-  if ('voteCitation' in input && input.voteCitation !== undefined) throw new Error('Invalid discussion draft');
+  if (('voteCitation' in input && input.voteCitation !== undefined) || 'voteCitations' in input)
+    throw new Error('Invalid discussion draft');
   const subjectIds = discussionSubjectIds(input);
   return {
     ...base,
@@ -315,6 +335,7 @@ function validateEdit(input: unknown): {
     ...draft,
     postId,
     revisionId: input.revisionId,
+    ...reviewCitationSelection(input),
     ...(licence === undefined ? {} : { licence }),
     ...(subjectIds === undefined ? {} : { subjectIds }),
     ...(boardId === undefined ? {} : { boardId }),

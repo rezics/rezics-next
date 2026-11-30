@@ -513,7 +513,7 @@ index 7f21387..35e47b6 100644
          // Topic a SUSPENDED recv waits on.
          {
              name: '126_workflow_status_suspend_key',
-@@ -1232,6 +1236,19 @@ $$ LANGUAGE plpgsql;`,
+@@ -1232,6 +1236,28 @@ $$ LANGUAGE plpgsql;`,
                      ]),
              ],
          },
@@ -528,6 +528,15 @@ index 7f21387..35e47b6 100644
 +                `CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_workflow_partition_fair_order"
 +                   ON "${schemaName}".workflow_status (queue_name, application_version, created_at, queue_partition_key, workflow_uuid)
 +                   INCLUDE (application_name) WHERE status = 'ENQUEUED' AND queue_partition_key IS NOT NULL`,
++            ],
++        },
++        require('./workflow_writer_guard').workflowWriterGuardMigration(schemaName),
++        {
++            name: '20261124041700_workflow_retired_queue_identity',
++            online: true,
++            pg: isCockroach ? [] : [
++                `CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_workflow_closed_writer"
++                   ON "${schemaName}".workflow_writer_fences (workflow_uuid) WHERE closed_at IS NOT NULL`,
 +            ],
 +        },
      ];
@@ -916,10 +925,21 @@ index 8f66187..ea06b82 100644
          keyedIDs?: boolean;
      }): Promise<WorkflowStatusInternal[]>;
 diff --git a/dist/src/system_database.js b/dist/src/system_database.js
-index 79ef595..0bf82b7 100644
 --- a/dist/src/system_database.js
 +++ b/dist/src/system_database.js
-@@ -1835,6 +1835,9 @@ class SystemDatabase {
+@@ -907,6 +907,11 @@
+         const { rows: returned } = await client.query(`INSERT INTO "${this.schemaName}".${table} (${columns.join(', ')}) VALUES ${tuples.join(', ')} ${suffix}`, params);
+         return returned;
+     }
++    /** Closed SDK identities can remain enqueued after technical retirement. */
++    openQueueWriter() {
++        return `NOT EXISTS (SELECT FROM "${this.schemaName}".workflow_writer_fences f
++                            WHERE f.workflow_uuid = workflow_status.workflow_uuid AND f.closed_at IS NOT NULL)`;
++    }
+     /** Predicate a queue claim must also meet, evaluated once before it scans; sharded, it caps claimers per key. */
+     claimGate(_queueName, _partitionKey, _params) {
+         return 'TRUE';
+@@ -1835,6 +1840,9 @@
          const client = await this.connect();
          try {
              await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -929,7 +949,7 @@ index 79ef595..0bf82b7 100644
              // Check existence separately: a zero-row update also means "already complete", a legal no-op.
              const existingParams = [];
              const { rows } = await client.query(`SELECT workflow_uuid FROM "${this.schemaName}".workflow_status WHERE ${this.wfIn(undefined, workflowIDs, existingParams)}`, existingParams);
-@@ -2003,6 +2006,131 @@ class SystemDatabase {
+@@ -2003,6 +2011,131 @@
          }
          return [...descendants];
      }
@@ -1061,7 +1081,7 @@ index 79ef595..0bf82b7 100644
      /** Delete workflows and all associated data, and with deleteChildren every workflow they started, recursively. */
      async deleteWorkflows(workflowIDs, deleteChildren = false) {
          const allIds = [...workflowIDs];
-@@ -2063,6 +2191,9 @@ class SystemDatabase {
+@@ -2063,6 +2196,9 @@
          const client = await this.connect();
          try {
              await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -1071,7 +1091,7 @@ index 79ef595..0bf82b7 100644
              const statusParams = [];
              const { rows: statusRows } = await client.query(`SELECT status FROM "${schema}".workflow_status WHERE ${this.wf(undefined, workflowID, statusParams)}`, statusParams);
              if (statusRows.length === 0) {
-@@ -2158,6 +2289,9 @@ class SystemDatabase {
+@@ -2158,6 +2294,9 @@
          const client = await this.connect();
          try {
              await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -1081,7 +1101,15 @@ index 79ef595..0bf82b7 100644
              // Fetch the status of all original workflows inside the transaction.
              const statusParams = [];
              const { rows: statusRows } = await client.query(`SELECT ws.workflow_uuid, ws.name, ws.class_name, ws.config_name, ws.application_id,
-@@ -3500,7 +3634,7 @@ class SystemDatabase {
+@@ -3403,6 +3542,7 @@
+           AND ${versionClause}
+           AND ${selectScope}
+           AND ${claimGate}
++          AND ${this.openQueueWriter()}
+           ${queuePartitionKey !== undefined ? 'AND queue_partition_key = $4' : ''}
+         ORDER BY priority ASC, created_at ASC
+         ${limitClause}
+@@ -3500,7 +3640,7 @@
                  ? `(application_version = $${n} OR application_version IS NULL)`
                  : `application_version = $${n}`;
              // The partition's head: $1 queue, $2 ENQUEUED, `version` the app version, `pk` the partition key expression.
@@ -1090,7 +1118,7 @@ index 79ef595..0bf82b7 100644
             FROM "${this.schemaName}".workflow_status
             WHERE queue_name = $1 AND status = $2
               AND queue_partition_key = ${pk}
-@@ -3518,8 +3652,8 @@ class SystemDatabase {
+@@ -3518,8 +3658,8 @@
           )`;
              // This worker's own budget bounds the sweep alongside the cap.
              const sweepLimit = Math.min(this.partitionedDequeueSweepCap, maxTasks);
@@ -1101,9 +1129,12 @@ index 79ef595..0bf82b7 100644
              const candidateParams = [
                  queue.name,
                  workflow_1.StatusString.ENQUEUED,
-@@ -3529,9 +3663,51 @@ class SystemDatabase {
+@@ -3527,11 +3667,53 @@
+                 workflow_1.StatusString.PENDING,
+                 sweepLimit,
              ];
-             const candidateScope = `${this.scoped(undefined, candidateParams)} AND ${this.appNameFilter('application_name', this.appName, candidateParams)}`;
+-            const candidateScope = `${this.scoped(undefined, candidateParams)} AND ${this.appNameFilter('application_name', this.appName, candidateParams)}`;
++            const candidateScope = `${this.scoped(undefined, candidateParams)} AND ${this.appNameFilter('application_name', this.appName, candidateParams)} AND ${this.openQueueWriter()}`;
              const probeScope = this.scoped(undefined, candidateParams);
 -            // Walk distinct partition keys with a recursive-CTE loose index scan (one seek per key, mirroring getQueuePartitions) so sweep cost scales with partition count, not backlog depth.
 -            // The walk takes no lock: each batch below picks its heads again under its partitions' locks.
@@ -1156,7 +1187,7 @@ index 79ef595..0bf82b7 100644
             (SELECT MIN(queue_partition_key) AS pk
              FROM "${this.schemaName}".workflow_status
              WHERE queue_name = $1 AND status = $2 AND queue_partition_key IS NOT NULL AND ${candidateScope})
-@@ -3542,21 +3718,19 @@ class SystemDatabase {
+@@ -3542,27 +3724,26 @@
              FROM partitions
              WHERE partitions.pk IS NOT NULL)
           )
@@ -1184,7 +1215,23 @@ index 79ef595..0bf82b7 100644
              // Re-check queue/partition/version alongside status so a row resumeWorkflows moved to another queue mid-sweep is dropped, not hijacked.
              const claimGuard = (ids, status, name, version, scope) => `${ids}
             AND status = $${status}
-@@ -3672,6 +3846,12 @@ class SystemDatabase {
+            AND queue_name = $${name}
+            AND queue_partition_key IS NOT NULL
+            AND ${versionClause(version)}
++           AND ${this.openQueueWriter()}
+            AND ${scope}`;
+             /** Claim the heads of these partitions inside the open transaction, returning the IDs it marked PENDING. */
+             const claimBatch = async (batch) => {
+@@ -3578,7 +3759,7 @@
+                 }
+                 // Pick the heads again under the locks, so a previous holder's claims and any newly visible head are seen.
+                 const headParams = [queue.name, workflow_1.StatusString.ENQUEUED, appVersion, workflow_1.StatusString.PENDING];
+-                const headScope = `${this.scoped(undefined, headParams)} AND ${this.appNameFilter('application_name', this.appName, headParams)}`;
++                const headScope = `${this.scoped(undefined, headParams)} AND ${this.appNameFilter('application_name', this.appName, headParams)} AND ${this.openQueueWriter()}`;
+                 const headProbeScope = this.scoped(undefined, headParams);
+                 headParams.push(heldPks);
+                 const headResult = await client.query(`SELECT head.workflow_uuid
+@@ -3672,6 +3853,12 @@
      }
      // ==================== Queries & Maintenance ====================
      /** With `keyedIDs`, the listed workflow IDs are addressed by their shard keys, as a batch read of known workflows. */
@@ -1731,3 +1778,37 @@ index 0000000..5a191fa
 +    });
 +}
 +exports.readWorkflowStatusScanPage = readWorkflowStatusScanPage;
+diff --git a/dist/src/sysdb_migrations/internal/workflow_writer_guard.js b/dist/src/sysdb_migrations/internal/workflow_writer_guard.js
+new file mode 100644
+--- /dev/null
++++ b/dist/src/sysdb_migrations/internal/workflow_writer_guard.js
+@@ -0,0 +1,29 @@
++"use strict";
++Object.defineProperty(exports, "__esModule", { value: true });
++function workflowWriterGuardMigration(schemaName) {
++    const s = '"' + schemaName.replace(/"/g, '""') + '"';
++    return {
++        name: '20261124040500_lock_existing_workflow_writer',
++        pg: [
++            `CREATE OR REPLACE FUNCTION ${s}.guard_workflow_writer(id TEXT) RETURNS VOID
++             LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
++             DECLARE live_generation BIGINT;
++             BEGIN
++                SELECT f.generation INTO live_generation FROM ${s}.workflow_writer_fences f
++                WHERE f.workflow_uuid = id FOR NO KEY UPDATE;
++                IF NOT FOUND THEN
++                    -- Two first writers can miss together. Inspect the current locked tuple on conflict.
++                    INSERT INTO ${s}.workflow_writer_fences AS f (workflow_uuid) VALUES (id)
++                    ON CONFLICT (workflow_uuid) DO UPDATE SET generation = f.generation
++                    WHERE f.closed_at IS NULL
++                    RETURNING generation INTO live_generation;
++                END IF;
++                IF live_generation IS DISTINCT FROM 1 THEN
++                    RAISE EXCEPTION 'DBOS workflow writer is permanently retired'
++                        USING ERRCODE = 'P0001';
++                END IF;
++             END $$`,
++        ],
++    };
++}
++exports.workflowWriterGuardMigration = workflowWriterGuardMigration;

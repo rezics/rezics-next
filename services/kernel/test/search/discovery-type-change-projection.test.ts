@@ -3,7 +3,7 @@ import pg from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { accountDiscoverySource } from '../../src/access/account-discovery-source.ts';
 import { runCommand, type CommandEvent } from '../../src/command/command.ts';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withConnection } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { createDiscoveryProjection, type DiscoveryTarget } from '../../src/search/account-discovery.ts';
 import { discoveryDocumentId, parseDiscoveryDocumentId } from '../../src/search/discovery-documents.ts';
@@ -19,7 +19,7 @@ import {
 } from '../../src/search/generations.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import type { IndexedSubject } from '../../src/search/source.ts';
-import { createDiscoveryRepairWriter } from '../../src/search/writer-guard.ts';
+import { createDiscoveryRepairWriter, verifyDiscoveryRepairWriterReceipts } from '../../src/search/writer-guard.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 const searchUrl = process.env.OPENSEARCH_URL;
@@ -122,6 +122,8 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
   let completeLookupRequested = false;
   let failWrite = false;
   let loseResponse = false;
+  let rejectMappingRead = false;
+  let failedMappingReads = 0;
   const search: OpenSearch = {
     ...native,
     async request<T>(...args: Parameters<OpenSearch['request']>) {
@@ -131,6 +133,10 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
           args[3]?.query?.allow_partial_search_results === false &&
           (args[2] as { track_total_hits?: boolean }).track_total_hits === false;
         return { ...response, body: { ...response.body, timed_out: true } as T };
+      }
+      if (rejectMappingRead && args[0] === 'GET' && args[1].endsWith('/_mapping')) {
+        failedMappingReads++;
+        throw new Error('transient mapping read failure');
       }
       return native.request<T>(...args);
     },
@@ -189,6 +195,14 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
     );
     const baseline = await append([{ type: 'com.rezics.fixture.created.v1', subject: 'walk-b-374d19', data: {} }]);
     expect(await relay.run(partition)).toMatchObject({ status: 'read', envelopes: 1, position: baseline });
+    rejectMappingRead = true;
+    const attempts = await Promise.allSettled([
+      projection.creditDependents({ creators: [id] }),
+      projection.creditDependents({ creators: [id] }),
+    ]);
+    expect(attempts.map((attempt) => attempt.status)).toEqual(['rejected', 'rejected']);
+    expect(failedMappingReads).toBe(1);
+    rejectMappingRead = false;
     await projection.project(partition, [personKey]);
     const personId = discoveryDocumentId(registry, personKey);
     const bookId = discoveryDocumentId(registry, bookKey);
@@ -273,12 +287,29 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
       await repair;
     }
 
-    const retryAccount = () => writer.repairAccount(id, 'lost-response', { deadline: Date.now() + 10_000 });
+    // Simulate loss immediately before the first transport call. A fresh writer
+    // can only dispatch the committed actions and Account observation verbatim.
+    const retryAccount = () =>
+      createDiscoveryRepairWriter({ pool, search, projection, consumer }).repairAccount(id, 'lost-response', {
+        deadline: Date.now() + 10_000,
+      });
+    failWrite = true;
+    await expect(retryAccount()).rejects.toThrow('injected discovery write failure');
+    failWrite = false;
+    const retained = await pool.query(
+      `SELECT dispatch_state,repair_action IS NOT NULL AS action,repair_account IS NOT NULL AS account,
+         writer_token IS NOT NULL AS owned FROM search.identity_writer
+       WHERE (partition_no,physical_target,original_id,repair_locator)=($1,$2,$3,'lost-response')`,
+      [partition, index, id],
+    );
+    expect(retained.rows).toEqual([{ dispatch_state: 'dispatched', action: true, account: true, owned: true }]);
+    const firstDispatch = bodies.at(-1)!;
     const book = await hit(bookId);
     loseResponse = true;
     await expect(retryAccount()).rejects.toThrow('lost discovery bulk response');
     loseResponse = false;
     const dispatched = bodies.at(-1)!;
+    expect(dispatched).toBe(firstDispatch);
     const version = BigInt(JSON.parse(dispatched.split('\n')[0]!).index.version);
     expect(await position()).toBeGreaterThan(version);
     expect(await hit(accountId)).toMatchObject({
@@ -293,6 +324,52 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
       effects: [{ key: accountKey, evidence: { kind: 'recovered' }, action: { version } }],
     });
     expect(await hit(bookId)).toEqual(book);
+
+    const preparing = Promise.withResolvers<void>();
+    const resumeLosing = Promise.withResolvers<void>();
+    observeAccountRead = async () => {
+      preparing.resolve();
+      await resumeLosing.promise;
+    };
+    const race = () => writer.repairAccount(id, 'concurrent-action', { deadline: Date.now() + 10_000 });
+    const slower = race();
+    try {
+      await Promise.race([preparing.promise, slower]);
+      const winner = await race();
+      const sent = bodies.length;
+      resumeLosing.resolve();
+      await expect(slower).rejects.toThrow();
+      expect(await race()).toEqual(winner);
+      expect(bodies).toHaveLength(sent);
+    } finally {
+      resumeLosing.resolve();
+      await slower.catch(() => undefined);
+    }
+
+    const original = await writer.repair(id, await position(), 'subject-replay', { deadline: Date.now() + 10_000 });
+    const verifySubject = () =>
+      withConnection(pool, async (client) => {
+        await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+        try {
+          await verifyDiscoveryRepairWriterReceipts(client, search, index, [original]);
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      });
+    await verifySubject();
+    const replay = () => projection.project(partition, [bookKey]);
+    failWrite = true;
+    await expect(replay()).rejects.toThrow('injected discovery write failure');
+    await expect(verifySubject()).rejects.toThrow();
+    failWrite = false;
+    await replay();
+    expect(BigInt((await hit(bookId))!._version)).toBeGreaterThan(original.sourcePosition);
+    await verifySubject();
+
+    await append([{ type: 'com.rezics.subject.created.v1', subject: id, data: { id } }]);
+    subject.labels = [{ language: 'en', value: 'Changed public label' }];
+    await replay();
+    await expect(verifySubject()).rejects.toThrow();
   } finally {
     await native.request('DELETE', `/${index}`).catch(() => undefined);
     await admin.query('DELETE FROM search.discovery_copy WHERE prefix=$1', [prefix]);

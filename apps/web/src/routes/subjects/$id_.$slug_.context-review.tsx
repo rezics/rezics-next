@@ -1,3 +1,5 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { subjectKernelClient } from '../../features/pages/subject-queries';
 import { validatePageRealm } from '../../features/pages/view-cursor';
 import { ContextNavigation } from '../../features/pages/context-navigation';
@@ -6,7 +8,7 @@ import { useSession } from '../../session/query';
 import { PendingPage } from '../../shell/pending';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { SubjectFrame } from '../../features/pages/subject-frame';
+import { SubjectFrame } from '../../features/pages/subject-frame-header';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { SubjectLink, viewTabLabels } from '../../features/pages/route-support';
 import { loadSubjectPage, PageReadError } from '../../features/pages/subject-page-load';

@@ -6,6 +6,7 @@ import {
   physicalPitWitness,
   type PhysicalPitStats,
 } from './physical-pit.ts';
+import { profiledSearchResultFields } from './public-filter-query-profile.ts';
 import { compileText, conjunctiveSeparators, type TextNode } from './text.ts';
 type Operand = Extract<TextNode, { kind: 'term' | 'phrase' }>;
 function mandatoryOperands(node: TextNode): Operand[] {
@@ -112,11 +113,7 @@ export async function readTerminalPhysicalCut(
 
 export const terminalProfileQuery = {
   allow_partial_search_results: false,
-  filter_path: [
-    'error,status,timed_out,terminated_early,_shards,hits.hits',
-    'profile.shards.id,profile.shards.searches.query.type,profile.shards.searches.query.**.type',
-    'profile.shards.searches.query.**.next_doc_count,profile.shards.searches.query.**.advance_count',
-  ].join(','),
+  filter_path: profiledSearchResultFields,
 };
 
 type Vectors = {

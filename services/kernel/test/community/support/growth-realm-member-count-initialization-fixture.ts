@@ -1,22 +1,22 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomUUID } from 'node:crypto';
-import type { CommunityDriver, CommunityGrowth, Fixture } from '../../../../../specs/community-driver.ts';
+import type { Command, CommunityDriver, Fixture } from '../../../../../specs/community-driver.ts';
 import { composeWork } from '../../../src/work/registry.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import { createCommunityWorkModule } from '../../../src/community/work.ts';
 
 const communityWorkModule = createCommunityWorkModule({ deadlineNow: () => Date.now() });
 import { partitionOf, routeOf } from '../../../src/route/route.ts';
-import type { GrowthDatabase } from '../../support/growth.ts';
+import { openGrowthDatabase, type GrowthDatabase } from '../../support/growth.ts';
+import { configureTestReceiptKeys } from '../../support/receipt-keys.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
-import { closeCommunityDrivers, createCommunityDriver, worker } from '../community-driver.ts';
+import { closeCommunityDrivers, communityFixtureRuntime, createCommunityDriver, worker } from '../community-driver.ts';
 
 const SEGMENT_WORKFLOW = 'community.member-count.acceptance-segment';
 
 export type RealmMemberCountInitializationFixture = {
   readonly driver: CommunityDriver;
   readonly accounts: Fixture;
-  readonly growth: CommunityGrowth;
   readonly database: GrowthDatabase;
   readonly realmId: string;
   readonly route: number;
@@ -34,13 +34,12 @@ export type RealmMemberCountInitializationFixture = {
 export async function createRealmMemberCountInitializationFixture(): Promise<RealmMemberCountInitializationFixture> {
   let driver: CommunityDriver | undefined;
   let accounts: Fixture | undefined;
-  let growth: CommunityGrowth | undefined;
   let database: GrowthDatabase | undefined;
   let client: WorkClient | undefined;
   let runtime: Awaited<ReturnType<typeof composeWork>> | undefined;
   let closing: Promise<void> | undefined;
   let stopPromise: Promise<void> | undefined;
-  let registeredSegment: ((partition: number) => Promise<boolean>) | undefined;
+  let registeredSegment: ((partition: number) => Promise<number | boolean>) | undefined;
 
   const stopComposer = () =>
     (stopPromise ??= (async () => {
@@ -57,7 +56,12 @@ export async function createRealmMemberCountInitializationFixture(): Promise<Rea
   const close = () =>
     (closing ??= (async () => {
       const errors: unknown[] = [];
-      for (const release of [stopComposer, async () => driver?.close(), closeCommunityDrivers]) {
+      for (const release of [
+        stopComposer,
+        async () => database?.close(),
+        async () => driver?.close(),
+        closeCommunityDrivers,
+      ]) {
         try {
           await release();
         } catch (error) {
@@ -70,8 +74,37 @@ export async function createRealmMemberCountInitializationFixture(): Promise<Rea
   try {
     driver = await createCommunityDriver();
     accounts = await driver.provision();
-    growth = await driver.growthFixture();
-    database = growth.database;
+    const request = async (command: Command, status: number) => {
+      const response = await driver!.request({ ...command, key: JSON.stringify(randomUUID()) });
+      if (response.status !== status)
+        throw new Error(`Member-count fixture ${command.path} returned ${response.status}`);
+      return response;
+    };
+    const space = await request(
+      { actor: accounts.owner, method: 'POST', path: '/v1/spaces', body: { title: 'Member count host' } },
+      201,
+    );
+    const {
+      space: { spaceId },
+    } = await space.json();
+    const realm = await request(
+      {
+        actor: accounts.owner,
+        method: 'POST',
+        path: '/v1/realms',
+        body: { spaceId, contextId: accounts.contextId, visibility: 'public', title: 'Member count Realm' },
+      },
+      201,
+    );
+    const {
+      realm: { realmId },
+    } = await realm.json();
+    await request({ actor: accounts.member, method: 'POST', path: `/v1/realms/${realmId}/membership` }, 202);
+    await driver.settle();
+    const url = communityFixtureRuntime().system.database.pool.options.connectionString;
+    if (!url) throw new Error('Community fixture database URL is missing');
+    database = await openGrowthDatabase(url);
+    configureTestReceiptKeys(database.pool);
 
     // The shared child worker handles setup commands. The measured runner uses the
     // same registered production module in-process with the observer's pool.
@@ -80,7 +113,7 @@ export async function createRealmMemberCountInitializationFixture(): Promise<Rea
 
     const originalRegisterStep = DBOS.registerStep;
     const interceptedRegisterStep = ((...args: unknown[]) => {
-      const step = Reflect.apply(originalRegisterStep, DBOS, args) as (partition: number) => Promise<boolean>;
+      const step = Reflect.apply(originalRegisterStep, DBOS, args) as (partition: number) => Promise<number | boolean>;
       const options = args[1] as { name?: string } | undefined;
       if (options?.name === 'community.member-count.segment') registeredSegment = step;
       return step;
@@ -103,13 +136,12 @@ export async function createRealmMemberCountInitializationFixture(): Promise<Rea
     DBOS.registerWorkflow(async (partition: number) => registeredSegment!(partition), { name: SEGMENT_WORKFLOW });
     await runtime.launch();
 
-    const realmId = growth.realmId;
     const route = routeOf(realmId);
     if (route === null) throw new TypeError('Growth Realm has no route');
 
     const runSegment = async (partition = partitionOf(route)): Promise<boolean> => {
       if (!client) throw new Error('Member-count work client is closed');
-      const handle = await client.enqueue<(partition: number) => Promise<boolean>>(
+      const handle = await client.enqueue<(partition: number) => Promise<number | boolean>>(
         {
           queueName: 'workflows',
           workflowName: SEGMENT_WORKFLOW,
@@ -117,13 +149,13 @@ export async function createRealmMemberCountInitializationFixture(): Promise<Rea
         },
         partition,
       );
-      return (await handle.getResult({ pollingIntervalMs: 10 })) ?? false;
+      const next = await handle.getResult({ pollingIntervalMs: 10 });
+      return typeof next === 'number' ? next === partition : next === true;
     };
 
     return {
       driver,
       accounts,
-      growth,
       database,
       realmId,
       route,

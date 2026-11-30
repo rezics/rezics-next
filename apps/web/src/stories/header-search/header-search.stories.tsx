@@ -16,7 +16,7 @@ import { trendingResponse, type TrendingPage } from '../../search/trending';
 import { SearchPage } from '../../search/search';
 import { searchQueryOptions } from '../../search/search-query-options';
 import { searchLoaderDeps } from '../../search/search-params';
-import { PatternStory } from '../page';
+import { PageStory, PatternStory, pagePaths, pageReady } from '../page';
 import { discoveryRealm } from '../patterns/realm-discovery/fixtures';
 
 // Illustrative component recordings, not evidence of native qualification or availability.
@@ -196,9 +196,7 @@ async function populated(canvasElement: HTMLElement) {
       Math.abs(heading.getBoundingClientRect().left - recentHeading.getBoundingClientRect().left),
     ).toBeLessThan(1);
   }
-  await expect(
-    await canvas.findByRole('link', { name: `${discoveryRealm.name} ${discoveryRealm.description}` }),
-  ).toBeVisible();
+  await expect(await canvas.findByRole('link', { name: discoveryRealm.name })).toBeVisible();
   const input = canvas.getByRole('combobox', { name: m.search_label() });
   const composer = input.closest('[data-search-composer]');
   if (!composer) throw new globalThis.Error('The input must share the composer surface.');
@@ -211,12 +209,10 @@ async function populated(canvasElement: HTMLElement) {
   await userEvent.click(input);
   await userEvent.keyboard('{Tab}{Shift>}{Tab}{/Shift}');
   await expect(input).toHaveFocus();
-  const style = getComputedStyle(input);
-  await expect(style.boxShadow).toBe('none');
-  await expect(style.borderTopWidth).toBe('0px');
-  await expect(style.outlineStyle).toBe('solid');
-  await expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
-  await expect(Number.parseFloat(style.paddingLeft)).toBeGreaterThan(0);
+  await expect(getComputedStyle(input).borderTopWidth).toBe('0px');
+  const focusSurface = window.matchMedia('(min-width: 1024px)').matches ? input.closest('form') : input.parentElement;
+  await expect(getComputedStyle(focusSurface!).outlineStyle).toBe('solid');
+  await expect(Number.parseFloat(getComputedStyle(focusSurface!).outlineWidth)).toBeGreaterThanOrEqual(2);
 }
 
 export const Rest: Story = {
@@ -291,6 +287,23 @@ export const FiltersOpen: Story = {
       : within(await within(document.body).findByRole('dialog'));
     const fable = getLocale() === 'zh-Hans' || getLocale() === 'zh-Hant' ? '寓言' : 'Fable';
     await expect(await view.findByRole('checkbox', { name: fable })).toBeChecked();
+  },
+};
+export const FiltersFromHome: Story = {
+  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} />,
+  play: async (context) => {
+    await pageReady(context);
+    const owner = context.canvasElement.querySelector<HTMLElement>('[data-header-search]')!;
+    const header = within(owner);
+    if (window.matchMedia('(max-width: 1023px)').matches)
+      await userEvent.click(owner.querySelector<HTMLButtonElement>('.header-search-trigger')!);
+    else await userEvent.click(header.getByRole('combobox'));
+    await userEvent.type(header.getByRole('combobox'), 'Prince');
+    const filters = header.getByRole('link', { name: m.search_filters() });
+    await expect(filters).toHaveAttribute('href', `/${getLocale()}/search?q=Prince#search-filters`);
+    await userEvent.click(filters);
+    await waitFor(() => expect(context.canvasElement.ownerDocument.getElementById('search-filters')).toBeVisible());
+    await expect(owner.querySelector<HTMLInputElement>('input[role="combobox"]')).toHaveValue('Prince');
   },
 };
 export const Suggestions: Story = {

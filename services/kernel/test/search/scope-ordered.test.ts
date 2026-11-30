@@ -18,7 +18,7 @@ const queried: PublicFilterQueriedObservation = {
   },
   snapshot: { kind: 'pit', observation: 'native-observation', pit: 'native-pit' },
 };
-function reply(sort: unknown[] | null) {
+function reply(sort: unknown[] | null, subjectId = id) {
   return {
     timed_out: false,
     terminated_early: false,
@@ -29,9 +29,9 @@ function reply(sort: unknown[] | null) {
         ? [
             {
               _index: index,
-              _id: id,
+              _id: subjectId,
               _source: {
-                partition: subjectPartition(id),
+                partition: subjectPartition(subjectId),
                 security_revision: 7,
               },
               matched_queries: ['f0'],
@@ -146,7 +146,7 @@ test('the owner ordered step can submit its full hundred-key allowance including
   const search = {
     async request(_method: string, _path: string, request: unknown) {
       dispatched = request;
-      return { status: 200, body: reply(['', keys[0]]) };
+      return { status: 200, body: reply(['', keys[0]], keys[0]!) };
     },
   } as unknown as OpenSearch;
   const result = await queryScopeOrderedKeys(

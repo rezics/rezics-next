@@ -94,8 +94,15 @@ test('SubjectFrame carries its observed Context through the installed quotation 
   setLocale('en', { reload: false });
   nativeReads.length = 0;
   const origin = `/en/subjects/${work}/the-harbor/relations?context=${contextB}`;
-  const acceptedOrigin = `${origin}#connections`;
-  const rootRoute = createRootRoute({ component: Outlet });
+
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
+  const rootRoute = createRootRoute({
+    component: () => (
+      <PageVisitBinding>
+        <Outlet />
+      </PageVisitBinding>
+    ),
+  });
   const sourceRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/en/subjects/$id/$slug',
@@ -140,7 +147,7 @@ test('SubjectFrame carries its observed Context through the installed quotation 
     const entryAddress = new URL(entry!.href);
     expect(entryAddress.pathname).toBe(`/en/subjects/${work}/the-harbor/quotations`);
     expect(entryAddress.searchParams.get('context')).toBe(contextB);
-    expect(entryAddress.searchParams.get('returnTo')).toBe(acceptedOrigin);
+    expect(entryAddress.searchParams.get('returnTo')).toBe(origin);
     expect(entryAddress.searchParams.has('quote')).toBe(false);
     await act(async () => {
       await router.navigate({ href: entry!.getAttribute('href')! } as never);
@@ -179,7 +186,13 @@ test('SubjectFrame carries its observed Context through the installed quotation 
     const validOrigin = slot({ context: contextB, returnTo: origin });
     expect(
       new URL(link(validOrigin, m.quotation_title())!.href, window.location.origin).searchParams.get('returnTo'),
-    ).toBe(acceptedOrigin);
+    ).toBe(origin);
+    const anchored = `${origin}#connections`;
+    expect(
+      new URL(link(slot({ context: contextB, returnTo: anchored }), m.quotation_title())!.href).searchParams.get(
+        'returnTo',
+      ),
+    ).toBe(anchored);
     const conflictingOrigin = slot({ context: contextB, returnTo: `${origin.split('?')[0]}?context=${contextA}` });
     expect(conflictingOrigin.querySelector('[role="status"]')?.textContent).toBe(
       m.quotation_entry_origin_unsupported(),

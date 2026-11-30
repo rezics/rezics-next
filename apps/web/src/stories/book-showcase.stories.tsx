@@ -21,6 +21,9 @@ import {
 } from '../kernel/fake/book-showcase';
 import { recordedBookState } from '../kernel/fake/library-entry-states';
 import { getLocale } from '../paraglide/runtime.js';
+import { WorkRatingSourcesContext } from '../features/pages/work-rating-sources';
+import { standardRatingQuestion } from '../kernel/fake/ratings';
+import { libraryShowcaseRatings } from '../kernel/fixtures/work-rating-showcases';
 import { m } from '../paraglide/messages.js';
 import { subjectViewHref } from '../subject/subject-href';
 import { PageStory, pageReady } from './page';
@@ -49,15 +52,19 @@ function BookStory({
         : bookStorySubject(state);
   const localized = { id: identity.id, label: bookSummary(identity.id, locale).label.value };
   return (
-    <PageStory
-      previewNewTabs
-      prepareFixture={prepareFixture}
-      visitor={member ? 'Signed In' : 'Signed Out'}
-      accountId={member ? accounts.accounts[0]!.id : undefined}
-      credentialMode={member ? 'session' : 'anonymous'}
-      path={`${subjectViewHref(localized, locale, view)}${realm ? `?realm=${bookRealm}` : ''}`}
-      ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-    />
+    <WorkRatingSourcesContext.Provider
+      value={libraryShowcaseRatings(identity.id, locale, member, standardRatingQuestion)}
+    >
+      <PageStory
+        previewNewTabs
+        prepareFixture={prepareFixture}
+        visitor={member ? 'Signed In' : 'Signed Out'}
+        accountId={member ? accounts.accounts[0]!.id : undefined}
+        credentialMode={member ? 'session' : 'anonymous'}
+        path={`${subjectViewHref(localized, locale, view)}${realm ? `?realm=${bookRealm}` : ''}`}
+        ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
+      />
+    </WorkRatingSourcesContext.Provider>
   );
 }
 
@@ -125,9 +132,9 @@ async function bookReady(context: Context) {
     expect(image?.naturalWidth).toBeGreaterThan(0);
     expect(image?.currentSrc).toContain(`/media/${bookSummary(book.id, getLocale()).cover?.media}/webp-`);
   });
-  const facts = context.canvasElement.querySelector('[data-slot="subject-facts"]');
-  await expect(facts).toHaveTextContent(new RegExp(`^${bookStoryLabels.author!}$`, 'im'));
-  await expect(facts).toHaveTextContent(new RegExp(`^${bookStoryLabels.position!}$`, 'im'));
+  const facts = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-facts"]')!);
+  await expect(facts.getByText(new RegExp(`^${bookStoryLabels.author!}$`, 'i'))).toBeVisible();
+  await expect(facts.getAllByText(new RegExp(`^${bookStoryLabels.position!}$`, 'i'))[0]).toBeVisible();
   await expect(context.canvasElement).not.toHaveTextContent(/unlabelled/i);
 }
 async function historyTo(context: Context, direction: 'back' | 'forward', view: View) {

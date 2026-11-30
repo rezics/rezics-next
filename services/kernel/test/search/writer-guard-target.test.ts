@@ -3,6 +3,7 @@ import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-
 import { createSubjectIndex } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { writeIndexActions } from '../../src/search/write-actions.ts';
+import { nativeSubjectResolveEnvelope } from './support/native-metadata.ts';
 
 const index = 'guard-subjects-g1';
 const alias = `${index}-writer-${'a'.repeat(32)}`;
@@ -36,9 +37,17 @@ test('writer requires its native allocation alias and rejects legacy, ambiguous 
 
 test('physical allocation installs a new write alias atomically on every creation attempt', async () => {
   const aliases: string[] = [];
+  let allocated: string | undefined;
   const search: OpenSearch = {
     async request<T>(...args: Parameters<OpenSearch['request']>) {
       const [method, path, body] = args;
+      if (method === 'GET') {
+        expect(path).toBe('/_resolve/index/guard-subjects*');
+        return {
+          status: 200,
+          body: nativeSubjectResolveEnvelope('guard-', allocated ? [{ generation: 1, writer: allocated }] : [], null) as T,
+        };
+      }
       expect(method).toBe('PUT');
       expect(path).toBe(`/${index}`);
       const allocation = body as { aliases: Record<string, unknown>; mappings: unknown };
@@ -47,7 +56,8 @@ test('physical allocation installs a new write alias atomically on every creatio
       expect(names).toHaveLength(1);
       expect(names[0]).toMatch(/^guard-subjects-g1-writer-[a-f0-9]{32}$/);
       expect(allocation.aliases[names[0]!]).toEqual({ is_write_index: true });
-      aliases.push(names[0]!);
+      allocated = names[0]!;
+      aliases.push(allocated);
       return { status: 200, body: {} as T };
     },
     async bulk() {
@@ -56,6 +66,10 @@ test('physical allocation installs a new write alias atomically on every creatio
   };
   await createSubjectIndex(search, 'guard-', 1);
   await createSubjectIndex(search, 'guard-', 1);
+  expect(aliases).toHaveLength(1);
+  allocated = undefined;
+  await createSubjectIndex(search, 'guard-', 1);
+  expect(aliases).toHaveLength(2);
   expect(aliases[0]).not.toBe(aliases[1]);
 });
 

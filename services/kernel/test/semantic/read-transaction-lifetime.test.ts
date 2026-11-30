@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Pool, PoolClient, QueryConfig } from 'pg';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
+import { withBoundedReadLifetime } from '../../src/database/bounded-read-lifetime.ts';
 import { RetiredReadClientError } from '../../src/database/pool.ts';
 import { currentReadSnapshot, withReadStatement, withReadTransaction } from '../../src/semantic/read.ts';
 
@@ -169,4 +170,58 @@ test('nested reads reuse one checkout and preserve a settled failure through rol
   expect(result).toBe(failure);
   expect(checkouts).toBe(1);
   expect(sql.slice(-2)).toEqual(['SELECT failed', 'ROLLBACK']);
+});
+
+test('a settled rejection of the compound snapshot setup rolls back before release', async () => {
+  const fault = Object.assign(new Error('timeout setting rejected'), { code: '22023', severity: 'ERROR' });
+  const sql: string[] = [];
+  const client = fakeClient((text) => {
+    sql.push(text);
+    return text.startsWith('BEGIN') ? Promise.reject(fault) : { rows: [] };
+  });
+  expect(
+    await withBoundedReadLifetime(
+      (run) => run(client),
+      () => {},
+      Date.now() + 1000,
+      async () => {
+        throw new Error('Read should not start');
+      },
+      { transaction: 'repeatable-read-read-only', transactionTimeout: 'together' },
+    ).catch((error) => error),
+  ).toBe(fault);
+  expect(sql).toHaveLength(2);
+  expect(sql[0]).toMatch(
+    /^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/,
+  );
+  expect(sql[1]).toBe('ROLLBACK');
+});
+
+test('generic plans belong to the physical read transaction that requested them', async () => {
+  const sql: string[] = [];
+  const client = fakeClient((text) => (sql.push(text), { rows: [] }));
+  const database = fakePool(async () => client);
+  const deadline = Date.now() + 1000;
+  const nested = () =>
+    withReadTransaction(database, (tx) => tx.query('SELECT nested'), deadline, { genericPlans: true });
+  await withReadTransaction(database, nested, deadline);
+  expect(sql.some((text) => text.includes('plan_cache_mode'))).toBe(false);
+  sql.length = 0;
+  await withReadTransaction(database, nested, deadline, { genericPlans: true });
+  expect(sql.filter((text) => text.includes('plan_cache_mode'))).toEqual([
+    'SET LOCAL plan_cache_mode = force_generic_plan',
+  ]);
+  expect(sql.at(-1)).toBe('COMMIT');
+  sql.length = 0;
+  await withBoundedReadLifetime(
+    (run) => run(client),
+    () => {},
+    deadline,
+    (tx) => tx.query('SELECT combined'),
+    { transaction: 'repeatable-read-read-only', transactionTimeout: 'together', genericPlans: true, indexedReads: true },
+  );
+  expect(sql).toHaveLength(3);
+  expect(sql[0]).toMatch(
+    /^BEGIN .*; SET LOCAL statement_timeout = '[1-9][0-9]*ms'; SET LOCAL plan_cache_mode = force_generic_plan; SET LOCAL enable_seqscan = off$/,
+  );
 });

@@ -43,6 +43,7 @@ export type RecentSearchSyncOptions = {
   accountId: string;
   bucket: string;
   currentBucket(): string | null;
+  freshCredentialOnly?(): boolean;
   storage: RecentStorage;
   transport: RecentSearchTransport;
   now?(): number;
@@ -107,6 +108,18 @@ function journalOf(document: RecentDocument): RecentJournal {
   if (!journal) throw new RecentSyncError('unavailable');
   return journal;
 }
+
+/** A closed search field still delivers local writes and retries their original receipts. */
+export function hasPendingRecentChanges(document: RecentDocument): boolean {
+  if (document.clear || document.removed.length) return true;
+  const journal = document.native === undefined ? freshRecentJournal() : admitRecentJournal(document.native);
+  if (!journal) return true;
+  return (
+    journal.pending.length > 0 ||
+    document.entries.some((entry) => journal.observed[entry.id] !== entry.visitedAt && !!nativeRecentEntry(entry))
+  );
+}
+
 // Only mutual exclusion lives here, never history or native data. The journal is in the sole local history key.
 const turns = new Map<string, Promise<unknown>>();
 async function serial<T>(bucket: string, work: () => Promise<T>): Promise<T> {
@@ -156,6 +169,7 @@ export function createRecentSearchSyncAdapter(options: RecentSearchSyncOptions):
       scope?.kind ?? null,
       scope ? (scope.kind === 'route' ? scope.route : scope.id.toLowerCase()) : null,
       entry.kind === 'query' ? (entry.languages ?? null) : null,
+      entry.kind === 'query' ? (entry.syntax ?? null) : null,
     ]);
   };
   const save = (document: RecentDocument, journal: RecentJournal) =>
@@ -214,7 +228,7 @@ export function createRecentSearchSyncAdapter(options: RecentSearchSyncOptions):
     for (let request = 0; request < RECENT_HISTORY_READ_PAGE_LIMIT; request++) {
       live(signal);
       refuseNative();
-      const response = await api.read(cursor, signal);
+      const response = await api.read(cursor, signal, options.freshCredentialOnly?.());
       live(signal);
       if (response.accountId !== accountId || !response.page) {
         admitRetry(response.retryAt);
@@ -298,7 +312,11 @@ export function createRecentSearchSyncAdapter(options: RecentSearchSyncOptions):
           if (pending.expectedRevision === undefined) pending.expectedRevision = journal.revision!;
           save(document, journal);
           refuseNative();
-          const response = await api.write({ accountId, expectedRevision: pending.expectedRevision, pending }, signal);
+          const response = await api.write(
+            { accountId, expectedRevision: pending.expectedRevision, pending },
+            signal,
+            options.freshCredentialOnly?.(),
+          );
           live(signal);
           ({ document, journal } = reconcile());
           if (!response.ok) {

@@ -1,6 +1,5 @@
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
-import { postCopyForm } from '../../library/copies-form-action';
 import type { SessionEnv } from '../../session/client';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
@@ -16,6 +15,7 @@ export const Route = createFileRoute('/library/copies')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const { postCopyForm } = await import('../../library/copies-form-action');
         const result = await postCopyForm(kernelClient(), request, env as Partial<SessionEnv>);
         const url = new URL(request.url);
         if (!result.ok) url.searchParams.set('copyFailure', result.reason);

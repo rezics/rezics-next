@@ -2,7 +2,12 @@ import { deadlineFor } from '../request/deadline.ts';
 import { exactRealmPresentationImage, readRealmPresentationImages, withReadTransaction } from './domain-ports.ts';
 import type { RealmPresentationImage } from '../content/realm-media.ts';
 import type { Access } from '../request/access.ts';
-import { prepareSpaceDiscovery, spaceDiscoveryRound, spaceDiscoverySnapshot } from './space-discovery-read.ts';
+import {
+  prepareSpaceDiscovery,
+  readSpaceDiscoveryCardBatch,
+  spaceDiscoveryRound,
+  spaceDiscoverySnapshot,
+} from './space-discovery-read.ts';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { DEFAULT_REQUEST_DEADLINE_MS, runCommand } from '../command/command.ts';
@@ -403,39 +408,30 @@ export async function readSpaceDiscoverySummaries(
   const result = new Map<string, SpaceDiscoverySummary>();
   if (!requested.length) return result;
   const decisions = await prepareSpaceDiscovery(deps, context.deadline);
-  const groups = new Map<number, SpaceDiscoveryKey[]>();
-  for (const key of requested) {
-    const partition = partitionOf(key.route);
-    const group = groups.get(partition) ?? [];
-    group.push(key);
-    groups.set(partition, group);
+  const first = await readSpaceDiscoveryCardBatch(deps, decisions, requested, context.deadline);
+  const avatars = new Map<string, RealmPresentationImage>();
+  // No owner snapshot is held during native media authority reads.
+  for (const [id, card] of first) {
+    if (!card.indexed.realmId || !card.avatarMediaId) continue;
+    const image = await readRealmPresentationImages(
+      deps,
+      {
+        realmId: card.indexed.realmId,
+        avatarMediaId: card.avatarMediaId,
+        bannerMediaId: null,
+      },
+      { actor: { kind: 'anonymous' }, deadline: context.deadline },
+    );
+    if (image.avatar.state !== 'available') continue;
+    const avatar = exactRealmPresentationImage(image.avatar.value);
+    if (avatar && avatar.id === card.avatarMediaId && avatar.containerId === card.indexed.realmId)
+      avatars.set(id, avatar);
   }
-  for (const [partition, group] of groups) {
-    const first = await spaceDiscoveryRound(deps, decisions, partition, group, context.deadline);
-    const avatars = new Map<string, RealmPresentationImage>();
-    // No owner snapshot is held during native media authority reads.
-    for (const [id, card] of first.cards) {
-      if (!card.indexed.realmId || !card.avatarMediaId) continue;
-      const image = await readRealmPresentationImages(
-        deps,
-        {
-          realmId: card.indexed.realmId,
-          avatarMediaId: card.avatarMediaId,
-          bannerMediaId: null,
-        },
-        { actor: { kind: 'anonymous' }, deadline: context.deadline },
-      );
-      if (image.avatar.state !== 'available') continue;
-      const avatar = exactRealmPresentationImage(image.avatar.value);
-      if (avatar && avatar.id === card.avatarMediaId && avatar.containerId === card.indexed.realmId)
-        avatars.set(id, avatar);
-    }
-    const final = await spaceDiscoveryRound(deps, decisions, partition, group, context.deadline);
-    for (const [id, card] of final.cards) {
-      if (first.cards.get(id)?.binding !== card.binding) continue;
-      const { revision: _, ...value } = card.indexed;
-      result.set(id, { ...value, avatar: avatars.get(id) ?? null });
-    }
+  const final = await readSpaceDiscoveryCardBatch(deps, decisions, requested, context.deadline);
+  for (const [id, card] of final) {
+    if (first.get(id)?.binding !== card.binding) continue;
+    const { revision: _, ...value } = card.indexed;
+    result.set(id, { ...value, avatar: avatars.get(id) ?? null });
   }
   return result;
 }

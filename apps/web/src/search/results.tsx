@@ -1,6 +1,5 @@
+import type { ReactNode } from 'react';
 import type { KernelClient } from '@rezics/client';
-import type { CalendarDate } from '@rezics/filter';
-import { pickText } from '@rezics/composition';
 import {
   Cover,
   fallbackListFactProperties,
@@ -10,12 +9,13 @@ import {
   type CoverRatio,
   type ListPresentation,
 } from '@rezics/ui/cover';
-import { ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
+import { ContentItem, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ListRow, ListRowControl } from '@rezics/ui/list-row';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ItemDescription } from '@rezics/ui/shadcn/item';
 import { cn } from '@rezics/ui/utils';
+import { FeedActionBar } from '../features/feed/action-bar';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject, type SubjectSummary } from '../media/summary';
@@ -23,7 +23,8 @@ import { listKeyFacts } from '../media/type-presentation';
 import { m } from '../paraglide/messages.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import { pickResultAliases } from './result-aliases';
-import { hitCalendarDate, releaseDateText } from './release-search-date';
+import { localizedLabel, SubjectMeta } from './result-meta';
+export { hitYear, localizedLabel, SubjectMeta, yearText } from './result-meta';
 import { matchEvidenceSchema, type MatchEvidence } from './match-evidence';
 import * as v from 'valibot';
 import { resultDateFact, resultFactLabel, type ResultFactDefinitions } from './work-context/facts';
@@ -51,54 +52,6 @@ export type ResultHit = SubjectHit & {
   storyOverlay?: boolean;
 };
 
-export function localizedLabel(labels: Record<string, string>, locale: string): { text: string; lang?: string } {
-  const picked = pickText(labels, locale);
-  return { text: picked.text, ...(picked.lang ? { lang: picked.lang } : {}) };
-}
-
-export function hitYear(facts: SubjectHit['facts'], properties?: readonly string[]): number | undefined {
-  return hitCalendarDate(facts, properties)?.year;
-}
-
-export function yearText(year: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { useGrouping: false }).format(year);
-}
-
-export function SubjectMeta({
-  type,
-  year,
-  date,
-  dateLabel,
-  locale,
-  className,
-}: {
-  type: { text: string; lang?: string | undefined };
-  year: number | undefined;
-  date?: CalendarDate | undefined;
-  dateLabel?: { text: string; lang?: string | undefined } | undefined;
-  locale: string;
-  className?: string;
-}) {
-  const recordedDate = date ?? (year === undefined ? undefined : { year });
-  const dateText = recordedDate && releaseDateText(recordedDate, locale);
-  if (!type.text && !dateText) return null;
-  return (
-    <span className={className}>
-      <MetaLine
-        items={[
-          type.text ? <span lang={type.lang}>{type.text}</span> : null,
-          dateText ? (
-            <span>
-              {dateLabel?.text ? <span lang={dateLabel.lang}>{dateLabel.text}: </span> : null}
-              <span data-slot={recordedDate?.month === undefined ? 'year' : 'date'}>{dateText}</span>
-            </span>
-          ) : null,
-        ]}
-      />
-    </span>
-  );
-}
-
 /** One ratio for suggestion thumbnails; search result covers retain each subject type's own ratio. */
 export function listRatio(hits: readonly SubjectHit[]): CoverRatio {
   return sharedRatio(hits.map((hit) => coverSubject(hit.id, '', hit.summary, hit.type)));
@@ -110,6 +63,10 @@ type ResultPresentation = {
   yearProperties: readonly string[];
   factDefinitions?: ResultFactDefinitions | undefined;
   subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
+  bookCard?: boolean | undefined;
+  bookContext?: ReactNode;
+  personalActions?: ReactNode;
+  signedIn?: boolean | undefined;
   /** Optional adapter for an already available release presentation; it performs no reads. */
   listPresentationFor?: (types: readonly string[]) => ListPresentation | undefined;
 };
@@ -204,6 +161,10 @@ export function ResultRow({
   factDefinitions,
   listPresentationFor,
   subjectHrefFor,
+  bookCard = false,
+  bookContext,
+  personalActions,
+  signedIn = false,
 }: ResultPresentation & { hit: ResultHit }) {
   const label = localizedLabel(hit.labels, locale);
   const title = label.text || m.subject_value_unlabelled({}, { locale: locale as never });
@@ -236,6 +197,113 @@ export function ResultRow({
   const pickedAliases = pickResultAliases(hit.aliases, locale);
   const aliasLanguage = pickedAliases?.language;
   const aliases = pickedAliases?.aliases;
+  const metadata =
+    typeName.text || date !== undefined || aliases?.length || facts.length > 0 ? (
+      <div className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
+        <SubjectMeta type={typeName} year={date?.year} date={date} dateLabel={dateLabel} locale={locale} />
+        {aliases?.length ? (
+          <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
+            {aliases.join(' · ')}
+          </p>
+        ) : null}
+        {facts.length > 0 ? (
+          <p data-slot="member-list-row-facts">
+            <MetaLine
+              items={facts.map((fact, index) => (
+                <span
+                  key={index}
+                  lang={fact.lang}
+                  dir="auto"
+                  data-property={fact.property}
+                  className={
+                    badgeProperties.includes(fact.property)
+                      ? 'rounded-sm bg-muted px-1.5 py-0.5 text-xs tabular-nums'
+                      : undefined
+                  }
+                >
+                  {facts.findIndex((value) => value.property === fact.property) === index && fact.propertyLabel.text ? (
+                    <span lang={fact.propertyLabel.lang}>{fact.propertyLabel.text}: </span>
+                  ) : null}
+                  {fact.id ? (
+                    <a
+                      className={cn(
+                        buttonVariants({ variant: 'link' }),
+                        'h-auto min-h-7 max-w-full justify-start whitespace-normal text-start underline',
+                      )}
+                      href={
+                        subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
+                        subjectHref({ id: fact.id, label: fact.text }, locale).href
+                      }
+                    >
+                      {fact.text}
+                    </a>
+                  ) : (
+                    fact.text
+                  )}
+                </span>
+              ))}
+            />
+          </p>
+        ) : null}
+      </div>
+    ) : null;
+  const preview = description.text ? (
+    <ItemDescription lang={description.lang} dir="auto" className="text-start leading-relaxed">
+      {description.text}
+    </ItemDescription>
+  ) : null;
+  if (bookCard) {
+    const canonical = subjectHref({ id: hit.id, label: title }, locale).href;
+    return (
+      <FeedActionBar
+        href={subjectLink}
+        title={title}
+        locale={locale}
+        signedIn={signedIn}
+        publicShareHref={canonical}
+        navigationOnly
+        showReadingActions
+        subjectTarget
+        library={personalActions ? undefined : { href: `${canonical}?slot=collections` }}
+        renderCard={(menu, actions) => (
+          <ContentItem
+            data-book-result={hit.id}
+            title={title}
+            {...(label.lang ? { titleLang: label.lang } : {})}
+            href={subjectLink}
+            railPlacement="footer"
+            className="py-4 sm:py-5"
+            forceOverlay={hit.storyOverlay ?? false}
+            visual={
+              <div className="w-[88px] sm:w-32">
+                <Cover
+                  subject={subject}
+                  cover={coverOf(hit.summary)}
+                  src={coverSrc}
+                  ratio="2:3"
+                  size="fill"
+                  decorative
+                />
+              </div>
+            }
+            metadata={
+              <>
+                {metadata}
+                {hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
+                <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
+                {bookContext}
+              </>
+            }
+            preview={preview}
+            menu={menu}
+            actions={actions}
+          />
+        )}
+      >
+        {personalActions}
+      </FeedActionBar>
+    );
+  }
   return (
     <ListRow forceOverlay={hit.storyOverlay ?? false} className="flex min-w-0 items-start gap-3 py-3 sm:gap-4 sm:py-4">
       <div data-content-item-slot="visual" className="shrink-0 [&_button]:relative [&_button]:z-10">
@@ -274,64 +342,14 @@ export function ResultRow({
             </ContentItemTitleLink>
           </ContentItemHeading>
           <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
-          {typeName.text || date !== undefined || aliases?.length || facts.length > 0 ? (
-            <ListRowControl
-              data-content-item-slot="metadata"
-              className="mt-2 flex min-w-0 flex-col gap-1 text-sm text-muted-foreground"
-            >
-              <SubjectMeta type={typeName} year={date?.year} date={date} dateLabel={dateLabel} locale={locale} />
-              {aliases?.length ? (
-                <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
-                  {aliases.join(' · ')}
-                </p>
-              ) : null}
-              {facts.length > 0 ? (
-                <p data-slot="member-list-row-facts">
-                  <MetaLine
-                    items={facts.map((fact, index) => (
-                      <span
-                        key={index}
-                        lang={fact.lang}
-                        dir="auto"
-                        data-property={fact.property}
-                        className={
-                          badgeProperties.includes(fact.property)
-                            ? 'rounded-sm bg-muted px-1.5 py-0.5 text-xs tabular-nums'
-                            : undefined
-                        }
-                      >
-                        {facts.findIndex((value) => value.property === fact.property) === index &&
-                        fact.propertyLabel.text ? (
-                          <span lang={fact.propertyLabel.lang}>{fact.propertyLabel.text}: </span>
-                        ) : null}
-                        {fact.id ? (
-                          <a
-                            className={cn(
-                              buttonVariants({ variant: 'link' }),
-                              'h-auto min-h-7 max-w-full justify-start whitespace-normal text-start underline',
-                            )}
-                            href={
-                              subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
-                              subjectHref({ id: fact.id, label: fact.text }, locale).href
-                            }
-                          >
-                            {fact.text}
-                          </a>
-                        ) : (
-                          fact.text
-                        )}
-                      </span>
-                    ))}
-                  />
-                </p>
-              ) : null}
+          {metadata ? (
+            <ListRowControl data-content-item-slot="metadata" className="mt-2">
+              {metadata}
             </ListRowControl>
           ) : null}
-          {description.text ? (
-            <div data-content-item-slot="preview" className="mt-2 min-w-0 text-sm leading-relaxed">
-              <ItemDescription lang={description.lang} dir="auto" className="text-start">
-                {description.text}
-              </ItemDescription>
+          {preview ? (
+            <div data-content-item-slot="preview" className="mt-2">
+              {preview}
             </div>
           ) : null}
         </div>
@@ -350,7 +368,7 @@ export function ResultRow({
 
 export function ResultList({ hits, ...presentation }: ResultPresentation & { hits: readonly ResultHit[] }) {
   return (
-    <ul role="list" className="space-y-2">
+    <ul role="list" className={presentation.bookCard ? 'divide-y divide-border/60' : 'space-y-2'}>
       {hits.map((hit) => (
         <ResultRow key={`${hit.type}:${hit.id}`} hit={hit} {...presentation} />
       ))}

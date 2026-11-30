@@ -134,8 +134,9 @@ export function webServeEnvironment(kind: LaunchPlan['kind'], env: NodeJS.Proces
   const options = env.NODE_OPTIONS ?? '';
   // An explicit operator heap limit remains authoritative; other Node options are retained.
   if (/(?:^|\s)--max[-_]old[-_]space[-_]size(?:=|\s)/.test(options)) return env;
-  // Bundled native checks compile the complete client graph in one V8 process.
-  const heapMiB = bundledNative || kind === 'catalogue-build' ? 2560 : 2048;
+  // Live Vite retains the Worker and browser graphs across HMR. Finite builds release theirs on exit.
+  const liveHeapMiB = env.REZICS_ASPIRE_MANAGED === '1' ? 8192 : 4096;
+  const heapMiB = kind === 'app' ? liveHeapMiB : 2560;
   return { ...env, NODE_OPTIONS: `${options} --max-old-space-size=${heapMiB}`.trim() };
 }
 
@@ -268,6 +269,7 @@ if (import.meta.main) {
       );
     } else {
       process.exitCode = await runWebStartupChild(plan.command, plan.args, plan.cwd, {
+        superviseDevRestarts: plan.kind === 'app',
         ownChild: ownStartupChild,
         env: webServeEnvironment(plan.kind, startupEnv),
         signal: interruptions.signal,

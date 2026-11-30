@@ -1,3 +1,5 @@
+import '#dev-route-styles/books/reader/display-settings.css';
+import '#dev-route-styles/threads/post-reading.css';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { RealmDirectory } from '../../community/realm-discovery/directory';
 import { PageReadError } from '../../features/pages/page-read-failure';

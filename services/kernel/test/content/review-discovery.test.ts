@@ -302,29 +302,27 @@ test('coherent review pages restart when a hidden lower key becomes eligible or 
       request(),
     );
   const partition = partitionOf(routeOf(author.accountId)!);
-  const hiddenSubject = newId(0x6b40);
-  const visibleSubject = newId(0x6b41);
-  const upperSubject = newId(0x6b42);
-  await fixture.reader.query(
-    `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
-     VALUES ($1,$2,'schema:Book',$2,'hidden',1),($3,$4,'schema:Book',$4,'visible',1),
-            ($5,$6,'schema:Book',$6,'visible',1)`,
-    [
-      routeOf(hiddenSubject),
-      hiddenSubject,
-      routeOf(visibleSubject),
-      visibleSubject,
-      routeOf(upperSubject),
-      upperSubject,
-    ],
-  );
-  const hidden = await create(hiddenSubject, 'Hidden lower review');
-  const visible = await create(visibleSubject, 'Visible middle review');
-  const later = await create(upperSubject, 'Visible upper review');
-  const ordered = [hidden.value.threadId, visible.value.threadId, later.value.threadId];
-  expect(ordered.map((id) => partitionOf(routeOf(id)!))).toEqual([partition, partition, partition]);
-  expect(ordered).toEqual([...ordered].sort());
-  for (const outcome of [hidden, visible, later]) await invalidate(outcome, 'com.rezics.content.thread.created.v1');
+  const subjects = [newId(0x6b40), newId(0x6b41), newId(0x6b42)];
+  const reviews = [];
+  for (const id of subjects) {
+    await fixture.reader.query(
+      `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
+       VALUES ($1,$2,'schema:Book',$2,'visible',1)`,
+      [routeOf(id), id],
+    );
+    reviews.push({ subject: id, outcome: await create(id, 'Review population cut') });
+  }
+  // Command-derived thread IDs have no creation-order guarantee. Hide the lowest native key.
+  reviews.sort((a, b) => a.outcome.value.threadId.localeCompare(b.outcome.value.threadId));
+  const { subject: hiddenSubject, outcome: hidden } = reviews[0]!;
+  const { outcome: visible } = reviews[1]!;
+  expect(reviews.map(({ outcome }) => partitionOf(routeOf(outcome.value.threadId)!))).toEqual([
+    partition,
+    partition,
+    partition,
+  ]);
+  for (const { outcome } of reviews) await invalidate(outcome, 'com.rezics.content.thread.created.v1');
+  await invalidate(await subjectGate(hiddenSubject, 'hidden'), 'com.rezics.subject.revised.v1');
 
   const source = createReviewDiscoverySource({ ...deps, tokens }, () => ({
     actor: { kind: 'anonymous' },
@@ -370,7 +368,7 @@ test('coherent review pages restart when a hidden lower key becomes eligible or 
   }
 });
 
-test('a changed Review home leaves the other native empty positions usable', async () => {
+test.each(['positions', 'first pages'] as const)('a changed Review home leaves other empty %s usable', async (kind) => {
   const source = createReviewDiscoverySource(
     { clock: () => new Date(), pool: fixture.pool, access: fixture.access, tokens },
     () => ({ actor: { kind: 'anonymous' }, deadline: Date.now() + 30_000 }),
@@ -379,10 +377,19 @@ test('a changed Review home leaves the other native empty positions usable', asy
   const stable = 4094;
   const observer = observeSql(fixture.pool);
   try {
-    const before = await source.readEmptyPositions([changing, stable]);
+    const readHomes = () =>
+      kind === 'positions'
+        ? source.readEmptyPositions([changing, stable], { omitChanged: true })
+        : source.readEmptyFirstPages!([changing, stable]);
+    const before = await readHomes();
+    expect([...before.keys()].sort()).toEqual([changing, stable]);
+    if (kind === 'first pages') {
+      expect(observer.records).toHaveLength(2);
+      expect(observer.records.every(({ statement }) => statement.includes('FROM content.thread t'))).toBe(true);
+    }
     const read = observer.records.find(({ statement }) => statement.includes('p.partition_no=ANY($1::integer[])'))!;
     const barrier = observer.hold({ statement: read.statement }, 'after');
-    const pending = source.readEmptyPositions([changing, stable], { omitChanged: true });
+    const pending = readHomes();
     try {
       await barrier.entered;
       const id = newId(changing * 16);

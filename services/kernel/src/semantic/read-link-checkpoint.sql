@@ -9,7 +9,14 @@ WITH input AS (SELECT :consumer::text AS consumer), behind AS (
     WHERE c.partition_no = seen.partition_no AND c.consumer = (SELECT consumer FROM input)
     LIMIT 1
   ) AS checkpoint ON true
-  WHERE checkpoint.epoch IS NULL OR (checkpoint.epoch, checkpoint.position) < (seen.epoch, seen.position)
+  WHERE (checkpoint.epoch IS NULL OR (checkpoint.epoch, checkpoint.position) < (seen.epoch, seen.position))
+    -- The relay has nothing to consume on a genuinely empty current home. A signed
+    -- position-zero read of that home can precede the first checkpoint enrollment.
+    AND NOT (seen.position = 0 AND EXISTS (
+      SELECT FROM core.partition AS home
+      WHERE home.partition_no = seen.partition_no AND home.write_state = 'active'
+        AND home.epoch = seen.epoch AND home.position = 0
+    ))
   ORDER BY seen.ordinal
   LIMIT 1
 ), checkpoint_result AS (
@@ -34,7 +41,7 @@ WITH input AS (SELECT :consumer::text AS consumer), behind AS (
   ) AS observation ON true
   LIMIT 1
 )
--- One native snapshot covers the unanchored poll's checkpoint and unfinished merge.
+-- One native snapshot covers the checkpoint and unfinished merge.
 -- Anchored reads can still inspect a maintenance suffix in their existing transaction.
 SELECT c.*, pending.member_id IS NOT NULL AS pending_merge
 FROM (VALUES (true)) AS request(required)

@@ -88,22 +88,37 @@ const family = [
   ],
 ] as const;
 
+test('repeated SDK writes hold the permanent live fence without replacing its tuple', async () => {
+  const workflowID = id();
+  await client.enqueue(options(workflowID), workflowID);
+  const fence = async () => (await database.query(
+    'SELECT generation::text, xmin::text, ctid::text FROM dbos.workflow_writer_fences WHERE workflow_uuid=$1',
+    [workflowID],
+  )).rows;
+  const first = await fence();
+  expect(first).toHaveLength(1);
+  expect(first[0].generation).toBe('1');
+  await database.query('UPDATE dbos.workflow_status SET recovery_attempts=recovery_attempts+1 WHERE workflow_uuid=$1', [
+    workflowID,
+  ]);
+  await client.send(workflowID, 'before retirement');
+  expect(await fence()).toEqual(first);
+  await retireSdkWorkflowWriters(workflowID, client);
+  expect((await fence())[0].generation).toBe('2');
+  await expect(client.send(workflowID, 'after retirement')).rejects.toThrow('permanently retired');
+});
+
 test('Permanent SDK writer refusal omits private workflow identity', async () => {
   const accountSuffix = `account:${crypto.randomUUID()}`;
   const workflowID = `writer-fence:${accountSuffix}`;
   owned.add(workflowID);
   await client.enqueue(options(workflowID), workflowID);
   await retireSdkWorkflowWriters(workflowID, client);
-  await expect(database.query(family[0][3], [workflowID])).rejects.toSatisfy((error: unknown) => {
-    if (!(error instanceof Error) || !('code' in error)) return false;
-    const diagnostic = `${String(error)} ${JSON.stringify(error)}`;
-    return (
-      error.code === 'P0001' &&
-      error.message === 'DBOS workflow writer is permanently retired' &&
-      !diagnostic.includes(workflowID) &&
-      !diagnostic.includes(accountSuffix)
-    );
-  });
+  const refusal: unknown = await database.query(family[0][3], [workflowID]).then(() => null, (error) => error);
+  expect(refusal).toMatchObject({ code: 'P0001', message: 'DBOS workflow writer is permanently retired' });
+  const diagnostic = `${String(refusal)} ${JSON.stringify(refusal)}`;
+  expect(diagnostic).not.toContain(workflowID);
+  expect(diagnostic).not.toContain(accountSuffix);
 });
 
 test('retirement waits for the native writer COMMIT and has no global lock', async () => {
@@ -243,6 +258,9 @@ test('Native SDK permanent workflow writer fence', async () => {
   await database.query(`UPDATE dbos.workflow_status SET status='SUCCESS',queue_name=NULL WHERE workflow_uuid=$1`, [
     destinationID,
   ]);
+  const closedBeforeClaim = id();
+  await client.enqueue(options(closedBeforeClaim), closedBeforeClaim);
+  await retireSdkWorkflowWriters(closedBeforeClaim, client);
   const runtime = fixture('worker');
   try {
     await runtime.until('worker-ready');
@@ -253,6 +271,7 @@ test('Native SDK permanent workflow writer fence', async () => {
     await runtime.until(`finished:${workflowID}`);
     const unrelated = await client.enqueue(options(unrelatedID), unrelatedID);
     expect(await unrelated.getResult()).toBe(unrelatedID);
+    expect((await client.getWorkflow(closedBeforeClaim))?.status).toBe('ENQUEUED');
     expect(
       (await database.query('SELECT 1 FROM dbos.notifications WHERE destination_uuid=$1', [destinationID])).rows,
     ).toEqual([]);
@@ -300,22 +319,16 @@ test('bounded retirement refuses persistent connection failure without unfunded 
   const accounting = chargedReserve();
   const started = Date.now();
   try {
-    await expect(
-      invokeSdkWorkflowRetirement(
-        workflowID,
-        { deadline: Date.now() + 2_000, maxAttempts: 3, reserve: accounting.reserve },
-        sdk,
-      ),
-    ).rejects.toSatisfy((error: unknown) => {
-      return (
-        error instanceof WorkflowRetirementBudgetError &&
-        error.attempts === 3 &&
-        error.failedWork.filter((item) => item.dispatch === 'connect').length === 3 &&
-        error.failedWork.filter((item) => item.dispatch === 'connect').length +
-          error.failedWork.filter((item) => item.dispatch === 'backoff').length ===
-          error.failedWork.length
-      );
-    });
+    const failure: unknown = await invokeSdkWorkflowRetirement(
+      workflowID,
+      { deadline: Date.now() + 2_000, maxAttempts: 3, reserve: accounting.reserve },
+      sdk,
+    ).then(() => null, (error) => error);
+    expect(failure).toBeInstanceOf(WorkflowRetirementBudgetError);
+    if (!(failure instanceof WorkflowRetirementBudgetError)) throw new Error('Missing bounded retirement refusal');
+    expect(failure.attempts).toBe(3);
+    expect(failure.failedWork.filter((item) => item.dispatch === 'connect')).toHaveLength(3);
+    expect(failure.failedWork.every((item) => item.dispatch === 'connect' || item.dispatch === 'backoff')).toBe(true);
     expect(Date.now() - started).toBeLessThan(2_000);
     expect(accounting.charged.filter((cost) => cost === SDK_RETIREMENT_DISPATCH.connect)).toHaveLength(3);
     expect(await readSdkWorkflowRetirement(workflowID, client)).toBeNull();

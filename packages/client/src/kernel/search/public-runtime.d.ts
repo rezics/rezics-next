@@ -53,13 +53,15 @@ export type DefaultPublicFilterRuntime = Readonly<{
         operations: PublicSuggestionOperations;
         capture: PublicFilterConsumerCapture;
     }>>;
-    repair(job: PublicFilterConsumerJob, context: PublicFilterConsumerContext): ReturnType<PublicFilterConsumerOperations['repairStep']>;
+    repair(job: PublicFilterConsumerJob, context: PublicFilterConsumerContext): Promise<Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>> | {
+        status: 'retired';
+    }>;
     releaseExhausted(operations: PublicFilterConsumerOperations, queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, dispose: () => Promise<void>): Promise<void>;
     closeRetainedObservation(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext): Promise<void>;
     /** Typed currentness and aggregate proofs over retained capture/query/repair. */
     privacy(operations: PublicFilterConsumerOperations): QueryPrivacyConsumer;
     /** Trusted native facet composition; omitted generation or meaning stays closed. */
-    facetProvider(context?: PublicFilterConsumerContext): Promise<FacetDiscoveryProvider | undefined>;
+    facetProvider(context?: PublicFilterConsumerContext, prepare?: (job: PublicFilterConsumerJob) => Promise<void>): Promise<FacetDiscoveryProvider | undefined>;
     close(context?: PublicFilterConsumerContext): Promise<void>;
 }>;
 /** Trusted default composition. Neither Source nor Actor nor physical identity is injectable. */

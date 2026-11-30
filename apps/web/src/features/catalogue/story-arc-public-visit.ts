@@ -1,4 +1,4 @@
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
 import { subjectVisitReturn } from '../pages/subject-visit-navigation';
 import { subjectHref } from '../../subject/subject-href';
 import { storyArcUuid } from './story-arc-profile';

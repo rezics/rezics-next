@@ -1,7 +1,12 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
+import {
+  viewerExposureLifetime,
+  useViewerExposure,
+  viewerExposureQuery,
+  type ViewerExposure,
+} from '../kernel/viewer-exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { sessionQuery, useSession } from '../session';
 
@@ -185,7 +190,7 @@ export function usePrivateReportOrigin(
   }, [client, router, requireMutationCredential]);
   origin.bind(address, locale, addressAt);
   const value = useSyncExternalStore(origin.subscribe, origin.read, origin.server);
-  useQuery({ ...viewerExposureQuery(value.observation), enabled: hydrated && value.observation !== undefined });
+  useViewerExposure(value.observation, hydrated);
   return { origin, value, hydrated };
 }
 

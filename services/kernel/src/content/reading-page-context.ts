@@ -22,6 +22,18 @@ const PublishedCitationSchema = t.Union([
       // No exact historical question reader is installed. A current question's
       // label, scale or revision cannot describe the recorded vote's units.
       metadata: t.Object({ state: t.Literal('unavailable') }, closed),
+      currentQuestion: t.Optional(
+        t.Object(
+          {
+            id: uuid,
+            realmId: t.Optional(uuid),
+            label: t.String(),
+            revision: t.Integer({ minimum: 1 }),
+            scale: t.Object({ min: t.Integer(), max: t.Integer(), displayStep: t.Integer() }, closed),
+          },
+          closed,
+        ),
+      ),
     },
     closed,
   ),
@@ -43,6 +55,7 @@ export function ReadingPageReviewContextSchema() {
                   postId: uuid,
                   sourceRevisionId: t.Union([uuid, t.Null()]),
                   citation: PublishedCitationSchema,
+                  citations: t.Optional(t.Array(PublishedCitationSchema, { maxItems: 5 })),
                 },
                 closed,
               ),

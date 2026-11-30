@@ -426,6 +426,10 @@ export declare function createCatalogueResponseAdapter({ pool, routeKey }: {
             base: SearchHttpBase;
         })[];
     };
+    readAllowedSubjects: (ids: readonly string[], deadline: number, authorize: (resource: Resource) => Promise<AccessCheck>, authority?: {
+        access: Access;
+        actor: Actor;
+    }) => Promise<ReadonlyMap<string, boolean>>;
     renderSelected: (subjects: readonly string[], authorize: (resource: Resource) => Promise<AccessCheck>, languages?: readonly string[], active?: Awaited<ReturnType<typeof activeRelease>> | undefined, deadline?: number) => Promise<Omit<Omit<{
         subjects: {
             id: string;

@@ -1815,6 +1815,61 @@ END;
 $$;
 
 
+--
+-- Name: review_discovery_gate_empty(jsonb); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.review_discovery_gate_empty(scopes jsonb) RETURNS boolean
+    LANGUAGE sql STABLE STRICT
+    AS $$
+  SELECT CASE
+    WHEN jsonb_array_length(scopes) <> 1 OR NOT (scopes->0 ? 'id') THEN false
+    WHEN scopes->0->>'kind' = 'thread' THEN false
+    WHEN scopes->0->>'kind' = 'resource' THEN NOT EXISTS (
+      SELECT FROM content.review_discovery_dependency WHERE gate_key=(scopes->0->>'id')::uuid)
+    ELSE NOT EXISTS (SELECT FROM content.review_discovery_dependency
+      WHERE gate_kind=scopes->0->>'kind' AND gate_key=(scopes->0->>'id')::uuid)
+  END
+$$;
+
+
+--
+-- Name: valid_review_citations(jsonb); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.valid_review_citations(stored jsonb) RETURNS boolean
+    LANGUAGE plpgsql IMMUTABLE STRICT
+    AS $_$
+DECLARE
+  citations jsonb := CASE WHEN jsonb_typeof(stored) = 'object' THEN jsonb_build_array(stored) ELSE stored END;
+  citation jsonb;
+  questions text[] := '{}';
+BEGIN
+  IF jsonb_typeof(citations) <> 'array' THEN RETURN false; END IF;
+  IF jsonb_array_length(citations) NOT BETWEEN 1 AND 5 THEN
+    RETURN false;
+  END IF;
+  FOR citation IN SELECT value FROM jsonb_array_elements(citations) LOOP
+    IF jsonb_typeof(citation) <> 'object' THEN RETURN false; END IF;
+    IF NOT citation ?& ARRAY['questionId','units','revision']
+       OR citation - ARRAY['questionId','units','revision'] <> '{}'::jsonb
+       OR jsonb_typeof(citation->'questionId') <> 'string'
+       OR citation->>'questionId' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+       OR citation->>'questionId' = ANY(questions)
+       OR jsonb_typeof(citation->'units') <> 'number' OR citation->>'units' !~ '^(0|[1-9][0-9]{0,3})$'
+       OR jsonb_typeof(citation->'revision') <> 'number' OR citation->>'revision' !~ '^[1-9][0-9]{0,9}$' THEN
+      RETURN false;
+    END IF;
+    IF (citation->>'units')::numeric > 4096 OR (citation->>'revision')::numeric > 2147483647 THEN
+      RETURN false;
+    END IF;
+    questions := array_append(questions, citation->>'questionId');
+  END LOOP;
+  RETURN true;
+END;
+$_$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -4634,7 +4689,6 @@ CREATE TABLE content.reaction (
     CONSTRAINT reaction_check1 CHECK ((target_route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT reaction_kind_check CHECK ((kind = ANY (ARRAY['upvote'::text, 'downvote'::text, 'like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text]))),
     CONSTRAINT reaction_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT reaction_subject_kind_check CHECK (((target_kind <> 'subject'::text) OR (kind = ANY (ARRAY['like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text])))),
     CONSTRAINT reaction_target_kind_check CHECK ((target_kind = ANY (ARRAY['thread'::text, 'post'::text, 'subject'::text]))),
     CONSTRAINT reaction_target_route_check CHECK (((target_route >= 0) AND (target_route <= 65535)))
 );
@@ -5243,7 +5297,11 @@ CREATE TABLE content.review_discovery_work (
     after_subject uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
     version bigint DEFAULT 1 NOT NULL,
     complete boolean DEFAULT false NOT NULL,
+    announcement_pending boolean DEFAULT false NOT NULL,
+    gate_empty_at_intake boolean DEFAULT false NOT NULL,
     CONSTRAINT review_discovery_work_after_route_check CHECK (((after_route >= '-1'::integer) AND (after_route <= 65535))),
+    CONSTRAINT review_discovery_work_check CHECK (((NOT announcement_pending) OR ((NOT complete) AND (scope_no = 0) AND (version = 1)))),
+    CONSTRAINT review_discovery_work_check1 CHECK (((NOT gate_empty_at_intake) OR announcement_pending)),
     CONSTRAINT review_discovery_work_route_check CHECK ((((route >= 0) AND (route <= 65535)) AND ((route % 16) = 0))),
     CONSTRAINT review_discovery_work_scope_no_check CHECK (((scope_no >= 0) AND (scope_no <= 8))),
     CONSTRAINT review_discovery_work_scopes_check CHECK (((jsonb_typeof(scopes) = 'array'::text) AND ((jsonb_array_length(scopes) >= 1) AND (jsonb_array_length(scopes) <= 8)))),
@@ -5284,7 +5342,7 @@ CREATE TABLE content.revision (
     CONSTRAINT revision_media_routes_check CHECK (content.media_routes_match(route, media_ids)),
     CONSTRAINT revision_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT revision_subject_ids_limit CHECK ((cardinality(subject_ids) <= 128)),
-    CONSTRAINT revision_vote_citation_check CHECK (((vote_citation IS NULL) OR ((jsonb_typeof(vote_citation) = 'object'::text) AND (vote_citation ?& ARRAY['questionId'::text, 'units'::text, 'revision'::text]) AND ((vote_citation - ARRAY['questionId'::text, 'units'::text, 'revision'::text]) = '{}'::jsonb) AND (jsonb_typeof((vote_citation -> 'questionId'::text)) = 'string'::text) AND ((vote_citation ->> 'questionId'::text) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text) AND (jsonb_typeof((vote_citation -> 'units'::text)) = 'number'::text) AND ((vote_citation ->> 'units'::text) ~ '^(0|[1-9][0-9]*)$'::text) AND ((((vote_citation ->> 'units'::text))::numeric >= (0)::numeric) AND (((vote_citation ->> 'units'::text))::numeric <= (4096)::numeric)) AND (jsonb_typeof((vote_citation -> 'revision'::text)) = 'number'::text) AND ((vote_citation ->> 'revision'::text) ~ '^[1-9][0-9]*$'::text) AND (((vote_citation ->> 'revision'::text))::numeric <= (2147483647)::numeric))))
+    CONSTRAINT revision_vote_citation_check CHECK (content.valid_review_citations(vote_citation))
 )
 WITH (fillfactor='50');
 ALTER TABLE ONLY content.revision ALTER COLUMN body SET COMPRESSION lz4;
@@ -5397,7 +5455,7 @@ CREATE TABLE content.subject_reactor (
     actor_account_id uuid NOT NULL,
     kind text NOT NULL,
     CONSTRAINT subject_reactor_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
-    CONSTRAINT subject_reactor_kind_check CHECK ((kind = ANY (ARRAY['like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text]))),
+    CONSTRAINT subject_reactor_kind_check CHECK ((kind = ANY (ARRAY['upvote'::text, 'downvote'::text, 'like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text]))),
     CONSTRAINT subject_reactor_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -7907,10 +7965,17 @@ CREATE INDEX review_discovery_dependency_resource ON content.review_discovery_de
 
 
 --
+-- Name: review_discovery_input; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX review_discovery_input ON content.review_discovery_work USING btree (route, id) WHERE announcement_pending;
+
+
+--
 -- Name: review_discovery_work_pending; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX review_discovery_work_pending ON content.review_discovery_work USING btree (route, id) WHERE (complete = false);
+CREATE INDEX review_discovery_work_pending ON content.review_discovery_work USING btree (route, id) WHERE ((NOT complete) AND (NOT gate_empty_at_intake));
 
 
 --

@@ -2,11 +2,11 @@ import type { KernelClient } from '@rezics/client';
 import { facetProperties } from '@rezics/filter';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
-import { bookCatalogueSearchRequest, discoveryRequest, realmSearchRequest } from './search-request';
+import { workCatalogueSearchRequest, discoveryRequest, realmSearchRequest } from './search-request';
+import { catalogueWorkScope } from './work-filter-roles';
 import { applicableRefinementProperties, refinementProperties, type RefinementApplicability } from './refinement/model';
-import { readFacetPage, facetProblem, refinementKey, type FacetState } from './refinement/request';
+import { refinementKey, type FacetState, type RequestedFacet } from './refinement/request';
 import { scopedRefinementRequests } from './refinement/scoped-refinement';
-import { isPlatformClosedError } from '../kernel/platform-closed';
 import { conditionMetadata } from './condition-editor-model';
 import {
   facetSearchInvalidation,
@@ -124,6 +124,29 @@ function selectedFacetValueLabels(
   );
 }
 
+/** Apply a facet reply only to the result page and reader that requested it. */
+export function withSearchFacetPage(data: SearchPageData, facets: FacetState, locale: string): SearchPageData {
+  if (!data.refinement || !data.queryState) return data;
+  const recovery = facetSearchInvalidation(
+    facets,
+    searchRequiresCurrentReader(data.queryState) ? 'personal' : 'public-anonymous',
+  );
+  if (recovery) return searchPageForRecovery(data, recovery);
+  return {
+    ...data,
+    refinement: { ...data.refinement, initial: facets },
+    selectedFacetLabels: selectedFacetValueLabels(data.selectedFacets, facets, locale),
+    resourceLanguage: resourceLanguageRefinement(
+      data.refinement.properties,
+      data.selectedFacets[RESOURCE_LANGUAGE_PROPERTY] ?? [],
+      facets,
+      data.facetsAvailable,
+      data.refinementApplicability?.statement,
+    ),
+    facetIndexNotReady: facets.status === 'preparing',
+  };
+}
+
 export type SearchApplicationAdapters = Readonly<{
   createClient(locale: string): KernelClient;
   readRelease(): Promise<Release>;
@@ -162,6 +185,7 @@ async function readSearch(
   const type = data.type;
   const knownType = release && allowedType(release, type) ? type : undefined;
   const languages = data.languages ?? adapters.requestLanguages(data.locale);
+  const catalogueRequest = workCatalogueSearchRequest(queryState, languages);
   const selectedSemanticKinds =
     release && data.kinds?.length ? data.kinds.filter((kind) => allowedType(release, kind)) : undefined;
   const years = release
@@ -181,11 +205,12 @@ async function readSearch(
         ]),
       ].slice(0, 4)
     : [];
-  const refinementTypes = knownType ?? (data.facetValues.type?.length ? data.facetValues.type : selectedSemanticKinds);
+  const refinementTypes =
+    knownType ??
+    (data.facetValues.type?.length ? data.facetValues.type : catalogueWorkScope(data.condition, selectedSemanticKinds));
   const roster = release ? refinementProperties(release, refinementTypes) : [];
-  const bookRequest = bookCatalogueSearchRequest(queryState, languages);
   let refinementRequests: ReturnType<typeof scopedRefinementRequests> | undefined;
-  if (bookRequest === null) {
+  if (catalogueRequest === null) {
     try {
       refinementRequests = scopedRefinementRequests(queryState, adapters.requestLanguages(data.locale), []);
     } catch {
@@ -211,7 +236,7 @@ async function readSearch(
     ? (async () => {
         // No installed Content complete-order adapter exists yet. Never ask Global Search and relabel it.
         if (realmRatingUnavailable) return { recovery: { status: 'unavailable' } as SearchRecoveryState };
-        if (bookRequest) return readSearchOutcome(bookRequest, sendSearch, signal, 'subjects');
+        if (catalogueRequest) return readSearchOutcome(catalogueRequest, sendSearch, signal, 'subjects');
         if (!body) return { recovery: { status: 'invalid' } as SearchRecoveryState };
         if (realmCatalogue) {
           const request = {
@@ -239,7 +264,7 @@ async function readSearch(
   const applicability =
     discovery?.status === 'ready'
       ? discovery.page.applicability
-      : realmCatalogue && outcome?.recovery.status === 'ready'
+      : (realmCatalogue || catalogueRequest) && outcome?.recovery.status === 'ready'
         ? ({ type: 'all', statement: 'all' } satisfies RefinementApplicability)
         : undefined;
   const eligibleFacets = applicableRefinementProperties(roster, applicability).filter(
@@ -251,42 +276,20 @@ async function readSearch(
   ]
     .slice(0, 8)
     .map(({ property }) => ({ property, size: 10 }));
+  let initialRequest: RequestedFacet[] | undefined;
   let facetResult: FacetState | undefined;
   if (body && (discovery?.status === 'ready' || (realmCatalogue && result !== undefined)) && requestedFacets.length) {
     try {
-      const optionRequest = scopedRefinementRequests(
+      initialRequest = scopedRefinementRequests(
         withoutResourceLanguageSelection(queryState),
         adapters.requestLanguages(data.locale),
         requestedFacets,
-      );
-      if (optionRequest.facets)
-        facetResult = await readFacetPage(optionRequest.facets, (request) =>
-          kernel().subjects.$facets.post(request, {
-            ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
-            fetch: { signal, cache: 'no-store' },
-          }),
-        ).catch((error): FacetState => {
-          if (signal.aborted) throw error;
-          if (isPlatformClosedError(error))
-            return {
-              status: 'refused',
-              code: 'platform_closed',
-              httpStatus: error.status,
-              problem: facetProblem(error.problem),
-            };
-          return { status: 'unavailable', code: error instanceof Error ? error.name : 'transport_error' };
-        });
+      ).facets?.facets;
     } catch (error) {
-      if (signal.aborted) throw error;
       facetResult = { status: 'invalid', code: error instanceof Error ? error.name : 'invalid_facet_request' };
     }
   }
-  const recovery = !outcome
-    ? undefined
-    : ['session', 'closed', 'denied'].includes(outcome.recovery.status)
-      ? outcome.recovery
-      : (facetSearchInvalidation(facetResult, requiresCurrentReader ? 'personal' : 'public-anonymous') ??
-        outcome.recovery);
+  const recovery = outcome?.recovery;
   const problem = recovery && 'problem' in recovery ? recovery.problem : undefined;
   const typeChoices = discovery?.status === 'ready' ? discovery.page.kinds.values : [];
   const hitTypes: Record<string, Record<string, string>> = {};
@@ -317,13 +320,14 @@ async function readSearch(
               source: data.resourceScope ? `${data.resourceScope.kind}:${data.resourceScope.id}` : 'public-global',
               text: data.query,
               ...(data.syntax ? { syntax: data.syntax } : {}),
-              ...(body?.filter ? { filter: body.filter } : {}),
+              ...(catalogueRequest?.filter || body?.filter ? { filter: catalogueRequest?.filter ?? body?.filter } : {}),
               ...(data.resourceScope ? { scope: data.resourceScope } : {}),
               ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),
               sort: data.sort ?? 'relevance',
               mode: requiresCurrentReader ? 'personal' : 'public-anonymous',
             }),
             properties: roster,
+            ...(initialRequest ? { initialRequest } : {}),
             ...(facetResult ? { initial: facetResult } : {}),
           },
         }
@@ -341,7 +345,7 @@ async function readSearch(
     selectedFacetLabels: selectedFacetValueLabels(data.facetValues, facetResult, data.locale),
     facetsAvailable: release !== undefined,
     facetRetry: false,
-    facetIndexNotReady: facetResult?.status === 'preparing',
+    facetIndexNotReady: false,
     staleCursorRestarted: false,
     sort: data.sort ?? 'relevance',
     ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),

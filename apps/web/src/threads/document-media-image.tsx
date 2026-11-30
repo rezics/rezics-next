@@ -14,6 +14,7 @@ type DocumentImageProps = {
   mediaId?: string;
   /** Callers without a mounted disclosed-reader lifetime can leave inspection disabled. */
   inspectable?: boolean;
+  feedHref?: string;
   occurrence?: DocumentImageOccurrence;
 };
 
@@ -25,7 +26,15 @@ export function NativeDocumentImage(props: DocumentImageProps) {
   return <DocumentImageDisclosure key={identity} {...props} />;
 }
 
-function DocumentImageDisclosure({ image, alt, locale, mediaId, occurrence, inspectable = true }: DocumentImageProps) {
+function DocumentImageDisclosure({
+  image,
+  alt,
+  locale,
+  mediaId,
+  occurrence,
+  inspectable = true,
+  feedHref,
+}: DocumentImageProps) {
   const [phase, setPhase] = useState<'initial' | 'ready' | 'failed' | 'retrying'>('initial');
   const figure = useRef<HTMLElement | null>(null);
   const current = useRef<HTMLImageElement | null>(null);
@@ -66,8 +75,7 @@ function DocumentImageDisclosure({ image, alt, locale, mediaId, occurrence, insp
   const failInspection = useCallback(() => {
     const target = figure.current;
     const active = document.activeElement;
-    if (target?.isConnected && active instanceof HTMLElement && active.closest('[data-slot="dialog-content"]'))
-      failureFocus.current = target;
+    if (target?.isConnected && active?.closest('[data-slot="dialog-content"]')) failureFocus.current = target;
     setPhase('failed');
   }, []);
   useLayoutEffect(() => {
@@ -86,40 +94,58 @@ function DocumentImageDisclosure({ image, alt, locale, mediaId, occurrence, insp
     if (target?.isConnected && document.activeElement === button) target.focus({ preventScroll: true });
     setPhase('retrying');
   };
+  const picture =
+    admitted && phase !== 'failed' ? (
+      <picture hidden={recovering} className={feedHref ? 'block size-full' : undefined}>
+        {avif.length ? <source type="image/avif" srcSet={srcSet(avif)} sizes={sizes} /> : null}
+        <img
+          ref={track}
+          src={coverSrc(image.id, fallback.format, fallback.width)}
+          srcSet={srcSet(webp.length ? webp : avif)}
+          sizes={sizes}
+          width={occurrence?.width ?? fallback.width}
+          height={occurrence?.height ?? fallback.height}
+          title={occurrence?.title ?? undefined}
+          style={{
+            ...(occurrence?.width ? { width: occurrence.width } : {}),
+            ...(occurrence?.height ? { height: occurrence.height } : {}),
+          }}
+          alt={alt}
+          loading={recovering ? 'eager' : 'lazy'}
+          decoding="async"
+          className={feedHref ? 'block size-full object-contain' : 'block h-auto max-w-full rounded-xl'}
+          onLoad={(event) => settle(event.currentTarget, 'ready')}
+          onError={(event) => settle(event.currentTarget, 'failed')}
+        />
+      </picture>
+    ) : null;
   return (
     <figure
       ref={figure}
       data-slot="document-image"
-      data-media-id={image?.id ?? mediaId}
+      data-media-id={admitted ? image.id : mediaId}
       data-state={available ? 'ready' : 'unavailable'}
       aria-busy={recovering || undefined}
-      aria-label={alt || unavailable}
+      aria-label={alt || (available ? undefined : unavailable)}
       tabIndex={-1}
-      className="my-5 min-w-0 max-w-full space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className={
+        feedHref
+          ? 'm-0 min-w-0 space-y-1.5'
+          : 'my-5 min-w-0 max-w-full space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      }
     >
       {admitted && phase !== 'failed' ? (
-        <picture hidden={recovering}>
-          {avif.length ? <source type="image/avif" srcSet={srcSet(avif)} sizes={sizes} /> : null}
-          <img
-            ref={track}
-            src={coverSrc(image.id, fallback.format, fallback.width)}
-            srcSet={srcSet(webp.length ? webp : avif)}
-            sizes={sizes}
-            width={occurrence?.width ?? fallback.width}
-            height={occurrence?.height ?? fallback.height}
-            title={occurrence?.title ?? undefined}
-            style={{
-              ...(occurrence?.width ? { width: occurrence.width } : {}),
-              ...(occurrence?.height ? { height: occurrence.height } : {}),
-            }}
-            alt={alt}
-            loading={recovering ? 'eager' : 'lazy'}
-            decoding="async"
-            className="block h-auto max-w-full rounded-xl"
-            onLoad={(event) => settle(event.currentTarget, 'ready')}
-            onError={(event) => settle(event.currentTarget, 'failed')}
-          />
-        </picture>
+        feedHref ? (
+          <a
+            href={feedHref}
+            aria-label={alt || m.feed_photo_open({}, options)}
+            className="flex w-full aspect-[var(--feed-image-ratio)] max-h-[min(68svh,32rem)] items-center justify-center overflow-hidden rounded-xl bg-muted"
+          >
+            {picture}
+          </a>
+        ) : (
+          picture
+        )
       ) : null}
       {!available ? (
         <>
@@ -149,7 +175,11 @@ function DocumentImageDisclosure({ image, alt, locale, mediaId, occurrence, insp
       ) : null}
       {credit ? (
         <figcaption
-          className="max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]"
+          className={
+            feedHref
+              ? 'max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]'
+              : 'max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]'
+          }
           aria-label={m.document_image_credit({}, options)}
         >
           {credit.rightsHolder} · {m.document_image_via({}, options)}{' '}

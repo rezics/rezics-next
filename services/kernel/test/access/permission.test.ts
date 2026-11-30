@@ -474,7 +474,7 @@ test('an unassigned self-account read observes current grants, mounted roles and
 
 test('anonymous grants and missing branches match the native formula for every requested target', async () => {
   const general = (await import('../../src/access/permission-check.sql')).default;
-  const anonymous = (await import('../../src/access/permission-check-anonymous.sql')).default;
+  const { readAnonymousPermissions } = await import('../../src/access/anonymous-permission.ts');
   for (const batch of [false, true]) {
     for (const include_global of [false, true]) {
       for (const policy_core of [false, true]) {
@@ -482,7 +482,7 @@ test('anonymous grants and missing branches match the native formula for every r
           for (const deadline of ['infinity', '-infinity']) {
             const input = {
               route: resource.route,
-              resource_ids: batch ? [resource.id, otherId] : [resource.id],
+              resource_ids: batch ? [resource.id, otherId, resource.id] : [resource.id],
               action,
               actor_id: '',
               principal_id: '',
@@ -500,7 +500,7 @@ test('anonymous grants and missing branches match the native formula for every r
             const byId = (a: { resourceId: string | null }, b: { resourceId: string | null }) =>
               String(a.resourceId).localeCompare(String(b.resourceId));
             const expected = await general.run(pool, input);
-            expect(expected.sort(byId)).toEqual((await anonymous.run(pool, input)).sort(byId));
+            expect(expected.sort(byId)).toEqual((await readAnonymousPermissions(pool, input)).sort(byId));
           }
         }
       }

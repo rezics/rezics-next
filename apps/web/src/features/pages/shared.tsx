@@ -1,4 +1,4 @@
-import { pickText } from '@rezics/composition';
+import { pickText } from '@rezics/composition/display';
 import { m } from '../../paraglide/messages.js';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import type { Related, Subject, Summary } from '../../subject/read-contract';

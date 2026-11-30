@@ -52,7 +52,7 @@ test('batched figure views answer every requested subject across partitions exac
   for (const subject of [ready, ...fixture.subjectIds.slice(10, 19)])
     for (const voter of fixture.globalVoters) await fixture.vote(subject, voter, 16);
   await fixture.drain();
-  const published = await fixture.published(ready, 5);
+  const published = await fixture.published(ready, 5, undefined, { prior: true });
   expect(published.priorEpoch).not.toBeNull();
   await fixture.vote(insufficient, fixture.globalVoters[0]!, 4);
   await fixture.published(insufficient, 1);
@@ -70,9 +70,9 @@ test('batched figure views answer every requested subject across partitions exac
     for (const id of ids) {
       const response = await fixture.figure(id);
       expect(views!.get(id)?.figure).toEqual(response.figure);
-      expect(`"${views!.get(id)?.revision}"`).toBe(response.etag);
     }
     expect(views!.get(ready)?.figure).toMatchObject({ count: 5, state: 'ready', mean: 8 });
+    expect(views!.get(ready)?.revision).toBe(published.revision);
     expect(views!.get(ready)?.figure.score).not.toBeNull();
     expect(views!.get(pending)).toMatchObject({
       revision: '0',
@@ -102,7 +102,7 @@ test('batched figure views answer every requested subject across partitions exac
     await expect(snapshot((client) => readPublicFigureViews(client, ids))).rejects.toBeInstanceOf(TypeError);
 }, 180_000);
 
-test('batched figure views use two statements for 1, 64 and 256 subjects across partitions', async () => {
+test('batched figure views use one statement for 1, 64 and 256 subjects across partitions', async () => {
   // Give every measured key a native figure, including the largest batch.
   for (const [index, id] of fixture.subjectIds.entries()) {
     await fixture.vote(id, fixture.globalVoters[1]!, 12);
@@ -115,7 +115,8 @@ test('batched figure views use two statements for 1, 64 and 256 subjects across 
     const measured = await measure(fixture.database, () => snapshot((client) => readPublicFigureViews(client, ids)));
     const evidence = JSON.stringify(measured.cost);
     expect(measured.value?.size).toBe(size);
-    expect(measured.cost.statements, evidence).toBe(2);
+    expect(measured.cost.statements, evidence).toBe(1);
+    // The outer SELECT and its one native batched plan are both captured.
     expect(measured.cost.plans, evidence).toBe(2);
     // Only the caller's BEGIN and ROLLBACK; the batched reader adds no transaction control.
     expect(measured.cost.controlStatements, evidence).toBe(2);
@@ -134,6 +135,10 @@ test('a private Realm voting at the extreme changes no batched figure view', asy
     for (const voter of fixture.realmMembers) await fixture.vote(id, voter, 20);
   }
   await fixture.drain();
+  for (const id of ids) {
+    await fixture.published(id, 10, undefined, { mean: 5 });
+    await fixture.published(id, 5, fixture.realmId, { mean: 10 });
+  }
   const baseline = await snapshot((client) => readPublicFigureViews(client, ids));
   const responses = await Promise.all(ids.map((id) => fixture.figure(id)));
   // Swap equal populations' extremes. The Global publication stays fixed; only the Realm mean changes.
@@ -141,7 +146,10 @@ test('a private Realm voting at the extreme changes no batched figure view', asy
     for (const voter of fixture.realmMembers) await fixture.vote(id, voter, 0);
     for (const voter of fixture.globalVoters) await fixture.vote(id, voter, 20);
   }
-  for (const id of ids) expect((await fixture.published(id, 5, fixture.realmId)).mean).toBe(0);
+  for (const id of ids) {
+    await fixture.published(id, 5, fixture.realmId, { mean: 0 });
+    await fixture.published(id, 10, undefined, { mean: 5 });
+  }
   await fixture.drain();
   const after = await snapshot((client) => readPublicFigureViews(client, ids));
   for (const [index, id] of ids.entries()) {

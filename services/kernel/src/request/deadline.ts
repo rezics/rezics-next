@@ -3,6 +3,17 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 type RequestDeadline = { deadline: number; ended: boolean };
 
 const requestDeadlines = new AsyncLocalStorage<RequestDeadline>();
+const dispatchedDeadlines = new WeakMap<Request, number>();
+
+/** Only a request created by an in-process caller can carry its parent's deadline. */
+export function bindDispatchDeadline(request: Request, deadline: number): Request {
+  if (Number.isFinite(deadline)) dispatchedDeadlines.set(request, deadline);
+  return request;
+}
+
+export function httpRequestDeadline(request: Request, budgetMs: number): number {
+  return Math.min(Date.now() + budgetMs, dispatchedDeadlines.get(request) ?? Infinity);
+}
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
   return (

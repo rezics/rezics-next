@@ -279,7 +279,7 @@ export function subjectSource(
               ? preparedStatementClient(
                   client,
                   readCurrentStatements['~standard'].query.text,
-                  'semantic_search_one_statements_v1',
+                  'semantic_search_one_statements_v2',
                 )
               : client,
             {

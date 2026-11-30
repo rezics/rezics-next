@@ -4,7 +4,8 @@
 keeps the existing visual, context, title, metadata, preview, state, action and trailing slots. Use it inside the owning
 `ul` or `ol`; the shared row link and control layer keep one primary destination separate from independent links and
 buttons. Titles and supplied context wrap at narrow widths. The control rail moves beside the text only when the
-row has at least 40 rem of width; its width stays bounded so actions cannot consume the title column.
+row has at least 40 rem of width. Its width stays bounded so actions cannot consume the title column. Feed owners
+use `railPlacement="footer"` to put their left-aligned actions below both the visual and the reading content at all widths. The earlier `below` value selects the same full-width footer. Pass `menu` to place general actions at the top right. Surrounding lists own their separators.
 
 ## Reading hierarchy
 
@@ -97,5 +98,5 @@ label and does not render a bar.
 
 Selection remains controlled by the caller. `selectable` makes the tile itself a persistent pressed action, while
 `onSelect` can provide an independent selection checkbox. Optional selection and overflow controls keep separate
-focus targets and use official shadcn control sizes, including on touch. The adapter does not change caller data, routing,
+focus targets and use the [shared control sizes](../../README.md#control-sizes), including on touch. The adapter does not change caller data, routing,
 layout containers or collection semantics.

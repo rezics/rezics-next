@@ -1,5 +1,5 @@
 import { applyExtension, extensionDigest, termContext, type Extension } from '@rezics/definitions/extension';
-import { releaseDigest, validateRelease, type Release } from '@rezics/definitions';
+import { immutableReleaseSnapshot, releaseDigest, validateRelease, type Release } from '@rezics/definitions';
 import { Pool } from 'pg';
 import { currentCommand, runCommand, type CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -32,7 +32,18 @@ export function verifiedBaseRelease(digest: string): Release | undefined {
 function validated(value: unknown): Release {
   const violations = validateRelease(value);
   if (violations.length) throw new DefinitionInputError(violations);
-  return value as Release;
+  return immutableReleaseSnapshot(value as Release);
+}
+
+function verifiedStoredBase(digest: string, body: unknown): Release {
+  // Another snapshot can finish the same cold read while this query is in flight.
+  // Verify the returned body's digest before reusing its immutable validated value.
+  const existing = releases.get(digest);
+  if (existing && releaseDigest(body as Release) === digest) return existing;
+  const release = validated(body);
+  if (releaseDigest(release) !== digest) throw new Error('Stored definition release digest mismatch');
+  releases.set(digest, release);
+  return release;
 }
 
 /** A cache hit reads the digest only. The cache stores validated, digest-checked bodies, and a release is immutable. */
@@ -52,11 +63,7 @@ export async function readRelease(
   return definitionRead(pool, async (db) => {
     const row = await nativeSourceQuery(db, releaseRead, { route: 0, digest });
     if (!row) return options.composed === false ? null : readComposedRelease(db, digest);
-    const release = validated(row.body);
-    if (releaseDigest(release) !== digest) throw new Error('Stored definition release digest mismatch');
-    freeze(release);
-    releases.set(digest, release);
-    return release;
+    return verifiedStoredBase(digest, row.body);
   });
 }
 
@@ -80,12 +87,7 @@ export async function readBaseReleases(
       let found = cached.get(digest);
       if (!found) {
         try {
-          const release = validated(body);
-          if (releaseDigest(release) === digest) {
-            freeze(release);
-            releases.set(digest, release);
-            found = release;
-          }
+          found = verifiedStoredBase(digest, body);
         } catch {
           // A present but invalid body cannot prove the referenced definition.
         }
@@ -234,9 +236,8 @@ async function compose(db: Db, parent: Layer, digest: string, extension: Extensi
   let result = pairs.get(key);
   let release = result === undefined ? undefined : composed.get(result);
   if (result === undefined || release === undefined) {
-    release = applyExtension(parent.release, extension);
+    release = immutableReleaseSnapshot(applyExtension(parent.release, extension));
     result = releaseDigest(release);
-    freeze(release);
     composed.set(result, release);
     pairs.set(key, result);
     if (result !== parent.digest) bases.set(result, bases.get(parent.digest) ?? parent.digest);
@@ -393,9 +394,8 @@ export async function readComposedRelease(db: Db, digest: string): Promise<Relea
       extensions.get(row.extension_digest) ??
       (await loadExtension(client, row.extension_route, context, row.extension_digest));
     if (!extension) return null;
-    const release = applyExtension(parent, extension);
+    const release = immutableReleaseSnapshot(applyExtension(parent, extension));
     if (releaseDigest(release) !== digest) throw new Error('Stored composed release digest mismatch');
-    freeze(release);
     composed.set(digest, release);
     bases.set(digest, bases.get(row.parent_digest) ?? row.parent_digest);
     return release;

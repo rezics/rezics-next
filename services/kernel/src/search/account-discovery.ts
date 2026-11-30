@@ -1,4 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
+import stageCopies from './discovery-copy-intents.sql';
+import settleCopies from './discovery-copy-settle.sql';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
 import { readCreditIndexSnapshot } from './credit-index.ts';
@@ -16,10 +19,10 @@ import type { DiscoveryIndexAction, DiscoveryKey, DiscoveryOwnerAdapterSlots, Di
 import type { SubjectListingSource } from './source.ts';
 import { SearchUnavailableError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 import { createNativeDiscoveryRegistry } from './discovery-hydration.ts';
+import { DISCOVERY_FORMAT_IDENTITY_QUERY, matchesDiscoveryFormatIdentity } from './discovery-format-identity.ts';
 import {
   discoveryDocumentActions,
   discoveryDocumentId,
-  hasDiscoveryDocumentFormat,
   parseDiscoveryDocumentId,
   parseDiscoveryDocumentKey,
   secondScopeDiscoveryDocumentActions,
@@ -368,22 +371,16 @@ export async function readDiscoveryWriterPhysicalTarget(pool: Pick<Pool, 'query'
       [match[1], match[2]],
     )
   ).rows[0];
-  const response = await search.request('GET', `/${index}`);
+  const response = await search.request('GET', `/${index}`, undefined, {
+    // Preserve every alias option so a routed or filtered write alias still fails validation.
+    query: { filter_path: DISCOVERY_FORMAT_IDENTITY_QUERY.filter_path + ',*.aliases' },
+  });
   const native = record(response.body) ? response.body[index] : undefined;
-  const settings = record(native) && record(native.settings) ? native.settings.index : undefined;
-  const mapping = record(native) && record(native.mappings) ? native.mappings : undefined;
-  const mappings = record(mapping) ? mapping._meta : undefined;
   const alias = record(native) && record(native.aliases) ? native.aliases[`${index}-write`] : undefined;
   if (
     !row?.index_uuid ||
     response.status !== 200 ||
-    !record(response.body) ||
-    Object.keys(response.body).length !== 1 ||
-    !record(settings) ||
-    settings.uuid !== row.index_uuid ||
-    !record(mappings) ||
-    mappings.incarnation !== row.incarnation ||
-    !hasDiscoveryDocumentFormat(mapping) ||
+    !matchesDiscoveryFormatIdentity(response.body, index, { uuid: row.index_uuid, incarnation: row.incarnation }) ||
     !record(alias) ||
     alias.is_write_index !== true ||
     Object.keys(alias).length !== 1
@@ -585,16 +582,22 @@ export function createDiscoveryProjection(options: {
   const accounts = registry.get('account');
   if (accounts.owner !== 'accounts') throw new TypeError('Account source is required');
   const subject = registry.entries.find((entry) => entry.owner === 'semantic');
+  function requireMapping() {
+    return (documentMapping ??= requireDiscoveryIndexFormat(
+      search,
+      discoveryIndexName(target.prefix, target.generation),
+    ).catch((error: unknown) => {
+      documentMapping = undefined;
+      throw error;
+    }));
+  }
   async function prepareChunk(
     partition: number,
     owner: DiscoveryKey['owner'],
     chunk: readonly DiscoveryKey[],
     atLeast: bigint,
   ): Promise<DiscoveryIndexAction[]> {
-    await (documentMapping ??= requireDiscoveryIndexFormat(
-      search,
-      discoveryIndexName(target.prefix, target.generation),
-    ));
+    await requireMapping();
     const ids = [...new Set(chunk.map(({ id }) => id))];
     let actions: DiscoveryIndexAction[];
     if (owner === 'accounts') {
@@ -668,10 +671,22 @@ export function createDiscoveryProjection(options: {
     const effects: DiscoveryWriteEffect<Action, Key>[] = [];
     const apply = async (client: PoolClient, index: string) => {
       const pending: Action[] = [];
+      const points = actions.map((action, ordinal) => {
+        const key = parseDiscoveryDocumentKey(registry, action.id);
+        return {
+          ordinal,
+          route: key.route,
+          id: key.id,
+          kind: key.kind,
+          version: action.version.toString(),
+          revision:
+            action.op === 'index' && action.document.owner === 'accounts' ? String(action.document.revision) : '0',
+          deleted: action.op === 'delete',
+        };
+      });
       for (const action of actions) {
         live();
-        const key = parseDiscoveryDocumentKey(registry, action.id),
-          values = [key.route, key.id, target.prefix, target.generation, key.kind];
+        const key = parseDiscoveryDocumentKey(registry, action.id);
         // Erasure can commit after source/locator reads; session custody excludes its physical purge.
         if (key.owner === 'accounts' && (await readErasureStatus(client, key.id)))
           throw new Error('Account erasure requires physical cleanup');
@@ -688,37 +703,53 @@ export function createDiscoveryProjection(options: {
           );
           if (pendingRepair.rowCount) throw new SearchUnavailableError('Discovery Account repair is pending');
         }
-        const {
-          rows: [old],
-        } = await client.query<{ position: string; revision: string; settled: boolean; deleted: boolean }>(
-          'SELECT position::text,revision::text,settled,deleted FROM search.discovery_copy WHERE route=$1 AND source_id=$2 AND prefix=$3 AND generation=$4 AND kind=$5',
-          values,
-        );
-        const revision =
-          action.op === 'index' && action.document.owner === 'accounts' ? BigInt(action.document.revision) : 0n;
-        if (old && revision > 0n && BigInt(old.revision) > revision)
-          throw new Error('Account native revision rewound; new incarnation required');
-        if (old?.deleted && BigInt(old.position) === action.version && action.op === 'index')
-          throw new Error('Discovery native position cannot resurrect its keyed deletion');
-        if (old && BigInt(old.position) === action.version && old.settled && !repair) {
-          // Raw replay revisits unchanged keys. An exact visible winner makes that replay idempotent.
-          await readDiscoveryRepairWinner(transport, index, action);
-          continue;
+      }
+      const common = { prefix: target.prefix, generation: BigInt(target.generation) };
+      const dispatched: typeof points = [];
+      for (let start = 0; start < actions.length;) {
+        // Repeated keys observe their predecessor's durable intent, in original action order.
+        const keys = new Set<string>();
+        let end = start;
+        while (end < actions.length && !keys.has(actions[end]!.id)) {
+          keys.add(actions[end]!.id);
+          end++;
         }
-        if (
-          old &&
-          (BigInt(old.position) > action.version || (BigInt(old.position) === action.version && old.settled && !repair))
-        )
-          if (captureKey || held) throw new Error('Discovery source version is behind its permanent copy high water');
-          else continue;
         live();
-        await client.query(
-          `INSERT INTO search.discovery_copy(route,source_id,prefix,generation,kind,position,revision,deleted,settled)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false) ON CONFLICT(route,source_id,prefix,generation,kind)
-          DO UPDATE SET position=EXCLUDED.position,revision=GREATEST(search.discovery_copy.revision,EXCLUDED.revision),deleted=EXCLUDED.deleted,settled=false`,
-          [...values, action.version.toString(), revision.toString(), action.op === 'delete'],
+        const group = points.slice(start, end);
+        const decisions = await nativeSourceQuery(
+          client,
+          stageCopies,
+          { ...common, copies: group, repair, strict: Boolean(captureKey || held) },
+          {
+            name: 'search_discovery_copy_intents_v1',
+          },
         );
-        pending.push(action);
+        if (decisions.length !== group.length) throw new Error('Discovery copy decision missing');
+        for (const [offset, row] of decisions.entries()) {
+          const indexInPage = start + offset;
+          if (row.ordinal !== indexInPage) throw new Error('Discovery copy decision out of order');
+          const action = actions[indexInPage]!;
+          switch (row.decision) {
+            case 'rewound':
+              throw new Error('Account native revision rewound; new incarnation required');
+            case 'resurrection':
+              throw new Error('Discovery native position cannot resurrect its keyed deletion');
+            case 'behind':
+              if (captureKey || held)
+                throw new Error('Discovery source version is behind its permanent copy high water');
+              break;
+            case 'replay':
+              await readDiscoveryRepairWinner(transport, index, action);
+              break;
+            case 'write':
+              pending.push(action);
+              dispatched.push(points[indexInPage]!);
+              break;
+            default:
+              throw new Error('Unknown discovery copy decision');
+          }
+        }
+        start = end;
       }
       let bulk: unknown;
       const writer: OpenSearch = captureKey
@@ -769,12 +800,15 @@ export function createDiscoveryProjection(options: {
         await client.query('BEGIN');
       }
       try {
-        for (const action of pending) {
+        if (dispatched.length) {
           live();
-          const key = parseDiscoveryDocumentKey(registry, action.id);
-          await client.query(
-            `UPDATE search.discovery_copy SET settled=true WHERE route=$1 AND source_id=$2 AND prefix=$3 AND generation=$4 AND kind=$5 AND position=$6`,
-            [key.route, key.id, target.prefix, target.generation, key.kind, action.version.toString()],
+          await nativeSourceQuery(
+            client,
+            settleCopies,
+            { ...common, copies: dispatched },
+            {
+              name: 'search_discovery_copy_settle_v1',
+            },
           );
         }
         if (held) {
@@ -959,6 +993,9 @@ export function createDiscoveryProjection(options: {
         [target.prefix, target.generation, ['collection', 'review', 'space']],
       );
       return new Set(result.rows.map(({ owner }) => owner));
+    }).catch((error: unknown) => {
+      metadataPopulationOwners = undefined;
+      throw error;
     });
     return (await metadataPopulationOwners).has(kind);
   }
@@ -1046,7 +1083,7 @@ export function createDiscoveryProjection(options: {
    */
   async function creditDependents(query: CreditDependentQuery): Promise<DiscoveryKey[]> {
     const index = discoveryIndexName(target.prefix, target.generation);
-    await (documentMapping ??= requireDiscoveryIndexFormat(search, index));
+    await requireMapping();
     const found = new Map<string, DiscoveryKey>();
     for (const chunk of 'creators' in query ? chunksOf(query.creators, 256) : [[]]) {
       let after: unknown[] | undefined;

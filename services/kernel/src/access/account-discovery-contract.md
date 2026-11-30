@@ -58,7 +58,10 @@ Delivery atomically replaces the exact pending obligation with that event; it is
 Recovery scheduling uses one serial worker for sweep and coalesced source-event wakeups, holding at most one
 pool connection. It starts one second after service launch. Ordinary sweep and Account work yield while foreground
 checkouts are waiting or only one pool slot remains. Each sweep takes two bounded reads to find the next Account intent,
-claim intent or live Source interval. An empty pass sleeps for `ACCOUNT_DISCOVERY_IDLE_MS` (15 minutes).
+claim intent or live Source interval. An empty pass sleeps for `ACCOUNT_DISCOVERY_IDLE_MS` (two seconds).
+Each worker issues two read-only index seeks per idle pass. A native Account or claim transaction can commit
+an intent and a coverage interval without an application notification. The next seek observes its committed
+rows, and competing workers recheck the exact native revisions and receiver receipts before advancing them.
 A pass with remaining work and no progress retries after one second. A source event wakes its home during either wait.
 A committed Subject hide or takedown wakes its home at effect admission. Under pool pressure, the serial worker
 queues the exact Subject key for a bounded Source step, or seeks the next live Source interval. The latter processes
@@ -404,13 +407,22 @@ remaining Accounts product-policy question and no new research prerequisite.
 
 ## Native public-filter maintenance
 
-Account and handle-claim triggers publish the internal Account-domain pending key
-in the original Semantic Source home in the same authoritative transaction. The
-Account population and Source head use a consistent lock order. Rollback removes
-both the native revision change and its pending work. Preference invalidation,
-old and new claim identities, deletion and reset retain their original native
-revision and terminal-account guards. Native Account revisions remain separate
-from Semantic privacy-log positions.
+Account and exact handle-claim writers advance their native revisions and retain delivery intents in the
+authoritative transaction. A previously eligible Account or active claim can lose public evidence, so its writer
+publishes the Account-domain pending key in the original Semantic Source home. Deletion, reset, preference
+invalidation on an eligible Account and unclassified revision touches use this reduction path.
+
+A new row, a previously ineligible Account or an inactive claim has no prior public membership or active handle to
+withdraw. These writes instead record their transaction in one of four Account lanes under the existing writer
+lock order. A revision-only Account touch in the same transaction as its native claim-cursor advance uses the
+same lanes. The original claim writer has already retained any reduction at its own home. An addition preserves
+earlier reduction obligations. Rollback removes the revision change and the corresponding obligation together.
+
+Mixed Search compares the four committed lane transactions against the PostgreSQL snapshot originally retained
+by each query capture, including during its final page check. A transaction allocated before that snapshot and
+committed later invalidates the old capture. A newly captured query can use the physically certified parent
+while additions reach the index. Its current candidate disclosure and the existing whole-population reduction
+guards still apply. Native Account revisions remain separate from Semantic privacy-log positions.
 
 The default Account discovery worker advances the retained Source reverse-key
 frontier after its ordinary intent work. Each receiver applies its coverage

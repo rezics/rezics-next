@@ -21,7 +21,7 @@ const origins = {
   REZICS_LOCAL_STACK_KERNEL_ORIGIN: endpoints.kernel,
 };
 
-async function application(name: string, role: string, origin: string, healthPath: string, startupPath?: string) {
+async function application(name: string, args: string[], origin: string, healthPath: string, startupPath?: string) {
   const port = Number(new URL(origin).port || '80');
   const probe = async (path: string) => {
     const response = await fetch(new URL(path, origin), { signal: AbortSignal.timeout(3000) }).catch(() => null);
@@ -34,14 +34,24 @@ async function application(name: string, role: string, origin: string, healthPat
     started = alive && (started || startupPath === undefined || (await probe(startupPath)));
     return { status: started ? HealthStatus.Healthy : HealthStatus.Unhealthy };
   });
-  const resource = await builder
-    .addExecutable(name, bun!, root, ['services/auth/scripts/dev-stack.ts', role])
+  return builder
+    .addExecutable(name, bun!, root, args)
     .withHttpEndpoint({ name: 'http', port, targetPort: port, isProxied: false })
     .withUrlForEndpoint('http', async (url) => {
       url.url = origin;
     })
-    .withHealthCheck(name)
-    .withEnvironment('REZICS_ASPIRE_MANAGED', '1');
+    .withHealthCheck(name);
+}
+
+async function stackService(name: string, role: string, origin: string, healthPath: string, startupPath?: string) {
+  const resource = await application(
+    name,
+    ['services/auth/scripts/dev-stack.ts', role],
+    origin,
+    healthPath,
+    startupPath,
+  );
+  await resource.withEnvironment('REZICS_ASPIRE_MANAGED', '1');
   for (const [variable, value] of Object.entries(origins)) await resource.withEnvironment(variable, value);
   return resource;
 }
@@ -50,15 +60,30 @@ async function application(name: string, role: string, origin: string, healthPat
 await builder.addConnectionString('postgresql').withConnectionProperty('Uri', endpoints.postgres);
 await builder.addExternalService('opensearch', endpoints.search).withHttpHealthCheck({ path: '/_cluster/health' });
 
-const identity = await application('native-auth-and-kernel-worker', 'host', endpoints.native, '/_local/health');
-const kernel = await application('rezics-kernel', 'kernel', endpoints.kernel, '/health');
+const identity = await stackService('native-auth-and-kernel-worker', 'host', endpoints.native, '/_local/health');
+const kernel = await stackService('rezics-kernel', 'kernel', endpoints.kernel, '/health');
 await kernel
   .waitFor(identity)
   .withOtlpExporter({ protocol: OtlpProtocol.HttpProtobuf })
   .withEnvironment('REZICS_KERNEL_TELEMETRY', '1');
-const auth = await application('auth-pages', 'pages', endpoints.issuer, '/.well-known/openid-configuration');
+const auth = await stackService('auth-pages', 'pages', endpoints.issuer, '/.well-known/openid-configuration');
 await auth.waitFor(kernel).withEnvironment('REZICS_ASPIRE_FRONTEND_BINDINGS', frontendBindings);
-const web = await application('rezics-web', 'web', endpoints.web, '/_local/health', '/en');
+const web = await stackService('rezics-web', 'web', endpoints.web, '/_local/health', '/en');
 await web.waitFor(auth).withEnvironment('REZICS_ASPIRE_FRONTEND_BINDINGS', frontendBindings);
+
+async function storybook(name: string, workspace: string, origin: string) {
+  return application(
+    name,
+    ['run', '--cwd', workspace, 'storybook', '--operator', '--ci', '--exact-port'],
+    origin,
+    '/',
+    '/index.json',
+  );
+}
+
+const uiOrigin = 'http://127.0.0.1:6007';
+await storybook('storybook-ui', 'packages/ui', uiOrigin);
+const stories = await storybook('storybook-web', 'apps/web', 'http://127.0.0.1:6006');
+await stories.withEnvironment('STORYBOOK_UI_URL', uiOrigin);
 
 await builder.build().run();

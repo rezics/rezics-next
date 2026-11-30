@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { isKnowledgeId } from './private-knowledge';
+import { isKnowledgeId } from './knowledge-id';
 import { admitKnowledgeNavigationPage, readKnowledgeNavigation, type KnowledgePlacementRow } from './navigation-read';
 
 export type OrganizationRequest = Readonly<

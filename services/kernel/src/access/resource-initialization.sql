@@ -4,7 +4,12 @@ WITH input AS NOT MATERIALIZED (
 ), initialized AS (
   INSERT INTO access.resource_initialization (route, resource_id, resource_type, creator_id, initialized_at)
   SELECT route, resource_id, resource_type, creator_id, at FROM input
-  RETURNING route, resource_id
+  RETURNING route, resource_id, resource_type, creator_id
+), creator AS (
+  INSERT INTO access.resource_role_provenance
+    (route, resource_id, resource_type, original_creator, account_id, grant_role, side, source_transaction)
+  SELECT n.route, n.resource_id, n.resource_type, n.creator_id, n.creator_id, '', 'creator', i.transaction_id
+  FROM initialized n JOIN input i USING (route, resource_id)
 )
 INSERT INTO access.resource_role_grant
   (route, resource_id, subject_kind, subject_id, subject_role, grant_role, valid, transaction_id)

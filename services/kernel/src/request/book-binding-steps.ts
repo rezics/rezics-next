@@ -27,8 +27,9 @@ export type BindingOffer = {
   read: Batch<unknown, unknown>;
 };
 const scope = new AsyncLocalStorage<(step: BindingStep, offer: BindingOffer) => Promise<unknown> | undefined>();
-export const hasBookBindingSteps = () => scope.getStore() !== undefined;
 export const withBookBindingSteps = scope.run.bind(scope);
+export const hasBookBindingSteps = () => scope.getStore() !== undefined;
+
 export function bookBindingStep<I, R extends readonly unknown[]>(
   step: BindingStep,
   owner: object,

@@ -8,7 +8,7 @@ export const bookCatalogueNavigation: NavigationContribution = {
   group: 'primary',
   order: 20,
   href: '/books',
-  label: ({ locale }) => m.books_catalogue_title({}, { locale }),
+  label: ({ locale }) => m.nav_books({}, { locale }),
   icon: BookOpen,
   match: 'prefix',
 };

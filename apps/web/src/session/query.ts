@@ -5,15 +5,16 @@ import { createContext, useCallback, useContext, useSyncExternalStore } from 're
 import { personalRead } from '../kernel/query';
 import type { SessionEnv } from './client';
 import {
+  documentSession,
   normalizeSessionObservation,
   sessionQueryKey,
   sessionStateSnapshot,
   signedOutSession,
   subscribeBrowserSession,
   unknownSession,
-  type BrowserSession,
 } from './browser-state';
 import { readSessionState } from './state';
+import { securityHrefFromIssuer } from '../settings/account-safety-links';
 
 export { sessionCsrfToken } from './browser-state';
 
@@ -21,7 +22,13 @@ const readSession = createServerFn({ method: 'GET' }).handler(async () => {
   const { env } = await import('cloudflare:workers');
   setResponseHeader('Cache-Control', 'private, no-store');
   const { state, csrfToken, subject } = await readSessionState(getRequest(), env as Partial<SessionEnv>);
-  return { state, csrfToken, subject: subject ?? null };
+  const securityHref = state === 'signed-in' ? securityHrefFromIssuer((env as Partial<SessionEnv>).AUTH_ISSUER) : null;
+  return {
+    state,
+    csrfToken,
+    subject: subject ?? null,
+    ...(securityHref ? { securityHref } : {}),
+  };
 });
 
 export const sessionQuery = queryOptions({
@@ -50,6 +57,7 @@ export function watchDocumentSession(client: QueryClient): () => void {
     const before = client.getQueryState(sessionQueryKey);
     const session = await readSession({ signal: controller.signal }).catch(() => ({
       state: 'unavailable' as const,
+      securityHref: null,
       subject: null,
       csrfToken: null,
     }));
@@ -60,12 +68,13 @@ export function watchDocumentSession(client: QueryClient): () => void {
       void check();
       return;
     }
-    const previous = normalizeSessionObservation(current?.data);
+    const previous = documentSession(current?.data);
     if (
       current?.status !== 'success' ||
       previous.state !== session.state ||
       previous.subject !== session.subject ||
-      previous.csrfToken !== session.csrfToken
+      previous.csrfToken !== session.csrfToken ||
+      (previous.securityHref ?? null) !== (session.securityHref ?? null)
     ) {
       client.setQueryData(sessionQueryKey, session);
     }
@@ -122,7 +131,9 @@ export const exposureQuery = queryOptions({
 /** Read-only registry hosts use an isolated client seeded with an anonymous session. */
 export const AnonymousSessionContext = createContext(false);
 
-function useBrowserSession(): BrowserSession {
+type SessionObservation = ReturnType<typeof documentSession>;
+type SessionSelector = (value: unknown) => SessionObservation;
+function useBrowserSession(select: SessionSelector = normalizeSessionObservation): SessionObservation {
   const anonymous = useContext(AnonymousSessionContext);
   const client = useQueryClient();
   const read = useCallback(() => client.ensureQueryData(sessionQuery), [client]);
@@ -136,11 +147,11 @@ function useBrowserSession(): BrowserSession {
 
   // Anonymous preview clients still perform their isolated session read, but cannot own or lend it.
   if (anonymous) return signedOutSession;
-  if (queryState?.status === 'error') return normalizeSessionObservation({ state: 'unavailable' });
+  if (queryState?.status === 'error') return select({ state: 'unavailable' });
   if (!queryState || queryState.status !== 'success') return unknownSession;
-  return normalizeSessionObservation(queryState.data);
+  return select(queryState.data);
 }
 
 export const useSession = createIsomorphicFn()
-  .server((): BrowserSession => ({ state: 'unknown', csrfToken: null }))
+  .server((_select?: SessionSelector): SessionObservation => unknownSession)
   .client(useBrowserSession);

@@ -90,22 +90,24 @@ test('Realm claim review prioritizes the human request and preserves visible app
       await tick();
     });
   }
-  function identity(region: ParentNode, value = reviewRequest.claimantAccountId) {
-    const found = [...region.querySelectorAll('dd')].find((node) => node.textContent === value);
+  function identity(region: Element, value = reviewRequest.claimantAccountId) {
+    const reference = [...region.querySelectorAll<HTMLSpanElement>('dd span[dir=ltr]')].find(
+      (node) => node.textContent === value,
+    );
+    const found = reference?.closest('dd');
     expect(found).toBeDefined();
     expect(found!.previousElementSibling?.textContent).toBe(m.realm_review_claimant());
-    expect(found!.closest('details')).toBeNull();
-    const reference = found!.querySelector('span')!;
-    expect(reference.dir).toBe('ltr');
-    expect(reference.classList.contains('select-all')).toBe(true);
-    expect(reference.classList.contains('break-all')).toBe(true);
+    if (region.matches('li')) expect(found!.closest('details')).not.toBeNull();
+    else expect(found!.closest('details')).toBeNull();
+    expect(reference!.dir).toBe('ltr');
+    expect(reference!.classList.contains('select-all')).toBe(true);
+    expect(reference!.classList.contains('break-all')).toBe(true);
   }
   async function references(region: ParentNode, requestId = reviewRequest.requestId) {
     const details = [...region.querySelectorAll('details')].find((node) => node.textContent?.includes(requestId));
     expect(details).toBeDefined();
     const summary = details!.querySelector('summary')!;
-    expect(summary.textContent).toBe(m.realm_review_details_heading());
-    expect(summary.classList.contains('min-h-11')).toBe(true);
+    expect(summary.textContent).toBe(m.community_management_details_claim_summary());
     expect(summary.className).toContain('focus-visible:outline-2');
     summary.focus();
     expect(window.document.activeElement).toBe(summary);
@@ -115,7 +117,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
     });
     expect(details!.open).toBe(true);
     const values = [...details!.querySelectorAll('dd')].map((node) => node.textContent);
-    expect(values).toEqual([reviewRequest.realmId, requestId]);
+    expect(values.slice(0, 2)).toEqual([reviewRequest.realmId, requestId]);
     for (const value of [reviewRequest.realmId, requestId]) {
       const reference = [...details!.querySelectorAll('span')].find((node) => node.textContent === value)!;
       expect(reference.dir).toBe('ltr');
@@ -128,7 +130,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
   function noIdentity() {
     for (const value of [reviewRequest.realmId, reviewRequest.requestId, reviewRequest.claimantAccountId])
       expect(host.textContent).not.toContain(value);
-    expect(host.querySelector('details')).toBeNull();
+    expect(host.querySelector('details dd')).toBeNull();
     expect(host.querySelector('li')).toBeNull();
     expect(host.textContent).not.toContain(m.realm_review_empty());
     expect(host.textContent).not.toContain(m.realm_review_success());
@@ -180,7 +182,8 @@ test('Realm claim review prioritizes the human request and preserves visible app
           for (const value of [reviewRequest.requestedAt, reviewRequest.orphanedAt, reviewRequest.claimEligibleAt]) {
             const date = row.querySelector(`time[datetime="${value}"]`)!;
             expect(date).not.toBeNull();
-            expect(date.closest('details')).toBeNull();
+            if (value === reviewRequest.requestedAt) expect(date.closest('details')).toBeNull();
+            else expect(date.closest('details')).not.toBeNull();
             expect(date.textContent).toContain('UTC');
           }
           expect(row.querySelectorAll('time')).toHaveLength(3);
@@ -189,18 +192,14 @@ test('Realm claim review prioritizes the human request and preserves visible app
           expect(example.approvals).toHaveLength(0);
           expect(host.textContent).not.toContain(m.realm_review_confirm_heading());
           expect(host.querySelector('a a, a button, button summary')).toBeNull();
-          for (const control of host.querySelectorAll('button')) {
-            expect(control.className).toContain('min-h-11');
-            expect(control.className).toContain('min-w-11');
-            expect(control.className).toContain('whitespace-normal');
-            expect(control.className).toContain('focus-visible:');
-          }
+          expect(button(m.realm_review_review()).disabled).toBe(false);
           button(m.realm_review_review()).focus();
           expect(window.document.activeElement).toBe(button(m.realm_review_review()));
           await click(m.realm_review_review());
           expect(example.reads).toHaveLength(1);
           expect(example.approvals).toHaveLength(0);
           const confirmation = host.querySelector('section[aria-labelledby$="-confirm"]')!;
+          expect(confirmation?.closest('li')?.querySelector('h3')?.textContent).toBe(reviewRequest.claimant!.label);
           expect(window.document.activeElement).toBe(confirmation);
           expect(confirmation.querySelector('h3')?.textContent).toBe(m.realm_review_confirm_heading());
           identity(confirmation);
@@ -383,7 +382,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
     expect(host.textContent).toContain(m.realm_review_conflict());
     expect(window.document.activeElement).toBe(host.querySelector('[role="alert"]'));
     noIdentity();
-    await click(m.realm_review_refresh());
+    await click(m.realm_review_retry_page());
     expect(button(m.realm_review_review()).disabled).toBe(true);
     await click(m.realm_review_review_current());
     expect(button(m.realm_review_review()).disabled).toBe(false);

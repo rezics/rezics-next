@@ -6,7 +6,7 @@ import {
   type FilterRelease,
 } from '@rezics/filter';
 import { searchFilterWithScope, type SearchResourceScope } from '../advanced-scope';
-import type { FacetState } from './request';
+import type { FacetState, RequestedFacet } from './request';
 
 export type RefinementRelease = FilterRelease & {
   digest?: string;
@@ -24,6 +24,7 @@ export type RefinementData = {
   key: string;
   properties: RefinementProperty[];
   initial?: FacetState;
+  initialRequest?: RequestedFacet[];
 };
 export type RefinementApplicability = Readonly<{
   type: 'all' | 'partial' | 'none' | 'unknown';

@@ -1,4 +1,6 @@
-import { ReadingDomainContext } from './reading-overview';
+import { pageCoverRatio, pageReadSections, pageValueLabels } from './page-read-sections';
+import { WorkHeaderAliases } from '../../library/subject-slot-presentation';
+import { ReadingDomainContext, type ReadingDomain } from './reading-overview';
 import { ReadingDate } from './reading-date';
 import { Members } from './member-list';
 import { ReactionSummary } from './reaction-summary';
@@ -34,6 +36,7 @@ import { accountOf } from './account-profile-reading';
 import * as overview from './overview';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import { CharacterReadingBinding } from './character-reading-binding';
+import { WorkRatingHeadline } from './work-rating-headline';
 import { SubjectPageCover } from './subject-page-cover';
 import { SubjectArtwork, SubjectArtworkBoundary, SubjectArtworkDisclosure } from '../catalogue/subject-artwork/view';
 import { CharacterRelationshipsSlot, SubjectPurchaseSlot } from './subject-slots';
@@ -67,7 +70,8 @@ import {
   type Sources,
   type Stmt,
 } from './shared';
-import { DocumentValue, LanguageTag, SPOILER_PROPERTY, SpoilerGate, type ValueLabels } from './values';
+import { LanguageTag, SPOILER_PROPERTY, SpoilerGate, type ValueLabels } from './values';
+import { DocumentValue } from './document-value';
 import type { PublicationOverlayReading } from './subject-metadata';
 
 type CoreMessages = {
@@ -115,8 +119,9 @@ type Options = {
   reader: Reader;
   frame: Frame;
   labels: ValueLabels;
+  propertyLabels?: Record<string, { labels?: Record<string, string> }>;
   overview?: boolean;
-  naturalDates?: boolean;
+  readingDomain?: ReadingDomain;
   headerActions?: ReactNode;
 };
 type SubjectRead = {
@@ -133,13 +138,6 @@ type PreparedRead = {
   tags?: ReactNode;
   sources?: Sources;
   classifications?: DisclosedClassificationAssociation[];
-};
-
-/** A Zone's `cover` appearance token chooses the frame shared by its rows. */
-const tokenRatios: Record<string, CoverRatio> = {
-  portrait: '5:7',
-  square: '1:1',
-  landscape: '4:3',
 };
 
 const PageContext = createContext<{
@@ -263,7 +261,13 @@ function foldName(text: string): string {
   return text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, options: Options) {
+function subjectHeader(
+  read: SubjectRead,
+  creators: Creator[],
+  creditRole: ReturnType<typeof pageText> | undefined,
+  date: ReactNode,
+  options: Options,
+) {
   const { subject, summary } = read;
   const original = originalLanguage(subject);
   const label = pageText(subject.labels, options.locale, original);
@@ -304,39 +308,66 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     />
   );
   const facts = [options.frame.typeLabel, date].filter(Boolean);
+  const work = options.readingDomain;
   return (
     <div
       id="subject-identity"
       data-slot="subject-header"
-      className="min-w-0 space-y-4 in-data-[density=compact]:space-y-3"
+      data-work-hero={work}
+      className="relative min-w-0 space-y-4 in-data-[density=compact]:space-y-3"
     >
-      <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 sm:gap-x-6">
-        <div className="shrink-0 sm:row-span-2">
-          <div className="sm:hidden">{cover('sm')}</div>
-          <div className="hidden w-60 sm:block">{cover('lg')}</div>
+      <div
+        className={
+          work
+            ? 'grid min-w-0 grid-cols-[minmax(0,27%)_minmax(0,1fr)] content-start items-start gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:grid-rows-[max-content_1fr] sm:gap-x-8 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]'
+            : 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 sm:gap-x-6'
+        }
+      >
+        <div className={work ? 'min-w-0 sm:row-span-2' : 'shrink-0 sm:row-span-2'}>
+          {work ? (
+            cover('lg')
+          ) : (
+            <>
+              <div className="sm:hidden">{cover('sm')}</div>
+              <div className="hidden w-60 sm:block">{cover('lg')}</div>
+            </>
+          )}
         </div>
-        <div data-slot="subject-identity" className="min-w-0 space-y-2 in-data-[density=compact]:space-y-1.5">
+        <div
+          data-slot="subject-identity"
+          className={`min-w-0 space-y-2 in-data-[density=compact]:space-y-1.5 ${work ? 'pe-10 sm:pe-14' : ''}`}
+        >
+          {work && facts.length > 0 && (
+            <p className="text-sm font-medium text-muted-foreground">
+              <MetaLine items={facts} />
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1
               lang={label.lang}
-              className={`min-w-0 break-words font-sans text-2xl font-semibold tracking-tight text-balance sm:text-4xl in-data-[heading-scale=lg]:sm:text-5xl${label.text ? '' : ' text-muted-foreground'}`}
+              className={`min-w-0 wrap-anywhere font-sans font-semibold tracking-tight text-balance ${work ? 'text-[clamp(1.45rem,5.8vw,2rem)] leading-[1.08] sm:text-4xl lg:text-5xl' : 'text-2xl sm:text-4xl in-data-[heading-scale=lg]:sm:text-5xl'}${label.text ? '' : ' text-muted-foreground'}`}
             >
               {title}
             </h1>
             {label.text && <LanguageTag lang={label.lang} locale={options.locale} />}
           </div>
           {quiet && (
-            <p lang={quiet.lang} className="break-words text-base text-muted-foreground">
+            <p lang={quiet.lang} className="break-words text-sm text-muted-foreground">
               {quiet.text}
             </p>
           )}
-          {facts.length > 0 && (
+          {!work && facts.length > 0 && (
             <p className="text-sm text-muted-foreground">
               <MetaLine items={facts} />
             </p>
           )}
           {creators.length > 0 && (
             <p data-slot="subject-creators" className="text-sm font-medium">
+              {work && creditRole?.text && (
+                <span lang={creditRole.lang} className="me-2 text-muted-foreground">
+                  {creditRole.text}{' '}
+                </span>
+              )}
               {creators.map((creator, index) => (
                 <span key={creator.id}>
                   {index > 0 && ', '}
@@ -345,14 +376,32 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
               ))}
             </p>
           )}
+          {work && <WorkRatingHeadline locale={options.locale} />}
         </div>
         <div
           data-slot="subject-primary-actions"
           className="col-span-full flex min-w-0 flex-col gap-3 sm:col-span-1 sm:col-start-2"
         >
-          {options.headerActions}
+          {work ? (
+            <WorkHeaderAliases.Provider
+              value={
+                aliases.length ? (
+                  <dl className="min-w-0 border-t pt-3 text-sm">
+                    <dt className="font-medium">{options.messages.aliases}</dt>
+                    <dd lang={aliasLanguage} className="mt-1 wrap-anywhere text-muted-foreground">
+                      <MetaLine items={aliases} />
+                    </dd>
+                  </dl>
+                ) : null
+              }
+            >
+              {options.headerActions}
+            </WorkHeaderAliases.Provider>
+          ) : (
+            options.headerActions
+          )}
         </div>
-        {aliases.length > 0 && (
+        {!work && aliases.length > 0 && (
           <dl
             data-slot="subject-aliases"
             className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,3fr)] gap-x-4 gap-y-1 text-sm sm:col-start-2 sm:col-span-1"
@@ -375,7 +424,11 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
       </div>
       {options.subject === subject.id && (
         <>
-          <SubjectPurchaseSlot context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }} />
+          {!work && (
+            <SubjectPurchaseSlot
+              context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
+            />
+          )}
           <CharacterRelationshipsSlot
             context={{
               subjectId: subject.id,
@@ -404,6 +457,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     return Array.isArray(value) ? value : [];
   })();
   const identifiers: Sources['identifiers'] = [];
+  const creatorProperties = options.readingDomain === 'game' ? ['wdt:P178', ...CREATOR_PROPERTIES] : CREATOR_PROPERTIES;
   const named: Record<string, Creator[]> = {};
   const dates: Record<string, ReactNode> = {};
 
@@ -485,7 +539,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         }
         if (statement.property.data_type === 'external-id' && typeof content === 'string')
           identifiers.push({ label, value: content });
-        if (CREATOR_PROPERTIES.includes(property) && statement.property.data_type === 'wikibase-item') {
+        if (creatorProperties.includes(property) && statement.property.data_type === 'wikibase-item') {
           if (typeof content === 'string') {
             const entry = Object.hasOwn(read.related, content) ? read.related[content] : undefined;
             const id = entry?.redirect ?? content;
@@ -500,7 +554,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         if (DATE_PROPERTIES.includes(property) && isRecord(content) && !(property in dates)) {
           const date = timeText(content, options.locale);
           if (date)
-            dates[property] = options.naturalDates ? <ReadingDate value={content} locale={options.locale} /> : date;
+            dates[property] = options.readingDomain ? <ReadingDate value={content} locale={options.locale} /> : date;
         }
       }
       const qualifiers = statement.qualifiers.flatMap((qualifier) => {
@@ -707,13 +761,18 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       ) : null}
     </>
   ) : null;
-  const creators = (named[CREATOR_PROPERTIES.find((property) => named[property]?.length) ?? ''] ?? []).slice(
-    0,
-    MAX_CREATORS,
-  );
+  const creatorProperty = creatorProperties.find((property) => named[property]?.length);
+  const creators = creatorProperty ? named[creatorProperty]!.slice(0, MAX_CREATORS) : [];
+  const releasedRole =
+    creatorProperty && options.propertyLabels && Object.hasOwn(options.propertyLabels, creatorProperty)
+      ? pageText(options.propertyLabels[creatorProperty]?.labels, options.locale)
+      : undefined;
+  const creditRole = creatorProperty
+    ? fieldLabel(releasedRole?.text ? releasedRole : relatedLabel(creatorProperty), options.locale)
+    : undefined;
   const date = dates[DATE_PROPERTIES.find((property) => property in dates) ?? ''] ?? null;
   return {
-    header: subjectHeader(read, creators, date, options),
+    header: subjectHeader(read, creators, creditRole, date, options),
     groups,
     tags,
     more: [...groups].filter(([property]) => !shown.has(property)).map(([, group]) => group),
@@ -853,17 +912,7 @@ export function PageData({
   });
   const shown = new Set(shownProperties(composition));
   const resolved = { ...subjectMessages, ...messages };
-  const labels: ValueLabels = {
-    spoilerShow: resolved.spoilerShow,
-    spoilerHide: m.subject_spoiler_hide({}, { locale: locale as never }),
-    documentSpoiler: resolved.documentSpoiler,
-    cover: {
-      withheld: resolved.coverWithheld,
-      reveal: resolved.coverReveal,
-      credit: resolved.coverCredit,
-      via: resolved.coverVia,
-    },
-  };
+  const labels = pageValueLabels(resolved, locale);
   const options: Options = {
     locale,
     ...(subject ? { subject } : {}),
@@ -872,8 +921,9 @@ export function PageData({
     reader,
     frame: { ...(typeLabel ? { typeLabel } : {}), ...(ratio ? { ratio } : {}) },
     labels,
+    ...(propertyLabels ? { propertyLabels } : {}),
     overview: readingView === 'overview',
-    naturalDates: readingDomain !== undefined,
+    ...(readingDomain ? { readingDomain } : {}),
     ...(headerActions ? { headerActions } : {}),
   };
   const prepared = new Map<string, PreparedRead>();
@@ -906,33 +956,8 @@ export function PageData({
     const read = prepared.get(key);
     if (read) nodes.set(id, read);
   }
-  const appearance = isRecord(composition.root.props.appearance) ? composition.root.props.appearance : {};
-  const token =
-    typeof appearance.cover === 'string' && Object.hasOwn(tokenRatios, appearance.cover) ? appearance.cover : '';
-  const zoneRatio = token ? tokenRatios[token] : undefined;
-  const sections = new Map<string, overview.Section>();
-  for (const [id, key] of Object.entries(plan.nodes)) {
-    const planned = plan.reads[key];
-    const result = Object.hasOwn(reads, key) ? reads[key] : undefined;
-    if (!planned) continue;
-    sections.set(
-      id,
-      result?.status === 200 && isRecord(result.body)
-        ? {
-            ok: true,
-            read: planned,
-            body: result.body,
-            ...(prepared.get(key)?.sources ? { sources: prepared.get(key)!.sources! } : {}),
-          }
-        : {
-            ok: false,
-            status: result?.status,
-            ...(isRecord(result?.body) && typeof result.body.code === 'string' ? { code: result.body.code } : {}),
-            ...(result?.headers?.['retry-after'] ? { retryAfter: result.headers['retry-after'] } : {}),
-            ...(result?.retryAt !== undefined ? { retryAt: result.retryAt } : {}),
-          },
-    );
-  }
+  const zoneRatio = pageCoverRatio(composition);
+  const sections = pageReadSections(plan, reads, (key) => prepared.get(key)?.sources);
   const profile = Object.entries(plan.reads).flatMap(([key, planned]) =>
     planned.kind === 'account' && reads[key]?.status === 200 ? [accountOf(reads[key].body)] : [],
   )[0];

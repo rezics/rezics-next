@@ -1,16 +1,19 @@
 import { readAccountDiscoverySummaries } from '../access/account-discovery-source.ts';
 import { prepareSearchReviewContexts } from './review-context.ts';
 import { boundWorkContexts } from './work-context.ts';
-import { readFollowDiscovery } from '../library/follow-discovery.ts';
+import {
+  readFollowDiscovery,
+  prepareViewerFollowSnapshots,
+  type ViewerFollowSnapshots,
+} from '../library/follow-discovery.ts';
 import { readSpaceDiscoveryEntryBatch, type SpaceEntryActionRuntime } from '../community/space-discovery-entry.ts';
 import { observeSearchSpaceEntries, spaceEntryFollowing, type SpaceEntryFollowProducer } from './space-entry.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { isDeepStrictEqual } from 'node:util';
-import { activeRelease } from '../semantic/definitions.ts';
 import { searchSourcePublicationApplication } from './source-publication-application.ts';
 import { createWorkClient } from '../work/client.ts';
-import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
 import {
   prepareViewerFactsForRecheck,
@@ -25,7 +28,8 @@ import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { snapshotReadActor, type AccountActor } from '../request/access.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { nativeDiscoveryRegistry } from './account-discovery.ts';
-import { readDiscoveryScope, resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
+import { createDiscoveryKindDirectory, type DiscoveryKindDirectoryRead } from './discovery-kind-directory.ts';
+import { readDiscoveryOpening, resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
 import { CollectionDiscoveryReadinessError } from './collection-discovery.ts';
 import type {
   DiscoveryFeedSearch,
@@ -98,6 +102,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
 };
 export type DefaultDiscoverySearch = Readonly<{
   search: DiscoverySearch;
+  kinds: DiscoveryKindDirectoryRead;
   feed: DiscoveryFeedSearch;
   open: RetainedDiscoverySearch;
   close(): Promise<void>;
@@ -107,8 +112,6 @@ type SemanticDiscoveryHit = Extract<DiscoveryUnionHit, { summary: { kind: 'subje
 type EnrichedDiscoveryPage = Readonly<{
   page: DiscoveryPage;
   spaces: Awaited<ReturnType<typeof observeSearchSpaceEntries>>;
-  figureIds: readonly string[];
-  figures: Awaited<ReturnType<typeof readPublicFigureViews>>;
   viewer: Readonly<{ actor: AccountActor; prepared: PreparedViewerFacts }> | null;
 }>;
 
@@ -134,27 +137,43 @@ export async function readAdmittedDiscoveryPage(
   }
 }
 
+function discoveryFollowTargets(page: DiscoveryPage) {
+  const targets = page.hits.flatMap((hit) => {
+    if (hit.summary.kind !== 'collection') return [];
+    const card = hit.summary.value.card;
+    return [
+      {
+        targetId: hit.key.id,
+        targetType: 'collection' as const,
+        source: JSON.stringify([
+          card.id,
+          card.sourceGeneration,
+          card.revision,
+          card.membershipKind,
+          card.membershipKind === 'curated' ? card.orderEpoch : card.outputGeneration,
+        ]),
+      },
+    ];
+  });
+  const accountTargets = page.hits.flatMap((hit) => {
+    const target = hit.summary.kind === 'account' ? hit.summary.value.context?.followTarget : undefined;
+    return target?.state === 'available'
+      ? [{ targetId: target.id, targetType: 'subject' as const, source: target.source }]
+      : [];
+  });
+  return [...targets, ...accountTargets];
+}
+
 async function enrichDiscoveryPage(
   config: DefaultDiscoverySearchConfig,
   principal: string,
   page: DiscoveryPage,
   context: DiscoveryReadContext,
+  follows?: ViewerFollowSnapshots,
 ): Promise<EnrichedDiscoveryPage> {
   const languages = context.languages ?? ['en'];
   const subjects = page.hits.filter((hit): hit is SemanticDiscoveryHit => hit.summary.kind === 'subject');
   const originals = subjects.map(({ key }) => key.id);
-  const visit = await prepareListPresentationFacts(
-    {
-      pool: config.pool,
-      coLocatedHomes: true,
-      access: config.access,
-      actor: context.actor,
-      routeKey: config.routeKey,
-      deadline: context.deadline,
-    },
-    originals,
-    { languages, workContext: true },
-  );
   const figureIds = [...new Set(subjects.filter(({ summary }) => summary.value.creativeWork).map(({ key }) => key.id))];
   let prepared: PreparedViewerFacts | undefined;
   let viewerActor: AccountActor | undefined;
@@ -166,55 +185,87 @@ async function enrichDiscoveryPage(
           reason: 'currentness',
           retryable: true,
         };
-  if (context.actor.kind === 'account' && principal === `account:${context.actor.accountId}`) {
-    viewerActor = context.actor;
-    try {
-      prepared = await prepareViewerFactsForRecheck(
-        { pool: config.pool, access: config.access, coLocatedHomes: true },
-        viewerActor,
-        subjects.map((hit) => ({ rowKey: viewerRowKey(hit), subjectId: hit.key.id }) satisfies ViewerFactInput),
-        STANDARD_QUESTION_ID,
-        context.deadline,
-      );
-    } catch (error) {
-      if (!(error instanceof RangeError) || error.message !== 'Viewer facts input exceeds 16384 encoded bytes')
-        throw error;
-      viewerFacts = { state: 'unavailable', reason: 'response_limit', retryable: false };
-      viewerActor = undefined;
+  // Presentation and viewer/figure preparation own separate snapshots over the same selected IDs.
+  // Both complete before the respective currentness checks and the retained population FINAL.
+  const readViewerAndFigures = async () => {
+    if (context.actor.kind === 'account' && principal === `account:${context.actor.accountId}`) {
+      viewerActor = context.actor;
+      try {
+        prepared = await prepareViewerFactsForRecheck(
+          { pool: config.pool, access: config.access, coLocatedHomes: true },
+          viewerActor,
+          subjects.map((hit) => ({ rowKey: viewerRowKey(hit), subjectId: hit.key.id }) satisfies ViewerFactInput),
+          STANDARD_QUESTION_ID,
+          context.deadline,
+        );
+      } catch (error) {
+        if (!(error instanceof RangeError) || error.message !== 'Viewer facts input exceeds 16384 encoded bytes')
+          throw error;
+        viewerFacts = { state: 'unavailable', reason: 'response_limit', retryable: false };
+        viewerActor = undefined;
+      }
     }
-  }
-  const snapshot = await withBoundedReadOnlyTransaction(
-    config.pool,
-    context.deadline,
-    async (client) => {
-      const viewerFacts = prepared && viewerActor ? await readViewerFacts(client, viewerActor, prepared) : null;
-      const figures = await readPublicFigureViews(client, figureIds);
-      return { viewerFacts, figures };
-    },
-    { deadlineError: () => new SearchUnavailableError('Search discovery read deadline expired') },
-  );
-  if (prepared && viewerActor) viewerFacts = snapshot.viewerFacts;
-  if (snapshot.figures) {
-    for (const id of figureIds)
-      if (!snapshot.figures.has(id)) throw new SearchUnavailableError('Current public figure is incomplete');
-  }
+    if (!prepared || !viewerActor)
+      return { viewerFacts: null, figures: await readDiscoveryFigures(config, figureIds, context.deadline) };
+    const follow = await follows?.prepare('before');
+    return withBoundedReadOnlyTransaction(
+      config.pool,
+      context.deadline,
+      async (client) => {
+        const viewerFacts =
+          prepared && viewerActor ? await readViewerFacts(client, viewerActor, prepared, follow) : null;
+        const figures = await readPublicFigureViews(client, figureIds);
+        return { viewerFacts, figures };
+      },
+      { deadlineError: () => new SearchUnavailableError('Search discovery read deadline expired') },
+    );
+  };
+  const [presentationRead, snapshotRead] = await Promise.allSettled([
+    prepareListPresentationFacts(
+      {
+        pool: config.pool,
+        coLocatedHomes: true,
+        access: config.access,
+        actor: context.actor,
+        routeKey: config.routeKey,
+        deadline: context.deadline,
+      },
+      originals,
+      { languages, workContext: true },
+    ),
+    readViewerAndFigures(),
+  ]);
+  if (presentationRead.status === 'rejected') throw presentationRead.reason;
+  if (snapshotRead.status === 'rejected') throw snapshotRead.reason;
+  const snapshot = snapshotRead.value;
   const spaces = await observeSearchSpaceEntries({
     page,
     actor: context.actor,
     deadline: context.deadline,
-    read: (ids) =>
-      readSpaceDiscoveryEntryBatch(config, context.actor, ids, context.deadline, config.spaceEntryActions),
+    read: (ids) => readSpaceDiscoveryEntryBatch(config, context.actor, ids, context.deadline, config.spaceEntryActions),
     follow:
       config.spaceEntryFollow ??
       spaceEntryFollowing((actor, targets, deadline) => readFollowDiscovery(config, actor, targets, deadline)),
   });
-  const presentation = await visit.finish();
-  if (!presentation) throw new ProblemError('search_restart_required');
+  const [finalPresentation, finalFigures] = await Promise.allSettled([
+    presentationRead.value.finish(),
+    figureIds.length ? readDiscoveryFigures(config, figureIds, context.deadline) : snapshot.figures,
+  ]);
+  if (finalPresentation.status === 'rejected') throw finalPresentation.reason;
+  if (finalFigures.status === 'rejected') throw finalFigures.reason;
+  const presentation = finalPresentation.value;
+  if (!presentation || !isDeepStrictEqual(snapshot.figures, finalFigures.value))
+    throw new ProblemError('search_restart_required');
   const facts = subjects.map((hit) => {
     const value = presentation.get(hit.key.id);
     if (!value) throw new SearchUnavailableError('Current Search facts are incomplete');
     return { rowKey: viewerRowKey(hit), subjectId: hit.key.id, facts: structuredClone(value.facts) };
   });
+  if (prepared && viewerActor) viewerFacts = snapshot.viewerFacts;
+  if (snapshot.figures) {
+    for (const id of figureIds)
+      if (!snapshot.figures.has(id)) throw new SearchUnavailableError('Current public figure is incomplete');
+  }
   const contexts = boundWorkContexts(subjects.map((hit) => presentation.get(hit.key.id)?.workContext));
   const byContext = new Map(subjects.map((hit, index) => [hit.key.id, contexts[index]]));
   const bySubject = new Map(subjects.map((hit, index) => [hit.key.id, facts[index]!]));
@@ -251,14 +302,13 @@ async function enrichDiscoveryPage(
           : viewerFacts,
     },
     spaces,
-    figureIds,
-    figures: snapshot.figures,
     viewer: prepared && viewerActor ? { actor: viewerActor, prepared } : null,
   };
 }
 
 async function readDiscoveryFigures(config: DefaultDiscoverySearchConfig, ids: readonly string[], deadline: number) {
-  return withBoundedReadOnlyTransaction(config.pool, deadline, (client) => readPublicFigureViews(client, ids), {
+  if (!ids.length) return readPublicFigureViews(config.pool, ids);
+  return withBoundedReadConnection(config.pool, deadline, (client) => readPublicFigureViews(client, ids), {
     deadlineError: () => new SearchUnavailableError('Search discovery read deadline expired'),
   });
 }
@@ -280,11 +330,17 @@ export function createDefaultDiscoverySearch(
       analyze: (index, analyzer, texts) => analyzeInstalledMany(config.search, index, { analyzer, text: texts }),
     });
   const textDisclosures = new Map<string, ReturnType<SearchDisclosureApplication['currentText']>>();
-  const currentTextMatches = (physicalTarget: string, subject: IndexedSubject, query: TextNode) => {
-    let disclosure = textDisclosures.get(physicalTarget);
+  const currentTextMatches = (
+    physicalTarget: string,
+    subject: IndexedSubject,
+    query: TextNode,
+    incarnation: string,
+  ) => {
+    const key = JSON.stringify([physicalTarget, incarnation]);
+    let disclosure = textDisclosures.get(key);
     if (!disclosure) disclosure = disclosureApplication.currentText(physicalTarget);
-    textDisclosures.delete(physicalTarget);
-    textDisclosures.set(physicalTarget, disclosure);
+    textDisclosures.delete(key);
+    textDisclosures.set(key, disclosure);
     if (textDisclosures.size > 4) textDisclosures.delete(textDisclosures.keys().next().value!);
     return disclosure.matchesText(subject, query);
   };
@@ -308,13 +364,13 @@ export function createDefaultDiscoverySearch(
     const actor = snapshotReadActor(context.actor);
     const execute = async () => {
       let operations: PublicDiscoveryConsumerOperations | undefined;
-      const current = await activeRelease(config.pool);
-      if (!current) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-      const activeGeneration = await readDiscoveryScope(config.pool, config.prefix, deadline, 'preparation');
-      if (!activeGeneration) {
+      const opening = await readDiscoveryOpening(config.pool, config.prefix, deadline);
+      if (!opening) {
         config.observeServing?.({ generation: null, stage: 'allocation', result: 'no_active_generation' });
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
       }
+      const { scope: activeGeneration, release: current } = opening;
+      if (!current) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
       const generation = activeGeneration.generation;
       const observe = (
         stage: DiscoveryServingObservation['stage'],
@@ -399,15 +455,16 @@ export function createDefaultDiscoverySearch(
       };
       installPublicFilterCoveragePage(consumer, (nativeContext) => {
         let page: Promise<PublicFilterCoveragePage> | undefined;
+        let completed: Parameters<PublicFilterCoveragePage['queryDiscovery']>[0] | undefined;
         const open = (queried?: Parameters<typeof runtime.openDiscovery>[4]) =>
           (page ??= (async () => {
             operations ??= await openOperations(nativeContext, queried);
             return openPublicFilterCoveragePage(operations, nativeContext);
           })());
         return {
-          async capture(plan, snapshot) {
+          async capture(plan, snapshot, reserveFirstWindow) {
             const native = await open();
-            const result = await native.capture(plan, snapshot);
+            const result = await native.capture(plan, snapshot, reserveFirstWindow);
             config.observeServing?.({
               generation,
               generationState: activeGeneration.state,
@@ -418,25 +475,33 @@ export function createDefaultDiscoverySearch(
             });
             return result;
           },
-          query: async (queried, refill) => (await open(queried)).query(queried, refill),
-          async queryDiscovery(queried, refill) {
-            const result = await (await open(queried)).queryDiscovery(queried, refill);
+          query: async (queried, refill, settlement) => (await open(queried)).query(queried, refill, settlement),
+          async queryDiscovery(queried, refill, settlement) {
+            const result = await (await open(queried)).queryDiscovery(queried, refill, settlement);
+            if (result.status === 'queried') completed = result.queried;
             observe('query', 'reason' in result ? result.reason : result.status);
             return result;
           },
-          consume: async (execution, consumed, finalWindow) => (await open()).consume(execution, consumed, finalWindow),
-          async finish() {
+          consume: async (...args) => (await open()).consume(...args),
+          async finish(releaseContinued, exhausted) {
             if (!page) throw new Error('Native page was not opened');
             const native = await page;
             const remaining = config.observeServing ? nativeContext.deadline - config.deadlineNow() : undefined;
             try {
-              await native.finish();
+              await native.finish(releaseContinued, exhausted);
             } catch (error) {
               if (config.observeServing) observe('final', native.failure(error).reason, remaining);
               throw error;
             }
             await confirmCapability();
             observe('final', 'finished', remaining);
+          },
+          async closeExhausted() {
+            if (!page || !completed) throw new Error('Native observation was not queried');
+            const native = await page;
+            if (native.closeExhausted) return native.closeExhausted();
+            await native.dispose();
+            await consumer.closeObservation(completed, nativeContext);
           },
           async dispose() {
             if (page) await (await page).dispose();
@@ -449,23 +514,23 @@ export function createDefaultDiscoverySearch(
         };
       });
       const readCurrentAsOf = async (physical: { physicalTarget: string; incarnation: string }) => {
-          if (
-            physical.physicalTarget !== discoveryIndexName(config.prefix, generation) ||
-            physical.incarnation !== activeGeneration.uuid
-          )
-            throw new ProblemError('search_restart_required');
-          await confirmCapability();
-          let reader = freshness.get(generation);
-          if (!reader) reader = createFreshness(config.pool, discoveryConsumer(config.prefix, generation));
-          // Keep the live and retained generations coalesced while requests overlap an alias change.
-          freshness.delete(generation);
-          freshness.set(generation, reader);
-          if (freshness.size > 4) {
-            const oldest = freshness.keys().next();
-            if (!oldest.done) freshness.delete(oldest.value);
-          }
-          return searchObservation(await reader.current());
-        };
+        if (
+          physical.physicalTarget !== discoveryIndexName(config.prefix, generation) ||
+          physical.incarnation !== activeGeneration.uuid
+        )
+          throw new ProblemError('search_restart_required');
+        await confirmCapability();
+        let reader = freshness.get(generation);
+        if (!reader) reader = createFreshness(config.pool, discoveryConsumer(config.prefix, generation));
+        // Keep the live and retained generations coalesced while requests overlap an alias change.
+        freshness.delete(generation);
+        freshness.set(generation, reader);
+        if (freshness.size > 4) {
+          const oldest = freshness.keys().next();
+          if (!oldest.done) freshness.delete(oldest.value);
+        }
+        return searchObservation(await reader.current());
+      };
       const read = await createRetainedDiscoverySearch({
         disclosure: disclosureApplication,
         consumer,
@@ -627,54 +692,30 @@ export function createDefaultDiscoverySearch(
       return readAdmittedDiscoveryPage(read, async (page) => {
         try {
           const reviews = await prepareSearchReviewContexts({ ...config, tokens: config.keys }, page, context);
-          const enriched = await enrichDiscoveryPage(config, principal, page, {
-            ...context,
-            descriptions: request.descriptions === true,
-          });
-          const finalFigures = enriched.figureIds.length
-            ? await readDiscoveryFigures(config, enriched.figureIds, context.deadline)
-            : enriched.figures;
-          if (!isDeepStrictEqual(enriched.figures, finalFigures)) throw new ProblemError('search_restart_required');
-          const targets = enriched.page.hits.flatMap((hit) => {
-            if (hit.summary.kind !== 'collection') return [];
-            const card = hit.summary.value.card;
-            return [
-              {
-                targetId: hit.key.id,
-                targetType: 'collection' as const,
-                source: JSON.stringify([
-                  card.id,
-                  card.sourceGeneration,
-                  card.revision,
-                  card.membershipKind,
-                  card.membershipKind === 'curated' ? card.orderEpoch : card.outputGeneration,
-                ]),
-              },
-            ];
-          });
-          const accountTargets = enriched.page.hits.flatMap((hit) => {
-            const target = hit.summary.kind === 'account' ? hit.summary.value.context?.followTarget : undefined;
-            return target?.state === 'available'
-              ? [{ targetId: target.id, targetType: 'subject' as const, source: target.source }]
-              : [];
-          });
-          const allTargets = [...targets, ...accountTargets];
-          const follows =
-            new Set(allTargets.map((target) => target.targetId)).size === allTargets.length
+          const allTargets = discoveryFollowTargets(page);
+          const validTargets = new Set(allTargets.map((target) => target.targetId)).size === allTargets.length;
+          const sharedFollows =
+            validTargets && context.actor.kind === 'account' && principal === `account:${context.actor.accountId}`
+              ? prepareViewerFollowSnapshots(config, context.actor, allTargets, context.deadline)
+              : undefined;
+          const enriched = await enrichDiscoveryPage(
+            config,
+            principal,
+            page,
+            {
+              ...context,
+              descriptions: request.descriptions === true,
+            },
+            sharedFollows,
+          );
+          // Enrichment only adds presentation fields to the already disclosed hits above.
+          const follows = sharedFollows?.observed()
+            ? undefined
+            : validTargets
               ? await readFollowDiscovery(config, context.actor, allTargets, context.deadline)
               : { state: 'unavailable' as const, reason: 'native' as const };
-          const collectionFollows =
-            follows.state === 'current'
-              ? { ...follows, rows: follows.rows.filter((row) => row.targetType === 'collection') }
-              : follows;
-          const accountFollows =
-            follows.state === 'current'
-              ? { ...follows, rows: follows.rows.filter((row) => row.targetType === 'subject') }
-              : follows;
-          // Recheck public Account context after private preparation without changing eligibility/counts.
-          await revalidateAccounts(enriched.page, context);
           if (!(await enriched.spaces.finish())) throw new ProblemError('search_restart_required');
-          const reviewedPage = await reviews.finish({ ...enriched.page, collectionFollows, accountFollows });
+          const reviewedPage = await reviews.finish(enriched.page);
           const viewerCurrent =
             !enriched.viewer ||
             (await viewerFactsCurrent(
@@ -682,8 +723,20 @@ export function createDefaultDiscoverySearch(
               enriched.viewer.actor,
               enriched.viewer.prepared,
               context.deadline,
+              follows ? undefined : sharedFollows,
             ));
-          return { page: reviewedPage, viewerCurrent };
+          // The public target must still have the same current Account context after both private observations.
+          await revalidateAccounts(enriched.page, context);
+          const followPage = follows ?? sharedFollows!.result();
+          const collectionFollows =
+            followPage.state === 'current'
+              ? { ...followPage, rows: followPage.rows.filter((row) => row.targetType === 'collection') }
+              : followPage;
+          const accountFollows =
+            followPage.state === 'current'
+              ? { ...followPage, rows: followPage.rows.filter((row) => row.targetType === 'subject') }
+              : followPage;
+          return { page: { ...reviewedPage, collectionFollows, accountFollows }, viewerCurrent };
         } catch (error) {
           if (
             error instanceof ProblemError ||
@@ -699,8 +752,16 @@ export function createDefaultDiscoverySearch(
     void operation.finally(() => pending.delete(operation)).catch(() => {});
     return operation;
   };
+  const directory = createDiscoveryKindDirectory(config, producers);
   return {
     search,
+    kinds(...args) {
+      if (closed) throw new ProblemError('index_not_ready');
+      const operation = directory(...args);
+      pending.add(operation);
+      void operation.finally(() => pending.delete(operation)).catch(() => {});
+      return operation;
+    },
     feed,
     open,
     close() {

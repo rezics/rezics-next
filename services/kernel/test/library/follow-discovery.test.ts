@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { readFollowDiscovery } from '../../src/library/follow-discovery.ts';
+import { prepareViewerFollowSnapshots, readFollowDiscovery } from '../../src/library/follow-discovery.ts';
+import { prepareViewerFacts, readViewerFacts, viewerFactsCurrent } from '../../src/library/viewer-facts.ts';
+import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { readAccountDiscoverySummaries } from '../../src/access/account-discovery-source.ts';
@@ -43,15 +46,15 @@ test('native Subject follow advice keeps exact type/source binding and original 
   let replaced = false;
   const changing = {
     ...dependencies.access,
-    async prepare(...args: Parameters<NonNullable<typeof dependencies.access.prepare>>) {
-      if (!replaced && args[1] === 'subject:read') {
+    async prepareReadDecisions(input: Parameters<NonNullable<typeof dependencies.access.prepareReadDecisions>>[0]) {
+      if (!replaced && input.actions.has('subject:read')) {
         replaced = true;
         await f.database.admin.query(
           "UPDATE access.account SET biography='Replacement biography' WHERE route=$1 AND account_id=$2",
           [routeOf(actor.accountId), actor.accountId],
         );
       }
-      return dependencies.access.prepare?.(...args);
+      return dependencies.access.prepareReadDecisions!(input);
     },
   };
   const retired = await readAccountDiscoverySummaries(
@@ -79,6 +82,40 @@ test('native Subject follow advice keeps exact type/source binding and original 
   await expect(
     readFollowDiscovery(dependencies, actor, [{ ...targets[0]!, targetType: 'collection' }], Date.now() + 30000),
   ).rejects.toThrow('Follow discovery target type changed');
+}, 120000);
+
+test('viewer snapshots preserve native follow grants and reject an actual membership change between phases', async () => {
+  const dependencies = { pool: f.database.pool, access: f.runtime.identity.access };
+  const deadline = Date.now() + 30_000;
+  const actor = await dependencies.access.authenticate(f.other, { pool: dependencies.pool, deadline });
+  const subject = await f.subject('Shared follow snapshot target');
+  const targets = [{ targetId: subject, targetType: 'subject' as const, source: 'original-public-target' }];
+  async function read(change?: () => Promise<void>) {
+    const follows = prepareViewerFollowSnapshots(dependencies, actor, targets, deadline);
+    const prepared = await prepareViewerFacts(
+      dependencies,
+      actor,
+      [{ rowKey: 'source', subjectId: subject }],
+      STANDARD_QUESTION_ID,
+      deadline,
+    );
+    const before = await follows.prepare('before');
+    await withReadTransaction(dependencies.pool, (client) => readViewerFacts(client, actor, prepared, before));
+    expect(follows.observed()).toBe(true);
+    await expect(
+      withReadTransaction(dependencies.pool, (client) => readViewerFacts(client, actor, prepared, before)),
+    ).rejects.toThrow('Follow snapshot does not belong to this actor and phase');
+    if (change) await change();
+    expect(await viewerFactsCurrent(dependencies, actor, prepared, deadline, follows)).toBe(true);
+    return follows.result();
+  }
+  expect(await read()).toEqual(await readFollowDiscovery(dependencies, actor, targets, deadline));
+  expect(
+    await read(async () => {
+      expect((await f.send('PUT', `/v1/follows/${subject}`, undefined, f.other)).status).toBe(200);
+    }),
+  ).toEqual({ state: 'unavailable', reason: 'changed' });
+  expect(await read()).toEqual(await readFollowDiscovery(dependencies, actor, targets, deadline));
 }, 120000);
 
 test('private preparation rejects changed edges, respects withdrawn write scopes and fences retired authority', async () => {

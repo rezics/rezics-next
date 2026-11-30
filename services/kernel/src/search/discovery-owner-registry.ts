@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { readRelease, verifiedBaseRelease } from '../semantic/definition-release-read.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { DiscoveryGeneration } from './generations.ts';
@@ -59,9 +60,11 @@ export type ResolvedDiscoveryOwnerAdapters = Readonly<{
   capabilityWitnesses: DiscoveryCapabilityWitnesses;
 }>;
 
-/** Allocation creates the same owner slots in every home in one transaction. Home zero is
- * a bounded scope lookup for both enrollment and active serving. */
-export function readDiscoveryScope(pool: Pool, prefix: string, deadline: number, generation?: number | 'preparation') {
+type Scope = Omit<DiscoveryGeneration, 'kinds'> & { metadataKinds: DiscoveryMetadataKind[] };
+type ScopeSelection = number | 'preparation' | undefined;
+
+/** Allocation creates the same owner slots in every home in one transaction. Home zero owns the scope lookup. */
+function readScopeRows(pool: Pool, prefix: string, deadline: number, generation: ScopeSelection, withMeaning: boolean) {
   const selection =
     generation === 'preparation'
       ? "g.state IN ('active','ready','reconciling','populating','replaying')"
@@ -72,18 +75,20 @@ export function readDiscoveryScope(pool: Pool, prefix: string, deadline: number,
     pool,
     deadline,
     async (client) => {
-      const result = await client.query<
-        Omit<DiscoveryGeneration, 'kinds'> & { metadataKinds: DiscoveryMetadataKind[] }
-      >(
-        `SELECT g.prefix,g.generation::float8 AS generation,g.index_uuid AS uuid,g.incarnation::text,
-              g.state,g.capability,
+      const result = await client.query<Scope & { digest?: string | null; head?: number | null }>({
+        ...(withMeaning && { name: 'search_discovery_opening_v1' }),
+        text: `SELECT g.prefix,g.generation::float8 AS generation,g.index_uuid AS uuid,g.incarnation::text,
+              g.state,g.capability,${withMeaning ? 'meaning.digest,meaning.head,' : ''}
               ARRAY(SELECT p.owner FROM search.discovery_population p
                     WHERE (p.partition_no,p.prefix,p.generation)=(g.partition_no,g.prefix,g.generation)
                       AND p.owner IN ('collection','review','space') ORDER BY p.owner) AS "metadataKinds"
-       FROM search.discovery_generation g WHERE g.partition_no=0 AND g.prefix=$1 AND ${selection}
+       FROM search.discovery_generation g
+       ${withMeaning ? `LEFT JOIN (SELECT digest,head FROM semantic.definition_activation
+           WHERE route=0 ORDER BY head DESC LIMIT 1) meaning ON true` : ''}
+       WHERE g.partition_no=0 AND g.prefix=$1 AND ${selection}
        ORDER BY (g.state='active') DESC,g.generation DESC LIMIT 2`,
-        typeof generation === 'number' ? [prefix, generation] : [prefix],
-      );
+        values: typeof generation === 'number' ? [prefix, generation] : [prefix],
+      });
       const [first, second] = result.rows;
       if (generation === 'preparation' && second?.state !== 'active') return first;
       return second ? undefined : first;
@@ -93,6 +98,26 @@ export function readDiscoveryScope(pool: Pool, prefix: string, deadline: number,
       isUncertainSettledQueryError: () => true,
     },
   );
+}
+
+export function readDiscoveryScope(pool: Pool, prefix: string, deadline: number, generation?: ScopeSelection):
+  Promise<Scope | undefined> {
+  return readScopeRows(pool, prefix, deadline, generation, false);
+}
+
+/** Observe both current pointers on one statement. Only the digest-verified, immutable release body can be reused. */
+export async function readDiscoveryOpening(pool: Pool, prefix: string, deadline: number) {
+  const row = await readScopeRows(pool, prefix, deadline, 'preparation', true);
+  if (!row) return undefined;
+  const { digest, head, ...scope } = row;
+  if (!digest || head == null) return { scope, release: null };
+  const body = verifiedBaseRelease(digest) ?? await withBoundedReadConnection(
+    pool,
+    deadline,
+    (client) => readRelease(client, digest, { composed: false }),
+    { deadlineError: () => new ProblemError('deadline_exceeded'), isUncertainSettledQueryError: () => true },
+  );
+  return { scope, release: body ? { digest, head, release: body } : null };
 }
 
 /** Resolve readiness for the current registry and bind candidates to the published kind set. */

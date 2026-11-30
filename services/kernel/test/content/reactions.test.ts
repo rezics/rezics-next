@@ -1,3 +1,4 @@
+import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { suspendAccount, reinstateAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createAuthService } from '@rezics/auth';
@@ -10,7 +11,7 @@ import { createAccess, INTERNAL_ACTIONS } from '../../src/access/index.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { CONTENT_EVENTS } from '../../src/content/events.ts';
 import { setupContent } from '../../src/content/setup.ts';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { Actor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
@@ -55,6 +56,8 @@ export async function reactionFixture() {
     'thread:read',
     'post:read',
     'subject:read',
+    'subject:create',
+    'subject:merge',
   ];
   const approvals = new Set([accountId, managerId]);
   const auth = await createAuthService({
@@ -169,6 +172,25 @@ export async function reactionFixture() {
       },
     );
   }
+  async function subjectCommand(action: 'subject:create' | 'subject:merge') {
+    const resource = { route: 0, id: GLOBAL_CONTEXT };
+    await db.admin.query(
+      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
+       VALUES (0,$1,$2,$3,'(,)',$2) ON CONFLICT DO NOTHING`,
+      [resource.id, managerId, action],
+    );
+    return {
+      actor: manager,
+      authorization: await accessCommandAuthorization(
+        access,
+        manager,
+        action,
+        resource,
+        { pool: db.pool, deadline: Date.now() + 30_000 },
+        () => new Error('Denied'),
+      ),
+    };
+  }
   async function target() {
     const board = newId(boardRoute),
       thread = newId(targetRoute),
@@ -225,6 +247,7 @@ export async function reactionFixture() {
     home,
     targetRoute,
     target,
+    subjectCommand,
     grant,
     effects,
     async close() {

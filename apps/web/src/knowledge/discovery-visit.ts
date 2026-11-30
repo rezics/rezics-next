@@ -1,4 +1,4 @@
-import { knowledgeId } from './public-read';
+import { knowledgeId } from './knowledge-id';
 import type { KnowledgeDiscoveryPage, KnowledgeDiscoveryRead, KnowledgeDiscoveryRequest } from './discovery';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 

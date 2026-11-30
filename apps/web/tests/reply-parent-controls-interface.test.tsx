@@ -78,7 +78,7 @@ test('reply parent controls keep independent associations, private failures and 
     await import('@tanstack/react-router');
   const { ReplyContext, ReplyParentReader } = await import('../src/threads/reply-context');
   const { ThreadReading } = await import('../src/threads/thread-reading');
-  const { ThreadReadingPost } = await import('../src/routes/threads/$id_.$slug');
+  const { ThreadReadingPost } = await import('../src/threads/thread-reading-parts');
   const { AuthoringDepartureProvider } = await import('../src/threads/authoring-departure');
   const { threadPersonalQuery } = await import('../src/threads/thread-queries');
   const { sessionQuery } = await import('../src/session/query');

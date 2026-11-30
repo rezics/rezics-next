@@ -634,16 +634,15 @@ export async function verifyDiscoveryRepairWinners(
       throw unavailable('Mixed repair allocation changed');
     for (const { key, action } of receipt.effects) {
       let expected = action;
-      if (receipt.owner === 'accounts' && action.op === 'index' && action.document.owner === 'accounts') {
-        // The ordinary Discovery relay can republish the same Account facts at
-        // a later Core position. Check its settled copy in the original home
-        // and require the entire public body to match at that exact version.
+      if (action.op === 'index' && action.document.owner === (receipt.owner ?? 'semantic')) {
+        // Ordinary replay can publish the same facts at a later home position.
+        // The copy supplies only that version. The original receipt supplies every public field.
         const copy = (
-          await db.query<{ position: string; settled: boolean; deleted: boolean }>(
-            `SELECT c.position::text,c.settled,c.deleted FROM search.discovery_copy c
-             JOIN core.partition p ON p.partition_no=$8 AND p.epoch=$9 AND p.write_state='active'
+          await db.query<{ position: string; revision: string; settled: boolean; deleted: boolean }>(
+            `SELECT c.position::text,c.revision::text,c.settled,c.deleted FROM search.discovery_copy c
+             JOIN core.partition p ON p.partition_no=$7 AND p.epoch=$8 AND p.write_state='active'
              WHERE (c.route,c.source_id,c.prefix,c.generation,c.kind)=($1,$2,$3,$4,$5)
-               AND c.position>$6::bigint AND c.position<=p.position AND c.revision=$7::bigint
+               AND c.position>$6::bigint AND c.position<=p.position
              FOR SHARE OF c`,
             [
               key.route,
@@ -652,14 +651,20 @@ export async function verifyDiscoveryRepairWinners(
               physical[2],
               key.kind,
               String(action.version),
-              action.document.revision,
               receipt.partition,
               receipt.epoch,
             ],
           )
         ).rows[0];
         if (copy) {
-          if (!copy.settled || copy.deleted) throw unavailable('Newer Account discovery copy is unsettled');
+          const revision = action.document.owner === 'accounts' ? String(action.document.revision) : '0';
+          if (
+            !copy.settled ||
+            copy.deleted ||
+            copy.revision !== revision ||
+            action.document.source_position !== String(action.version)
+          )
+            throw unavailable('Newer Discovery copy does not preserve the repair');
           expected = {
             ...action,
             version: BigInt(copy.position),
@@ -804,73 +809,62 @@ export function createDiscoveryRepairWriter(options: {
       if (receipt.account) await checkAccount(receipt.account, 'Retained Account repair input changed');
       return receipt;
     }
-    if (!row.repair_action && row.dispatch_state === 'enrolled' && row.writer_token) {
-      const token = row.writer_token;
-      const epoch = row.owner_epoch;
-      const account =
-        owner === 'accounts' ? await readAccountDiscoveryRepairObservation(pool, subject, context) : undefined;
-      const actions = await projection.prepareRepair(subject, obligation(account), owner);
-      if (account) await checkAccount(account, 'Account repair changed during preparation');
-      const body = repairEncode(actions);
-      if (Buffer.byteLength(body) > 1048576) throw unavailable('Mixed repair actions exceed native custody');
-      await runCommand(pool, commandOptions, async (tx, command) => {
-        const receipt = await native(tx, command.transactionId);
-        if (receipt.epoch !== epoch) throw unavailable('Mixed repair home moved during preparation');
-        await gate(tx, receipt, physical);
-        const saved = await tx.query(
-          `UPDATE search.identity_writer SET repair_action=$5,repair_account=$7
-            WHERE partition_no=$1 AND physical_target=$2 AND original_id=$3 AND writer_token=$4
-            AND dispatch_state='enrolled' AND repair_locator=$6 AND repair_action IS NULL RETURNING original_id`,
-          [partition, index, subject, token, body, locator, account ? repairEncode(account) : null],
-        );
-        // A concurrent prepare of this same retained locator may already have won. Use ONLY that
-        // immutable native action array, never the losing callback's current Source result.
-        return saved.rowCount === 1 ? { value: null, events: changed() } : noEffect(null);
-      });
-      row = await read();
-    }
-    if (!row || row.repair_locator !== locator || row.closed_job || row.incarnation !== physical.incarnation)
-      throw unavailable('Mixed retained actions changed before dispatch');
-    if (!row.repair_action || !row.writer_token || !['enrolled', 'dispatched'].includes(row.dispatch_state))
+    if (!row.writer_token || !['enrolled', 'dispatched'].includes(row.dispatch_state))
       throw unavailable('Mixed repair dispatch custody is unavailable');
     const token = row.writer_token;
-    const dispatchState = row.dispatch_state;
     const enrollment: IdentityNativeReceipt = {
       partition,
       epoch: row.owner_epoch,
       transactionId: row.writer_transaction_id,
       position: BigInt(row.writer_position),
     };
-    await runCommand(pool, commandOptions, async (tx, context) => {
+    let proposedAction: string | null = null;
+    let proposedAccount: string | null = null;
+    if (row.dispatch_state === 'enrolled' && !row.repair_action) {
+      const account =
+        owner === 'accounts' ? await readAccountDiscoveryRepairObservation(pool, subject, context) : undefined;
+      const actions = await projection.prepareRepair(subject, obligation(account), owner);
+      if (account) await checkAccount(account, 'Account repair changed during preparation');
+      proposedAction = repairEncode(actions);
+      if (Buffer.byteLength(proposedAction) > 1048576) throw unavailable('Mixed repair actions exceed native custody');
+      proposedAccount = account ? repairEncode(account) : null;
+    }
+    type Dispatch = { repair_action: string; repair_account: string | null };
+    const granted = await runCommand(pool, commandOptions, async (tx, context) => {
       const dispatch = await native(tx, context.transactionId);
       if (dispatch.epoch !== enrollment.epoch) throw unavailable('Mixed repair home moved');
       await gate(tx, dispatch, physical);
-      if (dispatchState === 'enrolled') {
-        const dispatched = await tx.query(dispatchSql.sql, [
-          partition,
-          index,
-          physical.incarnation,
-          dispatch.epoch,
-          token,
-          [subject],
-        ]);
-        if (dispatched.rowCount !== 1) throw unavailable('Mixed repair dispatch was revoked');
-      } else {
-        // Serialize replay admission against native cancellation and retain the same enrollment.
-        const retained = await tx.query(
-          `SELECT 1 FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2
-            AND original_id=$3 AND writer_token=$4 AND dispatch_state='dispatched' FOR UPDATE`,
-          [partition, index, subject, token],
-        );
-        if (retained.rowCount !== 1) throw unavailable('Mixed repair replay was revoked');
-      }
-      return { value: null, events: changed() };
+      const key = [partition, index, subject, physical.incarnation, dispatch.epoch, token, locator];
+      // Save the exact producer inputs and grant dispatch under the same home fence.
+      // An older prepared row keeps its original bytes. Only the committed winner
+      // returned by this command can reach the transport.
+      const saved = await tx.query<Dispatch>(
+        `UPDATE search.identity_writer SET dispatch_state='dispatched',
+             repair_action=coalesce(repair_action,$8),
+             repair_account=CASE WHEN repair_action IS NULL THEN $9 ELSE repair_account END
+         WHERE (partition_no,physical_target,original_id,incarnation,owner_epoch,writer_token,repair_locator)=
+           ($1,$2,$3,$4,$5,$6,$7) AND closed_job IS NULL AND dispatch_state='enrolled'
+           AND (repair_action IS NOT NULL OR $8::text IS NOT NULL)
+         RETURNING repair_action,repair_account`,
+        [...key, proposedAction, proposedAccount],
+      );
+      if (saved.rows[0]) return { value: saved.rows[0], events: changed() };
+      // Concurrent or restarted attempts must reopen this exact durable dispatch.
+      const retained = await tx.query<Dispatch>(
+        `SELECT repair_action,repair_account FROM search.identity_writer
+         WHERE (partition_no,physical_target,original_id,incarnation,owner_epoch,writer_token,repair_locator)=
+           ($1,$2,$3,$4,$5,$6,$7) AND closed_job IS NULL AND dispatch_state='dispatched'
+           AND repair_action IS NOT NULL FOR UPDATE`,
+        key,
+      );
+      if (!retained.rows[0]) throw unavailable('Mixed repair dispatch was revoked');
+      return { value: retained.rows[0], events: changed() };
     });
-    const actions: DiscoveryIndexAction[] = JSON.parse(row.repair_action, repairReviver);
+    const actions: DiscoveryIndexAction[] = JSON.parse(granted.value.repair_action, repairReviver);
     if (actions.some((action) => parseDiscoveryDocumentId(projection.registry, action.id).owner !== owner))
       throw unavailable('Mixed repair actions belong to a different native owner');
-    const account: AccountDiscoveryRepairObservation | undefined = row.repair_account
-      ? JSON.parse(row.repair_account, repairReviver)
+    const account: AccountDiscoveryRepairObservation | undefined = granted.value.repair_account
+      ? JSON.parse(granted.value.repair_account, repairReviver)
       : undefined;
     if ((owner === 'accounts') !== (account !== undefined))
       throw unavailable('Mixed repair original Account input is unavailable');

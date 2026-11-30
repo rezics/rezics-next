@@ -1,6 +1,8 @@
-import { beginTerminalSubjectPopulation } from './public-filter-terminal-population.ts';
-import { beginTerminalDiscoveryPopulation } from './public-filter-terminal-discovery.ts';
+import { treeByteLength } from '../request/tagged-byte-length.ts';
 import { readFileSync } from 'node:fs';
+import { PUBLIC_SOURCE_ADVANCED } from './events.ts';
+import { electMixedEnrollment } from './public-filter-mixed-enrollment.ts';
+import { consumePitOpening } from '../request/pit-opening.ts';
 import { bookBindingStep, bookCostShare } from '../request/book-binding-steps.ts';
 import { MAX_PAGE_READS } from '@rezics/composition';
 import { isDeepStrictEqual } from 'node:util';
@@ -15,7 +17,7 @@ import {
 } from './public-filter-projection.ts';
 import { systemClock } from '../clock.ts';
 import { runCommand, noEffect, currentCommand, type CommandTransaction } from '../command/command.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { derivedId, partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import { hasVerifiedReleaseDigest, readRelease, verifiedBaseReleaseBody } from './definition-release-read.ts';
 import { withReadTransaction } from './read.ts';
@@ -24,7 +26,14 @@ import { freeze } from './core/freeze.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { CommandUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
-import { withConnection, discardConnection, withQueryAccounting } from '../database/pool.ts';
+import {
+  withBoundedCommandConnection,
+  withConnection,
+  discardConnection,
+  withQueryAccounting,
+  withoutQueryAccounting,
+  queryOnAccountedClient,
+} from '../database/pool.ts';
 import registerSource from './public-filter-source-binding-register.sql';
 import defineSource from './public-filter-source-binding-define.sql';
 import lookupDefinition from './public-filter-source-binding-lookup.sql';
@@ -34,12 +43,13 @@ import beginBootstrap from './public-filter-source-binding-begin.sql';
 import readBootstrap from './public-filter-source-binding-bootstrap.sql';
 import adoptBootstrap from './public-filter-source-binding-adopt.sql';
 import abortBootstrap from './public-filter-source-binding-abort.sql';
+import { beginTerminalDiscoveryPopulation } from './public-filter-terminal-discovery.ts';
+import { beginTerminalSubjectPopulation } from './public-filter-terminal-population.ts';
 import { publicFilterCoverageKeys, PUBLIC_FILTER_CATALOGUE_TEXT_KEYS } from './public-filter-coverage-pending.ts';
 import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from './public-filter-coverage-maintenance.ts';
 import {
   beginPublicFilterCoverageBaseline,
   adoptPublicFilterCoverageBaselinePage,
-  adoptPublicFilterRegistrationBaselinePage,
   readPublicFilterRegistrationReceiptPrefix,
   adoptColdEnrollment,
   coldEnrollmentFunding,
@@ -175,51 +185,25 @@ async function acknowledgePublicFilterRepairBaseline(
     await client.query('BEGIN');
     try {
       await client.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
-      const owner = (
-        await client.query<{ write_state: string }>(
-          `/* semantic.native-keyed:2:3 */
-         SELECT p.write_state,p.epoch,e.owner_epoch,e.complete FROM core.partition p
-         JOIN semantic.public_filter_home_enrollment e ON
-           (e.partition_no,e.bootstrap)=(p.partition_no,$2::uuid)
-         WHERE p.partition_no=$1 AND e.complete AND e.owner_epoch=p.epoch
-         FOR SHARE OF p,e`,
-          [baseline.registrationPartition, baseline.bootstrap],
-        )
-      ).rows[0];
-      if (!owner || owner.write_state !== 'active')
-        throw new CommandUnavailableError('fenced', baseline.registrationPartition);
-      // The registration lock consumes the locked target key, matching the
-      // order in which registration installs the target and registration rows.
-      const authority = await client.query(
-        `/* semantic.native-keyed:2:4 */
-         WITH target AS MATERIALIZED (
-           SELECT partition_no,physical_target FROM search.public_filter_target
-           WHERE (partition_no,physical_target)=($1,$2) AND incarnation=$3
-           FOR SHARE
-         )
-         SELECT registration.id FROM target
-         CROSS JOIN LATERAL (
-           SELECT r.id FROM search.public_filter_registration r
-           WHERE (r.partition_no,r.id)=(target.partition_no,$4)
-             AND r.physical_target=target.physical_target
-             AND r.state='active' AND r.consumer=$5
-           FOR UPDATE OF r
-         ) registration`,
-        [
-          baseline.registrationPartition,
-          baseline.physicalTarget,
-          baseline.incarnation,
-          baseline.registration,
-          baseline.consumer,
-        ],
-      );
-      if (authority.rowCount !== 1) throw new CommandUnavailableError('fenced', baseline.registrationPartition);
-      // Lock and confirm the whole original receiver prefix before changing it.
-      // Later obligations remain behind their actual native revision and position.
-      // Give the cold planner index bounds even before it has registration statistics.
-      const acknowledged = await client.query(
-        `/* semantic.native-keyed:${3 * homes.length}:${10 * homes.length}:${homes.length} */
-         WITH eligible AS MATERIALIZED (
+      // Each stage depends on the preceding locked key: owner and enrollment,
+      // physical target, registration, then the ordered original receiver homes.
+      const ack = await client.query<{ admitted: boolean; homes: number }>({
+        name: 'semantic_repair_receiver_ack_v1_' + homes.length,
+        text: `/* semantic.native-keyed:${4 + 3 * homes.length}:${7 + 10 * homes.length}:${homes.length} */
+         WITH owner AS MATERIALIZED (
+           SELECT p.partition_no FROM core.partition p
+           JOIN semantic.public_filter_home_enrollment e ON (e.partition_no,e.bootstrap)=(p.partition_no,$4::uuid)
+           WHERE p.partition_no=$1 AND p.write_state='active' AND e.complete AND e.owner_epoch=p.epoch
+           FOR SHARE OF p,e
+         ), target AS MATERIALIZED (
+           SELECT t.partition_no,t.physical_target FROM owner
+           JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(owner.partition_no,$10)
+           WHERE t.incarnation=$11 FOR SHARE OF t
+         ), registration AS MATERIALIZED (
+           SELECT r.id FROM target JOIN search.public_filter_registration r
+             ON (r.partition_no,r.id,r.physical_target)=(target.partition_no,$2,target.physical_target)
+           WHERE r.state='active' AND r.consumer=$12 FOR UPDATE OF r
+         ), eligible AS MATERIALIZED (
            SELECT x.* FROM jsonb_to_recordset($3::jsonb) AS x(
              home integer,epoch integer,receipt text,source_position bigint,
              enqueue bigint,revision bigint,claim_revision bigint)
@@ -227,7 +211,7 @@ async function acknowledgePublicFilterRepairBaseline(
              ON (h.partition_no,h.registration,h.source_home)=($1,$2,x.home)
            JOIN search.public_filter_coverage_baseline b
              ON (b.partition_no,b.registration,b.bootstrap,b.source_home)=($1,$2,$4::uuid,x.home)
-           WHERE h.source_home >= $8 AND h.source_home < $9
+           WHERE EXISTS (SELECT FROM registration) AND h.source_home >= $8 AND h.source_home < $9
              AND b.source_home >= $8 AND b.source_home < $9
              AND h.source_epoch=x.epoch AND h.baseline_bootstrap=$4
              AND b.receipt=x.receipt AND b.source_epoch=x.epoch
@@ -236,7 +220,7 @@ async function acknowledgePublicFilterRepairBaseline(
              AND b.native_claim_revision IS NOT DISTINCT FROM x.claim_revision
              AND h.acknowledged_position<=x.source_position AND h.acknowledged_native_enqueue<=x.enqueue
            ORDER BY h.source_home FOR UPDATE OF h
-         )
+         ), acknowledged AS (
          UPDATE search.public_filter_coverage_home h SET
            acknowledged_position=x.source_position,acknowledged_native_enqueue=x.enqueue,
            acknowledged_native_revision=x.revision,acknowledged_native_claim_revision=x.claim_revision,
@@ -249,8 +233,9 @@ async function acknowledgePublicFilterRepairBaseline(
          WHERE (h.partition_no,h.registration,h.source_home)=($1,$2,x.home)
            AND h.source_home >= $8 AND h.source_home < $9
            AND (SELECT count(*) FROM eligible)=jsonb_array_length($3::jsonb)
-         RETURNING h.source_home`,
-        [
+         RETURNING h.source_home)
+         SELECT EXISTS(SELECT FROM registration) AS admitted,(SELECT count(*)::integer FROM acknowledged) AS homes`,
+        values: [
           baseline.registrationPartition,
           baseline.registration,
           JSON.stringify(homes),
@@ -260,9 +245,13 @@ async function acknowledgePublicFilterRepairBaseline(
           baseline.settlement,
           firstHome,
           afterHome,
+          baseline.physicalTarget,
+          baseline.incarnation,
+          baseline.consumer,
         ],
-      );
-      if (acknowledged.rowCount !== homes.length)
+      });
+      if (!ack.rows[0]?.admitted) throw new CommandUnavailableError('fenced', baseline.registrationPartition);
+      if (ack.rows[0].homes !== homes.length)
         throw new CommandUnavailableError('contention', baseline.registrationPartition);
       requireAccessDeadline(deadline);
       await client.query('COMMIT');
@@ -584,6 +573,14 @@ export type PublicFilterSourceBootstrapBinding = PublicFilterSourceBinding &
       | Readonly<{ status: 'closing'; observations: readonly PublicFilterQueriedObservation[]; cost: PublicFilterCost }>
       | PublicFilterBindingFailure
     >;
+    /** Reopen this adopted Source cut on the same native transaction as its exact closed Search receipt. */
+    abortClosedOn?(
+      owner: Pool,
+      client: PoolClient,
+      bootstrap: string,
+      queried: PublicFilterQueriedObservation,
+      context: PublicFilterConsumerContext,
+    ): Promise<Readonly<{ status: 'marked' | 'separate'; cost: PublicFilterCost }> | PublicFilterBindingFailure>;
     abort(
       request: Readonly<{
         bootstrap: string;
@@ -707,12 +704,21 @@ type SubjectEnrollment = Readonly<{
   registration: { partition: number; id: string };
   capturingOnly?: true;
 }>;
+type OriginalPitOpening = Readonly<{
+  original: Readonly<{ id: string }>;
+  work(bootstrap: PublicSourceBootstrap): string;
+  admit(cost: PublicFilterCost): void;
+}>;
+type OriginalPreparedCapture = Pick<OriginalPitOpening, 'work' | 'admit'>;
 type NativePreparationInput =
   | (Parameters<PublicFilterSourceBootstrapBinding['begin']>[0] &
       Readonly<{
         inputLimit?: number;
-        usePublishedCoverage?: true | 'reconcile' | 'independent-pit';
+        usePublishedCoverage?: true | 'reconcile' | 'independent-pit' | 'intrinsic-pit' | 'published-only-pit';
         definition?: PublicFilterSourceDefinition;
+        originalOpening?: OriginalPitOpening;
+        preparedCapture?: OriginalPreparedCapture;
+        captureForBorrow?: true;
       }>)
   | Readonly<{
       bootstrap: string;
@@ -725,21 +731,33 @@ type FreshPitTransfer = (
   queried: PublicFilterQueriedObservation,
   previousWork: string,
   adoptedWork: string,
+  client?: PoolClient,
 ) => Promise<{ transferred: boolean; cost: PublicFilterCost } | PublicFilterBindingFailure>;
 export type NativePublicFilterPreparation =
   | (Extract<PublicSourceBootstrapResult, { status: 'begun' }> & {
       enrollmentAdvanced?: true;
+      freshPrepared?: true;
+      preparedWork?: string;
       freshPit?: Readonly<{
         independent?: true;
+        openedWork?: string;
         transfer?: FreshPitTransfer;
         unopened(
           initialWork?: string,
+          client?: PoolClient,
         ): Promise<{ unopened: boolean; cost: PublicFilterCost } | PublicFilterBindingFailure>;
         adopt(queried: PublicFilterQueriedObservation): ReturnType<PublicFilterSourceBootstrapBinding['adopt']>;
       }>;
     })
   | PublicFilterBindingFailure
-  | Readonly<{ status: 'repairing'; bootstrapId: string; cost: PublicFilterCost }>
+  | Readonly<{ status: 'generation-preparation'; cost: PublicFilterCost }>
+  | Readonly<{
+      status: 'repairing';
+      bootstrapId: string;
+      repairConsumer?: PublicFilterConsumer;
+      repairCapture?: DiscoveryConsumerCaptureInput;
+      cost: PublicFilterCost;
+    }>
   | Readonly<{
       status: 'preparing';
       bootstrap: PublicSourceBootstrap;
@@ -778,6 +796,7 @@ type SubjectRepairWriterObligation = Pick<
 type NativeRepairEvidence = Readonly<{
   repairs: readonly PublicSourceRepair[];
   account: AccountDiscoveryRepairObservation | null;
+  usesProjectionBuild: boolean;
   subject?: SubjectRepairWriterObligation;
   nextScan?: Readonly<{ inputKeys: number; bytes: number }>;
 }>;
@@ -794,6 +813,36 @@ export function nativePublicFilterRepairEvidence(
 ): NativeRepairEvidence | undefined {
   const evidence = publicFilterRepairEvidence.get(step);
   return evidence?.binding === binding ? evidence.evidence : undefined;
+}
+
+type RepairTerminal = Readonly<{ step: string; predecessor: string | null }>;
+const nativeRepairTerminals = new WeakMap<
+  object,
+  {
+    binding: PublicFilterSourceBinding;
+    bootstrap: string;
+    execution: string;
+    queried: PublicFilterQueriedObservation;
+    terminal: RepairTerminal;
+  }
+>();
+
+/** Available only while Source is presenting its original, independently verified chain to this receiver. */
+export function nativePublicFilterRepairTerminal(
+  binding: PublicFilterSourceBinding,
+  receipt: object,
+  bootstrap: string,
+  execution: string,
+  queried: PublicFilterQueriedObservation,
+): RepairTerminal | undefined {
+  const original = nativeRepairTerminals.get(receipt);
+  if (
+    original?.binding === binding &&
+    original.bootstrap === bootstrap &&
+    original.execution === execution &&
+    isDeepStrictEqual(original.queried, queried)
+  )
+    return original.terminal;
 }
 
 type NativeRepairStartInput = Readonly<{
@@ -855,6 +904,12 @@ export async function readNativePublicFilterRepairStart(
   context: PublicFilterConsumerContext,
 ) {
   return nativeRepairStarts.get(binding)?.(request, context) ?? null;
+}
+
+const populationPageSources = new WeakMap<PublicFilterSourceBinding, (source: PublicFilterSource) => boolean>();
+/** Only the producing binding and its native Source can validate a completed page through the population FINAL. */
+export function ownsNativePopulationPage(binding: PublicFilterSourceBinding, source: PublicFilterSource): boolean {
+  return populationPageSources.get(binding)?.(source) === true;
 }
 
 const nativeBookPageRestorations = new WeakMap<PublicFilterSourceBinding, PublicFilterSourceBinding['join']>();
@@ -1129,7 +1184,7 @@ function measuredQueries<T>(cost: BindingCost, body: () => Promise<T>): Promise<
         const writes = native !== null && /^\s*(?:\/\*[\s\S]*?\*\/\s*)*(?:INSERT|UPDATE|DELETE)\b/.test(text);
         cost.statements++;
         cost.inputKeys += native ? Number(native[2]) : parameters.length;
-        cost.bytes += Buffer.byteLength(text) + Buffer.byteLength(encode(parameters));
+        cost.bytes += Buffer.byteLength(text) + treeByteLength(parameters, 'strict-value');
         if (native) {
           cost.rows += Number(native[1]);
           cost.dependencyPoints += Number(native[1]);
@@ -1141,7 +1196,7 @@ function measuredQueries<T>(cost: BindingCost, body: () => Promise<T>): Promise<
           cost.rows += rowCount ?? 0;
           cost.dependencyPoints += rowCount ?? 0;
         }
-        cost.bytes += Buffer.byteLength(encode(rows));
+        cost.bytes += treeByteLength(rows, 'strict-value');
         if (!native && /\b(INSERT|UPDATE|DELETE)\b/.test(text)) cost.resultWrites += rowCount ?? 0;
         return result;
       },
@@ -1394,6 +1449,7 @@ export function createNativePublicFilterSourceBinding(
       };
     } | null;
     account?: AccountDiscoveryRepairObservation;
+    scanAdvance?: true;
     scan?: Readonly<{
       kind: 'semantic' | 'accounts';
       homes: number;
@@ -2514,6 +2570,134 @@ export function createNativePublicFilterSourceBinding(
       state.resumeAccountScan === undefined
     );
   }
+  function scanAdvanceId(bootstrap: string, execution: string, predecessor: string | null, scan: RepairState) {
+    const route = scan.subject === null ? null : routeOf(scan.subject);
+    if (scan.phase !== 'advance' || route === null || partitionOf(route) !== scan.partition)
+      throw new BindingError('binding_mismatch');
+    // The native command may commit before the scanned page is retained. Retrying
+    // this exact predecessor and candidate must reopen that same advancement.
+    return derivedId(bootstrap, JSON.stringify([execution, predecessor, scan.subject]), route);
+  }
+  async function advanceRepairSubject(
+    state: RepairState,
+    owner: NonNullable<Awaited<ReturnType<typeof readPartition>>>,
+    bootstrap: PublicSourceBootstrap,
+    execution: string,
+    replaying: boolean,
+    db: Pool,
+    cost: BindingCost,
+    context: PublicFilterConsumerContext,
+  ): Promise<RepairState> {
+    const id = nativeId(bootstrap.id);
+    const route = routeOf(state.subject!);
+    if (route === null || partitionOf(route) !== state.partition) throw new BindingError('binding_mismatch');
+    const values = {
+      partition_no: state.partition,
+      bootstrap: id,
+      execution,
+      step: state.advance,
+      route,
+      subject_id: state.subject!,
+    };
+    // A saved successor can only replay its original committed advancement.
+    // Revalidate the receipt without taking the owner command lock again.
+    const retained = replaying ? await nativeSourceQuery(db, repairVersion, values) : null;
+    if (replaying && !retained) throw new BindingError('owner_unavailable');
+    const advance = () =>
+      runCommand(
+        db,
+        {
+          partition: state.partition,
+          deadline: context.deadline,
+          clock: ports.sourceOrigin(sourceReader(bootstrap.definition))?.clock ?? systemClock,
+        },
+        async (tx) => {
+          const existing = await nativeSourceQuery(tx, repairVersion, values);
+          if (existing && (existing.transaction_id === null || existing.native_xid === null))
+            throw new BindingError('owner_unavailable');
+          if (existing) return noEffect(existing);
+          // The original advancement and its first genuine keyed privacy
+          // baseline are both attempted writes, including a lost CAS.
+          cost.resultWrites += 2;
+          const result = await nativeSourceQuery(tx, repairAdvance, {
+            ...values,
+            transaction_id: currentCommand(tx).transactionId,
+          });
+          const inserted = Array.isArray(result) ? result[0] : result;
+          if (!inserted) throw new BindingError('owner_unavailable');
+          return {
+            value: inserted,
+            events: [
+              {
+                type: PUBLIC_SOURCE_ADVANCED,
+                subject: state.subject!,
+                data: {
+                  id: state.subject!,
+                  bootstrap: id,
+                  execution,
+                },
+              },
+            ],
+          };
+        },
+      );
+    const advancement = retained ? { value: retained, position: owner.position } : await advance();
+    const position = BigInt(advancement.value.position);
+    if (
+      advancement.value.transaction_id === null ||
+      advancement.value.native_xid === null ||
+      advancement.value.owner_epoch !== owner.epoch ||
+      position > advancement.position ||
+      (state.bridgeThrough !== undefined && position < state.bridgeThrough)
+    )
+      throw new BindingError('configuration_changed');
+    return { ...state, epoch: owner.epoch, version: position, phase: 'project' };
+  }
+  async function verifyRepairAdvancement(
+    db: Pool,
+    bootstrap: string,
+    execution: string,
+    state: RepairState,
+    successor: RepairState,
+  ): Promise<RepairState> {
+    const route = state.subject === null ? null : routeOf(state.subject);
+    if (
+      route === null ||
+      partitionOf(route) !== state.partition ||
+      state.epoch === null ||
+      successor.phase !== 'project' ||
+      successor.epoch !== state.epoch ||
+      successor.version === null
+    )
+      throw new BindingError('binding_mismatch');
+    const advancement = await nativeSourceQuery(db, repairVersion, {
+      partition_no: state.partition,
+      bootstrap,
+      execution,
+      step: state.advance,
+      route,
+      subject_id: state.subject!,
+    });
+    const owner = await readPartition(db, state.partition);
+    if (
+      !advancement ||
+      advancement.transaction_id === null ||
+      advancement.native_xid === null ||
+      advancement.owner_epoch !== state.epoch ||
+      BigInt(advancement.position) !== successor.version ||
+      (state.bridgeThrough !== undefined && successor.version < state.bridgeThrough) ||
+      !owner ||
+      owner.writeState !== 'active' ||
+      owner.epoch !== advancement.owner_epoch
+    )
+      throw new BindingError('owner_unavailable');
+    return {
+      ...state,
+      epoch: owner.epoch,
+      version: BigInt(advancement.position),
+      phase: 'project',
+    };
+  }
   async function repairNative(
     bootstrap: PublicSourceBootstrap,
     joined: Joined & { cut: Awaited<ReturnType<typeof loadBootstrap>> },
@@ -2544,7 +2728,9 @@ export function createNativePublicFilterSourceBinding(
     });
     if (heldBirth !== undefined && !originalSubject) throw new BindingError('binding_mismatch');
     const keys = { bootstrap: id, execution: request.execution, predecessor: request.frontier ?? '' };
-    const link = originalSubject ? await nativeSourceQuery(db, repairLink, { ...keys, binding: chain.binding }) : null;
+    const mixed = 'representation' in bootstrap.definition.capture;
+    const link =
+      originalSubject || mixed ? await nativeSourceQuery(db, repairLink, { ...keys, binding: chain.binding }) : null;
     async function readVerifiedFrontier(step: string) {
       const row = await nativeSourceQuery(db, repairState, {
         bootstrap: id,
@@ -2599,7 +2785,10 @@ export function createNativePublicFilterSourceBinding(
         predecessor.scan?.kind !== 'semantic' ||
         !subjectHomeScan(predecessor.next) ||
         (replay &&
-          (replay.scan?.kind !== 'semantic' || encode(replay.input) !== encode(predecessor.next) || old!.complete))
+          (replay.scanAdvance ||
+            replay.scan?.kind !== 'semantic' ||
+            encode(replay.input) !== encode(predecessor.next) ||
+            old!.complete))
       )
         throw new BindingError('owner_unavailable');
     }
@@ -2624,7 +2813,6 @@ export function createNativePublicFilterSourceBinding(
         ...(heldBirth !== undefined && joined.cut.row.subscription_protocol === 1 && { heldPageStart: 0 }),
       };
     if (state.heldBirth !== heldBirth) throw new BindingError('binding_mismatch');
-    const mixed = 'representation' in bootstrap.definition.capture;
     const scansHomes =
       state.partition < 4096 &&
       ((state.phase === 'scan' && (mixed || state.owner !== 'accounts') && (!replay || replay.scan)) ||
@@ -2681,6 +2869,7 @@ export function createNativePublicFilterSourceBinding(
       output: RepairRecord['output'] = null,
       account: AccountDiscoveryRepairObservation | undefined,
       scan: RepairRecord['scan'],
+      scanAdvance: true | undefined,
       windowBatch: RepairRecord['windowBatch'],
       bridgeEvents: RepairRecord['bridgeEvents'],
       complete = false;
@@ -2803,6 +2992,30 @@ export function createNativePublicFilterSourceBinding(
         next = scanned.next;
         scan = scanned.receipt;
         windowBatch = scanned.windowBatch;
+        // The unfenced original Subject publication can fund the same owner command
+        // as mixed repair. A smaller scan-only offer never dispatches that command.
+        const advanceScan = replay
+          ? replay.scanAdvance
+          : request.homeLimit !== undefined &&
+            !request.scanOnly &&
+            (mixed || (originalSubject && heldBirth === undefined && subjectHomeScan(state)));
+        if (advanceScan && next.phase === 'advance') {
+          const owner = await readPartition(db, next.partition);
+          if (!owner || owner.writeState !== 'active' || owner.epoch !== next.epoch)
+            throw new BindingError('configuration_changed');
+          next.advance = scanAdvanceId(id, request.execution, request.frontier, next);
+          next = await advanceRepairSubject(
+            next,
+            owner,
+            bootstrap,
+            request.execution,
+            replay !== null,
+            db,
+            cost,
+            context,
+          );
+          scanAdvance = true;
+        }
       }
     } else {
       const owner = await readPartition(db, state.partition);
@@ -2859,73 +3072,16 @@ export function createNativePublicFilterSourceBinding(
           };
         }
       } else if (state.phase === 'advance') {
-        const route = routeOf(state.subject!);
-        if (route === null || partitionOf(route) !== state.partition) throw new BindingError('binding_mismatch');
-        const values = {
-          partition_no: state.partition,
-          bootstrap: id,
-          execution: request.execution,
-          step: state.advance,
-          route,
-          subject_id: state.subject!,
-        };
-        // A saved successor can only replay its original committed advancement.
-        // Revalidate the receipt without taking the owner command lock again.
-        const retained = replay ? await nativeSourceQuery(db, repairVersion, values) : null;
-        if (replay && !retained) throw new BindingError('owner_unavailable');
-        const advance = () =>
-          runCommand(
-            db,
-            {
-              partition: state.partition,
-              deadline: context.deadline,
-              clock: ports.sourceOrigin(sourceReader(bootstrap.definition))?.clock ?? systemClock,
-            },
-            async (tx) => {
-              const existing = await nativeSourceQuery(tx, repairVersion, values);
-              if (existing && (existing.transaction_id === null || existing.native_xid === null))
-                throw new BindingError('owner_unavailable');
-              if (existing) return noEffect(existing);
-              // The original advancement and its first genuine keyed privacy
-              // baseline are both attempted writes, including a lost CAS.
-              cost.resultWrites += 2;
-              const result = await nativeSourceQuery(tx, repairAdvance, {
-                ...values,
-                transaction_id: currentCommand(tx).transactionId,
-              });
-              const inserted = Array.isArray(result) ? result[0] : result;
-              if (!inserted) throw new BindingError('owner_unavailable');
-              return {
-                value: inserted,
-                events: [
-                  {
-                    type: 'com.rezics.semantic.public-source.advanced.v1',
-                    subject: state.subject!,
-                    data: {
-                      id: state.subject!,
-                      bootstrap: id,
-                      execution: request.execution,
-                    },
-                  },
-                ],
-              };
-            },
-          );
-        const advancement = retained ? { value: retained, position: owner.position } : await advance();
-        const position = BigInt(advancement.value.position);
-        if (
-          advancement.value.transaction_id === null ||
-          advancement.value.native_xid === null ||
-          advancement.value.owner_epoch !== owner.epoch ||
-          position > advancement.position ||
-          (state.bridgeThrough !== undefined && position < state.bridgeThrough)
-        )
-          throw new BindingError('configuration_changed');
-        next = {
-          ...next,
-          version: position,
-          phase: 'project',
-        };
+        next = await advanceRepairSubject(
+          next,
+          owner,
+          bootstrap,
+          request.execution,
+          replay !== null,
+          db,
+          cost,
+          context,
+        );
       } else {
         const source = sourceReader(bootstrap.definition);
         const origin = ports.sourceOrigin(source);
@@ -3031,6 +3187,7 @@ export function createNativePublicFilterSourceBinding(
       next,
       output,
       ...(scan ? { scan } : {}),
+      ...(scanAdvance && { scanAdvance }),
       ...(windowBatch ? { windowBatch } : {}),
       ...(bridgeEvents ? { bridgeEvents } : {}),
       ...(account ? { account } : {}),
@@ -3468,10 +3625,13 @@ export function createNativePublicFilterSourceBinding(
       receiptPageOnly?: true;
     },
     inputLimit = preparationInputLimit,
-    usePublishedCoverage: boolean | 'reconcile' | 'independent-pit' = false,
+    usePublishedCoverage: boolean | 'reconcile' | 'independent-pit' | 'intrinsic-pit' | 'published-only-pit' = false,
     definition?: PublicFilterSourceDefinition,
     collect?: (item: BookCutGroup) => void,
     bookRegistration?: Awaited<ReturnType<typeof ports.search.readGenerationPublicationCustody>>,
+    originalOpening?: OriginalPitOpening,
+    originalPrepared?: OriginalPreparedCapture,
+    captureForBorrow = false,
   ): Promise<NativePublicFilterPreparation> {
     const deadline = context.deadline;
     let capture: PublicSourceCaptureInput, consumer: PublicFilterConsumer;
@@ -3535,11 +3695,12 @@ export function createNativePublicFilterSourceBinding(
       if (usePublishedCoverage && !existing) {
         const mixed = 'representation' in capture;
         if (mixed && usePublishedCoverage === 'reconcile') {
-          // A background caller needs only the original population job. A
-          // settled baseline is enough; the request owns any new serving cut.
+          // A funded original survives multiple queries, until a later committed
+          // change makes its receiver behind. Its historical seal still remains genuine.
           const covered = await db.query(
-            `/* semantic.native-keyed:1:4 */
-             SELECT 1 FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$4)`,
+            `/* semantic.native-keyed:2:5 */
+             SELECT 1 FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$4) parent
+             WHERE NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(parent.registration,parent.bootstrap,NULL,1))`,
             [
               consumer.physicalTarget,
               consumer.incarnation,
@@ -3551,10 +3712,15 @@ export function createNativePublicFilterSourceBinding(
         }
         const bookList = !mixed && snapshot === 'pit' && 'bookTypeList' in capture && capture.bookTypeList === true;
         const independent =
-          usePublishedCoverage === 'independent-pit' &&
-          snapshot === 'pit' &&
+          (usePublishedCoverage === 'independent-pit' ||
+            usePublishedCoverage === 'intrinsic-pit' ||
+            usePublishedCoverage === 'published-only-pit') &&
           !bookList &&
-          (!mixed || registration.registeredDefinition !== undefined);
+          snapshot === 'pit';
+        const initialization = snapshot === 'prepared' && !existing ? originalPrepared : undefined;
+        const cutColumns = `,read_definition::text,consumer,snapshot_kind,owner_epoch,state,queried,
+          coverage_publication::text,coverage_generation::text,
+          encode(sha256(convert_to(book_withdrawals::text,'UTF8')),'hex') AS withdrawal_digest`;
         const coverage = mixed
           ? independent
             ? 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12)'
@@ -3572,26 +3738,25 @@ export function createNativePublicFilterSourceBinding(
                   OR s.security_revision::text IS DISTINCT FROM w->>'revision'
               ))`
           : 'NULL::jsonb';
-        const newId = randomUUID();
-        const attachedCut = async (id: string, row?: CutWitness) => {
+        const newId = independent && originalOpening ? consumePitOpening(originalOpening.original) : randomUUID();
+        if (!newId) throw new BindingError('binding_mismatch');
+        type InstallSampledCut = (client: PoolClient | undefined, store: Pool) => Promise<boolean>;
+        const attachedCut = async (id: string, row?: CutWitness, installSampledCut?: InstallSampledCut) => {
           const locator = '0:' + id;
           const cut = row
             ? materializeBootstrap(locator, row, resolved.definition)
             : await loadBootstrap(locator, db, resolved.definition);
           const bootstrap = cut.bootstrap;
-          // A conflict can return an earlier begun cut with an uncertain PIT.
-          // Only the UUID inserted by THIS invocation may take the fresh path.
-          if (
-            (mixed && !independent) ||
-            snapshot !== 'pit' ||
-            id !== newId ||
-            cut.row.state !== 'begun' ||
-            cut.row.queried !== null
-          )
+          // A conflicting or recovered cut may already own an in-flight physical effect.
+          // Only the bootstrap inserted by this call can start from the known unopened state.
+          if (id !== newId || cut.row.state !== 'begun' || cut.row.queried !== null)
             return { status: 'begun' as const, bootstrap, cost };
+          if (snapshot === 'prepared')
+            return { status: 'begun' as const, bootstrap, freshPrepared: true as const, cost };
+          if (mixed && !independent) return { status: 'begun' as const, bootstrap, cost };
           freeze(bootstrap);
           const definitionPayload = registration.registeredDefinition;
-          const transfer: FreshPitTransfer = (queried, previousWork, adoptedWork) => {
+          const transfer: FreshPitTransfer = (queried, previousWork, adoptedWork, client) => {
             const q = structuredClone(queried);
             return run({ deadline }, async (cost, store) => {
               if (
@@ -3602,7 +3767,7 @@ export function createNativePublicFilterSourceBinding(
                 throw new BindingError('binding_mismatch');
               // The new UUID belongs to this invocation. Validate the current population and the
               // stored bytes from both owners before handing this exact physical receipt to its page.
-              const result = await store.query({
+              const statement = {
                 name: 'semantic_fresh_serving_pit_handoff_v3',
                 text: handoffServingPit,
                 values: [
@@ -3630,7 +3795,8 @@ export function createNativePublicFilterSourceBinding(
                   bootstrap.consumer.incarnation,
                   [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
                 ],
-              });
+              };
+              const result = client ? await queryOnAccountedClient(client, statement) : await store.query(statement);
               return { transferred: result.rowCount === 1, cost };
             });
           };
@@ -3642,12 +3808,14 @@ export function createNativePublicFilterSourceBinding(
               ...(independent
                 ? { independent: true as const, ...(definitionPayload === undefined ? {} : { transfer }) }
                 : {}),
-              unopened(initialWork?: string) {
+              unopened(initialWork?: string, client?: PoolClient) {
                 // Recheck under the actual Search registration claim. A competing
                 // opener can complete between cut insertion and claim acquisition.
                 return run({ deadline }, async (cost, store) => {
                   if (independent) {
-                    const opened = await store.query({
+                    if (installSampledCut && (!initialWork || !(await installSampledCut(client, store))))
+                      return { unopened: false, cost };
+                    const statement = {
                       name: 'semantic_open_serving_pit_claim_v1',
                       text: `/* semantic.native-keyed:5:12:1 */
                        UPDATE search.public_filter_pit_claim c SET state='opening',consumer_work=coalesce($7::text,c.consumer_work)
@@ -3670,7 +3838,10 @@ export function createNativePublicFilterSourceBinding(
                         bootstrap.consumer.incarnation,
                         initialWork ?? null,
                       ],
-                    });
+                    };
+                    const opened = client
+                      ? await queryOnAccountedClient(client, statement)
+                      : await store.query(statement);
                     return { unopened: opened.rowCount === 1, cost };
                   }
                   const batch =
@@ -3862,26 +4033,10 @@ export function createNativePublicFilterSourceBinding(
           if (captured.bootstrap) return attachedCut(captured.bootstrap, captured.row);
           if (captured.awaiting) throw new BindingError('owner_unavailable');
         } else {
-          const statement = {
-            name: independent
-              ? mixed
-                ? 'semantic_attach_mixed_request_pit_v1'
-                : 'semantic_attach_request_pit_v3'
-              : mixed
-                ? 'semantic_attach_mixed_coverage_v1'
-                : bookList
-                  ? 'semantic_attach_book_coverage_v1'
-                  : 'semantic_attach_subject_coverage_v1',
-            text: `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
-           WITH parent AS MATERIALIZED (
+          const parents = `WITH parent AS MATERIALIZED (
              SELECT * FROM ${coverage}
-           ), cut AS MATERIALIZED (SELECT parent.*, ${withdrawals} AS withdrawals FROM parent)${independent ? ', attached AS (' : ''}
-           INSERT INTO semantic.public_filter_bootstrap
-             (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,
-              owner_epoch,source_position,state,coverage_generation,coverage_publication,book_withdrawals)
-           SELECT 0,$5,$3,$6::text||':'||parent.job::text${bookList ? "||':'||parent.generation::text" : ''},$7,$8,pg_current_snapshot(),
-                  p.epoch,p.position,'begun',parent.generation,parent.job,parent.withdrawals
-           FROM cut parent JOIN core.partition p ON p.partition_no=0 AND p.write_state='active' AND p.epoch=$9
+           ), cut AS MATERIALIZED (SELECT parent.*, ${withdrawals} AS withdrawals FROM parent)`;
+          const eligible = `FROM cut parent JOIN core.partition p ON p.partition_no=0 AND p.write_state='active' AND p.epoch=$9
            WHERE NOT EXISTS (
              SELECT 1 FROM semantic.public_filter_effective_homes(parent.registration,parent.bootstrap,NULL,${bookList ? '9' : '1'}) h
                ${bookList ? 'WHERE semantic.public_filter_book_withdrawal_covers(h,parent.bootstrap,parent.withdrawals) IS NOT TRUE' : ''}
@@ -3890,19 +4045,37 @@ export function createNativePublicFilterSourceBinding(
              WHERE k.live AND k.input_key=ANY(parent.coverage_keys || $4::text[])
            ) AND NOT EXISTS (
              SELECT 1 FROM semantic.public_filter_privacy_head h WHERE h.population_fenced
-           )
+           )`;
+          const statement = {
+            name: initialization
+              ? 'semantic_attach_prepared_capture_v1'
+              : independent
+                ? mixed
+                  ? 'semantic_attach_discovery_pit_v1'
+                  : 'semantic_attach_request_pit_v3'
+                : mixed
+                  ? 'semantic_attach_mixed_coverage_v1'
+                  : bookList
+                    ? 'semantic_attach_book_coverage_v1'
+                    : 'semantic_attach_subject_coverage_v1',
+            text: `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
+           ${parents}${independent ? ', attached AS (' : ''}
+           INSERT INTO semantic.public_filter_bootstrap
+             (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,
+              owner_epoch,source_position,state,coverage_generation,coverage_publication,book_withdrawals)
+           SELECT 0,$5,$3,$6::text||':'||parent.job::text${bookList ? "||':'||parent.generation::text" : ''},$7,$8,pg_current_snapshot(),
+                  p.epoch,p.position,'begun',parent.generation,parent.job,parent.withdrawals
+           ${eligible}
            ON CONFLICT(partition_no,request_key) WHERE state='begun' AND coverage_publication IS NOT NULL
            DO UPDATE SET request_key=EXCLUDED.request_key RETURNING bootstrap${
              independent
-               ? `,read_definition::text,consumer,snapshot_kind,owner_epoch,state,queried,
-                     coverage_publication::text,coverage_generation::text,
-                     encode(sha256(convert_to(book_withdrawals::text,'UTF8')),'hex') AS withdrawal_digest
+               ? `${cutColumns}
              ), claimed AS (
                INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
                SELECT 0,$10,bootstrap,$11,regexp_replace($1,'(subjects|discovery)-g[1-9][0-9]*$',''),$11 FROM attached
                RETURNING bootstrap
              ) SELECT b.* FROM attached b JOIN claimed USING(bootstrap)`
-               : '::text'
+               : '::text' + (initialization ? cutColumns : '')
            }`,
             values: [
               consumer.physicalTarget,
@@ -3918,10 +4091,118 @@ export function createNativePublicFilterSourceBinding(
               ...(mixed ? [ports.search.encodeConsumer(consumer)] : []),
             ],
           };
-          if (independent) {
-            // The claim and its exact Source cut are returned by the same native statement.
-            const [row] = (await db.query<CutWitness & { bootstrap: string }>(statement)).rows;
-            if (row) return attachedCut(row.bootstrap, row);
+          if (independent && captureForBorrow && !originalOpening) {
+            // The reader already exists. Sample the original Source snapshot before Search
+            // checks the reader again. Only a funded grant can publish this child.
+            const args = mixed ? statement.values : [...statement.values, ports.search.encodeConsumer(consumer)];
+            const checked = `${eligible}
+              AND EXISTS (SELECT FROM search.public_filter_registration r
+                JOIN search.public_filter_target t USING(partition_no,physical_target)
+                WHERE (r.partition_no,r.id)=(0,$10) AND r.physical_target=$1 AND r.state='active'
+                  AND r.consumer=$12 AND t.incarnation=$2)`;
+            const sampled = await db.query<CutWitness & { bootstrap: string; native_snapshot: string; source_position: string }>({
+              name: mixed ? 'semantic_sample_borrowed_discovery_v1' : 'semantic_sample_borrowed_subject_v1',
+              text: `/* semantic.native-keyed:21:32 */ ${parents}
+                SELECT $5::uuid::text AS bootstrap,$3::uuid::text AS read_definition,$7::text AS consumer,
+                  $8::text AS snapshot_kind,p.epoch AS owner_epoch,'begun'::text AS state,NULL::text AS queried,
+                  parent.job::text AS coverage_publication,parent.generation::text AS coverage_generation,
+                  NULL::text AS withdrawal_digest,pg_current_snapshot()::text AS native_snapshot,p.position::text AS source_position
+                ${checked} AND $6::text='pit:'||$5::uuid::text AND $11::bigint>floor(extract(epoch FROM clock_timestamp())*1000)`,
+              values: args,
+            });
+            const row = sampled.rows[0];
+            if (row) {
+              const install: InstallSampledCut = async (client, store) => {
+                const attachment = {
+                  name: mixed ? 'semantic_attach_borrowed_discovery_v1' : 'semantic_attach_borrowed_subject_v1',
+                  text: `/* semantic.native-keyed:24:42:2 */ ${parents}, attached AS (
+                    INSERT INTO semantic.public_filter_bootstrap
+                      (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,
+                       owner_epoch,source_position,state,coverage_generation,coverage_publication)
+                    SELECT 0,$5,$3,$6::text||':'||parent.job::text,$7,$8,$13::pg_snapshot,
+                      p.epoch,$14::bigint,'begun',parent.generation,parent.job
+                    ${checked} AND parent.job=$15::uuid AND parent.generation=$16::bigint
+                      AND $11::bigint>floor(extract(epoch FROM clock_timestamp())*1000)
+                    ON CONFLICT DO NOTHING RETURNING bootstrap
+                  )
+                  INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
+                  SELECT 0,$10,bootstrap,$11,regexp_replace($1,'(subjects|discovery)-g[1-9][0-9]*$',''),$11
+                  FROM attached RETURNING bootstrap`,
+                  values: [...args,row.native_snapshot,row.source_position,row.coverage_publication,row.coverage_generation],
+                };
+                const installed = client ? await queryOnAccountedClient(client, attachment) : await store.query(attachment);
+                return installed.rowCount === 1;
+              };
+              return attachedCut(row.bootstrap, row, install);
+            }
+          } else if (independent || initialization) {
+            // Original Search work can join the accepted Source cut before it becomes visible.
+            if (originalOpening || initialization) {
+              const captured = await withoutQueryAccounting(() =>
+                withBoundedCommandConnection(
+                  db,
+                  deadline,
+                  (client) =>
+                    measuredQueries(cost, async () => {
+                      const command = (text: string) => queryOnAccountedClient(client, { text });
+                      const begun = await command('BEGIN ISOLATION LEVEL READ COMMITTED');
+                      if (begun.command !== 'BEGIN') throw new BindingError('owner_unavailable');
+                      try {
+                        const result = await queryOnAccountedClient(client, statement);
+                        const row = result.rows[0] as (CutWitness & { bootstrap: string }) | undefined;
+                        const cut = row && (await attachedCut(row.bootstrap, row));
+                        let openedWork: string | undefined;
+                        let preparedWork: string | undefined;
+                        if (cut && originalOpening && 'freshPit' in cut && cut.freshPit?.independent) {
+                          const work = originalOpening.work(cut.bootstrap);
+                          const opened = await cut.freshPit.unopened(work, client);
+                          addCost(cost, opened.cost);
+                          if (!('unopened' in opened) || !opened.unopened) throw new BindingError('binding_mismatch');
+                          originalOpening.admit(cost);
+                          openedWork = work;
+                        }
+                        if (initialization && cut && 'freshPrepared' in cut && cut.freshPrepared) {
+                          const work = initialization.work(cut.bootstrap);
+                          const initialized = await queryOnAccountedClient(client, {
+                            name: 'search_initialize_published_preparation_v2',
+                            text: `/* semantic.native-keyed:2:7:1 */ UPDATE search.public_filter_registration
+                              SET consumer_bootstrap=$6,consumer_work=$7
+                              WHERE (partition_no,id,consumer,definition,physical_target)=($1,$2,$3,$4,$5)
+                                AND state='active' AND consumer_work IS NULL
+                                AND (consumer_bootstrap IS NULL OR consumer_bootstrap=$6) RETURNING id`,
+                            values: [
+                              registration.registration.partition,
+                              registration.registration.id,
+                              ports.search.encodeConsumer(consumer),
+                              registration.registeredDefinition,
+                              consumer.physicalTarget,
+                              cut.bootstrap.id,
+                              work,
+                            ],
+                          });
+                          if (initialized.rowCount !== 1) throw new BindingError('owner_unavailable');
+                          initialization.admit(cost);
+                          preparedWork = work;
+                        }
+                        const commit = await command('COMMIT');
+                        if (commit.command !== 'COMMIT') throw new BindingError('owner_unavailable');
+                        if (cut && preparedWork !== undefined) return { ...cut, preparedWork };
+                        if (cut && 'freshPit' in cut && cut.freshPit && openedWork)
+                          return { ...cut, freshPit: { ...cut.freshPit, openedWork } };
+                        return cut;
+                      } catch (error) {
+                        await command('ROLLBACK').catch(() => {});
+                        throw error;
+                      }
+                    }),
+                  { isUncertainSettledQueryError: () => true },
+                ),
+              );
+              if (captured) return captured;
+            } else {
+              const [row] = (await db.query<CutWitness & { bootstrap: string }>(statement)).rows;
+              if (row) return attachedCut(row.bootstrap, row);
+            }
           } else {
             const [row] = (await db.query<{ bootstrap: string }>(statement)).rows;
             if (row) return attachedCut(row.bootstrap);
@@ -3935,6 +4216,7 @@ export function createNativePublicFilterSourceBinding(
             if (withdrawal?.awaiting) throw new BindingError('owner_unavailable');
           }
         }
+        if (usePublishedCoverage === 'published-only-pit') return fail('owner_unavailable', cost);
         if (mixed) {
           // A second read must not replace the baseline while its original repair
           // is scanning, verifying writers or acknowledging the receiver homes. The
@@ -3975,9 +4257,57 @@ export function createNativePublicFilterSourceBinding(
             return { status: 'repairing' as const, bootstrapId: '0:' + pending.rows[0].bootstrap, cost };
         }
       }
+      let elected: { bootstrap: string } | undefined;
+      if (usePublishedCoverage && !existing && snapshot === 'pit' && 'representation' in capture) {
+        // The caller will use the generation producer's exact registration and capture.
+        // Existing ready or recoverable cuts have already been examined above.
+        if (usePublishedCoverage === 'intrinsic-pit' && capture.populationCoverage === undefined)
+          return { status: 'generation-preparation' as const, cost };
+        const [owner] = (
+          await db.query<{
+            bootstrap: string;
+            read_definition: string;
+            consumer: string;
+            state: string;
+            sealed: boolean;
+            needs_work: boolean;
+          }>(electMixedEnrollment, [
+            resolved.definition.readDefinition,
+            ports.search.encodeConsumer(consumer),
+            consumer.physicalTarget,
+            consumer.incarnation,
+            randomUUID(),
+            encode(consumer),
+          ])
+        ).rows;
+        if (owner?.sealed) throw new BindingError('owner_unavailable');
+        if (owner && (owner.read_definition !== resolved.definition.readDefinition || owner.state !== 'capturing')) {
+          const bootstrapId = '0:' + owner.bootstrap;
+          const repairConsumer = decode<PublicFilterConsumer>(owner.consumer);
+          if (!owner.needs_work) return { status: 'repairing' as const, bootstrapId, repairConsumer, cost };
+          // The concurrent birth may have committed after the election statement took its snapshot.
+          // Recover only its own active, unoccupied registration. A retired donor cannot strand a sibling.
+          const {
+            rows: [registration],
+          } = await db.query<{ work: boolean; bootstrap: string | null }>(
+            `/* semantic.native-keyed:1:3 */ SELECT consumer_work IS NOT NULL AS work,consumer_bootstrap AS bootstrap
+             FROM search.public_filter_registration WHERE (partition_no,physical_target)=(0,$1) AND state='active'
+               AND md5(consumer)=md5($2) AND consumer=$2`,
+            [consumer.physicalTarget, ports.search.encodeConsumer(repairConsumer)],
+          );
+          if (registration?.work && registration.bootstrap === bootstrapId)
+            return { status: 'repairing' as const, bootstrapId, repairConsumer, cost };
+          if (registration && !registration.work) {
+            const donor = await loadDefinition(owner.read_definition, db);
+            if (!('representation' in donor.capture)) throw new BindingError('binding_mismatch');
+            return { status: 'repairing' as const, bootstrapId, repairConsumer, repairCapture: donor.capture, cost };
+          }
+        } else elected = owner;
+      }
       const inserted = existing
         ? { bootstrap: existing.row.bootstrap }
-        : (
+        : (elected ??
+          (
             await nativeSourceQuery(db, beginBootstrap, {
               bootstrap: randomUUID(),
               read_definition: resolved.definition.readDefinition,
@@ -3986,7 +4316,7 @@ export function createNativePublicFilterSourceBinding(
               snapshot_kind: snapshot,
               mixed: 'representation' in capture,
             })
-          )[0];
+          )[0]);
       if (!inserted) throw new BindingError('configuration_changed');
       const cut = existing ?? (await loadBootstrap('0:' + inserted.bootstrap, db, resolved.definition));
       let keyPageAdvanced = false;
@@ -4081,23 +4411,19 @@ export function createNativePublicFilterSourceBinding(
             }
             if (receipts.length !== start - cut.row.account_after + count) break;
           }
-          if (registrationPage) {
-            await adoptPublicFilterRegistrationBaselinePage(db, baseline, receipts, deadline);
-          } else {
-            committed = await adoptPublicFilterCoverageBaselinePage(
-              db,
-              baseline,
-              receipts,
-              deadline,
-              existing?.enrollmentRegistration
-                ? async (client) => {
-                    if (failure || receipts.length !== page.homes) return;
-                    readingCommitted = true;
-                    return loadBootstrap('0:' + inserted.bootstrap, client, resolved.definition);
-                  }
-                : undefined,
-            );
-          }
+          committed = await adoptPublicFilterCoverageBaselinePage(
+            db,
+            baseline,
+            receipts,
+            deadline,
+            existing?.enrollmentRegistration
+              ? async (client) => {
+                  if (failure || receipts.length !== page.homes) return;
+                  readingCommitted = true;
+                  return loadBootstrap('0:' + inserted.bootstrap, client, resolved.definition);
+                }
+              : undefined,
+          );
           if (failure) throw failure.reason;
         } catch (error) {
           if (readingCommitted || ports.access.classifyUnavailability(error) !== 'contention') throw error;
@@ -4126,13 +4452,18 @@ export function createNativePublicFilterSourceBinding(
   ) {
     const input = structuredClone(request),
       deadline = context.deadline;
-    const joined = await joinNative({ queried: input.queried, execution: input.execution }, { deadline }, 'repair');
-    if (joined.status !== 'joined') return joined;
+    const original = await joinNativeCut(
+      { queried: input.queried, execution: input.execution },
+      { deadline },
+      'repair',
+    );
+    if (original.status !== 'joined') return original;
+    const { cut, ...joined } = original;
     let ackAttempted = false;
     const result = await run({ deadline }, async (cost, db) => {
       addCost(cost, joined.cost);
-      const cut = await loadBootstrap(input.bootstrap, db, joined.definition);
       if (
+        cut.bootstrap.id !== input.bootstrap ||
         cut.row.state !== 'adopted' ||
         cut.row.queried !== joined.queried.snapshot.observation ||
         encode(joined.covered) !== encode(cut.bootstrap.covered)
@@ -4198,10 +4529,7 @@ export function createNativePublicFilterSourceBinding(
       // complete flag, an exhausted enumeration or a clean serving probe.
       if (!seal || seal.after < 0 || seal.after > 4096 || (seal.after < 4096 && !seal.step))
         throw new BindingError('owner_unavailable');
-      const terminal = await readPublicFilterRepairVerification(db, chain, seal.terminal);
-      if (!terminal?.complete || terminal.root !== seal.root || terminal.next !== null)
-        throw new BindingError('binding_mismatch');
-      const predecessor = seal.after === 4096 ? terminal.predecessor : seal.predecessor;
+      const predecessor = seal.after === 4096 ? seal.terminal_predecessor : seal.predecessor;
       const original = seal.after === 4096 ? null : decode<RepairRecord>(seal.state);
       const windows: PublicFilterCreationWindow[] = [];
       const batched = publicationCost !== undefined && original?.windowBatch !== undefined;
@@ -4335,8 +4663,23 @@ export function createNativePublicFilterSourceBinding(
       let count = gap === -1 ? windows.length : gap;
       if (windows.length > 0 && count === 0) throw new BindingError('configuration_changed');
       if (batched) cost.candidates += before.length;
-      const readSettlement = () =>
-        ports.search.readRepairSettlement(pool, { queried: input.queried, execution: input.execution }, { deadline });
+      const readSettlement = async () => {
+        const request = { queried: input.queried, execution: input.execution };
+        if (!mixedMaintenance) return ports.search.readRepairSettlement(pool, request, { deadline });
+        const terminalReceipt = {};
+        nativeRepairTerminals.set(terminalReceipt, {
+          binding: bootstrapBinding,
+          bootstrap: cut.bootstrap.id,
+          execution: chain.execution,
+          queried: joined.queried,
+          terminal: { step: seal.terminal, predecessor: seal.terminal_predecessor },
+        });
+        try {
+          return await ports.search.readRepairSettlement(pool, { ...request, terminalReceipt }, { deadline });
+        } finally {
+          nativeRepairTerminals.delete(terminalReceipt);
+        }
+      };
       const spent = publicationCost ? { ...publicationCost } : undefined;
       if (spent) {
         addCost(spent, cost);
@@ -4609,7 +4952,7 @@ export function createNativePublicFilterSourceBinding(
         // page, predecessor and native link together before rechecking live evidence.
         const proof = scope ? await nativeSourceQuery(db, repairProof, { ...keys, binding: chain.binding }) : null;
         const link =
-          !scope && originalSubject
+          !scope && (originalSubject || 'representation' in cut.definition.capture)
             ? await nativeSourceQuery(db, repairLink, { ...keys, binding: chain.binding })
             : null;
         const row = scope ? proof : (link ?? (await nativeSourceQuery(db, repairRead, keys)));
@@ -4680,12 +5023,14 @@ export function createNativePublicFilterSourceBinding(
             row.complete ||
             !subjectHomeScan(record.input) ||
             record.scan?.kind !== 'semantic' ||
+            record.scanAdvance !== undefined ||
             row.input_limit > repairHomeBatchLimit ||
             record.output !== null ||
             receiptDigests.length !== 0)
         )
           throw new BindingError('owner_unavailable');
         let repairs: PublicSourceRepair[] = [];
+        let usesProjectionBuild = false;
         let expected: RepairState | undefined;
         let expectedScan: RepairRecord['scan'];
         let expectedWindowBatch: RepairRecord['windowBatch'];
@@ -4787,6 +5132,7 @@ export function createNativePublicFilterSourceBinding(
           )
             throw new BindingError('owner_unavailable');
           await currentRepairHome(input.bootstrap, input.execution, record.input, page.source, db);
+          usesProjectionBuild = page.status === 'progress';
           // Every locator shares this verified page and its currentness checks.
           repairs = page.repairLocators.map((locator) =>
             producedRepair(input.bootstrap, input.execution, step, page, locator),
@@ -4960,52 +5306,29 @@ export function createNativePublicFilterSourceBinding(
             }
           }
         } else if (record.input.phase === 'advance') {
-          const route = record.input.subject === null ? null : routeOf(record.input.subject);
-          if (
-            route === null ||
-            partitionOf(route) !== record.input.partition ||
-            record.input.epoch === null ||
-            record.next.phase !== 'project' ||
-            record.next.epoch !== record.input.epoch ||
-            record.next.version === null
-          )
-            throw new BindingError('binding_mismatch');
-          const advancement = await nativeSourceQuery(db, repairVersion, {
-            partition_no: record.input.partition,
-            bootstrap: bootstrapId,
-            execution: input.execution,
-            step: record.input.advance,
-            route,
-            subject_id: record.input.subject!,
-          });
-          const owner = await readPartition(db, record.input.partition);
-          if (
-            !advancement ||
-            advancement.transaction_id === null ||
-            advancement.native_xid === null ||
-            advancement.owner_epoch !== record.input.epoch ||
-            BigInt(advancement.position) !== record.next.version ||
-            (record.input.bridgeThrough !== undefined && record.next.version < record.input.bridgeThrough) ||
-            !owner ||
-            owner.writeState !== 'active' ||
-            owner.epoch !== advancement.owner_epoch
-          )
-            throw new BindingError('owner_unavailable');
-          expected = {
-            ...record.input,
-            epoch: owner.epoch,
-            version: BigInt(advancement.position),
-            phase: 'project',
-          };
+          expected = await verifyRepairAdvancement(db, bootstrapId, input.execution, record.input, record.next);
           if (record.input.bridgeThrough !== undefined) {
             if (!subjectPublication || !record.input.resumeBridge) throw new BindingError('binding_mismatch');
             subject = {
               subject: record.input.subject!,
               partition: record.input.partition,
-              epoch: owner.epoch,
+              epoch: expected.epoch!,
               position: record.input.bridgeThrough,
             };
           }
+        }
+        if (record.scanAdvance !== undefined) {
+          if (
+            record.scanAdvance !== true ||
+            (!('representation' in cut.definition.capture) &&
+              !(subjectPublication && record.input.heldBirth === undefined && subjectHomeScan(record.input))) ||
+            record.input.phase !== 'scan' ||
+            record.scan?.kind !== 'semantic' ||
+            expected?.phase !== 'advance' ||
+            expected.advance !== scanAdvanceId(bootstrapId, input.execution, input.predecessor, expected)
+          )
+            throw new BindingError('binding_mismatch');
+          expected = await verifyRepairAdvancement(db, bootstrapId, input.execution, expected, record.next);
         }
         if (
           !expected ||
@@ -5078,6 +5401,7 @@ export function createNativePublicFilterSourceBinding(
             evidence: {
               repairs,
               account: record.account ?? null,
+              usesProjectionBuild,
               ...(subject ? { subject } : {}),
               ...(!scope &&
               record.input.heldBirth === undefined &&
@@ -5164,7 +5488,7 @@ export function createNativePublicFilterSourceBinding(
           {
             identity: {
               bootstrap: nativeId(receipt.bootstrap),
-              execution: execution,
+              execution,
               predecessor: row.predecessor,
             },
             subject: record.input.subject!,
@@ -5221,7 +5545,9 @@ export function createNativePublicFilterSourceBinding(
     },
     async begin(request, context) {
       const result = await beginRetained(request, context);
-      return result.status === 'preparing' || result.status === 'repairing'
+      return result.status === 'preparing' ||
+        result.status === 'repairing' ||
+        result.status === 'generation-preparation'
         ? fail('owner_unavailable', result.cost)
         : result;
     },
@@ -5448,6 +5774,27 @@ export function createNativePublicFilterSourceBinding(
           observations: retired.closing.map((value) => ports.search.decodeState<PublicFilterQueriedObservation>(value)),
           cost,
         };
+      });
+    },
+    async abortClosedOn(owner, client, id, queried, context) {
+      return run(context, async (cost) => {
+        if (owner !== pool || queried.snapshot.kind !== 'pit') return { status: 'separate' as const, cost };
+        const cut = await loadBootstrap(id, client);
+        if (
+          cut.row.queried !== queried.snapshot.observation ||
+          !isDeepStrictEqual(cut.bootstrap.consumer, queried.consumer)
+        )
+          return { status: 'separate' as const, cost };
+        // A receipt is authority only after Search has actually closed this exact observed query.
+        const closed = await client.query(
+          `/* semantic.native-keyed:1:3 */ SELECT 1 FROM search.public_filter_observation
+           WHERE (partition_no,observation,queried,consumer_bootstrap)=(0,$1,$2,$3) AND state='closed'`,
+          [queried.snapshot.observation, ports.search.encodeState(queried), id],
+        );
+        if (closed.rowCount !== 1) return { status: 'separate' as const, cost };
+        const [result] = await nativeSourceQuery(client, abortBootstrap, { bootstrap: cut.row.bootstrap });
+        if (!result) throw new BindingError('configuration_changed');
+        return { status: 'marked' as const, cost };
       });
     },
     async abort(request, context) {
@@ -5687,6 +6034,7 @@ export function createNativePublicFilterSourceBinding(
     addCost(original, spent);
     return settleNative(input, context, original, mixed);
   }
+  populationPageSources.set(bootstrapBinding, ownsSource);
   nativeRepairJoins.set(bootstrapBinding, (request, context) => joinNative(request, context, 'repair'));
   nativeRepairReadBatches.set(bootstrapBinding, async (input, context, read, accounts) => {
     const ids = accounts ? [...new Set(accounts.ids)] : [];
@@ -5940,6 +6288,11 @@ export function createNativePublicFilterSourceBinding(
         input.inputLimit,
         input.usePublishedCoverage ?? false,
         input.definition,
+        undefined,
+        undefined,
+        input.originalOpening,
+        input.preparedCapture,
+        input.captureForBorrow,
       );
     if (input.coldEnrollment) {
       return run(context, async (cost, db) => {
@@ -6125,7 +6478,8 @@ export function createNativePublicFilterSourceBinding(
     if ('bootstrap' in result && result.bootstrap.id !== input.bootstrap)
       return fail('observation_lost', retained.cost);
     // A previously sealed cut returned above. This turn completed an enrollment batch.
-    if (result.status === 'begun') return { ...result, enrollmentAdvanced: true, cost: retained.cost };
+    if (result.status === 'begun')
+      return { ...result, enrollmentAdvanced: true, cost: retained.cost };
     return { ...result, cost: retained.cost };
   });
   nativePublicationCompletions.set(bootstrapBinding, async (request, context, spent) => {

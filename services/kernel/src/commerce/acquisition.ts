@@ -17,13 +17,13 @@ import pending from './acquisition-pending.sql';
 import disposition from './acquisition-disposition.sql';
 import cash from './acquisition-cash.sql';
 import orderRead from './store-order-read.sql';
+import workOwned from './work-buyout-acquisition-owned.sql';
+import workPending from './work-buyout-acquisition-pending.sql';
+import { decodeWorkBuyoutTerms, workBuyoutAcquisitionKey, type WorkBuyoutTerms } from './work-buyout.ts';
 
 type Client = Pick<PoolClient, 'query'>;
-type CapturedBenefit = CapturedContentEdition | CapturedContentPost;
-type NativeCapture = Readonly<{
-  contentEdition?: CapturedContentEdition | null;
-  contentPost?: CapturedContentPost | null;
-}>;
+type CapturedBenefit = CapturedContentEdition | CapturedContentPost | WorkBuyoutTerms;
+type NativeCapture = Pick<Order, 'contentEdition' | 'contentPost' | 'workBuyout'>;
 
 export class BenefitAcquisitionError extends Error {
   constructor(
@@ -36,13 +36,15 @@ export class BenefitAcquisitionError extends Error {
 }
 
 function captureOf(value: NativeCapture): CapturedBenefit | null {
-  if (value.contentEdition != null && value.contentPost != null) throw new AccessUnavailableError('overloaded');
-  return value.contentEdition ?? value.contentPost ?? null;
+  const captures = [value.contentEdition, value.contentPost, value.workBuyout].filter((capture) => capture != null);
+  if (captures.length > 1) throw new AccessUnavailableError('overloaded');
+  return captures[0] ?? null;
 }
 
 function key(buyerAccountId: string, capture: CapturedBenefit) {
   const route = routeOf(buyerAccountId);
   if (route === null) throw new TypeError('Invalid acquisition buyer');
+  if ('kind' in capture) return { route, buyer_account_id: buyerAccountId, benefit: workBuyoutAcquisitionKey(capture) };
   const benefit =
     capture.benefit.kind === 'content-edition'
       ? copyContentEditionBenefit(capture.benefit)
@@ -51,10 +53,22 @@ function key(buyerAccountId: string, capture: CapturedBenefit) {
 }
 
 function sameBenefit(
-  editionSerialized: string | null,
-  postSerialized: string | null,
+  row: {
+    contentEdition: string | null;
+    contentPost: string | null;
+    workBuyout?: string | null;
+  },
   capture: CapturedBenefit,
 ): boolean {
+  const { contentEdition: editionSerialized, contentPost: postSerialized, workBuyout } = row;
+  if ('kind' in capture)
+    return (
+      editionSerialized === null &&
+      postSerialized === null &&
+      workBuyout != null &&
+      workBuyoutAcquisitionKey(decodeWorkBuyoutTerms(JSON.parse(workBuyout))) === workBuyoutAcquisitionKey(capture)
+    );
+  if (workBuyout != null) return false;
   if (capture.benefit.kind === 'content-edition') {
     if (postSerialized !== null) return false;
     const actual = decodeCapturedContentEdition(editionSerialized);
@@ -70,7 +84,7 @@ function sameBenefit(
 /** Caller owns the buyer-home transaction. No pool, provider or Content checkout is acquired here. */
 export async function lockBenefitAcquisition(
   client: Client,
-  order: Pick<Order, 'id' | 'buyerAccountId' | 'contentEdition' | 'contentPost'>,
+  order: Pick<Order, 'id' | 'buyerAccountId'> & NativeCapture,
 ) {
   const capture = captureOf(order);
   if (!capture) return null; // Historical subject-only UNKNOWN is not an acquisition slot.
@@ -81,21 +95,29 @@ export async function lockBenefitAcquisition(
   return row.orderId;
 }
 
-/** Must run after ordinary current authorization/replay and exact native Content capture. */
+function workLookup(input: ReturnType<typeof key>, terms: WorkBuyoutTerms) {
+  return {
+    route: input.route,
+    buyer_account_id: input.buyer_account_id,
+    work_id: terms.workId,
+    programme_id: terms.programmeId,
+  };
+}
+
+/** Must run after current authorization/replay and exact native benefit capture. */
 export async function admitBenefitAcquisition(
   client: Client,
   buyer: AccountActor,
   orderId: string,
-  capture: CapturedBenefit,
+  nativeCapture: NativeCapture,
 ): Promise<void> {
+  const capture = captureOf(nativeCapture);
+  if (!capture) throw new AccessUnavailableError('overloaded');
   const input = key(buyer.accountId, capture);
-  const nativeCapture: NativeCapture =
-    capture.benefit.kind === 'content-edition'
-      ? { contentEdition: capture as CapturedContentEdition }
-      : { contentPost: capture as CapturedContentPost };
   await lockBenefitAcquisition(client, { id: orderId, buyerAccountId: buyer.accountId, ...nativeCapture });
-  const active = await owned.run(client, input);
-  const unresolved = active ? null : await pending.run(client, input);
+  const work = 'kind' in capture ? workLookup(input, capture) : null;
+  const active = work ? await workOwned.run(client, work) : await owned.run(client, input);
+  const unresolved = active ? null : work ? await workPending.run(client, work) : await pending.run(client, input);
   const priorId = active?.orderId ?? unresolved?.id;
   if (priorId !== undefined) {
     // Validate the actual native own order as well as the exact entitlement, never a projected locator.
@@ -104,14 +126,12 @@ export async function admitBenefitAcquisition(
       !prior ||
       routeOf(priorId) !== input.route ||
       prior.buyerAccountId !== buyer.accountId ||
-      !sameBenefit(prior.contentEdition, prior.contentPost, capture) ||
+      !sameBenefit(prior, capture) ||
       (active &&
         (routeOf(active.id) !== input.route ||
           active.accountId !== buyer.accountId ||
-          !sameBenefit(active.contentEdition, active.contentPost, capture))) ||
-      (unresolved &&
-        (unresolved.buyerAccountId !== buyer.accountId ||
-          !sameBenefit(unresolved.contentEdition, unresolved.contentPost, capture)))
+          !sameBenefit(active, capture))) ||
+      (unresolved && (unresolved.buyerAccountId !== buyer.accountId || !sameBenefit(unresolved, capture)))
     )
       throw new AccessUnavailableError('overloaded');
     throw new BenefitAcquisitionError(active ? 'benefit_already_owned' : 'acquisition_pending', {
@@ -128,7 +148,9 @@ export async function canActivateBenefit(client: Client, order: Order): Promise<
   if (!capture) return false;
   const incumbent = await lockBenefitAcquisition(client, order);
   if (incumbent !== order.id) return false;
-  const active = await owned.run(client, key(order.buyerAccountId, capture));
+  const input = key(order.buyerAccountId, capture);
+  const active =
+    'kind' in capture ? await workOwned.run(client, workLookup(input, capture)) : await owned.run(client, input);
   return !active || active.orderId === order.id;
 }
 
@@ -188,7 +210,7 @@ export function verifiedAcquisitionRelease(order: Order, snapshot: CheckoutSnaps
 /** Native order revision is held by the creation/refresh apply; this metadata never rewrites money/history. */
 export async function recordAcquisitionDisposition(
   client: Client,
-  order: Pick<Order, 'id' | 'buyerAccountId' | 'contentEdition' | 'contentPost' | 'revision'>,
+  order: Pick<Order, 'id' | 'buyerAccountId' | 'revision'> & NativeCapture,
   release: AcquisitionRelease | null,
 ) {
   if (!captureOf(order)) return false;

@@ -108,13 +108,15 @@ export function TrendingSearchesSection({
     <section
       ref={focus.regionRef}
       tabIndex={-1}
-      className="space-y-2 pt-5"
+      className="space-y-1 pt-4"
       aria-label={m.header_search_trending_searches({}, options)}
       aria-busy={state.status === 'loading'}
       data-trending-searches
     >
       <div className="px-2">
-        <h3 className="text-sm font-semibold">{m.header_search_trending_searches({}, options)}</h3>
+        <h3 className="text-[13px] font-medium text-muted-foreground">
+          {m.header_search_trending_searches({}, options)}
+        </h3>
       </div>
       {values.length ? (
         <ul>
@@ -124,7 +126,7 @@ export function TrendingSearchesSection({
                 ref={index === 0 ? focus.firstTermRef : undefined}
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-7 w-full justify-start gap-3 whitespace-normal px-2 text-start"
+                className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-2 text-start text-sm font-normal"
                 onClick={() => onSelect?.(query)}
               >
                 <TrendingUp aria-hidden="true" />
@@ -134,7 +136,7 @@ export function TrendingSearchesSection({
           ))}
         </ul>
       ) : (
-        <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
+        <p role="status" className="px-2 py-1 text-sm text-muted-foreground">
           {state.status === 'loading'
             ? m.trending_loading({}, options)
             : state.status === 'preparing'

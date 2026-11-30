@@ -286,6 +286,8 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
     languages?: readonly string[];
     collectionQuery?: import('../library/collection-discovery-source.ts').CollectionDiscoveryQuery;
     descriptions?: boolean;
+    /** The installed text matcher only consumes public names, aliases and descriptions. */
+    currentTextProjection?: 'terms';
     currentTextMatches?: (subject: IndexedSubject, query: TextNode) => Promise<RelationFacetMatch>;
     textQuery?: TextNode;
     /** Credited-creator text verifies each candidate's engine evidence against the producer, not its names. */
@@ -304,6 +306,8 @@ export type DiscoveryConsumerCaptureInput = Omit<PublicFilterConsumerCaptureInpu
     representation: 'discovery-v1';
     filterDocument: DiscoveryFilterDocument | undefined;
     comparator: 'mixed-public-v1';
+    /** The generation producer enrolls the intrinsic mixed text, kind and order writer dependencies on its original. */
+    populationCoverage?: 'intrinsic-v1';
     /** Credited-creator text matches Persons credited on works; `text` is then the creator-name operand. */
     textField?: 'credited_creator';
     creditQualifiers?: readonly {

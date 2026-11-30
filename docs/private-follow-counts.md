@@ -264,6 +264,10 @@ boundary. Initialize new targets' totals in their native transaction. Install a 
 topology as unready before accepting count-affecting writes. The runtime uses the installed native partition topology, a fan-out-16 depth-three health tree and indexed
 source/account pending probes. No queue heartbeat alone supplies readiness.
 
+The scheduler coalesces concurrent sweeps within each executing application version. When an upgrade leaves a
+predecessor sweep in flight, the active version can still sample every installed home from native storage. A worker
+with missing or overdue root sampling starts that same coalesced sweep on launch.
+
 ## Cost bounds and operational limits
 
 Let `A` be a follower's own stored follow rows, `E` pairs of affected originals, `D <= 4096` installed physical

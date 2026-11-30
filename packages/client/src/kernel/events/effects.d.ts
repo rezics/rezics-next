@@ -17,7 +17,7 @@ export type NativeEffect = {
     name: string;
     types: string[];
     delivery: 'native';
-    admit(client: PoolClient, event: CloudEvent): Promise<void>;
+    admit(client: PoolClient, event: CloudEvent): Promise<void | 'completed'>;
     /** Handles durable generic deliveries queued before this consumer moved to native admission. */
     run?: Effect['run'];
 };

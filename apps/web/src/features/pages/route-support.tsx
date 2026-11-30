@@ -37,7 +37,7 @@ export function SubjectLink({ href, lang, className, children }: LinkProps) {
 }
 
 /** The words a subject page needs from the site's messages. Ordinary routes keep the ambient locale. */
-export function subjectPageMessages(locale?: string): PageMessages {
+export function subjectPageMessages(locale?: string): Required<PageMessages> {
   const options = locale === undefined ? undefined : { locale: locale as never };
   return {
     unknown: m.subject_value_unknown({}, options),

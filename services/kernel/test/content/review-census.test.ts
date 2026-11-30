@@ -1,8 +1,19 @@
 import { afterAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { createWorkClient, WORK_APPLICATION } from '../../src/work/client.ts';
 import { createThread, revisePost } from '../../src/content/commands.ts';
-import { createReviewDiscoverySource, pendingReviewCensusHomes } from '../../src/content/review-discovery.ts';
-import { maintainReviewCensusBatch, REVIEW_CENSUS_BATCH_PAGES } from '../../src/content/review-census-work.ts';
+import {
+  createReviewDiscoverySource,
+  pendingReviewCensusHomes,
+  refreshEmptyReviewCensusHomes,
+} from '../../src/content/review-discovery.ts';
+import {
+  maintainReviewCensusBatch,
+  registerReviewCensusWork,
+  REVIEW_CENSUS_WORKFLOW,
+  REVIEW_CENSUS_BATCH_PAGES,
+} from '../../src/content/review-census-work.ts';
 import { softDeletePost } from '../../src/content/erase-post.ts';
 import { restorePost } from '../../src/content/restore-post.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -43,7 +54,8 @@ test('a census maintenance turn yields after bounded progress and stops when aut
 
 test('a retained native census resumes, replaces restored lifecycles and keeps incomplete authority preparing', async () => {
   const signed = await fixture.context();
-  const author = () => fixture.access.authenticate(signed.bearer, { pool: fixture.pool, deadline: Date.now() + 30_000 });
+  const author = () =>
+    fixture.access.authenticate(signed.bearer, { pool: fixture.pool, deadline: Date.now() + 30_000 });
   const board = (
     await fixture.reader.query("SELECT route,board_id FROM content.board WHERE realm_id IS NULL AND purpose='reviews'")
   ).rows[0]!;
@@ -284,6 +296,10 @@ test('an empty census and a stale cut remain distinguishable from a complete zer
   try {
     const missing = partition - 1;
     expect(await pendingReviewCensusHomes(fixture.pool, [partition, missing], Date.now() + 30_000)).toEqual([missing]);
+    expect(await refreshEmptyReviewCensusHomes(fixture.pool, [partition, missing], Date.now() + 30_000)).toEqual([
+      partition,
+      missing,
+    ]);
     expect(await source.maintainCensus(partition)).toMatchObject({ state: 'preparing', examined: 0 });
   } finally {
     await fixture.reader.query('DELETE FROM content.review_discovery_work WHERE route=$1 AND id=$2', [
@@ -305,3 +321,90 @@ test('an empty census and a stale cut remain distinguishable from a complete zer
   }
   expect(await source.count(partition)).toMatchObject({ unavailable: true });
 });
+
+test('a real scheduled round renews eight empty cuts with one durable step and keeps raced owners due', async () => {
+  const homes = Array.from({ length: 8 }, (_, index) => 0xa60 + index);
+  for (const home of homes)
+    expect(await source.maintainCensus(home)).toMatchObject({ state: 'exhausted', examined: 0 });
+  const read = async () =>
+    (
+      await fixture.reader.query(
+        'SELECT generation,revision::text FROM content.review_census_installation WHERE route=ANY($1::integer[]) ORDER BY route',
+        [homes.map((home) => home * 16)],
+      )
+    ).rows;
+  const before = await read();
+  const advance = (chosen: number[]) =>
+    fixture.reader.query('UPDATE core.partition SET position=position+1 WHERE partition_no=ANY($1::integer[])', [
+      chosen,
+    ]);
+  await advance(homes);
+  const observer = observeSql(fixture.pool);
+  const home = homes[0]!;
+  try {
+    // A native cut changes after the first, deliberately unlocked read.
+    const barrier = observer.hold(
+      { statement: 'SELECT partition_no FROM core.partition WHERE partition_no=$1 FOR SHARE' },
+      'before',
+    );
+    const pending = refreshEmptyReviewCensusHomes(fixture.pool, [home], Date.now() + 30_000);
+    try {
+      await barrier.entered;
+      await advance([home]);
+    } finally {
+      barrier.release();
+    }
+    expect(await pending).toEqual([home]);
+    expect(await read()).toEqual(before);
+  } finally {
+    await observer.close();
+  }
+  const url = process.env.DATABASE_URL!;
+  const client = await createWorkClient(url);
+  const queue = 'review-census-test';
+  const workflowID = crypto.randomUUID();
+  const env = {
+    KERNEL_ROUTE_KEY: Buffer.from(routeKey).toString('base64url'),
+    KERNEL_SESSION_KEYS: '1:' + Buffer.from(tokens.keys.get(1)!).toString('base64url'),
+    AUTH_ISSUER: 'https://issuer.test',
+    AUTH_AUDIENCE: 'https://kernel.test',
+    AUTH_JWKS_URL: 'https://issuer.test/jwks',
+  };
+  registerReviewCensusWork({ pool: fixture.pool, clock: () => new Date(), env }, fixture.access, homes);
+  try {
+    DBOS.setConfig({
+      name: WORK_APPLICATION,
+      systemDatabaseUrl: url,
+      systemDatabaseSchemaName: 'dbos',
+      runMigrations: false,
+      logLevel: 'error',
+    });
+    await client.registerQueue(queue);
+    await DBOS.launch();
+    const sweep = await client.enqueue(
+      { queueName: queue, workflowName: REVIEW_CENSUS_WORKFLOW, workflowID },
+      new Date(),
+      null,
+    );
+    await sweep.getResult({ pollingIntervalMs: 20 });
+    const steps = await client.listWorkflowSteps(workflowID);
+    expect(steps?.filter((step) => step.name === 'content.review-census.group-page')).toHaveLength(1);
+    expect(
+      (
+        await fixture.reader.query('SELECT count(*)::int AS n FROM dbos.workflow_status WHERE parent_workflow_id=$1', [
+          workflowID,
+        ])
+      ).rows[0]!.n,
+    ).toBe(0);
+    const after = await read();
+    for (let i = 0; i < homes.length; i++) {
+      expect(after[i]!.generation).not.toBe(before[i]!.generation);
+      expect(BigInt(after[i]!.revision)).toBe(BigInt(before[i]!.revision) + 2n);
+      expect(await source.censusCoverage(homes[i]!)).toMatchObject({ installed: true, missing: 'empty-population' });
+    }
+    expect(await pendingReviewCensusHomes(fixture.pool, homes, Date.now() + 30_000)).toEqual([]);
+  } finally {
+    await DBOS.shutdown({ deregister: true });
+    await client.close();
+  }
+}, 60_000);

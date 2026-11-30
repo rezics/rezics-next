@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import type { KindCataloguePin } from '@rezics/definitions';
 import type {
   PublicCanonicalCaptureInput,
@@ -11,6 +12,7 @@ import type {
   PublicFilterCost,
   PublicFilterDependencyKey,
   PublicFilterProjectionMeaning,
+  SourceBindingFailureReason,
 } from '../semantic/index.ts';
 import type { OpenSearch } from './opensearch.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
@@ -45,6 +47,17 @@ export type CustodyRetainedDefinition = Omit<CustodyDefinition<PublicCanonicalCa
       }>;
   }>;
 export type CustodyRegistration = Readonly<{ partition: number; id: string }>;
+/** One request's native physical preflight. Its inventory alone cannot authorize a PIT grant. */
+export type CustodyPitPreflight = Readonly<{
+  /** An existing physical locator was found. Attachment still rechecks its live witness. */
+  readonly hasCandidate?: true;
+  /** Present only for the original opener elected after checking the physical inventory. */
+  original?: Readonly<{
+    claim: Readonly<{ id: string }>;
+    cancelUndispatched(): Promise<CustodyCost | undefined>;
+  }>;
+  release(): void;
+}>;
 export type CustodyExecution = Readonly<{
   id: string;
   start: PrivacyReductionStart;
@@ -60,16 +73,9 @@ export type CustodyCost = PublicFilterCost &
   Readonly<{ statements: number; rows: number; bytes: number; engineRequests: number }>;
 export type CustodyFailure = Readonly<{
   status: 'unready' | 'unavailable';
-  reason:
-    | 'source_missing'
-    | 'configuration_changed'
-    | 'definition_missing'
-    | 'observation_lost'
-    | 'execution_missing'
-    | 'binding_mismatch'
-    | 'owner_unavailable'
-    | 'identity_pending'
-    | 'deadline';
+  reason: SourceBindingFailureReason;
+  /** The expected Discovery allocation failed its physical format or UUID check. */
+  physicalChanged?: true;
   cost: CustodyCost;
 }>;
 export type CustodyFound = Readonly<{
@@ -83,6 +89,7 @@ export type CustodyFound = Readonly<{
 export type CustodyRetained = Readonly<{
   status: 'retained';
   claimWork?: string;
+  materializing?: Readonly<{ work: string; use: CustodyUse; expiresAt: number }>;
   queried: PublicFilterQueriedObservation;
   cost: CustodyCost;
 }>;
@@ -155,12 +162,19 @@ export type RetainedRepairSettlement = Readonly<{
   }> | null;
 }>;
 export interface PublicFilterCustody {
+  preflightPit?(
+    registration: CustodyRegistration,
+    keepAliveMs: number,
+    search: OpenSearch,
+    context: PublicFilterConsumerContext,
+  ): Promise<{ status: 'planned'; preflight: CustodyPitPreflight; cost: CustodyCost } | CustodyFailure>;
   register(
     request: Readonly<{
       definition: CustodyDefinition<PublicCanonicalCaptureInput>;
       physicalTarget: string;
       consumerGeneration: string;
       projectionGeneration: string;
+      discoveryGeneration?: Readonly<{ uuid: string; incarnation: string }>;
       catalogue?: KindCataloguePin | null;
     }>,
     search: OpenSearch,
@@ -169,12 +183,17 @@ export interface PublicFilterCustody {
     | Readonly<{
         status: 'registered';
         consumerWork?: string | null;
+        consumerBootstrap?: string | null;
         registration: CustodyRegistration;
         consumer: PublicFilterConsumer;
         cost: CustodyCost;
       }>
     | CustodyFailure
   >;
+  /**
+   * @param admitPhysicalOpen An original grant returns the budget check immediately before physical dispatch.
+   * @param claimWork Moves the opener's recovery work with its retained physical receipt.
+   */
   openPit(
     request: Readonly<{
       registration: CustodyRegistration;
@@ -184,10 +203,30 @@ export interface PublicFilterCustody {
     }>,
     search: OpenSearch,
     context: PublicFilterConsumerContext,
-    /** An original grant returns the budget check to perform immediately before its sole physical dispatch. */
-    admitPhysicalOpen?: () => Promise<(() => void) | undefined>,
-    /** Move this exact opener's recovery work with its retained physical receipt. */
-    claimWork?: Readonly<{ previous: string; retained(queried: PublicFilterQueriedObservation): string }>,
+    admitPhysicalOpen?: (client?: PoolClient) => Promise<(() => void) | undefined>,
+    claimWork?: Readonly<{
+      previous: string;
+      retained(queried: PublicFilterQueriedObservation): string;
+      /** Check the serving target before checkout, then adopt the exact logical receipt in its transaction. */
+      handoff?: Readonly<{
+        checkTarget(queried: PublicFilterQueriedObservation, cost: CustodyCost): Promise<void>;
+        prepareTransaction?(client: PoolClient): Promise<void>;
+        /** The first window uses named, keyed statements on this transaction. */
+        genericPlans?: true;
+        adopt(
+          client: PoolClient,
+          queried: PublicFilterQueriedObservation,
+          retainedWork: string,
+          cost: CustodyCost,
+        ): Promise<void>;
+      }>;
+    }>,
+    preflight?: CustodyPitPreflight,
+    materialization?: Readonly<{
+      bootstrap: string;
+      previous: string;
+      retained(queried: PublicFilterQueriedObservation): string;
+    }>,
   ): Promise<CustodyRetained | CustodyFailure>;
   /** Immutable SQL prepared input owned by this observation, not a mutable cache or population proof. */
   retainPrepared(
@@ -209,6 +248,7 @@ export interface PublicFilterCustody {
       generation: bigint;
     }>,
     context: PublicFilterConsumerContext,
+    roleClient?: PoolClient,
   ): Promise<Readonly<{ status: 'found'; frontier: CustodyPreparationFrontier; cost: CustodyCost }> | CustodyFailure>;
   /** Atomically append one bounded step and advance its indexed raw/output frontier. */
   appendPreparationSegment(
@@ -230,8 +270,20 @@ export interface PublicFilterCustody {
       retain?: Readonly<{ covered: PrivacyReductionStart; expiresAt: number }>;
     }>,
     context: PublicFilterConsumerContext,
+    completion?: Readonly<{
+      materializing: PublicFilterQueriedObservation;
+      closeMaterializer?: true;
+      use: CustodyUse;
+      previous: string;
+      retained(queried: PublicFilterQueriedObservation): string;
+    }>,
   ): Promise<
-    | Readonly<{ status: 'appended' | 'replayed'; queried?: PublicFilterQueriedObservation; cost: CustodyCost }>
+    | Readonly<{
+        status: 'appended' | 'replayed';
+        queried?: PublicFilterQueriedObservation;
+        retainedWork?: string;
+        cost: CustodyCost;
+      }>
     | CustodyFailure
   >;
   /** Create or recover the prepared observation after raw Search exhaustion; still unreadable until finalization. */
@@ -257,6 +309,7 @@ export interface PublicFilterCustody {
       outputCount: number;
     }>,
     context: PublicFilterConsumerContext,
+    roleClient?: PoolClient,
   ): Promise<Readonly<{ status: 'complete' | 'verifying'; cost: CustodyCost }> | CustodyFailure>;
   /** One indexed output-ordinal window. It never includes the stored owner witness. */
   readPreparedWindow(
@@ -272,6 +325,7 @@ export interface PublicFilterCustody {
     queried: PublicFilterQueriedObservation,
     context: PublicFilterConsumerContext,
     readConsumerWork?: boolean,
+    roleClient?: PoolClient,
   ): Promise<
     Readonly<{ status: 'acquired'; use: CustodyUse; consumerWork?: string | null; cost: CustodyCost }> | CustodyFailure
   >;
@@ -282,6 +336,7 @@ export interface PublicFilterCustody {
   release(
     use: CustodyUse,
     context: PublicFilterConsumerContext,
+    role?: Readonly<{ client: PoolClient; afterCommit(notify: () => void): void }>,
   ): Promise<Readonly<{ status: 'released'; cost: CustodyCost }> | CustodyFailure>;
   /** Retain the actual query response locator under the existing active use, including malformed results. */
   retainPit(
@@ -299,7 +354,8 @@ export interface PublicFilterCustody {
     search: OpenSearch,
     context: PublicFilterConsumerContext,
     release?: CustodyUse,
-  ): Promise<Readonly<{ status: 'closed'; consumerWork: string | null; cost: CustodyCost }> | CustodyFailure>;
+    settle?: (client: PoolClient, work: string | null) => Promise<boolean>,
+  ): Promise<Readonly<{ status: 'closed'; consumerWork: string | null; settled?: true; cost: CustodyCost }> | CustodyFailure>;
   retire(
     registration: CustodyRegistration,
     context: PublicFilterConsumerContext,

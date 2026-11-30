@@ -1,4 +1,5 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { enqueueWorkflows, isShardedSystemDatabase, prepareEnqueuedWorkflow } from '@dbos-inc/dbos-sdk/eventreceiver';
 import pg, { type Pool, type PoolClient } from 'pg';
 import { DBOS_SCHEMA, WORK_APPLICATION } from '../work/client.ts';
 import { createWorkClient } from '../work/client.ts';
@@ -32,7 +33,7 @@ export type NativeEffect = {
   name: string;
   types: string[];
   delivery: 'native';
-  admit(client: PoolClient, event: CloudEvent): Promise<void>;
+  admit(client: PoolClient, event: CloudEvent): Promise<void | 'completed'>;
   /** Handles durable generic deliveries queued before this consumer moved to native admission. */
   run?: Effect['run'];
 };
@@ -47,9 +48,17 @@ const hasAdmissionSubscribers = new WeakMap<
   NonNullable<RegisteredEffects['admit']>,
   (envelopes: readonly Envelope[]) => boolean
 >();
-const identityOriginalPreparations = new WeakMap<
+const installedEffects = new WeakMap<
   RegisteredEffects,
-  (envelopes: readonly Envelope[]) => Promise<void>
+  {
+    enqueue: RegisteredEffects['enqueue'];
+    admit: NonNullable<RegisteredEffects['admit']>;
+    usesPool(candidate: Pool): boolean;
+    admitToQueue: NonNullable<RegisteredEffects['admit']>;
+    prepareOriginals(envelopes: readonly Envelope[]): Promise<void>;
+    enqueueAdmitted(envelopes: readonly Envelope[]): Promise<void>;
+    noEffects(envelopes: readonly Envelope[]): boolean;
+  }
 >();
 
 type WorkOptions = { databaseUrl: string; executorId?: string; systemDatabasePool?: Pool };
@@ -88,7 +97,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       }
       await effect.run(event);
       const selected = pool ?? compatibilityPool;
-      if (selected)
+      if (selected && !ERASURE_LOCATOR_EFFECTS.has(name))
         await selected.query(
           "UPDATE core.history_event_consumer SET state='completed' WHERE workflow_id=$1 AND state='open'",
           [DBOS.workflowID],
@@ -115,7 +124,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
     { name: 'effect' },
   );
 
-  const admit = async (client: PoolClient, envelopes: readonly Envelope[]) => {
+  const admit = async (client: PoolClient, envelopes: readonly Envelope[], openLocators = false) => {
     const orderedEnvelopes = envelopes
       .map((envelope, index) => ({ envelope, index }))
       .sort((left, right) => {
@@ -123,39 +132,62 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
         if (left.envelope.position > right.envelope.position) return 1;
         return left.index - right.index;
       });
+    const locators: { workflow_id: string; effect: string }[] = [];
+    const admissions: {
+      partition_no: number;
+      position: string;
+      event_seq: number;
+      consumer: string;
+      workflow_id: string;
+    }[] = [];
+    const insertAdmissions = async () => {
+      if (!admissions.length) return;
+      await client.query(
+        `INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id)
+         SELECT partition_no,position,event_seq,consumer,workflow_id
+         FROM jsonb_to_recordset($1::jsonb) AS a(partition_no integer,position bigint,event_seq integer,consumer text,workflow_id text)
+         ON CONFLICT DO NOTHING`,
+        [JSON.stringify(admissions)],
+      );
+      admissions.length = 0;
+    };
     for (const { envelope } of orderedEnvelopes) {
       for (const [eventSeq, event] of envelope.events.entries()) {
         for (const effect of subscribers.get(event.type) ?? []) {
-          await client.query(
-            `INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id)
-                 VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
-            [
-              envelope.partition,
-              envelope.position.toString(),
-              eventSeq,
-              effect.name,
-              effectWorkflowId(envelope, eventSeq, effect.name),
-            ],
-          );
-          if (effect.admit) await effect.admit(client, event);
+          const workflowId = effectWorkflowId(envelope, eventSeq, effect.name);
+          if (openLocators && effect.delivery !== 'native' && ERASURE_LOCATOR_EFFECTS.has(effect.name))
+            locators.push({ workflow_id: workflowId, effect: effect.name });
+          admissions.push({
+            partition_no: envelope.partition,
+            position: envelope.position.toString(),
+            event_seq: eventSeq,
+            consumer: effect.name,
+            workflow_id: workflowId,
+          });
+          // An owner hook can observe its own admission and preceding consumers only.
+          if (effect.admit || admissions.length === 64) await insertAdmissions();
+          const disposition = await effect.admit?.(client, event);
           if (effect.delivery === 'native')
             await client.query(
-              `UPDATE core.history_event_consumer SET state='transferred'
+              `UPDATE core.history_event_consumer SET state=$5
                  WHERE partition_no=$1 AND position=$2 AND event_seq=$3 AND consumer=$4 AND state='open'`,
-              [envelope.partition, envelope.position.toString(), eventSeq, effect.name],
+              [envelope.partition, envelope.position.toString(), eventSeq, effect.name, disposition ?? 'transferred'],
             );
         }
       }
     }
+    await insertAdmissions();
+    if (locators.length) await openLocatorWork(client, locators);
   };
 
   // Independent native source and receiving commands finish before the generic consumer
   // transaction opens. Neither a consumer state nor a child receipt issues this association.
+  const durableEffects = [...byName.values()].filter((effect) => effect.delivery !== 'native');
   const prepareIdentityOriginals = async (envelopes: readonly Envelope[]) => {
     for (const envelope of envelopes)
       for (const [eventSeq, event] of envelope.events.entries()) {
-        for (const effect of byName.values())
-          if (effect.delivery !== 'native' && isIdentityOriginalEffect(effect, event)) {
+        for (const effect of durableEffects)
+          if (isIdentityOriginalEffect(effect, event)) {
             await associateIdentityFxOriginal(
               effect,
               locatorPool(),
@@ -167,31 +199,25 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       }
   };
 
-  const registered: RegisteredEffects = {
-    admit,
-    ...(subscribers
-      .get(IDENTITY_EPOCH_ADMITTED)
-      ?.some((effect) => effect.delivery !== 'native' && effect.queue === 'governance') && {
-      scanPriority: (client: PoolClient) => scanIdentityAdmission.run(client, { consumer: EFFECTS_CONSUMER }),
-    }),
-    async enqueue(envelopes) {
-      // Direct enqueuers converge on the same durable original too.
-      await prepareIdentityOriginals(envelopes);
-      const partitions = new Map<
-        number,
-        Array<{ envelope: Envelope; eventSeq: number; event: CloudEvent; effect: Effect }>
-      >();
-      for (const envelope of envelopes) {
-        for (const [eventSeq, event] of envelope.events.entries()) {
-          for (const effect of subscribers.get(event.type) ?? []) {
-            if (effect.delivery !== 'native') {
-              const jobs = partitions.get(envelope.partition) ?? [];
-              jobs.push({ envelope, eventSeq, event, effect });
-              partitions.set(envelope.partition, jobs);
-            }
+  async function enqueue(envelopes: readonly Envelope[], admitted: boolean) {
+    // Direct enqueuers converge on the same durable original too.
+    if (!admitted) await prepareIdentityOriginals(envelopes);
+    const partitions = new Map<
+      number,
+      Array<{ envelope: Envelope; eventSeq: number; event: CloudEvent; effect: Effect }>
+    >();
+    for (const envelope of envelopes) {
+      for (const [eventSeq, event] of envelope.events.entries()) {
+        for (const effect of subscribers.get(event.type) ?? []) {
+          if (effect.delivery !== 'native') {
+            const jobs = partitions.get(envelope.partition) ?? [];
+            jobs.push({ envelope, eventSeq, event, effect });
+            partitions.set(envelope.partition, jobs);
           }
         }
       }
+    }
+    if (!admitted) {
       const locatorRows = [...partitions.values()].flatMap((jobs) =>
         jobs
           .filter(({ effect }) => ERASURE_LOCATOR_EFFECTS.has(effect.name))
@@ -201,40 +227,89 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
           })),
       );
       if (locatorRows.length > 0) {
-        // A separate autocommit transaction precedes every enqueue, including partial batch failure.
         await openLocatorWork(locatorPool(), locatorRows);
       }
-      await Promise.all(
-        [...partitions.entries()].map(async ([partition, jobs]) => {
-          jobs.sort((left, right) =>
-            left.envelope.position === right.envelope.position
-              ? left.eventSeq - right.eventSeq
-              : left.envelope.position < right.envelope.position
-                ? -1
-                : 1,
-          );
-          for (const { envelope, eventSeq, event, effect } of jobs) {
-            if (isIdentityOriginalEffect(effect, event)) requireIdentityFxOriginalDispatch(effect, locatorPool());
-            const queue = ERASURE_LOCATOR_EFFECTS.has(effect.name)
-              ? LOCATOR_EFFECTS_QUEUE
-              : (effect.queue ?? EFFECTS_QUEUE);
-            await DBOS.startWorkflow(workflow, {
-              workflowID: effectWorkflowId(envelope, eventSeq, effect.name),
-              workflowIDReusePolicy: 'return-existing',
-              queueName: queue,
-              ...(queue === 'governance'
-                ? {}
-                : { enqueueOptions: { queuePartitionKey: `${effect.name}:${partition}` } }),
-            })(effect.name, event);
+    }
+    await Promise.all(
+      [...partitions.entries()].map(async ([partition, jobs]) => {
+        jobs.sort((left, right) =>
+          left.envelope.position === right.envelope.position
+            ? left.eventSeq - right.eventSeq
+            : left.envelope.position < right.envelope.position
+              ? -1
+              : 1,
+        );
+        // The native outbox is a DBOS event receiver. The receiver API serializes the
+        // normal arguments, preserves per-key order and deduplicates the original IDs.
+        // A checkpoint still waits for every SDK transaction in the page to commit.
+        const batch =
+          admitted &&
+          !DBOS.isWithinWorkflow() &&
+          !DBOS.authenticatedUser &&
+          !DBOS.assumedRole &&
+          !DBOS.authenticatedRoles.length &&
+          !isShardedSystemDatabase();
+        let pending: Awaited<ReturnType<typeof prepareEnqueuedWorkflow>>[] = [];
+        for (const { envelope, eventSeq, event, effect } of jobs) {
+          if (isIdentityOriginalEffect(effect, event)) requireIdentityFxOriginalDispatch(effect, locatorPool());
+          const queue = ERASURE_LOCATOR_EFFECTS.has(effect.name)
+            ? LOCATOR_EFFECTS_QUEUE
+            : (effect.queue ?? EFFECTS_QUEUE);
+          const workflowID = effectWorkflowId(envelope, eventSeq, effect.name);
+          const queuePartitionKey = queue === 'governance' ? undefined : `${effect.name}:${partition}`;
+          if (batch) {
+            pending.push(
+              await prepareEnqueuedWorkflow(workflow, [effect.name, event], {
+                workflowID,
+                queueName: queue,
+                ...(queuePartitionKey !== undefined && { queuePartitionKey }),
+              }),
+            );
+            if (pending.length === 64) {
+              await enqueueWorkflows(pending);
+              pending = [];
+            }
+            continue;
           }
-        }),
-      );
-    },
+          await DBOS.startWorkflow(workflow, {
+            workflowID,
+            workflowIDReusePolicy: 'return-existing',
+            queueName: queue,
+            ...(queuePartitionKey && { enqueueOptions: { queuePartitionKey } }),
+          })(effect.name, event);
+        }
+        if (pending.length) await enqueueWorkflows(pending);
+      }),
+    );
+  }
+
+  const registered: RegisteredEffects = {
+    admit,
+    ...(subscribers
+      .get(IDENTITY_EPOCH_ADMITTED)
+      ?.some((effect) => effect.delivery !== 'native' && effect.queue === 'governance') && {
+      scanPriority: (client: PoolClient) => scanIdentityAdmission.run(client, { consumer: EFFECTS_CONSUMER }),
+    }),
+    enqueue: (envelopes) => enqueue(envelopes, false),
   };
   hasAdmissionSubscribers.set(admit, (envelopes) =>
     envelopes.some((envelope) => envelope.events.some((event) => subscribers.has(event.type))),
   );
-  identityOriginalPreparations.set(registered, prepareIdentityOriginals);
+  installedEffects.set(registered, {
+    enqueue: registered.enqueue,
+    admit,
+    usesPool: (candidate) => candidate === (pool ?? compatibilityPool),
+    admitToQueue: (client, envelopes) => admit(client, envelopes, true),
+    prepareOriginals: prepareIdentityOriginals,
+    enqueueAdmitted: (envelopes) => enqueue(envelopes, true),
+    noEffects: (envelopes) =>
+      envelopes.every((envelope) =>
+        envelope.events.every(
+          (event) =>
+            !subscribers.has(event.type) && !durableEffects.some((effect) => isIdentityOriginalEffect(effect, event)),
+        ),
+      ),
+  });
   return registered;
 }
 
@@ -251,6 +326,7 @@ export async function launchWork(options: WorkOptions): Promise<void> {
       systemDatabaseUrl: options.databaseUrl,
       systemDatabaseSchemaName: DBOS_SCHEMA,
       systemDatabasePool: pool,
+      systemDatabasePoolSize: pool.options.max,
       runMigrations: false,
       logLevel: 'warn',
       ...(options.executorId === undefined ? {} : { executorID: options.executorId }),
@@ -297,20 +373,26 @@ export function relayEffects(
   partition: number,
   observe?: EffectsRelayProbe['report'],
 ) {
+  const installed = installedEffects.get(effects);
+  const native =
+    installed && installed.enqueue === effects.enqueue && installed.admit === effects.admit ? installed : undefined;
+  const sharedAdmission = native?.usesPool(pool) ? native : undefined;
   return projectBatch(pool, {
     consumer: EFFECTS_CONSUMER,
     partition,
+    ...(native ? { noEffects: native.noEffects, classifyBeforeLock: true } : {}),
     ...(observe ? { observe } : {}),
     apply: async (envelopes) => {
       observe?.({ stage: 'prepare' });
-      await identityOriginalPreparations.get(effects)?.(envelopes);
+      await installed?.prepareOriginals(envelopes);
       const admit = effects.admit;
       if (admit && hasAdmissionSubscribers.get(admit)?.(envelopes) !== false) {
         observe?.({ stage: 'admit' });
         await withConnection(pool, async (client) => {
           await client.query('BEGIN');
           try {
-            await admit.call(effects, client, envelopes);
+            if (sharedAdmission) await sharedAdmission.admitToQueue(client, envelopes);
+            else await admit.call(effects, client, envelopes);
             await client.query('COMMIT');
           } catch (error) {
             try {
@@ -326,7 +408,8 @@ export function relayEffects(
         });
       }
       observe?.({ stage: 'enqueue' });
-      await effects.enqueue(envelopes);
+      if (sharedAdmission) await sharedAdmission.enqueueAdmitted(envelopes);
+      else await effects.enqueue(envelopes);
     },
   });
 }

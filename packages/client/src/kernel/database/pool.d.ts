@@ -1,4 +1,4 @@
-import { type Pool, type PoolClient } from 'pg';
+import { type Pool, type PoolClient, type QueryConfig } from 'pg';
 import { type BoundedReadLifetimeOptions } from './bounded-read-lifetime.ts';
 export { partitionReadClient, partitionReadClientObservation, partitionReadClients } from './read-snapshot.ts';
 export { boundedReadWindow } from './bounded-read-window.ts';
@@ -24,6 +24,8 @@ export type QueryAccounting = Readonly<{
 export declare function withQueryAccounting<T>(accounting: QueryAccounting, run: () => Promise<T>): Promise<T>;
 /** An owner with its own query meter returns its measured cost to the caller. */
 export declare function withoutQueryAccounting<T>(run: () => Promise<T>): Promise<T>;
+/** Run an owner's metered statement on a peer's already bounded transaction. */
+export declare function queryOnAccountedClient(client: PoolClient, statement: QueryConfig): Promise<import("pg").QueryResult<any>>;
 /** Writers serialized by a native session lock can queue locally before reserving a pool slot. */
 export declare function withConnection<T>(pool: Pool, work: (client: PoolClient) => Promise<T>, serializeOn?: string): Promise<T>;
 type BoundedReadOptions = Omit<BoundedReadLifetimeOptions, 'transaction' | 'mode'>;

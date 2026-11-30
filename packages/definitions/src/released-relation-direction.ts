@@ -1,4 +1,4 @@
-import { releaseDigest } from './release-digest.ts';
+import { immutableReleaseDigest, releaseDigest } from './release-digest.ts';
 import type {
   PropertyDefinition,
   RelationDirection,
@@ -30,6 +30,8 @@ function subtype(release: Release, type: string, base: string, seen = new Set<st
   return (release.types[type]?.bases ?? []).some((candidate) => subtype(release, candidate, base, seen));
 }
 
+const indexedDirections = new WeakMap<Release, ReleasedRelationDirectionResolver['resolve']>();
+
 /** Build one bounded index over a pinned release for page, Search and list-context producers. */
 export function createReleasedRelationDirectionResolver(
   release: Release | undefined,
@@ -46,6 +48,10 @@ export function createReleasedRelationDirectionResolver(
         reason: 'missing-release-pin',
       }),
     };
+
+  const immutable = immutableReleaseDigest(release) === digest;
+  const indexed = immutable && indexedDirections.get(release);
+  if (indexed) return { release: digest, resolve: indexed };
 
   let pinned = false;
   try {
@@ -79,6 +85,24 @@ export function createReleasedRelationDirectionResolver(
     reason: ReleasedRelationDirectionFailure['reason'],
     state: ReleasedRelationDirectionFailure['state'] = 'unsupported',
   ): ReleasedRelationDirectionFailure => ({ state, property, direction, release: digest, reason });
+
+  const ancestry = new Map<string, Set<string>>();
+  function isSubtype(type: string, base: string) {
+    if (!immutable) return subtype(release!, type, base);
+    let bases = ancestry.get(type);
+    if (!bases) {
+      bases = new Set<string>();
+      const pending = [type];
+      while (pending.length) {
+        const current = pending.pop()!;
+        if (bases.has(current)) continue;
+        bases.add(current);
+        pending.push(...(release!.types[current]?.bases ?? []));
+      }
+      ancestry.set(type, bases);
+    }
+    return bases.has(base);
+  }
 
   const resolver: ReleasedRelationDirectionResolver = {
     release: digest,
@@ -118,7 +142,7 @@ export function createReleasedRelationDirectionResolver(
       const targetTypes = [...(property.targets ?? [])].sort();
       if (!sourceTypes.length || !targetTypes.length || targetTypes.some((type) => !typeAnchors.has(type)))
         return failure(requestedProperty, direction, 'stale-descriptor', 'unavailable');
-      if (direction === 'forward' && !sourceTypes.some((type) => subtype(release, subjectType, type)))
+      if (direction === 'forward' && !sourceTypes.some((type) => isSubtype(subjectType, type)))
         return failure(requestedProperty, direction, 'inapplicable-type');
 
       let viaQualifier: string | undefined;
@@ -130,11 +154,11 @@ export function createReleasedRelationDirectionResolver(
             !qualifier ||
             qualifier.datatype !== 'wikibase-item' ||
             !qualifier.targets?.length ||
-            !qualifier.targets.some((type) => typeAnchors.has(type) && subtype(release, subjectType, type))
+            !qualifier.targets.some((type) => typeAnchors.has(type) && isSubtype(subjectType, type))
           )
             return failure(requestedProperty, direction, 'inapplicable-type');
           viaQualifier = options.viaQualifier;
-        } else if (!targetTypes.some((type) => subtype(release, subjectType, type))) {
+        } else if (!targetTypes.some((type) => isSubtype(subjectType, type))) {
           return failure(requestedProperty, direction, 'inapplicable-type');
         }
       }
@@ -158,5 +182,6 @@ export function createReleasedRelationDirectionResolver(
       };
     },
   };
+  if (immutable) indexedDirections.set(release, resolver.resolve);
   return resolver;
 }

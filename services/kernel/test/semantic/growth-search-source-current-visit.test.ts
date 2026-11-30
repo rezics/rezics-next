@@ -2,6 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import anchorWindow from '../../src/semantic/search-candidate-anchors.sql';
+import { observeSql } from '../content/support/sql-observer.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -61,7 +63,7 @@ async function actor(): Promise<AccountActor> {
   return authenticated;
 }
 
-async function writeSubject(route: number, label: string, language: string): Promise<string> {
+async function writeSubject(route: number, label: string, language?: string): Promise<string> {
   const target = { route, id: newId(route) };
   const key = randomUUID();
   await createSubject(db.pool, {
@@ -73,12 +75,14 @@ async function writeSubject(route: number, label: string, language: string): Pro
       type: 'schema:Book',
       labels: { en: label },
       statements: {
-        'schema:inLanguage': [
-          {
-            property: { id: 'schema:inLanguage' },
-            value: { type: 'value', content: language },
-          },
-        ],
+        'schema:inLanguage': language
+          ? [
+              {
+                property: { id: 'schema:inLanguage' },
+                value: { type: 'value', content: language },
+              },
+            ]
+          : [],
       },
     },
     release: { digest: bundledDigest, release: bundledRelease },
@@ -227,7 +231,6 @@ test('derived current-head bounds hold as unrelated Subjects and obsolete histor
     { property: 'schema:inLanguage', value: 'ja', facet: { kind: 'code' } },
     { property: 'schema:inLanguage', value: 'en', facet: { kind: 'code' } },
   ] as const;
-  let responseBytes = 0;
   const expectWindow = (value: Awaited<ReturnType<typeof source.read>>) => {
     expect(value.subjects.map(({ id, statements }) => ({ id, statements }))).toEqual([
       { id: subject, statements: [expected[0]] },
@@ -235,6 +238,7 @@ test('derived current-head bounds hold as unrelated Subjects and obsolete histor
     ]);
     return Buffer.byteLength(JSON.stringify(value.subjects), 'utf8');
   };
+  const responseBytes = expectWindow(await source.read(hotPartition, [subject, neighbor]));
 
   const report = await checkGrowth(db, {
     name: 'Search current nonrelation heads stay bounded as relation heads, obsolete history and unrelated Subjects grow',
@@ -263,7 +267,7 @@ test('derived current-head bounds hold as unrelated Subjects and obsolete histor
     },
     async warmup(database) {
       const measured = await capture(database, () => source.read(hotPartition, [subject, neighbor]));
-      responseBytes = expectWindow(measured.value);
+      expect(expectWindow(measured.value)).toBe(responseBytes);
       const selected = costOf(measured.capture).relations['semantic.search_selected'];
       expect(selected?.sequentialScans ?? 0).toBe(0);
     },
@@ -276,6 +280,61 @@ test('derived current-head bounds hold as unrelated Subjects and obsolete histor
     }
   }
 }, 180_000);
+
+test('candidate anchors retain missing keys’ native homes and refuse a moved home', async () => {
+  const partition = hotPartition + 31;
+  const other = partition + 1;
+  const id = await writeSubject(partition * 16, 'Candidate home', 'en');
+  const missing = newId(other * 16);
+  const full = await source.read(partition, [id]);
+  const empty = await source.read(other, [missing]);
+  const { type, visibility, redirect, securityRevision } = full.subjects[0]!;
+  const justTerms = await writeSubject((other + 1) * 16, 'Native terms only');
+  const base = await source.read(other + 1, [justTerms]);
+  const terms = await source.readCandidateTerms!([missing, id, justTerms]);
+  expect(terms!.get(partition)?.subjects[0]?.statements).toEqual(full.subjects[0]!.statements);
+  expect(terms!.get(other + 1)?.subjects[0]?.labels).toEqual(base.subjects[0]!.labels);
+  expect(terms!.get(other)).toEqual(empty);
+  const simple = await source.readCandidateTerms!([justTerms, missing]);
+  expect(simple!.get(other + 1)?.subjects[0]).toEqual(terms!.get(other + 1)?.subjects[0]);
+  const anchors = await source.readAnchors!([missing, id, id]);
+  expect([...anchors.entries()]).toEqual([
+    [other, { partition: other, position: empty.position, subjects: [] }],
+    [
+      partition,
+      { partition, position: full.position, subjects: [{ id, type, visibility, redirect, securityRevision }] },
+    ],
+  ]);
+  const sql = observeSql(db.pool);
+  const anchor = sql.hold({ statement: anchorWindow.sql }, 'after');
+  const visiting = source.readCandidateTerms!([id, missing], deadline());
+  try {
+    await anchor.entered;
+    await db.admin.query("UPDATE core.partition SET write_state='moved',moved_to='elsewhere' WHERE partition_no=$1", [
+      other,
+    ]);
+    anchor.release();
+    const captured = await visiting;
+    expect(captured!.get(partition)?.subjects[0]?.statements).toEqual(full.subjects[0]!.statements);
+    expect(captured!.get(other)).toEqual(empty);
+    expect(sql.records.filter(({ statement }) => statement === anchorWindow.sql)).toHaveLength(1);
+    await expect(source.readAnchors!([id, missing])).rejects.toMatchObject({
+      reason: 'moved',
+      partition: other,
+      movedTo: 'elsewhere',
+    });
+    await expect(source.readCandidateTerms!([id, missing])).rejects.toMatchObject({
+      reason: 'moved',
+      partition: other,
+      movedTo: 'elsewhere',
+    });
+  } finally {
+    anchor.release();
+    await Promise.allSettled([visiting]);
+    await sql.close();
+    await db.admin.query("UPDATE core.partition SET write_state='active',moved_to=NULL WHERE partition_no=$1", [other]);
+  }
+});
 
 test('Catalogue candidate and anchor pages stay within one physical read as unrelated Subjects grow', async () => {
   const ids: string[] = [];

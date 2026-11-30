@@ -1,5 +1,4 @@
 import { DurableObject } from 'cloudflare:workers';
-import * as oidc from 'openid-client';
 import { authClient, type SessionEnv } from './client.ts';
 import { csrfTokenMatches } from './csrf.ts';
 
@@ -89,7 +88,9 @@ export class SessionStore extends DurableObject<SessionEnv> {
     }
     if (record.accessExpiresAt - Date.now() < 60_000) {
       if (!refresh) return { status: 'unavailable', csrfToken: record.csrfToken };
+      let oidc: typeof import('openid-client') | undefined;
       try {
+        oidc = await import('openid-client');
         const tokens = await oidc.refreshTokenGrant(await authClient(this.env), record.refreshToken, {
           resource: this.env.API_RESOURCE,
         });
@@ -101,7 +102,7 @@ export class SessionStore extends DurableObject<SessionEnv> {
         // refresh token and cannot race a write that would restore deleted state.
         await this.ctx.storage.put('record', record);
       } catch (error) {
-        if (error instanceof oidc.ResponseBodyError && error.error === 'invalid_grant') {
+        if (oidc && error instanceof oidc.ResponseBodyError && error.error === 'invalid_grant') {
           await this.ctx.storage.deleteAll();
           await this.ctx.storage.deleteAlarm();
           return { status: 'absent' };
@@ -134,7 +135,8 @@ export class SessionStore extends DurableObject<SessionEnv> {
     await this.ctx.storage.deleteAlarm();
     if (!session) return undefined;
     try {
-      await oidc.tokenRevocation(await authClient(this.env), session.refreshToken, {
+      const { tokenRevocation } = await import('openid-client');
+      await tokenRevocation(await authClient(this.env), session.refreshToken, {
         token_type_hint: 'refresh_token',
       });
     } catch {

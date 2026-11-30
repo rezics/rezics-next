@@ -54,24 +54,45 @@ authoritative body to prove complete meaning. Reading that full body is not hidd
 Neither the one-MiB retained row ceiling nor the four-MiB whole-operation/page ceiling increases. No schema migration
 is needed: old inline rows and the new tagged reference rows share the original bounded storage column.
 
-`openPit` opens an actual engine PIT and verifies the native physical identity before and after opening.
+`openPit` retains a distinct logical observation for every capture. Pinned Subject and Discovery generations
+can share one OpenSearch reader across queries, registrations and Kernel instances. Before creating a reusable
+reader Search verifies the concrete index UUID, every shard copy's history and node, and agreement between
+the maximum sequence number, local checkpoint and global checkpoint. It refreshes all copies, opens the
+native PIT and verifies the same witness again. A write, relocation or replacement prevents joining that cut.
+If a writer advances the same index while Search looks up a reusable reader, a fresh capture opens its own
+PIT and verifies the generation. An incomplete replication witness also uses a dedicated reader. A shared reader's extra 30 seconds of native
+keep-alive allow a later capture its full original lifetime. The physical locator stays internal.
+
+Each attachment commits with its observation and covered cut. The physical row serializes attachment and
+final release. Closing or erasing one observation detaches only its reference while another inventoried
+observation owns the same reader. The last owner bars attachments and confirms native deletion of every
+retained locator, including successors, before relinquishing its record. A crash during the final close leaves
+the barrier and unconfirmed locators for replay. A crash between engine creation and durable retention leaves
+a reader bounded by native expiry and the original opener's existing uncertain-claim recovery. Existing
+observations continue to use their dedicated locators. Source disclosure, use leases, execution chains and
+cursor authentication are independently checked for each logical observation.
 `retainPrepared` commits an immutable prepared row set, build and bigint generation owned by a new observation;
 it does not assert population completeness. Each observation stores its own covered cut. Executions append only
 under a durable active use lease and retain the original start plus original/terminal rows. Exact retries are
 idempotent; different values under the same execution ID reject. Observation-only reads return execution:null.
+
+When a Subject continuation has spent its entire root allowance, its signed frontier can start a new prepared
+observation with its own allowance and Source cut. The keyset and rating phase must match the cursor. If the
+keyset changes the immutable read-definition ID, Source must resolve the original ID and prove the same source
+partition, epoch, configuration, meaning, dependencies, predicate and ordering. The physical target, incarnation
+and consumer generation must still match. A successor cannot change the original observation or its cut.
 
 New public-filter generations use `public_filter_preparation_segment` under the exact
 `(partition_no,registration,build,generation)` key. Each `appendPreparationSegment` transaction checks the expected
 raw/output counts and Source cursor, inserts at most 100 raw candidates with their already-checked owner witnesses,
 and advances the parent counts, cursor and exhaustion bit under one row lock. Exact retries compare the bounded raw
 ordinal range; a changed retry or stale frontier is refused. New `consumer_work` rows contain only the build locator
-and bounded control state, never accumulated hit or owner arrays. Book relevance capture retains its prepared
-observation in the terminal append transaction under the same copy admission and build lock. A retry can recover
-the observation through `retainPreparedSegments` using the original covered cut. After the consumer's native
-Source disclosure succeeds, `completePreparationBuild` verifies contiguous raw and output ordinals before opening
-the build for reads. `readPreparedWindow` then uses the output ordinal index for one bounded window and returns only hit
-payloads. Existing legacy rows keep their original reader. Observation and registration erasure delete segment rows
-in bounded batches under the existing custody barriers before clearing their parent cursor and counts.
+and bounded control state. A foreground capture retains its prepared observation in the terminal append transaction
+under the same copy admission and build lock. An exact retry recovers that observation with its original covered cut.
+After the consumer's native Source disclosure succeeds, `completePreparationBuild` verifies contiguous raw and output ordinals before opening
+the build for reads. `readPreparedWindow` locks the exact live observation and its use token and reads the indexed
+output window in one statement. Expired or mismatched observations and references cannot return hit payloads.
+Existing legacy rows keep their original reader. Observation and registration erasure delete segment rows in bounded batches under the existing custody barriers before clearing their parent cursor and counts.
 
 Acquire precedes external engine work; release belongs in the producer's finally block. Leases expire at the
 request deadline (at most five minutes) so process loss cannot permanently pin a PIT. Callers must enforce that
@@ -92,21 +113,54 @@ A finished, exhausted page may release its own lease in the same committed state
 The next native statement checks the last lease and reads at most 32 owned locators when the barrier has drained.
 Physical deletion still requires the engine response before custody records each release. On an ordinary serving
 PIT, the physical opener retains the exact claim, observation and locator together under publication admission.
+The native Source binding can adopt that logical receipt in the same transaction. The opener checks the
+serving target before checkout and resolves the original Source cut and publication against the retained
+observation on the checked-out connection. An external PIT creation requires its committed opening grant.
+For an admitted first page, Search can sample the native reader and inventory before it acquires its Source cut.
+When this caller is elected to open a physical reader, Source consumes a one-use original identity and commits
+the actual child and its opening grant together. A borrower samples the Source snapshot and position read-only against the certified parent, generation and registration.
+After rechecking the replicated physical witness, it installs its own child with that original cut, revalidates
+the parent and fences, and acquires its opening grant in the transaction that takes the logical reference.
+Borrowers hold compatible shared locks on the physical reader while recording their independent references and
+successor locators. Last-owner release takes the exclusive lock before counting surviving references.
+If the final owner closes during attachment, the borrower's transaction rolls back. Independently scheduled
+borrowers can make one funded physical open for that same Source cut within the original deadline.
 Page reservation records the charged attempt and child even when the observation's work comparison fails.
-Only a successful comparison permits the separate engine dispatch.
+The same transaction arms the native dispatch only after that comparison succeeds. A lost result retains the
+original charge and dispatch state. Unchanged native PIT locators already belong to the current lease.
+The first completed window returns an exact receipt from the rows it updates. It compares the
+persisted execution payload, page tail, queried observation and covered Source cut before handing
+candidates to a native population page. A subsequent independently scheduled window can commit the
+same receipt and its observation-work comparison with that child. Losing the work comparison preserves
+the paid result and withholds the new frontier. Replaying the completed child makes no change.
+FINAL verifies all retained children at its own snapshot.
 
-For an independent native page in the same database, the plan and population START share one
-bounded READ COMMITTED transaction. The closing seal and population FINAL share another.
-Each population role sees its own statement snapshot. Owner callbacks and physical engine
-checks finish outside these transactions. An engine window reserves its charge and compares
-its original work before fencing its child for dispatch. A failed comparison leaves the paid
-child unarmed. The engine call follows the committed fence.
+The retained engine window stores each JSON-only subtree under one value tag. Big integers and
+explicit undefined values keep their typed tags. Continuation compares the bytes read from the
+previous execution, so an open page can continue across either window encoding.
 
-Discovery persists each consumed prefix before dispatching a refill. For the last window a single
-revision can seal the original completed child and record its consumed prefix. The page must be
-open with the same tail and deadline, a missing prior prefix and no pending child. The transition
-guard independently checks the child's retained raw count. Population FINAL observes the sealed
-page after the response and cursor have been constructed.
+An exhausted public PIT page can fence its observation, release its final reader and schedule the exact
+durable close job in the same transaction as its successful population FINAL. Cleanup starts after commit.
+The worker recovers the close revision if the serving process exits. An exhausted page can hold one
+already inventoried physical reader per target for the existing 30-second sharing window. Its logical
+observation stays closed to readers. A new query captures its own Source cut, verifies the native replicated
+witness and pays for its own logical reference and execution. A changed physical cut opens normally.
+The elected original remains discoverable by erasure and publication fences until its usual confirmed close.
+
+A native PIT page can commit its reference, plan, original population START and first execution reservation
+together. A reference acquired at this boundary verifies the exact transferred work under the observation
+lock. When the caller has already admitted that first window, the native opener can include those
+operations in the transaction that retains and adopts the physical PIT. The reference reuses only the
+publication lock held on that connection for that exact target. Standalone captures still return their
+durable observation before a future query spends any of its allowance. The engine receives a search
+only after commit. On the final window one page revision can consume
+the exact prefix and seal its completed execution. The database checks the prefix against the tail's retained
+raw count. Population FINAL shares the transaction after response and cursor construction. The population
+statement gets a fresh READ COMMITTED snapshot and verifies every owner, publication and lease fence. Earlier
+refills commit their prefix before any following dispatch. A rollback or uncertain commit withholds the page.
+A continued result may release its own reference with its successful FINAL. It wakes a pending closer only after
+that transaction commits and the original last-lease check succeeds. Exhausted observations retain their close
+barrier. Composed catalogue reads keep their grouped native population transactions.
 
 Retirement and physical replacement never inherit retained coverage. No transaction spans engine I/O.
 Factory disposal drains local calls; committed state survives recovery and supplied resources remain open.

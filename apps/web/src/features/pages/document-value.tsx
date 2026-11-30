@@ -1,0 +1,35 @@
+import { checkDocument, type DocumentSnapshot } from '@rezics/document';
+import { DocumentBody } from '../../document-body';
+import { ReadingDisclosureScope } from '@rezics/ui/cover';
+import { useContext } from 'react';
+import type { ValueLabels } from './values';
+
+/** A document value is the document itself, set as prose; a malformed one is not presentable. */
+export function readableDocument(value: unknown): DocumentSnapshot | undefined {
+  return checkDocument(value) ? value : undefined;
+}
+
+export function DocumentValue({
+  document,
+  lang,
+  locale,
+  labels,
+}: {
+  document: DocumentSnapshot;
+  lang: string | undefined;
+  /** Reader-interface locale for embedded controls; authored `lang` stays the document language. */
+  locale?: string;
+  labels: ValueLabels;
+}) {
+  const disclosure = useContext(ReadingDisclosureScope);
+  return (
+    <div lang={lang} className="max-w-prose">
+      <DocumentBody
+        key={disclosure}
+        document={document}
+        {...(locale === undefined ? {} : { locale })}
+        labels={{ revealSpoiler: labels.documentSpoiler }}
+      />
+    </div>
+  );
+}

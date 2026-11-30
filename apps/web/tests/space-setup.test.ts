@@ -286,7 +286,8 @@ test('the actual unavailable or currently refused setup offers recovery without 
     realm: null,
     permitted: empty.permitted,
   });
-  expect(refused).toContain(m.space_setup_denied());
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  expect(refused).toContain(renderToStaticMarkup(m.space_setup_denied()));
   expect(refused).toContain(spaceRecording.space.title);
   expect(refused).not.toContain(spaceRecording.space.spaceId);
   expect(refused).not.toContain('<input');

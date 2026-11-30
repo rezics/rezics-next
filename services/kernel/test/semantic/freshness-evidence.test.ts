@@ -28,10 +28,11 @@ import { readStatementAs, withPublicStatementReader } from '../../src/semantic/s
 import { encodeSession } from '../../src/tokens/session.ts';
 import readCheckpoint from '../../src/semantic/read-link-checkpoint.sql';
 import readPending from '../../src/semantic/merge-read-projection-pending.sql';
+import { pendingMergeSources } from '../../src/semantic/link-freshness.ts';
 import readPermissionTime from '../../src/access/permission-time.sql';
 import readSubjectIdentity from '../../src/semantic/read-subject-identity.sql';
-import readSubject from '../../src/semantic/read-subject.sql';
-import readVisibility from '../../src/semantic/read-visibility.sql';
+import readSubjectReference from '../../src/semantic/read-anchored-subject-reference.sql';
+import readSummaries from '../../src/semantic/summaries-read.sql';
 import { observeSql, type SqlObserver } from '../content/support/sql-observer.ts';
 import { capture, openGrowthDatabase } from '../support/growth.ts';
 import { testRouteKey, TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
@@ -40,9 +41,9 @@ import { createRealAccess } from './real-access.ts';
 const checkpointSql = readCheckpoint['~standard'].query.text;
 const permissionTimeSql = readPermissionTime['~standard'].query.text;
 const pendingSql = readPending['~standard'].query.text;
-const visibilitySql = readVisibility['~standard'].query.text;
 const identitySql = readSubjectIdentity['~standard'].query.text;
-const subjectSql = readSubject['~standard'].query.text;
+const referenceSql = readSubjectReference.sql;
+const summarySql = readSummaries['~standard'].query.text;
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -249,8 +250,8 @@ for (const kind of ['links', 'relations'] as const) {
         observer,
         checkpointSql,
         () =>
-          withRequestDeadline(Date.now() + DEFAULT_REQUEST_DEADLINE_MS, async () => {
-            const deadline = Date.now() + DEFAULT_REQUEST_DEADLINE_MS;
+          withRequestDeadline(Date.now() + TEST_REQUEST_DEADLINE_MS, async () => {
+            const deadline = Date.now() + TEST_REQUEST_DEADLINE_MS;
             const prepareAuthorization = () =>
               accessCheck(
                 access,
@@ -286,11 +287,11 @@ for (const kind of ['links', 'relations'] as const) {
       else expect(result.relations).toHaveLength(1);
       expect(result.freshness.caught_up).toBe(true);
       const wait = observer.records.findIndex(({ statement }) => statement === checkpointSql);
-      const visibility = observer.records.findIndex(({ statement }) => statement === visibilitySql);
+      const visibility = observer.records.findIndex(({ statement }) => statement === identitySql);
       expect(visibility).toBeGreaterThan(wait);
       const snapshot = observer.records
         .slice(0, visibility)
-        .findLastIndex(({ statement }) => statement === 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+        .findLastIndex(({ statement }) => statement.startsWith('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'));
       expect(snapshot).toBeGreaterThan(wait);
       expect(observer.records.slice(0, wait).filter(({ statement }) => statement === permissionTimeSql)).toHaveLength(
         2,
@@ -346,6 +347,12 @@ test('pending inbound merge member retry prepares fresh primary and audience evi
   });
   const observer = observeSql(pool);
   try {
+    const missing = Array.from({ length: 256 }, (_, home) => newId(home * 16));
+    const members = [...missing, survivor, merged, merged, 'invalid'];
+    expect(await pendingMergeSources(pool, members)).toEqual([merged]);
+    const memberReads = observer.records.filter(({ statement }) => statement === pendingSql);
+    expect(memberReads).toHaveLength(2);
+    expect(new Set(memberReads.map(({ connectionId }) => connectionId)).size).toBe(1);
     const result = await held(
       observer,
       pendingSql,
@@ -360,6 +367,7 @@ test('pending inbound merge member retry prepares fresh primary and audience evi
     expect(result.body.links.every((link: { subject: string }) => link.subject === survivor)).toBe(true);
     expect(result.body.links[0].subject).toBe(survivor);
     expect(result.body.freshness.caught_up).toBe(true);
+    expect(await pendingMergeSources(pool, members)).toEqual([]);
     expect(observer.records.filter(({ statement }) => statement === pendingSql).length).toBeGreaterThan(1);
   } finally {
     await observer.close();
@@ -437,7 +445,7 @@ test('an inbound pending-member wait that stays behind cannot return an earlier 
     const waits = observer.records.filter(({ statement }) => statement === pendingSql);
     expect(waits.length).toBeGreaterThan(1);
     const lastWait = observer.records.findLastIndex(({ statement }) => statement === pendingSql);
-    expect(observer.records.slice(lastWait + 1).some(({ statement }) => statement === visibilitySql)).toBe(true);
+    expect(observer.records.slice(lastWait + 1).some(({ statement }) => statement === identitySql)).toBe(true);
   } finally {
     await admin.query('DELETE FROM access.resource_denial WHERE transaction_id=$1', [denial]);
     await observer.close();
@@ -467,7 +475,7 @@ test('a final native source read held beyond the original HTTP deadline returns 
     },
   });
   const observer = observeSql(pool);
-  const barrier = observer.hold({ statement: visibilitySql }, 'after');
+  const barrier = observer.hold({ statement: identitySql }, 'after');
   const response = call(
     `${subject.id}/links?property=${encodeURIComponent(property)}`,
     'reader',
@@ -597,8 +605,8 @@ test('a native relations retry cannot reuse a formerly allowed moderator audienc
       observer,
       checkpointSql,
       () =>
-        withRequestDeadline(Date.now() + DEFAULT_REQUEST_DEADLINE_MS, async () => {
-          const deadline = Date.now() + DEFAULT_REQUEST_DEADLINE_MS;
+        withRequestDeadline(Date.now() + TEST_REQUEST_DEADLINE_MS, async () => {
+          const deadline = Date.now() + TEST_REQUEST_DEADLINE_MS;
           const prepareAuthorization = () =>
             accessCheck(
               access,
@@ -627,7 +635,9 @@ test('a native relations retry cannot reuse a formerly allowed moderator audienc
       },
     );
     expect(result.relations).toHaveLength(0);
-    expect(result.count).toEqual({ value: 0, exact: true });
+    expect(result).not.toHaveProperty('count');
+    expect(result.next).toBeNull();
+    expect(result.freshness.caught_up).toBe(true);
   } finally {
     await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'moderator', 'moderation:hide');
     await observer.close();
@@ -657,17 +667,19 @@ test('FULL display records every backend and the fixed preflight and late prepar
     );
     expect(measured.value.entries[0]!.subject).toMatchObject({ id: subject.id });
     expect(measured.capture.statementBackends).toHaveLength(measured.capture.statements.length);
-    expect(measured.capture.statements.filter((statement) => statement === identitySql)).toHaveLength(1);
-    expect(measured.capture.statements.filter((statement) => statement === subjectSql)).toHaveLength(1);
+    const evidence = measured.capture.statements.filter(
+      (statement) => statement === referenceSql || statement === summarySql,
+    );
+    expect(evidence).toEqual([referenceSql, referenceSql, summarySql, referenceSql, referenceSql]);
     // Preserve the complete capture, including control/catalog statements and
     // all backend plans, so the additional point is independently auditable.
     console.log(
       'READ_ORDER_PROFILE',
       JSON.stringify({
-        callsite: 'library/views.ts ViewReader.subject -> semantic/subject.ts readSubject',
+        callsite: 'library/views.ts FULL subject reference and summary disclosure',
         files: {
-          identity: { file: 'semantic/read-subject-identity.sql', sql: identitySql },
-          final: { file: 'semantic/read-subject.sql', sql: subjectSql },
+          reference: { file: 'semantic/read-anchored-subject-reference.sql', sql: referenceSql },
+          summary: { file: 'semantic/summaries-read.sql', sql: summarySql },
           preparationAndEvaluation: { file: 'access/permission-time.sql', sql: permissionTimeSql },
           checkpoint: { file: 'semantic/read-link-checkpoint.sql', sql: checkpointSql },
         },

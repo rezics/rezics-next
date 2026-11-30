@@ -13,8 +13,9 @@ import type { RatingControlState } from '../src/features/pages/rating-control';
 const { GLOBAL, QUESTION, preparedRatingReader, readOwnRating } = await import('../src/features/pages/subject-ratings');
 const { applyOptimisticRatingChange, RatingControlView, RatingRecoveryView } =
   await import('../src/features/pages/rating-control');
-const { BookOverviewRating, RatingsSection, RatingsContext, RatingControlContext } =
+const { RatingsSection, RatingsContext, RatingControlContext } =
   await import('../src/features/pages/subject-ratings-view');
+const { WorkRatings } = await import('../src/features/pages/work-ratings');
 const { subjectOwnRatingQuery, subjectRatingQuery } = await import('../src/features/pages/subject-queries');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -195,10 +196,7 @@ test('ready, signed-out and pending actions keep comfortable wrapping targets an
   };
   const expectTarget = (tag: string) => {
     for (const token of [
-      'h-auto',
-      'hitbox-[9px]',
-      'min-h-7',
-      'min-w-7',
+      'h-9',
       'max-w-full',
       'whitespace-normal',
       'wrap-anywhere',
@@ -313,7 +311,7 @@ test('both personal rating consumers keep their public figure and question when 
   const binding = personalLease();
   for (const session of ['unavailable', 'signed-in'] as const)
     for (const consumer of [
-      createElement(BookOverviewRating, { subject: subjectId, locale: 'en' }),
+      createElement(WorkRatings, { subjectId, locale: 'en', domain: 'book' }),
       createElement(RatingsSection, { id: 'ratings', subject: subjectId, locale: 'en' }),
     ]) {
       const own = { reader: binding.reader, kind: 'unavailable' } as const;
@@ -484,8 +482,12 @@ test('matching current readback keeps original-command recovery separate from or
   );
   const actions = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
   expect(actions).toHaveLength(2);
-  for (const action of actions)
-    expect(action).toMatch(/hitbox-\[9px\].*min-h-7.*min-w-7.*wrap-anywhere.*focus-visible:outline-2/);
+  for (const action of actions) {
+    expect(action).toContain('h-9');
+    expect(action).toContain('wrap-anywhere');
+    expect(action).toContain('focus-visible:outline-2');
+    expect(action).not.toContain('hitbox');
+  }
   expect(actions[0]).toContain(m.subject_rating_control_retry_save({}, { locale: 'en' }));
   expect(html).toContain(m.subject_rating_control_uncertain({}, { locale: 'en' }));
   expect(html).toContain(m.subject_rating_control_read_separate({}, { locale: 'en' }));

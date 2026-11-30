@@ -1,16 +1,18 @@
-// UNRUN: mounted presentation regressions use the existing authenticated visit and deferred read seams.
-// Browser layout/focus painting and native authority acceptance remain owed after integration.
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { CurrentReviewVote } from '../src/threads/review-vote';
+import { installAuthoringDom } from './helpers/authoring-dom';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-afterAll(() => mock.restore());
+const dom = installAuthoringDom('en', 390, 900);
+afterAll(async () => {
+  mock.restore();
+  await dom.restore();
+});
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const owner = { state: 'signed-in' as const, subject: id(40), csrfToken: 'initial-csrf' };
@@ -31,33 +33,7 @@ function deferred<T>() {
 }
 
 async function mountFields(locale: 'en' | 'de' | 'es' | 'fr' | 'ja' | 'ko' | 'zh-Hans' | 'zh-Hant' = 'en') {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/compose', width: 390, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-
+  const { window } = dom;
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { sessionQuery } = await import('../src/session/query');
@@ -163,11 +139,6 @@ async function mountFields(locale: 'en' | 'de' | 'es' | 'fr' | 'ja' | 'ko' | 'zh
     client.clear();
     setLocale('en', { reload: false });
     host.remove();
-    await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   };
   return {
     host,
@@ -223,10 +194,18 @@ test('two actual ReviewFields keep labels, optional citations and keyboard/disab
     expect(first.getAttribute('aria-checked')).toBe('false');
     expect(second.getAttribute('aria-checked')).toBe('true');
     expect(page.citations[0]!.at(-1)).toBeUndefined();
-    await act(async () => page.user.tab());
-    expect(page.window.document.activeElement).toBe(page.forms()[1]!.querySelector('[role="combobox"]'));
-    await act(async () => page.user.tab());
-    expect(page.window.document.activeElement).toBe(second);
+    const secondForm = page.forms()[1]!;
+    const tabOrder = [
+      '[aria-label="Review title"]',
+      '[aria-label="Review body"]',
+      '[role="combobox"]',
+      '[role="checkbox"]',
+    ];
+    for (const selector of tabOrder) {
+      await act(async () => page.user.tab());
+      expect(page.window.document.activeElement?.matches(selector)).toBe(true);
+      expect(secondForm.contains(page.window.document.activeElement)).toBe(true);
+    }
     await act(async () => page.user.keyboard('[Space]'));
     expect(page.citations[1]!.at(-1)).toBeUndefined();
     const beforeDisabled = page.citations.map((values) => [...values]);
@@ -266,10 +245,8 @@ test('subject switching, an absent vote and a failed private read cannot expose 
       await page.user.type(body, 'My review body');
     });
     const input = page.forms()[0]!.querySelector<HTMLInputElement>('[role="combobox"]')!;
-    await act(async () => {
-      await page.user.clear(input);
-      await page.user.type(input, 'Next');
-    });
+    await act(async () => page.user.click(input));
+    await act(async () => page.user.keyboard('{Control>}a{/Control}Next'));
     await page.settle(() => page.window.document.querySelector('[role="option"]') !== null);
     await act(async () => page.user.click(page.window.document.querySelector('[role="option"]')!));
     await page.settle(() => page.reads.length === 3);

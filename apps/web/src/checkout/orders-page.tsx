@@ -2,6 +2,8 @@ import { BuyerHistoryControls } from './buyer-history-controls';
 import type { BuyerHistoryNavigation } from './buyer-history-visit';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { OrderHistoryDirectoryFrame } from './order-history-workspace';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { PageHeading } from '../shell/page-heading';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
 import { m } from '../paraglide/messages.js';
@@ -27,6 +29,22 @@ function entitlementLabel(order: BuyerOrder): string {
   if (order.entitlementId) return m.orders_entitlement_recorded();
   if (order.settlement === 'pending' || order.settlement === 'unknown') return m.orders_entitlement_pending();
   return m.orders_entitlement_none();
+}
+
+/** A document navigation makes the choice explicit and reloads with current reader authority. */
+export function OrderHistoryAddressPage({ locale, history }: { locale: string; history: PurchaseHistoryPosition }) {
+  return (
+    <section className="max-w-4xl space-y-6" aria-labelledby="buyer-orders-address-heading">
+      <PageHeading id="buyer-orders-address-heading">{m.buyer_orders_address_heading()}</PageHeading>
+      <p>{m.buyer_orders_address_explanation()}</p>
+      <a
+        href={purchaseHistoryHref(locale, 'orders', { entitlementsCursor: history.entitlementsCursor })}
+        className={buttonVariants({ variant: 'outline' })}
+      >
+        {m.buyer_orders_address_restart()}
+      </a>
+    </section>
+  );
 }
 
 export function OrdersPage({

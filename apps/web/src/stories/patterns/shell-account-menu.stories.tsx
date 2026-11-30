@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { resolveAccountSecurity } from '../../shell/account-menu-security';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AccountMenu } from '../../shell/shell';
 import { m } from '../../paraglide/messages.js';
@@ -17,6 +18,8 @@ const rejected = fn(async (): Promise<string> => {
 
 function Connected({ readIssuer }: { readIssuer: () => Promise<string> }) {
   const client = useQueryClient();
+  const [href, setHref] = useState<string | null>(null);
+  useEffect(() => resolveAccountSecurity(readIssuer, setHref), [readIssuer]);
   useState(() => {
     client.setQueryData(sessionQuery.queryKey, {
       state: 'signed-in',
@@ -29,7 +32,7 @@ function Connected({ readIssuer }: { readIssuer: () => Promise<string> }) {
       <AccountMenu
         session="signed-in"
         csrfToken="story-csrf-token"
-        readIssuer={readIssuer}
+        securitySettingsHref={href}
         phone={window.matchMedia('(max-width: 767px)').matches}
       />
     </div>

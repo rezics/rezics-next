@@ -160,8 +160,8 @@ export async function redriveAccountDiscovery(
   return { delivered, more: foreign.length === limit || local.length === limit || coverage.more };
 }
 
-/** A missed wakeup is recovered within this interval plus one bounded pass. */
-export const ACCOUNT_DISCOVERY_IDLE_MS = 15 * 60_000;
+/** An idle worker seeks the first committed intent or live coverage key with two read-only index probes. */
+export const ACCOUNT_DISCOVERY_IDLE_MS = 2_000;
 export const ACCOUNT_DISCOVERY_START_DELAY_MS = 1_000;
 export const ACCOUNT_DISCOVERY_STEP_MS = 10;
 export const ACCOUNT_DISCOVERY_RETRY_MS = 1_000;
@@ -203,7 +203,8 @@ const timers: AccountDiscoveryTimers = {
  * It starts after SDK launch with a one-second grace. Ordinary recovery yields
  * to pool pressure. An admitted withdrawal can queue its bounded Source step.
  * A pass seeks the next home with a native intent or live Source interval.
- * Empty passes use two bounded statements then enter the 15-minute idle interval.
+ * Empty passes use two bounded statements. A transactional writer without an outbox
+ * notification is picked up by the next indexed seek after commit.
  * Events wake only their home without restarting that pass. Durable intents make
  * coalesced in-memory wakeups disposable.
  */
