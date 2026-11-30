@@ -35,7 +35,9 @@ export type ProgressionEarnedSummaryCopy = {
   rewards: string;
   testCredit: string;
   pending: string;
+  pendingReason: string;
   refused: string;
+  refusedReason: string;
   unlocked: string;
   issued: string;
   amount: string;
@@ -59,7 +61,9 @@ const english: ProgressionEarnedSummaryCopy = {
   rewards: 'Rewards',
   testCredit: 'Test credit',
   pending: 'Pending',
+  pendingReason: 'Your original post is recorded. Refresh contribution progress to check for a confirmed reward result.',
   refused: 'Not awarded',
+  refusedReason: 'This request was ineligible under the rules for this reward.',
   unlocked: 'Unlocked',
   issued: 'Issued',
   amount: 'Amount',
@@ -84,6 +88,11 @@ function RewardState({
       {label}
     </Badge>
   );
+}
+
+function RewardReason({ state, copy }: { state: RewardStatus; copy: ProgressionEarnedSummaryCopy }) {
+  if (state === 'complete') return null;
+  return <p className="text-muted-foreground">{state === 'pending' ? copy.pendingReason : copy.refusedReason}</p>;
 }
 
 export function ProgressionEarnedSummary({
@@ -170,9 +179,12 @@ export function ProgressionEarnedSummary({
             </h3>
             <ul className="divide-y overflow-hidden rounded-lg border">
               {achievement && (
-                <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 p-3 text-sm">
-                  <p className="min-w-0 font-medium wrap-anywhere">{achievement.name}</p>
-                  <RewardState state={achievement.status} complete={copy.unlocked} copy={copy} />
+                <li className="space-y-2 p-3 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <p className="min-w-0 font-medium wrap-anywhere">{achievement.name}</p>
+                    <RewardState state={achievement.status} complete={copy.unlocked} copy={copy} />
+                  </div>
+                  <RewardReason state={achievement.status} copy={copy} />
                 </li>
               )}
               {testCredit && (
@@ -181,6 +193,7 @@ export function ProgressionEarnedSummary({
                     <p className="font-medium">{copy.testCredit}</p>
                     <RewardState state={testCredit.status} complete={copy.issued} copy={copy} />
                   </div>
+                  <RewardReason state={testCredit.status} copy={copy} />
                   {testCredit.status === 'complete' && (
                     <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-muted-foreground">
                       <dt>{copy.amount}</dt>
